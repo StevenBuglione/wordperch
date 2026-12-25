@@ -80,6 +80,16 @@ pub fn listed(db: &Connection, connection: &str, chapter: &str) -> rusqlite::Res
     .optional()
 }
 
+pub fn open_to_sources(db: &Connection, connection: &str, chapter: &str) -> rusqlite::Result<bool> {
+    db.query_row_cached(
+        "SELECT count(*)>0 AND NOT EXISTS (SELECT 1 FROM library_copy c JOIN ai_private_book p ON p.book_id=c.work_id
+            WHERE c.connection_id=?1 AND c.upstream_chapter=?2)
+         FROM library_copy WHERE connection_id=?1 AND upstream_chapter=?2",
+        [connection, chapter],
+        |r| r.get(0),
+    )
+}
+
 pub fn open_to_all(db: &Connection, book: &str) -> rusqlite::Result<Option<String>> {
     db.query_row_cached(
         "SELECT copy_id FROM catalog_book WHERE book_id=? AND copy_id NOT IN (SELECT id FROM private_copy)

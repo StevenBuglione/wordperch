@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/menu_drop.dart';
@@ -131,11 +132,35 @@ abstract interface class MenuStage {
   ProxyAnimation get behind;
   double? get leaves;
   bool get held;
+  void redrawn();
   Rect placeIn(RenderBox overlay);
   Rect buttonIn(RenderBox overlay);
 
   static MenuStage? of(BuildContext context) =>
       context.findAncestorStateOfType<_GrowingMenuState>();
+}
+
+class MenuContent extends SingleChildRenderObjectWidget {
+  const MenuContent({required super.child, super.key});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderContent(MenuStage.of(context));
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderContent).stage = MenuStage.of(context);
+}
+
+class _RenderContent extends RenderProxyBox {
+  _RenderContent(this.stage);
+  MenuStage? stage;
+
+  @override
+  void markNeedsPaint() {
+    super.markNeedsPaint();
+    if (attached) stage?.redrawn();
+  }
 }
 
 class GrowingMenu extends StatefulWidget {
@@ -186,6 +211,11 @@ class _GrowingMenuState extends State<GrowingMenu>
 
   @override
   bool get held => _motion?.held ?? false;
+
+  @override
+  void redrawn() {
+    if (_sheet.allowSnapshotting) _sheet.clear();
+  }
 
   @override
   Rect placeIn(RenderBox overlay) => switch (_box()) {

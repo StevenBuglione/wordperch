@@ -16,7 +16,7 @@ use super::super::super::account::{Call, Stop, ok, personal};
 use super::super::super::{Api, catalog};
 use super::super::details::{self, own};
 use super::super::shown::{self, at};
-use super::{Source, fields, fitting, named, settle, sources};
+use super::{Source, fields, fitting, may_leave, named, settle, sources};
 use crate::Services;
 
 const INVALID: Error = Error::Failure("invalid_answer");
@@ -89,7 +89,7 @@ pub(in crate::api::adding) async fn again<S: Services>(
 ) -> Changed<Response> {
     let on = !sources(api).await?.is_empty();
     change(api, parts, &id, move |db, listed, _| {
-        if on {
+        if on && may_leave::<S>(db, &listed.entry)? {
             S::SourceBooks::again(db, named(&listed.entry), true)?;
         }
         Ok(())
@@ -157,7 +157,7 @@ struct Heard {
     answered: Option<Answered<Vec<BookRecord>>>,
 }
 
-async fn ask_all<S: Services>(api: &Arc<Api<S>>, question: Question) -> Result<Vec<Heard>> {
+async fn ask_all<S: Services>(api: &Arc<Api<S>>, question: Question, open: bool) -> Result<Vec<Heard>> {
     let mut asking = sources(api).await?;
     asking.retain(|source| can_answer(source, &question));
     let question = Arc::new(question);
@@ -169,7 +169,8 @@ async fn ask_all<S: Services>(api: &Arc<Api<S>>, question: Question) -> Result<V
             .await?;
         let asked = Arc::clone(&question);
         let (id, name) = (source.introduction().id.clone(), source.introduction().name.clone());
-        let answer = (allowance > 0).then(|| tokio::spawn(async move { source.books(&asked, allowance).await }));
+        let answer =
+            (open && allowance > 0).then(|| tokio::spawn(async move { source.books(&asked, allowance).await }));
         answers.push((id, name, answer));
     }
     let mut heard = Vec::with_capacity(answers.len());
@@ -212,8 +213,8 @@ pub(in crate::api::adding) async fn search<S: Services>(
 ) -> Changed<Response> {
     let input: t::AddedBookSearch = call.json(4096, "invalid_answer").await?;
     let question = question(input).ok_or(Stop::Fail(INVALID))?;
-    change(api, &call.parts, &id, |_, _, _| Ok(())).await?;
-    let heard = ask_all(api, question).await?;
+    let open = change(api, &call.parts, &id, |db, listed, _| may_leave::<S>(db, &listed.entry)).await?;
+    let heard = ask_all(api, question, open).await?;
     let (offer, silent) = change(api, &call.parts, &id, move |db, listed, now| {
         offered::<S>(db, listed, heard, now)
     })

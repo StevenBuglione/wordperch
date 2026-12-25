@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/adding/covers.dart';
 import '../../data/adding/facts.dart';
@@ -18,12 +19,14 @@ import '../front/parts.dart';
 import '../front/pushed_page.dart';
 import '../front/seated_cover.dart';
 import '../i18n/language.dart';
+import '../library_notice.dart' show openOwnerPlugins;
 import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import 'cover_choice.dart';
 import 'desk.dart';
 import 'edit_fact.dart';
+import 'find_record.dart';
 import 'pieces.dart';
 import 'question.dart';
 import 'words.dart';
@@ -53,9 +56,9 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
 
   BookFacts? facts;
   Object? problem;
-  ArrivalFit? fit;
+  Arrival? before;
   OwnCover? cover;
-  bool leaving = false;
+  bool leaving = false, admin = false, again = false;
 
   FactDesk get desk => widget.facts;
 
@@ -80,10 +83,11 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
   @override
   void initState() {
     super.initState();
-    fit = item?.fit;
+    before = item;
     widget.arrival?.desk.queue.addListener(_heard);
     unawaited(_load());
     unawaited(_seeCover());
+    if (widget.arrival != null) unawaited(_seeAdmin());
   }
 
   @override
@@ -95,9 +99,23 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
   void _heard() {
     final now = item;
     if (!mounted || now == null) return;
-    final changed = !identical(now.fit, fit);
-    setState(() => fit = now.fit);
-    if (changed) unawaited(_load());
+    final old = before;
+    setState(() => before = now);
+    if (facts != null && now.lookup?.identity == BookIdentity.looking) return;
+    if (now.fit != old?.fit ||
+        now.lookup != old?.lookup ||
+        now.book != old?.book) {
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _seeAdmin() async {
+    try {
+      final yes = await widget.session.admin;
+      if (mounted) setState(() => admin = yes);
+    } on Object catch (_) {
+      return;
+    }
   }
 
   Future<void> _load() async {
@@ -136,20 +154,33 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
   }
 
   Future<void> _restore(List<BookFact> changed) async {
-    final words = context.words;
+    final words = context.words, arrival = widget.arrival;
+    final found = arrival != null && (facts!.found || item?.lookup != null);
     final sure = await confirm(
       context,
       _backTo(words, facts),
-      words.addingBackToFileAsk,
+      found ? words.addingDropFoundAsk : words.addingBackToFileAsk,
       words.addingBackToFileYes,
+      destructive: found,
     );
     if (!sure || !mounted) return;
     await attempt(context, () async {
+      if (found) {
+        await arrival.desk.queue.backToFile(arrival.key);
+        return _load();
+      }
       final after = await desk.restore([
         for (final fact in changed) fact.field,
       ]);
       if (mounted) setState(() => facts = after);
     });
+  }
+
+  Future<void> _lookAgain(DetailsArrival arrival) async {
+    if (again) return;
+    setState(() => again = true);
+    await attempt(context, () => arrival.desk.queue.lookAgain(arrival.key));
+    if (mounted) setState(() => again = false);
   }
 
   static String _backTo(ReaderStrings words, BookFacts? found) =>
@@ -245,6 +276,18 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
         ),
         gap(16),
       ],
+      if (arrival != null &&
+          found?.editable == true &&
+          item?.stage == ArrivalStage.added &&
+          item?.lookup?.identity == BookIdentity.unknown) ...[
+        _NothingFound(
+          () => unawaited(findRecord(context, arrival.desk, arrival.key)),
+          admin
+              ? () => unawaited(openOwnerPlugins(context, widget.session))
+              : null,
+        ),
+        gap(16),
+      ],
       if (found != null) ...[
         DetailGroup(_rows(found, _main)),
         gap(16),
@@ -257,6 +300,20 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
           for (final fact in found.identifiers) _FactRow(fact, null),
         ]),
         gap(16),
+        if (found.pages.isNotEmpty) ...[
+          DetailGroup([
+            for (final MapEntry(key: name, value: page) in found.pages.entries)
+              _ActionRow(
+                Icons.open_in_new,
+                words.addingSeePage(name),
+                null,
+                () => unawaited(
+                  launchUrl(page, mode: LaunchMode.externalApplication),
+                ),
+              ),
+          ]),
+          gap(16),
+        ],
       ] else if (problem case final error?)
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
@@ -289,7 +346,28 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       _ => null,
     };
     final words = context.words, changed = found?.changed ?? const <BookFact>[];
+    final lookup = item?.lookup;
+    final looking = again || item?.looking == true;
     final rows = [
+      if (desk != null &&
+          item != null &&
+          found?.editable == true &&
+          (desk.queue.mayLookUp || lookup != null) &&
+          !item.asks) ...[
+        _ActionRow(
+          Icons.search,
+          words.addingLookAgain,
+          looking ? words.addingFindRecordBusy : words.addingLookAgainNote,
+          looking ? null : () => unawaited(_lookAgain(widget.arrival!)),
+        ),
+        if (lookup?.identity == BookIdentity.certain)
+          _ActionRow(
+            Icons.help_outline,
+            words.addingWrongBook,
+            words.addingWrongBookNote,
+            () => unawaited(findRecord(context, desk, item.key, atOnce: true)),
+          ),
+      ],
       if (desk != null && item != null && item.mayShare)
         item.everyone
             ? _ActionRow(
@@ -304,7 +382,9 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                 words.addingShare,
                 () => desk.share(context, item, everyone: true),
               ),
-      if (changed.isNotEmpty && found!.editable)
+      if (found != null &&
+          found.editable &&
+          (changed.isNotEmpty || desk != null && found.found))
         _ActionRow(
           Icons.undo,
           _backTo(words, found),
@@ -483,33 +563,90 @@ class _ActionRow extends StatelessWidget {
   final IconData icon;
   final String state;
   final String? change;
-  final VoidCallback run;
+  final VoidCallback? run;
 
   @override
-  Widget build(BuildContext context) => Press(
-    [state, ?change].join(', '),
-    run,
-    Padding(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      child: Row(
-        spacing: 12,
+  Widget build(BuildContext context) => switch (run) {
+    final act? => Press(
+      [state, ?change].join(', '),
+      act,
+      _face(context),
+      radius: UiCorner.cell,
+      grow: false,
+    ),
+    null => MergeSemantics(child: Opacity(opacity: .55, child: _face(context))),
+  };
+
+  Widget _face(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 11),
+    child: Row(
+      spacing: 12,
+      children: [
+        WpGlyph(icon, size: 21),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              text(state, PhoneText.body.size, tracking: -.35),
+              if (change case final next?)
+                text(next, PhoneText.note.size, color: quiet(context)),
+            ],
+          ),
+        ),
+        if (run != null)
+          WpGlyph(Icons.chevron_right, size: 15, color: quiet(context)),
+      ],
+    ),
+  );
+}
+
+class _NothingFound extends StatelessWidget {
+  const _NothingFound(this.look, this.more);
+  final VoidCallback look;
+  final VoidCallback? more;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: tabFill(Tones.of(context)),
+        borderRadius: BorderRadius.circular(UiCorner.lifted),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          WpGlyph(icon, size: 21),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                text(state, PhoneText.body.size, tracking: -.35),
-                if (change case final next?)
-                  text(next, PhoneText.note.size, color: quiet(context)),
-              ],
+          Semantics(
+            header: true,
+            container: true,
+            child: text(
+              words.addingNothingFound,
+              PhoneText.body.size,
+              weight: FontWeight.w700,
+              tracking: -.35,
             ),
           ),
-          WpGlyph(Icons.chevron_right, size: 15, color: quiet(context)),
+          gap(4),
+          text(
+            words.addingNothingFoundNote,
+            PhoneText.second.size,
+            color: quietOnTint(context),
+            tracking: -.2,
+            height: 1.32,
+          ),
+          gap(16),
+          Semantics(
+            explicitChildNodes: true,
+            child: PillRow([
+              Pill(words.addingLookYourself, look),
+              if (more case final open?) Pill(words.addingAnotherPlace, open),
+            ]),
+          ),
         ],
       ),
-    ),
-    radius: UiCorner.cell,
-    grow: false,
-  );
+    );
+  }
 }

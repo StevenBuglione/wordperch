@@ -143,6 +143,7 @@ copies::trait Copies< D : Db >::fn first_of (db : & D :: Conn , connection : & s
 copies::trait Copies< D : Db >::fn listed (db : & D :: Conn , connection : & str , chapter : & str) -> Result < Option < (String , String) > , D :: Error >
 copies::trait Copies< D : Db >::fn of (db : & D :: Conn , connection : & str , work : & str) -> Result < Option < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn open_to_all (db : & D :: Conn , book : & str) -> Result < Option < String > , D :: Error >
+copies::trait Copies< D : Db >::fn open_to_sources (db : & D :: Conn , connection : & str , chapter : & str) -> Result < bool , D :: Error >
 copies::trait Copies< D : Db >::fn private (db : & D :: Conn , work : & str) -> Result < bool , D :: Error >
 cover_checks::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum CoverState { None , Replaced , Original , }
 cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Due { pub copy : String , pub series : String , pub chapter : String , pub changed : String , }
