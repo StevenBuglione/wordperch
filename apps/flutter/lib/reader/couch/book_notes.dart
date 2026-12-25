@@ -127,20 +127,22 @@ class _CouchBookNotesState extends State<CouchBookNotes> {
           id,
           () => FocusNode(debugLabel: 'Notes of a book'),
         ),
+        write: writeAbout(context, widget.session, id, widget.book.title),
       ),
     ];
+    final empty = rows.length == 1;
     final waiting =
         journal == null && !shelf.lost.contains(id) || !shelf.settled;
     return Scaffold(
       backgroundColor: Tones.of(context).canvas,
-      body: rows.isEmpty && waiting
+      body: empty && waiting
           ? const Center(child: CircularProgressIndicator())
-          : rows.isEmpty && shelf.lost.contains(id)
+          : empty && shelf.lost.contains(id)
           ? CouchRetry(
               words.pagesUnread,
               () => unawaited(shelf.openJournal(id)),
             )
-          : rows.isEmpty
+          : empty
           ? CouchNote(
               words.couchNoNotes,
               words.couchNoNotesHow,

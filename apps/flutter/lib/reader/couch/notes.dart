@@ -157,8 +157,11 @@ class CouchNotesState extends State<CouchNotes> {
   Widget build(BuildContext context) {
     final words = context.words;
     final cards = shelf.cards;
+    if (shelf.home == null && !shelf.unread) {
+      return const Center(child: CircularProgressIndicator());
+    }
     if ((shelf.home?.empty ?? true) && cards.catalog.entries.isEmpty) {
-      if (cards.loading || shelf.home == null && !shelf.unread) {
+      if (cards.loading) {
         return const Center(child: CircularProgressIndicator());
       }
       return shelf.unread || cards.error != null
@@ -257,6 +260,9 @@ class CouchNotesState extends State<CouchNotes> {
         open: _open,
         read: _read,
         node: (id) => _node(_entries, id),
+        write: id == null
+            ? null
+            : writeAbout(context, widget.session, id, book.title),
       ),
     };
     return ListView(
