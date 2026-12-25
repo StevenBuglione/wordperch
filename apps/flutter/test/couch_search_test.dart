@@ -101,6 +101,18 @@ void main() {
     });
   });
 
+  testWidgets('books wait on the right before anything is typed', (
+    tester,
+  ) async {
+    await _search(tester, (couch, asked) async {
+      expect(asked, isEmpty);
+      await couch.press(Remote.arrowRight, 6);
+      expect(couch.focused, startsWith('Tide '));
+      await couch.press(Remote.arrowLeft);
+      expect(couch.lit, ['f']);
+    });
+  });
+
   testWidgets('edges lead to the results, the menu and back to the key', (
     tester,
   ) async {
@@ -227,7 +239,7 @@ void main() {
       await couch.press(Remote.arrowRight, 6);
       expect(couch.focused, contains('book 1'));
       await couch.press(Remote.arrowUp);
-      expect(couch.lit, ['Top results']);
+      expect(couch.lit, ['Top Results']);
       await couch.press(Remote.arrowRight, 3);
       expect(couch.lit, ['Authors']);
       await couch.settle();

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../data/api.dart';
 import '../../../data/catalog.dart';
 import '../../../domain/search_completions.dart';
 import '../../../ui/couch/grid.dart';
@@ -49,15 +50,25 @@ class _CouchStartState extends State<CouchStart> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<List<CatalogBook>> _opened() async {
     final catalog = widget.session.catalog;
     try {
-      final reading = await catalog.page(status: 'reading', sort: 'opened');
-      final page = reading.books.isEmpty ? await catalog.page() : reading;
+      return (await catalog.page(status: 'reading', sort: 'opened')).books;
+    } on ApiFailure catch (_) {
+      return (await catalog.page(status: 'reading')).books;
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final reading = await _opened();
+      final books = reading.isEmpty
+          ? (await widget.session.catalog.page()).books
+          : reading;
       if (!mounted) return;
       setState(() {
-        _reading = reading.books.isNotEmpty;
-        _books = page.books.take(_most).toList();
+        _reading = reading.isNotEmpty;
+        _books = books.take(_most).toList();
       });
     } on Object catch (_) {}
   }

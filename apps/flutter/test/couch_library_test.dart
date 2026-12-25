@@ -45,7 +45,7 @@ Future<void> _library(
     await couch.press(Remote.select);
     await couch.settle();
     expect(find.byType(CouchLibrary), findsOneWidget);
-    expect(couch.lit, ['Recently added']);
+    expect(couch.lit, ['Recently Added']);
     await body(couch);
   },
 );
@@ -67,7 +67,7 @@ FrontServer _wide() => FrontServer(
 void main() {
   testWidgets('every part of Library fits at the largest text', (tester) async {
     await _library(tester, textScale: 1.5, (couch) async {
-      for (final part in ['Recently added', 'Series', 'Authors']) {
+      for (final part in ['Recently Added', 'Series', 'Authors']) {
         await couch.along(Remote.arrowDown, part);
         await couch.press(Remote.arrowRight);
         expect(couch.lit, hasLength(1));
@@ -133,7 +133,7 @@ void main() {
       expect(couch.focused, startsWith('Tide '));
       final second = couch.focused;
       await couch.press(Remote.arrowLeft);
-      expect(couch.lit, ['Recently added']);
+      expect(couch.lit, ['Recently Added']);
       await couch.press(Remote.arrowRight);
       expect(couch.lit, [second]);
     });
