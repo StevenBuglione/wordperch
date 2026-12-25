@@ -314,6 +314,41 @@ print({str(store)!r})
         with self.assertRaisesRegex(RuntimeError, "library_reader"):
             self.h["inspect"](self.root / "data", snap / "data")
 
+    def keep_plugin_notes(self, change):
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("create table plugin_storage(plugin_id text not null, key text not null, value text not null, "
+                             "updated_at integer not null, primary key(plugin_id, key));"
+                             "insert into plugin_storage values('wordperch-music-files', 'folder/f1', 'looked at 1', 1), "
+                             "('wordperch-music-files', 'playlists', 'yes', 1), "
+                             "('wordperch-music-files', 'choice', 'loud', 1), ('openlibrary', 'folder/f1', 'found', 1);")
+        snap = self.h["backup"]("manual")
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript(change)
+        return snap
+
+    def test_guard_allows_music_to_note_that_it_looked_through_a_folder(self):
+        music = "where plugin_id='wordperch-music-files'"
+        for change in (f"update plugin_storage set updated_at=2 {music} and key='folder/f1';",
+                       f"update plugin_storage set value='looked at 2', updated_at=2 {music} and key='folder/f1';",
+                       f"delete from plugin_storage {music} and key='playlists';"):
+            with self.subTest(change=change):
+                self.setUp()
+                snap = self.keep_plugin_notes(change)
+                self.assertEqual("42", self.h["inspect"](self.root / "data", snap / "data"))
+
+    def test_guard_detects_any_other_change_to_what_plugins_keep(self):
+        music = "where plugin_id='wordperch-music-files'"
+        for change in (f"delete from plugin_storage {music} and key='folder/f1';",
+                       f"update plugin_storage set value='quiet' {music} and key='choice';",
+                       f"update plugin_storage set updated_at=2 {music} and key='choice';",
+                       "update plugin_storage set value='other' where plugin_id='openlibrary';",
+                       "delete from plugin_storage where plugin_id='openlibrary';"):
+            with self.subTest(change=change):
+                self.setUp()
+                snap = self.keep_plugin_notes(change)
+                with self.assertRaisesRegex(RuntimeError, "plugin_storage"):
+                    self.h["inspect"](self.root / "data", snap / "data")
+
     def test_guard_detects_another_column_changed_alongside_a_moved_key(self):
         snap = self.move_reader_key("update library_reader set key_ciphertext=randomblob(32), key_in_vault=1, "
                                     "upstream_id='386';")

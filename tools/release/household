@@ -38,6 +38,11 @@ DB = Path("state/wordperch.sqlite3")
 # Columns the server rewrites once at start, as the migration that added the flag documents. #91 (V59) moves each
 # reader's Kavita key into their vault: key_ciphertext then holds a random link generation and key_in_vault is 1.
 VAULT_MOVES = {"library_reader": ("key_ciphertext", "key_in_vault")}
+# What the Music plugin notes for itself whenever plugins start: when it last looked through each folder and how many
+# files it found (look.rs), and whether its playlists need making again. The first may change but not go; the second
+# comes and goes. Everything else a plugin keeps, for Music or any other, must come through an update unchanged.
+MUSIC_LOOKS = "plugin_id = 'wordperch-music-files' AND substr(key, 1, 7) = 'folder/'"
+MUSIC_NOTES = f"({MUSIC_LOOKS}) OR (plugin_id = 'wordperch-music-files' AND key = 'playlists')"
 PACKAGE = "com.wordperch.app"
 # A migration may neither remove a reader's policy nor opt anyone into AI.
 POLICY_TABLES = {"ai_preference", "ai_book_policy", "local_provider_grant"}
@@ -565,8 +570,14 @@ def inspect(data, before=None, *, rehearsal=False):
                                        f"AND {was} = 0 AND m.{key} IS NOT p.{key} AND length(m.{key}) > 0) LIMIT 1").fetchone()
                     require(stray is None, f"Upgrade changed existing rows in {table}. Review the migration.")
 
+                kept = ""
+                if table == "plugin_storage":
+                    kept = f"WHERE NOT ({MUSIC_NOTES})"
+                    lost = db.execute(f"SELECT plugin_id, key FROM previous.{table} WHERE {MUSIC_LOOKS} EXCEPT "
+                                      f"SELECT plugin_id, key FROM main.{table} LIMIT 1").fetchone()
+                    require(lost is None, f"Upgrade removed existing rows from {table}. Review the migration.")
                 fields = ",".join(field(column) for column in compared)
-                missing = db.execute(f"SELECT {fields} FROM previous.{table} EXCEPT "
+                missing = db.execute(f"SELECT {fields} FROM previous.{table} {kept} EXCEPT "
                                      f"SELECT {fields} FROM main.{table} LIMIT 1").fetchone()
                 require(missing is None, f"Upgrade changed existing rows in {table}. Review the migration.")
             if rehearsal:
