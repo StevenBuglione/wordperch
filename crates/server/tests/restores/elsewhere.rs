@@ -1,5 +1,7 @@
 #[path = "added.rs"]
 mod added;
+#[path = "covers.rs"]
+mod covers;
 
 use std::collections::BTreeMap;
 

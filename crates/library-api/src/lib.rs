@@ -19,6 +19,7 @@ pub mod notebook;
 pub mod notes;
 pub mod offline;
 pub mod own_covers;
+pub mod own_details;
 pub mod people;
 pub mod shelves;
 pub mod showcase;

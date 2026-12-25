@@ -1015,6 +1015,11 @@ health
           own-cover
             (method:PUT) *
             (method:DELETE) *
+          details
+            (method:GET) *
+            {field}
+              (method:PUT) *
+              (method:DELETE) *
           loans
             (method:GET) *
             (method:POST) *

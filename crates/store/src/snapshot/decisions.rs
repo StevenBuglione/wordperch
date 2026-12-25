@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 183] = [
+const AS_IN_THE_BACKUP: [&str; 185] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -86,6 +86,7 @@ const AS_IN_THE_BACKUP: [&str; 183] = [
     "folder_entry",
     "folder_pending",
     "folder_source",
+    "found_detail",
     "highlight_day",
     "home_book_tags",
     "home_date",
@@ -150,6 +151,7 @@ const AS_IN_THE_BACKUP: [&str; 183] = [
     "offline_original",
     "oidc_pending",
     "own_cover",
+    "own_detail",
     "person_detail",
     "person_portrait",
     "person_record",

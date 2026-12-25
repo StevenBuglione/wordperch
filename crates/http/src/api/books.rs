@@ -28,6 +28,7 @@ use wordperch_store::{Error, now};
 use super::Api;
 use super::access::Token;
 use super::account::{Call, Private, Stop, act, early, finish, id_in, no_content, ok, token, trusted, untrusted};
+use super::adding::book as details;
 use super::book::with_book;
 use super::catalog::{Reader, library_failed, reader, with_upstream};
 use super::chapter_names;
@@ -52,6 +53,7 @@ pub(super) enum Route {
     ChooseCover(String),
     OwnCover(String),
     LibraryCover(String),
+    Details { book: String, asked: details::Asked },
     StartOver { display: bool, book: String },
     Finish,
     Feedback { display: bool },
@@ -80,6 +82,10 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::POST, "loans") if !display => Route::Lend(book),
         (&Method::PUT, "own-cover") if !display => Route::OwnCover(book),
         (&Method::DELETE, "own-cover") if !display => Route::LibraryCover(book),
+        (method, action) if !display => Route::Details {
+            asked: details::asked(method, action)?,
+            book,
+        },
         _ => return None,
     })
 }
@@ -122,6 +128,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::ChooseCover(book) => (Private::Before, choose_cover(api, c, book).await),
         Route::OwnCover(book) => (Private::Before, own_cover::replace(api, c, book).await),
         Route::LibraryCover(book) => (Private::Before, own_cover::take_back(api, &c.parts, book).await),
+        Route::Details { book, asked } => (Private::Before, details::serve(api, c, book, asked).await),
         Route::StartOver { display, book } => (Private::After, start_over(api, &c.parts, display, book).await),
         Route::Finish => (Private::Before, change_finish(api, c).await),
         Route::Feedback { display } => (Private::Before, send_feedback(api, c, display).await),

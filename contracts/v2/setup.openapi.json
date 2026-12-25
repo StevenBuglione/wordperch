@@ -7330,6 +7330,79 @@
         }
       }
     },
+    "/api/v2/books/{id}/details": {
+      "get": {
+        "operationId": "bookDetails",
+        "description": "What is known about any book, and which source each detail came from. A borrowed book can be read about but not changed.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The details and where each came from",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetails"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/details/{field}": {
+      "put": {
+        "operationId": "editBookDetail",
+        "description": "Changes one detail. It stays on top of every source and of the connected library's next sync, and is never sent to that library. For a private book only its owner may do this. For any other book it needs the permission to edit details.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "description": "title, authors, series, number, description, date, language or publisher.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetailInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The details",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetails"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "restoreBookDetail",
+        "description": "Takes a change back, so that the best other source, or what the connected library says now, shows again.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "description": "title, authors, series, number, description, date, language or publisher.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The details",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetails"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/books/{id}/bookmarks": {
       "get": {
         "operationId": "readerBookmarks",
@@ -12582,15 +12655,25 @@
           "id": {"type": "string", "description": "The plugin that found it. Only with the kind source."}
         }
       },
-      "AddedBookDetailSourceKind": {"type": "string", "enum": ["file", "person", "library", "source"]},
+      "AddedBookDetailSourceKind": {"type": "string", "enum": ["file", "person", "library", "source", "connection"]},
       "AddedBookDetails": {
         "type": "object",
         "additionalProperties": false,
         "required": ["identifiers", "fields"],
         "properties": {
+          "library": {
+            "$ref": "#/components/schemas/AddedBookDetailsLibrary",
+            "description": "The connected library the book comes from, by its name on the Libraries page. Absent for an added book."
+          },
           "identifiers": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookIdentifier"}},
           "fields": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookDetail"}}
         }
+      },
+      "AddedBookDetailsLibrary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {"name": {"type": "string"}}
       },
       "AddedBookFitted": {
         "type": "object",

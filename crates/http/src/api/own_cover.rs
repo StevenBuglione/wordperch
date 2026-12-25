@@ -99,9 +99,9 @@ pub(super) async fn of<S: Services>(
 
 #[derive(Debug, Clone, Default)]
 pub(super) struct Place {
-    copy: String,
-    library: String,
-    lent: bool,
+    pub(super) copy: String,
+    pub(super) library: String,
+    pub(super) lent: bool,
 }
 
 impl Place {
@@ -114,11 +114,11 @@ impl Place {
     }
 }
 
-async fn place<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: &str) -> Result<Place, Stop> {
+pub(super) async fn place<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: &str) -> Result<(String, Place), Stop> {
     let token = token(api, parts, false).await?;
     let reader = reader(api, token, false).await?;
     let (own, loan) = book_copy(api, &reader, book).await?;
-    Ok(Place::of(&own, loan.is_some()))
+    Ok((reader.grant.id, Place::of(&own, loan.is_some())))
 }
 
 async fn change<S: Services>(
@@ -164,7 +164,7 @@ pub(super) async fn replace<S: Services>(api: &Arc<Api<S>>, call: &mut Call, boo
             "expected_binary",
         )));
     }
-    let place = place(api, &call.parts, &book).await?;
+    let (_, place) = place(api, &call.parts, &book).await?;
     let bytes = to_bytes(std::mem::take(&mut call.body), LARGEST_FILE)
         .await
         .map_err(|_| Stop::Reply(error(StatusCode::PAYLOAD_TOO_LARGE, "request_too_large")))?;
@@ -184,6 +184,6 @@ pub(super) async fn replace<S: Services>(api: &Arc<Api<S>>, call: &mut Call, boo
 
 pub(super) async fn take_back<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     sent_from_here(api, parts)?;
-    let place = place(api, parts, &book).await?;
+    let (_, place) = place(api, parts, &book).await?;
     change(api, parts, book, place, None).await
 }

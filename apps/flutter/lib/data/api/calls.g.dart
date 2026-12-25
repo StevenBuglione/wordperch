@@ -1700,6 +1700,21 @@ final class ApiCalls {
     return _decode(() => BookOwnCover.fromJson(_json(reply) as Json));
   }
 
+  Future<AddedBookDetails> bookDetails({required String id, String? reader}) async {
+    final reply = await api.call(Operation.bookDetails, path: {'id': id}, reader: reader);
+    return _decode(() => AddedBookDetails.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBookDetails> editBookDetail({required String id, required String field, required AddedBookDetailInput body, String? reader}) async {
+    final reply = await api.call(Operation.editBookDetail, path: {'id': id, 'field': field}, body: body.toJson(), reader: reader);
+    return _decode(() => AddedBookDetails.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBookDetails> restoreBookDetail({required String id, required String field, String? reader}) async {
+    final reply = await api.call(Operation.restoreBookDetail, path: {'id': id, 'field': field}, reader: reader);
+    return _decode(() => AddedBookDetails.fromJson(_json(reply) as Json));
+  }
+
   Future<ReaderBookmarks> readerBookmarks({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerBookmarks, path: {'id': id}, reader: reader);
     return _decode(() => ReaderBookmarks.fromJson(_json(reply) as Json));
@@ -3112,6 +3127,9 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerLendBook, 201) => BookLoans.fromJson(json as Json),
     (Operation.chooseOwnCover, 200) => BookOwnCover.fromJson(json as Json),
     (Operation.takeBackOwnCover, 200) => BookOwnCover.fromJson(json as Json),
+    (Operation.bookDetails, 200) => AddedBookDetails.fromJson(json as Json),
+    (Operation.editBookDetail, 200) => AddedBookDetails.fromJson(json as Json),
+    (Operation.restoreBookDetail, 200) => AddedBookDetails.fromJson(json as Json),
     (Operation.readerBookmarks, 200) => ReaderBookmarks.fromJson(json as Json),
     (Operation.readerAddBookmark, 201) => ReaderBookmark.fromJson(json as Json),
     (Operation.readerRecapScopes, 200) => RecapScopes.fromJson(json as Json),
