@@ -132,6 +132,7 @@ pub struct AddedBooks {
     #[wire(description = "Whether this person may add books. Without it they still see and remove what they added.")]
     pub may_add: bool,
     #[wire(
+        optional,
         description = "True when at least one outside source for books is on, so a book can be looked up and searched for. Otherwise it is left out."
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
