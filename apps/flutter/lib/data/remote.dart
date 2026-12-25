@@ -12,6 +12,14 @@ import 'pairing.dart';
 bool olderServer(ApiFailure e) => e.status == 404 || e.status == 405;
 
 typedef RemoteTyping = ({String id, String label, String text});
+typedef RemoteHanded = ({
+  String id,
+  String kind,
+  String? book,
+  String? target,
+  String? title,
+  String? link,
+});
 
 class RemoteNow {
   RemoteNow(this.data);
@@ -35,6 +43,20 @@ class RemoteNow {
       'text': final String text,
     } =>
       (id: id, label: label, text: text),
+    _ => null,
+  };
+  String? get showing => data['showing'] as String?;
+  RemoteHanded? get handoff => switch (data['handoff']) {
+    {'id': final String id, 'kind': final String kind} &&
+        final Map<dynamic, dynamic> all =>
+      (
+        id: id,
+        kind: kind,
+        book: all['bookId'] as String?,
+        target: all['target'] as String?,
+        title: all['title'] as String?,
+        link: all['link'] as String?,
+      ),
     _ => null,
   };
   String get id => data['deviceId'] as String;
@@ -115,11 +137,16 @@ class RemoteControl {
   Future<({List<RemoteNow> tvs, String version})> waitForNews({
     required String? after,
     required Duration wait,
+    bool input = false,
     Completer<void>? cancellation,
   }) async {
     final reply = await api.call(
       Operation.getDevicesNow,
-      query: {'after': ?after, 'wait': '${wait.inSeconds}'},
+      query: {
+        'after': ?after,
+        'wait': '${wait.inSeconds}',
+        if (input) 'input': '1',
+      },
       cancellation: cancellation,
       requestTimeout: wait + const Duration(seconds: 10),
     );

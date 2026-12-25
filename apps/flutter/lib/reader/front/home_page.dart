@@ -18,7 +18,6 @@ import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
-import '../on_tv.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../returning/home_card.dart';
@@ -319,7 +318,6 @@ class _FrontHomeState extends State<FrontHome> {
                     listen: home.canRead ? widget.listen : null,
                   ),
                 ?_return(),
-                if (!session.api.isDisplay) OnTv(session),
                 for (final section in _sections(context))
                   _spacesItself(section) ? section : _spaced(section),
               ]

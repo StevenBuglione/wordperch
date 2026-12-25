@@ -702,6 +702,8 @@ health
         (method:GET) *
         reading
           (method:GET) *
+        phone
+          (method:GET) *
         notebook
           review
             (method:POST) *

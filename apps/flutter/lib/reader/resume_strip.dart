@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
+import '../data/remote.dart';
 import '../kit.dart';
+import '../ui/haptics.dart';
+import '../ui/phone_transport.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_standing.dart';
 import 'chapter_name.dart';
+import 'components.dart';
 import 'device_style.dart';
 import 'held_bar.dart';
 import 'held_book.dart';
@@ -17,6 +23,7 @@ import 'portrait_dock.dart';
 import 'reading_lift.dart';
 import 'reading_spot.dart';
 import 'reading_still.dart';
+import 'remote/offer.dart';
 import 'shelf_player.dart';
 
 class ResumeStrip extends ShelfPlayer {
@@ -27,6 +34,7 @@ class ResumeStrip extends ShelfPlayer {
     this.dismiss, {
     required this.choose,
     this.ask,
+    this.tv,
     this.collapse = 0,
     super.key,
   });
@@ -37,6 +45,7 @@ class ResumeStrip extends ShelfPlayer {
   final VoidCallback dismiss;
   final ValueChanged<HeldMove> choose;
   final void Function(CatalogBook?, String?)? ask;
+  final TvBeside? tv;
   final double collapse;
 
   @override
@@ -49,13 +58,26 @@ class ResumeStrip extends ShelfPlayer {
     dismiss,
     choose: choose,
     ask: ask,
+    tv: tv,
     collapse: fraction,
     key: key,
   );
 
+  Future<void> _playPause(BuildContext context, RemoteNow on) async {
+    Haptics.press();
+    try {
+      await RemoteControl(
+        session.api,
+      ).command(on.id, on.playing ? 'pause' : 'play');
+    } on Object catch (e) {
+      if (context.mounted) toast(context, humanError(e));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    ReadingStill.preparePage(context, session, spot);
+    final on = tv?.here ?? false ? tv!.tv : null;
+    if (on == null) ReadingStill.preparePage(context, session, spot);
     final w = context.words;
     final book = spot.book;
     final mode = switch (spot.way) {
@@ -70,7 +92,9 @@ class ResumeStrip extends ShelfPlayer {
       else if (spot.percent > 0 || chapter == null)
         spot.here ? '${spot.percent}%' : w.readSoFarShort(book),
     ].join();
-    final description = [?chapter, if (pace.isNotEmpty) pace].join(' · ');
+    final description = on != null
+        ? [on.name, ?on.chapter].join(' · ')
+        : [?chapter, if (pace.isNotEmpty) pace].join(' · ');
     Widget quiet(String words) => text(
       words,
       14,
@@ -80,6 +104,7 @@ class ResumeStrip extends ShelfPlayer {
       phone: PhoneText.note,
     );
     void launch([Rect? release]) {
+      if (on != null) return tv!.open();
       final render = context.findRenderObject();
       if (render is RenderBox && render.hasSize) {
         final dock = render.localToGlobal(Offset.zero) & render.size;
@@ -100,7 +125,9 @@ class ResumeStrip extends ShelfPlayer {
           children: [
             Expanded(
               child: Press(
-                '${w.appResumeBook(book.title)}, $mode, $description',
+                on != null
+                    ? '${book.title}, $description, ${w.withTvTitle}'
+                    : '${w.appResumeBook(book.title)}, $mode, $description',
                 launch,
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
@@ -139,7 +166,22 @@ class ResumeStrip extends ShelfPlayer {
                             if (MediaQuery.textScalerOf(context).scale(1) <
                                 1.35)
                               Flexible(
-                                child: chapter == null
+                                child: on != null
+                                    ? Row(
+                                        spacing: 5,
+                                        children: [
+                                          WpGlyph(
+                                            Icons.tv,
+                                            size: 13,
+                                            color: GlassSurface.quiet(
+                                              context,
+                                              Tones.of(context).coverCaption,
+                                            ),
+                                          ),
+                                          Flexible(child: quiet(description)),
+                                        ],
+                                      )
+                                    : chapter == null
                                     ? quiet(pace)
                                     : Row(
                                         children: [
@@ -155,7 +197,8 @@ class ResumeStrip extends ShelfPlayer {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (collapse < 1 &&
+                          if (tv == null &&
+                              collapse < 1 &&
                               MediaQuery.textScalerOf(context).scale(1) < 1.35)
                             ClipRect(
                               child: Align(
@@ -183,11 +226,12 @@ class ResumeStrip extends ShelfPlayer {
                                 ),
                               ),
                             ),
-                          WpGlyph(
-                            Icons.keyboard_arrow_up,
-                            color: Tones.of(context).ink,
-                            size: 24,
-                          ),
+                          if (tv == null)
+                            WpGlyph(
+                              Icons.keyboard_arrow_up,
+                              color: Tones.of(context).ink,
+                              size: 24,
+                            ),
                         ],
                       ),
                     ],
@@ -197,6 +241,29 @@ class ResumeStrip extends ShelfPlayer {
                 held: choices,
               ),
             ),
+            if (on != null && on.mode != 'pages' && on.can('back'))
+              PhoneTransport(
+                on.playing ? w.readerPlaybackPause : w.settingsPlay,
+                on.playing ? TransportMark.pause : TransportMark.play,
+                () => unawaited(_playPause(context, on)),
+                mini: true,
+              )
+            else if (tv case final beside?)
+              Press(
+                w.withTvTitle,
+                beside.open,
+                SizedBox.square(
+                  dimension: PortraitDock.height,
+                  child: Center(
+                    child: WpGlyph(
+                      Icons.tv,
+                      size: 21,
+                      color: Tones.of(context).ink,
+                    ),
+                  ),
+                ),
+                feel: true,
+              ),
             if (extra != null && collapse < 1)
               IgnorePointer(
                 ignoring: collapse > 0,
@@ -215,13 +282,15 @@ class ResumeStrip extends ShelfPlayer {
       HeldBook.spot(session, spot, StyleScope.pace(context)),
       inset: 12,
       row: row(jacket: false),
-      bar: (choices) => ReadingLift(
-        open: open,
-        spot: spot,
-        preview: preview,
-        dismiss: dismiss,
-        child: GlassSurface.dock(child: row(choices: choices)),
-      ),
+      bar: (choices) => on != null
+          ? GlassSurface.dock(child: row(choices: choices))
+          : ReadingLift(
+              open: open,
+              spot: spot,
+              preview: preview,
+              dismiss: dismiss,
+              child: GlassSurface.dock(child: row(choices: choices)),
+            ),
       lifted: (lift) => ReadingGlimpse(
         spot,
         preview,

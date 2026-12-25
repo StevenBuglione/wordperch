@@ -323,3 +323,94 @@ async fn a_strange_question_is_refused() {
         assert_eq!(reply.status, 422, "{state}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_is_shown_on_the_tv_even_on_home_and_the_phone_sees_which() {
+    let (room, tv) = Room::new().await;
+    let thread = "0a1b2c3d-0000-4000-8000-0000000000aa";
+    let show = format!("show:{thread}");
+    let older = room.asks(&room.phone, DEN, &show).await;
+    assert_eq!((older.status, &older.body["code"]), (409, &json!("display_cannot")));
+    let able = json!({ "mode": "home", "can": ["open", "show", "key"], "showing": thread });
+    room.shows(&tv, able).await;
+    for action in ["hear:on", &show, "hear:off", "key:down"] {
+        assert_eq!(room.asks(&room.phone, DEN, action).await.status, 202, "{action}");
+    }
+    let taken = room.taken(&tv, "").await;
+    assert_eq!(actions(&taken.body), ["hear:on", &show, "hear:off", "key:down"]);
+    assert_eq!(taken.body["takes"], json!(["showing", "handoff"]));
+    let seen = room.screens(&room.phone, "").await;
+    assert_eq!(seen.body["devices"][0]["showing"], thread);
+    assert_eq!(
+        room.screens(&room.phone, "").await.body["devices"][0]["handoff"],
+        Value::Null
+    );
+    let bob = room.house.enroll("bob", From::App("phone", "Bob")).await;
+    assert_eq!(room.asks(&bob, DEN, &show).await.status, 404);
+    room.house.call("DELETE", "display/state", &tv, Value::Null).await;
+    let off = room.screens(&room.phone, "").await;
+    assert_eq!(off.body["devices"][0]["showing"], Value::Null);
+    assert_eq!(room.asks(&room.phone, DEN, &show).await.body["code"], "display_not_on");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_tv_hands_over_waits_for_the_phone_and_ends_once() {
+    let (room, tv) = Room::new().await;
+    let book = "0a1b2c3d-0000-4000-8000-00000000000f";
+    let handed = |handoff: Value| json!({ "mode": "home", "can": ["handoff"], "handoff": handoff });
+    let note = json!({ "id": "note-1", "kind": "note", "bookId": book, "title": "The Harbour" });
+    room.shows(&tv, handed(note.clone())).await;
+    let seen = room.screens(&room.phone, "").await;
+    assert_eq!(seen.body["devices"][0]["handoff"]["kind"], "note");
+    assert_eq!(seen.body["devices"][0]["handoff"]["bookId"], book);
+    let other = room.asks(&room.phone, DEN, "took:note-2").await;
+    assert_eq!((other.status, &other.body["code"]), (409, &json!("display_cannot")));
+    assert_eq!(room.asks(&room.phone, DEN, "took:note-1").await.status, 202);
+    assert_eq!(actions(&room.taken(&tv, "").await.body), ["took:note-1"]);
+    for fits in [
+        json!({ "id": "s-1", "kind": "source", "link": "https://example.org/harbours" }),
+        json!({ "id": "n-1", "kind": "note" }),
+        json!({ "id": "n-1", "kind": "note", "target": book }),
+        json!({ "id": "n-1", "kind": "note", "target": "Harbour_page-1" }),
+        json!({ "id": "c-1", "kind": "chat", "bookId": book }),
+        json!({ "id": "c-1", "kind": "chat", "target": book }),
+        json!({ "id": "p-1", "kind": "problem" }),
+    ] {
+        room.shows(&tv, handed(fits)).await;
+    }
+    for strange in [
+        json!({ "id": "s-1", "kind": "source" }),
+        json!({ "id": "s-1", "kind": "source", "link": "http://example.org" }),
+        json!({ "id": "s-1", "kind": "source", "link": "https://a b" }),
+        json!({ "id": "l-1", "kind": "list" }),
+        json!({ "id": "d-1", "kind": "draft" }),
+        json!({ "id": "c-1", "kind": "chat", "target": "the last one" }),
+        json!({ "id": "l-1", "kind": "list", "bookId": book, "target": book }),
+        json!({ "id": "n-1", "kind": "note", "bookId": book, "link": "https://example.org" }),
+        json!({ "id": "n-1", "kind": "password", "bookId": book }),
+        json!({ "id": "n 1", "kind": "note", "bookId": book }),
+    ] {
+        let reply = room
+            .house
+            .call("PUT", "display/state", &tv, handed(strange.clone()))
+            .await;
+        assert_eq!(reply.status, 422, "{strange}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tv_knows_whether_a_phone_can_be_its_input() {
+    let (room, tv) = Room::new().await;
+    let near = async || room.house.call("GET", "display/phone", &tv, Value::Null).await;
+    assert_eq!(near().await.body, json!({ "near": false }));
+    let first = room.screens(&room.phone, "").await;
+    assert_eq!(near().await.body["near"], false);
+    let version = first.body["version"].as_str().unwrap();
+    let path = format!("devices/now?after={version}&wait=25&input=1");
+    let waiting = room.waits(&path, &room.phone);
+    settled().await;
+    assert_eq!(near().await.body["near"], true);
+    waiting.abort();
+    let other = room.house.call("GET", "display/phone", &room.phone, Value::Null).await;
+    assert_eq!(other.status, 401, "{}", other.body);
+}

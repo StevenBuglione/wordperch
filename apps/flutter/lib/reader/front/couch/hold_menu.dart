@@ -16,12 +16,14 @@ Future<void> showHoldMenu(
 ) async {
   if (session.offline) return open(book);
   HoldHint.learned(cell);
-  final outcome = await showGlassPopover<BookMenuResult>(
+  final chosen = await showGlassPopover<Object>(
     cell,
     dismiss: cell.words.commonClose,
     origin: AlignmentDirectional.topStart,
     width: 560,
     builder: (_) => BookActions(session, book, compact: true, preview: true),
   );
+  if (!cell.mounted) return;
+  final outcome = await followBookMenu(cell, chosen);
   if (outcome == BookMenuResult.about) open(book);
 }

@@ -1540,6 +1540,11 @@ final class ApiCalls {
     await api.call(Operation.deleteDisplayState, reader: reader);
   }
 
+  Future<DisplayPhone> getDisplayPhone({String? reader}) async {
+    final reply = await api.call(Operation.getDisplayPhone, reader: reader);
+    return _decode(() => DisplayPhone.fromJson(_json(reply) as Json));
+  }
+
   Future<DisplayWaiting> getDisplayCommands({String? after, int? wait, String? reader}) async {
     final reply = await api.call(Operation.getDisplayCommands, query: {'after': ?after, 'wait': ?wait?.toString()}, reader: reader);
     return _decode(() => DisplayWaiting.fromJson(_json(reply) as Json));
@@ -1592,8 +1597,8 @@ final class ApiCalls {
     await api.call(Operation.revokeDisplay, path: {'id': id}, reader: reader);
   }
 
-  Future<RemoteScreens> getDevicesNow({String? after, int? wait, String? reader}) async {
-    final reply = await api.call(Operation.getDevicesNow, query: {'after': ?after, 'wait': ?wait?.toString()}, reader: reader);
+  Future<RemoteScreens> getDevicesNow({String? after, int? wait, int? input, String? reader}) async {
+    final reply = await api.call(Operation.getDevicesNow, query: {'after': ?after, 'wait': ?wait?.toString(), 'input': ?input?.toString()}, reader: reader);
     return _decode(() => RemoteScreens.fromJson(_json(reply) as Json));
   }
 
@@ -3287,6 +3292,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.postDisplayEditionsEditionReadRanges, 200) => ReadingAck.fromJson(json as Json),
     (Operation.postDisplayEditionsEditionReadRangesWriter, 200) => ReadingWriter.fromJson(json as Json),
     (Operation.putDisplayNow, 200) => DisplayNowReply.fromJson(json as Json),
+    (Operation.getDisplayPhone, 200) => DisplayPhone.fromJson(json as Json),
     (Operation.getDisplayCommands, 200) => DisplayWaiting.fromJson(json as Json),
     (Operation.getDisplayCompletedChapters, 200) => CompletedChapters.fromJson(json as Json),
     (Operation.displayCompleteChapter, 200) => CompletedChapters.fromJson(json as Json),
