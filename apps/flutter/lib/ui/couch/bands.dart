@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -141,6 +142,8 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
   CouchBandsState? _bands;
   FocusNode? _last;
   bool _inside = false;
+  final _lit = ValueNotifier(false);
+  ValueListenable<bool> get lit => _lit;
 
   @override
   void didChangeDependencies() {
@@ -153,6 +156,7 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
   void dispose() {
     _bands?.remove(this);
     _group.dispose();
+    _lit.dispose();
     super.dispose();
   }
 
@@ -291,6 +295,7 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
   void _changed(bool inside) {
     if (inside && !_inside) _reveal();
     _inside = inside;
+    _lit.value = inside;
   }
 
   void _reveal() => WidgetsBinding.instance

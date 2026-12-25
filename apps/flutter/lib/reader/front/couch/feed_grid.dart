@@ -53,7 +53,7 @@ class FeedGrid extends StatelessWidget {
         memory: ('feed', feed.status),
         count: feed.count,
         columns: CouchCovers.columns,
-        height: CoverCell.extent(context, size.height),
+        height: size.height,
         first: first,
         reached: feed.reached,
         name: (i) => switch (feed.at(i)) {

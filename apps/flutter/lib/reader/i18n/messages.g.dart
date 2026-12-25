@@ -2074,8 +2074,14 @@ class ReaderStrings {
   String get copiesUnfinished => _language == 'es' ? "Terminar de configurar las copias" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ šéţţîñĝ ûþ çöþîéš ŏñé ţŵŏ⟧" : "Finish setting up copies";
   String get copiesUnfinishedNote => _language == 'es' ? "No se copia nada hasta que confirmes tu clave de recuperación." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ îš çöþîéđ ûñţîļ ýöû çöñƒîŕɱ ýöûŕ ŕéçöʋéŕý ķéý. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Nothing is copied until you confirm your recovery key.";
   String couchAbout(Object? v1) => _language == 'es' ? "Sobre $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ $v1 ŏñ⟧" : "About $v1";
+  String get couchAboutAnHour => _language == 'es' ? "Alrededor de 1 hora" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ 1 ĥöûŕ ŏñé⟧" : "About 1 hour";
+  String couchAboutHours(Object? v1) => _language == 'es' ? "Unas $v1 horas" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ $v1 ĥöûŕš ŏñé⟧" : "About $v1 hours";
+  String couchAboutMinutes(Object? v1) => _language == 'es' ? "Unos $v1 minutos" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ $v1 ɱîñûţéš ŏñé⟧" : "About $v1 minutes";
   String get couchAllNotes => _language == 'es' ? "Todo" : kDebugMode && _language == 'en-XA' ? "⟦Éʋéŕýţĥîñĝ ŏñé⟧" : "Everything";
   String get couchAskAloud => _language == 'es' ? "Preguntar en voz alta" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åļöûđ ŏñé⟧" : "Ask aloud";
+  String get couchBackForMenu => _language == 'es' ? "Pulsa Atrás para el menú" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéšš Ɓåçķ ƒöŕ Ṁéñû ŏñé ţŵ⟧" : "Press Back for Menu";
+  String couchBookOf(Object? v1, Object? v2) => _language == 'es' ? "$v1, libro $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1, ƀööķ $v2 ŏñ⟧" : "$v1, book $v2";
+  String couchBookOfSeries(Object? v1, Object? v2) => _language == 'es' ? "Serie $v1, libro $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 šéŕîéš, ƀööķ $v2 ŏñé⟧" : "$v1 series, book $v2";
   String get couchByBook => _language == 'es' ? "Por libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓý ƀööķ ŏñ⟧" : "By book";
   String get couchDaysRead => _language == 'es' ? "Días de lectura" : kDebugMode && _language == 'en-XA' ? "⟦Đåýš ŕéåđ ŏñé⟧" : "Days read";
   String get couchDisconnect => _language == 'es' ? "Desconectar" : kDebugMode && _language == 'en-XA' ? "⟦Đîšçöññéçţ ŏñé⟧" : "Disconnect";

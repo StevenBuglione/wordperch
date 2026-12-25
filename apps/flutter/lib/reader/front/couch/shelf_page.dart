@@ -42,7 +42,7 @@ abstract final class CouchCovers {
       memory: memory,
       count: books.length,
       columns: columns,
-      height: CoverCell.extent(context, size.height),
+      height: size.height,
       first: first,
       reached: reached,
       name: (i) => bookName(context, books[i], CoverWords.author),

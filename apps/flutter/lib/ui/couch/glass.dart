@@ -9,6 +9,17 @@ import '../tones.dart';
 import 'glow.dart';
 import 'glow_picture.dart';
 
+class FlatGlass extends InheritedWidget {
+  const FlatGlass(this.flat, {required super.child, super.key});
+  final bool flat;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FlatGlass>()?.flat ?? false;
+
+  @override
+  bool updateShouldNotify(FlatGlass old) => old.flat != flat;
+}
+
 class CouchGlass extends StatelessWidget {
   const CouchGlass({
     required this.child,
@@ -28,6 +39,18 @@ class CouchGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
     final stage = CouchStage.of(context);
+    if (FlatGlass.of(context) && tones == Tones.couch) {
+      return DecoratedBox(
+        decoration: presence <= 0
+            ? const BoxDecoration()
+            : BoxDecoration(
+                color: solid(tones),
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(color: tones.ink.withValues(alpha: .07)),
+              ),
+        child: child,
+      );
+    }
     if (stage == null || !tones.isDark || !GlassLook.clear(context)) {
       return DecoratedBox(
         decoration: BoxDecoration(
