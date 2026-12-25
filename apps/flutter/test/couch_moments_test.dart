@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/couch/activity.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/reader/front/couch/moments.dart';
 import 'package:wordperch_playground/reader/front/couch/ways.dart';
+import 'package:wordperch_playground/reader/reading_spot.dart';
+import 'package:wordperch_playground/studio/library.dart' show jsonReply;
 import 'package:wordperch_playground/ui/couch/button.dart';
 
 import 'support/couch.dart';
@@ -158,6 +162,39 @@ void main() {
     await Couch.app(tester, (couch) async {
       expect(find.byType(StoppedHere, skipOffstage: false), findsNothing);
     }, replies: _replies(percent: 0));
+  });
+
+  testWidgets('the last lines are read again after reading on', (tester) async {
+    final replies = _replies();
+    var asked = 0;
+    await Couch.app(
+      tester,
+      (couch) async {
+        expect(find.text(_lines, skipOffstage: false), findsOneWidget);
+        final home = tester.widget<StoppedHere>(
+          find.byType(StoppedHere, skipOffstage: false),
+        );
+        home.session.readingSpot.value = ReadingSpot(
+          home.book,
+          ReadingWay.page,
+          4,
+          43,
+          left: (href: 'c4', offset: 1300),
+        );
+        await couch.settle(30);
+        expect(find.text(_lines, skipOffstage: false), findsNothing);
+        expect(find.text('She let go.', skipOffstage: false), findsOneWidget);
+      },
+      replies: {
+        ...replies,
+        'display/books/1/catch-up': (http.BaseRequest _) => jsonReply(
+          (asked++ == 0
+                  ? replies
+                  : _replies(lines: 'She let go.'))['display/books/1/catch-up']!
+              as Json,
+        ),
+      },
+    );
   });
 
   testWidgets('the row of choices stays whole without an evening choice', (

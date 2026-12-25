@@ -3,15 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/api/models.g.dart' show HomeHighlight;
 import '../../../data/catalog.dart';
 import '../../../domain/evening.dart';
-import '../../../domain/returning.dart';
 import '../../../kit.dart';
 import '../../chats/words.dart' show monthTitle;
 import '../../i18n/language.dart';
 import '../../library_session.dart';
-import '../../reading_spot.dart';
 import '../parts.dart' show quiet;
 import '../reading_length.dart';
 import '../seated_cover.dart';
+import 'last_stop.dart';
 import 'moment_card.dart';
 
 const _under = Color(0xe0ffffff);
@@ -20,38 +19,26 @@ class StoppedHere extends StatelessWidget {
   const StoppedHere(
     this.session,
     this.book,
-    this.found, {
+    this.stop, {
     required this.open,
     required this.hold,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
-  final Future<BookReturn?> found;
+  final LastStop stop;
   final VoidCallback open;
   final void Function(BuildContext card) hold;
 
-  static bool _movedOn(BookReturn at, CatalogBook book, ReadingSpot? spot) {
-    final left = spot?.book.id == book.id ? spot?.left : null;
-    final stopped = at.stopped;
-    return left != null &&
-        stopped != null &&
-        left != (href: stopped.href, offset: stopped.offset);
-  }
-
   @override
-  Widget build(BuildContext context) => FutureBuilder(
-    future: found,
-    builder: (context, asked) => ValueListenableBuilder(
-      valueListenable: session.readingSpot,
-      builder: (context, spot, _) {
-        final at = asked.data;
-        final lines = linesRead(at?.story.lastLines?.words ?? '');
-        return at == null || lines.isEmpty || _movedOn(at, book, spot)
-            ? const SizedBox.shrink()
-            : _card(context, lines, at.stopped?.chapter);
-      },
-    ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: stop,
+    builder: (context, _) {
+      final lines = linesRead(stop.at?.story.lastLines?.words ?? '');
+      return lines.isEmpty
+          ? const SizedBox.shrink()
+          : _card(context, lines, stop.at?.stopped?.chapter);
+    },
   );
 
   Widget _card(BuildContext context, String lines, int? chapter) {

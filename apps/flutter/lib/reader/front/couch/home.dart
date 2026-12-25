@@ -4,10 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/api/models.g.dart' show HomeHighlight;
 import '../../../data/catalog.dart';
-import '../../../data/catch_ups.dart';
 import '../../../data/discovery.dart';
 import '../../../domain/home_rows.dart';
-import '../../../domain/returning.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../components.dart';
@@ -26,6 +24,7 @@ import '../home_words.dart';
 import 'covers.dart';
 import 'hold_menu.dart';
 import 'home_hero.dart';
+import 'last_stop.dart';
 import 'look.dart';
 import 'moments.dart';
 import 'reading_lane.dart';
@@ -56,7 +55,7 @@ class CouchHome extends StatefulWidget {
 
 class _CouchHomeState extends State<CouchHome> {
   late HomeFeed _feed;
-  late Future<BookReturn?>? _left = _askLeft();
+  late final _stop = LastStop(session)..show(home.featured);
   int? _wpm;
 
   LibrarySession get session => widget.session;
@@ -76,21 +75,14 @@ class _CouchHomeState extends State<CouchHome> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.home == home) return;
     _feed = HomeFeed(session, home, _wpm!);
-    _left = _askLeft();
+    _stop.show(home.featured);
   }
 
-  Future<BookReturn?>? _askLeft() => switch (home.featured) {
-    final book?
-        when _started(book) &&
-            home.canRead &&
-            book.loan == null &&
-            !session.offline =>
-      ServerCatchUps(
-        session.api,
-        session.reader.id,
-      ).look(book.id).then<BookReturn?>((found) => found, onError: (_) => null),
-    _ => null,
-  };
+  @override
+  void dispose() {
+    _stop.dispose();
+    super.dispose();
+  }
 
   void _books(String title, List<CatalogBook> books) => unawaited(
     showPage<void>(context, CouchBooks(session, title, books, widget.details)),
@@ -209,11 +201,11 @@ class _CouchHomeState extends State<CouchHome> {
     );
   }
 
-  Widget? _stopped() => switch ((home.featured, _left)) {
-    (final book?, final found?) => StoppedHere(
+  Widget? _stopped() => switch (home.featured) {
+    final book? when _started(book) && home.canRead => StoppedHere(
       session,
       book,
-      found,
+      _stop,
       open: () => widget.listen(book),
       hold: (card) => showHoldMenu(card, session, book, widget.details),
     ),
