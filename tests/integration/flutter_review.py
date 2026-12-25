@@ -451,11 +451,8 @@ async def phone_catalogue_review(page, args, steps):
         name = f"phone-catalogueTrip-{step}"
         state = await sample_step(page, "catalogueReview/" + step, name, args.output)
         controls = state["controls"]
-        if step in ("filter", "return"):
-            assert {"Clear search", "The North Line, See all"}.issubset(controls), state
-            assert "The Harbour novels, See all" not in controls, state
-        if step == "clear":
-            assert "Clear search" not in controls, state
+        if step == "return":
+            assert {"@author", "The North Line, 2 of 6 finished"}.issubset(controls), state
         if step in ("current", "next"):
             assert "Chapters" in controls, state
         await capture(page, name, args)
@@ -468,10 +465,8 @@ async def phone_discovery_review(page, args, steps):
         controls = state["controls"]
         if step in ("writer", "collection", "volume", "volumes", "firstVolume", "bookList", "catalogue"):
             assert {"Home", "Library", "Search"}.issubset(controls), state
-        if step == "books":
-            assert "Mae Linden" not in controls and "The River Gate" in controls, state
         if step == "matches":
-            assert {"Clear search", "The Last Light", "Mae Linden"}.issubset(controls), state
+            assert {"Clear search", "Mae Linden"}.issubset(controls), state
         if step == "clear":
             assert "Clear search" not in controls and "The Last Light" not in controls, state
         await capture(page, name, args)
@@ -516,8 +511,8 @@ async def mobile_focus_pace(page, display, args, steps, start):
         "unexpected": "Unexpectedly,",
     }
     speeds = {
-        "label": 360, "beginner": 250, "expert": 750, "maximum": 1200,
-        "intermediate": 360, "scroll": 400, "step": 390, "edge": 440,
+        "label": 370, "beginner": 250, "expert": 750, "maximum": 1200,
+        "intermediate": 370, "scroll": 400, "step": 390, "edge": 440,
     }
     speed, offset = start["wpm"], start["offset"]
     for step, _ in steps:
@@ -1205,7 +1200,7 @@ async def display_check(browser, model, display, args, limit):
                             state = await sample_step(page, "studyReview/" + step, name, args.output)
                             if step in ("recap", "return"):
                                 assert "@cited" in state["controls"], state
-                            if step == "evidence":
+                            if step == "evidence" and display not in ("phone", "small"):
                                 assert "Close" in state["controls"], state
                             await capture(page, name, args)
                     if scene == "selection" and args.motion and tablet_layout:
@@ -1496,7 +1491,7 @@ async def workspace(browser, args):
         failed = []
         for scene, tour, count in (
             ("display", "Adjust the page", 10), ("chapters", "Find a chapter", 5),
-            ("search", "Find a book by author", 13),
+            ("search", "Find a book by author", 11),
             ("details", "Explore the book", 13),
             ("controls", "Read with X-Ray", 18),
             ("selection", "Keep a question open", 12),

@@ -84,8 +84,8 @@ void main() {
         store.keys,
         containsAll([
           'search.found',
-          'chat.drafts',
-          'chat.unread',
+          'chat.drafts.$owner',
+          'chat.unread.$owner',
           'notebook.page.$owner.page-1',
         ]),
       );

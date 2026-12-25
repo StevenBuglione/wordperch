@@ -6,7 +6,8 @@ class UnreadChats {
   UnreadChats(this.store, this.owner);
   final QueueStore? store;
   final String owner;
-  static const _key = 'chat.unread';
+  static const unnamed = ['chat.unread'];
+  late final _key = 'chat.unread.$owner';
   static const most = 200;
 
   static Set<String> decode(String? raw) {
@@ -30,10 +31,11 @@ class UnreadChats {
         bucket[_key] = ids.isEmpty ? null : jsonEncode(ids.take(most).toList()),
   );
 
-  Future<void> _access(void Function(Map<String, String?> bucket) use) async {
+  Future<void> _access(Mutation use) async {
     try {
-      await store?.access(['notes.lastReader', _key], (bucket) {
-        if (bucket['notes.lastReader'] == owner) use(bucket);
+      await store?.access([_key, ...unnamed], (bucket) {
+        forget(bucket, unnamed);
+        use(bucket);
       });
     } on Object catch (_) {}
   }

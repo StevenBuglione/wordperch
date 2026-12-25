@@ -194,7 +194,7 @@ pub(in crate::api) async fn prepare<S: Services>(
     };
     let copy = Box::pin(store(api, reader, book, input)).await?;
     pages::keep_starts(api, &copy).await;
-    if format_reusable(&copy.text_version)
+    if prepared::REUSABLE_TEXT_VERSIONS.contains(&copy.text_version.as_str())
         && let Some(revision) = &revision
         && !reused
     {
@@ -218,10 +218,6 @@ pub(in crate::api) async fn prepare<S: Services>(
         tokio::spawn(async move { evict(&api, Some(&keep)).await });
     }
     Ok(copy)
-}
-
-fn format_reusable(version: &str) -> bool {
-    prepared::REUSABLE_TEXT_VERSIONS.contains(&version)
 }
 
 struct StoreInput {

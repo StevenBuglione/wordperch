@@ -244,7 +244,7 @@ class UnsentWork {
         notes += items.length;
       } else if (key.startsWith('notebook.unsent')) {
         pages += items.length;
-      } else if (key == 'chat.drafts') {
+      } else if (key.startsWith('chat.drafts')) {
         chats += _chats(value);
       }
     }
