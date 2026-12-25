@@ -54,10 +54,12 @@ class TvSpoken extends StatelessWidget {
         ),
       ],
     );
-    Widget other(ReadRange range) => ExcludeSemantics(
+    Widget other(ReadRange range, {int? lines}) => ExcludeSemantics(
       child: Text(
         track.text.substring(range.start, range.end).trim(),
         style: beside,
+        maxLines: lines,
+        overflow: lines == null ? null : TextOverflow.ellipsis,
       ),
     );
     return LayoutBuilder(
@@ -84,7 +86,8 @@ class TvSpoken extends StatelessWidget {
                 box.maxHeight * .9 - height,
                 box.maxHeight * .1,
               );
-        return ClipRect(
+        return _Edge(
+          height > room,
           child: _Arriving(
             key: ValueKey((player.r.href, index)),
             child: Stack(
@@ -103,7 +106,7 @@ class TvSpoken extends StatelessWidget {
                     left: 0,
                     right: 0,
                     top: top + height + _between,
-                    child: other(track.sentences[index + 1]),
+                    child: other(track.sentences[index + 1], lines: 2),
                   ),
               ],
             ),
@@ -127,4 +130,29 @@ class _Arriving extends StatelessWidget {
     builder: (_, value, child) =>
         Transform.translate(offset: Offset(0, 54 * value), child: child),
   );
+}
+
+class _Edge extends StatelessWidget {
+  const _Edge(this.soft, {required this.child});
+  final bool soft;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => soft
+      ? ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (box) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0x00000000),
+              Color(0xff000000),
+              Color(0xff000000),
+              Color(0x00000000),
+            ],
+            stops: [.03, .17, .8, 1],
+          ).createShader(box),
+          child: child,
+        )
+      : ClipRect(child: child);
 }

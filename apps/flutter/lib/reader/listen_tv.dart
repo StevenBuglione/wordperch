@@ -112,23 +112,7 @@ class TvListen extends StatelessWidget {
         child: text(words.readerListenTvNoVoice, 40, align: TextAlign.center),
       );
     }
-    return RepaintBoundary(
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (box) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0x00000000),
-            Color(0xff000000),
-            Color(0xff000000),
-            Color(0x00000000),
-          ],
-          stops: [.03, .17, .8, 1],
-        ).createShader(box),
-        child: TvSpoken(player),
-      ),
-    );
+    return RepaintBoundary(child: TvSpoken(player));
   }
 
   Widget _notice(String above, String title, String doing) => Column(
