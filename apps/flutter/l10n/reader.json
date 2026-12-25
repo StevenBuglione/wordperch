@@ -7644,8 +7644,8 @@
     "es": "El software libre con el que está hecho WordPerch."
   },
   "couchToday": {
-    "en": "Today",
-    "es": "Hoy"
+    "en": "Minutes today",
+    "es": "Minutos hoy"
   },
   "couchMinutes": {
     "en": "Minutes",

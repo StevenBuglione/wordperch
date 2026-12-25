@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/couch/keeper.dart';
+import '../../ui/couch/standing.dart';
 
 class CouchPanes extends StatefulWidget {
   const CouchPanes({
@@ -266,7 +268,25 @@ class ReadStep extends StatefulWidget {
 }
 
 class _ReadStepState extends State<ReadStep> {
+  FocusNode? _own;
+  FocusNode? _wanted;
   bool _focused = false;
+
+  FocusNode get _node =>
+      widget.focusNode ?? (_own ??= FocusNode(debugLabel: 'Passage'));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.first) FocusKeeper.want(_wanted = _node);
+  }
+
+  @override
+  void dispose() {
+    if (_wanted case final node?) FocusKeeper.forget(node);
+    _own?.dispose();
+    super.dispose();
+  }
 
   double? _hidden({required bool below}) {
     final box = context.findRenderObject();
@@ -315,7 +335,7 @@ class _ReadStepState extends State<ReadStep> {
 
   @override
   Widget build(BuildContext context) => Focus(
-    focusNode: widget.focusNode,
+    focusNode: _node,
     autofocus: widget.first,
     onKeyEvent: _read,
     onFocusChange: _shown,
@@ -323,7 +343,7 @@ class _ReadStepState extends State<ReadStep> {
       decoration: BoxDecoration(
         color: _focused ? Tones.of(context).ink.withValues(alpha: .13) : null,
         borderRadius: BorderRadius.circular(UiCorner.group),
-        border: _focused && AccessScope.of(context)?.boldRing == true
+        border: _focused && FocusRing.wanted(context)
             ? Border.all(color: Tones.of(context).ink, width: 5)
             : null,
       ),
@@ -332,7 +352,10 @@ class _ReadStepState extends State<ReadStep> {
           horizontal: ReadStep.inset,
           vertical: 18,
         ),
-        child: SizedBox(width: double.infinity, child: widget.child),
+        child: Standing(
+          _focused,
+          child: SizedBox(width: double.infinity, child: widget.child),
+        ),
       ),
     ),
   );

@@ -5,6 +5,7 @@ import '../../domain/answer_source.dart';
 import '../../domain/answer_steps.dart';
 import '../../domain/chat_answer.dart';
 import '../../kit.dart';
+import '../../ui/couch/standing.dart';
 import '../answers/card.dart';
 import '../chat/answer_text.dart';
 import '../i18n/language.dart';
@@ -67,7 +68,7 @@ class CouchAnswer extends StatelessWidget {
                   child: PictureCard(picture, null, ask: (_) {}),
                 ),
                 radius: 48,
-                solidFocus: true,
+                look: FocusLook.lift,
               ),
             ),
           ),

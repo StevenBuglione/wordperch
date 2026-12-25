@@ -45,6 +45,11 @@ class _CouchActivityState extends State<CouchActivity> {
       'month': words.clientMonth,
       'year': words.clientYear,
     };
+    final facts = [
+      ('minutes', words.couchMinutes),
+      ('activeDays', words.couchDaysRead),
+      ('booksFinished', words.couchFinished),
+    ];
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -64,36 +69,37 @@ class _CouchActivityState extends State<CouchActivity> {
               gap(34),
               SizedBox(height: 190, child: _Days(stats)),
               gap(40),
+              Row(
+                children: [
+                  const Expanded(child: SizedBox.shrink()),
+                  for (final (_, unit) in facts)
+                    Expanded(
+                      child: text(
+                        unit,
+                        CouchText.small,
+                        color: muted,
+                        lines: 1,
+                      ),
+                    ),
+                ],
+              ),
               for (final MapEntry(:key, :value) in periods.entries)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Row(
-                    children: [
-                      Expanded(child: text(value, CouchText.body, lines: 1)),
-                      for (final (what, unit) in [
-                        ('minutes', words.couchMinutes),
-                        ('activeDays', words.couchDaysRead),
-                        ('booksFinished', words.couchFinished),
-                      ])
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              text(
-                                '${stats.periods[key]![what] ?? 0}',
-                                CouchText.name,
-                                bold: true,
-                              ),
-                              text(
-                                unit,
-                                CouchText.small,
-                                color: muted,
-                                lines: 1,
-                              ),
-                            ],
+                MergeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        Expanded(child: text(value, CouchText.body, lines: 1)),
+                        for (final (what, _) in facts)
+                          Expanded(
+                            child: text(
+                              '${stats.periods[key]![what] ?? 0}',
+                              CouchText.name,
+                              bold: true,
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
             ],

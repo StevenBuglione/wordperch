@@ -117,25 +117,27 @@ class _CouchNotePageState extends State<CouchNotePage> {
                 ),
                 gap(20),
                 Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (note.quote.trim().isNotEmpty)
-                          ReadStep(
-                            text(
-                              note.quote.trim(),
-                              CouchText.head,
-                              book: true,
-                              height: 1.42,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (note.quote.trim().isNotEmpty)
+                            ReadStep(
+                              text(
+                                note.quote.trim(),
+                                CouchText.head,
+                                book: true,
+                                height: 1.42,
+                              ),
                             ),
-                          ),
-                        if (body.isNotEmpty) ...[
-                          gap(12),
-                          for (final step in answerSteps(body))
-                            ReadStep(AnswerText(step, CouchText.name)),
+                          if (body.isNotEmpty) ...[
+                            gap(12),
+                            for (final step in answerSteps(body))
+                              ReadStep(AnswerText(step, CouchText.name)),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

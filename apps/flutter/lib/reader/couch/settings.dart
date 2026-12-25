@@ -8,6 +8,7 @@ import '../../data/release.dart' show appLabel;
 import '../../domain/narration.dart';
 import '../../domain/page_theme.dart';
 import '../../kit.dart';
+import '../../presets.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
 import '../../speech/speaker.dart';
@@ -342,20 +343,6 @@ class _CouchSettingsState extends State<CouchSettings> {
           focusNode: _node('licences'),
           focusChanged: (on) => _tell(words.couchLicencesNote, on),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            CouchRow.inset,
-            30,
-            CouchRow.inset,
-            0,
-          ),
-          child: text(
-            words.couchSettingsElsewhere,
-            CouchText.small,
-            color: muted,
-            height: 1.4,
-          ),
-        ),
       ],
     );
   }
@@ -377,7 +364,10 @@ class _Fact extends StatelessWidget {
         spacing: 24,
         children: [
           Expanded(child: text(name, CouchText.body)),
-          Flexible(child: text(value, CouchText.body, color: muted, lines: 1)),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: text(value, CouchText.body, color: muted, lines: 1),
+          ),
         ],
       ),
     ),
@@ -421,6 +411,14 @@ class _Beside extends StatelessWidget {
         gap(30),
         if (note case final line?)
           text(line, CouchText.small, color: muted, height: 1.45),
+        const Spacer(),
+        text(
+          context.words.couchSettingsElsewhere,
+          CouchText.small,
+          color: muted,
+          height: 1.4,
+        ),
+        SizedBox(height: Display.tv.bottom),
       ],
     );
   }

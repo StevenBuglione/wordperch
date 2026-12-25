@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/couch/standing.dart';
 import '../../ui/wp_glyph.dart';
 
 abstract final class CouchText {
@@ -70,7 +71,7 @@ class CouchRow extends StatelessWidget {
         return Semantics(
           selected: chosen || here,
           child: Container(
-            decoration: here
+            decoration: here && !Standing.of(context)
                 ? BoxDecoration(
                     color: tone.ink.withValues(alpha: .1),
                     borderRadius: BorderRadius.circular(UiCorner.group),

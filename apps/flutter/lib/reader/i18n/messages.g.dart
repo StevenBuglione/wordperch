@@ -2092,7 +2092,7 @@ class ReaderStrings {
   String get couchTheme => _language == 'es' ? "Color de la página" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé çöļöŕ ŏñé⟧" : "Page color";
   String get couchThemeNote => _language == 'es' ? "El papel detrás de las palabras cuando lees." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þåþéŕ ƀéĥîñđ ţĥé ŵöŕđš ŵĥéñ ýöû ŕéåđ. ŏñé ţŵŏ ţĥŕé⟧" : "The paper behind the words when you read.";
   String get couchThinking => _language == 'es' ? "Pensando…" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîñķîñĝ… ŏñé⟧" : "Thinking…";
-  String get couchToday => _language == 'es' ? "Hoy" : kDebugMode && _language == 'en-XA' ? "⟦Ţöđåý ŏñ⟧" : "Today";
+  String get couchToday => _language == 'es' ? "Minutos hoy" : kDebugMode && _language == 'en-XA' ? "⟦Ṁîñûţéš ţöđåý ŏñé⟧" : "Minutes today";
   String get couchTvName => _language == 'es' ? "Nombre de esta tele" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŢṼ’š ñåɱé ŏñé⟧" : "This TV’s name";
   String get couchTypeHow => _language == 'es' ? "Abre WordPerch en tu teléfono y toca la TV. Lo que escribas allí se pregunta aquí." : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé åñđ ţåþ ţĥé ŢṼ. Ŵĥåţ ýöû ţýþé ţĥéŕé îš åšķéđ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "Open WordPerch on your phone and tap the TV. What you type there is asked here.";
   String get couchTypeOnPhone => _language == 'es' ? "Escribir en el teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé öñ ýöûŕ þĥöñé ŏñé ţ⟧" : "Type on your phone";
