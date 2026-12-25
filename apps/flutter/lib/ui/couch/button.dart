@@ -17,6 +17,7 @@ class CouchButton extends StatelessWidget {
     this.round = false,
     this.edge = false,
     this.value,
+    this.face,
     super.key,
   });
   final String name;
@@ -25,6 +26,7 @@ class CouchButton extends StatelessWidget {
   final VoidCallback? hold;
   final bool first, round, edge;
   final String? value;
+  final Widget? face;
 
   static const tall = 76.0;
 
@@ -67,8 +69,14 @@ class CouchButton extends StatelessWidget {
         child: Center(child: WpGlyph(icon, size: 33, color: ink)),
       );
     }
+    if (face case final own?) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 40),
+        child: Center(widthFactor: 1, child: own),
+      );
+    }
     return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 176),
+      constraints: const BoxConstraints(minWidth: 160),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 36),
         child: Row(

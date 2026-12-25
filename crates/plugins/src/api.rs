@@ -307,6 +307,20 @@ impl wordperch_plugins_api::registry::Registries<Sqlite> for Registries {
     }
 
     #[inline]
+    fn with_owner_key(self, key: wordperch_plugins_api::registry::OwnerKey) -> Self {
+        Self::with_owner_key(self, key)
+    }
+
+    #[inline]
+    fn change_access(
+        &self,
+        id: &str,
+        input: Option<&wordperch_contract::types::PluginPullAccess>,
+    ) -> Result<(), Refused> {
+        Self::change_access(self, id, input).map_err(Into::into)
+    }
+
+    #[inline]
     fn registries(&self) -> Result<RegistryList, Refused> {
         Self::registries(self).map_err(Into::into)
     }

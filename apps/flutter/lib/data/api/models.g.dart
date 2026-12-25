@@ -12204,6 +12204,7 @@ enum MarketplaceCategory {
 
 final class MarketplaceGet {
   const MarketplaceGet({
+    this.receipt,
     required this.version,
     required this.permissions,
     this.registry,
@@ -12212,6 +12213,7 @@ final class MarketplaceGet {
   });
 
   factory MarketplaceGet.fromJson(Json json) => MarketplaceGet(
+    receipt: switch (json['receipt']) { null => null, final v => v as String },
     version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
     permissions: switch (json['permissions']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('permissions') },
     registry: switch (json['registry']) { null => null, final v => v as String },
@@ -12219,6 +12221,7 @@ final class MarketplaceGet {
     allow: switch (json['allow']) { final v? => v as bool, _ => throw const FormatException('allow') },
   );
 
+  final String? receipt;
   final String version;
   final List<String> permissions;
   final String? registry;
@@ -12226,6 +12229,7 @@ final class MarketplaceGet {
   final bool allow;
 
   Json toJson() => {
+    if (receipt != null) 'receipt': receipt!,
     'version': version,
     'permissions': permissions,
     if (registry != null) 'registry': registry!,
@@ -12236,6 +12240,7 @@ final class MarketplaceGet {
 
 final class MarketplaceItem {
   const MarketplaceItem({
+    this.release,
     required this.id,
     required this.name_,
     required this.icon,
@@ -12263,6 +12268,7 @@ final class MarketplaceItem {
   });
 
   factory MarketplaceItem.fromJson(Json json) => MarketplaceItem(
+    release: switch (json['release']) { null => null, final v => MarketplaceRelease.fromJson(v as Json) },
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     icon: switch (json['icon']) { final v? => v as String, _ => throw const FormatException('icon') },
@@ -12289,6 +12295,7 @@ final class MarketplaceItem {
     progress: switch (json['progress']) { null => null, final v => MarketplaceProgress.fromJson(v as Json) },
   );
 
+  final MarketplaceRelease? release;
   final String id;
   final String name_;
   final String icon;
@@ -12315,6 +12322,7 @@ final class MarketplaceItem {
   final MarketplaceProgress? progress;
 
   Json toJson() => {
+    if (release != null) 'release': release!.toJson(),
     'id': id,
     'name': name_,
     'icon': icon,
@@ -12411,6 +12419,38 @@ final class MarketplaceProgress {
     if (received != null) 'received': received!,
     if (total != null) 'total': total!,
     if (problem != null) 'problem': problem!,
+  };
+}
+
+final class MarketplaceRelease {
+  const MarketplaceRelease({
+    required this.source,
+    required this.signer,
+    required this.digest,
+    required this.channel,
+    required this.receipt,
+  });
+
+  factory MarketplaceRelease.fromJson(Json json) => MarketplaceRelease(
+    source: switch (json['source']) { final v? => v as String, _ => throw const FormatException('source') },
+    signer: switch (json['signer']) { final v? => v as String, _ => throw const FormatException('signer') },
+    digest: switch (json['digest']) { final v? => v as String, _ => throw const FormatException('digest') },
+    channel: switch (json['channel']) { final v? => v as String, _ => throw const FormatException('channel') },
+    receipt: switch (json['receipt']) { final v? => v as String, _ => throw const FormatException('receipt') },
+  );
+
+  final String source;
+  final String signer;
+  final String digest;
+  final String channel;
+  final String receipt;
+
+  Json toJson() => {
+    'source': source,
+    'signer': signer,
+    'digest': digest,
+    'channel': channel,
+    'receipt': receipt,
   };
 }
 
@@ -15800,6 +15840,62 @@ enum PluginChangeHow {
   String toJson() => wire;
 }
 
+final class PluginChannel {
+  const PluginChannel({
+    required this.namespace,
+    required this.name_,
+    required this.plugins,
+    required this.curators,
+    required this.verifiers,
+    required this.maximumAge,
+    required this.host,
+    required this.sdk,
+    required this.runner,
+    required this.policy,
+    this.helpers,
+  });
+
+  factory PluginChannel.fromJson(Json json) => PluginChannel(
+    namespace: switch (json['namespace']) { final v? => v as String, _ => throw const FormatException('namespace') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    plugins: switch (json['plugins']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('plugins') },
+    curators: switch (json['curators']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('curators') },
+    verifiers: switch (json['verifiers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('verifiers') },
+    maximumAge: switch (json['maximumAge']) { final v? => (v as num).toInt(), _ => throw const FormatException('maximumAge') },
+    host: switch (json['host']) { final v? => v as String, _ => throw const FormatException('host') },
+    sdk: switch (json['sdk']) { final v? => v as String, _ => throw const FormatException('sdk') },
+    runner: switch (json['runner']) { final v? => v as String, _ => throw const FormatException('runner') },
+    policy: switch (json['policy']) { final v? => v as String, _ => throw const FormatException('policy') },
+    helpers: switch (json['helpers']) { null => null, final v => v as String },
+  );
+
+  final String namespace;
+  final String name_;
+  final List<String> plugins;
+  final List<String> curators;
+  final List<String> verifiers;
+  final int maximumAge;
+  final String host;
+  final String sdk;
+  final String runner;
+  final String policy;
+  final String? helpers;
+
+  Json toJson() => {
+    'namespace': namespace,
+    'name': name_,
+    'plugins': plugins,
+    'curators': curators,
+    'verifiers': verifiers,
+    'maximumAge': maximumAge,
+    'host': host,
+    'sdk': sdk,
+    'runner': runner,
+    'policy': policy,
+    if (helpers != null) 'helpers': helpers!,
+  };
+}
+
 final class PluginContract {
   const PluginContract({
     required this.contract,
@@ -16204,6 +16300,38 @@ final class PluginProgram {
   };
 }
 
+final class PluginPullAccess {
+  const PluginPullAccess({
+    required this.path,
+    this.username,
+    required this.secret,
+    this.ca,
+    this.expiresAt,
+  });
+
+  factory PluginPullAccess.fromJson(Json json) => PluginPullAccess(
+    path: switch (json['path']) { final v? => v as String, _ => throw const FormatException('path') },
+    username: switch (json['username']) { null => null, final v => v as String },
+    secret: switch (json['secret']) { final v? => v as String, _ => throw const FormatException('secret') },
+    ca: switch (json['ca']) { null => null, final v => v as String },
+    expiresAt: switch (json['expiresAt']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String path;
+  final String? username;
+  final String secret;
+  final String? ca;
+  final int? expiresAt;
+
+  Json toJson() => {
+    'path': path,
+    if (username != null) 'username': username!,
+    'secret': secret,
+    if (ca != null) 'ca': ca!,
+    if (expiresAt != null) 'expiresAt': expiresAt!,
+  };
+}
+
 final class PluginRegistry {
   const PluginRegistry({
     required this.id,
@@ -16318,22 +16446,30 @@ final class PluginRegistryInput {
     required this.label,
     required this.url,
     required this.publicKeys,
+    this.access,
+    this.channel,
   });
 
   factory PluginRegistryInput.fromJson(Json json) => PluginRegistryInput(
     label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
     url: switch (json['url']) { final v? => v as String, _ => throw const FormatException('url') },
     publicKeys: switch (json['publicKeys']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('publicKeys') },
+    access: switch (json['access']) { null => null, final v => PluginPullAccess.fromJson(v as Json) },
+    channel: switch (json['channel']) { null => null, final v => PluginChannel.fromJson(v as Json) },
   );
 
   final String label;
   final String url;
   final List<String> publicKeys;
+  final PluginPullAccess? access;
+  final PluginChannel? channel;
 
   Json toJson() => {
     'label': label,
     'url': url,
     'publicKeys': publicKeys,
+    if (access != null) 'access': access!.toJson(),
+    if (channel != null) 'channel': channel!.toJson(),
   };
 }
 
@@ -16462,6 +16598,7 @@ enum PluginStatus {
 
 final class PluginUpdate {
   const PluginUpdate({
+    this.release,
     required this.kind,
     required this.id,
     required this.name_,
@@ -16479,6 +16616,7 @@ final class PluginUpdate {
   });
 
   factory PluginUpdate.fromJson(Json json) => PluginUpdate(
+    release: switch (json['release']) { null => null, final v => MarketplaceRelease.fromJson(v as Json) },
     kind: switch (json['kind']) { final v? => PluginUpdateKind.fromJson(v), _ => throw const FormatException('kind') },
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
@@ -16495,6 +16633,7 @@ final class PluginUpdate {
     progress: switch (json['progress']) { null => null, final v => MarketplaceProgress.fromJson(v as Json) },
   );
 
+  final MarketplaceRelease? release;
   final PluginUpdateKind kind;
   final String id;
   final String name_;
@@ -16511,6 +16650,7 @@ final class PluginUpdate {
   final MarketplaceProgress? progress;
 
   Json toJson() => {
+    if (release != null) 'release': release!.toJson(),
     'kind': kind.toJson(),
     'id': id,
     'name': name_,

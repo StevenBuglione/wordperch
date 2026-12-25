@@ -33,6 +33,7 @@ import 'settings/heading.dart';
 enum BookMenuResult { finish, returned, about }
 
 typedef BookMenuPage = Future<BookMenuResult?> Function(BuildContext context);
+typedef BookMenuDoor = ({String name, IconData icon, VoidCallback open});
 
 Future<Object?> followBookMenu(
   BuildContext context,
@@ -56,8 +57,10 @@ class BookActions extends StatefulWidget {
     this.shared = false,
     this.asked,
     this.answers,
+    this.doors = const [],
     super.key,
   });
+  final List<BookMenuDoor> doors;
   final BookMenuAnswers? answers;
   final Future<Json>? asked;
   final bool compact, preview, shared;
@@ -348,6 +351,16 @@ class _BookActions extends State<BookActions> {
                   w.readerAboutBook,
                   Icons.info_outline,
                 ),
+              for (final door in widget.doors)
+                GlassMenuItem(
+                  () => Navigator.pop<BookMenuPage>(context, (_) async {
+                    door.open();
+                    return null;
+                  }),
+                  door.name,
+                  door.icon,
+                ),
+              if (widget.doors.isNotEmpty) null,
               GlassMenuItem(
                 () => readNext(marks),
                 w.clientReadNext,

@@ -2,17 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/catalog.dart';
-import '../../../data/reading_settings.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
-import '../../../ui/couch/button.dart';
-import '../../../ui/glass_menu.dart';
+import '../../../ui/couch/press.dart';
 import '../../i18n/language.dart';
-import '../../library_session.dart';
-import '../../shelves.dart';
-import '../fact_strip.dart';
-import '../reading_button.dart';
+import '../parts.dart';
 import 'long_text.dart';
 import 'look.dart';
 
@@ -20,206 +14,176 @@ class GroupHead extends StatelessWidget {
   const GroupHead(
     this.title, {
     this.picture,
-    this.under,
-    this.facts = const [],
+    this.facts = '',
     this.about,
     this.aboutTitle,
-    this.line,
-    this.actions = const [],
+    this.notes = const [],
     super.key,
   });
   final Widget? picture;
-  final String title;
-  final String? under, about, aboutTitle, line;
-  final List<FactCell> facts;
-  final List<Widget> actions;
+  final String title, facts;
+  final String? about, aboutTitle;
+  final List<String> notes;
 
-  static const tall = 500.0;
+  static const face = 256.0;
+  static const _above = 118.0, _start = 386.0, _between = 48.0;
+  static const _wide = 900.0, _down = 32.0, _below = 58.0;
 
   @override
   Widget build(BuildContext context) {
-    final words = context.words;
-    final long = title.length > 34;
-    final soft = Tones.of(context).coverCaption;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        CouchSize.edge,
-        MediaQuery.paddingOf(context).top + 34,
-        CouchSize.edge,
-        CouchSize.between,
-      ),
-      child: Row(
-        spacing: 76,
-        children: [
-          ?picture,
-          Expanded(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: picture == null ? 0 : tall,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: text(
-                      title,
-                      long ? 58 : CouchSize.hero,
-                      weight: FontWeight.w700,
-                      tracking: long ? -1.5 : -2,
-                      height: 1.07,
-                      lines: 3,
-                    ),
+    final told = about?.replaceAll(RegExp(r'\s*\n\s*'), ' ').trim() ?? '';
+    return CouchBand(
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          picture == null ? CouchSize.edge : _start,
+          _above,
+          CouchSize.edge,
+          _below,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (picture case final shown?) ...[
+              SizedBox.square(dimension: face, child: shown),
+              gap(_between),
+            ],
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: _wide,
+                  minWidth: _wide,
+                  minHeight: face,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: _down),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: text(
+                          title,
+                          60,
+                          weight: FontWeight.w600,
+                          tracking: -1,
+                          height: 1.2,
+                          lines: 2,
+                        ),
+                      ),
+                      gap(4),
+                      text(
+                        facts,
+                        25,
+                        weight: FontWeight.w600,
+                        color: quiet(context),
+                        height: 1.25,
+                        lines: 2,
+                      ),
+                      if (told.isNotEmpty) ...[
+                        gap(12),
+                        _Told(told, about!, aboutTitle ?? title, notes),
+                      ] else if (notes.isNotEmpty) ...[
+                        gap(12),
+                        text(
+                          notes.join('\n'),
+                          CouchSize.note,
+                          color: quiet(context),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (under case final said?) ...[
-                    gap(12),
-                    text(said, CouchSize.name, color: soft, lines: 2),
-                  ],
-                  if (about case final told? when told.isNotEmpty) ...[
-                    gap(22),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1180),
-                      child: text(
-                        told.replaceAll(RegExp(r'\s*\n\s*'), ' '),
-                        CouchSize.title,
-                        color: soft,
-                        height: 1.42,
-                        lines: 3,
-                      ),
-                    ),
-                  ],
-                  if (facts.length > 1) ...[gap(26), _Facts(facts)],
-                  if (line case final said?) ...[
-                    gap(26),
-                    text(said, CouchSize.title, color: soft, lines: 2),
-                  ],
-                  if (actions.isNotEmpty || (about?.isNotEmpty ?? false)) ...[
-                    gap(30),
-                    CouchBand(
-                      child: Wrap(
-                        spacing: 24,
-                        runSpacing: 20,
-                        children: [
-                          ...actions,
-                          if (about case final told? when told.isNotEmpty)
-                            CouchButton(
-                              words.tvReadMore,
-                              Icons.article_outlined,
-                              () => unawaited(
-                                showLongText(
-                                  context,
-                                  aboutTitle ?? title,
-                                  told,
-                                ),
-                              ),
-                              first: actions.isEmpty,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _Facts extends StatelessWidget {
-  const _Facts(this.cells);
-  final List<FactCell> cells;
+class _Told extends StatelessWidget {
+  const _Told(this.line, this.whole, this.title, this.notes);
+  final String line, whole, title;
+  final List<String> notes;
+
+  static const _lines = 3;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 56,
-    runSpacing: 18,
-    children: [
-      for (final cell in cells)
-        MergeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              text(
-                cell.label,
-                CouchSize.note,
-                color: Tones.of(context).coverCaption,
-              ),
-              text(
-                [cell.value, ?cell.note].join(', '),
-                CouchSize.body,
-                weight: FontWeight.w600,
-                tracking: -.4,
-              ),
-            ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final more = context.words.couchMore;
+      final scaler = MediaQuery.textScalerOf(context);
+      final style = type(
+        25,
+        weight: FontWeight.w500,
+        height: 1.36,
+        color: Tones.of(context).ink,
+      );
+      InlineSpan said(int length, {Color? ink}) => TextSpan(
+        style: style.copyWith(color: ink),
+        children: length == line.length && notes.isEmpty
+            ? [TextSpan(text: line)]
+            : [
+                TextSpan(
+                  text: length == line.length
+                      ? '$line '
+                      : '${line.substring(0, length).trimRight()}\u2026 ',
+                ),
+                TextSpan(
+                  text: more,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
+      );
+      final length = _fits(context, said, scaler, box.maxWidth);
+      if (length == line.length && notes.isEmpty) {
+        return Text.rich(said(length));
+      }
+      return CouchPress(
+        '$line, ${context.words.tvReadMore}',
+        () => unawaited(showLongText(context, title, whole, notes: notes)),
+        Builder(
+          builder: (context) => Text.rich(
+            said(length, ink: Tones.of(context).ink),
+            maxLines: _lines,
           ),
         ),
-    ],
+        radius: 18,
+        grow: false,
+        beyond: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      );
+    },
   );
-}
 
-class ReadBook extends StatelessWidget {
-  const ReadBook(
-    this.session,
-    this.book,
-    this.open, {
-    this.label,
-    this.first = true,
-    super.key,
-  });
-  final LibrarySession session;
-  final CatalogBook book;
-  final BookAction open;
-  final String? label;
-  final bool first;
-
-  void _read() => (session.readBook ?? open)(book);
-
-  Future<void> _choose(BuildContext button, ReadingWay now) async {
-    final words = button.words;
-    final names = {
-      ReadingWay.focus: words.settingsFocus,
-      ReadingWay.listen: words.settingsListen,
-      ReadingWay.page: words.settingsPage,
-    };
-    final chosen = await showGlassMenu<ReadingWay>(
-      button,
-      dismiss: words.commonClose,
-      origin: AlignmentDirectional.topStart,
-      width: 360,
-      items: [
-        for (final MapEntry(:key, :value) in readingMarks.entries)
-          GlassMenuItem(key, names[key]!, value, checked: key == now),
-      ],
+  int _fits(
+    BuildContext context,
+    InlineSpan Function(int length) said,
+    TextScaler scaler,
+    double width,
+  ) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: _lines,
     );
-    if (chosen != null) await readIn(session, book, chosen, _read);
-  }
+    bool whole(int length) {
+      painter
+        ..text = said(length)
+        ..layout(maxWidth: width);
+      return !painter.didExceedMaxLines;
+    }
 
-  @override
-  Widget build(BuildContext context) {
-    final words = context.words;
-    return FutureBuilder<ReadingWay>(
-      key: ValueKey(book.id),
-      future: session.openingWay(book.id),
-      builder: (context, state) {
-        final way =
-            session.returningWay(book.id) ?? state.data ?? ReadingWay.page;
-        return CouchButton(
-          label ??
-              switch (book.status) {
-                'finished' => words.notesOpenBook,
-                'reading' => words.libraryBookResume,
-                _ => words.libraryStartReading,
-              },
-          readingMarks[way],
-          _read,
-          hold: () => unawaited(_choose(context, way)),
-          first: first,
-        );
-      },
-    );
+    final stops = [
+      for (final gap in RegExp(r'\s').allMatches(line)) gap.start,
+      line.length,
+    ];
+    var least = 0, most = stops.length - 1;
+    while (least < most) {
+      final middle = (least + most + 1) ~/ 2;
+      whole(stops[middle]) ? least = middle : most = middle - 1;
+    }
+    painter.dispose();
+    return stops[least];
   }
 }

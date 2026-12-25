@@ -218,6 +218,7 @@ async fn a_private_podman_runs_a_sandboxed_program_and_keeps_its_sign_in() {
 
 async fn earlier_version_left(image: &str, more: &[&str]) -> String {
     let mut create = tokio::process::Command::new(setting("WORDPERCH_LIVE_PODMAN"));
+    create.env("XDG_RUNTIME_DIR", setting("WORDPERCH_LIVE_RUNTIME_DIR"));
     create.args(["create", "--network=none", "--label=dev.wordperch.agent=agent"]);
     create.arg("--label=dev.wordperch.agent.provider=claude");
     let created = create.args(more).args([image, "sleep 60"]).output().await;

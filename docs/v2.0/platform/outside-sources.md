@@ -11,7 +11,7 @@ Each server asks the sources itself. Nothing passes through the project or a ser
 | Running the plugin | `crates/plugins/src/running/facts.rs` |
 | Sending the requests | `crates/net/src/outside.rs` |
 | Filling authors in the background | `crates/http/src/api/people/looking.rs` |
-| Open Library, Wikipedia | [`plugins/open-library`](../../../plugins/open-library), [`plugins/wikipedia`](../../../plugins/wikipedia) |
+| Open Library, Wikipedia | [`wordperch-plugins/plugins/openlibrary`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/openlibrary), [`wordperch-plugins/plugins/wikipedia`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wikipedia) |
 
 ## Who does what
 
@@ -114,6 +114,6 @@ A backup holds the records, the order and an admin's choices. Portraits from a s
 - `crates/sources/src/tests.rs`: matching, licences, pacing, order and repeats.
 - `crates/http/src/api/people/tests/outside.rs`: an author's page filled from two sources, private books, an admin's choice, and a source that is down.
 - `crates/http/src/api/adding/tests/looking.rs`: added books looked up, and no request for one that a reader keeps private from AI.
-- `plugins/open-library` and `plugins/wikipedia`: tests on hand-written replies in the shape of the public APIs.
+- [`wordperch-plugins/plugins/openlibrary`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/openlibrary) and [`wordperch-plugins/plugins/wikipedia`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wikipedia): tests on hand-written replies in the shape of the public APIs.
 
 No test uses the network. Neither plugin has been run against the real services yet.

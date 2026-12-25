@@ -49,6 +49,8 @@ class SampleReplies extends http.BaseClient {
       final http.Response? Function(http.BaseRequest) asked => asked(request),
       final http.Response? Function() now => now(),
       final Future<http.Response> Function() later => await later(),
+      final Future<http.Response?> Function(http.BaseRequest) later =>
+        await later(request),
       _ => null,
     };
     if (answer == null && reply is! Json && path == 'admin/glance') {

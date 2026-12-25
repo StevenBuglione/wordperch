@@ -34,6 +34,8 @@ import 'composer/page.dart';
 import 'composer/switch.dart';
 import 'couch/account.dart';
 import 'couch/activity.dart';
+import 'couch/chats.dart';
+import 'couch/notes.dart';
 import 'couch/settings.dart';
 import 'couch/talk_page.dart';
 import 'desktop_escape.dart';
@@ -115,7 +117,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   ListeningItem? get reading => listening.item;
   @override
-  void listen(CatalogBook book) => unawaited(read(book, null, null, true));
+  void listen(CatalogBook book) => unawaited(hear(book));
   @override
   void stopListening() => unawaited(listening.finish());
   @override
@@ -308,6 +310,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   ReaderLocation? removedBook;
   bool inspectingNote = false, notebookBusy = false;
   final notebookKey = GlobalKey<NotebookPageState>();
+  final couchChats = GlobalKey<CouchChatsState>();
+  final couchNotes = GlobalKey<CouchNotesState>();
   final notebookStage = GlobalKey<NotebookStageState>();
   bool olderNotes = false;
   bool get pagedNotes => displayOf(context).mobile && !session.api.isDisplay;
@@ -348,7 +352,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   void openStudyNote({bool due = false, SavedTarget? saved}) {
-    if (displayOf(context).couch) return;
+    if (displayOf(context).couch) {
+      tab(Destination.notebook);
+      if (saved == null) return;
+      return WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(couchNotes.currentState?.show(saved.id)),
+      );
+    }
     setHighlights(false);
     setState(() => olderNotes = due || saved != null);
     tab(Destination.notebook);
@@ -800,7 +810,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             book,
             open: open,
             read: (book, {href, citation, listen = false}) =>
-                unawaited(read(book, href, citation, listen)),
+                unawaited(listen ? hear(book) : read(book, href, citation)),
           )
         : ListenableBuilder(
             listenable: shelfChanges,
@@ -813,8 +823,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                   book,
                   open,
                   read,
-                  listen: (book) =>
-                      read(book, null, null, true, null, localDock),
+                  listen: (book) => hear(book, localDock),
                   dock: shelfPlayer(context, key: localDock),
                   navigation: nestedNavigation,
                 ),
@@ -853,11 +862,27 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (parked != null) {
       return parked.player.canPause
           ? parked.player.toggle()
-          : unawaited(read(parked.book));
+          : unawaited(speak(parked.book));
     }
     final book = (await session.home).featured;
-    if (book != null && mounted && !atBook) unawaited(read(book));
+    if (book != null && mounted && !atBook) unawaited(speak(book));
   }
+
+  Future<void> speak(CatalogBook book) =>
+      read(book, null, null, false, null, null, null, null, null, true);
+
+  Future<void> hear(CatalogBook book, [GlobalKey? dock]) => read(
+    book,
+    null,
+    null,
+    true,
+    null,
+    dock,
+    null,
+    null,
+    null,
+    displayOf(context).couch,
+  );
 
   Future<void> read(
     CatalogBook book, [
@@ -869,6 +894,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Rect? lifted,
     ReadingLaunch? launch,
     HeldMove? move,
+    bool speaks = false,
   ]) async {
     if (listening.saving) return;
     final parked = listening.item;
@@ -941,6 +967,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
               if (session.api.isDisplay) controlDocked(player);
             },
             startListening: listen,
+            speaks: speaks,
             move: move,
             onReturn: session.rememberReading,
             person: person,
@@ -956,6 +983,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       href = null;
       citation = null;
       listen = false;
+      speaks = false;
       move = null;
       person = null;
       if (!mounted) return;
@@ -1047,6 +1075,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     ),
   );
 
+  Future<void> couchSettings() =>
+      showPage<void>(context, CouchSettings(session, leave: widget.exit));
+
   Future<void> profile() async {
     if (displayOf(context).mobile && !session.api.isDisplay) {
       return openSettingsMenu(
@@ -1079,7 +1110,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         couch ? CouchActivity(session, open) : ActivityPage(session, open),
       );
     } else if (item == AccountAction.settings && couch) {
-      await showPage<void>(context, CouchSettings(session, leave: widget.exit));
+      await couchSettings();
     } else if (item == AccountAction.settings) {
       await openSettingsMenu(
         context,
@@ -1147,7 +1178,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ? homeScroll
           : null,
       resume: displayOf(context).couch ? resume : null,
-      listen: (book) => read(book, null, null, true),
+      listen: hear,
       passage: (mark) => unawaited(openMark(mark)),
       talk: session.reader.canAsk && newChatOn(context) ? hub : null,
       listeningBook: listening.visibleItem?.book.id,
@@ -1155,6 +1186,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Destination.library when displayOf(context).couch => CouchLibrary(
       session,
       open,
+      find: (scope) {
+        search.narrow(scope);
+        findBooks();
+      },
     ),
     Destination.library => LibraryTab(
       session,
@@ -1209,6 +1244,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       ),
     ),
+    Destination.ask when displayOf(context).couch => CouchChats(
+      session,
+      active: selected == Destination.ask,
+      onThread: rememberChat,
+      key: couchChats,
+    ),
     Destination.ask => AskWorkspace(
       session,
       active: selected == Destination.ask,
@@ -1219,6 +1260,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       activityButton: displayOf(context).narrow
           ? ActivityButton(session, openChat)
           : null,
+    ),
+    Destination.notebook when displayOf(context).couch => CouchNotes(
+      session,
+      active: selected == Destination.notebook,
+      visit: openNotePassage,
+      key: couchNotes,
     ),
     Destination.notebook =>
       pagedNotes
@@ -1392,11 +1439,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         child: CouchShell(
           session,
           doors: [
-            for (final item in CouchShell.tabs(
-              prefs,
-              chats: chats,
-              selected: selected,
-            ))
+            for (final item in CouchShell.tabs(prefs, chats: chats))
               (
                 item: item,
                 page: used.contains(item)
@@ -1422,13 +1465,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           searching: selected == Destination.library && search.searching,
           select: selectTab,
           find: findBooks,
-          step: () => false,
-          account: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 20,
-            children: [activity, account],
-          ),
-          player: player,
+          step: couchStep,
+          name: widget.reader.name,
+          profile: () => unawaited(profile()),
+          settings: () => unawaited(couchSettings()),
+          activity: activity,
+          player: player is CallStrip ? player : null,
         ),
       );
     }
@@ -1484,6 +1526,18 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           : null,
       child: frame,
     );
+  }
+
+  bool couchStep() => switch (selected) {
+    Destination.ask => couchChats.currentState?.back() ?? false,
+    Destination.notebook => couchNotes.currentState?.back() ?? false,
+    Destination.library when search.narrowed => listFromSearch(),
+    _ => false,
+  };
+
+  bool listFromSearch() {
+    leaveSearch();
+    return true;
   }
 
   @override

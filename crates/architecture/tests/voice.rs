@@ -19,7 +19,7 @@ const NEUTRAL: &[&str] = &[
     "crates/testkit/src/voice.rs",
     "crates/testkit/src/voice",
     "plugins/sdk",
-    "plugins/voice-agents",
+    "plugins/contract-fixtures/realtime.rs",
     "plugins/samples/hello-talk",
     "apps/flutter/lib/data/voice_agents.dart",
     "apps/flutter/lib/data/voice_wire.dart",

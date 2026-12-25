@@ -422,7 +422,7 @@ async fn another_version_keeps_the_folder_and_every_song_without_reading_them_ag
     let (before, folder) = (home.items(View::Tracks).await, home.folder().id);
     let playlists = home.items(View::Playlists).await;
     for version in ["1.9.0", "1.0.0"] {
-        let manifest = include_str!("../../../plugins/music-files/plugin.json");
+        let manifest = include_str!("../../../plugins/contract-fixtures/wordperch-music-files.json");
         let mut manifest: serde_json::Value = serde_json::from_str(manifest).unwrap();
         manifest["version"] = version.into();
         let package = wordperch_plugins::package::with_manifest(&songs::music_files(), &manifest.to_string());

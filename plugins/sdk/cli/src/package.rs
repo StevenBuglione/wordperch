@@ -42,6 +42,8 @@ const HARNESS: &str = "harness";
 const MODULE: [u8; 8] = *b"\0asm\x01\0\0\0";
 const COMPONENT: [u8; 8] = *b"\0asm\x0d\0\x01\0";
 
+pub use sha256_hex as sha256;
+
 pub fn sha256_hex(bytes: &[u8]) -> String {
     digest(&SHA256, bytes)
         .as_ref()

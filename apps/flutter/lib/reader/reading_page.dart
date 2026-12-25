@@ -126,6 +126,7 @@ class ReadingPage extends StatefulWidget {
     this.look,
     this.then,
     this.startListening = false,
+    this.speaks = false,
     this.move,
     super.key,
   });
@@ -138,7 +139,7 @@ class ReadingPage extends StatefulWidget {
   final ValueChanged<VoidCallback>? then;
   final String? person;
   final ReaderCitation? citation;
-  final bool startListening;
+  final bool startListening, speaks;
   final HeldMove? move;
   final LibrarySession session;
   final CatalogBook book;
@@ -497,6 +498,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           voice: listener,
         );
         widget.session.showOnTv(tv);
+        if (widget.speaks && r.listening) tv.startListening();
       }
       if (returning == null) {
         WidgetsBinding.instance.addPostFrameCallback(

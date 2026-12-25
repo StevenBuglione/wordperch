@@ -1122,7 +1122,7 @@ print({str(store)!r})
                 self.assertEqual(ns["sign_tv_package"].return_value, staged.args[4])
                 self.assertEqual(self.root / "deploy/household/start", staged.args[5])
                 self.assertEqual(store, staged.kwargs["store"])
-                self.assertEqual([self.root / "plugins/open-library/openlibrary.wasm"], staged.kwargs["plugins"])
+                self.assertEqual([self.root / "plugins/shelf/openlibrary.wasm"], staged.kwargs["plugins"])
             # Without include_tv, the Android TV APK is skipped during server/web/iPhone updates.
             for name in ("run", "stage", "sign_tv_package", "build_server", "verify_browser_startup"):
                 ns[name].reset_mock()
@@ -1139,7 +1139,7 @@ print({str(store)!r})
         self.assertTrue(self.h["needs_server_build"](["crates/http/src/api/voice.rs"]))
         self.assertFalse(self.h["needs_web_build"](["crates/http/src/api/voice.rs"]))
         self.assertFalse(self.h["needs_plugins_check"](["crates/http/src/api/voice.rs"]))
-        self.assertTrue(self.h["needs_plugins_check"](["plugins/open-library/src/lib.rs"]))
+        self.assertTrue(self.h["needs_plugins_check"](["plugins/shelf/openlibrary.wasm"]))
         build = self.h["build_candidate"]
         for name in ("apps/flutter/pubspec.lock", "apps/flutter/build/reader/flutter_bootstrap.js"):
             target = self.root / name

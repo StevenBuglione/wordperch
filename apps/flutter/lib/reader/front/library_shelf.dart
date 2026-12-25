@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../data/api.dart';
 import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart' as wire;
@@ -100,7 +102,9 @@ class LibraryShelf {
       syncing: page.syncing,
       arriving: page.arriving,
       tiles: tiles,
-      series: seriesFirst(series ?? const []).take(_stacks).toList(),
+      series: seriesFirst(
+        series ?? const [],
+      ).take(math.max(rows, _stacks)).toList(),
       authors: authorsFirst(authors ?? const []).take(rows).toList(),
       collections: (collections ?? const []).take(rows).toList(),
     );

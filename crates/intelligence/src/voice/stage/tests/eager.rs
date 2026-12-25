@@ -4,7 +4,7 @@ use super::*;
 fn antigravity_loads_the_picture_tools_up_front_and_they_fit() {
     let source = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../plugins/harnesses/antigravity/plugin.json"
+        "/../../plugins/contract-fixtures/wordperch-antigravity.json"
     );
     let plugin: Value = serde_json::from_slice(&std::fs::read(source).unwrap()).unwrap();
     let files = &plugin["harness"]["terminal"]["files"];

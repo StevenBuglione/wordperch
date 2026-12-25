@@ -56,6 +56,7 @@ class TvLink {
   final ValueListenable<TvControls?> controls;
   final OpenOnTv open;
   final TvTyping typing;
+  final phone = ValueNotifier(false);
   final _clock = Stopwatch()..start();
   final _done = <String>{};
   ReadingSession? current;
@@ -106,6 +107,7 @@ class TvLink {
       typing.removeListener(_changed);
     }
     typing.dispose();
+    phone.dispose();
     _life?.dispose();
     _letGo();
     current = null;
@@ -123,6 +125,7 @@ class TvLink {
     _away = true;
     _turn++;
     _told = null;
+    phone.value = false;
     _letGo();
     if (!_older) unawaited(_left());
   }
@@ -308,6 +311,7 @@ class TvLink {
           _server = waiting.server;
           if (again) unawaited(tell(anyway: true));
         }
+        if (waiting.commands.isNotEmpty) phone.value = true;
         for (final command in waiting.commands) {
           _after = command.id;
           if (_done.add(command.id)) await _carryOut(command.action);

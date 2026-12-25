@@ -85,9 +85,9 @@ class TvControls extends ChangeNotifier {
 
   void startListening() {
     if (r.original) return;
-    if (way == ReadingWay.listen) return play();
+    if (_voice != null && way == ReadingWay.listen) return play();
     _speaks = true;
-    r.listen();
+    if (way != ReadingWay.listen) r.listen();
   }
 
   bool get finished => switch (way) {
@@ -234,6 +234,7 @@ class TvControls extends ChangeNotifier {
   }
 
   void setMode(ReadingWay next) {
+    _speaks = false;
     if (next == way || r.original) return;
     next == ReadingWay.listen ? r.listen() : r.mode(next == ReadingWay.focus);
   }

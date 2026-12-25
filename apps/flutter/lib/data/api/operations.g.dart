@@ -497,6 +497,8 @@ enum Operation {
   pluginRegistriesList('GET', '/api/v2/admin/plugin-registries'),
   pluginRegistryAdd('POST', '/api/v2/admin/plugin-registries'),
   pluginRegistryRemove('DELETE', '/api/v2/admin/plugin-registries/{registry}'),
+  pluginRegistryAccess('PUT', '/api/v2/admin/plugin-registries/{registry}/access'),
+  pluginRegistryRevoke('DELETE', '/api/v2/admin/plugin-registries/{registry}/access'),
   pluginRegistryListing('GET', '/api/v2/admin/plugin-registries/{registry}/listing'),
   pluginRegistryInstall('POST', '/api/v2/admin/plugin-registries/{registry}/install'),
   adminPluginApprove('POST', '/api/v2/admin/plugins/{id}/approve'),

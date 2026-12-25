@@ -7363,6 +7363,7 @@ dependencies = [
  "wordperch-backup-storage-api",
  "wordperch-contract",
  "wordperch-core",
+ "wordperch-crypto",
  "wordperch-library-provider-api",
  "wordperch-music-api",
  "wordperch-sources-api",

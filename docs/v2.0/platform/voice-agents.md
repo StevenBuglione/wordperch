@@ -16,7 +16,7 @@ answers.
 | **The owner's voice service** | The owner enters an address, an optional key, a model and voices under Admin › AI and X-Ray › Live voice | A service that speaks the common realtime events over a WebSocket, whether at home or online |
 | **A voice agent plugin** | A plugin that translates another format | The owner approves it and enters its service's address |
 
-The common realtime format is itself a plugin, [`plugins/voice-agents/realtime`](../../../plugins/voice-agents/realtime),
+The common realtime format is itself a plugin, [`wordperch-plugins/plugins/wordperch-realtime`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wordperch-realtime),
 listed under Plugins as **Your own voice service**. Connecting a service installs it first, in the same flow. While it is
 turned off or removed, live voice through that service stops and Live voice says why. The address, key, model and voices
 are kept. So the last two ways are the same code path, and another plugin is only needed for another format.

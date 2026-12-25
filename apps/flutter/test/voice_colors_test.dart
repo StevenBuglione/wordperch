@@ -86,7 +86,7 @@ const approvedVoices = {
 };
 
 List<String> shipped(String plugin) {
-  final file = File('../../plugins/harnesses/$plugin/plugin.json');
+  final file = File('../../plugins/contract-fixtures/wordperch-$plugin.json');
   final manifest = jsonDecode(file.readAsStringSync()) as Json;
   final voices = (manifest['harness'] as Json)['voices'] as List;
   return [for (final voice in voices.cast<Json>()) voice['id'] as String];

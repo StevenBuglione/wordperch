@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -141,6 +142,8 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
   CouchBandsState? _bands;
   FocusNode? _last;
   bool _inside = false;
+  final _lit = ValueNotifier(false);
+  ValueListenable<bool> get lit => _lit;
 
   @override
   void didChangeDependencies() {
@@ -153,6 +156,7 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
   void dispose() {
     _bands?.remove(this);
     _group.dispose();
+    _lit.dispose();
     super.dispose();
   }
 
@@ -260,7 +264,7 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
       final next = at + (key == LogicalKeyboardKey.arrowRight ? 1 : -1);
       if (next < 0 || next >= open.length) {
         _last = open[at];
-        if (CouchEdge.of(context) == key) return KeyEventResult.ignored;
+        if (CouchEdge.opens(context, key)) return KeyEventResult.ignored;
         return KeyEventResult.handled;
       }
       _bands?.turned();
@@ -291,6 +295,7 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
   void _changed(bool inside) {
     if (inside && !_inside) _reveal();
     _inside = inside;
+    _lit.value = inside;
   }
 
   void _reveal() => WidgetsBinding.instance
@@ -329,12 +334,17 @@ class _BandScope extends InheritedWidget {
 }
 
 class CouchEdge extends InheritedWidget {
-  const CouchEdge(this.open, {required super.child, super.key});
+  const CouchEdge(this.open, {required super.child, this.also, super.key});
   final LogicalKeyboardKey open;
+  final LogicalKeyboardKey? also;
 
-  static LogicalKeyboardKey? of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<CouchEdge>()?.open;
+  static bool opens(BuildContext context, LogicalKeyboardKey key) =>
+      switch (context.getInheritedWidgetOfExactType<CouchEdge>()) {
+        final edge? => edge.open == key || edge.also == key,
+        null => false,
+      };
 
   @override
-  bool updateShouldNotify(CouchEdge old) => old.open != open;
+  bool updateShouldNotify(CouchEdge old) =>
+      old.open != open || old.also != also;
 }

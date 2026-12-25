@@ -107,6 +107,17 @@ class Couch {
     debugPrint('KEYS ${keys.length} of $most: $told');
   }
 
+  Future<void> menu(String page) async {
+    await back();
+    await press(Remote.arrowUp, 9);
+    for (var i = 0; i < 9 && !focused.endsWith(page); i++) {
+      await press(Remote.arrowDown);
+    }
+    expect(focused, endsWith(page));
+    await press(Remote.select);
+    await settle();
+  }
+
   Future<int> along(Remote key, String to, {int most = 60}) async {
     for (var i = 0; i <= most; i++) {
       if (lit.length == 1 && focused == to) return i;
