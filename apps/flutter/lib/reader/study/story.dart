@@ -247,6 +247,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
             : explain
             ? 'Source passage'
             : 'From your reading';
+        final serif = block['ai'] != true || !displayOf(context).mobile;
         final mark = audio.word;
         final scope = inBook ? _scope(request, page.upTo, compact: w) : '';
         final origin = scope.isEmpty
@@ -287,7 +288,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       : phone && !explain && value.length <= 210
                       ? onPhone(context, 22, 26)
                       : onPhone(context, 20, 21),
-                  book: true,
+                  book: serif,
                   color: Tones.of(context).ink,
                   height: 1.36,
                 ),
@@ -310,7 +311,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       : explain
                       ? PhoneText.lead
                       : PhoneText.heading,
-                  book: true,
+                  book: serif,
                   height: 1.36,
                 ),
               );
@@ -568,7 +569,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 text(
                   prompt['text'] as String? ?? '',
                   tv ? 28 : 19,
-                  book: true,
+                  book: !displayOf(context).mobile,
                   phone: PhoneText.body,
                 ),
                 if (prompt['ai'] == true)

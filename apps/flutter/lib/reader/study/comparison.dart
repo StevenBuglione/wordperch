@@ -220,7 +220,7 @@ class _AnswerState extends State<_Answer> {
           text(
             value,
             tv ? 31 : 21,
-            book: true,
+            book: !displayOf(context).mobile,
             height: 1.42,
             phone: PhoneText.lead,
           ),
