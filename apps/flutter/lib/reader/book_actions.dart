@@ -88,7 +88,8 @@ class _Places {
 
 class _BookActions extends State<BookActions> {
   static const _unanswered = <String, dynamic>{};
-  late Future<Json> request = widget.asked ?? fetch();
+  late Future<Json> request =
+      widget.asked ?? (widget.compact ? answers.askMarks() : fetch());
   bool busy = false;
   late final shared = SharedBooks(widget.session.api);
   BookMenuAnswers? _own;
@@ -567,7 +568,7 @@ class _BookActions extends State<BookActions> {
         ],
       );
     },
-    initial: widget.preview ? _unanswered : null,
+    initial: widget.compact ? answers.marks ?? _unanswered : null,
     retry: () => setState(() {
       request = fetch();
     }),
