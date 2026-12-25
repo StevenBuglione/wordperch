@@ -7928,8 +7928,8 @@
     "es": "Por libro"
   },
   "couchNoChats": {
-    "en": "No chats yet. Ask about a book on your phone, and the chat shows up here.",
-    "es": "Aún no hay chats. Pregunta por un libro en tu teléfono y el chat aparecerá aquí."
+    "en": "No chats yet. Your questions and their answers will be here.",
+    "es": "Aún no hay chats. Tus preguntas y sus respuestas estarán aquí."
   },
   "couchAboutAnHour": {
     "en": "About 1 hour",
@@ -8238,5 +8238,17 @@
   "couchPhoneReadyHow": {
     "en": "Talk or type there. The answer shows here.",
     "es": "Habla o escribe ahí. La respuesta aparece aquí."
+  },
+  "couchOneHighlight": {
+    "en": "1 highlight",
+    "es": "1 resaltado"
+  },
+  "couchHighlights": {
+    "en": "%1$d highlights",
+    "es": "%1$d resaltados"
+  },
+  "couchConnectToAsk": {
+    "en": "To ask about your books here, connect an AI account on your phone.",
+    "es": "Para preguntar por tus libros aquí, conecta una cuenta de IA en tu teléfono."
   }
 }

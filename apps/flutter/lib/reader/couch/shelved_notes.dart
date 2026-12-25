@@ -1,5 +1,6 @@
 import '../../domain/note_facts.dart';
 import '../../domain/notebook/journal.dart';
+import '../../domain/study_entry.dart';
 import '../i18n/language.dart';
 
 class ShelvedBook {
@@ -8,7 +9,7 @@ class ShelvedBook {
   final String title;
   final int pages;
   final sources = <String>{};
-  int kept = 0;
+  int marked = 0, written = 0;
 
   String get key => 'book:${id ?? title}';
 
@@ -19,12 +20,19 @@ class ShelvedBook {
 
   String count(ReaderStrings words) => [
     if (pages == 1) words.pagesOne else if (pages > 1) words.pagesMany(pages),
-    if (kept == 1)
-      words.pagesNoteOne
-    else if (kept > 1)
-      words.pagesNoteMany(kept),
+    if (marked == 1)
+      words.couchOneHighlight
+    else if (marked > 1)
+      words.couchHighlights(marked),
+    if (written == 1)
+      words.thinkingOneNote
+    else if (written > 1)
+      words.thinkingNotes('$written'),
   ].join('  ·  ');
 }
+
+bool _onlyMarked(NoteFacts note) =>
+    note.quote.trim().isNotEmpty && noteText(note.body).trim().isEmpty;
 
 List<ShelvedBook> shelvedBooks(NotebookHome? home, NoteCatalog catalog) {
   final books = <ShelvedBook>[];
@@ -45,9 +53,11 @@ List<ShelvedBook> shelvedBooks(NotebookHome? home, NoteCatalog catalog) {
       byTitle[same(first.book)] = book;
       loose.add(book);
     }
+    final marked = notes.where(_onlyMarked).length;
     book
       ..sources.add(source)
-      ..kept += notes.length;
+      ..marked += marked
+      ..written += notes.length - marked;
   }
   loose.sort((a, b) => same(a.title).compareTo(same(b.title)));
   return [...books, ...loose];

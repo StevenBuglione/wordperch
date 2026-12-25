@@ -12,6 +12,7 @@ import '../ask_controller.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'opening.dart';
 import 'panes.dart';
 import 'rows.dart';
 import 'talk.dart';
@@ -42,16 +43,17 @@ class CouchChatsState extends State<CouchChats> {
   final _rows = <String, FocusNode>{};
   final _new = FocusNode(debugLabel: 'New chat');
   GlobalKey<CouchTalkState> _talk = GlobalKey();
-  late AskController _chat = _start();
+  late AskController _chat;
   StreamSubscription<Json>? _events;
   Timer? _settle, _refresh;
   List<Json>? _history;
   String? _error, _open;
-  bool _chosen = false;
+  bool _chosen = false, _knowsAccount = false, _account = true;
 
   @override
   void initState() {
     super.initState();
+    _chat = _start();
     _events = widget.session.activity?.conversation.listen((event) {
       if (event['type'] != 'message') _soon();
     });
@@ -61,7 +63,11 @@ class CouchChatsState extends State<CouchChats> {
   @override
   void didUpdateWidget(CouchChats oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active) unawaited(_load());
+    if (widget.active && !oldWidget.active) {
+      unawaited(_load());
+      final chat = _chat;
+      unawaited(chat.refreshModels().whenComplete(() => _checkAccount(chat)));
+    }
   }
 
   @override
@@ -82,8 +88,17 @@ class CouchChatsState extends State<CouchChats> {
   AskController _start() {
     final chat = AskController(_remote, feed: widget.session.activity)
       ..addListener(_said);
-    unawaited(chat.refreshModels());
+    unawaited(chat.refreshModels().whenComplete(() => _checkAccount(chat)));
     return chat;
+  }
+
+  void _checkAccount(AskController chat) {
+    if (!mounted || chat != _chat) return;
+    if (_knowsAccount && _account == chat.canAsk) return;
+    setState(() {
+      _knowsAccount = true;
+      _account = chat.canAsk;
+    });
   }
 
   void _said() {
@@ -167,7 +182,7 @@ class CouchChatsState extends State<CouchChats> {
       (_talk.currentState?.back() ?? false) ||
       (_panes.currentState?.back() ?? false);
 
-  FocusNode? get _home => _rows[_open] ?? _new;
+  FocusNode? get _home => _rows[_open] ?? (_account ? _new : null);
 
   FocusNode _node(String id) =>
       _rows.putIfAbsent(id, () => FocusNode(debugLabel: 'Chat'));
@@ -181,9 +196,19 @@ class CouchChatsState extends State<CouchChats> {
   };
 
   @override
-  Widget build(BuildContext context) => _history == null && _error == null
-      ? const Center(child: CircularProgressIndicator())
-      : _chats(context);
+  Widget build(BuildContext context) {
+    if (_error == null && (_history == null || !_knowsAccount)) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return !_account && (_history?.isEmpty ?? false)
+        ? CouchNote(
+            context.words.couchConnectToAsk,
+            null,
+            icon: Icons.chat_bubble_outline,
+            alone: true,
+          )
+        : _chats(context);
+  }
 
   Widget _chats(BuildContext context) => CouchPanes(
     key: _panes,
@@ -205,16 +230,17 @@ class CouchChatsState extends State<CouchChats> {
     return CustomScrollView(
       slivers: [
         const SliverPadding(padding: EdgeInsets.only(top: CouchScroll.lead)),
-        SliverToBoxAdapter(
-          child: CouchRow(
-            words.couchNewQuestion,
-            () => _enter(null),
-            icon: Icons.add_rounded,
-            here: _open == null && _chosen,
-            focusNode: _new,
-            focusChanged: (on) => _look(null, on),
+        if (_account)
+          SliverToBoxAdapter(
+            child: CouchRow(
+              words.couchNewQuestion,
+              () => _enter(null),
+              icon: Icons.add_rounded,
+              here: _open == null && _chosen,
+              focusNode: _new,
+              focusChanged: (on) => _look(null, on),
+            ),
           ),
-        ),
         if (_error != null && _history == null)
           SliverToBoxAdapter(
             child: CouchRow(

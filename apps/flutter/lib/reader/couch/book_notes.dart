@@ -8,12 +8,14 @@ import '../../data/notebook/page_desk.dart';
 import '../../domain/notebook/journal.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../front/couch/look.dart' show CouchPage, CouchSize;
 import '../front/couch/search.dart' show VisitPassage;
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook/shelf.dart';
 import 'book_entries.dart';
 import 'cards.dart';
+import 'jacket.dart';
 import 'notebook_page.dart';
 import 'notes.dart';
 import 'reading.dart';
@@ -133,9 +135,10 @@ class _CouchBookNotesState extends State<CouchBookNotes> {
     final empty = rows.length == 1;
     final waiting =
         journal == null && !shelf.lost.contains(id) || !shelf.settled;
-    return Scaffold(
-      backgroundColor: Tones.of(context).canvas,
-      body: empty && waiting
+    return CouchPage(
+      widget.session,
+      widget.book,
+      empty && waiting
           ? const Center(child: CircularProgressIndicator())
           : empty && shelf.lost.contains(id)
           ? CouchRetry(
@@ -148,31 +151,69 @@ class _CouchBookNotesState extends State<CouchBookNotes> {
               words.couchNoNotesHow,
               icon: Icons.bookmark_outline,
             )
-          : CouchReading([
-              (
-                key: const ValueKey('head'),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    CouchRow.inset,
-                    0,
-                    CouchRow.inset,
-                    24,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 10,
-                    children: [
-                      couchTitle(widget.book.title),
-                      if (shelved?.count(words) case final count?
-                          when count.isNotEmpty)
-                        text(count, CouchText.body, color: muted),
-                    ],
-                  ),
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(width: CouchSize.edge),
+                _Beside(
+                  widget.session,
+                  widget.book,
+                  shelved?.count(words) ?? '',
                 ),
-              ),
-              for (final (i, row) in rows.indexed)
-                (key: ValueKey(row.key ?? 'row-$i'), child: row),
-            ]),
+                const SizedBox(width: 64),
+                Expanded(
+                  child: CouchReading([
+                    for (final (i, row) in rows.indexed)
+                      (key: ValueKey(row.key ?? 'row-$i'), child: row),
+                  ]),
+                ),
+                const SizedBox(width: CouchSize.edge - CouchRow.inset),
+              ],
+            ),
     );
   }
+}
+
+class _Beside extends StatelessWidget {
+  const _Beside(this.session, this.book, this.count);
+  final LibrarySession session;
+  final CatalogBook book;
+  final String count;
+
+  static const _width = 400.0;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: _width,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 84),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Flexible(
+            child: FittedBox(
+              alignment: Alignment.topLeft,
+              fit: BoxFit.scaleDown,
+              child: CouchJacket(session, book.id, book.title, _width),
+            ),
+          ),
+          gap(30),
+          Semantics(
+            header: true,
+            child: text(
+              book.title,
+              CouchText.head,
+              bold: true,
+              tracking: -.6,
+              lines: 3,
+            ),
+          ),
+          if (count.isNotEmpty) ...[
+            gap(8),
+            text(count, CouchText.body, color: muted, lines: 2),
+          ],
+        ],
+      ),
+    ),
+  );
 }

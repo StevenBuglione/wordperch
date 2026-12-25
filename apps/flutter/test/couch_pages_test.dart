@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/reader/couch/answer.dart';
 import 'package:wordperch_playground/reader/desk/stopped_page.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/studio/conversations.dart';
 
 import 'support/couch.dart';
 
@@ -21,6 +23,11 @@ http.Response? _place(http.BaseRequest asked) =>
         headers: {'content-type': 'application/json'},
       )
     : null;
+
+final _connected = SampleChats().reply('GET', 'me/ai/models', {}, [])!;
+final _unconnected = SampleChats(
+  connected: false,
+).reply('GET', 'me/ai/models', {}, [])!;
 
 void main() {
   testWidgets('where you stopped is told a line at a time and flows on', (
@@ -99,8 +106,45 @@ void main() {
       },
       replies: {
         'display/me/ai/threads': {'threads': <Object>[]},
+        'display/me/ai/models': _connected,
       },
     );
+  });
+
+  testWidgets('without an AI account Chats says one thing and offers none', (
+    tester,
+  ) async {
+    await Couch.app(
+      tester,
+      (couch) async {
+        await couch.menu('Chats');
+        expect(find.textContaining('connect an AI account'), findsOneWidget);
+        expect(find.text('New question'), findsNothing);
+        expect(find.textContaining('No chats yet.'), findsNothing);
+        await couch.press(Remote.arrowLeft);
+        expect(couch.focused, endsWith('Chats'));
+        await couch.press(Remote.select);
+        await couch.settle();
+        await couch.back();
+        expect(couch.focused, endsWith('Chats'));
+      },
+      replies: {
+        'display/me/ai/threads': {'threads': <Object>[]},
+        'display/me/ai/models': _unconnected,
+      },
+    );
+  });
+
+  testWidgets('without an AI account earlier chats can still be read', (
+    tester,
+  ) async {
+    await Couch.app(tester, (couch) async {
+      await couch.menu('Chats');
+      expect(couch.focused, startsWith('Reading a map'));
+      expect(find.text('New question'), findsNothing);
+      await couch.press(Remote.arrowRight);
+      expect(find.byType(CouchAnswer), findsWidgets);
+    }, replies: {'display/me/ai/models': _unconnected});
   });
 
   testWidgets('a note opens in one press, and nothing here can delete it', (
