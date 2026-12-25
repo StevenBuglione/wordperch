@@ -21,7 +21,10 @@ class NativeAudio implements AudioOutput {
     if (values['turn'] != _turn) return;
     switch (call.method) {
       case 'progress':
-        _progress?.call((values['fraction'] as num).toDouble().clamp(0, 1));
+        _progress?.call(
+          (values['fraction'] as num).toDouble().clamp(0, 1),
+          (values['at'] as num).toInt(),
+        );
       case 'done':
         _finish(values['ok'] == true);
     }

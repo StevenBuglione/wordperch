@@ -4,29 +4,37 @@ import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
-/** A lazy single-utterance bridge. Only the current Flutter reader can speak. */
 final class SpeechBridge extends UtteranceProgressListener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final MethodChannel events;
     private final Context context;
     private final List<MethodChannel.Result> requests = new ArrayList<>();
     private TextToSpeech engine;
+    private int openings;
     private MethodCall active;
-    private boolean ready, failed, closed;
+    private boolean ready, failed, closed, retried, warms;
+    private String warming, warmed;
+    private long used;
+    private final Set<Integer> turns = new HashSet<>();
+    private static final long STAYS_WARM = 5 * 60_000;
 
     SpeechBridge(Context context, BinaryMessenger messenger) {
         this.context = context.getApplicationContext();
@@ -44,7 +52,19 @@ final class SpeechBridge extends UtteranceProgressListener {
                 case "speak":
                     stop();
                     active = call;
+                    retried = false;
+                    result.success(Boolean.TRUE.equals(call.argument("words")) ? true : null);
+                    renew();
+                    prepare();
+                    return;
+                case "follow":
+                    result.success(follow(call));
+                    return;
+                case "warm":
+                    warming = call.argument("voice");
+                    warms = true;
                     result.success(null);
+                    renew();
                     prepare();
                     return;
                 default: result.notImplemented();
@@ -52,11 +72,26 @@ final class SpeechBridge extends UtteranceProgressListener {
         });
     }
 
+    private void renew() {
+        if (!failed) return;
+        failed = false;
+        restart();
+    }
+
+    private void restart() {
+        ready = false;
+        warmed = null;
+        TextToSpeech old = engine;
+        engine = null;
+        if (old != null) old.shutdown();
+    }
+
     private void prepare() {
         if (engine == null && !failed) {
             try {
+                int opening = ++openings;
                 engine = new TextToSpeech(context, status -> main.post(() -> {
-                    if (closed) return;
+                    if (closed || opening != openings) return;
                     ready = status == TextToSpeech.SUCCESS;
                     failed = !ready;
                     if (ready) engine.setOnUtteranceProgressListener(this);
@@ -103,58 +138,136 @@ final class SpeechBridge extends UtteranceProgressListener {
             for (MethodChannel.Result request : requests) request.success(rows);
             requests.clear();
         }
-        if (active == null || started) return;
+        if (active != null) {
+            if (!started) begin();
+        } else if (warms) {
+            warm();
+        }
+    }
+
+    private boolean choose(String chosen, boolean local, boolean words) {
+        if (chosen != null || local) {
+            for (Voice v : available()) {
+                if (chosen != null && !chosen.equals(v.getName())) continue;
+                if (engine.setVoice(v) == TextToSpeech.SUCCESS && v.equals(engine.getVoice())) return true;
+                break;
+            }
+            if (local) return false;
+        }
+        engine.setLanguage(Locale.getDefault());
+        Voice usual = words ? engine.getVoice() : null;
+        if (usual != null && usual.isNetworkConnectionRequired()) {
+            List<Voice> own = available();
+            if (!own.isEmpty()) engine.setVoice(own.get(0));
+        }
+        return true;
+    }
+
+    private void begin() {
         started = true;
+        int turn = active.argument("turn");
+        turns.add(turn);
         try {
-            String chosen = active.argument("voice");
-            boolean local = Boolean.TRUE.equals(active.argument("local"));
-            if (!ready) { finish(id(), false); return; }
-            if (chosen != null || local) {
-                Voice match = null;
-                for (Voice v : available()) {
-                    if (chosen == null || chosen.equals(v.getName())) { match = v; break; }
-                }
-                boolean selected = match != null && engine.setVoice(match) == TextToSpeech.SUCCESS
-                    && match.equals(engine.getVoice());
-                if (!selected && local) { finish(id(), false); return; }
-                if (!selected) engine.setLanguage(Locale.getDefault());
-            } else {
-                engine.setLanguage(Locale.getDefault());
+            if (!ready) { finish(name(turn), false); return; }
+            boolean words = Boolean.TRUE.equals(active.argument("words"));
+            if (!choose(active.argument("voice"), Boolean.TRUE.equals(active.argument("local")), words)) {
+                finish(name(turn), false);
+                return;
             }
             Number rate = active.argument("rate");
             engine.setSpeechRate(rate.floatValue());
             String text = active.argument("text");
-            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, new Bundle(), id()) != TextToSpeech.SUCCESS)
-                finish(id(), false);
-        } catch (RuntimeException ex) { finish(id(), false); }
+            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, new Bundle(), name(turn)) != TextToSpeech.SUCCESS) {
+                if (words && !retried) {
+                    retried = true;
+                    started = false;
+                    restart();
+                    prepare();
+                } else {
+                    finish(name(turn), false);
+                }
+                return;
+            }
+            warmed = active.argument("voice");
+            used = SystemClock.elapsedRealtime();
+            queue(active);
+        } catch (RuntimeException ex) { finish(name(turn), false); }
+    }
+
+    private void queue(MethodCall call) {
+        Map<String, Object> next = call.argument("next");
+        if (next == null || !ready) return;
+        int turn = (Integer) next.get("turn");
+        turns.add(turn);
+        if (engine.speak((String) next.get("text"), TextToSpeech.QUEUE_ADD, new Bundle(), name(turn))
+            != TextToSpeech.SUCCESS) turns.remove(turn);
+    }
+
+    private boolean follow(MethodCall call) {
+        int turn = call.argument("turn");
+        if (!turns.contains(turn)) return false;
+        active = call;
+        started = true;
+        used = SystemClock.elapsedRealtime();
+        try { queue(call); } catch (RuntimeException ignored) { }
+        return true;
+    }
+
+    private void warm() {
+        warms = false;
+        if (!ready || !turns.isEmpty()) return;
+        boolean same = used > 0 && Objects.equals(warmed, warming);
+        if (same && SystemClock.elapsedRealtime() - used < STAYS_WARM) return;
+        try {
+            choose(warming, false, true);
+            File silent = new File(context.getCacheDir(), "voice-warm.wav");
+            if (engine.synthesizeToFile("1", new Bundle(), silent, WARM) != TextToSpeech.SUCCESS) return;
+            warmed = warming;
+            used = SystemClock.elapsedRealtime();
+        } catch (RuntimeException ignored) { }
     }
 
     private boolean started;
-    private String id() { return active == null ? "" : "wp-" + active.argument("turn"); }
-    private Map<String, Object> event() {
-        Map<String, Object> info = new HashMap<>();
-        info.put("turn", active.argument("turn"));
-        return info;
-    }
-    @Override public void onStart(String id) {}
-    @Override public void onRangeStart(String id, int from, int to, int frame) {
+    private static final String WARM = "wp-warm", NAMED = "wp-turn-";
+    private static String name(int turn) { return NAMED + turn; }
+
+    private void tell(String id, String event, boolean last, Map<String, Object> info) {
+        if (id == null || !id.startsWith(NAMED)) return;
+        int turn = Integer.parseInt(id.substring(NAMED.length()));
         main.post(() -> {
-            if (active == null || !id.equals(id())) return;
-            Map<String, Object> range = event();
-            range.put("start", from);
-            range.put("end", to);
-            events.invokeMethod("word", range);
+            if (closed || !turns.contains(turn)) return;
+            if (last) {
+                turns.remove(turn);
+                if (active != null && turn == (Integer) active.argument("turn")) {
+                    active = null;
+                    started = false;
+                }
+            }
+            info.put("turn", turn);
+            events.invokeMethod(event, info);
         });
+    }
+
+    @Override public void onStart(String id) {
+        main.post(() -> {
+            if (active != null && Boolean.TRUE.equals(active.argument("words")))
+                tell(id, "begin", false, new HashMap<>());
+        });
+    }
+    @Override public void onRangeStart(String id, int from, int to, int frame) {
+        Map<String, Object> range = new HashMap<>();
+        range.put("start", from);
+        range.put("end", to);
+        tell(id, "word", false, range);
     }
     private void finish(String id, boolean ok) {
-        main.post(() -> {
-            if (active == null || !id.equals(id())) return;
-            Map<String, Object> status = event();
-            active = null;
-            started = false;
-            status.put("ok", ok);
-            events.invokeMethod("done", status);
-        });
+        if (WARM.equals(id)) {
+            boolean ignored = new File(context.getCacheDir(), "voice-warm.wav").delete();
+            return;
+        }
+        Map<String, Object> status = new HashMap<>();
+        status.put("ok", ok);
+        tell(id, "done", true, status);
     }
     @Override public void onDone(String id) { finish(id, true); }
     @Override public void onStop(String id, boolean interrupted) { finish(id, false); }
@@ -165,6 +278,7 @@ final class SpeechBridge extends UtteranceProgressListener {
     private void stop() {
         active = null;
         started = false;
+        turns.clear();
         if (ready) engine.stop();
     }
     void dispose() {

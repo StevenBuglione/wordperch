@@ -15,7 +15,6 @@ import 'kept_place.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
 import 'test_me/open.dart';
-import 'tv/go.dart';
 
 class ChapterEnd extends StatefulWidget {
   const ChapterEnd(
@@ -59,7 +58,7 @@ class _ChapterEnd extends State<ChapterEnd> {
     );
     final line = left?.line;
     if (line == null || !mounted) return;
-    await _readAt(context, r, (line.href, line.start));
+    await readAt(context, r, (line.href, line.start));
   }
 
   Future<void> finish() async {
@@ -122,13 +121,13 @@ class _ChapterEnd extends State<ChapterEnd> {
           header: true,
           child: text(
             context.words.focusTurnEnd,
-            displayOf(context).couch ? 57 : 20,
+            20,
             color: pageInk(context, widget.reader),
             book: true,
             align: TextAlign.center,
           ),
         ),
-        gap(displayOf(context).couch ? 40 : 16),
+        gap(16),
         _finishButton(context),
       ],
     ),
@@ -136,7 +135,6 @@ class _ChapterEnd extends State<ChapterEnd> {
 
   Widget _finishButton(BuildContext context) {
     final name = context.words.readerFinishBook;
-    if (displayOf(context).couch) return TvGo(name, run: _finishBook);
     final (:background, :ink) = PageTone.of(
       context,
       widget.reader,
@@ -302,10 +300,10 @@ Future<void> lookBack(
   final end = await showReview(context, session, book, number);
   final target = end?.passage;
   if (!context.mounted || target == null) return;
-  await _readAt(context, r, target);
+  await readAt(context, r, target);
 }
 
-Future<void> _readAt(
+Future<void> readAt(
   BuildContext context,
   ReadingSession r,
   (String, int) target,

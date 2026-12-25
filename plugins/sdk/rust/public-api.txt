@@ -95,6 +95,7 @@ contract::reading_aloud::fn only_audio_is_played < P : Plugin + Default > (host 
 contract::reading_aloud::fn the_manifest_declares_it < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::reading_aloud::fn the_passage_is_never_kept < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::reading_aloud::fn voices_can_be_chosen < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_aloud::fn words_are_where_they_say < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::reading_assistant::const NAME: & str
 contract::reading_assistant::const PASSAGE: & str
 contract::reading_assistant::fn an_offered_assistant_is_ready < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
@@ -297,6 +298,8 @@ pub use contributions :: contribution_problems ;
 pub use imports :: { clock , http , library , log , reader_storage , settings , storage } ;
 pub use plugin :: Plugin ;
 pub use router :: { Handler , Router , match_path } ;
+pub use speech :: times :: { Word , WordPlaces } ;
+pub use speech :: times as speech_times ;
 pub use speech :: { Audio , MOST_TEXT , Reading , SpeechFailure , SpeechRequest , Voice } ;
 pub use text :: java_double ;
 pub use view :: { ButtonStyle , ChoiceOption , TextStyle , ViewNode , limits as view_limits } ;
@@ -375,6 +378,7 @@ test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_fault (s
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_session (self , session : ServiceSession) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_setting (self , key : & str , value : & str) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_storage (self , key : & str , value : & str) -> Self
+test_host::impl < P : Plugin + Default >TestHost < P >::fn word_times (& self , request : SpeechRequest) -> Result < Option < Vec < Word > > , SpeechFailure >
 test_host::impl < P >TestHost < P > : std :: fmt :: Debug
 test_host::impl < P >TestHost < P >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 test_host::impl Restore : Drop

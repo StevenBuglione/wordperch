@@ -21927,6 +21927,7 @@ final class SpeechSpeaker {
     this.kept,
     required this.paidBy,
     required this.allowed,
+    this.wordTimes,
   });
 
   factory SpeechSpeaker.fromJson(Json json) => SpeechSpeaker(
@@ -21936,6 +21937,7 @@ final class SpeechSpeaker {
     kept: switch (json['kept']) { null => null, final v => v as String },
     paidBy: switch (json['paidBy']) { final v? => PluginPayer.fromJson(v), _ => throw const FormatException('paidBy') },
     allowed: switch (json['allowed']) { final v? => v as bool, _ => throw const FormatException('allowed') },
+    wordTimes: switch (json['wordTimes']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -21944,6 +21946,7 @@ final class SpeechSpeaker {
   final String? kept;
   final PluginPayer paidBy;
   final bool allowed;
+  final bool? wordTimes;
 
   Json toJson() => {
     'id': id,
@@ -21952,6 +21955,7 @@ final class SpeechSpeaker {
     if (kept != null) 'kept': kept!,
     'paidBy': paidBy.toJson(),
     'allowed': allowed,
+    if (wordTimes != null) 'wordTimes': wordTimes!,
   };
 }
 
@@ -21968,6 +21972,42 @@ final class SpeechSpeakers {
 
   Json toJson() => {
     'speakers': [for (final e in speakers) e.toJson()],
+  };
+}
+
+final class SpeechTimedStart {
+  const SpeechTimedStart({
+    required this.audio,
+    required this.wordTimes,
+  });
+
+  factory SpeechTimedStart.fromJson(Json json) => SpeechTimedStart(
+    audio: switch (json['audio']) { final v? => v as String, _ => throw const FormatException('audio') },
+    wordTimes: switch (json['wordTimes']) { final v? => v as bool, _ => throw const FormatException('wordTimes') },
+  );
+
+  final String audio;
+  final bool wordTimes;
+
+  Json toJson() => {
+    'audio': audio,
+    'wordTimes': wordTimes,
+  };
+}
+
+final class SpeechTimedWords {
+  const SpeechTimedWords({
+    required this.words,
+  });
+
+  factory SpeechTimedWords.fromJson(Json json) => SpeechTimedWords(
+    words: switch (json['words']) { final v? => [for (final e in v as List) SpeechWord.fromJson(e as Json)], _ => throw const FormatException('words') },
+  );
+
+  final List<SpeechWord> words;
+
+  Json toJson() => {
+    'words': [for (final e in words) e.toJson()],
   };
 }
 
@@ -22012,6 +22052,34 @@ final class SpeechVoices {
 
   Json toJson() => {
     'voices': [for (final e in voices) e.toJson()],
+  };
+}
+
+final class SpeechWord {
+  const SpeechWord({
+    required this.start,
+    required this.end,
+    required this.fromMs,
+    required this.toMs,
+  });
+
+  factory SpeechWord.fromJson(Json json) => SpeechWord(
+    start: switch (json['start']) { final v? => (v as num).toInt(), _ => throw const FormatException('start') },
+    end: switch (json['end']) { final v? => (v as num).toInt(), _ => throw const FormatException('end') },
+    fromMs: switch (json['fromMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('fromMs') },
+    toMs: switch (json['toMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('toMs') },
+  );
+
+  final int start;
+  final int end;
+  final int fromMs;
+  final int toMs;
+
+  Json toJson() => {
+    'start': start,
+    'end': end,
+    'fromMs': fromMs,
+    'toMs': toMs,
   };
 }
 

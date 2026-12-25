@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/focus_turn.dart';
 
-enum TurnChoice { proceed, stay, review, close }
+enum TurnChoice { proceed, stay, review, test, close }
 
 class TurnActs {
   const TurnActs({
@@ -28,6 +28,7 @@ class TurnStage extends ChangeNotifier {
   List<TurnChoice> get choices => [
     TurnChoice.proceed,
     if (_turn?.canLookBack ?? false) TurnChoice.review,
+    if (_tests) TurnChoice.test,
     TurnChoice.close,
   ];
 
@@ -37,7 +38,13 @@ class TurnStage extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool _dark = false, _waiting = false;
+  void offerTest() {
+    if (_tests || _turn == null) return;
+    _tests = true;
+    notifyListeners();
+  }
+
+  bool _dark = false, _waiting = false, _tests = false;
   bool get active => _turn != null;
   bool get moving => active && (_dark || !_waiting);
   bool get dark => _dark;
@@ -46,6 +53,7 @@ class TurnStage extends ChangeNotifier {
     _turn = turn;
     _acts = acts;
     _dark = false;
+    _tests = false;
     _pointed = TurnChoice.proceed;
     _waiting = turn.waits || turn.ending;
     notifyListeners();

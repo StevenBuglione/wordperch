@@ -7687,6 +7687,18 @@
     "en": "Ends at %1$s",
     "es": "Termina a las %1$s"
   },
+  "tvTurnNext": {
+    "en": "Next chapter in %1$d",
+    "es": "Siguiente capítulo en %1$d"
+  },
+  "tvListenGettingReady": {
+    "en": "Getting the voice ready…",
+    "es": "Preparando la voz…"
+  },
+  "tvListenPlaying": {
+    "en": "Reading aloud",
+    "es": "Leyendo en voz alta"
+  },
   "tvListenPaused": {
     "en": "Paused",
     "es": "En pausa"
@@ -7878,6 +7890,10 @@
   "couchMusicPlace": {
     "en": "Choose on your phone where this music plays.",
     "es": "Elige en tu teléfono dónde suena esta música."
+  },
+  "couchMusicVolume": {
+    "en": "Music volume",
+    "es": "Volumen de la música"
   },
   "couchMusicNone": {
     "en": "There is no music on your server yet.",

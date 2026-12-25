@@ -4,8 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
 import '../../../data/reading_settings.dart';
+import '../../../speech/native_speaker.dart'
+    if (dart.library.js_interop) '../../../speech/web_speaker.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/glass_menu.dart';
+import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../previously/open.dart';
@@ -70,7 +73,10 @@ class CouchWays extends StatelessWidget {
       canRequestFocus: false,
       skipTraversal: true,
       onFocusChange: (on) {
-        if (on) BookGlow.show(context, session, CoverRef.of(book));
+        if (!on) return;
+        BookGlow.show(context, session, CoverRef.of(book));
+        if (listen == null) return;
+        unawaited(warmVoice(StyleScope.of(context)?.settings.voice));
       },
       child: Row(
         mainAxisAlignment: centred
