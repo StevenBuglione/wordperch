@@ -43,7 +43,7 @@ impl Plain {
         for from in self.last_lines.iter_mut().chain(&mut self.highlights).chain(notes) {
             numbers.put(&mut from.spot);
         }
-        let read = numbers.read(&numbers.scope(limit, None)).into_iter();
+        let read = numbers.read(&numbers.scope(limit, None), None).into_iter();
         let named = read.filter_map(|chapter| {
             Some(Named {
                 number: chapter.number,
