@@ -22,7 +22,7 @@ import '../../plugins/views.dart';
 import '../../reading_spot.dart';
 import '../../shelves.dart';
 import 'covers.dart';
-import 'home_hero.dart';
+import 'facts.dart';
 import 'look.dart';
 import 'opening.dart';
 import 'ways.dart';
