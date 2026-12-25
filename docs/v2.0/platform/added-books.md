@@ -44,6 +44,7 @@ After a book is added, fixed rules compare it with the books its reader may see:
 - A series that belongs to a library stays as that library has it. `copy_series` only says that a copy is shown there.
 - When a book joins another file of the same book, it takes the id of the one that was there first. Its own id keeps working, and undo gives it back.
 - Several people's copies can hang on the same book. When one of them leaves, by undo or because it is removed, the others stay where they are, and the ids they were saved under keep working.
+- Placing also writes where the book is shown: `copy_series` names the library's series and `copy_writer` the library's author. The lists, the series and author pages, search and Home put both on top of the library's own rows for each reader, and only when that reader sees another book there. The library's rows, and the counts, covers and next book of everyone else, stay as they were. `copy_writer` is filled only when exactly one visible author has the same name.
 - A private book is placed for its owner alone. Sharing it takes the placement off and places it again against what everyone may see.
 - After a library sync, added books are compared again with what the library now has. Only a clear match changes anything.
 

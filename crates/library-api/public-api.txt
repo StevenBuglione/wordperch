@@ -246,13 +246,18 @@ home::admin::trait Admin< D : Db >::fn change (db : & D :: Conn , connection : &
 home::admin::trait Admin< D : Db >::fn view (db : & D :: Conn , connection : & str , today : Date , now : i64) -> Result < Home , D :: Failure >
 home::books::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Series { pub id : String , pub library_id : String , pub name : String , }
 home::books::# [derive (Debug , Clone , PartialEq)] pub struct Book { pub id : String , pub title : String , pub upstream_series : String , pub number : Option < f64 > , pub position : i64 , pub genres : Vec < String > , pub tags : Vec < String > , pub word_count : i64 , pub series_books : i64 , pub library_id : String , pub writers : Vec < (String , String) > , pub age_rating : i64 , pub connection : String , pub shown_in : Option < String > , pub credited : Vec < (String , String) > , }
+home::books::# [derive (Debug , Default)] pub struct Every { books : Vec < Book > , by_id : Vec < usize > , by_series : Vec < usize > , }
 home::books::impl Book::fn allowed (& self , libraries : & [String] , age : Option < AgeLimit > , shown : & Shown) -> bool
 home::books::impl Book::fn author (& self) -> Option < & str >
 home::books::impl Book::fn writer_ids (& self) -> Vec < String >
+home::books::impl Every : Deref
+home::books::impl Every::fn copies < 'a > (& 'a self , id : & 'a str) -> impl DoubleEndedIterator < Item = & 'a Book >
+home::books::impl Every::fn deref (& self) -> & [Book]
+home::books::impl Every::fn new (books : Vec < Book >) -> Self
+home::books::impl Every::fn of_series < 'a > (& 'a self , series : & 'a str) -> impl DoubleEndedIterator < Item = & 'a Book >
 home::books::trait Books< D : Db >
 home::books::trait Books< D : Db >::fn every_book (db : & D :: Conn) -> Result < Vec < Book > , D :: Error >
 home::books::trait Books< D : Db >::fn in_progress (db : & D :: Conn , principal : & str , connection : & str) -> Result < Vec < String > , D :: Error >
-home::books::trait Books< D : Db >::fn index (books : & [Book]) -> (HashMap < & str , & Book > , HashMap < & str , Vec < & Book > >)
 home::books::trait Books< D : Db >::fn kavita_progress (db : & D :: Conn , principal : & str , connection : & str ,) -> Result < Vec < (String , KavitaProgress) > , D :: Error >
 home::books::trait Books< D : Db >::fn newest_series (db : & D :: Conn , view : & View , limit : i64 , only : Option < & [String] > ,) -> Result < Vec < (Series , Option < String >) > , D :: Error >
 home::calendar::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnerDate { pub id : String , pub title : String , pub starts : Date , pub ends : Date , pub words : Vec < String > , }
