@@ -10,6 +10,8 @@ import '../ui/wp_glyph.dart';
 import 'book_search.dart';
 import 'components.dart';
 import 'composer/book_chat.dart';
+import 'couch/side.dart';
+import 'couch/xray.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
@@ -20,7 +22,6 @@ import 'phone_listening_guide.dart';
 import 'phone_xray_list.dart';
 import 'phone_xray_panel.dart';
 import 'reading_session.dart';
-import 'tv_listening_guide.dart';
 import 'xray_person.dart';
 
 Future<void> openXray(
@@ -43,12 +44,15 @@ Future<void> openXray(
     phone ? listening : null,
     phone,
   );
-  final result = d.couch && listening != null
-      ? await showGeneralDialog<XrayTarget>(
-          context: context,
-          transitionDuration: motion(context, 320),
-          pageBuilder: (_, _, _) =>
-              TvListeningGuide(session, book, listening, guide),
+  final result = d.couch
+      ? await showCouchSide<XrayTarget>(
+          context,
+          CouchXray(
+            reader.lookup(book.id),
+            reader,
+            name: name,
+            listening: listening,
+          ),
         )
       : listening == null
       ? phone
@@ -171,7 +175,6 @@ class _GuideState extends State<_Guide> {
   Widget build(BuildContext context) {
     final name = this.name;
     final wide = spread;
-    final tv = displayOf(context).couch;
     if (widget.player case final player?) {
       final w = context.words;
       return PopScope<XrayTarget>(
@@ -253,12 +256,6 @@ class _GuideState extends State<_Guide> {
       );
     }
     final scopeControl = SegmentedButton<String>(
-      style: tv
-          ? SegmentedButton.styleFrom(
-              textStyle: type(25),
-              minimumSize: const Size(138, 62),
-            )
-          : null,
       segments: [
         ButtonSegment(value: 'page', label: Text(context.words.settingsPage)),
         ButtonSegment(
@@ -291,13 +288,12 @@ class _GuideState extends State<_Guide> {
                   Icons.arrow_back_ios_new,
                   () => select(null),
                   flat: true,
-                  first: tv,
-                  size: tv ? 66 : 44,
+                  size: 44,
                 ),
               Expanded(
                 child: text(
                   name ?? 'X-Ray',
-                  tv ? 36 : 23,
+                  23,
                   bold: true,
                   lines: 2,
                   phone: PhoneText.heading,
@@ -309,21 +305,18 @@ class _GuideState extends State<_Guide> {
                 Icons.close,
                 () => Navigator.pop(context),
                 flat: true,
-                size: tv ? 66 : 44,
+                size: 44,
               ),
             ],
           ),
-          gap(tv ? 24 : 12),
+          gap(12),
           if (name != null)
-            MediaQuery.withClampedTextScaling(
-              minScaleFactor: tv ? 1.45 : 0,
-              child: XrayPerson(
-                lookup,
-                widget.session.notes,
-                name,
-                select,
-                key: ValueKey(name),
-              ),
+            XrayPerson(
+              lookup,
+              widget.session.notes,
+              name,
+              select,
+              key: ValueKey(name),
             )
           else ...[
             if (!wide) ...[scopeControl, gap(12)],
@@ -336,7 +329,6 @@ class _GuideState extends State<_Guide> {
 
   Widget content(Json data) {
     final entries = items(data, 'entries');
-    final tv = displayOf(context).couch;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -377,27 +369,6 @@ class _GuideState extends State<_Guide> {
             PhoneXrayList(entries, scope, select)
           else if (widget.phone)
             PhoneXrayIndex(entries, scope, select)
-          else if (tv && spread)
-            LayoutBuilder(
-              builder: (context, box) {
-                final count = box.maxWidth >= 1200
-                    ? 3
-                    : box.maxWidth >= 800
-                    ? 2
-                    : 1;
-                return Wrap(
-                  spacing: 22,
-                  runSpacing: 20,
-                  children: [
-                    for (final (i, e) in entries.indexed)
-                      SizedBox(
-                        width: (box.maxWidth - (count - 1) * 22) / count,
-                        child: _TvEntry(e, scope, select, first: i == 0),
-                      ),
-                  ],
-                );
-              },
-            )
           else if (spread)
             LayoutBuilder(
               builder: (context, box) {
@@ -443,32 +414,27 @@ class _GuideState extends State<_Guide> {
                   kind == 'person'
                       ? context.words.libraryPeople
                       : context.words.readerXrayPlaces,
-                  tv ? 25 : 15,
+                  15,
                   bold: true,
                   color: muted,
                 ),
                 for (final e in entries.where((e) => e['kind'] == kind)) ...[
-                  gap(tv ? 14 : 7),
-                  if (tv)
-                    _TvEntry(e, scope, select, first: e == entries.first)
-                  else
-                    ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      tileColor: Tones.of(context).ink.withValues(alpha: .065),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                      ),
-                      title: text(e['name'] as String, 17, bold: true),
-                      subtitle: Text(
-                        scope == 'book'
-                            ? '${e['total']} mentions · First in chapter ${e['firstChapter']}'
-                            : '${e['mentions']} here · ${e['total']} so far',
-                      ),
-                      trailing: const WpGlyph(Icons.chevron_right),
-                      onTap: () => select(e['name'] as String),
+                  gap(7),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
                     ),
+                    tileColor: Tones.of(context).ink.withValues(alpha: .065),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                    title: text(e['name'] as String, 17, bold: true),
+                    subtitle: Text(
+                      scope == 'book'
+                          ? '${e['total']} mentions · First in chapter ${e['firstChapter']}'
+                          : '${e['mentions']} here · ${e['total']} so far',
+                    ),
+                    trailing: const WpGlyph(Icons.chevron_right),
+                    onTap: () => select(e['name'] as String),
+                  ),
                 ],
               ],
           if (scope == 'book') _SavedGuide(widget.session, widget.book.id),
@@ -507,67 +473,4 @@ class _SavedGuideState extends State<_SavedGuide> {
       ],
     ),
   );
-}
-
-class _TvEntry extends StatefulWidget {
-  const _TvEntry(this.item, this.scope, this.select, {required this.first});
-  final Json item;
-  final String scope;
-  final bool first;
-  final ValueChanged<String> select;
-  @override
-  State<_TvEntry> createState() => _TvEntryState();
-}
-
-class _TvEntryState extends State<_TvEntry> {
-  bool focused = false;
-  @override
-  Widget build(BuildContext context) {
-    final e = widget.item, name = e['name'] as String;
-    final detail = widget.scope == 'book'
-        ? '${e['total']} mentions · First in chapter ${e['firstChapter']}'
-        : '${e['mentions']} here · ${e['total']} so far';
-    final tones = Tones.of(context);
-    final ink = focused ? tones.canvas : tones.ink;
-    return Press(
-      '$name, $detail',
-      () => widget.select(name),
-      AnimatedContainer(
-        duration: motion(context, 155),
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
-        decoration: BoxDecoration(
-          color: focused ? tones.ink : tones.control,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            text(
-              name,
-              30,
-              bold: true,
-              lines: 1,
-              color: ink,
-              phone: PhoneText.title,
-            ),
-            gap(6),
-            text(
-              detail,
-              24,
-              color: ink.withValues(alpha: .82),
-              lines: 1,
-              phone: PhoneText.heading,
-            ),
-          ],
-        ),
-      ),
-      first: widget.first,
-      grow: false,
-      solidFocus: true,
-      radius: 22,
-      focusChanged: (on) {
-        if (mounted) setState(() => focused = on);
-      },
-    );
-  }
 }

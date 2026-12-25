@@ -256,7 +256,6 @@ class _CouchHomeState extends State<CouchHome> {
                 details: widget.details,
                 read: home.canRead ? widget.read : null,
                 listen: home.canRead ? widget.listen : null,
-                returning: home.returning,
               ),
             ..._lanes(context),
           ],

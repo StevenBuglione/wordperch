@@ -1,4 +1,17 @@
-final _end = RegExp(r'(?<!\b(?:Mr|Mrs|Ms|Dr|St|Sr|Sra|Jr|vs))[.!?…]["”’)]*\s+');
+const _shortened =
+    'Mr|Mrs|Ms|Dr|St|Sr|Sra|Srta|Jr|vs|Prof|Rev|Hon|Messrs|Mme|Mlle|'
+    'Col|Capt|Gen|Lt|Sgt|Maj|Esq|Dña|Ud|Uds|etc|viz|[A-HJ-Z]';
+final _end = RegExp(
+  '(?<!(?<![\\p{L}\\p{N}])(?:$_shortened))[.!?…]["”’)]*\\s+(?!\\p{Ll})',
+  unicode: true,
+);
+
+final _cut = RegExp(
+  '(?<![\\p{L}\\p{N}])(?:$_shortened)[.]\$',
+  unicode: true,
+);
+
+bool endsShortened(String words) => _cut.hasMatch(words);
 
 List<String> sentencesOf(String words) {
   final found = <String>[];

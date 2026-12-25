@@ -16,7 +16,7 @@ abstract final class CouchSize {
   static const body = 29.0;
   static const title = 26.0;
   static const note = 24.0;
-  static const edge = 96.0;
+  static const edge = 80.0;
   static const between = 62.0;
   static const cover = Size(220, 330);
   static const space = 44.0;
