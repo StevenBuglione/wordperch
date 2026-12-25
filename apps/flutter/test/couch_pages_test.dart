@@ -178,6 +178,31 @@ void main() {
     );
   });
 
+  testWidgets('an account connected on the phone is noticed on the open page', (
+    tester,
+  ) async {
+    var models = _unconnected;
+    await Couch.app(
+      tester,
+      (couch) async {
+        await couch.menu('Chats');
+        expect(find.textContaining('connect an AI account'), findsOneWidget);
+        models = _connected;
+        await couch.settle(60);
+        expect(find.textContaining('connect an AI account'), findsNothing);
+        expect(couch.focused, 'New question');
+      },
+      replies: {
+        'display/me/ai/threads': {'threads': <Object>[]},
+        'display/me/ai/models': () => http.Response(
+          jsonEncode(models),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      },
+    );
+  });
+
   testWidgets('without an AI account earlier chats can still be read', (
     tester,
   ) async {
