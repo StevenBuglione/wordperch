@@ -82,7 +82,8 @@ pub use auth::{
 };
 pub use authors::{
     AdminAuthor, Author, AuthorBiography, AuthorBiographyText, AuthorChoice, AuthorChoices, AuthorDetail, AuthorFact,
-    AuthorFactKind, AuthorFactValue, AuthorFacts, AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
+    AuthorFactKind, AuthorFactValue, AuthorFacts, AuthorFound, AuthorPortrait, AuthorSource, AuthorSourceKind,
+    AuthorYears, Authors,
 };
 pub use books::{
     Arriving, AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab,

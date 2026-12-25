@@ -10,7 +10,7 @@ pub struct Seen<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwnCover {
     pub copy: String,
-    pub version: String,
+    pub version: Option<String>,
     pub private: bool,
     pub by: Option<String>,
 }
@@ -39,8 +39,8 @@ pub trait OwnCovers<D: Db> {
     fn picture(db: &D::Conn, copy: &str) -> Result<Option<Vec<u8>>, D::Error>;
     fn beneath(db: &D::Conn, copy: &str) -> Result<Option<Beneath>, D::Error>;
     fn target(db: &D::Conn, seen: Seen<'_>) -> Result<Target, D::Error>;
-    fn choose(db: &D::Conn, copy: &str, picture: Picture<'_>, by: &str, now: i64) -> Result<(), D::Error>;
-    fn take_back(db: &D::Conn, copy: &str) -> Result<(), D::Error>;
+    fn choose(db: &D::Conn, target: &Target, picture: Option<Picture<'_>>, by: &str, now: i64) -> Result<(), D::Error>;
+    fn take_back(db: &D::Conn, target: &Target) -> Result<(), D::Error>;
     fn removed(db: &D::Conn, entry: &str) -> Result<(), D::Error>;
     fn forget(db: &D::Conn, principal: &str) -> Result<(), D::Error>;
 }

@@ -440,16 +440,16 @@ offline::trait Offline< D : Db >::fn used (db : & D :: Conn) -> Result < i64 , D
 own_covers::# [derive (Debug , Clone , Copy)] pub struct Picture < 'a > { pub version : & 'a str , pub bytes : & 'a [u8] , }
 own_covers::# [derive (Debug , Clone , Copy)] pub struct Seen < 'a > { pub principal : & 'a str , pub book : & 'a str , pub copy : & 'a str , }
 own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Beneath { pub added : bool , pub bare : bool , pub library : Option < String > , }
-own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnCover { pub copy : String , pub version : String , pub private : bool , pub by : Option < String > , }
+own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnCover { pub copy : String , pub version : Option < String > , pub private : bool , pub by : Option < String > , }
 own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Target { pub copy : String , pub private : bool , }
 own_covers::trait OwnCovers< D : Db >
 own_covers::trait OwnCovers< D : Db >::fn beneath (db : & D :: Conn , copy : & str) -> Result < Option < Beneath > , D :: Error >
-own_covers::trait OwnCovers< D : Db >::fn choose (db : & D :: Conn , copy : & str , picture : Picture < '_ > , by : & str , now : i64) -> Result < () , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn choose (db : & D :: Conn , target : & Target , picture : Option < Picture < '_ > > , by : & str , now : i64) -> Result < () , D :: Error >
 own_covers::trait OwnCovers< D : Db >::fn forget (db : & D :: Conn , principal : & str) -> Result < () , D :: Error >
 own_covers::trait OwnCovers< D : Db >::fn picture (db : & D :: Conn , copy : & str) -> Result < Option < Vec < u8 > > , D :: Error >
 own_covers::trait OwnCovers< D : Db >::fn removed (db : & D :: Conn , entry : & str) -> Result < () , D :: Error >
 own_covers::trait OwnCovers< D : Db >::fn shown (db : & D :: Conn , seen : Seen < '_ >) -> Result < Option < OwnCover > , D :: Error >
-own_covers::trait OwnCovers< D : Db >::fn take_back (db : & D :: Conn , copy : & str) -> Result < () , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn take_back (db : & D :: Conn , target : & Target) -> Result < () , D :: Error >
 own_covers::trait OwnCovers< D : Db >::fn target (db : & D :: Conn , seen : Seen < '_ >) -> Result < Target , D :: Error >
 own_details::# [derive (Debug , Clone , Copy)] pub struct Edit < 'a > { pub copy : & 'a str , pub field : & 'a str , pub value : & 'a Value , pub by : & 'a str , pub now : i64 , }
 own_details::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Source { Connection , Person (Option < String >) , }
@@ -491,6 +491,7 @@ people::trait People< D : Db >::fn choose_biography (db : & D :: Conn , person :
 people::trait People< D : Db >::fn choose_portrait (db : & D :: Conn , person : Person < '_ > , picture : & Picture , now : i64) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn details (db : & D :: Conn , person : Person < '_ > , language : & str) -> Result < Details , D :: Error >
 people::trait People< D : Db >::fn forget_source_portrait (db : & D :: Conn , person : Person < '_ > , source : & str) -> Result < () , D :: Error >
+people::trait People< D : Db >::fn found (db : & D :: Conn , person : Person < '_ > , language : & str) -> Result < Details , D :: Error >
 people::trait People< D : Db >::fn keep_library_portrait (db : & D :: Conn , person : Person < '_ > , picture : Option < & Picture > , now : i64 ,) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn keep_source_portrait (db : & D :: Conn , person : Person < '_ > , source : & str , credit : & SourceCredit , picture : & Picture , now : i64 ,) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn library_portrait_checked (db : & D :: Conn , person : Person < '_ > , now : i64) -> Result < () , D :: Error >

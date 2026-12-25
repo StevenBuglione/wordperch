@@ -352,6 +352,7 @@ enum Operation {
   bookCover('GET', '/api/v2/books/{id}/cover'),
   chooseOwnCover('PUT', '/api/v2/books/{id}/own-cover'),
   takeBackOwnCover('DELETE', '/api/v2/books/{id}/own-cover'),
+  chooseDrawnCover('PUT', '/api/v2/books/{id}/drawn-cover'),
   bookDetails('GET', '/api/v2/books/{id}/details'),
   editBookDetail('PUT', '/api/v2/books/{id}/details/{field}'),
   restoreBookDetail('DELETE', '/api/v2/books/{id}/details/{field}'),

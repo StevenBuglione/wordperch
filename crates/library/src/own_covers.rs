@@ -7,12 +7,14 @@ use crate::works::canonical;
 
 fn shown(db: &Connection, seen: Seen<'_>) -> rusqlite::Result<Option<OwnCover>> {
     db.prepare_cached(
-        "SELECT o.copy_id,o.version,p.id IS NOT NULL,o.chosen_by FROM library_copy c CROSS JOIN own_cover o ON o.copy_id=c.id
-         LEFT JOIN private_copy p ON p.id=c.id
-         WHERE (c.work_id=?1 OR c.work_id IN (SELECT alias FROM work_alias WHERE work_id=?1)) AND CASE WHEN p.id IS NULL THEN c.id=?2 ELSE p.owner_id=?3 END
-         ORDER BY p.id IS NULL,o.chosen_at DESC,o.copy_id LIMIT 1",
+        "SELECT copy_id,version,owner_id IS NOT NULL,chosen_by FROM (
+            SELECT o.copy_id,o.version,o.chosen_by,o.chosen_at,(SELECT p.owner_id FROM private_copy p WHERE p.id=o.copy_id) owner_id
+            FROM library_copy c CROSS JOIN own_cover o ON o.copy_id=c.id
+            WHERE (c.work_id=?1 OR c.work_id IN (SELECT alias FROM work_alias WHERE work_id=?1))
+                AND EXISTS(SELECT 1 FROM catalog_book b WHERE b.copy_id=c.id))
+         WHERE owner_id IS NULL OR owner_id=?2 ORDER BY owner_id IS NULL,chosen_at DESC,copy_id LIMIT 1",
     )?
-    .query_row(params![canonical(db, seen.book)?, seen.copy, seen.principal], |row| {
+    .query_row(params![canonical(db, seen.book)?, seen.principal], |row| {
         Ok(OwnCover {
             copy: row.get(0)?,
             version: row.get(1)?,
@@ -24,7 +26,7 @@ fn shown(db: &Connection, seen: Seen<'_>) -> rusqlite::Result<Option<OwnCover>> 
 }
 
 fn picture(db: &Connection, copy: &str) -> rusqlite::Result<Option<Vec<u8>>> {
-    db.prepare_cached("SELECT picture FROM own_cover WHERE copy_id=?")?
+    db.prepare_cached("SELECT picture FROM own_cover WHERE copy_id=? AND picture IS NOT NULL")?
         .query_row([copy], |row| row.get(0))
         .optional()
 }
@@ -64,18 +66,35 @@ fn target(db: &Connection, seen: Seen<'_>) -> rusqlite::Result<Target> {
     })
 }
 
-fn choose(db: &Connection, copy: &str, picture: Picture<'_>, by: &str, now: i64) -> rusqlite::Result<()> {
+fn choose(db: &Connection, target: &Target, picture: Option<Picture<'_>>, by: &str, now: i64) -> rusqlite::Result<()> {
+    take_back(db, target)?;
     db.execute(
-        "INSERT INTO own_cover(copy_id,version,picture,chosen_by,chosen_at) VALUES(?,?,?,?,?)
-         ON CONFLICT(copy_id) DO UPDATE SET version=excluded.version,picture=excluded.picture,
-            chosen_by=excluded.chosen_by,chosen_at=excluded.chosen_at",
-        params![copy, picture.version, picture.bytes, by, now],
+        "INSERT INTO own_cover(copy_id,version,picture,chosen_by,chosen_at) VALUES(?,?,?,?,?)",
+        params![
+            target.copy,
+            picture.map(|picture| picture.version),
+            picture.map(|picture| picture.bytes),
+            by,
+            now
+        ],
     )?;
     Ok(())
 }
 
-fn take_back(db: &Connection, copy: &str) -> rusqlite::Result<()> {
-    db.execute("DELETE FROM own_cover WHERE copy_id=?", [copy])?;
+fn take_back(db: &Connection, target: &Target) -> rusqlite::Result<()> {
+    if target.private {
+        db.execute("DELETE FROM own_cover WHERE copy_id=?", [&target.copy])?;
+        return Ok(());
+    }
+    let work: String = db
+        .prepare_cached("SELECT work_id FROM library_copy WHERE id=?")?
+        .query_row([&target.copy], |row| row.get(0))?;
+    db.execute(
+        "DELETE FROM own_cover WHERE copy_id IN (SELECT id FROM library_copy
+            WHERE work_id=?1 OR work_id IN (SELECT alias FROM work_alias WHERE work_id=?1))
+         AND NOT EXISTS(SELECT 1 FROM private_copy p WHERE p.id=own_cover.copy_id)",
+        [canonical(db, &work)?],
+    )?;
     Ok(())
 }
 

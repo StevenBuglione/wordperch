@@ -157,7 +157,7 @@ fn book<S: Services>(
                 book: &id,
                 copy: &copy,
             };
-            let chosen = S::LibraryOwnCovers::shown(db, seen)?.is_some();
+            let chosen = S::LibraryOwnCovers::shown(db, seen)?;
             Ok(Some(t::AddedBookFound {
                 series: said.series.map(|name| t::AddedBookSeries {
                     id: book.series_name.is_some().then(|| book.upstream_series.clone()),
@@ -169,7 +169,7 @@ fn book<S: Services>(
                 authors: said.authors,
                 format,
                 language: said.language,
-                cover: chosen || said.cover.is_some(),
+                cover: chosen.map_or(said.cover.is_some(), |own| own.version.is_some()),
             }))
         }
         Some(There::Book(id)) => {

@@ -12,6 +12,7 @@ use crate::api::signed_in::tests::{From, House, ORIGIN, Reply};
 
 mod covers;
 mod details;
+mod drawn;
 mod fitting;
 mod keeping;
 mod later;

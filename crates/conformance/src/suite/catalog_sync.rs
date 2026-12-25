@@ -19,10 +19,7 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     for path in ["/api/v2/series/2", "/api/v2/authors/13"] {
         refused(&cx.client.get(As::Cookie(&other), path)?, 503, "catalog_not_ready")?;
     }
-    cx.client
-        .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 30, |reply| {
-            ["catalog_sync", "cover_check"].iter().all(|kind| ended(reply, kind))
-        })?;
+    settled(cx, "other")?;
     let shelf = cx.client.get(As::Cookie(&other), "/api/v2/books")?.expect(200)?;
     ensure!(
         shelf
@@ -52,10 +49,19 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn ended(jobs: &Reply, kind: &str) -> bool {
+pub(super) fn settled(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
+    cx.client
+        .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 30, |reply| {
+            ["catalog_sync", "cover_check"]
+                .iter()
+                .all(|kind| ended(reply, kind, reader))
+        })
+}
+
+fn ended(jobs: &Reply, kind: &str, reader: &str) -> bool {
     let listed = jobs.json().ok().and_then(|jobs| jobs.at("jobs").as_array());
     listed.is_some_and(|jobs| {
         jobs.iter()
-            .any(|j| j.at("kind") == kind && j.at("reader") == "other" && j.at("state") == "done")
+            .any(|j| j.at("kind") == kind && j.at("reader") == reader && j.at("state") == "done")
     })
 }

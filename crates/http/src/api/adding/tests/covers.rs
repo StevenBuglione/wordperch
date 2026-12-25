@@ -24,12 +24,12 @@ printf 'small' > "$small"
 printf '{"status":"done","result":{"kind":"portrait","width":640,"height":960}}'
 "#;
 
-struct Drawing {
-    home: Home,
-    _folder: tempfile::TempDir,
+pub(super) struct Drawing {
+    pub(super) home: Home,
+    pub(super) _folder: tempfile::TempDir,
 }
 
-fn draws(mut home: Home) -> Drawing {
+pub(super) fn draws(mut home: Home) -> Drawing {
     let folder = tempfile::tempdir().unwrap();
     let program = folder.path().join("draws");
     std::fs::write(&program, DRAWS).unwrap();
@@ -39,7 +39,7 @@ fn draws(mut home: Home) -> Drawing {
     Drawing { home, _folder: folder }
 }
 
-fn illustrated() -> Vec<u8> {
+pub(super) fn illustrated() -> Vec<u8> {
     book::illustrated("<dc:title>The Lantern Road</dc:title>", "The lamp is lit at dusk.")
 }
 
@@ -56,7 +56,7 @@ impl Home {
         self.house.send(sent).await
     }
 
-    async fn chooses(&self, who: &str, book: &str, picture: &str) -> Value {
+    pub(super) async fn chooses(&self, who: &str, book: &str, picture: &str) -> Value {
         let reply = self
             .choose(who, book, "application/octet-stream", picture.as_bytes())
             .await;
@@ -64,12 +64,12 @@ impl Home {
         reply.body
     }
 
-    async fn takes_back(&self, who: &str, book: &str) -> Reply {
+    pub(super) async fn takes_back(&self, who: &str, book: &str) -> Reply {
         let path = format!("books/{}/own-cover", book.replace('/', "%2F"));
         self.ask(who, "DELETE", &path, Value::Null).await
     }
 
-    async fn cover(&self, who: &str, book: &str) -> (u16, String) {
+    pub(super) async fn cover(&self, who: &str, book: &str) -> (u16, String) {
         self.picture(who, &format!("books/{}/cover", book.replace('/', "%2F")))
             .await
     }
@@ -85,12 +85,12 @@ impl Home {
         (status, String::from_utf8_lossy(&bytes).into_owned())
     }
 
-    async fn cover_found(&self, who: &str, book: &str) -> (u16, String) {
+    pub(super) async fn cover_found(&self, who: &str, book: &str) -> (u16, String) {
         self.picture(who, &format!("books/{}/cover?of=found", book.replace('/', "%2F")))
             .await
     }
 
-    async fn own_cover(&self, who: &str, book: &str) -> Value {
+    pub(super) async fn own_cover(&self, who: &str, book: &str) -> Value {
         let path = format!("books/{}/detail", book.replace('/', "%2F"));
         self.get(who, &path).await["ownCover"].take()
     }
@@ -100,7 +100,7 @@ impl Home {
     }
 }
 
-fn drawn(picture: &str) -> (u16, String) {
+pub(super) fn drawn(picture: &str) -> (u16, String) {
     (200, format!("drawn from {picture}"))
 }
 

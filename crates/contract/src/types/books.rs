@@ -101,12 +101,21 @@ pub struct BookDetail {
 #[serde(rename_all = "camelCase")]
 pub struct BookOwnCover {
     #[wire(
-        description = "Names the chosen picture and changes with it, so that a kept one can be fetched again. Absent while the library's own cover shows."
+        description = "Names the chosen picture and changes with it, so that a kept one can be fetched again. Absent while the library's own or a drawn cover shows."
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub version: Option<String>,
-    #[wire(optional, description = "This reader chose the picture. Left out for anyone else's.")]
+    #[wire(
+        optional,
+        description = "Someone chose the cover the app draws, although there is a picture. Left out otherwise."
+    )]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub drawn: bool,
+    #[wire(
+        optional,
+        description = "This reader chose the picture or the drawn cover. Left out for anyone else's."
+    )]
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub you: bool,
     #[wire(description = "This reader may choose another cover, or take the chosen one back.")]

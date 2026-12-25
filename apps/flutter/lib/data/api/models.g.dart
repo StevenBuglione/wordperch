@@ -1124,6 +1124,7 @@ final class AdminAuthor {
   const AdminAuthor({
     required this.id,
     required this.choices,
+    required this.found,
     this.biography,
     this.portrait,
     this.years,
@@ -1132,6 +1133,7 @@ final class AdminAuthor {
   factory AdminAuthor.fromJson(Json json) => AdminAuthor(
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     choices: switch (json['choices']) { final v? => AuthorChoices.fromJson(v as Json), _ => throw const FormatException('choices') },
+    found: switch (json['found']) { final v? => AuthorFound.fromJson(v as Json), _ => throw const FormatException('found') },
     biography: switch (json['biography']) { null => null, final v => AuthorBiography.fromJson(v as Json) },
     portrait: switch (json['portrait']) { null => null, final v => AuthorPortrait.fromJson(v as Json) },
     years: switch (json['years']) { null => null, final v => AuthorYears.fromJson(v as Json) },
@@ -1139,6 +1141,7 @@ final class AdminAuthor {
 
   final String id;
   final AuthorChoices choices;
+  final AuthorFound found;
   final AuthorBiography? biography;
   final AuthorPortrait? portrait;
   final AuthorYears? years;
@@ -1146,6 +1149,7 @@ final class AdminAuthor {
   Json toJson() => {
     'id': id,
     'choices': choices.toJson(),
+    'found': found.toJson(),
     if (biography != null) 'biography': biography!.toJson(),
     if (portrait != null) 'portrait': portrait!.toJson(),
     if (years != null) 'years': years!.toJson(),
@@ -5694,6 +5698,26 @@ final class AuthorFacts {
   };
 }
 
+final class AuthorFound {
+  const AuthorFound({
+    this.biography,
+    this.portrait,
+  });
+
+  factory AuthorFound.fromJson(Json json) => AuthorFound(
+    biography: switch (json['biography']) { null => null, final v => AuthorSource.fromJson(v as Json) },
+    portrait: switch (json['portrait']) { null => null, final v => AuthorSource.fromJson(v as Json) },
+  );
+
+  final AuthorSource? biography;
+  final AuthorSource? portrait;
+
+  Json toJson() => {
+    if (biography != null) 'biography': biography!.toJson(),
+    if (portrait != null) 'portrait': portrait!.toJson(),
+  };
+}
+
 final class AuthorPortrait {
   const AuthorPortrait({
     required this.version,
@@ -7008,6 +7032,7 @@ enum BookMusicSet {
 final class BookOwnCover {
   const BookOwnCover({
     this.version,
+    this.drawn,
     this.you,
     required this.editable,
     required this.found,
@@ -7015,18 +7040,21 @@ final class BookOwnCover {
 
   factory BookOwnCover.fromJson(Json json) => BookOwnCover(
     version: switch (json['version']) { null => null, final v => v as String },
+    drawn: switch (json['drawn']) { null => null, final v => v as bool },
     you: switch (json['you']) { null => null, final v => v as bool },
     editable: switch (json['editable']) { final v? => v as bool, _ => throw const FormatException('editable') },
     found: switch (json['found']) { final v? => BookFoundCover.fromJson(v as Json), _ => throw const FormatException('found') },
   );
 
   final String? version;
+  final bool? drawn;
   final bool? you;
   final bool editable;
   final BookFoundCover found;
 
   Json toJson() => {
     if (version != null) 'version': version!,
+    if (drawn != null) 'drawn': drawn!,
     if (you != null) 'you': you!,
     'editable': editable,
     'found': found.toJson(),

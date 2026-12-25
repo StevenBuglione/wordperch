@@ -1700,6 +1700,11 @@ final class ApiCalls {
     return _decode(() => BookOwnCover.fromJson(_json(reply) as Json));
   }
 
+  Future<BookOwnCover> chooseDrawnCover({required String id, String? reader}) async {
+    final reply = await api.call(Operation.chooseDrawnCover, path: {'id': id}, reader: reader);
+    return _decode(() => BookOwnCover.fromJson(_json(reply) as Json));
+  }
+
   Future<AddedBookDetails> bookDetails({required String id, String? reader}) async {
     final reply = await api.call(Operation.bookDetails, path: {'id': id}, reader: reader);
     return _decode(() => AddedBookDetails.fromJson(_json(reply) as Json));
@@ -3127,6 +3132,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerLendBook, 201) => BookLoans.fromJson(json as Json),
     (Operation.chooseOwnCover, 200) => BookOwnCover.fromJson(json as Json),
     (Operation.takeBackOwnCover, 200) => BookOwnCover.fromJson(json as Json),
+    (Operation.chooseDrawnCover, 200) => BookOwnCover.fromJson(json as Json),
     (Operation.bookDetails, 200) => AddedBookDetails.fromJson(json as Json),
     (Operation.editBookDetail, 200) => AddedBookDetails.fromJson(json as Json),
     (Operation.restoreBookDetail, 200) => AddedBookDetails.fromJson(json as Json),

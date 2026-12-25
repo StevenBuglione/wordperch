@@ -65,7 +65,8 @@ An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-book
 
 `PUT /api/v2/books/{id}/own-cover` takes a picture of at most 10 MB. The helper reads it and draws it again as a JPEG at most 1200 wide, and only that JPEG is kept, in `own_cover`, so every backup holds it. `DELETE` on the same address brings the earlier cover back. The library's own file or server is never changed.
 
-- The picture belongs to one copy. On a private copy only its owner sees it, also when that copy hangs on a book the library has. On any other copy everyone who has it does.
+- On a private copy only its owner sees the picture, also when that copy hangs on a book the library has. For any other book everyone does, in every library that has it.
+- `PUT /api/v2/books/{id}/drawn-cover` chooses the cover the app draws. A picture chosen before is deleted, lists answer `coverState` `none` and `GET /api/v2/books/{id}/cover` answers 404. `DELETE` on `own-cover` takes this back too. For a book that has no cover beneath, nothing is kept.
 - The owner of a private copy may always change its cover. Any other book needs the permission to edit details. A borrowed book can't be changed.
 - Sharing a private book shares its cover too.
 - The picture goes when its book is removed, or when the owner of a private book erases their records. Adding the same file again doesn't bring it back.
