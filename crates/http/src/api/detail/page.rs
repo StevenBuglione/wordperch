@@ -20,7 +20,7 @@ use serde_json::Value;
 use wordperch_content::contents::Entry;
 use wordperch_core::numeric::Wrap as _;
 use wordperch_core::utf16;
-use wordperch_library_api::catalog::query::{Book, Query};
+use wordperch_library_api::catalog::query::{Book, Query, View};
 use wordperch_library_api::catalog::states;
 use wordperch_library_api::catalog::states::{Located, Summary};
 use wordperch_library_api::cover_checks::CoverChecks as _;
@@ -194,15 +194,13 @@ pub(super) struct Facts {
     pub(super) shelf: Vec<ShelfBook>,
 }
 
-pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<Option<Facts>, Stop> {
-    let upstream = super::super::catalog::combined(api, reader).await?;
-    let view = upstream.view();
-    let (authorized, b) = (view.clone(), id.to_owned());
-    let listed = api
+pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, view: View, id: &str) -> Result<Option<Book>, Stop> {
+    let b = id.to_owned();
+    Ok(api
         .db(move |store| {
             store.read(|db| {
                 Ok(S::LibraryCatalogQuery::view_books(
-                    &authorized,
+                    &view,
                     db,
                     &Query {
                         only: Some(vec![b]),
@@ -214,8 +212,13 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
                 .pop())
             })
         })
-        .await?;
-    let Some(book) = listed else {
+        .await?)
+}
+
+pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<Option<Facts>, Stop> {
+    let upstream = super::super::catalog::combined(api, reader).await?;
+    let view = upstream.view();
+    let Some(book) = listed(api, view.clone(), id).await? else {
         return Ok(None);
     };
     if book.series_books <= 1 {
@@ -254,10 +257,10 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
     Ok(Some(Facts { book, rows, shelf }))
 }
 
-fn about_of_book(book: &Book) -> About {
+fn about_of_book<S: Services>(book: &Book) -> About {
     About {
         summary: book.summary.clone(),
-        genres: book.genres.iter().take(4).cloned().collect(),
+        genres: S::LibraryCatalogText::genres(&book.genres),
         year: book.year,
         writers: book.writers.iter().take(4).map(|(_, name)| name.clone()).collect(),
         language: book.language.clone(),
@@ -273,14 +276,7 @@ fn about_of_series<S: Services>(meta: &wordperch_library_provider_api::SeriesMet
         .as_deref()
         .map(|s| utf16::take(&S::LibraryCatalogText::plain_text(s), 1200).into_owned())
         .filter(|s| !utf16::is_blank(s));
-    let mut seen = HashSet::new();
-    let genres: Vec<String> = meta
-        .genres
-        .iter()
-        .filter_map(|g| S::LibraryCatalogText::genre_name(g))
-        .filter(|g| seen.insert(g.to_lowercase()))
-        .take(4)
-        .collect();
+    let genres = S::LibraryCatalogText::genres(&meta.genres);
     let writers: Vec<String> = meta
         .writers
         .iter()
@@ -333,7 +329,7 @@ async fn opened<S: Services>(
         label: own.label(),
         can_read: own.upstream.can_download,
         about: facts
-            .map(|f| about_of_book(&f.book))
+            .map(|f| about_of_book::<S>(&f.book))
             .or_else(|| meta.as_ref().and_then(about_of_series::<S>)),
         authors: facts.map_or_else(Vec::new, |facts| book_authors(&facts.book.writers)),
         title: own.title,
