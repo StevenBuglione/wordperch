@@ -4,6 +4,7 @@ use wordperch_content::naming::person_id;
 use wordperch_store::Result;
 
 use crate::catalog::text::{WHOLE_SERIES, sort_key};
+use crate::people::FIRST_LIBRARY;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Writer {
@@ -34,7 +35,7 @@ pub(super) struct Listed {
     chapter: String,
     pub(super) number: Option<f64>,
     pub(super) series: Option<String>,
-    pub(super) library: Option<String>,
+    pub(super) library: String,
     pub(super) isbn: Option<String>,
 }
 
@@ -52,15 +53,15 @@ impl Name {
 
 pub(super) fn listed(db: &Connection, copy: &str) -> rusqlite::Result<Option<Listed>> {
     db.prepare_cached(
-        "SELECT b.rowid,b.connection_id,b.upstream_series,b.upstream_chapter,b.number,s.name,m.name,b.isbn13
+        "SELECT b.rowid,b.connection_id,b.upstream_series,b.upstream_chapter,b.number,s.name,COALESCE(m.name,?2),b.isbn13
          FROM library_copy c JOIN catalog_book b ON b.connection_id=c.connection_id AND b.upstream_series=c.upstream_series
             AND b.copy_id=c.id
          JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
          LEFT JOIN folder_entry f ON c.connection_id='native-folders' AND f.id=c.upstream_chapter
          LEFT JOIN library_member m ON m.connection_id=COALESCE(f.connection_id,c.connection_id)
-         WHERE c.id=?",
+         WHERE c.id=?1",
     )?
-    .query_row([copy], |row| {
+    .query_row([copy, FIRST_LIBRARY], |row| {
         let chapter: String = row.get(3)?;
         let alone = chapter == WHOLE_SERIES;
         let (number, series): (Option<f64>, String) = (row.get(4)?, row.get(5)?);

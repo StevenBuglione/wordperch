@@ -3,6 +3,7 @@ mod service;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_library_api::own_covers::{Beneath, OwnCover, Picture, Seen, Target};
 
+use crate::people::FIRST_LIBRARY;
 use crate::works::canonical;
 
 fn shown(db: &Connection, seen: Seen<'_>) -> rusqlite::Result<Option<OwnCover>> {
@@ -35,13 +36,13 @@ fn beneath(db: &Connection, copy: &str) -> rusqlite::Result<Option<Beneath>> {
     db.prepare_cached(
         "SELECT a.connection_id IS NOT NULL,
             CASE WHEN a.connection_id IS NULL THEN COALESCE(k.verdict='none',0)
-                ELSE json_extract(f.metadata,'$.cover') IS NULL END, m.name
+                ELSE json_extract(f.metadata,'$.cover') IS NULL END, COALESCE(m.name,?2)
          FROM library_copy c LEFT JOIN folder_entry f ON c.connection_id='native-folders' AND f.id=c.upstream_chapter
          LEFT JOIN added_library a ON a.connection_id=f.connection_id
          LEFT JOIN library_member m ON m.connection_id=COALESCE(f.connection_id,c.connection_id)
-         LEFT JOIN cover_check k ON k.copy_id=c.id WHERE c.id=?",
+         LEFT JOIN cover_check k ON k.copy_id=c.id WHERE c.id=?1",
     )?
-    .query_row([copy], |row| {
+    .query_row([copy, FIRST_LIBRARY], |row| {
         Ok(Beneath {
             added: row.get(0)?,
             bare: row.get(1)?,

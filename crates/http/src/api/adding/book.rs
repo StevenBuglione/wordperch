@@ -36,11 +36,9 @@ fn source(source: &Source, asking: &str) -> t::AddedBookDetailSource {
     t::AddedBookDetailSource { kind, you, id: None }
 }
 
-fn wire(found: Details, label: &str, editable: bool, asking: &str) -> t::AddedBookDetails {
+fn wire(found: Details, editable: bool, asking: &str) -> t::AddedBookDetails {
     t::AddedBookDetails {
-        library: Some(t::AddedBookDetailsLibrary {
-            name: found.library.unwrap_or_else(|| label.to_owned()),
-        }),
+        library: Some(t::AddedBookDetailsLibrary { name: found.library }),
         identifiers: found
             .isbn
             .into_iter()
@@ -81,7 +79,7 @@ async fn read<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Re
                     return Ok(details::wire(S::Adding::details(db, entry)?, editable, &principal));
                 }
                 let found = S::LibraryOwnDetails::details(db, &place.copy)?;
-                Ok(wire(found, &shown.library, editable, &principal))
+                Ok(wire(found, editable, &principal))
             })
         })
         .await?;

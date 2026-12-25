@@ -19,7 +19,7 @@ pub struct OwnCover {
 pub struct Beneath {
     pub added: bool,
     pub bare: bool,
-    pub library: Option<String>,
+    pub library: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

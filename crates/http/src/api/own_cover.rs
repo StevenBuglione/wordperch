@@ -52,13 +52,10 @@ fn beneath<S: Services>(db: &Connection, place: &Place) -> wordperch_store::Resu
         Some(found) if found.added => BookFoundCoverKind::File,
         Some(_) | None => BookFoundCoverKind::Library,
     };
-    let name = || {
-        found
-            .and_then(|found| found.library)
-            .unwrap_or_else(|| place.library.clone())
-    };
     Ok(BookFoundCover {
-        name: (kind == BookFoundCoverKind::Library).then(name),
+        name: found
+            .filter(|_| kind == BookFoundCoverKind::Library)
+            .map(|found| found.library),
         kind,
     })
 }
@@ -108,7 +105,6 @@ pub(super) async fn of<S: Services>(
 #[derive(Debug, Clone, Default)]
 pub(super) struct Place {
     pub(super) copy: String,
-    pub(super) library: String,
     pub(super) lent: bool,
 }
 
@@ -116,7 +112,6 @@ impl Place {
     pub(super) fn of<K>(own: &Own<K>, lent: bool) -> Self {
         Self {
             copy: own.copy.clone(),
-            library: own.label(),
             lent,
         }
     }

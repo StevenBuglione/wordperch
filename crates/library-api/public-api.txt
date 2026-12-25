@@ -439,7 +439,7 @@ offline::trait Offline< D : Db >::fn title (db : & D :: Conn , principal : & str
 offline::trait Offline< D : Db >::fn used (db : & D :: Conn) -> Result < i64 , D :: Error >
 own_covers::# [derive (Debug , Clone , Copy)] pub struct Picture < 'a > { pub version : & 'a str , pub bytes : & 'a [u8] , }
 own_covers::# [derive (Debug , Clone , Copy)] pub struct Seen < 'a > { pub principal : & 'a str , pub book : & 'a str , pub copy : & 'a str , }
-own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Beneath { pub added : bool , pub bare : bool , pub library : Option < String > , }
+own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Beneath { pub added : bool , pub bare : bool , pub library : String , }
 own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnCover { pub copy : String , pub version : Option < String > , pub private : bool , pub by : Option < String > , }
 own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Target { pub copy : String , pub private : bool , }
 own_covers::trait OwnCovers< D : Db >
@@ -454,7 +454,7 @@ own_covers::trait OwnCovers< D : Db >::fn target (db : & D :: Conn , seen : Seen
 own_details::# [derive (Debug , Clone , Copy)] pub struct Edit < 'a > { pub copy : & 'a str , pub field : & 'a str , pub value : & 'a Value , pub by : & 'a str , pub now : i64 , }
 own_details::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Source { Connection , Person (Option < String >) , }
 own_details::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Place { pub copy : String , pub entry : Option < String > , pub private : bool , }
-own_details::# [derive (Debug , Clone , PartialEq)] pub struct Details { pub library : Option < String > , pub isbn : Option < String > , pub fields : Vec < Field > , }
+own_details::# [derive (Debug , Clone , PartialEq)] pub struct Details { pub library : String , pub isbn : Option < String > , pub fields : Vec < Field > , }
 own_details::# [derive (Debug , Clone , PartialEq)] pub struct Field { pub field : String , pub value : Value , pub source : Source , pub editable : bool , }
 own_details::const EDITABLE: [& str ; 5]
 own_details::trait OwnDetails< D : Db >

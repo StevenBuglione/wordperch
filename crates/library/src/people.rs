@@ -21,7 +21,7 @@ pub use sources::{
 
 const ADMIN: &str = "admin";
 const LIBRARY: &str = "library";
-const FIRST_LIBRARY: &str = "Kavita";
+pub(crate) const FIRST_LIBRARY: &str = "Kavita";
 
 pub(crate) const PREFERRED: &str = "CASE origin WHEN 'admin' THEN 0 WHEN 'library' THEN 1 ELSE 2 END, place, origin";
 

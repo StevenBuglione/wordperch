@@ -6,7 +6,8 @@
 use rusqlite::Connection;
 use wordperch_library::Library;
 use wordperch_library_api::cover_checks::{CoverChecks as _, CoverState};
-use wordperch_library_api::own_covers::{OwnCovers as _, Picture, Seen, Target};
+use wordperch_library_api::own_covers::{OwnCovers, Picture, Seen, Target};
+use wordperch_library_api::own_details::OwnDetails;
 use wordperch_store::migrations;
 
 const SEED: &str = "
@@ -81,7 +82,16 @@ fn a_cover_chosen_in_one_library_shows_in_every_library_that_has_the_book() {
         .query_row("SELECT count(*) FROM own_cover", [], |row| row.get(0))
         .unwrap();
     assert_eq!(kept, 1);
-    Library::take_back(&db, &shared("lantern")).unwrap();
+    <Library as OwnCovers<_>>::take_back(&db, &shared("lantern")).unwrap();
     assert_eq!(version("attic"), None);
     assert_eq!(state(&db), None);
+}
+
+#[test]
+fn a_library_is_called_what_people_call_it_and_the_first_one_is_kavita() {
+    let db = library();
+    for (copy, name) in [("lantern", "Kavita"), ("attic", "The attic")] {
+        assert_eq!(Library::beneath(&db, copy).unwrap().unwrap().library, name);
+        assert_eq!(<Library as OwnDetails<_>>::details(&db, copy).unwrap().library, name);
+    }
 }
