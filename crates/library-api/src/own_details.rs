@@ -28,7 +28,7 @@ pub struct Field {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Details {
-    pub library: Option<String>,
+    pub library: String,
     pub isbn: Option<String>,
     pub fields: Vec<Field>,
 }
