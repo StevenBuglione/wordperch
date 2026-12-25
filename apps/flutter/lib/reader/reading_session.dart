@@ -249,6 +249,7 @@ class ReadingSession extends ChangeNotifier {
   }
 
   void listen() {
+    turns.clear();
     pause();
     _focusReturn = null;
     focus = false;

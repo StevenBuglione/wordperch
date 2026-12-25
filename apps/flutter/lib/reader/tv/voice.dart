@@ -38,7 +38,8 @@ class _TvVoice extends StatelessWidget {
       return TvPanel(
         w.readerThemesSettings,
         ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
           children: [
             tvSpeed(w, tv, first: true),
             if (player != null) ...[

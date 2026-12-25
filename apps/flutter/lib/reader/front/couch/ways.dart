@@ -4,14 +4,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
 import '../../../data/reading_settings.dart';
+import '../../../speech/native_speaker.dart'
+    if (dart.library.js_interop) '../../../speech/web_speaker.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/glass_menu.dart';
+import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../previously/open.dart';
 import '../../shelves.dart';
 import '../reading_button.dart';
 import 'here_time.dart';
+import 'listen_button.dart';
 import 'lit.dart';
 
 class CouchWays extends StatelessWidget {
@@ -70,7 +74,10 @@ class CouchWays extends StatelessWidget {
       canRequestFocus: false,
       skipTraversal: true,
       onFocusChange: (on) {
-        if (on) BookGlow.show(context, session, CoverRef.of(book));
+        if (!on) return;
+        BookGlow.show(context, session, CoverRef.of(book));
+        if (listen == null) return;
+        unawaited(warmVoice(StyleScope.of(context)?.settings.voice));
       },
       child: Row(
         mainAxisAlignment: centred
@@ -79,24 +86,12 @@ class CouchWays extends StatelessWidget {
         spacing: 18,
         children: [
           if (run != null && aloud != null)
-            Builder(
-              builder: (button) => CouchButton(
-                words.settingsListen,
-                Icons.play_arrow_rounded,
-                () => aloud(book),
-                value: here?.time,
-                face: here == null
-                    ? null
-                    : HereLine(
-                        here,
-                        size: 29,
-                        bar: const Size(54, 7),
-                        gap: 16,
-                        timeless: words.settingsListen,
-                      ),
-                hold: () => unawaited(_choose(button)),
-                first: true,
-              ),
+            ListenButton(
+              session,
+              book,
+              here: here,
+              open: () => aloud(book),
+              hold: (button) => unawaited(_choose(button)),
             ),
           if (run != null)
             Builder(

@@ -184,7 +184,7 @@ class _TvKey extends StatelessWidget {
     final named = item.spelled;
     final mark = switch (item) {
       (icon: final icon?, symbol: _, name: _, chosen: _, spelled: _, run: _) =>
-        WpGlyph(icon, size: 30, color: ink),
+        WpGlyph(icon, size: 36, color: ink),
       (
         symbol: final symbol?,
         icon: _,
@@ -193,7 +193,7 @@ class _TvKey extends StatelessWidget {
         spelled: _,
         run: _,
       ) =>
-        SymbolView(symbol, size: 30, color: ink),
+        SymbolView(symbol, size: 36, color: ink),
       _ => null,
     };
     return Semantics(

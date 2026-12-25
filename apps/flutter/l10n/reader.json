@@ -8386,5 +8386,25 @@
   "couchPhoneReadyHow": {
     "en": "Talk or type there. The answer shows here.",
     "es": "Habla o escribe ahí. La respuesta aparece aquí."
+  },
+  "tvTurnNext": {
+    "en": "Next chapter in %1$d",
+    "es": "Siguiente capítulo en %1$d"
+  },
+  "tvListenGettingReady": {
+    "en": "Getting the voice ready…",
+    "es": "Preparando la voz…"
+  },
+  "tvListenPlaying": {
+    "en": "Reading aloud",
+    "es": "Leyendo en voz alta"
+  },
+  "couchMusicVolume": {
+    "en": "Music volume",
+    "es": "Volumen de la música"
+  },
+  "couchPause": {
+    "en": "Pause",
+    "es": "Pausar"
   }
 }

@@ -117,7 +117,7 @@ class _PrintedReader extends State<PrintedReader> {
       final wide = !d.mobile && size.width > size.height;
       final mode = l.comic ? r.look.comicLayout(wide) : 'scroll';
       final rtl = l.comic && r.look.rightToLeft(l.rtl);
-      final scrolling = mode == 'scroll' && !d.couch;
+      final scrolling = mode == 'scroll';
       final views = p.views(mode == 'two' && !d.mobile);
       final current = views.indexWhere((v) => v.contains(p.page));
       final last = current == views.length - 1;
@@ -135,13 +135,7 @@ class _PrintedReader extends State<PrintedReader> {
         }
       }
 
-      if (d.couch) {
-        r.turnPage = (next) {
-          if (mounted) turn(next ? 1 : -1);
-        };
-      }
       final end = IssueEnd(r, widget.book, widget.close);
-      final barSize = d.couch ? 64.0 : 44.0;
       final framed = scrolling && d.sidePanels && p.fit;
       final safe = MediaQuery.paddingOf(context);
       final body = p.end
@@ -189,7 +183,6 @@ class _PrintedReader extends State<PrintedReader> {
               zoom: p.zoom,
               onZoom: p.scale,
               builder: image,
-              couch: d.couch,
             );
       void zoom() => p.scale(
         const [1.5, 2.0, 3.0].where((z) => z > p.zoom + .01).firstOrNull ?? 1,
@@ -259,13 +252,12 @@ class _PrintedReader extends State<PrintedReader> {
                               Icons.close,
                               widget.close,
                               flat: true,
-                              size: barSize,
                             ),
                             gap(6),
                             Expanded(
                               child: text(
                                 widget.book.title,
-                                d.couch ? 24 : 16,
+                                16,
                                 bold: true,
                                 lines: 1,
                                 phone: PhoneText.body,
@@ -285,7 +277,6 @@ class _PrintedReader extends State<PrintedReader> {
                                         : Icons.bookmark_outline,
                                     () => run(p.toggleMark),
                                     flat: true,
-                                    size: barSize,
                                   );
                                 },
                               ),
@@ -294,7 +285,6 @@ class _PrintedReader extends State<PrintedReader> {
                                 Icons.bookmarks_outlined,
                                 bookmarks,
                                 flat: true,
-                                size: barSize,
                               ),
                               if (l.comic)
                                 circle(
@@ -302,7 +292,6 @@ class _PrintedReader extends State<PrintedReader> {
                                   Icons.tune,
                                   () => comicDisplay(context, r, wide),
                                   flat: true,
-                                  size: barSize,
                                 ),
                               if (l.hasText)
                                 circle(
@@ -310,7 +299,6 @@ class _PrintedReader extends State<PrintedReader> {
                                   Icons.text_fields,
                                   () => run(() => r.showPrinted(false)),
                                   flat: true,
-                                  size: barSize,
                                 ),
                             ],
                           ],
@@ -339,13 +327,12 @@ class _PrintedReader extends State<PrintedReader> {
                                         : Icons.chevron_left,
                                     () => turn(-1),
                                     flat: true,
-                                    size: barSize,
                                   )
                                 else
-                                  SizedBox(width: barSize),
+                                  const SizedBox(width: 44),
                                 text(
                                   '${p.page + 1} / ${l.pages.length}',
-                                  d.couch ? 22 : 14,
+                                  14,
                                   phone: PhoneText.second,
                                 ),
                                 Expanded(
@@ -372,10 +359,9 @@ class _PrintedReader extends State<PrintedReader> {
                                         : Icons.chevron_right,
                                     () => turn(1),
                                     flat: true,
-                                    size: barSize,
                                   )
                                 else
-                                  SizedBox(width: barSize),
+                                  const SizedBox(width: 44),
                                 if (!p.end && scrolling)
                                   circle(
                                     p.fit
@@ -386,7 +372,6 @@ class _PrintedReader extends State<PrintedReader> {
                                         : Icons.aspect_ratio,
                                     p.toggleFit,
                                     flat: true,
-                                    size: barSize,
                                   ),
                                 if (!p.end)
                                   circle(
@@ -398,7 +383,6 @@ class _PrintedReader extends State<PrintedReader> {
                                         : Icons.zoom_in,
                                     zoom,
                                     flat: true,
-                                    size: barSize,
                                   ),
                               ],
                             ),

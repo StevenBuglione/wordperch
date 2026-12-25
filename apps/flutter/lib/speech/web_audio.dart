@@ -44,7 +44,10 @@ class WebAudio implements AudioOutput {
       ..ontimeupdate = ((web.Event _) {
         final length = _element.duration;
         if (current == _active && length.isFinite && length > 0) {
-          onProgress((_element.currentTime / length).clamp(0, 1));
+          onProgress(
+            (_element.currentTime / length).clamp(0, 1),
+            (_element.currentTime * 1000).round(),
+          );
         }
       }).toJS
       ..onended = ((web.Event _) {

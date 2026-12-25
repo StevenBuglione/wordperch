@@ -79,6 +79,8 @@ void main() {
     final home = Home();
     await TvSofa.run(tester, (sofa) async {
       await sofa.open();
+      sofa.controls.setTextSize(2);
+      await sofa.tour.settle();
       await body(sofa, home, sofa.controls.r);
     }, replies: {'*': home.answer});
   });
