@@ -8,6 +8,7 @@ import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/couch/panel.dart';
+import '../../book_actions.dart';
 import '../../book_overview.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
@@ -46,7 +47,7 @@ class CouchBook extends StatefulWidget {
   final Future<Details> view;
   final BookAction read, listen, open;
   final ValueChanged<String> section;
-  final void Function(BuildContext button) more;
+  final void Function(BuildContext button, List<BookMenuDoor> doors) more;
   final VoidCallback retry;
   final ValueChanged<String>? writer;
   final VoidCallback? Function(Details details)? series;
@@ -188,7 +189,7 @@ class _CouchBookState extends State<CouchBook> {
           shown,
           read: details != null && !details.canRead ? null : widget.read,
           listen: widget.listen,
-          more: widget.more,
+          more: (button) => widget.more(button, _doors(words, details)),
           here: HereTime.of(context, shown, percent: saved?.percent),
           about: details != null && said is String && said.trim().isNotEmpty
               ? () => unawaited(
@@ -204,6 +205,26 @@ class _CouchBookState extends State<CouchBook> {
     );
   }
 
+  List<BookMenuDoor> _doors(ReaderStrings words, Details? details) {
+    if (details == null) return const [];
+    final author = details.book.author ?? details.writers.firstOrNull;
+    final visit = widget.writer, series = widget.series?.call(details);
+    return [
+      if (visit != null && author != null)
+        (
+          name: words.libraryBookBy(author),
+          icon: Icons.person_outline,
+          open: () => visit(author),
+        ),
+      if (series != null)
+        (
+          name: BookTale.heading(words, details.series['name'] as String?),
+          icon: Icons.collections_bookmark_outlined,
+          open: series,
+        ),
+    ];
+  }
+
   Widget _below(BuildContext context, Details details, ReadingSpot? saved) {
     final words = context.words;
     final series = booksIn(details.series, 'books');
@@ -211,13 +232,15 @@ class _CouchBookState extends State<CouchBook> {
     final author = details.book.author ?? details.writers.firstOrNull;
     final parts = partsOf(details);
     const between = SizedBox(height: 78);
-    return Column(
+    final chapters = details.chapters.isNotEmpty && details.canRead;
+    _room = parts.isEmpty ? _chapters : _tabbed;
+    final below = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (details.chapters.isNotEmpty && details.canRead) ...[
+        if (chapters) ...[
           CouchBand(
             key: _band,
-            room: _room = parts.isEmpty ? _chapters : _tabbed,
+            room: _room,
             child: ChapterCards(
               session,
               details,
@@ -267,6 +290,12 @@ class _CouchBookState extends State<CouchBook> {
             ),
           ),
       ],
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: chapters ? MediaQuery.sizeOf(context).height - _room : 0,
+      ),
+      child: below,
     );
   }
 }
