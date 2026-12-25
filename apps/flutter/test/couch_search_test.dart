@@ -113,6 +113,26 @@ void main() {
     });
   });
 
+  testWidgets('what is being read comes first, then what is new', (
+    tester,
+  ) async {
+    await _search(tester, (couch, asked) async {
+      final reading = tester.getTopLeft(find.text('Continue Reading'));
+      final added = tester.getTopLeft(find.text('Recently Added'));
+      expect(added.dy, greaterThan(reading.dy));
+      await couch.press(Remote.arrowRight, 6);
+      final first = couch.focused;
+      await couch.press(Remote.arrowDown);
+      await couch.settle();
+      expect(couch.lit, hasLength(1));
+      expect(couch.focused, startsWith('Tide '));
+      expect(couch.focused, isNot(first));
+      await couch.press(Remote.arrowUp);
+      await couch.settle();
+      expect(couch.lit, [first]);
+    });
+  });
+
   testWidgets('edges lead to the results, the menu and back to the key', (
     tester,
   ) async {
