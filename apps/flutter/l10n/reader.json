@@ -7547,6 +7547,14 @@
     "en": "Type here",
     "es": "Escribe aquí"
   },
+  "tvAllBooks": {
+    "en": "All Books",
+    "es": "Todos los libros"
+  },
+  "tvTopResults": {
+    "en": "Top Results",
+    "es": "Mejores resultados"
+  },
   "tvTypeOrTalkOnPhone": {
     "en": "Type or talk on your phone",
     "es": "Escribe o habla en tu teléfono"

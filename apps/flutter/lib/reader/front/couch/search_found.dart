@@ -140,7 +140,7 @@ class CouchFoundState extends State<CouchFound> {
     Scope.books => context.words.libraryBooks,
     Scope.series => context.words.librarySeries,
     Scope.authors => context.words.libraryAuthors,
-    _ => context.words.librarySearchTopResults,
+    _ => context.words.tvTopResults,
   };
 
   @override

@@ -110,7 +110,7 @@ class _SearchFieldState extends State<SearchField> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (typed.isEmpty) caret,
+              if (typed.isEmpty) ...[caret, const SizedBox(width: 8)],
               Text(
                 typed.isEmpty ? widget.hint : typed,
                 maxLines: 1,
