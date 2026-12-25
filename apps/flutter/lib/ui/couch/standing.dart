@@ -99,9 +99,11 @@ class Lifted extends StatelessWidget {
     this.focused,
     this.by = CouchLook.lift,
     this.tilt = 1,
+    this.shine = true,
     super.key,
   });
   final Widget child;
+  final bool shine;
   final double radius, by, tilt;
   final bool? focused;
 
@@ -118,7 +120,8 @@ class Lifted extends StatelessWidget {
         children: [
           Positioned.fill(child: _Shade(amount, radius)),
           face,
-          if (amount > 0) Positioned.fill(child: _Shine(amount, radius)),
+          if (shine && amount > 0)
+            Positioned.fill(child: _Shine(amount, radius)),
           if (up && FocusRing.wanted(context)) FocusRing(radius),
         ],
       ),
@@ -178,7 +181,7 @@ class CoverStanding extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => televisionOf(context)
-      ? Lifted(radius: radius, child: child)
+      ? Lifted(radius: radius, by: 1.1, tilt: .6, shine: false, child: child)
       : RepaintBoundary(child: child);
 }
 

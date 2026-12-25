@@ -7547,6 +7547,10 @@
     "en": "Type here",
     "es": "Escribe aquí"
   },
+  "tvTypeOrTalkOnPhone": {
+    "en": "Type or talk on your phone",
+    "es": "Escribe o habla en tu teléfono"
+  },
   "tvTypeOnPhone": {
     "en": "Type on your phone",
     "es": "Escribe en tu teléfono"
@@ -7842,5 +7846,113 @@
   "couchWhereStopped": {
     "en": "Where you stopped",
     "es": "Donde te quedaste"
+  },
+  "couchNewQuestion": {
+    "en": "New question",
+    "es": "Nueva pregunta"
+  },
+  "couchWriting": {
+    "en": "Writing an answer",
+    "es": "Escribiendo una respuesta"
+  },
+  "couchOpenInBook": {
+    "en": "Open in book",
+    "es": "Abrir en el libro"
+  },
+  "couchNoNotes": {
+    "en": "Nothing kept yet",
+    "es": "Aún no hay nada guardado"
+  },
+  "couchNoNotesHow": {
+    "en": "Mark a passage or keep a note while you read on your phone, and it shows up here.",
+    "es": "Marca un pasaje o guarda una nota mientras lees en tu teléfono y aparecerá aquí."
+  },
+  "couchAllNotes": {
+    "en": "Everything",
+    "es": "Todo"
+  },
+  "couchByBook": {
+    "en": "By book",
+    "es": "Por libro"
+  },
+  "couchNoChats": {
+    "en": "No chats yet. Ask about a book on your phone, and the chat shows up here.",
+    "es": "Aún no hay chats. Pregunta por un libro en tu teléfono y el chat aparecerá aquí."
+  },
+  "couchAboutAnHour": {
+    "en": "About 1 hour",
+    "es": "Alrededor de 1 hora"
+  },
+  "couchAboutHours": {
+    "en": "About %1$s hours",
+    "es": "Unas %1$s horas"
+  },
+  "couchAboutMinutes": {
+    "en": "About %1$s minutes",
+    "es": "Unos %1$s minutos"
+  },
+  "couchBookOf": {
+    "en": "%1$s, book %2$s",
+    "es": "%1$s, libro %2$s"
+  },
+  "couchBookOfSeries": {
+    "en": "%1$s series, book %2$s",
+    "es": "Serie %1$s, libro %2$s"
+  },
+  "couchBackForMenu": {
+    "en": "Press Back for Menu",
+    "es": "Pulsa Atrás para el menú"
+  },
+  "couchMinutesShort": {
+    "en": "%1$sm",
+    "es": "%1$s min"
+  },
+  "couchHoursShort": {
+    "en": "%1$sh",
+    "es": "%1$s h"
+  },
+  "couchHoursMinutesShort": {
+    "en": "%1$sh %2$sm",
+    "es": "%1$s h %2$s min"
+  },
+  "couchStart": {
+    "en": "Start",
+    "es": "Empezar"
+  },
+  "couchAboutBook": {
+    "en": "About this book",
+    "es": "Sobre este libro"
+  },
+  "couchContinueReading": {
+    "en": "Continue Reading",
+    "es": "Seguir leyendo"
+  },
+  "couchSeriesRow": {
+    "en": "The %1$s Series",
+    "es": "Serie %1$s"
+  },
+  "couchMoreBooks": {
+    "en": "More Books",
+    "es": "Más libros"
+  },
+  "couchMore": {
+    "en": "MORE",
+    "es": "MÁS"
+  },
+  "couchChapterNow": {
+    "en": "Reading now",
+    "es": "Leyendo ahora"
+  },
+  "couchChapterNext": {
+    "en": "Next",
+    "es": "Siguiente"
+  },
+  "couchChapterRead": {
+    "en": "Read",
+    "es": "Leído"
+  },
+  "couchSeriesNamed": {
+    "en": "%1$s series",
+    "es": "Serie %1$s"
   }
 }

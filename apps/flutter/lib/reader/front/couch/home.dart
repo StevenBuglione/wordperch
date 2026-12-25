@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
 import '../../../domain/home_rows.dart';
+import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
-import '../../activity_page.dart';
 import '../../components.dart';
 import '../../device_style.dart';
 import '../../i18n/language.dart';
@@ -15,14 +15,13 @@ import '../../library_session.dart';
 import '../../plugins/views.dart';
 import '../../shelves.dart';
 import '../home_feed.dart';
-import '../home_moments.dart';
 import '../home_page.dart' show OpenPassage;
 import '../home_sections.dart';
 import '../home_words.dart';
 import 'covers.dart';
 import 'home_hero.dart';
-import 'home_lanes.dart';
 import 'look.dart';
+import 'reading_lane.dart';
 import 'shelf_page.dart';
 
 class CouchHome extends StatefulWidget {
@@ -70,71 +69,26 @@ class _CouchHomeState extends State<CouchHome> {
     if (oldWidget.home != home) _feed = HomeFeed(session, home, _wpm!);
   }
 
-  ({String name, VoidCallback run}) _all(VoidCallback run) =>
-      (name: context.words.libraryHomeSeeAll, run: run);
-
   void _books(String title, List<CatalogBook> books) => unawaited(
     showPage<void>(context, CouchBooks(session, title, books, widget.details)),
   );
 
-  Widget _lane(
-    String title,
-    List<CatalogBook> books, {
-    CoverWords says = CoverWords.author,
-    String? why,
-    VoidCallback? all,
-  }) {
+  Widget _lane(String title, List<CatalogBook> books, {VoidCallback? all}) {
     final more = books.length > HomeShelf.most;
-    return BookLane(
-      session,
-      title,
-      books.take(HomeShelf.most).toList(),
-      widget.details,
-      why: why,
-      says: says,
-      all: all != null
-          ? _all(all)
-          : more
-          ? _all(() => _books(title, books))
-          : null,
+    final run = all ?? (more ? () => _books(title, books) : null);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 80),
+      child: BookLane(
+        session,
+        title,
+        books.take(HomeShelf.most).toList(),
+        widget.details,
+        room: 420,
+        all: run == null
+            ? null
+            : (name: context.words.libraryHomeSeeAll, run: run),
+      ),
     );
-  }
-
-  List<Widget> _section(BuildContext context, String id) {
-    final words = context.words;
-    final rows = home.groups[id] ?? const <BookRow>[];
-    return switch (id) {
-      'catchup' => const [],
-      'personal' => [?_own()],
-      'highlight' => [
-        if (home.highlight case final mark? when !session.offline)
-          QuoteLane(mark, () => widget.passage(mark)),
-      ],
-      'week' => [?_week()],
-      'series' => [
-        for (final row in rows)
-          SeriesLane(session, row.books, widget.details, _feed.facts),
-      ],
-      'short' => [
-        for (final row in rows)
-          _lane(words.libraryFinishTonight, row.books, says: CoverWords.time),
-      ],
-      'also' => [
-        for (final row in rows)
-          _lane(words.libraryAlsoOpen, row.books, says: CoverWords.place),
-      ],
-      _ => [
-        for (final row in rows)
-          _lane(
-            homeTitle(context, id, row.title),
-            row.books,
-            why: id == 'season' || id == 'lead'
-                ? homeWhy(context, row.reason)
-                : null,
-            all: id == 'recent' ? widget.library : null,
-          ),
-      ],
-    };
   }
 
   Widget? _own() => switch (_feed.personal) {
@@ -145,17 +99,15 @@ class _CouchHomeState extends State<CouchHome> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final MapEntry(:key, :value) in (found.data ?? const {}).entries)
-            _spaced(
-              _lane(
+            _lane(
+              value.title,
+              value.books,
+              all: () => openCouchShelf(
+                context,
+                session,
+                widget.details,
+                key,
                 value.title,
-                value.books,
-                all: () => openCouchShelf(
-                  context,
-                  session,
-                  widget.details,
-                  key,
-                  value.title,
-                ),
               ),
             ),
         ],
@@ -163,63 +115,72 @@ class _CouchHomeState extends State<CouchHome> {
     ),
   };
 
-  Widget? _week() => switch (_feed.activity) {
-    null => null,
-    final load => FutureBuilder(
-      future: load,
-      builder: (context, found) {
-        final activity = found.data;
-        if (activity == null) return const SizedBox.shrink();
-        final days = WeekOfReading.of(activity);
-        if (days.every((day) => day.minutes == 0)) {
-          return const SizedBox.shrink();
-        }
-        return _spaced(
-          WeekLane(
-            days,
-            () => unawaited(
-              showPage<void>(context, ActivityPage(session, widget.details)),
-            ),
-          ),
+  static bool _started(CatalogBook book) =>
+      book.percent > 0 && book.percent < 100;
+
+  static const _never = {'catchup', 'highlight', 'week', 'also', 'personal'};
+  static const _least = 5, _heroes = 6;
+
+  Iterable<({String id, String title, List<CatalogBook> books})>
+  get _shelves sync* {
+    final words = context.words;
+    for (final id in widget.rows.phoneLayout) {
+      if (_never.contains(id) || _feed.leavesOut(id)) continue;
+      for (final row in home.groups[id] ?? const <BookRow>[]) {
+        yield (
+          id: id,
+          title: switch (id) {
+            'series' => words.libraryNextInYourSeries,
+            'short' => words.libraryFinishTonight,
+            _ => homeTitle(context, id, row.title),
+          },
+          books: row.books,
         );
-      },
-    ),
-  };
+      }
+    }
+  }
 
-  static Widget _spaced(Widget child) => Padding(
-    padding: const EdgeInsets.only(bottom: CouchSize.between),
-    child: child,
-  );
-
-  static const _full = 7;
-
-  Widget? _whole(BuildContext context) {
-    if (_feed.small || home.offline) return null;
-    final first = widget.rows.phoneLayout
-        .where((id) => !_feed.leavesOut(id))
-        .expand((id) => home.groups[id] ?? const <BookRow>[])
-        .firstOrNull;
-    if (first != null && first.books.length >= _full) return null;
-    return _spaced(
-      _lane(context.words.libraryInYourLibrary, [
-        for (final book in home.titles)
-          if (book.id != home.featured?.id) book,
-      ], all: widget.library),
-    );
+  List<HeroBook> get _first {
+    final words = context.words;
+    final seen = <String>{};
+    return [
+      for (final one in <HeroBook>[
+        for (final book in [
+          ?home.featured,
+          for (final row in home.groups['also'] ?? const <BookRow>[])
+            ...row.books,
+        ])
+          (
+            book: book,
+            reason: _started(book)
+                ? words.libraryContinueReading
+                : words.libraryUpNext,
+          ),
+        for (final (id: _, :title, :books) in _shelves)
+          if (books.length < _least)
+            for (final book in books) (book: book, reason: title),
+        for (final (id: _, :title, :books) in _shelves)
+          if (books.length >= _least)
+            for (final book in books.take(2)) (book: book, reason: title),
+        for (final book in home.titles.take(HomeShelf.most))
+          (book: book, reason: words.libraryInYourLibrary),
+      ])
+        if (seen.add(one.book.id)) one,
+    ].take(HomeShelf.most).toList();
   }
 
   List<Widget> _lanes(BuildContext context) {
-    final rest = _feed.small ? _feed.alsoOnShelf : const <CatalogBook>[];
+    final words = context.words;
+    final rows = [
+      for (final (:id, :title, :books) in _shelves)
+        if (books.length >= _least)
+          _lane(title, books, all: id == 'recent' ? widget.library : null),
+    ];
     return [
-      ?_whole(context),
-      for (final id in widget.rows.phoneLayout)
-        if (!_feed.leavesOut(id))
-          for (final section in _section(context, id))
-            section is FutureBuilder ? section : _spaced(section),
-      if (rest.isNotEmpty)
-        _spaced(
-          _lane(context.words.libraryAlsoOnShelf, rest, says: CoverWords.place),
-        ),
+      if (widget.rows.visible['upnext'] ?? true) ?_own(),
+      if (rows.isEmpty && home.titles.length >= _least)
+        _lane(words.libraryInYourLibrary, home.titles, all: widget.library),
+      ...rows,
       if (!session.offline)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: CouchSize.edge),
@@ -233,31 +194,39 @@ class _CouchHomeState extends State<CouchHome> {
   @override
   Widget build(BuildContext context) {
     if (!home.hasBooks) return HomeStatus(session, home: home);
-    final top = MediaQuery.paddingOf(context).top;
+    final first = _first;
+    final words = context.words;
     return CouchScroll(memory: 'tv-home', [
-      if (home.offline || home.featured == null)
-        SliverToBoxAdapter(child: SizedBox(height: top)),
       SliverToBoxAdapter(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (home.offline)
               Padding(
-                padding: const EdgeInsets.only(bottom: 24),
+                padding: const EdgeInsets.only(top: 136),
                 child: CouchNote(
-                  context.words.clientLibraryOffline,
+                  words.clientLibraryOffline,
                   icon: Icons.cloud_off,
                 ),
               ),
-            if (home.featured case final book?)
-              CouchHero(
-                session,
-                book,
-                details: widget.details,
-                read: home.canRead ? widget.read : null,
-                listen: home.canRead ? widget.listen : null,
-                returning: home.returning,
-              ),
+            HomeHero(
+              session,
+              first.take(_heroes).toList(),
+              details: widget.details,
+              read: home.canRead ? widget.read : null,
+              listen: home.canRead ? widget.listen : null,
+            ),
+            gap(16),
+            ReadingLane(
+              session,
+              first.any((one) => _started(one.book))
+                  ? words.couchContinueReading
+                  : words.libraryUpNext,
+              [for (final one in first) one.book],
+              start: home.canRead ? widget.listen : widget.details,
+              open: widget.details,
+            ),
+            gap(74),
             ..._lanes(context),
           ],
         ),

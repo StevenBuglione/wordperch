@@ -11,40 +11,40 @@ abstract final class GlowPicture {
   static const pane = Color(0xff2b2f33);
   static const _small = Size(112, 63);
 
-  static Color ground(CoverColors colors) => colors.primary
-      .withLightness(.095)
-      .withSaturation(colors.primary.saturation * .62)
-      .toColor();
-
-  static Color warmth(CoverColors colors) => colors.accent
-      .withLightness(.52)
-      .withSaturation((colors.accent.saturation * .9).clamp(0, 1))
-      .toColor();
-
   static Future<ui.Image> draw(GlowSource source) async {
     final soft = switch (source.cover) {
       final cover? => await _softened(cover),
       _ => null,
     };
-    final recorder = ui.PictureRecorder();
-    _paint(Canvas(recorder), source.colors, soft);
-    final bright = recorder.endRecording();
-    final calmed = ui.PictureRecorder();
-    final share = await _calm(bright);
-    Canvas(calmed)
-      ..saveLayer(
-        Offset.zero & size,
-        Paint()
-          ..colorFilter = ColorFilter.matrix([
-            ...[share, 0, 0, 0, 0],
-            ...[0, share, 0, 0, 0],
-            ...[0, 0, share, 0, 0],
-            ...[0, 0, 0, 1, 0],
-          ]),
-      )
-      ..drawPicture(bright)
-      ..restore();
-    final picture = calmed.endRecording();
+    final deep = _deep(source.colors);
+    final bright = _record((canvas) => _paint(canvas, source.colors, soft));
+    final (left, right) = await _lightest(bright);
+    final share = _share(right, _show), veil = 1 - _share(left * share, _read);
+    final picture = _record((canvas) {
+      canvas
+        ..saveLayer(
+          frame,
+          Paint()
+            ..colorFilter = ColorFilter.matrix([
+              ...[share, 0, 0, 0, 0],
+              ...[0, share, 0, 0, 0],
+              ...[0, 0, share, 0, 0],
+              ...[0, 0, 0, 1, 0],
+            ]),
+        )
+        ..drawPicture(bright)
+        ..restore();
+      _fall(
+        canvas,
+        [
+          deep.withValues(alpha: veil),
+          deep.withValues(alpha: veil),
+          deep.withValues(alpha: 0),
+        ],
+        const [0, .5, .74],
+        along: true,
+      );
+    });
     try {
       return await picture.toImage(size.width.ceil(), size.height.ceil());
     } finally {
@@ -54,23 +54,38 @@ abstract final class GlowPicture {
     }
   }
 
-  static const _lightest = .115, _words = .86;
+  static const _show = .34, _read = .1;
+  static final frame = Offset.zero & size;
 
-  static Future<double> _calm(ui.Picture bright) async {
-    const wide = 96, tall = 54;
+  static ui.Picture _record(void Function(Canvas canvas) paint) {
     final recorder = ui.PictureRecorder();
-    Canvas(recorder)
-      ..scale(wide / size.width, tall / size.height)
-      ..drawPicture(bright);
-    final small = recorder.endRecording();
+    paint(Canvas(recorder));
+    return recorder.endRecording();
+  }
+
+  static double _share(double light, double most) =>
+      light <= most ? 1 : math.pow(most / light, 1 / 2.2).toDouble();
+
+  static Color _deep(CoverColors colors) => colors.primary
+      .withLightness(.045)
+      .withSaturation(math.min(colors.primary.saturation, .55))
+      .toColor();
+
+  static Future<(double, double)> _lightest(ui.Picture bright) async {
+    const wide = 96, tall = 54;
+    final small = _record(
+      (canvas) => canvas
+        ..scale(wide / size.width, tall / size.height)
+        ..drawPicture(bright),
+    );
     final image = await small.toImage(wide, tall);
     small.dispose();
     final data = await image.toByteData();
     image.dispose();
-    if (data == null) return 1;
-    var most = 0.0;
+    if (data == null) return (0.0, 0.0);
+    var left = 0.0, right = 0.0;
     for (var y = 0; y < tall; y++) {
-      for (var x = 0; x < wide * _words; x++) {
+      for (var x = 0; x < wide; x++) {
         final at = (y * wide + x) * 4;
         final light = Color.fromARGB(
           255,
@@ -78,12 +93,11 @@ abstract final class GlowPicture {
           data.getUint8(at + 1),
           data.getUint8(at + 2),
         ).computeLuminance();
-        if (light > most) most = light;
+        if (x < wide * .52) left = math.max(left, light);
+        right = math.max(right, light);
       }
     }
-    return most <= _lightest
-        ? 1
-        : math.pow(_lightest / most, 1 / 2.2).toDouble();
+    return (left, right);
   }
 
   static Future<ui.Image> _softened(ui.Image cover) async {
@@ -122,88 +136,76 @@ abstract final class GlowPicture {
     ...[0, 0, 0, 1, 0],
   ]);
 
-  static void _paint(Canvas canvas, CoverColors colors, ui.Image? soft) {
-    final frame = Offset.zero & size;
-    final deep = ground(colors);
-    final base = colors.primary, accent = colors.accent;
-    Color tint(HSLColor color, double light, double strength) => color
-        .withLightness(light)
-        .withSaturation((color.saturation * strength).clamp(0, 1))
-        .toColor();
-    void fall(List<Color> colors, List<double> stops, {bool along = false}) =>
-        canvas.drawRect(
-          frame,
-          Paint()
-            ..shader = LinearGradient(
-              begin: along ? Alignment.centerLeft : Alignment.topCenter,
-              end: along ? Alignment.centerRight : Alignment.bottomCenter,
-              colors: colors,
-              stops: stops,
-            ).createShader(frame),
-        );
-    void pool(Offset at, Size reach, Color color, double strength) {
-      canvas
-        ..save()
-        ..translate(at.dx * size.width, at.dy * size.height)
-        ..scale(reach.width * size.width, reach.height * size.height)
-        ..drawRect(
-          const Rect.fromLTRB(-8, -8, 8, 8),
-          Paint()
-            ..shader = ui.Gradient.radial(
-              Offset.zero,
-              1,
-              [
-                for (final share in const [1.0, .73, .32, .08, 0.0])
-                  color.withValues(alpha: strength * share),
-              ],
-              const [0, .38, .66, .86, 1],
-            ),
-        )
-        ..restore();
-    }
+  static void _fall(
+    Canvas canvas,
+    List<Color> colors,
+    List<double> stops, {
+    bool along = false,
+  }) => canvas.drawRect(
+    frame,
+    Paint()
+      ..shader = LinearGradient(
+        begin: along ? Alignment.centerLeft : Alignment.topCenter,
+        end: along ? Alignment.centerRight : Alignment.bottomCenter,
+        colors: colors,
+        stops: stops,
+      ).createShader(frame),
+  );
 
+  static void _paint(Canvas canvas, CoverColors colors, ui.Image? soft) {
+    final deep = _deep(colors);
+    final base = colors.primary, accent = colors.accent;
+    Color tint(HSLColor color, double light) =>
+        color.withLightness(light).toColor();
     canvas
       ..clipRect(frame)
-      ..drawColor(deep, BlendMode.src);
+      ..drawColor(tint(base, .24), BlendMode.src);
     if (soft != null) {
       canvas.drawImageRect(
         soft,
-        Offset.zero & _small,
+        frameOf(soft),
         Rect.fromCenter(
-          center: Offset(size.width * .5, size.height * .38),
-          width: size.width * 1.12,
-          height: size.height * 1.2,
+          center: frame.center,
+          width: size.width * 1.1,
+          height: size.height * 1.16,
         ),
         Paint()
           ..filterQuality = FilterQuality.medium
           ..colorFilter = _vivid,
       );
+    } else {
+      canvas.drawRect(
+        frame,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            Offset(size.width * .78, size.height * .3),
+            size.width * .62,
+            [tint(accent, .42), tint(base, .32), tint(base, .16)],
+            const [0, .5, 1],
+          ),
+      );
     }
-    fall(
+    _fall(
+      canvas,
       [
-        tint(base, .25, .78).withValues(alpha: .82),
-        tint(base, .19, .86).withValues(alpha: .62),
-        tint(base, .12, .61).withValues(alpha: .89),
+        deep.withValues(alpha: .8),
+        deep.withValues(alpha: .44),
+        deep.withValues(alpha: 0),
       ],
-      const [0, .46, 1],
+      const [0, .42, .7],
+      along: true,
     );
-    pool(const Offset(.30, .02), const Size(.72, .92), tint(base, .42, .9), .8);
-    pool(
-      const Offset(.99, .30),
-      const Size(.46, .82),
-      tint(accent, .47, .91),
-      .92,
-    );
-    pool(const Offset(.70, .06), const Size(.4, .7), tint(base, .34, .85), .6);
-    fall(
+    _fall(
+      canvas,
       [
-        Colors.black.withValues(alpha: .14),
-        Colors.transparent,
-        deep.withValues(alpha: .34),
-        deep.withValues(alpha: .86),
-        deep,
+        deep.withValues(alpha: 0),
+        deep.withValues(alpha: .35),
+        deep.withValues(alpha: .93),
       ],
-      const [0, .2, .5, .78, .97],
+      const [.54, .76, 1],
     );
   }
+
+  static Rect frameOf(ui.Image image) =>
+      Offset.zero & Size(image.width.toDouble(), image.height.toDouble());
 }
