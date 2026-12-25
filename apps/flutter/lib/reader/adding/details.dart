@@ -2,8 +2,13 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/adding/covers.dart';
+import '../../data/adding/facts.dart';
+import '../../data/api.dart';
+import '../../data/catalog.dart';
 import '../../domain/arrival.dart';
 import '../../domain/book_facts.dart';
+import '../../domain/own_cover.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/common.dart' show confirm;
@@ -13,49 +18,82 @@ import '../front/parts.dart';
 import '../front/pushed_page.dart';
 import '../front/seated_cover.dart';
 import '../i18n/language.dart';
+import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import 'cover_choice.dart';
 import 'desk.dart';
 import 'edit_fact.dart';
+import 'pieces.dart';
 import 'question.dart';
 import 'words.dart';
 
-class AddedDetailsPage extends StatefulWidget {
-  const AddedDetailsPage(this.desk, this.item, {super.key});
-  final AddingDesk desk;
-  final String item;
+typedef DetailsArrival = ({AddingDesk desk, String key});
+
+class BookDetailsPage extends StatefulWidget {
+  const BookDetailsPage(
+    this.session,
+    this.book,
+    this.facts, {
+    this.arrival,
+    super.key,
+  });
+  final LibrarySession session;
+  final CoverRef book;
+  final FactDesk facts;
+  final DetailsArrival? arrival;
 
   @override
-  State<AddedDetailsPage> createState() => _AddedDetailsPageState();
+  State<BookDetailsPage> createState() => _BookDetailsPageState();
 }
 
-class _AddedDetailsPageState extends State<AddedDetailsPage> {
+class _BookDetailsPageState extends State<BookDetailsPage> {
   static const _main = ['title', 'authors', 'series', 'description'];
   static const _more = ['date', 'publisher', 'language'];
 
   BookFacts? facts;
   Object? problem;
   ArrivalFit? fit;
+  OwnCover? cover;
   bool leaving = false;
 
-  AddingDesk get desk => widget.desk;
+  FactDesk get desk => widget.facts;
+
+  Arrival? get item => switch (widget.arrival) {
+    (:final desk, :final key) => desk.queue[key],
+    null => null,
+  };
+
+  CoverRef get book => switch (item?.book) {
+    final added? => coverOf(added),
+    null => CoverRef(
+      id: widget.book.id,
+      title: facts?.of('title')?.words ?? widget.book.title,
+      author: facts?.of('authors')?.words ?? widget.book.author,
+      drawn: switch (cover) {
+        final own? => !own.chosen && own.origin == CoverOrigin.none,
+        null => widget.book.drawn,
+      },
+    ),
+  };
 
   @override
   void initState() {
     super.initState();
-    fit = desk.queue[widget.item]?.fit;
-    desk.queue.addListener(_heard);
+    fit = item?.fit;
+    widget.arrival?.desk.queue.addListener(_heard);
     unawaited(_load());
+    unawaited(_seeCover());
   }
 
   @override
   void dispose() {
-    desk.queue.removeListener(_heard);
+    widget.arrival?.desk.queue.removeListener(_heard);
     super.dispose();
   }
 
   void _heard() {
-    final now = desk.queue[widget.item];
+    final now = item;
     if (!mounted || now == null) return;
     final changed = !identical(now.fit, fit);
     setState(() => fit = now.fit);
@@ -64,7 +102,7 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
 
   Future<void> _load() async {
     try {
-      final found = await desk.queue.facts(widget.item);
+      final found = await desk.facts();
       if (mounted) {
         setState(() {
           facts = found;
@@ -76,8 +114,24 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
     }
   }
 
+  Future<void> _seeCover() async {
+    try {
+      final own = await BookCovers(widget.session.api).read(widget.book.id);
+      if (mounted) setState(() => cover = own);
+    } on ApiFailure {
+      return;
+    }
+  }
+
+  Future<void> _changeCover(OwnCover own) async {
+    final after = await chooseCover(context, widget.session, book, own);
+    if (after == null) return;
+    if (mounted) setState(() => cover = after);
+    await widget.arrival?.desk.queue.look();
+  }
+
   Future<void> _edit(BookFact fact) async {
-    final after = await editFact(context, desk, widget.item, fact, facts!);
+    final after = await editFact(context, desk, fact, facts!);
     if (after != null && mounted) setState(() => facts = after);
   }
 
@@ -85,20 +139,25 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
     final words = context.words;
     final sure = await confirm(
       context,
-      words.addingBackToFile,
+      _backTo(words, facts),
       words.addingBackToFileAsk,
       words.addingBackToFileYes,
     );
     if (!sure || !mounted) return;
     await attempt(context, () async {
-      final after = await desk.queue.restore(widget.item, [
+      final after = await desk.restore([
         for (final fact in changed) fact.field,
       ]);
       if (mounted) setState(() => facts = after);
     });
   }
 
-  Future<void> _remove(Arrival item) async {
+  static String _backTo(ReaderStrings words, BookFacts? found) =>
+      found?.library == null
+      ? words.addingBackToFile
+      : words.addingBackToLibrary;
+
+  Future<void> _remove(AddingDesk desk, Arrival item) async {
     if (leaving) return;
     leaving = true;
     final gone = await desk.remove(context, item);
@@ -108,7 +167,6 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final item = desk.queue[widget.item];
     return PushedPage(
       ReachTop(
         heading: GroupTop(context.words.addingDetails),
@@ -119,27 +177,52 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
             bottom: PhoneChrome.clearanceOf(context) + 24,
           ),
           children: [
-            if (item?.book case final book?) ..._body(context, item!, book),
+            if (widget.arrival == null || item != null) ..._body(context),
           ],
         ),
       ),
     );
   }
 
-  List<Widget> _body(BuildContext context, Arrival item, NewBook book) {
+  List<Widget> _body(BuildContext context) {
     final words = context.words, found = facts;
+    final arrival = widget.arrival, item = this.item;
     return [
-      Center(child: SeatedCover(desk.session, coverOf(book), 186)),
+      Center(child: SeatedCover(widget.session, book, 186)),
       gap(12),
       Center(
         child: text(
-          book.cover ? words.addingFromFile : words.addingCoverDrawn,
+          switch (cover) {
+            final own? => coverFrom(words, own),
+            null when item == null => '',
+            null => book.drawn ? words.addingCoverDrawn : words.addingFromFile,
+          },
           PhoneText.note.size,
           color: quiet(context),
         ),
       ),
+      if (cover case final own? when own.editable) ...[
+        gap(12),
+        Center(
+          child: Pill(
+            words.addingCoverChange,
+            () => unawaited(_changeCover(own)),
+          ),
+        ),
+      ],
       gap(26),
-      if (item.asks) ...[
+      if (found?.library case final library? when found!.editable) ...[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: UiEdge.page + 16),
+          child: text(
+            words.addingStaysHere(library),
+            PhoneText.note.size,
+            color: quiet(context),
+          ),
+        ),
+        gap(10),
+      ],
+      if (arrival != null && item != null && item.asks) ...[
         Container(
           margin: const EdgeInsets.symmetric(horizontal: UiEdge.page),
           padding: const EdgeInsets.all(18),
@@ -148,7 +231,7 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
             borderRadius: BorderRadius.circular(UiCorner.lifted),
           ),
           child: QuestionBody(
-            desk,
+            arrival.desk,
             item,
             item.question!,
             inBook: true,
@@ -174,7 +257,7 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
           padding: const EdgeInsets.only(bottom: 16),
           child: Notice(addingProblem(context, error), retry: _load),
         ),
-      if (item.stage == ArrivalStage.added) ..._actions(context, item, found),
+      ..._actions(context, found),
     ];
   }
 
@@ -186,17 +269,23 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
           fact.editable ? () => unawaited(_edit(fact)) : null,
           number: field == 'series' ? found.of('number') : null,
         )
-      else if (found.editable)
+      else if (found.of(field)?.editable ??
+          found.library == null && found.editable)
         _AddRow(
           field,
           () => unawaited(_edit(BookFact(field, null, editable: true))),
         ),
   ];
 
-  List<Widget> _actions(BuildContext context, Arrival item, BookFacts? found) {
+  List<Widget> _actions(BuildContext context, BookFacts? found) {
+    final desk = widget.arrival?.desk;
+    final item = switch (this.item) {
+      final here? when here.stage == ArrivalStage.added => here,
+      _ => null,
+    };
     final words = context.words, changed = found?.changed ?? const <BookFact>[];
     final rows = [
-      if (item.mayShare)
+      if (desk != null && item != null && item.mayShare)
         item.everyone
             ? _ActionRow(
                 Icons.people_outline,
@@ -213,33 +302,34 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
       if (changed.isNotEmpty && found!.editable)
         _ActionRow(
           Icons.undo,
-          words.addingBackToFile,
+          _backTo(words, found),
           null,
           () => unawaited(_restore(changed)),
         ),
     ];
     return [
       if (rows.isNotEmpty) ...[DetailGroup(rows), gap(16)],
-      DetailGroup([
-        Press(
-          words.addingRemove,
-          () => unawaited(_remove(item)),
-          SizedBox(
-            width: double.infinity,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: text(
-                words.addingRemove,
-                PhoneText.body.size,
-                tracking: -.35,
-                color: Tones.of(context).danger,
+      if (desk != null && item != null)
+        DetailGroup([
+          Press(
+            words.addingRemove,
+            () => unawaited(_remove(desk, item)),
+            SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: text(
+                  words.addingRemove,
+                  PhoneText.body.size,
+                  tracking: -.35,
+                  color: Tones.of(context).danger,
+                ),
               ),
             ),
+            radius: UiCorner.cell,
+            grow: false,
           ),
-          radius: UiCorner.cell,
-          grow: false,
-        ),
-      ]),
+        ]),
     ];
   }
 }

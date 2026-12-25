@@ -32,6 +32,7 @@ class ReaderStrings {
   String get addingBackToFile => _language == 'es' ? "Volver a los detalles del archivo" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ƀåçķ ţö ţĥé ƒîļé’š öŵñ đéţåîļš ŏñé ţŵŏ ţĥ⟧" : "Go back to the file’s own details";
   String get addingBackToFileAsk => _language == 'es' ? "Se deshace lo que se cambió a mano." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ŵåš çĥåñĝéđ ƀý ĥåñđ îš ţåķéñ ƀåçķ. ŏñé ţŵŏ ţĥŕé⟧" : "What was changed by hand is taken back.";
   String get addingBackToFileYes => _language == 'es' ? "Volver" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ƀåçķ ŏñ⟧" : "Go back";
+  String get addingBackToLibrary => _language == 'es' ? "Volver a los detalles de la biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ƀåçķ ţö ţĥé ļîƀŕåŕý’š öŵñ đéţåîļš ŏñé ţŵŏ ţĥŕ⟧" : "Go back to the library’s own details";
   String get addingBatch => _language == 'es' ? "Libros que estás añadiendo" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš ýöû’ŕé åđđîñĝ ŏñé ţŵ⟧" : "Books you’re adding";
   String addingBatchAdded(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 libro añadido" : "$v1 libros añadidos") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ƀööķ åđđéđ ŏñé⟧" : "⟦$v1 ƀööķš åđđéđ ŏñé⟧") : (count == 1 ? "$v1 book added" : "$v1 books added");
   String addingBatchAdding(int count, Object? v1) => _language == 'es' ? (count == 1 ? "Añadiendo $v1 libro" : "Añadiendo $v1 libros") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦Åđđîñĝ $v1 ƀööķ ŏñé⟧" : "⟦Åđđîñĝ $v1 ƀööķš ŏñé⟧") : (count == 1 ? "Adding $v1 book" : "Adding $v1 books");
@@ -50,7 +51,17 @@ class ReaderStrings {
   String get addingChecking => _language == 'es' ? "Ya casi está." : kDebugMode && _language == 'en-XA' ? "⟦Åļɱöšţ ţĥéŕé. ŏñé⟧" : "Almost there.";
   String get addingChooseAgain => _language == 'es' ? "Se detuvo al cerrar la app. Elige el mismo archivo para seguir." : kDebugMode && _language == 'en-XA' ? "⟦Îţ šţöþþéđ ŵĥéñ ţĥé åþþ çļöšéđ. Çĥööšé ţĥé šåɱé ƒîļé ţö ĝö öñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "It stopped when the app closed. Choose the same file to go on.";
   String get addingChooseFile => _language == 'es' ? "Elegir archivo" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé ƒîļé ŏñé⟧" : "Choose file";
+  String get addingCover => _language == 'es' ? "Portada" : kDebugMode && _language == 'en-XA' ? "⟦Çöʋéŕ ŏñ⟧" : "Cover";
+  String get addingCoverAnother => _language == 'es' ? "Elegir otra" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé åñöţĥéŕ ŏñé⟧" : "Choose another";
+  String addingCoverBackTo(Object? v1) => _language == 'es' ? "Usar la portada de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé çöʋéŕ ƒŕöɱ $v1 ŏñé ţŵ⟧" : "Use the cover from $v1";
+  String get addingCoverBackToDrawn => _language == 'es' ? "Usar la portada dibujada" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé đŕåŵñ çöʋéŕ ŏñé ţŵ⟧" : "Use the drawn cover";
+  String get addingCoverBackToFile => _language == 'es' ? "Usar la portada del archivo" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé çöʋéŕ ƒŕöɱ ţĥé ƒîļé ŏñé ţŵŏ⟧" : "Use the cover from the file";
+  String get addingCoverChange => _language == 'es' ? "Cambiar la portada" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝé çöʋéŕ ŏñé⟧" : "Change cover";
   String get addingCoverDrawn => _language == 'es' ? "Dibujada por WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Đŕåŵñ ƀý ŴöŕđÞéŕçĥ ŏñé ţ⟧" : "Drawn by WordPerch";
+  String get addingCoverFile => _language == 'es' ? "Elegir un archivo" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé å ƒîļé ŏñé⟧" : "Choose a file";
+  String get addingCoverGoes => _language == 'es' ? "La imagen elegida antes se elimina." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þîçţûŕé çĥöšéñ ƀéƒöŕé îš đéļéţéđ. ŏñé ţŵŏ ţĥŕ⟧" : "The picture chosen before is deleted.";
+  String get addingCoverKeep => _language == 'es' ? "Usar esta portada" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥîš çöʋéŕ ŏñé⟧" : "Use this cover";
+  String get addingCoverYours => _language == 'es' ? "Elegida por ti" : kDebugMode && _language == 'en-XA' ? "⟦Çĥöšéñ ƀý ýöû ŏñé⟧" : "Chosen by you";
   String get addingDetails => _language == 'es' ? "Detalles del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ đéţåîļš ŏñé⟧" : "Book details";
   String get addingEveryoneSees => _language == 'es' ? "Todos pueden verlo" : kDebugMode && _language == 'en-XA' ? "⟦Éʋéŕýöñé çåñ šéé îţ ŏñé ţŵ⟧" : "Everyone can see it";
   String get addingFactAbout => _language == 'es' ? "Sinopsis" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ ŏñ⟧" : "About";
@@ -110,6 +121,7 @@ class ReaderStrings {
   String addingSharedBy(Object? v1) => _language == 'es' ? "Lo compartió $v1." : kDebugMode && _language == 'en-XA' ? "⟦$v1 šĥåŕéđ îţ. ŏñé⟧" : "$v1 shared it.";
   String get addingSomeoneElse => _language == 'es' ? "Otra persona" : kDebugMode && _language == 'en-XA' ? "⟦Šöɱéöñé éļšé ŏñé⟧" : "Someone else";
   String get addingStays => _language == 'es' ? "Lo que escribas se queda, aunque se vuelva a buscar el libro." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû ţýþé šţåýš, éʋéñ ŵĥéñ ţĥé ƀööķ îš ļööķéđ ûþ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "What you type stays, even when the book is looked up again.";
+  String addingStaysHere(Object? v1) => _language == 'es' ? "Tus cambios se quedan en WordPerch, no en $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ çĥåñĝéš šţåý îñ ŴöŕđÞéŕçĥ, ñöţ îñ $v1. ŏñé ţŵŏ ţĥŕé⟧" : "Your changes stay in WordPerch, not in $v1.";
   String get addingStop => _language == 'es' ? "Dejar de añadir" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ åđđîñĝ ŏñé⟧" : "Stop adding";
   String get addingStopRest => _language == 'es' ? "Dejar de añadir el resto" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ åđđîñĝ ţĥé ŕéšţ ŏñé ţŵ⟧" : "Stop adding the rest";
   String addingToAuthor(Object? v1) => _language == 'es' ? "Añadido a tus libros de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åđđéđ ţö ýöûŕ ƀööķš ƀý $v1 ŏñé ţŵŏ⟧" : "Added to your books by $v1";

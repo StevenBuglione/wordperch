@@ -2,26 +2,24 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/adding/facts.dart';
 import '../../domain/book_facts.dart';
 import '../../kit.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
-import 'desk.dart';
 import 'pieces.dart';
 import 'words.dart';
 
 Future<BookFacts?> editFact(
   BuildContext context,
-  AddingDesk desk,
-  String item,
+  FactDesk desk,
   BookFact fact,
   BookFacts all,
-) => smallSheet<BookFacts>(context, _EditFact(desk, item, fact, all));
+) => smallSheet<BookFacts>(context, _EditFact(desk, fact, all));
 
 class _EditFact extends StatefulWidget {
-  const _EditFact(this.desk, this.item, this.fact, this.all);
-  final AddingDesk desk;
-  final String item;
+  const _EditFact(this.desk, this.fact, this.all);
+  final FactDesk desk;
   final BookFact fact;
   final BookFacts all;
 
@@ -60,7 +58,7 @@ class _EditFactState extends State<_EditFact> {
     BookFacts? after;
     final done = await attempt(
       context,
-      () async => after = await widget.desk.queue.write(widget.item, changes),
+      () async => after = await widget.desk.write(changes),
     );
     if (!mounted) return;
     done ? Navigator.pop(context, after) : setState(() => busy = false);
