@@ -6,9 +6,11 @@ import 'package:wordperch_playground/reader/collection_page.dart';
 import 'package:wordperch_playground/reader/front/couch/author.dart';
 import 'package:wordperch_playground/reader/front/couch/book.dart';
 import 'package:wordperch_playground/reader/front/couch/home.dart';
+import 'package:wordperch_playground/reader/front/couch/library.dart';
 import 'package:wordperch_playground/reader/front/couch/long_text.dart';
 import 'package:wordperch_playground/reader/front/couch/series.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/ui/couch/menu.dart';
 
 import 'support/couch.dart';
 import 'support/front_library.dart';
@@ -72,6 +74,53 @@ FrontServer _harbour({String? summary, String? told}) => FrontServer(
 );
 
 void main() {
+  for (final (type, id, page) in [
+    (GroupType.author, 'Mae Linden', CouchAuthor),
+    (GroupType.series, 'The Harbour', CouchSeries),
+  ]) {
+    testWidgets(
+      'the menu stays shut after Library and Back from ${type.name}',
+      (tester) async {
+        final server = _harbour();
+        await Couch.app(
+          tester,
+          replies: {'*': (http.BaseRequest asked) => _display(server, asked)},
+          (couch) async {
+            bool open() => tester
+                .widget<MenuDoor>(find.byType(MenuDoor, skipOffstage: false))
+                .open;
+
+            expect(open(), isFalse);
+            await couch.menu('Library');
+            expect(open(), isFalse);
+            final library = tester.widget<CouchLibrary>(
+              find.byType(CouchLibrary),
+            );
+            final before = couch.focused;
+            showGroup(
+              tester.element(find.byType(CouchLibrary)),
+              library.session,
+              library.open,
+              type,
+              id,
+            ).ignore();
+            await couch.settle();
+            expect(find.byType(page), findsOneWidget);
+            await tester.binding.handlePopRoute();
+            for (var i = 0; i < 30; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+              expect(open(), isFalse, reason: 'frame $i');
+            }
+            await couch.settle();
+            expect(open(), isFalse);
+            expect(find.byType(CouchLibrary), findsOneWidget);
+            expect(couch.focused, before);
+          },
+        );
+      },
+    );
+  }
+
   testWidgets('a series begins on the book you read and lists every volume', (
     tester,
   ) async {
