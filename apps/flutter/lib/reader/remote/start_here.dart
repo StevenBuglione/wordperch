@@ -68,23 +68,19 @@ class _StartOnTvState extends State<StartOnTv> {
         separatorBuilder: (_, _) => const SizedBox(width: 16),
         itemBuilder: (context, i) {
           final book = _books[i];
-          return AnimatedOpacity(
-            opacity: _asked == null || _asked == book.id ? 1 : .4,
-            duration: motion(context, 140),
-            child: Press(
-              '${context.words.libraryMenuReadOn(widget.desk.now?.name ?? '')}. ${book.title}',
-              () => unawaited(_read(book)),
-              Align(
-                alignment: Alignment.topCenter,
-                child: BookCover(
-                  widget.session,
-                  book,
-                  _cover,
-                  cut: CoverCut.seated,
-                ),
+          return Press(
+            '${context.words.libraryMenuReadOn(widget.desk.now?.name ?? '')}. ${book.title}',
+            () => unawaited(_read(book)),
+            Align(
+              alignment: Alignment.topCenter,
+              child: BookCover(
+                widget.session,
+                book,
+                _cover,
+                cut: CoverCut.seated,
               ),
-              radius: 8,
             ),
+            radius: 8,
           );
         },
       ),
