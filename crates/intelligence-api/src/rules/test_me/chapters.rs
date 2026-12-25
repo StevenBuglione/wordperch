@@ -1,4 +1,4 @@
-use super::super::numbers::{Chapter, Numbers};
+use super::super::numbers::{Chapter, Numbers, in_paragraphs};
 use super::super::returning::{Ask, Cited, Line};
 use super::super::scope::Scope;
 use super::Kept;
@@ -12,7 +12,7 @@ pub struct Chapters {
 }
 
 pub fn chapters(limit: &Scope, kept: Kept<'_>, place: Option<(&str, i32)>, numbers: &Numbers<'_>) -> Chapters {
-    let limit = numbers.scope(limit, place);
+    let limit = numbers.scope(&in_paragraphs(limit), place);
     Chapters {
         named: numbers.read(&limit, place),
         limit,
