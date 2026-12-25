@@ -105,7 +105,7 @@ void main() {
     );
     await tester.tap(find.text('go'));
     await couch.settle();
-    expect(find.text('Add to a list'), findsOneWidget);
+    expect(find.text('Add to list'), findsOneWidget);
     expect(find.text('Continue on your phone'), findsOneWidget);
     expect(guest.handoff?.kind, 'list');
     guest.took(guest.handoff!.id);
@@ -128,7 +128,8 @@ void main() {
       await tester.tap(find.text('Add to list'));
       await couch.settle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Add to list'), findsNothing);
+      expect(find.text('Add to list'), findsOneWidget);
+      expect(find.text('Read next'), findsNothing);
       expect(find.text('Continue on your phone'), findsOneWidget);
       expect((line.state['handoff'] as Map?)?['kind'], 'list');
     }, replies: line.replies(_talk));

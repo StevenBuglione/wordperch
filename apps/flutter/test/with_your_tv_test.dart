@@ -177,14 +177,14 @@ void main() {
         ),
       ]);
       await phone(tester, house, (tour) async {
-        expect(find.text('Add to a list'), findsOneWidget);
+        expect(find.text('Add to list'), findsOneWidget);
         await tester.tap(find.bySemanticsLabel('Not now'));
         await tour.settle(10);
-        expect(find.text('Add to a list'), findsNothing);
+        expect(find.text('Add to list'), findsNothing);
         expect(house.sent, isEmpty);
       });
       await phone(tester, house, (tour) async {
-        await tester.tap(find.text('Add to a list'));
+        await tester.tap(find.text('Add to list'));
         await tour.settle(24);
         expect(house.sent, ['den took:h-1']);
         expect(find.byType(OfferCard), findsNothing);

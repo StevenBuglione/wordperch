@@ -7101,7 +7101,6 @@ class ReaderStrings {
   String get withTvDown => _language == 'es' ? "Abajo" : kDebugMode && _language == 'en-XA' ? "⟦Đöŵñ ŏ⟧" : "Down";
   String withTvFrom(Object? v1) => _language == 'es' ? "Desde $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ $v1 ŏñ⟧" : "From $v1";
   String get withTvGoOnChat => _language == 'es' ? "Seguir con el chat" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö öñ ŵîţĥ ţĥé çĥåţ ŏñé ţŵ⟧" : "Go on with the chat";
-  String get withTvGoOnList => _language == 'es' ? "Añadir a una lista" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ţö å ļîšţ ŏñé⟧" : "Add to a list";
   String get withTvGoOnNote => _language == 'es' ? "Termina tu nota" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ ýöûŕ ñöţé ŏñé ţ⟧" : "Finish your note";
   String get withTvGoOnPage => _language == 'es' ? "Escribe en tu cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţé îñ ýöûŕ ñöţéƀööķ ŏñé ţŵŏ⟧" : "Write in your notebook";
   String get withTvGoOnProblem => _language == 'es' ? "Informar de un problema" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéþöŕţ å þŕöƀļéɱ ŏñé ţ⟧" : "Report a problem";

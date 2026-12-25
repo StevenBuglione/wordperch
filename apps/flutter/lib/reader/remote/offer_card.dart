@@ -21,6 +21,7 @@ class OfferCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
+    final quiet = GlassSurface.quiet(context, tones.coverCaption);
     return GlassSurface(
       radius: UiCorner.group,
       child: ConstrainedBox(
@@ -57,7 +58,7 @@ class OfferCard extends StatelessWidget {
                               line,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: type(15, color: tones.secondary),
+                              style: type(15, color: quiet),
                             ),
                           ],
                         ),
@@ -75,7 +76,7 @@ class OfferCard extends StatelessWidget {
               SizedBox.square(
                 dimension: 52,
                 child: Center(
-                  child: WpGlyph(Icons.close, size: 18, color: tones.secondary),
+                  child: WpGlyph(Icons.close, size: 18, color: quiet),
                 ),
               ),
               feel: true,
