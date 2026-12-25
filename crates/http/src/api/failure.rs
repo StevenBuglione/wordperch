@@ -398,6 +398,7 @@ fn refused_requests(code: &str) -> Option<u16> {
         | "font_collection"
         | "invalid_font_name"
         | "invalid_portrait"
+        | "invalid_cover"
         | "invalid_source_order"
         | "invalid_source_switch"
         | "invalid_shelf"

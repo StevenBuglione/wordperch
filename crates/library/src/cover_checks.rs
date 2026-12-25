@@ -30,15 +30,15 @@ fn due_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Due> {
 }
 
 pub fn due(db: &Connection, view: &View, after: Option<&str>, limit: usize, now: i64) -> rusqlite::Result<Vec<Due>> {
+    let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let sql = format!(
         "SELECT b.copy_id, b.upstream_series, b.upstream_chapter, s.changed_at {} AND b.copy_id>?3
-         ORDER BY b.copy_id LIMIT ?4",
+         ORDER BY b.copy_id LIMIT {limit}",
         unchecked(view)
     );
-    let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     db.prepare_cached(&sql)?
         .query_map(
-            params![RULES_VERSION, now - ASK_AGAIN_SECONDS, after.unwrap_or_default(), limit],
+            params![RULES_VERSION, now - ASK_AGAIN_SECONDS, after.unwrap_or_default()],
             due_row,
         )?
         .collect()
@@ -130,6 +130,18 @@ pub fn keep_borrowed(db: &Connection, judged: &[Judged]) -> rusqlite::Result<usi
     Ok(changed)
 }
 
+fn chosen(db: &Connection, principal: &str) -> rusqlite::Result<HashMap<String, bool>> {
+    db.prepare_cached(
+        "SELECT book_id,drawn FROM (
+            SELECT b.book_id,o.version IS NULL drawn,o.chosen_at,o.copy_id,
+                (SELECT p.owner_id FROM private_copy p WHERE p.id=o.copy_id) owner_id
+            FROM own_cover o CROSS JOIN catalog_book b ON b.copy_id=o.copy_id)
+         WHERE owner_id IS NULL OR owner_id=? ORDER BY owner_id IS NOT NULL,chosen_at,copy_id DESC",
+    )?
+    .query_map([principal], |row| Ok((row.get(0)?, row.get(1)?)))?
+    .collect()
+}
+
 pub fn cover_states(db: &Connection, principal: &str, books: &[&str]) -> rusqlite::Result<HashMap<String, CoverState>> {
     let asked = serde_json::to_string(books).unwrap_or_default();
     let mut faults: Vec<(String, i64)> = Vec::new();
@@ -148,9 +160,15 @@ pub fn cover_states(db: &Connection, principal: &str, books: &[&str]) -> rusqlit
             _ => faults.push((book.to_owned(), fault)),
         }
     }
-    faults.retain(|(_, fault)| *fault > 0);
+    let chosen = chosen(db, principal)?;
+    let drawn: Vec<_> = books
+        .iter()
+        .filter(|book| chosen.get(**book) == Some(&true))
+        .map(|book| ((*book).to_owned(), CoverState::None))
+        .collect();
+    faults.retain(|(book, fault)| *fault > 0 && !chosen.contains_key(book));
     if faults.is_empty() {
-        return Ok(HashMap::new());
+        return Ok(drawn.into_iter().collect());
     }
     let originals: HashSet<String> = db
         .prepare_cached("SELECT book_id FROM reader_original_cover WHERE principal_id=?")?
@@ -166,6 +184,7 @@ pub fn cover_states(db: &Connection, principal: &str, books: &[&str]) -> rusqlit
             };
             (book, state)
         })
+        .chain(drawn)
         .collect())
 }
 

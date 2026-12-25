@@ -198,6 +198,11 @@ async fn what_an_admin_writes_or_removes_outlives_the_next_sync() {
     let (status, before) = shelf.admin("GET", &admin, Value::Null).await;
     assert_eq!(status, 200, "{before}");
     assert_eq!(before["choices"], json!({ "biography": "found", "portrait": "found" }));
+    let found = json!({ "biography": before["biography"]["source"], "portrait": before["portrait"]["source"] });
+    assert_eq!(
+        (&before["found"], &found["biography"]["kind"]),
+        (&found, &json!("library"))
+    );
 
     let words = json!({ "text": "<b>Our</b> own words.", "language": "en" });
     let (status, own) = shelf.admin("PUT", &format!("{admin}/biography"), words).await;
@@ -208,6 +213,7 @@ async fn what_an_admin_writes_or_removes_outlives_the_next_sync() {
         (gone["choices"]["portrait"].as_str(), gone.get("portrait")),
         (Some("nothing"), None)
     );
+    assert_eq!(gone["found"], found, "what was found is still told");
 
     shelf.sync_again().await;
     let shown = shelf.ask(&format!("authors/{id}")).await;

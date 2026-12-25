@@ -148,13 +148,13 @@ fn body(text: String, full: bool) -> String {
 
 fn study_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: bool) -> rusqlite::Result<Vec<Entry>> {
     let (limit, before, after) = page;
-    db.prepare_cached(
+    db.prepare_cached(&format!(
         "SELECT n.id, n.href, n.content, n.created_at, COALESCE(m.fields, '')
          FROM saved_study_note n LEFT JOIN edition_metadata m ON m.edition_id = n.edition_id
          WHERE n.principal_id = ? AND (n.created_at < ? OR (n.created_at = ? AND n.id > ?))
-         ORDER BY n.created_at DESC, n.id LIMIT ?",
-    )?
-    .query_map(params![principal, before, before, after, limit], |r| {
+         ORDER BY n.created_at DESC, n.id LIMIT {limit}",
+    ))?
+    .query_map(params![principal, before, before, after], |r| {
         let body = utf16::trim(&r.get::<_, String>(2)?).to_owned();
         let first = utf16::lines(&body).first().map_or("", |l| utf16::trim(l));
         let first = utf16::trim(first.strip_prefix('#').unwrap_or(first));
@@ -174,12 +174,12 @@ fn study_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: b
 
 fn vault_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: bool) -> rusqlite::Result<Vec<Entry>> {
     let (limit, before, after) = page;
-    db.prepare_cached(
+    db.prepare_cached(&format!(
         "SELECT id, vault_path, content_markdown, created_at FROM legacy_markdown_note
          WHERE principal_id = ? AND status = 'imported' AND (created_at < ? OR (created_at = ? AND id > ?))
-         ORDER BY created_at DESC, id LIMIT ?",
-    )?
-    .query_map(params![principal, before, before, after, limit], |r| {
+         ORDER BY created_at DESC, id LIMIT {limit}",
+    ))?
+    .query_map(params![principal, before, before, after], |r| {
         let path: String = r.get(1)?;
         let markdown = utf16::trim(&r.get::<_, String>(2)?).to_owned();
         let heading = utf16::lines(&markdown)
@@ -207,10 +207,10 @@ fn vault_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: b
 fn recent(db: &Connection, principal: &str, limit: i64, before: i64, after: &str) -> rusqlite::Result<Vec<Note>> {
     db.prepare_cached(&format!(
         "SELECT {} FROM reader_note WHERE principal_id=? AND (updated_at < ? OR (updated_at = ? AND id > ?))
-         ORDER BY updated_at DESC, id LIMIT ?",
+         ORDER BY updated_at DESC, id LIMIT {limit}",
         notes::COLUMNS
     ))?
-    .query_map(params![principal, before, before, after, limit], |r| {
+    .query_map(params![principal, before, before, after], |r| {
         notes::read(r).map(|(n, _)| n)
     })?
     .collect()
@@ -306,12 +306,12 @@ pub fn note_counts(db: &Connection, principal: &str, book: &str) -> Result<Vec<(
 
 pub fn recent_notes(db: &Connection, principal: &str, limit: i32) -> Result<Vec<Note>> {
     Ok(db
-        .prepare_cached(
+        .prepare_cached(&format!(
             "SELECT id, book_id, chapter, quote, body, created_at, updated_at, author FROM reader_note WHERE principal_id=?1
              AND book_id NOT IN (SELECT book_id FROM ai_private_book WHERE principal_id=?1)
-             ORDER BY updated_at DESC, id LIMIT ?2",
-        )?
-        .query_map(params![principal, limit], |r| {
+             ORDER BY updated_at DESC, id LIMIT {limit}",
+        ))?
+        .query_map([principal], |r| {
             Ok(Note {
                 id: r.get(0)?,
                 book_id: r.get(1)?,
@@ -332,15 +332,16 @@ pub fn recent_notes(db: &Connection, principal: &str, limit: i32) -> Result<Vec<
 }
 
 pub fn cards(db: &Connection, principal: &str, due: bool, limit: i32, now: i64) -> Result<Vec<Card>> {
+    let most = (limit * 4).min(400);
     Ok(db
-        .prepare_cached(
+        .prepare_cached(&format!(
             "SELECT n.id, n.book_id, n.chapter, n.quote, n.body, c.streak, c.due_at FROM ai_card_review c
              JOIN reader_note n ON n.id=c.note_id AND n.principal_id=c.principal_id
              WHERE c.principal_id=?1 AND (?2 = 0 OR c.due_at<=?3)
              AND n.book_id NOT IN (SELECT book_id FROM ai_private_book WHERE principal_id=?1)
-             ORDER BY c.due_at, n.id LIMIT ?4",
-        )?
-        .query_map(params![principal, i32::from(due), now, (limit * 4).min(400)], |r| {
+             ORDER BY c.due_at, n.id LIMIT {most}",
+        ))?
+        .query_map(params![principal, i32::from(due), now], |r| {
             Ok((
                 r.get(0)?,
                 r.get(1)?,

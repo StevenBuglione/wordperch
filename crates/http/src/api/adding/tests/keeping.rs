@@ -122,7 +122,7 @@ impl Home {
         std::fs::write(pages.join("src/1.xhtml"), "page").unwrap();
     }
 
-    fn wall(&self) -> usize {
+    pub(super) fn wall(&self) -> usize {
         let Ok(walls) = std::fs::read_dir(self.house.server.config.assets.join("showcase")) else {
             return 0;
         };
@@ -459,4 +459,26 @@ async fn erasing_ones_records_takes_the_private_books_and_leaves_the_shared_ones
         0
     );
     assert_eq!(home.titles(&home.carl).await, ["The Lantern Road"]);
+}
+
+#[tokio::test]
+async fn a_name_is_shown_the_way_it_is_said_and_the_other_one_sorts() {
+    let home = Home::new().await;
+    let named = |creators: &str| {
+        let metadata = format!("<dc:title>The Lantern Road</dc:title>{creators}");
+        book::epub(&metadata, "The lamp is lit at dusk.")
+    };
+    let marked =
+        r#"<dc:creator xmlns:opf="http://www.idpf.org/2007/opf" opf:file-as="Reed, Tom">Tom Reed</dc:creator>"#;
+    let refined = r##"<dc:creator id="a">Reed, Tom</dc:creator><meta refines="#a" property="file-as">Tom Reed</meta>"##;
+    for (creators, wanted) in [
+        ("<dc:creator>Linden, Mae</dc:creator>", "Mae Linden"),
+        (marked, "Tom Reed"),
+        (refined, "Tom Reed"),
+        ("<dc:creator>King, Jr.</dc:creator>", "King, Jr."),
+    ] {
+        let item = home.add(&home.bea, "road.epub", &named(creators)).await;
+        assert_eq!(item["book"]["authors"], json!([wanted]), "{creators}");
+        home.remove(&home.bea, &item).await;
+    }
 }

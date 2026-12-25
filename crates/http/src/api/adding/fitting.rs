@@ -12,7 +12,9 @@ use wordperch_folders_api::NATIVE;
 use wordperch_folders_api::adding::{Added, Adding as _, Audience, Places, Source, State};
 use wordperch_library_api::catalog::query::{Scope, View};
 use wordperch_library_api::copies::Copies as _;
-use wordperch_library_api::fitting::{About, Copy, Fit, Fitting as _, Known, NewBook, Placement, Placing as _, Shelf};
+use wordperch_library_api::fitting::{
+    About, Copy, Fit, Fitting as _, Known, Lifted, NewBook, Placement, Placing as _, Shelf,
+};
 use wordperch_store::{Error, Result, now};
 
 use super::super::access;
@@ -277,17 +279,11 @@ pub(in crate::api) async fn again<S: Services>(api: &Arc<Api<S>>, person: &str, 
     }
 }
 
-pub(super) fn lift<S: Services>(
-    db: &Connection,
-    entry: &str,
-    audience: Audience,
-    forget: Option<About>,
-    now: i64,
-) -> Result<()> {
+pub(super) fn lift<S: Services>(db: &Connection, entry: &str, audience: Audience, why: Lifted, now: i64) -> Result<()> {
     let Some(listed) = listed::<S>(db, entry, audience, now)? else {
         return Ok(());
     };
-    S::LibraryPlacing::lift(db, listed.copy(), forget)?;
+    S::LibraryPlacing::lift(db, listed.copy(), why)?;
     let placement = S::LibraryPlacing::placed(db, &listed.copy)?
         .and_then(|placed| placed.placement)
         .unwrap_or_default();
@@ -310,12 +306,12 @@ pub(super) fn decides(field: &str) -> bool {
     matches!(field, "title" | "authors" | "series" | "number")
 }
 
-pub(super) fn settled_by(field: &str) -> Option<About> {
-    match field {
+pub(super) fn edited(field: &str) -> Lifted {
+    Lifted::Edited(match field {
         "authors" => Some(About::Author),
         "series" | "number" => Some(About::Series),
         _ => None,
-    }
+    })
 }
 
 pub(super) async fn answer<S: Services>(

@@ -417,7 +417,7 @@ fn page_keys(
             page.text(" DESC");
         }
     }
-    page.add(" LIMIT ? OFFSET ?", [Key::Int(query.limit), Key::Int(query.offset)]);
+    page.add(&format!(" LIMIT {} OFFSET ?", query.limit), [Key::Int(query.offset)]);
     let mut statement = db.prepare_cached(&page.text)?;
     let mut rows = statement.query(rusqlite::params_from_iter(&page.args))?;
     let mut keys = Vec::new();

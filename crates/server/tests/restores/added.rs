@@ -3,9 +3,9 @@ use wordperch_testkit::book::epub;
 use super::super::*;
 use super::joined;
 
-const PATH: &str = "me/added-books";
+pub(super) const PATH: &str = "me/added-books";
 
-fn volume(title: &str, words: usize) -> Vec<u8> {
+pub(super) fn volume(title: &str, words: usize) -> Vec<u8> {
     let metadata = format!("<dc:title>{title}</dc:title><dc:creator>Mara Ellison</dc:creator>");
     epub(
         &metadata,
@@ -13,7 +13,7 @@ fn volume(title: &str, words: usize) -> Vec<u8> {
     )
 }
 
-fn text<'a>(value: &'a Value, name: &str) -> &'a str {
+pub(super) fn text<'a>(value: &'a Value, name: &str) -> &'a str {
     value[name].as_str().unwrap_or_else(|| panic!("{name} in {value}"))
 }
 
@@ -57,7 +57,7 @@ impl Server {
         assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
     }
 
-    fn adds_a_book(&self, reader: &str, key: &str, bytes: &[u8]) -> Value {
+    pub(super) fn adds_a_book(&self, reader: &str, key: &str, bytes: &[u8]) -> Value {
         let id = self.announces(reader, key, bytes);
         self.sends(reader, &id, 0, bytes);
         self.until("the file is read", || self.item(reader, &id)["state"] != "checking");
@@ -91,6 +91,24 @@ impl Server {
             reply.status == 200
         });
     }
+}
+
+pub(super) fn brought_back(old: &Server, snapshot: &str) -> Server {
+    Server::begun(plugin::BUILT.into(), |server| {
+        fs::copy(old.root.join("key"), server.root.join("key")).unwrap();
+        let state = server.state();
+        let mut restore = server.command(&["backup", "restore", snapshot, state.to_str().unwrap()]);
+        assert!(restore.status().unwrap().success());
+        let (kept, originals) = (
+            Path::new(snapshot).join("originals"),
+            server.root.join("assets/originals"),
+        );
+        fs::create_dir_all(&originals).unwrap();
+        for file in fs::read_dir(kept).unwrap() {
+            let file = file.unwrap();
+            fs::copy(file.path(), originals.join(file.file_name())).unwrap();
+        }
+    })
 }
 
 #[test]
@@ -139,21 +157,7 @@ fn added_books_come_back_on_an_empty_server_and_private_ones_stay_private() {
         "{grown} for {books}"
     );
 
-    let new = Server::begun(plugin::BUILT.into(), |server| {
-        fs::copy(old.root.join("key"), server.root.join("key")).unwrap();
-        let state = server.state();
-        let mut restore = server.command(&["backup", "restore", snapshot, state.to_str().unwrap()]);
-        assert!(restore.status().unwrap().success());
-        let (kept, originals) = (
-            Path::new(snapshot).join("originals"),
-            server.root.join("assets/originals"),
-        );
-        fs::create_dir_all(&originals).unwrap();
-        for file in fs::read_dir(kept).unwrap() {
-            let file = file.unwrap();
-            fs::copy(file.path(), originals.join(file.file_name())).unwrap();
-        }
-    });
+    let new = brought_back(&old, snapshot);
     let (bea, carl) = (new.signs_in("bea"), new.signs_in("carl"));
     assert_eq!((new.shelf(&bea), new.shelf(&carl)), (hers.clone(), his));
     for (title, book) in &hers {

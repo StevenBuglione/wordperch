@@ -1,3 +1,4 @@
+pub(super) mod book;
 mod checking;
 mod details;
 mod fitting;
@@ -23,7 +24,10 @@ use wordperch_folders_api::adding::{
     Part, Places, SHARED_PROVIDER, State, There,
 };
 use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::fitting::Lifted;
 use wordperch_library_api::members::Members as _;
+use wordperch_library_api::own_covers::OwnCovers as _;
+use wordperch_library_api::own_details::OwnDetails as _;
 use wordperch_library_api::showcase::Covers as _;
 use wordperch_permissions_api::Permission;
 use wordperch_store::{Error, now};
@@ -275,7 +279,7 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
         let known = S::Adding::item(db, at, &item)?;
         let moved = known.entry.filter(|_| known.audience != wanted);
         if let Some(entry) = &moved {
-            fitting::lift::<S>(db, entry, wanted, None, now)?;
+            fitting::lift::<S>(db, entry, wanted, Lifted::Shown, now)?;
         }
         if let (Audience::Private, Some(entry)) = (wanted, moved)
             && !S::LibraryCopies::alone(db, NATIVE, &entry)?
@@ -315,6 +319,7 @@ async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Re
         } = S::Adding::item(db, at, &id)?
         {
             fitting::leave::<S>(db, &entry, now)?;
+            S::LibraryOwnCovers::removed(db, &entry)?;
         }
         S::Adding::remove(db, at, &id)?;
         Ok(grant.id.clone())
@@ -333,6 +338,8 @@ async fn gone<S: Services>(api: &Arc<Api<S>>, reader: &str) {
 }
 
 pub(super) fn forget<S: Services>(db: &Connection, reader: &str, now: i64) -> wordperch_store::Result<Vec<String>> {
+    S::LibraryOwnCovers::forget(db, reader)?;
+    S::LibraryOwnDetails::forget(db, reader)?;
     let Some(gone) = S::Adding::forget(db, reader, now)? else {
         return Ok(Vec::new());
     };
