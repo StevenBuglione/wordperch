@@ -5043,6 +5043,32 @@
         }
       }
     },
+    "/api/v2/display/me/speech/{speaker}/readings/timed": {
+      "parameters": [{"name": "speaker", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "post": {
+        "operationId": "displayReadSpeechWithTimes",
+        "description": "Reads one passage aloud on a paired display and says when each word is spoken.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechPassage"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The audio in parts as it is made, with the times of its words. The first part is a SpeechTimedStart. After it, a part in JSON is a SpeechTimedWords about the audio part that follows, and every other part is audio. Joined together, the audio parts are one file.",
+            "content": {"multipart/mixed": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "402": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/highlights": {
       "get": {
         "operationId": "displayHighlights",
@@ -11192,6 +11218,33 @@
           "503": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "displayReadSpeech"
+      }
+    },
+    "/api/v2/me/speech/{speaker}/readings/timed": {
+      "parameters": [{"name": "speaker", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "post": {
+        "operationId": "readSpeechWithTimes",
+        "description": "Reads one passage aloud and says when each word is spoken, for a speaker that knows. Works for every speaker: one that does not know says so in the first part.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechPassage"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The audio in parts as it is made, with the times of its words. The first part is a SpeechTimedStart. After it, a part in JSON is a SpeechTimedWords about the audio part that follows, and every other part is audio. Joined together, the audio parts are one file.",
+            "content": {"multipart/mixed": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "402": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayReadSpeechWithTimes"
       }
     },
     "/api/v2/admin/music": {
@@ -22337,13 +22390,39 @@
             "description": "What the speaker says happens to the text; absent when it says nothing"
           },
           "paidBy": {"$ref": "#/components/schemas/PluginPayer"},
-          "allowed": {"type": "boolean", "description": "Whether this reader agreed to send text to this destination"}
+          "allowed": {"type": "boolean", "description": "Whether this reader agreed to send text to this destination"},
+          "wordTimes": {
+            "type": "boolean",
+            "description": "Whether some of its voices say when each word is spoken; absent from an older server"
+          }
         }
       },
       "SpeechSpeakers": {
         "type": "object",
         "required": ["speakers"],
         "properties": {"speakers": {"type": "array", "items": {"$ref": "#/components/schemas/SpeechSpeaker"}}}
+      },
+      "SpeechTimedStart": {
+        "type": "object",
+        "required": ["audio", "wordTimes"],
+        "properties": {
+          "audio": {"type": "string", "description": "The media type of the audio parts, such as audio/mpeg"},
+          "wordTimes": {
+            "type": "boolean",
+            "description": "Whether this reading will say when its words are spoken. Mark the sentence when it won't."
+          }
+        }
+      },
+      "SpeechTimedWords": {
+        "type": "object",
+        "required": ["words"],
+        "properties": {
+          "words": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SpeechWord"},
+            "description": "In order, and only words the server could check. A word can be missing."
+          }
+        }
       },
       "SpeechVoice": {
         "type": "object",
@@ -22359,6 +22438,22 @@
         "type": "object",
         "required": ["voices"],
         "properties": {"voices": {"type": "array", "items": {"$ref": "#/components/schemas/SpeechVoice"}}}
+      },
+      "SpeechWord": {
+        "type": "object",
+        "required": ["start", "end", "fromMs", "toMs"],
+        "properties": {
+          "start": {
+            "type": "integer",
+            "description": "Where the word starts in the section's text, in UTF-16 code units as in SpeechPassage"
+          },
+          "end": {"type": "integer"},
+          "fromMs": {
+            "type": "integer",
+            "description": "Milliseconds from the start of this reading's audio, at the speed it was asked for"
+          },
+          "toMs": {"type": "integer"}
+        }
       },
       "SpendBounds": {
         "type": "object",

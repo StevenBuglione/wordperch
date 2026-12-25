@@ -329,7 +329,7 @@ async fn a_listing_says_what_may_be_installed_and_why_not() {
                 "unavailable",
                 true,
                 false,
-                Some("Made for plugin API 1.0 to 1.9; this server has 2.8.")
+                Some("Made for plugin API 1.0 to 1.9; this server has 2.9.")
             ),
             (
                 "Fixture.Bad",

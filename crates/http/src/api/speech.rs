@@ -1,5 +1,9 @@
 mod owner;
 mod reading;
+#[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
+mod tests;
+mod timed;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -28,6 +32,7 @@ pub(super) enum Route {
     Consent(String),
     Voices { display: bool, speaker: String },
     Read { display: bool, speaker: String },
+    ReadTimed { display: bool, speaker: String },
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
@@ -55,6 +60,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::PUT, "") if !display => Some(Route::Consent(speaker)),
         (&Method::GET, "voices") => Some(Route::Voices { display, speaker }),
         (&Method::POST, "readings") => Some(Route::Read { display, speaker }),
+        (&Method::POST, "readings/timed") => Some(Route::ReadTimed { display, speaker }),
         _ => None,
     }
 }
@@ -70,6 +76,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Consent(speaker) => consent(api, &mut call, speaker).await,
         Route::Voices { display, speaker } => voices(api, &call.parts, display, &speaker).await,
         Route::Read { display, speaker } => reading::read(api, &mut call, display, speaker).await,
+        Route::ReadTimed { display, speaker } => timed::read(api, &mut call, display, speaker).await,
     };
     Ok(finish(Private::Before, result))
 }
@@ -183,6 +190,7 @@ async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Response
             kept: one.kept,
             paid_by: one.paid_by,
             allowed,
+            word_times: Some(one.speaker.word_times()),
         })
         .collect();
     Ok(ok(&SpeechSpeakers { speakers }))

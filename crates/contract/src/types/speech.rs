@@ -69,6 +69,12 @@ pub struct SpeechSpeaker {
     pub paid_by: PluginPayer,
     #[wire(description = "Whether this reader agreed to send text to this destination")]
     pub allowed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Whether some of its voices say when each word is spoken; absent from an older server"
+    )]
+    pub word_times: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -112,6 +118,33 @@ pub struct SpeechPassage {
     pub speed_percent: u32,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechTimedStart {
+    #[wire(description = "The media type of the audio parts, such as audio/mpeg")]
+    pub audio: String,
+    #[wire(description = "Whether this reading will say when its words are spoken. Mark the sentence when it won't.")]
+    pub word_times: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechTimedWords {
+    #[wire(description = "In order, and only words the server could check. A word can be missing.")]
+    pub words: Vec<SpeechWord>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechWord {
+    #[wire(description = "Where the word starts in the section's text, in UTF-16 code units as in SpeechPassage")]
+    pub start: u32,
+    pub end: u32,
+    #[wire(description = "Milliseconds from the start of this reading's audio, at the speed it was asked for")]
+    pub from_ms: u32,
+    pub to_ms: u32,
+}
+
 pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<SpeechConsent>();
     registry.include::<SpeechPassage>();
@@ -119,6 +152,9 @@ pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<SpeechServiceChange>();
     registry.include::<SpeechSpeaker>();
     registry.include::<SpeechSpeakers>();
+    registry.include::<SpeechTimedStart>();
+    registry.include::<SpeechTimedWords>();
     registry.include::<SpeechVoice>();
     registry.include::<SpeechVoices>();
+    registry.include::<SpeechWord>();
 }

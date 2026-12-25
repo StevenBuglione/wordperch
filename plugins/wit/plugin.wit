@@ -1,4 +1,4 @@
-// WordPerch plugin API 2.8 (#269, #309, #113, #326, #337, #372): the contract between the server's plugin host (crates/plugins, wasmtime)
+// WordPerch plugin API 2.9 (#269, #309, #113, #326, #337, #372, #104): the contract between the server's plugin host (crates/plugins, wasmtime)
 // and a plugin, a WebAssembly component built for wasm32-unknown-unknown with the wordperch-plugin SDK. This folder is
 // the source of truth: the host's and the SDK's bindings are generated from it, and nothing else defines the ABI.
 //
@@ -11,7 +11,7 @@
 // - Each (plugin, caller) pair gets its own instance: a reader (a display acts as its reader), the owner, or the plugin
 //   itself for calls with no caller (schedules, metadata lookups, hooks).
 // - A minor only adds. The package keeps its name, so a plugin built for 2.0 loads unchanged, and a contract added later
-//   (`service`, `media`, `speech`, `music`, each `music-*`, `storage-service`, `backup-storage`, `records`, `folders`
+//   (`service`, `media`, `speech`, `speech-times`, `music`, each `music-*`, `storage-service`, `backup-storage`, `records`, `folders`
 //   and `audio-files`) is optional: the host uses it when the manifest declares it.
 // - Text that is JSON on the wire (endpoint bodies, view trees) stays JSON here. Everything else is typed.
 package wordperch:plugin@2.0.0;
@@ -548,6 +548,31 @@ interface speech {
     speak: func(request: request) -> result<reading, speech-failure>;
 }
 
+/// When the words of a passage are spoken (API 2.9): what a reading-aloud plugin adds when its service says so. The host
+/// uses it when the component exports it, so the manifest needs no entry and the plugin still loads on an older server.
+/// Each reading has an instance of the plugin to itself, so these calls are about the one reading `speak` returned.
+///
+/// The host checks each word and leaves out one it can't rely on. The app then marks the sentence, never a wrong word. A
+/// word must come after the one before it, lie inside the text without cutting a word in two, and end before the
+/// sound does. The host measures the sound of mp3, wav, ogg (Opus or Vorbis) and aac. It can't measure flac, so a reading
+/// in flac has no word times.
+interface speech-times {
+    record word {
+        /// Where the word starts and ends in the `text` of the request, counted in characters (Unicode scalar values).
+        start: u32,
+        end: u32,
+        /// When it is spoken, in milliseconds from the start of this reading's audio, at the speed it is played.
+        from-ms: u32,
+        to-ms: u32,
+    }
+
+    /// Whether this reading will say when its words are spoken. Asked once, after `speak`. No for a voice without times.
+    told: func() -> bool;
+    /// The words that became known since the last call, in order. Asked after each part of the audio, and once more after the
+    /// last. A word may be told before its sound has arrived: the host keeps it until then.
+    words: func() -> list<word>;
+}
+
 /// The types the `music` interfaces share (API 2.3). None of these changes: something new is a new interface.
 interface music-types {
     enum kind { album, playlist, track }
@@ -958,6 +983,16 @@ world reading-aloud-plugin {
 world reading-aloud-host {
     import service;
     export speech;
+}
+
+/// What a plugin that reads aloud and says when each word is spoken adds to `sdk`.
+world speech-times-plugin {
+    export speech-times;
+}
+
+/// What the host adds for a plugin that exports `speech-times`, next to `reading-aloud-host`.
+world speech-times-host {
+    export speech-times;
 }
 
 /// What a plugin that provides `background-music` adds to `sdk`: this world, and one more for each way of playing and

@@ -409,6 +409,8 @@ health
               (method:GET) *
             readings
               (method:POST) *
+              timed
+                (method:POST) *
         (method:GET) *
         sign-in
           (method:GET) *
@@ -834,6 +836,8 @@ health
                 (method:GET) *
               readings
                 (method:POST) *
+                timed
+                  (method:POST) *
           ai
             tasks
               (method:GET) *

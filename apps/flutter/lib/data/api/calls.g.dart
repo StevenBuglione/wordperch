@@ -1170,6 +1170,10 @@ final class ApiCalls {
     return api.call(Operation.displayReadSpeech, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
   }
 
+  Future<Reply> displayReadSpeechWithTimes({required String speaker, required SpeechPassage body, String? reader}) async {
+    return api.call(Operation.displayReadSpeechWithTimes, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
+  }
+
   Future<HighlightPage> displayHighlights({String? q, String? book, String? tag, int? from, int? to, String? cursor, String? reader}) async {
     final reply = await api.call(Operation.displayHighlights, query: {'q': ?q, 'book': ?book, 'tag': ?tag, 'from': ?from?.toString(), 'to': ?to?.toString(), 'cursor': ?cursor}, reader: reader);
     return _decode(() => HighlightPage.fromJson(_json(reply) as Json));
@@ -2588,6 +2592,10 @@ final class ApiCalls {
 
   Future<Reply> readMeSpeech({required String speaker, required SpeechPassage body, String? reader}) async {
     return api.call(Operation.readMeSpeech, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
+  }
+
+  Future<Reply> readSpeechWithTimes({required String speaker, required SpeechPassage body, String? reader}) async {
+    return api.call(Operation.readSpeechWithTimes, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
   }
 
   Future<AdminMusic> getAdminMusic({String? reader}) async {
