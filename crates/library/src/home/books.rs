@@ -114,16 +114,6 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
     books.collect()
 }
 
-pub fn index(books: &[Book]) -> (HashMap<&str, &Book>, HashMap<&str, Vec<&Book>>) {
-    let mut by_id = HashMap::new();
-    let mut by_series: HashMap<&str, Vec<&Book>> = HashMap::new();
-    for b in books {
-        by_id.insert(b.id.as_str(), b);
-        by_series.entry(b.upstream_series.as_str()).or_default().push(b);
-    }
-    (by_id, by_series)
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Labelled {
     pub id: String,

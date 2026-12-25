@@ -148,12 +148,12 @@ fn last_suffix(words: &mut Vec<&str>) -> Option<String> {
 }
 
 fn is_simple(word: &str) -> bool {
-    word.bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'\''))
+    word.chars()
+        .all(|c| fold::is_plain_letter(c) || matches!(c, '.' | '-' | '\''))
         && word
             .split('.')
-            .all(|piece| piece.is_empty() || piece.bytes().any(|byte| byte.is_ascii_alphanumeric()))
-        && word.bytes().any(|byte| byte.is_ascii_alphanumeric())
+            .all(|piece| piece.is_empty() || piece.chars().any(fold::is_plain_letter))
+        && word.chars().any(fold::is_plain_letter)
         && !word.eq_ignore_ascii_case("and")
 }
 
@@ -169,7 +169,7 @@ fn simple_key(name: &str) -> Option<String> {
         if !key.is_empty() {
             key.push(' ');
         }
-        fold::push_ascii(&mut key, word);
+        fold::push_plain(&mut key, word);
     }
     Some(key)
 }

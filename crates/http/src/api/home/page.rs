@@ -178,7 +178,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
 fn filled<S: Services>(store: &Store, state: &State, mut ask: Ask) -> wordperch_store::Result<Home> {
     let with_own = |db: &Connection, ask: &Ask| {
         let home = assemble::<S>(db, state, ask)?;
-        with_facts::<S>(db, &ask.reader.grant.id, Some(&ask.view), home)
+        with_facts::<S>(db, &ask.reader.grant.id, Some((state, ask)), home)
     };
     if !ask.source.ready() {
         return store.write(|tx| with_own(tx, &ask));

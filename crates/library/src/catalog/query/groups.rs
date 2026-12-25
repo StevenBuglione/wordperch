@@ -151,28 +151,76 @@ pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Re
     Ok(found)
 }
 
+struct Credited {
+    copy: String,
+    position: i64,
+    writer: (String, String),
+}
+
 pub fn view_writers(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Result<Writers> {
-    let mut found: Writers = HashMap::new();
-    let mut copies: HashMap<String, String> = HashMap::new();
     let credits = added(this, db)?.credits;
+    let mut found: Vec<(String, Vec<Credited>)> = Vec::new();
     for chunk in books.chunks(500) {
         let sql = format!(
-            "SELECT b.book_id, b.copy_id, w.connection_id, w.person_id, w.name, b.rowid {JOINED_BY_BOOK}
-             JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
+            "SELECT b.book_id, b.copy_id, w.position, w.connection_id, w.person_id, w.name, b.rowid {JOINED_BY_BOOK}
+             CROSS JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
                  AND w.upstream_chapter=b.upstream_chapter
-             WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}, w.position",
+             WHERE {} AND b.book_id IN ({})",
             view_visible(this),
             marks(chunk.len())
         );
         let mut statement = db.prepare_cached(&sql)?;
         let mut rows = statement.query(rusqlite::params_from_iter(chunk))?;
         while let Some(row) = rows.next()? {
-            let (book, copy): (String, String) = (row.get(0)?, row.get(1)?);
-            if *copies.entry(book.clone()).or_insert_with(|| copy.clone()) == copy {
-                let writer = scoped(row.get_ref(2)?.as_str()?, row.get_ref(3)?.as_str()?);
-                let writer = credits.author_of(row.get(5)?, &writer).unwrap_or(writer);
-                found.entry(book).or_default().push((writer, row.get(4)?));
+            let writer = scoped(row.get_ref(3)?.as_str()?, row.get_ref(4)?.as_str()?);
+            let credited = Credited {
+                copy: row.get(1)?,
+                position: row.get(2)?,
+                writer: (credits.author_of(row.get(6)?, &writer).unwrap_or(writer), row.get(5)?),
+            };
+            let book = row.get_ref(0)?.as_str()?;
+            match found.last_mut() {
+                Some((last, writers)) if last == book => writers.push(credited),
+                _ => found.push((book.to_owned(), vec![credited])),
             }
+        }
+    }
+    let several: Vec<&str> = found
+        .iter()
+        .filter(|(_, writers)| {
+            writers
+                .windows(2)
+                .any(|pair| matches!(pair, [a, b] if a.copy != b.copy))
+        })
+        .map(|(book, _)| book.as_str())
+        .collect();
+    let mut preferred = preferred_copies(this, db, &several)?;
+    Ok(found
+        .into_iter()
+        .map(|(book, mut writers)| {
+            let copies = preferred.remove(&book).unwrap_or_default();
+            let copy = copies.into_iter().find(|copy| writers.iter().any(|w| w.copy == *copy));
+            if let Some(copy) = copy {
+                writers.retain(|writer| writer.copy == copy);
+            }
+            writers.sort_by_key(|writer| writer.position);
+            (book, writers.into_iter().map(|writer| writer.writer).collect())
+        })
+        .collect())
+}
+
+fn preferred_copies(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Result<HashMap<String, Vec<String>>> {
+    let mut found: HashMap<String, Vec<String>> = HashMap::new();
+    for chunk in books.chunks(500) {
+        let sql = format!(
+            "SELECT b.book_id, b.copy_id {JOINED_BY_BOOK} WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}",
+            view_visible(this),
+            marks(chunk.len())
+        );
+        let mut statement = db.prepare_cached(&sql)?;
+        let mut rows = statement.query(rusqlite::params_from_iter(chunk))?;
+        while let Some(row) = rows.next()? {
+            found.entry(row.get(0)?).or_default().push(row.get(1)?);
         }
     }
     Ok(found)

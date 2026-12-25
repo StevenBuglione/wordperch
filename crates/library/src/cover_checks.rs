@@ -1,8 +1,8 @@
 mod service;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use rusqlite::{Connection, OptionalExtension as _, ToSql, params};
+use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_content::cover::{Owner, RULES_VERSION, Verdict, borrowed};
 use wordperch_library_api::catalog::query::View;
 pub use wordperch_library_api::cover_checks::{CoverState, Due, Seen};
@@ -147,25 +147,41 @@ pub fn find_borrowed(db: &Connection) -> rusqlite::Result<usize> {
 
 pub fn cover_states(db: &Connection, principal: &str, books: &[&str]) -> rusqlite::Result<HashMap<String, CoverState>> {
     let asked = serde_json::to_string(books).unwrap_or_default();
-    let args: [&dyn ToSql; 2] = [&asked, &principal];
+    let mut faults: Vec<(String, i64)> = Vec::new();
     let mut statement = db.prepare_cached(
-        "SELECT b.book_id,
-             MIN(CASE WHEN c.verdict='none' THEN 2 WHEN c.borrowed=1 OR c.verdict IN ('printed_page','blank') THEN 1
-                 ELSE 0 END) AS fault,
-             EXISTS (SELECT 1 FROM reader_original_cover o WHERE o.principal_id=?2 AND o.book_id=b.book_id)
-         FROM json_each(?1) wanted JOIN catalog_book b ON b.book_id=wanted.value
-         LEFT JOIN cover_check c ON c.copy_id=b.copy_id GROUP BY b.book_id HAVING fault>0",
+        "SELECT b.book_id, CASE WHEN c.verdict='none' THEN 2 WHEN c.borrowed=1 OR c.verdict IN ('printed_page','blank') THEN 1
+             ELSE 0 END
+         FROM json_each(?) wanted CROSS JOIN catalog_book b INDEXED BY catalog_book_work ON b.book_id=wanted.value
+         LEFT JOIN cover_check c ON c.copy_id=b.copy_id",
     )?;
-    statement
-        .query_map(args.as_slice(), |row| {
-            let state = match (row.get::<_, i64>(1)?, row.get(2)?) {
-                (1, true) => CoverState::Original,
-                (1, false) => CoverState::Replaced,
+    let mut rows = statement.query([&asked])?;
+    while let Some(row) = rows.next()? {
+        let fault: i64 = row.get(1)?;
+        let book = row.get_ref(0)?.as_str()?;
+        match faults.last_mut() {
+            Some((known, least)) if known == book => *least = fault.min(*least),
+            _ => faults.push((book.to_owned(), fault)),
+        }
+    }
+    faults.retain(|(_, fault)| *fault > 0);
+    if faults.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let originals: HashSet<String> = db
+        .prepare_cached("SELECT book_id FROM reader_original_cover WHERE principal_id=?")?
+        .query_map([principal], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(faults
+        .into_iter()
+        .map(|(book, fault)| {
+            let state = match fault {
+                1 if originals.contains(&book) => CoverState::Original,
+                1 => CoverState::Replaced,
                 _ => CoverState::None,
             };
-            Ok((row.get(0)?, state))
-        })?
-        .collect()
+            (book, state)
+        })
+        .collect())
 }
 
 pub fn choose_cover(db: &Connection, principal: &str, book: &str, original: bool, now: i64) -> rusqlite::Result<()> {

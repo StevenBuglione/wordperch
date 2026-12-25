@@ -50,9 +50,8 @@ pub(super) fn placed<S: Services>(
 fn listed<S: Services>(
     tx: &Connection,
     ask: &Ask,
-    every: &[books::Book],
+    every: &books::Every,
 ) -> wordperch_store::Result<(Vec<Book>, HashMap<String, Summary>)> {
-    let (by_id, by_series) = S::LibraryHomeBooks::index(every);
     let (connection, libraries) = (&ask.reader.connection, ask.library_ids());
     let mut paired: Vec<(String, &Series)> = Vec::new();
     for row in &ask.rows {
@@ -61,13 +60,12 @@ fn listed<S: Services>(
         } else {
             wordperch_library_api::catalog::query::scoped(connection, &row.id)
         };
-        let all: Vec<String> = by_series.get(id.as_str()).map_or_else(Vec::new, |list| {
-            list.iter()
-                .filter(|b| b.allowed(&libraries, ask.age, &ask.shown))
-                .take(60)
-                .map(|b| b.id.clone())
-                .collect()
-        });
+        let all: Vec<String> = every
+            .of_series(&id)
+            .filter(|b| b.allowed(&libraries, ask.age, &ask.shown))
+            .take(60)
+            .map(|b| b.id.clone())
+            .collect();
         let ids = if !all.is_empty() {
             all
         } else if ask.source.ready() {
@@ -89,8 +87,9 @@ fn listed<S: Services>(
     let summaries = S::LibraryHomeCinema::summaries(tx, &ask.reader.grant.id, &ids)?;
     let mut list = Vec::with_capacity(paired.len());
     for (id, row) in &paired {
-        let known = match by_id
-            .get(id.as_str())
+        let known = match every
+            .copies(id)
+            .next_back()
             .filter(|b| b.allowed(&libraries, ask.age, &ask.shown))
         {
             Some(b) => Some(b.title.clone()),
@@ -113,7 +112,7 @@ fn listed<S: Services>(
 pub(super) fn in_progress<S: Services>(
     tx: &Connection,
     ask: &Ask,
-    every: &[books::Book],
+    every: &books::Every,
 ) -> wordperch_store::Result<Listed> {
     let (list, summaries) = listed::<S>(tx, ask, every)?;
     let principal = &ask.reader.grant.id;
