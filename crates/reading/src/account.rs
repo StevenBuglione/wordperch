@@ -165,10 +165,9 @@ pub fn ai_log<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     db: &Connection,
     principal: &str,
 ) -> rusqlite::Result<AiLog> {
-    const LIMIT: i64 = 200;
     let asks: Vec<(Option<String>, String, Option<i64>, i64)> = db
-        .prepare_cached("SELECT book_id, question, up_to, created_at FROM ask_history WHERE principal_id=? ORDER BY created_at DESC LIMIT ?")?
-        .query_map(params![principal, LIMIT], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .prepare_cached("SELECT book_id, question, up_to, created_at FROM ask_history WHERE principal_id=? ORDER BY created_at DESC LIMIT 200")?
+        .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let mut entries = Vec::new();
     for (book, question, up_to, at) in asks {
@@ -184,9 +183,9 @@ pub fn ai_log<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     let jobs: Vec<(Option<String>, String, i64)> = db
         .prepare_cached(
             "SELECT series_id, recipe, state, updated_at FROM metadata_job
-             WHERE principal_id=? AND state IN ('running', 'succeeded', 'partial') ORDER BY updated_at DESC LIMIT ?",
+             WHERE principal_id=? AND state IN ('running', 'succeeded', 'partial') ORDER BY updated_at DESC LIMIT 200",
         )?
-        .query_map(params![principal, LIMIT], |r| Ok((r.get(0)?, r.get(1)?, r.get(3)?)))?
+        .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?, r.get(3)?)))?
         .collect::<rusqlite::Result<_>>()?;
     for (book, recipe, at) in jobs {
         entries.push(AiRead {

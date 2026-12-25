@@ -30,15 +30,15 @@ fn due_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Due> {
 }
 
 pub fn due(db: &Connection, view: &View, after: Option<&str>, limit: usize, now: i64) -> rusqlite::Result<Vec<Due>> {
+    let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let sql = format!(
         "SELECT b.copy_id, b.upstream_series, b.upstream_chapter, s.changed_at {} AND b.copy_id>?3
-         ORDER BY b.copy_id LIMIT ?4",
+         ORDER BY b.copy_id LIMIT {limit}",
         unchecked(view)
     );
-    let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     db.prepare_cached(&sql)?
         .query_map(
-            params![RULES_VERSION, now - ASK_AGAIN_SECONDS, after.unwrap_or_default(), limit],
+            params![RULES_VERSION, now - ASK_AGAIN_SECONDS, after.unwrap_or_default()],
             due_row,
         )?
         .collect()

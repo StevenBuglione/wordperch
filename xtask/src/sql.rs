@@ -11,7 +11,9 @@ use rusqlite::fallible_iterator::FallibleIterator;
 use wordperch_store::rusqlite::{self, Connection};
 
 use crate::contract::root;
-use scan::{Site, Statement};
+use scan::{Cost, Found, Site, Statement};
+
+const ON_REQUESTS: &[&str] = &["crates/accounts/src/", "crates/library/src/", "crates/reading/src/"];
 
 pub(crate) fn check() -> anyhow::Result<()> {
     let started = Instant::now();
@@ -61,6 +63,7 @@ pub(crate) fn check() -> anyhow::Result<()> {
             call.site.file,
         ));
     }
+    replanned(&found, &mut problems);
     stale(allowed::UNPREPARED, &used_unprepared, "UNPREPARED", &mut problems);
     stale(allowed::BUILT, &used_built, "BUILT", &mut problems);
     unexplained(allowed::UNPREPARED, "UNPREPARED", &mut problems);
@@ -81,6 +84,36 @@ pub(crate) fn check() -> anyhow::Result<()> {
         started.elapsed().as_millis(),
     )?;
     Ok(())
+}
+
+fn replanned(found: &Found, problems: &mut Vec<String>) {
+    let mut used = vec![false; allowed::REPLANNED.len()];
+    for call in &found.replanned {
+        if !ON_REQUESTS.iter().any(|folder| call.site.file.starts_with(folder)) {
+            continue;
+        }
+        if let Some(slot) = allowed::REPLANNED
+            .iter()
+            .position(|a| a.matches(&call.site))
+            .and_then(|i| used.get_mut(i))
+        {
+            *slot = true;
+            continue;
+        }
+        let instead = match call.cost {
+            Cost::NotKept => "is planned again on every call: use prepare_cached or query_row_cached",
+            Cost::BoundLimit => {
+                "is planned again whenever its LIMIT is bound: write the number into it with format!(\"… LIMIT {most}\")"
+            }
+        };
+        problems.push(format!(
+            "{}: this statement {instead}, or add `{}` to xtask/src/sql/allowed.rs (REPLANNED) with the reason",
+            at(&call.site),
+            call.site.function,
+        ));
+    }
+    stale(allowed::REPLANNED, &used, "REPLANNED", problems);
+    unexplained(allowed::REPLANNED, "REPLANNED", problems);
 }
 
 fn at(site: &Site) -> String {
