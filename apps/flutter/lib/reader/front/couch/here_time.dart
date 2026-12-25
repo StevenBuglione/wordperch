@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
+import '../../../domain/reading_pace.dart';
 import '../../../kit.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../device_style.dart';
 import '../../i18n/language.dart';
+import '../../listen_controller.dart';
 import '../reading_length.dart';
 
 String shortTime(ReaderStrings words, int minutes, {bool brief = false}) =>
@@ -13,6 +15,11 @@ String shortTime(ReaderStrings words, int minutes, {bool brief = false}) =>
     : brief || minutes % 60 == 0 || minutes >= 600
     ? words.couchHoursShort('${(minutes / 60).round()}')
     : words.couchHoursMinutesShort('${minutes ~/ 60}', '${minutes % 60}');
+
+ReadingPace voicePace(BuildContext context) {
+  final rate = StyleScope.of(context)?.settings.rate ?? 1;
+  return ReadingPace.voice((ListenController.wordsAMinute * rate).round());
+}
 
 class HereTime {
   const HereTime(this.time, this.share);
@@ -27,11 +34,12 @@ class HereTime {
   }) {
     final done = percent ?? book.percent;
     if (done <= 0 || done >= 100) return null;
+    final pace = voicePace(context);
     final minutes = book.estimate
         ? null
         : switch (book.chapterWordsLeft) {
-            final words? => StyleScope.pace(context).minutes(words, null),
-            null => minutesLeft(context, book),
+            final words? => pace.minutes(words, null),
+            null => minutesLeft(context, book, pace),
           };
     return HereTime(
       minutes == null || minutes <= 0
