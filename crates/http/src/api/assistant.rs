@@ -12,7 +12,9 @@ use axum::response::Response;
 use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::assistant::turns::{TurnRequest, TurnResponse};
+use wordperch_intelligence_api::rules::chapter_people::chapter_people;
 use wordperch_intelligence_api::rules::debrief;
+use wordperch_intelligence_api::rules::numbers::Numbers;
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::rules::xray;
 
@@ -22,6 +24,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, no_content, ok, token, trusted, untrusted};
 use super::book::{checked_edition, in_edition, with_book};
 use super::catalog::{Reader, reader};
+use super::prepare::contents;
 use super::reading::param;
 use crate::Ports;
 use crate::Services;
@@ -30,6 +33,7 @@ use crate::api::access::Token;
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Xray { book: String, display: bool },
+    ChapterPeople { book: String, display: bool },
     Debrief { book: String, display: bool },
     Recap { book: String, display: bool },
     SearchNotes,
@@ -53,6 +57,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     let book = super::segment(book)?;
     Some(match action {
         "xray" => Route::Xray { book, display },
+        "chapter-people" => Route::ChapterPeople { book, display },
         "debrief" => Route::Debrief { book, display },
         "recap-scopes" => Route::Recap { book, display },
         _ => return None,
@@ -64,6 +69,9 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let mut call = Call { parts, body };
     let (private, result) = match route {
         Route::Xray { book, display } => (Private::Before, xray_route(api, &call.parts, book, display).await),
+        Route::ChapterPeople { book, display } => {
+            (Private::Before, people_route(api, &call.parts, book, display).await)
+        }
         Route::Debrief { book, display } => (Private::Before, debrief_route(api, &call.parts, book, display).await),
         Route::Recap { book, display } => (Private::Before, recap_route(api, &call.parts, book, display).await),
         Route::SearchNotes => (Private::Before, search_route(api, &call.parts).await),
@@ -140,6 +148,28 @@ async fn xray_route<S: Services>(
         .db(move |store| store.read(|db| S::AiScope::behind::<Ports<S>>(db, &p, &b)))
         .await?;
     Ok(ok(&index))
+}
+
+async fn people_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    book: String,
+    display: bool,
+) -> Result<Response, Stop> {
+    let token = early_token(api, parts, display).await?;
+    let place = param(parts, "href").zip(int_param(parts, "at"));
+    let place = place.filter(|(href, at)| utf16::utf16_len(href) <= 512 && *at >= 0);
+    let (href, at) = early(place.ok_or(refused("invalid_xray")))?;
+    let (reader, scope) = read_scope(api, token, display, &book).await?;
+    let edition = super::books::edition(api, &reader, &book).await?;
+    let contents = contents::of_edition(api, &edition).await;
+    let people = api
+        .db(move |_| {
+            let numbers = Numbers::of(contents.as_deref());
+            Ok::<_, Error>(chapter_people(&scope, &numbers, (&href, at)))
+        })
+        .await?;
+    Ok(ok(&people))
 }
 
 async fn debrief_route<S: Services>(

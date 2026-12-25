@@ -245,6 +245,12 @@ rules::brief::fn brief (scope : & Scope , Near { at , chapters : total } : Near 
 rules::brief::fn joined (passages : & [Passage] , most : usize) -> String
 rules::catch_up::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub struct Since { pub from : Option < i32 > , pub past : bool , }
 rules::catch_up::fn catch_up (scope : & Scope , Near { at , chapters } : Near , since : Since , title : & str) -> Option < String >
+rules::chapter_people::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] # [serde (rename_all = "lowercase")] pub enum Known { Known , Nobody , Unsure , }
+rules::chapter_people::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct ChapterPeople { pub state : Known , pub people : Vec < Seen > , }
+rules::chapter_people::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Seen { pub name : String , pub quote : String , pub href : String , pub start : i32 , pub end : i32 , pub here : bool , }
+rules::chapter_people::fn chapter_people (limit : & Scope , numbers : & Numbers < '_ > , place : (& str , i32)) -> ChapterPeople
+rules::chapter_people::impl ChapterPeople : From < Known >
+rules::chapter_people::impl ChapterPeople::fn from (state : Known) -> Self
 rules::conversation::const CARD_TEXT_CHARS: usize
 rules::conversation::const PICTURE: & str
 rules::conversation::fn conversation_list (messages : & [Message] , before : Option < i32 >) -> Told
@@ -274,6 +280,7 @@ rules::numbers::impl < 'a >Numbers < 'a >::fn newest (& self , limit : & Scope) 
 rules::numbers::impl < 'a >Numbers < 'a >::fn of (contents : Option < & 'a Contents >) -> Self
 rules::numbers::impl < 'a >Numbers < 'a >::fn put (& self , spot : & mut Spot)
 rules::numbers::impl < 'a >Numbers < 'a >::fn read (& self , numbered : & Scope , place : Option < (& str , i32) >) -> Vec < Chapter >
+rules::numbers::impl < 'a >Numbers < 'a >::fn same_chapter (& self , one : (& str , i32) , other : (& str , i32)) -> bool
 rules::numbers::impl < 'a >Numbers < 'a >::fn scope (& self , limit : & Scope , place : Option < (& str , i32) >) -> Scope
 rules::page_talk::fn answers_about_writing (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn asks_to_write (said : & str) -> bool
