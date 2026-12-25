@@ -163,28 +163,30 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
     _ => KeyEventResult.handled,
   };
 
-  Widget cell(int index, String name, WidgetBuilder child) => Builder(
-    builder: (context) {
-      final on = lit && index == at;
-      if (index == at) _cell = context;
-      final menu = holds ? () => hold(context, index) : null;
-      return Semantics(
-        button: true,
-        label: name,
-        focusable: true,
-        focused: on,
-        excludeSemantics: true,
-        onTap: () => open(index),
-        onLongPress: menu,
-        child: GestureDetector(
-          onTap: () => open(index),
-          onLongPress: menu,
-          behavior: HitTestBehavior.opaque,
-          child: Standing(on, child: Builder(builder: child)),
-        ),
+  Widget cell(int index, String name, WidgetBuilder child, {bool? chosen}) =>
+      Builder(
+        builder: (context) {
+          final on = lit && index == at;
+          if (index == at) _cell = context;
+          final menu = holds ? () => hold(context, index) : null;
+          return Semantics(
+            button: true,
+            label: name,
+            focusable: true,
+            focused: on,
+            selected: chosen,
+            excludeSemantics: true,
+            onTap: () => open(index),
+            onLongPress: menu,
+            child: GestureDetector(
+              onTap: () => open(index),
+              onLongPress: menu,
+              behavior: HitTestBehavior.opaque,
+              child: Standing(on, child: Builder(builder: child)),
+            ),
+          );
+        },
       );
-    },
-  );
 
   Widget held(Widget child) => Focus(
     focusNode: node,
