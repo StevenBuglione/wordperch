@@ -90,6 +90,7 @@ mod study;
 mod study_ops;
 pub(crate) mod support;
 mod table;
+mod test_me;
 mod tidying;
 mod tv;
 mod updates;
