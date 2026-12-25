@@ -1,90 +1,191 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Params};
 use wordperch_core::names::Filed;
 use wordperch_library_api::catalog::query::scoped;
 
 use super::placements::{Place, Placements};
-use super::{Author, Book, Group, Page, Placed, View, view_visible};
+use super::{Author, Book, Group, JOINED_BY_BOOK, Page, Placed, View, view_visible};
 
-struct Member {
+struct Link {
     row: i64,
     book: String,
     number: Option<f64>,
+    upstream: Place,
+    counted: bool,
     series: Option<Place>,
     own: Place,
-    chosen: Option<Place>,
+    author: Place,
 }
 
 #[derive(Default)]
 pub(super) struct Credits {
-    by: BTreeMap<Place, Vec<Member>>,
-    shown: HashMap<i64, Vec<(Place, Place)>>,
+    links: Vec<Link>,
+    by_row: HashMap<i64, Vec<usize>>,
+}
+
+struct Kept {
+    row: i64,
+    book: String,
+    counted: bool,
+}
+
+struct Written<'a> {
+    db: &'a Connection,
+    visible: String,
+    linked: HashSet<(i64, Place)>,
+}
+
+const OF_A_BOOK: &str = "w.connection_id=? AND w.person_id=? AND b.book_id=?";
+const OF_A_SERIES: &str = "w.connection_id=? AND +w.person_id=? AND w.upstream_series=?";
+const BY_PERSON: &str = "INDEXED BY catalog_writer_person";
+const OF_ANYTHING: &str = "w.connection_id=? AND w.person_id=?";
+
+impl<'a> Written<'a> {
+    fn new(this: &View, db: &'a Connection, links: &[Link]) -> Self {
+        Self {
+            db,
+            visible: view_visible(this),
+            linked: links.iter().map(|link| (link.row, link.own.clone())).collect(),
+        }
+    }
+
+    fn sql(&self, of: &str) -> String {
+        let from = if of == OF_A_BOOK {
+            format!(
+                "{JOINED_BY_BOOK} CROSS JOIN catalog_writer w ON w.connection_id=b.connection_id
+                     AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter"
+            )
+        } else {
+            let index = if of == OF_ANYTHING { BY_PERSON } else { "" };
+            format!(
+                "FROM catalog_writer w {index} CROSS JOIN catalog_book b ON b.connection_id=w.connection_id
+                     AND b.upstream_series=w.upstream_series AND b.upstream_chapter=w.upstream_chapter
+                 CROSS JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series"
+            )
+        };
+        format!(
+            "SELECT b.rowid, b.book_id, s.book_count > 1 {from} WHERE {of} AND {}",
+            self.visible
+        )
+    }
+
+    fn kept<T>(
+        &self,
+        author: &Place,
+        of: &str,
+        args: impl Params,
+        mut pick: impl FnMut(Kept) -> Option<T>,
+    ) -> rusqlite::Result<Option<T>> {
+        let mut statement = self.db.prepare_cached(&self.sql(of))?;
+        let mut rows = statement.query(args)?;
+        while let Some(row) = rows.next()? {
+            let kept = Kept {
+                row: row.get(0)?,
+                book: row.get(1)?,
+                counted: row.get(2)?,
+            };
+            if self.linked.contains(&(kept.row, author.clone())) {
+                continue;
+            }
+            let picked = pick(kept);
+            if picked.is_some() {
+                return Ok(picked);
+            }
+        }
+        Ok(None)
+    }
+
+    fn holds(&self, author: &Place, book: &str) -> rusqlite::Result<bool> {
+        let found = self.kept(author, OF_A_BOOK, (&author.0, &author.1, book), Some)?;
+        Ok(found.is_some())
+    }
+
+    fn counts(&self, author: &Place, series: &Place) -> rusqlite::Result<bool> {
+        if author.0 != series.0 {
+            return Ok(false);
+        }
+        let args = (&author.0, &author.1, &series.1);
+        let found = self.kept(author, OF_A_SERIES, args, |kept| kept.counted.then_some(()))?;
+        Ok(found.is_some())
+    }
+
+    fn within(&self, author: &Place, series: &Place) -> rusqlite::Result<HashSet<String>> {
+        let mut books = HashSet::new();
+        if author.0 == series.0 {
+            self.kept(author, OF_A_SERIES, (&author.0, &author.1, &series.1), |kept| {
+                books.insert(kept.book);
+                None::<()>
+            })?;
+        }
+        Ok(books)
+    }
+
+    fn has_any(&self, author: &Place) -> rusqlite::Result<bool> {
+        let found = self.kept(author, OF_ANYTHING, (&author.0, &author.1), Some)?;
+        Ok(found.is_some())
+    }
+
+    fn first(&self, author: &Place) -> rusqlite::Result<Option<String>> {
+        let mut first: Option<String> = None;
+        self.kept(author, OF_ANYTHING, (&author.0, &author.1), |kept| {
+            if first.as_ref().is_none_or(|book| kept.book < *book) {
+                first = Some(kept.book);
+            }
+            None::<()>
+        })?;
+        Ok(first)
+    }
+}
+
+fn linked(this: &View, db: &Connection, placements: &Placements) -> rusqlite::Result<Vec<Link>> {
+    let sql = format!(
+        "SELECT b.rowid, b.book_id, b.number, b.connection_id, b.upstream_series, s.book_count,
+             k.person_id, k.connection_id, k.author_id
+         FROM copy_writer k CROSS JOIN catalog_book b ON b.copy_id=k.copy_id
+         CROSS JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+         CROSS JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
+             AND w.upstream_chapter=b.upstream_chapter AND w.person_id=k.person_id
+         WHERE {} ORDER BY b.upstream_series, b.number, b.rowid",
+        view_visible(this)
+    );
+    db.prepare_cached(&sql)?
+        .query_map([], |row| {
+            let at: i64 = row.get(0)?;
+            let upstream: Place = (row.get(3)?, row.get(4)?);
+            let books: i64 = row.get(5)?;
+            Ok(Link {
+                row: at,
+                book: row.get(1)?,
+                number: row.get(2)?,
+                series: placements.series_at(at, &upstream, books),
+                counted: books > 1,
+                own: (upstream.0.clone(), row.get(6)?),
+                author: (row.get(7)?, row.get(8)?),
+                upstream,
+            })
+        })?
+        .collect()
 }
 
 pub(super) fn credits(this: &View, db: &Connection, placements: &Placements) -> rusqlite::Result<Credits> {
-    let sql = format!(
-        "WITH near(source, person) AS (
-             SELECT connection_id, author_id FROM copy_writer
-             UNION SELECT 'native-folders', person_id FROM copy_writer
-         )
-         SELECT b.rowid, b.book_id, b.number, b.connection_id, b.upstream_series, s.book_count,
-             w.connection_id, w.person_id, k.connection_id, k.author_id
-         FROM near CROSS JOIN catalog_writer w ON w.connection_id=near.source AND w.person_id=near.person
-         CROSS JOIN catalog_book b ON b.connection_id=w.connection_id AND b.upstream_series=w.upstream_series
-             AND b.upstream_chapter=w.upstream_chapter
-         CROSS JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
-         LEFT JOIN copy_writer k ON k.copy_id=b.copy_id AND k.person_id=w.person_id
-         WHERE {}",
-        view_visible(this)
-    );
-    let mut found: BTreeMap<Place, Vec<Member>> = BTreeMap::new();
-    let mut statement = db.prepare_cached(&sql)?;
-    let mut rows = statement.query([])?;
-    while let Some(row) = rows.next()? {
-        let own: Place = (row.get(6)?, row.get(7)?);
-        let at: i64 = row.get(0)?;
-        let series: Place = (row.get(3)?, row.get(4)?);
-        let member = Member {
-            row: at,
-            book: row.get(1)?,
-            number: row.get(2)?,
-            series: placements.series_at(at, &series, row.get(5)?),
-            chosen: row.get::<_, Option<String>>(8)?.zip(row.get::<_, Option<String>>(9)?),
-            own: own.clone(),
-        };
-        found.entry(own).or_default().push(member);
+    let mut links = linked(this, db, placements)?;
+    if links.is_empty() {
+        return Ok(Credits::default());
     }
-    Ok(credited(found))
-}
-
-fn credited(mut found: BTreeMap<Place, Vec<Member>>) -> Credits {
-    let open: HashSet<Place> = found
-        .iter()
-        .filter(|(_, members)| members.iter().any(|member| member.chosen.is_none()))
-        .map(|(place, _)| place.clone())
-        .collect();
-    let mut shown: HashMap<i64, Vec<(Place, Place)>> = HashMap::new();
-    let mut moving = Vec::new();
-    for members in found.values_mut() {
-        let (leaving, staying) = std::mem::take(members)
-            .into_iter()
-            .partition(|member| member.chosen.as_ref().is_some_and(|chosen| open.contains(chosen)));
-        *members = staying;
-        moving.extend::<Vec<Member>>(leaving);
+    let written = Written::new(this, db, &links);
+    let mut open: HashMap<Place, bool> = HashMap::new();
+    for link in &links {
+        if !open.contains_key(&link.author) {
+            open.insert(link.author.clone(), written.has_any(&link.author)?);
+        }
     }
-    if moving.is_empty() {
-        return Credits::default();
+    links.retain(|link| open.get(&link.author).copied().unwrap_or_default());
+    let mut by_row: HashMap<i64, Vec<usize>> = HashMap::new();
+    for (at, link) in links.iter().enumerate() {
+        by_row.entry(link.row).or_default().push(at);
     }
-    for mut member in moving {
-        let Some(author) = member.chosen.take() else { continue };
-        shown
-            .entry(member.row)
-            .or_default()
-            .push((member.own.clone(), author.clone()));
-        found.entry(author).or_default().push(member);
-    }
-    Credits { by: found, shown }
+    Ok(Credits { links, by_row })
 }
 
 fn name(place: &Place) -> String {
@@ -113,21 +214,52 @@ fn slot<'a>(
     after
 }
 
+fn many(count: usize) -> i64 {
+    i64::try_from(count).unwrap_or(i64::MAX)
+}
+
+pub(super) struct Rows {
+    pub(super) arriving: Vec<i64>,
+    pub(super) leaving: Vec<i64>,
+}
+
 impl Credits {
-    pub(super) fn rows(&self, author: &Place) -> Option<Vec<i64>> {
-        if self.shown.is_empty() {
-            return None;
+    fn arriving(&self) -> BTreeMap<String, Vec<&Link>> {
+        let mut found: BTreeMap<String, Vec<&Link>> = BTreeMap::new();
+        for link in &self.links {
+            found.entry(name(&link.author)).or_default().push(link);
         }
-        let members = self.by.get(author).filter(|members| !members.is_empty())?;
-        Some(members.iter().map(|member| member.row).collect())
+        found
+    }
+
+    fn leaving(&self) -> BTreeMap<String, Vec<&Link>> {
+        let mut found: BTreeMap<String, Vec<&Link>> = BTreeMap::new();
+        for link in &self.links {
+            found.entry(name(&link.own)).or_default().push(link);
+        }
+        found
+    }
+
+    pub(super) fn rows(&self, this: &View, db: &Connection, author: &Place) -> rusqlite::Result<Option<Rows>> {
+        let rows = |links: Vec<&Link>| links.into_iter().map(|link| link.row).collect::<Vec<_>>();
+        let found = Rows {
+            arriving: rows(self.links.iter().filter(|link| link.author == *author).collect()),
+            leaving: rows(self.links.iter().filter(|link| link.own == *author).collect()),
+        };
+        if found.arriving.is_empty() && found.leaving.is_empty() {
+            return Ok(None);
+        }
+        let left = !found.arriving.is_empty() || Written::new(this, db, &self.links).has_any(author)?;
+        Ok(left.then_some(found))
     }
 
     pub(super) fn author_of(&self, row: i64, own: &str) -> Option<String> {
-        self.shown
+        self.by_row
             .get(&row)?
             .iter()
-            .find(|(known, _)| name(known) == own)
-            .map(|(_, author)| name(author))
+            .filter_map(|at| self.links.get(*at))
+            .find(|link| name(&link.own) == own)
+            .map(|link| name(&link.author))
     }
 
     pub(super) fn show(&self, row: i64, book: &mut Book) {
@@ -139,65 +271,136 @@ impl Credits {
     }
 
     pub(super) fn moved(&self, row: i64) -> bool {
-        self.shown.contains_key(&row)
+        self.by_row.contains_key(&row)
     }
 
-    pub(super) fn authors(&self, authors: &mut Vec<(Filed, Author)>) {
-        if self.shown.is_empty() {
-            return;
+    pub(super) fn authors(
+        &self,
+        this: &View,
+        db: &Connection,
+        authors: &mut Vec<(Filed, Author)>,
+    ) -> rusqlite::Result<()> {
+        if self.links.is_empty() {
+            return Ok(());
         }
-        let by: HashMap<String, &Vec<Member>> = self.by.iter().map(|(place, members)| (name(place), members)).collect();
-        authors.retain_mut(|(_, author)| {
-            let Some(members) = by.get(&author.id) else { return true };
-            let books: HashSet<&str> = members.iter().map(|member| member.book.as_str()).collect();
-            let series: HashSet<&Place> = members.iter().filter_map(|member| member.series.as_ref()).collect();
-            author.books = i64::try_from(books.len()).unwrap_or(i64::MAX);
-            author.series = i64::try_from(series.len()).unwrap_or(i64::MAX);
-            author.cover = books.iter().min().map(|book| (*book).to_owned());
-            !books.is_empty()
-        });
+        let written = Written::new(this, db, &self.links);
+        let (arriving, leaving) = (self.arriving(), self.leaving());
+        for (_, author) in authors.iter_mut() {
+            if let Some(links) = leaving.get(&author.id) {
+                without(&written, links, author)?;
+            }
+            if let Some(links) = arriving.get(&author.id) {
+                with(&written, links, author)?;
+            }
+        }
+        authors.retain(|(_, author)| author.books > 0);
+        Ok(())
     }
 
-    pub(super) fn groups(&self, groups: &mut Vec<Group>) {
-        if self.shown.is_empty() {
-            return;
+    pub(super) fn groups(&self, this: &View, db: &Connection, groups: &mut Vec<Group>) -> rusqlite::Result<()> {
+        if self.links.is_empty() {
+            return Ok(());
         }
-        let by: HashMap<String, &Vec<Member>> = self.by.iter().map(|(place, members)| (name(place), members)).collect();
-        groups.retain_mut(|group| {
-            let Some(members) = by.get(&group.id) else { return true };
-            regroup(&mut group.books, members);
-            !group.books.is_empty()
-        });
+        let written = Written::new(this, db, &self.links);
+        let (arriving, leaving) = (self.arriving(), self.leaving());
+        for group in groups.iter_mut() {
+            for link in leaving.get(&group.id).into_iter().flatten() {
+                if !written.holds(&link.own, &link.book)? {
+                    group.books.retain(|book| book.id != link.book);
+                }
+            }
+        }
+        for group in groups.iter_mut() {
+            if let Some(links) = arriving.get(&group.id) {
+                joined(&written, links, &mut group.books)?;
+            }
+        }
+        groups.retain(|group| !group.books.is_empty());
+        Ok(())
     }
 }
 
-fn regroup(books: &mut Vec<Placed>, members: &[Member]) {
-    let known: HashMap<&str, &Member> = members.iter().map(|member| (member.book.as_str(), member)).collect();
-    let series = |id: &str| known.get(id).and_then(|member| member.series.as_ref()).map(name);
-    books.retain(|book| known.contains_key(book.id.as_str()));
-    let mut held: HashSet<String> = books.iter().map(|book| book.id.clone()).collect();
-    let mut order: Vec<(Option<String>, Placed)> = std::mem::take(books)
-        .into_iter()
-        .map(|book| (series(&book.id), book))
-        .collect();
-    for member in members
+fn without(written: &Written<'_>, links: &[&Link], author: &mut Author) -> rusqlite::Result<()> {
+    let mut books: HashMap<&str, &Link> = HashMap::new();
+    let mut series: HashMap<&Place, &Link> = HashMap::new();
+    for link in links {
+        books.insert(&link.book, link);
+        if link.counted {
+            series.insert(&link.upstream, link);
+        }
+    }
+    let mut gone = HashSet::new();
+    for (book, link) in books {
+        if !written.holds(&link.own, book)? {
+            gone.insert(book);
+        }
+    }
+    for (place, link) in series {
+        if !written.counts(&link.own, place)? {
+            author.series -= 1;
+        }
+    }
+    author.books -= many(gone.len());
+    let cover_left = author.cover.as_deref().is_some_and(|cover| gone.contains(cover));
+    if let Some(link) = links.first().filter(|_| cover_left) {
+        author.cover = written.first(&link.own)?;
+    }
+    Ok(())
+}
+
+fn with(written: &Written<'_>, links: &[&Link], author: &mut Author) -> rusqlite::Result<()> {
+    let books: HashMap<&str, &Link> = links.iter().map(|link| (link.book.as_str(), *link)).collect();
+    let series: HashMap<&Place, &Link> = links
         .iter()
-        .filter(|member| !held.contains(&member.book))
-        .collect::<Vec<_>>()
-    {
-        if !held.insert(member.book.clone()) {
+        .filter_map(|link| Some((link.series.as_ref()?, *link)))
+        .collect();
+    for (book, link) in books {
+        if written.holds(&link.author, book)? {
             continue;
         }
-        let own = member.series.as_ref().map(name);
-        let numbered = order.iter().map(|(series, book)| (series.as_deref(), book.number));
-        let at = slot(numbered, own.as_deref(), member.number).unwrap_or(order.len());
-        let placed = Placed {
-            id: member.book.clone(),
-            number: member.number,
-        };
-        order.insert(at, (own, placed));
+        author.books += 1;
+        if author.cover.as_deref().is_none_or(|cover| book < cover) {
+            author.cover = Some(book.to_owned());
+        }
     }
-    *books = order.into_iter().map(|(_, book)| book).collect();
+    for (place, link) in series {
+        if !written.counts(&link.author, place)? {
+            author.series += 1;
+        }
+    }
+    Ok(())
+}
+
+fn joined(written: &Written<'_>, links: &[&Link], books: &mut Vec<Placed>) -> rusqlite::Result<()> {
+    let mut placed: HashMap<String, &Place> = HashMap::new();
+    let mut known: HashMap<&Place, HashSet<String>> = HashMap::new();
+    for link in links {
+        if books.iter().any(|book| book.id == link.book) {
+            continue;
+        }
+        let mut at = None;
+        if let Some(series) = &link.series {
+            if !known.contains_key(series) {
+                known.insert(series, written.within(&link.author, series)?);
+            }
+            let within = known.get(series);
+            let numbered = books.iter().map(|book| {
+                let beside = placed.get(&book.id).map_or_else(
+                    || within.is_some_and(|within| within.contains(&book.id)),
+                    |place| *place == series,
+                );
+                (beside.then_some(series.1.as_str()), book.number)
+            });
+            at = slot(numbered, Some(&series.1), link.number);
+            placed.insert(link.book.clone(), series);
+        }
+        let book = Placed {
+            id: link.book.clone(),
+            number: link.number,
+        };
+        books.insert(at.unwrap_or(books.len()), book);
+    }
+    Ok(())
 }
 
 pub(super) fn arrange(page: &mut Page, moved: &HashSet<String>) {

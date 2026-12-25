@@ -87,7 +87,7 @@ pub fn view_groups(
         }
     }
     match by {
-        Grouping::Author => added(this, db)?.credits.groups(&mut found),
+        Grouping::Author => added(this, db)?.credits.groups(this, db, &mut found)?,
         Grouping::Series => {
             let wanted = only.map(|only| only.iter().map(|id| view_parsed(this, id)).collect());
             placements(this, db)?.groups(&mut found, wanted.as_ref());

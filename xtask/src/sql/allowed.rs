@@ -123,7 +123,12 @@ pub(crate) const BUILT: &[Allowed] = &[
     ),
     allow(
         "crates/library/src/catalog/query/credits.rs",
-        "credits",
+        "Written::kept",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/catalog/query/credits.rs",
+        "linked",
         "the reader's visible-libraries condition",
     ),
     allow(

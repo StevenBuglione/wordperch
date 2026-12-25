@@ -20,7 +20,7 @@ use wordperch_core::{
 };
 
 use super::text;
-use credits::{Credits, credits};
+use credits::{Credits, Rows, credits};
 pub use genres::{genre_spellings, view_genres};
 pub use groups::{view_briefs, view_groups, view_ids, view_writers};
 pub use lookup::{book, book_by_copy, series_of, writers_of};
@@ -58,7 +58,7 @@ pub(crate) const JOINED_BY_BOOK: &str = "FROM catalog_book b INDEXED BY catalog_
 const WRITTEN_BY: &str = " AND b.rowid IN (SELECT a.rowid FROM catalog_writer w INDEXED BY catalog_writer_person
         CROSS JOIN catalog_book a ON a.connection_id=w.connection_id AND a.upstream_series=w.upstream_series
             AND a.upstream_chapter=w.upstream_chapter
-        WHERE w.connection_id=? AND w.person_id=?)";
+        WHERE w.connection_id=? AND w.person_id=?";
 
 const BOOK_COLUMNS: &str = "
         b.book_id, b.title, b.upstream_series, b.upstream_chapter, b.number, b.position, b.summary, b.genres, b.release_year, b.language,
@@ -134,20 +134,40 @@ fn in_the_series(sql: &mut Sql, place: (String, String), placements: &Placements
 struct Added {
     placements: Placements,
     credits: Credits,
+    written: Option<Rows>,
 }
 
 fn added(this: &View, db: &Connection) -> rusqlite::Result<Added> {
     let placements = placements(this, db)?;
     let credits = credits(this, db, &placements)?;
-    Ok(Added { placements, credits })
+    Ok(Added {
+        placements,
+        credits,
+        written: None,
+    })
 }
 
-fn by_the_author(sql: &mut Sql, person: (String, String), credits: &Credits) {
-    if let Some(rows) = credits.rows(&person) {
-        of_rows(sql, &rows);
-        return;
+fn added_to(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Added> {
+    let mut added = added(this, db)?;
+    if let Some(id) = &query.author {
+        added.written = added.credits.rows(this, db, &view_parsed(this, id))?;
     }
-    sql.add(WRITTEN_BY, [Key::Text(person.0), Key::Text(person.1)]);
+    Ok(added)
+}
+
+fn by_the_author(sql: &mut Sql, person: (String, String), moved: Option<&Rows>) {
+    let person = [Key::Text(person.0), Key::Text(person.1)];
+    let Some(moved) = moved else {
+        sql.add(&format!("{WRITTEN_BY})"), person);
+        return;
+    };
+    let rows = [&moved.leaving, &moved.arriving].map(|rows| Key::Text(serde_json::to_string(rows).unwrap_or_default()));
+    sql.add(
+        &format!(
+            "{WRITTEN_BY} AND a.rowid NOT IN (SELECT value FROM json_each(?)) UNION SELECT value FROM json_each(?))"
+        ),
+        person.into_iter().chain(rows),
+    );
 }
 
 fn of_rows(sql: &mut Sql, rows: &[i64]) {
@@ -159,7 +179,7 @@ fn view_condition(this: &View, query: &Query, added: &Added) -> Option<Sql> {
     let mut sql = Sql::default();
     sql.text(&view_visible(this));
     if let Some(id) = &query.author {
-        by_the_author(&mut sql, view_parsed(this, id), &added.credits);
+        by_the_author(&mut sql, view_parsed(this, id), added.written.as_ref());
     }
     if let Some(id) = &query.series {
         in_the_series(&mut sql, view_parsed(this, id), &added.placements);
@@ -257,7 +277,7 @@ fn arrange(this: &View, query: &Query, added: &Added, moved: &HashSet<String>, p
 }
 
 pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Page> {
-    let added = added(this, db)?;
+    let added = added_to(this, db, query)?;
     let Some(condition) = view_condition(this, query, &added) else {
         return Ok(Page {
             total: query.counted.then_some(0),
@@ -323,7 +343,7 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
 
 fn added_for(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Added> {
     if query.series.is_some() || query.author.is_some() {
-        added(this, db)
+        added_to(this, db, query)
     } else {
         Ok(Added::default())
     }
@@ -511,7 +531,7 @@ pub(super) fn view_authors_of(
             Ok((filed, author))
         })?
         .collect::<rusqlite::Result<_>>()?;
-    added(this, db)?.credits.authors(&mut authors);
+    added(this, db)?.credits.authors(this, db, &mut authors)?;
     authors.sort_by(|(a, one), (b, other)| (a.order(), &one.name).cmp(&(b.order(), &other.name)));
     Ok(authors.into_iter().map(|(_, author)| author).collect())
 }
