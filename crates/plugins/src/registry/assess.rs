@@ -17,6 +17,8 @@ pub(super) struct Context<'a> {
     pub installed: Option<&'a Installed>,
     pub origin: Option<&'a Origin>,
     pub registry: &'a str,
+    pub official: bool,
+    pub shipped: bool,
 }
 
 pub(super) fn assess(
@@ -58,9 +60,23 @@ pub(super) fn assess(
         code,
         problem: None,
     };
+    let reserved = crate::shelf::known(&entry.id).is_some();
+    if reserved && !cx.official {
+        return refuse(
+            "plugin_id_reserved",
+            "Only the original publisher can supply this bundled plugin.".into(),
+        );
+    }
     let Some(installed) = cx.installed else {
         return ok("install", None);
     };
+    if reserved && cx.official && cx.shipped && cx.origin.is_none() {
+        return match compare_versions(&entry.version, &installed.version) {
+            Ordering::Greater => ok("update", None),
+            Ordering::Equal => ok("installed", Some("plugin_installed")),
+            Ordering::Less => refuse("plugin_downgrade", "Older than the installed plugin.".into()),
+        };
+    }
     let origin = match cx.origin {
         Some(origin) if origin.registry == cx.registry => origin,
         Some(_) => return refuse("plugin_id_taken", "Installed from another registry.".into()),

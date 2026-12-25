@@ -92,6 +92,10 @@ pub trait Host: Sync {
 
     fn plugins(&self) -> Vec<Installed>;
 
+    fn shipped(&self, _id: &str) -> bool {
+        false
+    }
+
     fn listing_problems(&self, listing: &ListingFields<'_>) -> Vec<String>;
 
     fn manifest(&self, package: &[u8]) -> Result<PackageManifest, String>;
@@ -272,6 +276,8 @@ impl Registries {
                 let check = assess(
                     entry,
                     &Context {
+                        official: self.wordperch.contains_key(&opened.signed_by),
+                        shipped: current.is_some() && host.shipped(&entry.id),
                         installed: current,
                         origin: origins.get(&entry.id),
                         registry: &registry.id,
@@ -317,6 +323,8 @@ impl Registries {
         let check = assess(
             entry,
             &Context {
+                official: self.wordperch.contains_key(&opened.signed_by),
+                shipped: current.is_some() && host.shipped(&entry.id),
                 installed: current.as_ref(),
                 origin: origins.get(&entry.id),
                 registry: &registry.id,
@@ -327,6 +335,14 @@ impl Registries {
             return Err(refusal(&check).into());
         }
         let download = source.package(&registry.url, entry, &keys).await?;
+        if crate::shelf::known(&entry.id).is_some() && !self.wordperch.contains_key(&download.signed_by) {
+            return Err(Failure::new(
+                "plugin_id_reserved",
+                422,
+                "The package needs its original publisher's signature.",
+            )
+            .into());
+        }
         refuse_blocked(
             &blocks,
             &registry.id,

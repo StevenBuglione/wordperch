@@ -59,6 +59,8 @@ async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
     use wordperch_plugins::registry::Registries;
     use wordperch_plugins::registry::wire::{InstallRequest, RegistryInput};
     let lab = common::Lab::new(|_| {});
+    let publisher = decode_key(&fixture("WP_TEST_PUBLISHER")).unwrap();
+    let trusted = Keys::from([(key_id(&publisher), publisher.to_vec())]);
     let key = Arc::new(Keyset::generate().unwrap().aead().unwrap());
     let restart = || {
         let key = Arc::clone(&key);
@@ -66,6 +68,7 @@ async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
             .unwrap()
             .with_owner_key(Arc::new(move || Some(Arc::clone(&key))))
             .with_clock(|| 200)
+            .trusting_for_tests(trusted.clone())
     };
     let grant = PluginPullAccess {
         path: "school/tools".to_owned(),
@@ -83,9 +86,9 @@ async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
     let source = restart().add(&input).unwrap();
     assert!(!format!("{input:?}").contains(&grant.secret));
     let registries = restart();
-    let published = serde_json::to_string(&registries.registries().unwrap()).unwrap();
-    assert!(!published.contains(&grant.secret));
-    assert!(!published.contains("CERTIFICATE"));
+    let public_list = serde_json::to_string(&registries.registries().unwrap()).unwrap();
+    assert!(!public_list.contains(&grant.secret));
+    assert!(!public_list.contains("CERTIFICATE"));
     let id = source.id;
     let listing = registries.listing(&id, &lab.host).await.unwrap();
     let entry = &listing.plugins[0];
