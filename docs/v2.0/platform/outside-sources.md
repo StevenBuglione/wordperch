@@ -113,6 +113,7 @@ A backup holds the records, the order and an admin's choices. Portraits from a s
 - `crates/http/src/api/people/tests/agreed.rs`: a plugin that came installed and approved, or was updated by a command, asks nothing until an admin turns it on.
 - `crates/sources/src/tests.rs`: matching, licences, pacing, order and repeats.
 - `crates/http/src/api/people/tests/outside.rs`: an author's page filled from two sources, private books, an admin's choice, and a source that is down.
+- `crates/http/src/api/adding/tests/looking.rs`: added books looked up, and no request for one that a reader keeps private from AI.
 - `plugins/open-library` and `plugins/wikipedia`: tests on hand-written replies in the shape of the public APIs.
 
 No test uses the network. Neither plugin has been run against the real services yet.
