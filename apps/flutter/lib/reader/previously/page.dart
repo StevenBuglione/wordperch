@@ -315,7 +315,7 @@ class _PreviouslyPageState extends State<PreviouslyPage> {
                 Positioned(
                   left: TvSide.edge,
                   top: 0,
-                  bottom: TvPages.foot + 20,
+                  bottom: TvPages.rowClear,
                   width: TvSide.words,
                   child: AnimatedSwitcher(
                     duration: motion(context, 760),

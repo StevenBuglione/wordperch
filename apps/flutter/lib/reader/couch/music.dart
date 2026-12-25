@@ -88,6 +88,7 @@ class _CouchMusicState extends State<CouchMusic> {
       return TvPanel(
         words.musicTitle,
         ListView(
+          shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
           children: [
             if (trouble != null)

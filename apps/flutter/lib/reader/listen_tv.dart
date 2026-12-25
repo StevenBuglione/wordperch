@@ -32,7 +32,7 @@ class TvListen extends StatelessWidget {
           Positioned(
             left: TvSide.edge,
             top: 0,
-            bottom: TvPages.foot + 20,
+            bottom: TvPages.rowClear,
             width: TvSide.words,
             child: AnimatedSwitcher(
               duration: motion(context, 420),

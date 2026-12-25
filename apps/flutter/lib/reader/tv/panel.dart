@@ -21,12 +21,11 @@ Future<T?> showTvPanel<T>(
   pageBuilder: (context, _, _) => ToneScope(
     Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
     child: Align(
-      alignment: AlignmentDirectional.centerEnd,
+      alignment: AlignmentDirectional.topEnd,
       child: Padding(
         padding: const EdgeInsets.all(36),
         child: SizedBox(
           width: tvPanelWidth,
-          height: double.infinity,
           child: CouchGlass(
             radius: 44,
             child: Material(
@@ -71,6 +70,7 @@ class TvPanel extends StatelessWidget {
   Widget build(BuildContext context) => FocusTraversalGroup(
     policy: ReadingOrderTraversalPolicy(),
     child: Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
@@ -81,7 +81,7 @@ class TvPanel extends StatelessWidget {
           ),
         ),
         ?below,
-        Expanded(child: child),
+        Flexible(child: child),
       ],
     ),
   );
