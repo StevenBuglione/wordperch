@@ -14,6 +14,7 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use serde::Serialize;
 use serde_json::json;
+use wordperch_contract::types::BookOwnCover;
 use wordperch_store::Error;
 
 use super::Api;
@@ -23,6 +24,7 @@ use super::adding::shared;
 use super::book::{any_copy, with_book};
 use super::browse::{ShelfBook, add_own_facts};
 use super::catalog::{Reader, reader};
+use super::own_cover;
 use super::prepare;
 use crate::Services;
 
@@ -108,17 +110,28 @@ struct Shown {
     detail: page::BookDetail,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     shared: bool,
+    #[serde(rename = "ownCover", skip_serializing_if = "Option::is_none")]
+    own_cover: Option<BookOwnCover>,
 }
 
 async fn detail<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     let detail = book_detail(api, &reader, &book, display).await?;
+    let own_cover = if display {
+        None
+    } else {
+        Some(own_cover::of(api, parts, &reader.grant.id, &book, detail.place.clone()).await?)
+    };
     let admin = !display && access::of(parts).is_ok_and(access::Admitted::is_an_admin);
     let shared = admin
         && api
             .db(move |store| store.read(|db| shared::is_shared::<S>(db, &book)))
             .await?;
-    Ok(ok(&Shown { detail, shared }))
+    Ok(ok(&Shown {
+        detail,
+        shared,
+        own_cover,
+    }))
 }
 
 async fn next_issue<S: Services>(

@@ -177,56 +177,6 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
-        path: "/api/v2/books/{id}/cover",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Get,
-            id: "bookCover",
-            summary: None,
-            description: None,
-            needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
-            parameters: &[Parameter {
-                name: "id",
-                location: Location::Path,
-                required: Some(true),
-                description: None,
-                deprecated: false,
-                schema: Schema::Json(r#"{"type": "string", "format": "uuid"}"#),
-            }],
-            body: None,
-            responses: &[
-                reply(
-                    "200",
-                    "Authorized book cover",
-                    &[
-                        Media {
-                            media_type: "image/jpeg",
-                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
-                        },
-                        Media {
-                            media_type: "image/png",
-                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
-                        },
-                        Media {
-                            media_type: "image/webp",
-                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
-                        },
-                        Media {
-                            media_type: "image/gif",
-                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
-                        },
-                    ],
-                ),
-                error("401"),
-                error("403"),
-                error("404"),
-                error("409"),
-                error("503"),
-            ],
-            display: Display::Twin("getDisplayCoversId"),
-        }],
-    },
-    PathItem {
         path: "/api/v2/books/{id}/prepare",
         parameters: &[],
         operations: &[Operation {

@@ -148,7 +148,12 @@ fn digital(path: &Path, ext: &str) -> Inspected<(epub::Metadata, epub::CatalogFi
     Ok((book.metadata, fields, words))
 }
 
-pub(crate) fn read(file: &File, name: &str) -> Inspected<Metadata> {
+pub(crate) struct Read {
+    pub(crate) metadata: Metadata,
+    pub(crate) filed_as: Vec<(String, String)>,
+}
+
+pub(crate) fn read(file: &File, name: &str) -> Inspected<Read> {
     let (base, extension) = name.rsplit_once('.').ok_or(Refusal::Unsupported)?;
     let ext = extension.to_ascii_lowercase();
     let (info, fields, words) = if matches!(ext.as_str(), "epub" | "fb2") {
@@ -164,7 +169,7 @@ pub(crate) fn read(file: &File, name: &str) -> Inspected<Metadata> {
         .collect::<Vec<_>>();
     identifiers.sort();
     identifiers.dedup();
-    Ok(Metadata {
+    let metadata = Metadata {
         title: info
             .title
             .filter(|title| !title.trim().is_empty())
@@ -180,6 +185,10 @@ pub(crate) fn read(file: &File, name: &str) -> Inspected<Metadata> {
         description: fields.description,
         date: fields.date,
         identifiers,
+    };
+    Ok(Read {
+        metadata,
+        filed_as: fields.filed_as,
     })
 }
 
@@ -188,6 +197,7 @@ pub(crate) fn inspect(file: &File, name: &str) -> Result<Metadata> {
         Refusal::Server => OFFLINE,
         Refusal::Unsupported | Refusal::Protected | Refusal::Damaged | Refusal::ChapterTooLong => INVALID,
     })?;
+    let read = read.metadata;
     Ok(if is_text(name) {
         read
     } else {

@@ -163,7 +163,14 @@ pub fn cover_states(db: &Connection, principal: &str, books: &[&str]) -> rusqlit
             _ => faults.push((book.to_owned(), fault)),
         }
     }
-    faults.retain(|(_, fault)| *fault > 0);
+    let chosen: HashSet<String> = db
+        .prepare_cached(
+            "SELECT b.book_id FROM own_cover o CROSS JOIN catalog_book b ON b.copy_id=o.copy_id
+             LEFT JOIN private_copy p ON p.id=o.copy_id WHERE p.id IS NULL OR p.owner_id=?",
+        )?
+        .query_map([principal], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    faults.retain(|(book, fault)| *fault > 0 && !chosen.contains(book));
     if faults.is_empty() {
         return Ok(HashMap::new());
     }

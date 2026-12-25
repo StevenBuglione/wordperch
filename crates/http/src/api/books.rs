@@ -32,6 +32,7 @@ use super::book::with_book;
 use super::catalog::{Reader, library_failed, reader, with_upstream};
 use super::chapter_names;
 use super::lists::{is_book, summaries, upstream_of};
+use super::own_cover;
 use super::support::private_json;
 use crate::Services;
 use lending::{book_loans, lend};
@@ -49,6 +50,8 @@ pub(super) enum Route {
     Lend(String),
     Mark { display: bool, book: String },
     ChooseCover(String),
+    OwnCover(String),
+    LibraryCover(String),
     StartOver { display: bool, book: String },
     Finish,
     Feedback { display: bool },
@@ -75,6 +78,8 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::POST, "bookmarks") => Route::AddBookmark { display, book },
         (&Method::GET, "loans") if !display => Route::Loans(book),
         (&Method::POST, "loans") if !display => Route::Lend(book),
+        (&Method::PUT, "own-cover") if !display => Route::OwnCover(book),
+        (&Method::DELETE, "own-cover") if !display => Route::LibraryCover(book),
         _ => return None,
     })
 }
@@ -115,6 +120,8 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Lend(book) => (Private::Before, lend(api, c, book).await),
         Route::Mark { display, book } => (Private::Before, mark(api, c, display, book).await),
         Route::ChooseCover(book) => (Private::Before, choose_cover(api, c, book).await),
+        Route::OwnCover(book) => (Private::Before, own_cover::replace(api, c, book).await),
+        Route::LibraryCover(book) => (Private::Before, own_cover::take_back(api, &c.parts, book).await),
         Route::StartOver { display, book } => (Private::After, start_over(api, &c.parts, display, book).await),
         Route::Finish => (Private::Before, change_finish(api, c).await),
         Route::Feedback { display } => (Private::Before, send_feedback(api, c, display).await),

@@ -431,10 +431,13 @@ fn a_switch_that_is_off_refuses_exactly_what_it_names() {
         for ((path, operation, on), (_, _, off)) in on.iter().zip(&off) {
             let named = operation.needs.permission() == Some(*permission) && !refused(on);
             let content_of_a_book = *permission == Permission::Download && off == "403 download_denied";
+            let cover_of_a_librarys_book = *permission == Permission::EditDetails
+                && operation.id == "takeBackOwnCover"
+                && off == "403 permission_denied";
             let right = if named {
                 off == "403 permission_denied"
             } else {
-                content_of_a_book || refused(off) == refused(on)
+                content_of_a_book || cover_of_a_librarys_book || refused(off) == refused(on)
             };
             if !right {
                 wrong.push(format!("{name}: {} {path}: {on} / {off}", operation.id));

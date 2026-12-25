@@ -13,7 +13,7 @@ impl wordperch_library_api::copies::Copies<Sqlite> for crate::Library {
 
     #[inline]
     fn private(db: &Connection, work: &str) -> rusqlite::Result<bool> {
-        crate::works::private(db, work)
+        crate::works::private(db, &crate::works::canonical(db, work)?)
     }
 
     #[inline]

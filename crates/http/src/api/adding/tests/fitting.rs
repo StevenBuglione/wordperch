@@ -70,7 +70,6 @@ async fn a_private_book_is_placed_in_a_shared_series_for_its_owner_only() {
         item["fitted"],
         json!({
             "changes": [
-                { "kind": "author", "from": "Ellison, Mara", "to": "Mara Ellison" },
                 { "kind": "series", "series": { "id": series["id"], "name": "The River Gate" }, "number": 4.0 },
             ],
             "missing": [3], "double": [], "undo": true,
@@ -81,7 +80,7 @@ async fn a_private_book_is_placed_in_a_shared_series_for_its_owner_only() {
     assert_eq!(item["book"]["series"]["id"], series["id"]);
     assert_eq!(
         home.authors(&home.bea, &item).await,
-        json!({ "field": "authors", "value": ["Mara Ellison"], "source": { "kind": "library" }, "editable": true })
+        json!({ "field": "authors", "value": ["Mara Ellison"], "source": { "kind": "file" }, "editable": true })
     );
     assert_eq!(home.sees(&home.carl, &more).await, carl);
     assert_eq!(home.sees(&home.ada, &more).await, ada);
@@ -102,7 +101,7 @@ async fn undo_takes_back_the_whole_placement_and_it_is_not_made_again() {
         (&Value::Null, &Value::Null)
     );
     assert_eq!(back.body["book"]["id"], item["book"]["id"]);
-    assert_eq!(home.authors(&home.bea, &item).await["value"], json!(["Ellison, Mara"]));
+    assert_eq!(home.authors(&home.bea, &item).await["value"], json!(["Mara Ellison"]));
     assert_eq!(refused(&home.undo(&home.bea, &item).await), (409, "nothing_to_undo"));
     home.restarts();
     let edited = home.edit(&home.bea, &item, "title", json!("The Lamp Road")).await;
@@ -234,7 +233,7 @@ async fn sharing_places_the_book_again_for_everyone() {
         .add(
             &home.bea,
             "four.epub",
-            &volume("A Quiet Field", "Ellison, Mara", None, ""),
+            &volume("A Quiet Field", "Mara ELLISON", None, ""),
         )
         .await;
     assert_eq!(item["fitted"]["changes"][0]["to"], "Mara Ellison", "{item}");
