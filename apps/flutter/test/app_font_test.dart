@@ -12,10 +12,6 @@ const phone = Size(402, 874);
 String? _familyAt(WidgetTester tester, Finder words) =>
     tester.widget<RichText>(words.first).text.style?.fontFamily;
 
-Finder _drawn(String words) => find.byWidgetPredicate(
-  (widget) => widget is RichText && widget.text.toPlainText().startsWith(words),
-);
-
 List<String> _bookWords(WidgetTester tester) {
   final found = <String>[];
   for (final line in tester.widgetList<RichText>(find.byType(RichText))) {
@@ -56,29 +52,20 @@ void main() {
     });
   });
 
-  Future<void> study(PhoneTour tour, String mode) async {
+  Future<void> recap(PhoneTour tour) async {
     await tour.show(
       Scaffold(
         body: SingleChildScrollView(
           child: StudySurface(tour.session, tour.book.id, tour.book.title, {
-            'mode': mode,
+            'mode': 'recap',
             'choice': 'source',
-            if (mode == 'quiz') 'count': 3 else 'depth': 'standard',
+            'depth': 'standard',
           }, onClose: () {}),
         ),
       ),
     );
     await tour.settle(40);
   }
-
-  testWidgets('a quiz asks and answers in the app’s font', (tester) async {
-    await PhoneTour.run(tester, screen: phone, state: 'standard', (tour) async {
-      await study(tour, 'quiz');
-      expect(_familyAt(tester, _drawn('What is Mara tracing')), 'Inter');
-      expect(_familyAt(tester, _drawn('Tide lines')), 'Inter');
-      expect(_bookWords(tester), isEmpty);
-    });
-  });
 
   testWidgets('words from the book keep the book’s font in a recap', (
     tester,
@@ -87,7 +74,7 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await PhoneTour.run(tester, screen: phone, state: 'standard', (tour) async {
-      await study(tour, 'recap');
+      await recap(tour);
       final begin = find.text('Recap').last;
       await tester.ensureVisible(begin);
       await tester.tap(begin);

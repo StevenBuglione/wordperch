@@ -243,10 +243,6 @@
     "en": "Contact administrator",
     "es": "Contactar con el administrador"
   },
-  "clientContinueYourQuiz": {
-    "en": "Continue your quiz?",
-    "es": "¿Continuar el cuestionario?"
-  },
   "clientCopyItIntoYourScriptNowYour": {
     "en": "Copy it into your script now. Your server keeps only a fingerprint.",
     "es": "Cópiala ahora en tu script. El servidor solo conserva una huella digital."

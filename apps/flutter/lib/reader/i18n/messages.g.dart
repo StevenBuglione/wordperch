@@ -1553,7 +1553,6 @@ class ReaderStrings {
   String get clientConnectYourFirstLibrary => _language == 'es' ? "Conecta tu primera biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţ ýöûŕ ƒîŕšţ ļîƀŕåŕý ŏñé ţŵŏ⟧" : "Connect your first library";
   String get clientConnections => _language == 'es' ? "Conexiones" : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţîöñš ŏñé⟧" : "Connections";
   String get clientContactAdministrator => _language == 'es' ? "Contactar con el administrador" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţåçţ åđɱîñîšţŕåţöŕ ŏñé ţŵ⟧" : "Contact administrator";
-  String get clientContinueYourQuiz => _language == 'es' ? "¿Continuar el cuestionario?" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ýöûŕ ǫûîž? ŏñé ţŵ⟧" : "Continue your quiz?";
   String get clientCopyItIntoYourScriptNowYour => _language == 'es' ? "Cópiala ahora en tu script. El servidor solo conserva una huella digital." : kDebugMode && _language == 'en-XA' ? "⟦Çöþý îţ îñţö ýöûŕ šçŕîþţ ñöŵ. Ýöûŕ šéŕʋéŕ ķééþš öñļý å ƒîñĝéŕþŕîñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Copy it into your script now. Your server keeps only a fingerprint.";
   String get clientCouldnTCopyTheAnswer => _language == 'es' ? "No se pudo copiar la respuesta." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ çöþý ţĥé åñšŵéŕ. ŏñé ţŵŏ⟧" : "Couldn’t copy the answer.";
   String get clientCouldnTCopyTheCode => _language == 'es' ? "No se pudo copiar el código." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ çöþý ţĥé çöđé. ŏñé ţŵŏ⟧" : "Couldn’t copy the code.";
@@ -6284,9 +6283,6 @@ class ReaderStrings {
   String get studyAheadMessage => _language == 'es' ? "Tu posición guardada va por delante de tu historial de lectura. Si has leído todo hasta ahí, puedes contar esas páginas para los resúmenes, los cuestionarios y los chats." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ šåʋéđ þļåçé îš åĥéåđ öƒ ýöûŕ ŕéåđîñĝ ĥîšţöŕý. Îƒ ýöû’ʋé ŕéåđ éʋéŕýţĥîñĝ ûþ ţö îţ, ýöû çåñ çöûñţ ţĥöšé þåĝéš ƒöŕ ŕéçåþš, ǫûîžžéš åñđ çĥåţš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñ⟧" : "Your saved place is ahead of your reading history. If you’ve read everything up to it, you can count those pages for recaps, quizzes and chats.";
   String studyAiAnswerFrom(Object? v1) => _language == 'es' ? "Respuesta de IA  ·  $v1" : kDebugMode && _language == 'en-XA' ? "⟦ÅÎ åñšŵéŕ  ·  $v1 ŏñé⟧" : "AI answer  ·  $v1";
   String get studyAllCaughtUp => _language == 'es' ? "Todo al día" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ çåûĝĥţ ûþ ŏñé⟧" : "All caught up";
-  String get studyAnotherRound => _language == 'es' ? "Otra ronda" : kDebugMode && _language == 'en-XA' ? "⟦Åñöţĥéŕ ŕöûñđ ŏñé⟧" : "Another round";
-  String get studyAnswer => _language == 'es' ? "Respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Åñšŵéŕ ŏñ⟧" : "Answer";
-  String get studyAnswerFromMemory => _language == 'es' ? "Responde de memoria y luego comprueba." : kDebugMode && _language == 'en-XA' ? "⟦Åñšŵéŕ ƒŕöɱ ɱéɱöŕý, ţĥéñ çĥéçķ. ŏñé ţŵŏ ţ⟧" : "Answer from memory, then check.";
   String get studyAsk => _language == 'es' ? "Preguntar" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ ŏ⟧" : "Ask";
   String studyAskAbout(Object? v1) => _language == 'es' ? "Preguntar sobre $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ $v1 ŏñé⟧" : "Ask about $v1";
   String get studyAskAboutThisBook => _language == 'es' ? "Preguntar sobre este libro" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ ţĥîš ƀööķ ŏñé ţŵ⟧" : "Ask about this book";
@@ -6319,11 +6315,9 @@ class ReaderStrings {
   String studyChaptersRange(Object? v1, Object? v2) => _language == 'es' ? "Capítulos $v1–$v2" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕš $v1–$v2 ŏñé⟧" : "Chapters $v1–$v2";
   String studyCharactersCount(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2 caracteres" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 çĥåŕåçţéŕš ŏñé⟧" : "$v1 of $v2 characters";
   String get studyCheckAgain => _language == 'es' ? "Comprobar de nuevo" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ åĝåîñ ŏñé⟧" : "Check again";
-  String get studyCheckOrder => _language == 'es' ? "Comprobar orden" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ öŕđéŕ ŏñé⟧" : "Check order";
   String get studyChecking => _language == 'es' ? "Comprobando…" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķîñĝ… ŏñé⟧" : "Checking…";
   String get studyCheckingAnswer => _language == 'es' ? "Comprobando esta respuesta…" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķîñĝ ţĥîš åñšŵéŕ… ŏñé ţŵ⟧" : "Checking this answer…";
   String get studyCheckingComparison => _language == 'es' ? "Comprobando tu comparación…" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķîñĝ ýöûŕ çöɱþåŕîšöñ… ŏñé ţŵŏ⟧" : "Checking your comparison…";
-  String get studyClear => _language == 'es' ? "Borrar" : kDebugMode && _language == 'en-XA' ? "⟦Çļéåŕ ŏñ⟧" : "Clear";
   String get studyCompareConsent => _language == 'es' ? "Permite esta cuenta en Ajustes antes de comparar. Tu original sigue aquí." : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥîš åççöûñţ îñ Šéţţîñĝš ƀéƒöŕé çöɱþåŕîñĝ. Ýöûŕ öŕîĝîñåļ îš šţîļļ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "Allow this account in Settings before comparing. Your original is still here.";
   String get studyCompareDailyLimit => _language == 'es' ? "Comparar superaría el límite de gasto de hoy de esta cuenta. Tu original sigue aquí." : kDebugMode && _language == 'en-XA' ? "⟦Çöɱþåŕîñĝ ŵöûļđ þåšš ţöđåý’š šþéñđîñĝ ļîɱîţ ƒöŕ ţĥîš åççöûñţ. Ýöûŕ öŕîĝîñåļ îš šţîļļ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Comparing would pass today’s spending limit for this account. Your original is still here.";
   String studyCompareDetail(Object? v1, Object? v2) => _language == 'es' ? "Envía los mismos pasajes a $v1 con tu cuenta. $v2 Tu primera respuesta no se vuelve a pedir." : kDebugMode && _language == 'en-XA' ? "⟦Šéñđš ţĥé šåɱé þåššåĝéš ţö $v1 öñ ýöûŕ åççöûñţ. $v2 Ýöûŕ ƒîŕšţ åñšŵéŕ îšñ’ţ åšķéđ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "Sends the same passages to $v1 on your account. $v2 Your first answer isn’t asked again.";
@@ -6341,9 +6335,7 @@ class ReaderStrings {
   String get studyCompareUsed => _language == 'es' ? "Esta respuesta ya se comparó. Tu original sigue aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš åñšŵéŕ ŵåš åļŕéåđý çöɱþåŕéđ. Ýöûŕ öŕîĝîñåļ îš šţîļļ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "This answer was already compared. Your original is still here.";
   String studyCompareUsesPlan(Object? v1) => _language == 'es' ? "Usa tu plan de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ûšéš ýöûŕ $v1 þļåñ ŏñé⟧" : "Uses your $v1 plan";
   String studyCompareWith(Object? v1) => _language == 'es' ? "¿Comparar con $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Çöɱþåŕé ŵîţĥ $v1? ŏñé⟧" : "Compare with $v1?";
-  String get studyContinue => _language == 'es' ? "Continuar" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ŏñ⟧" : "Continue";
   String get studyContinueReading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ŕéåđîñĝ ŏñé ţ⟧" : "Continue reading";
-  String get studyCorrect => _language == 'es' ? "Correcta" : kDebugMode && _language == 'en-XA' ? "⟦Çöŕŕéçţ ŏñ⟧" : "Correct";
   String get studyCountToPlace => _language == 'es' ? "Contar hasta mi posición" : kDebugMode && _language == 'en-XA' ? "⟦Çöûñţ ûþ ţö ɱý þļåçé ŏñé ţŵ⟧" : "Count up to my place";
   String studyDebriefMet(Object? v1) => _language == 'es' ? "Conociste en este capítulo a: $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ṁéţ îñ ţĥîš çĥåþţéŕ: $v1. ŏñé ţŵŏ⟧" : "Met in this chapter: $v1.";
   String studyDebriefSaveFailed(Object? v1) => _language == 'es' ? "No se pudo guardar. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ'ţ šåʋé îţ. $v1 ŏñé ţ⟧" : "Couldn't save it. $v1";
@@ -6351,7 +6343,6 @@ class ReaderStrings {
   String get studyDepthDeep => _language == 'es' ? "A fondo" : kDebugMode && _language == 'en-XA' ? "⟦Đééþ ŏ⟧" : "Deep";
   String get studyDepthQuick => _language == 'es' ? "Rápido" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîçķ ŏñ⟧" : "Quick";
   String get studyDepthStandard => _language == 'es' ? "Historia" : kDebugMode && _language == 'en-XA' ? "⟦Šţöŕý ŏñ⟧" : "Story";
-  String get studyDidYouRemember => _language == 'es' ? "¿Lo recordaste?" : kDebugMode && _language == 'en-XA' ? "⟦Đîđ ýöû ŕéɱéɱƀéŕ îţ? ŏñé ţŵ⟧" : "Did you remember it?";
   String get studyDock => _language == 'es' ? "Acoplar" : kDebugMode && _language == 'en-XA' ? "⟦Đöçķ ŏ⟧" : "Dock";
   String get studyDuplicate => _language == 'es' ? "Duplicar" : kDebugMode && _language == 'en-XA' ? "⟦Đûþļîçåţé ŏñé⟧" : "Duplicate";
   String get studyEarlier => _language == 'es' ? "Antes" : kDebugMode && _language == 'en-XA' ? "⟦Éåŕļîéŕ ŏñ⟧" : "Earlier";
@@ -6432,11 +6423,8 @@ class ReaderStrings {
   String studyNOfM(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 ŏ⟧" : "$v1 of $v2";
   String get studyNamedTogether => _language == 'es' ? "Nombrados juntos en este pasaje" : kDebugMode && _language == 'en-XA' ? "⟦Ñåɱéđ ţöĝéţĥéŕ îñ ţĥîš þåššåĝé ŏñé ţŵŏ ţ⟧" : "Named together in this passage";
   String get studyNarrationStopped => _language == 'es' ? "La narración se detuvo. Revisa la voz instalada y pulsa Reproducir para reintentarlo." : kDebugMode && _language == 'en-XA' ? "⟦Ñåŕŕåţîöñ šţöþþéđ. Çĥéçķ ýöûŕ îñšţåļļéđ ʋöîçé åñđ þŕéšš Þļåý ţö ŕéţŕý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "Narration stopped. Check your installed voice and press Play to retry.";
-  String get studyNewQuiz => _language == 'es' ? "Cuestionario nuevo" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ ǫûîž ŏñ⟧" : "New quiz";
   String get studyNextMoment => _language == 'es' ? "Siguiente momento" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ ɱöɱéñţ ŏñé⟧" : "Next moment";
   String studyNextMomentFrom(Object? v1) => _language == 'es' ? "Siguiente momento de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ ɱöɱéñţ ƒŕöɱ $v1 ŏñé ţ⟧" : "Next moment from $v1";
-  String get studyNextQuestion => _language == 'es' ? "Siguiente pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ ǫûéšţîöñ ŏñé⟧" : "Next question";
-  String get studyNotQuite => _language == 'es' ? "No exactamente" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ǫûîţé ŏñé⟧" : "Not quite";
   String studyNoteAsked(Object? v1, Object? v2) => _language == 'es' ? "Pregunta: $v1\n\n$v2" : kDebugMode && _language == 'en-XA' ? "⟦Åšķéđ: $v1\n\n$v2 ŏñ⟧" : "Asked: $v1\n\n$v2";
   String get studyOpen => _language == 'es' ? "Abrir" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ŏ⟧" : "Open";
   String get studyOpenNote => _language == 'es' ? "Abrir nota" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ñöţé ŏñé⟧" : "Open note";
@@ -6468,20 +6456,11 @@ class ReaderStrings {
   String get studyQualityQuote => _language == 'es' ? "Citaba o señalaba palabras que no están en tu libro." : kDebugMode && _language == 'en-XA' ? "⟦Îţ ǫûöţéđ öŕ þöîñţéđ ţö ŵöŕđš ţĥåţ åŕéñ’ţ îñ ýöûŕ ƀööķ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "It quoted or pointed to words that aren’t in your book.";
   String get studyQualitySchema => _language == 'es' ? "No tenía un formato que WordPerch pueda mostrar." : kDebugMode && _language == 'en-XA' ? "⟦Îţ ŵåšñ’ţ îñ å ƒöŕɱ ŴöŕđÞéŕçĥ çåñ šĥöŵ. ŏñé ţŵŏ ţĥŕé⟧" : "It wasn’t in a form WordPerch can show.";
   String get studyQualitySubstance => _language == 'es' ? "Sobre todo repetía el pasaje en vez de explicarlo." : kDebugMode && _language == 'en-XA' ? "⟦Îţ ɱöšţļý ŕéþéåţéđ ţĥé þåššåĝé îñšţéåđ öƒ éхþļåîñîñĝ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "It mostly repeated the passage instead of explaining it.";
-  String studyQuestions(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 pregunta" : "$v1 preguntas") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ǫûéšţîöñ ŏñé⟧" : "⟦$v1 ǫûéšţîöñš ŏñé⟧") : (count == 1 ? "$v1 question" : "$v1 questions");
-  String get studyQuickQuiz => _language == 'es' ? "Cuestionario rápido" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîçķ ǫûîž ŏñé⟧" : "Quick quiz";
   String get studyQuiz => _language == 'es' ? "Cuestionario" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîž ŏ⟧" : "Quiz";
-  String get studyQuizAllCorrect => _language == 'es' ? "Respondiste bien todas las preguntas." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû åñšŵéŕéđ éʋéŕý ǫûéšţîöñ çöŕŕéçţļý. ŏñé ţŵŏ ţĥŕ⟧" : "You answered every question correctly.";
-  String get studyQuizChanged => _language == 'es' ? "Este cuestionario cambió en otro dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ǫûîž çĥåñĝéđ öñ åñöţĥéŕ đéʋîçé. ŏñé ţŵŏ ţĥŕ⟧" : "This quiz changed on another device.";
-  String get studyQuizComplete => _language == 'es' ? "Cuestionario terminado" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîž çöɱþļéţé ŏñé⟧" : "Quiz complete";
   String get studyQuizFromPassages => _language == 'es' ? "Cuestionario con los pasajes" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîž ƒŕöɱ þåššåĝéš ŏñé ţ⟧" : "Quiz from passages";
   String get studyQuizGone => _language == 'es' ? "Este cuestionario ya no está disponible. No se empezó una ronda nueva." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ǫûîž îš ñö ļöñĝéŕ åʋåîļåƀļé. Ñö ñéŵ ŕöûñđ ŵåš šţåŕţéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "This quiz is no longer available. No new round was started.";
-  String get studyQuizMe => _language == 'es' ? "Ponme a prueba" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîž ɱé ŏñ⟧" : "Quiz me";
-  String get studyQuizPerfect => _language == 'es' ? "Ronda perfecta" : kDebugMode && _language == 'en-XA' ? "⟦Þéŕƒéçţ ŕöûñđ ŏñé⟧" : "Perfect round";
   String studyQuizPosition(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v1 de $v2   ·   $v3" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2   ·   $v3 ŏñé⟧" : "$v1 of $v2   ·   $v3";
   String studyQuizPositionAi(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v1 de $v2   ·   $v3  ·  IA" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2   ·   $v3  ·  ÅÎ ŏñé ţ⟧" : "$v1 of $v2   ·   $v3  ·  AI";
-  String get studyQuizPractice => _language == 'es' ? "Práctica" : kDebugMode && _language == 'en-XA' ? "⟦Þŕåçţîçé ŏñ⟧" : "Practice";
-  String get studyQuizRevisiting => _language == 'es' ? "Repasando una habilidad de tu último cuestionario" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋîšîţîñĝ å šķîļļ ƒŕöɱ ýöûŕ ļåšţ ǫûîž ŏñé ţŵŏ ţĥŕ⟧" : "Revisiting a skill from your last quiz";
   String get studyQuizUnavailable => _language == 'es' ? "Cuestionario no disponible" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîž ûñåʋåîļåƀļé ŏñé ţ⟧" : "Quiz unavailable";
   String get studyReadAhead => _language == 'es' ? "¿Leíste más en otro sitio?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ åĥéåđ éļšéŵĥéŕé? ŏñé ţŵ⟧" : "Read ahead elsewhere?";
   String get studyReadHerLastScene => _language == 'es' ? "Leer su última escena" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ĥéŕ ļåšţ šçéñé ŏñé ţŵ⟧" : "Read her last scene";
@@ -6521,7 +6500,6 @@ class ReaderStrings {
   String get studyReceiptTokens => _language == 'es' ? "Tokens" : kDebugMode && _language == 'en-XA' ? "⟦Ţöķéñš ŏñ⟧" : "Tokens";
   String studyReceiptUnconfirmed(Object? v1) => _language == 'es' ? "Aún sin confirmar. Consulta con $v1 antes de volver a intentarlo." : kDebugMode && _language == 'en-XA' ? "⟦Šţîļļ ûñçöñƒîŕɱéđ. Çĥéçķ ŵîţĥ $v1 ƀéƒöŕé ţŕýîñĝ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Still unconfirmed. Check with $v1 before trying again.";
   String get studyReceiptUnreachable => _language == 'es' ? "No se pudo conectar con tu servidor. No se envió nada a un modelo." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ŕéåçĥ ýöûŕ šéŕʋéŕ. Ñöţĥîñĝ ŵåš šéñţ ţö å ɱöđéļ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Couldn’t reach your server. Nothing was sent to a model.";
-  String get studyRecentRounds => _language == 'es' ? "Rondas recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ ŕöûñđš ŏñé⟧" : "Recent rounds";
   String studyRecentRoundsInline(Object? v1) => _language == 'es' ? "Rondas recientes    $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ ŕöûñđš    $v1 ŏñé ţ⟧" : "Recent rounds    $v1";
   String get studyRefine => _language == 'es' ? "Ajustar" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéƒîñé ŏñ⟧" : "Refine";
   String studyRefineChapter(Object? v1) => _language == 'es' ? "Solo el capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öñļý Çĥåþţéŕ $v1 ŏñé⟧" : "Only Chapter $v1";
@@ -6544,7 +6522,6 @@ class ReaderStrings {
   String get studyRevealAnswer => _language == 'es' ? "Mostrar respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋéåļ åñšŵéŕ ŏñé⟧" : "Reveal answer";
   String get studyRevealPassage => _language == 'es' ? "Mostrar pasaje" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋéåļ þåššåĝé ŏñé⟧" : "Reveal passage";
   String get studyRevealWord => _language == 'es' ? "Mostrar palabra" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋéåļ ŵöŕđ ŏñé⟧" : "Reveal word";
-  String get studyReview => _language == 'es' ? "Repasar" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋîéŵ ŏñ⟧" : "Review";
   String get studyReviewPaused => _language == 'es' ? "Repaso en pausa" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋîéŵ þåûšéđ ŏñé⟧" : "Review paused";
   String get studyReviewUnsaved => _language == 'es' ? "El repaso no se guardó. Revisa el almacenamiento del dispositivo y vuelve a intentarlo." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋîéŵ ûñšåʋéđ. Çĥéçķ đéʋîçé šţöŕåĝé åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Review unsaved. Check device storage and try again.";
   String studyRouteAccount(Object? v1, Object? v2) => _language == 'es' ? "Tu cuenta de $v1 · $v2" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ $v1 åççöûñţ · $v2 ŏñé ţ⟧" : "Your $v1 account · $v2";
@@ -6557,7 +6534,6 @@ class ReaderStrings {
   String get studySaveToNotes => _language == 'es' ? "Guardar en Notas" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋé ţö Ñöţéš ŏñé⟧" : "Save to Notes";
   String get studySaved => _language == 'es' ? "Guardado" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋéđ ŏñ⟧" : "Saved";
   String get studySavedToNotebook => _language == 'es' ? "Guardado en el cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋéđ ţö ñöţéƀööķ ŏñé ţ⟧" : "Saved to notebook";
-  String get studySeeResults => _language == 'es' ? "Ver resultados" : kDebugMode && _language == 'en-XA' ? "⟦Šéé ŕéšûļţš ŏñé⟧" : "See results";
   String get studySelected => _language == 'es' ? "Seleccionada" : kDebugMode && _language == 'en-XA' ? "⟦Šéļéçţéđ ŏñ⟧" : "Selected";
   String get studySendQuestion => _language == 'es' ? "Enviar pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Šéñđ ǫûéšţîöñ ŏñé⟧" : "Send question";
   String studyShowAll(Object? v1) => _language == 'es' ? "Ver los $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ åļļ $v1 ŏñé⟧" : "Show all $v1";
@@ -6576,12 +6552,9 @@ class ReaderStrings {
   String get studyStatusSource => _language == 'es' ? "Pasaje original" : kDebugMode && _language == 'en-XA' ? "⟦Šöûŕçé þåššåĝé ŏñé⟧" : "Source passage";
   String get studyStop => _language == 'es' ? "Detener" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ ŏ⟧" : "Stop";
   String get studyStopDescription => _language == 'es' ? "Detener la generación y usar los pasajes" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ ĝéñéŕåţîöñ åñđ ûšé þåššåĝéš ŏñé ţŵŏ ţĥ⟧" : "Stop generation and use passages";
-  String get studySyncFailed => _language == 'es' ? "No se pudo sincronizar esta respuesta. Inténtalo de nuevo o retoma el último cuestionario." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ šýñç ţĥîš åñšŵéŕ. Ţŕý åĝåîñ öŕ ŕéšûɱé ţĥé ļåţéšţ ǫûîž. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Couldn’t sync this answer. Try again or resume the latest quiz.";
-  String get studyTestMyself => _language == 'es' ? "Ponerme a prueba" : kDebugMode && _language == 'en-XA' ? "⟦Ţéšţ ɱýšéļƒ ŏñé⟧" : "Test myself";
   String get studyThinkAbout => _language == 'es' ? "Para pensar" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîñķ åƀöûţ ŏñé⟧" : "Think about";
   String studyThroughChapter(Object? v1) => _language == 'es' ? "Hasta el capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥŕöûĝĥ çĥåþţéŕ $v1 ŏñé ţ⟧" : "Through chapter $v1";
   String get studyTry => _language == 'es' ? "Prueba" : kDebugMode && _language == 'en-XA' ? "⟦Ţŕý ŏ⟧" : "Try";
-  String get studyTypeAnswer => _language == 'es' ? "Escribir una respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé åñ åñšŵéŕ ŏñé⟧" : "Type an answer";
   String get studyUnableFinish => _language == 'es' ? "No se pudo terminar este repaso." : kDebugMode && _language == 'en-XA' ? "⟦Ûñåƀļé ţö ƒîñîšĥ ţĥîš ŕéʋîéŵ. ŏñé ţŵŏ ţ⟧" : "Unable to finish this review.";
   String get studyUnavailableExpired => _language == 'es' ? "Esta respuesta caducó o no se pudo verificar. No se envió ninguna solicitud nueva a un modelo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš åñšŵéŕ éхþîŕéđ öŕ çöûļđñ’ţ ƀé ʋéŕîƒîéđ. Ñö ñéŵ ŕéǫûéšţ ŵåš šéñţ ţö å ɱöđéļ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "This answer expired or couldn’t be verified. No new request was sent to a model.";
   String get studyUnavailableOutage => _language == 'es' ? "Tu biblioteca no está disponible por ahora. Puedes volver a abrir este repaso sin preguntar a un modelo." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ļîƀŕåŕý îš ţéɱþöŕåŕîļý ûñåʋåîļåƀļé. Ýöû çåñ ŕéöþéñ ţĥîš ŕéʋîéŵ ŵîţĥöûţ åšķîñĝ å ɱöđéļ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Your library is temporarily unavailable. You can reopen this review without asking a model.";
@@ -6651,7 +6624,6 @@ class ReaderStrings {
   String get studyWorthAnotherLook => _language == 'es' ? "Vale la pena repasar" : kDebugMode && _language == 'en-XA' ? "⟦Ŵöŕţĥ åñöţĥéŕ ļööķ ŏñé ţ⟧" : "Worth another look";
   String studyYouPut(Object? v1) => _language == 'es' ? "Pusiste $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû þûţ $v1 ŏñ⟧" : "You put $v1";
   String studyYouWrote(Object? v1) => _language == 'es' ? "Escribiste “$v1”" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ŵŕöţé “$v1” ŏñé⟧" : "You wrote “$v1”";
-  String get studyYourAnswer => _language == 'es' ? "Tu respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ åñšŵéŕ ŏñé⟧" : "Your answer";
   String get studyYourAnswerWrong => _language == 'es' ? "Tu respuesta, incorrecta" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ åñšŵéŕ, ñöţ çöŕŕéçţ ŏñé ţŵŏ⟧" : "Your answer, not correct";
   String get studyYourNote => _language == 'es' ? "Tu nota" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţé ŏñé⟧" : "Your note";
   String studyYourNoteChapter(Object? v1) => _language == 'es' ? "Tu nota, capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţé, Çĥåþţéŕ $v1 ŏñé ţŵ⟧" : "Your note, Chapter $v1";
