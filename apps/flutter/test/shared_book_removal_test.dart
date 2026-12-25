@@ -1,10 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/data/adding/shared.dart';
-import 'package:wordperch_playground/reader/adding/shared.dart';
 import 'package:wordperch_playground/reader/details.dart';
 
+import 'support/front_library.dart';
 import 'support/phone_tour.dart';
 
 const _shared = 'admin/shared-books/test';
@@ -21,6 +22,21 @@ class _Office {
   final heard = <String>[];
 
   Map<String, Object> get replies => {
+    'GET books/test/detail': () => http.Response(
+      jsonEncode({
+        'book': {
+          ...FrontServer.book(3, title: 'The Lantern Road'),
+          'id': 'test',
+        },
+        'canRead': true,
+        'sections': [
+          {'href': 'a', 'chapter': 1, 'index': 0},
+        ],
+        if (linked && shared) 'shared': true,
+      }),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    ),
     'GET me/admin': {
       'linked': linked,
       'trusted': linked,
@@ -93,31 +109,19 @@ void main() {
 
   testWidgets('closed administration is opened first', (tester) async {
     final office = _Office(open: false);
-    await PhoneTour.run(
-      tester,
-      (tour) async {
-        await tour.visit(['book', 'test']);
-        late bool gone;
-        final context = tester.element(find.byType(BookDetails));
-        final done = removeShared(
-          context,
-          SharedBooks(tour.api),
-          'test',
-        ).then((value) => gone = value);
-        await tour.settle();
-        await tester.enterText(find.byType(EditableText).last, 'sample');
-        await tour.tap('Continue');
-        await tour.settle();
-        expect(office.heard, ['look', 'open', 'look']);
-        await tour.tap('Remove');
-        await tour.settle();
-        await done;
-        expect(gone, isTrue);
-        expect(office.heard.last, 'remove');
-      },
-      screen: const Size(402, 874),
-      replies: office.replies,
-    );
+    await _menu(tester, office, (tour) async {
+      expect(office.heard, isEmpty);
+      await tour.tap('Remove from library');
+      await tour.settle();
+      await tester.enterText(find.byType(EditableText).last, 'sample');
+      await tour.tap('Continue');
+      await tour.settle();
+      expect(office.heard, ['look', 'open', 'look']);
+      await tour.tap('Remove');
+      await tour.settle();
+      expect(office.heard.last, 'remove');
+      expect(find.byType(BookDetails), findsNothing);
+    });
   });
 
   testWidgets('a book another library also has is said to stay', (

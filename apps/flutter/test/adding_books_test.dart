@@ -57,10 +57,12 @@ Future<void> _visit(
   String appearance = 'DARK',
   Size screen = _phone,
   Map<String, Object?> saga = const {},
+  Map<String, Object?> found = const {},
 }) {
   final server = FrontServer(
     books == 0 ? [] : FrontServer.shelf(books),
     saga: saga,
+    found: found,
   );
   return PhoneTour.run(
     tester,
@@ -327,7 +329,19 @@ void main() {
         ),
       },
     );
-    await _visit(tester, door, (visit) async {
+    Map<String, Object?> writer(String name) => {
+      'id': name,
+      'name': name,
+      'books': 2,
+      'read': 0,
+      'status': 'unread',
+    };
+    final found = {
+      'books': FrontServer.shelf(3),
+      'series': [writer('The Park Mysteries')],
+      'authors': [writer('J. Park'), writer('Jo Park'), writer('Lena Park')],
+    };
+    await _visit(tester, door, found: found, (visit) async {
       await visit.pick(['hours.epub']);
       expect(find.text('Is this J. Park?'), findsOneWidget);
       expect(find.text('Small Hours, by Nora Vale, J. Park'), findsOneWidget);
@@ -337,6 +351,17 @@ void main() {
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'J. Park',
       );
+      Finder row(String name) => find.descendant(
+        of: find.byType(QuestionBody),
+        matching: find.text(name),
+      );
+      expect(row('Lena Park'), findsOneWidget);
+      expect(row('2 books'), findsOneWidget);
+      expect(row('The Park Mysteries'), findsNothing);
+      expect(row('Tide 1'), findsNothing);
+      await visit.tour.tap('Lena Park, 2 books');
+      await visit.tour.settle();
+      expect(door.said, contains('answer a1 Lena Park'));
     });
   });
 

@@ -5,8 +5,6 @@ import '../api/models.g.dart' show SharedBook;
 
 export '../api/models.g.dart' show SharedBook;
 
-const _sharedLibrary = 'Added books';
-
 class SharedBooks {
   SharedBooks(this.api) : _calls = ApiCalls(api), door = AdminDoor(api);
   final Api api;
@@ -23,14 +21,4 @@ class SharedBooks {
   }
 
   Future<void> remove(String book) => _calls.removeSharedBook(id: book);
-
-  Future<bool> offered(String book, String library) async {
-    try {
-      final access = await door.access();
-      if (access == null || !access.linked || !access.trusted) return false;
-      return access.open ? await find(book) != null : library == _sharedLibrary;
-    } on Object catch (_) {
-      return false;
-    }
-  }
 }

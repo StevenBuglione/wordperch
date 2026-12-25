@@ -78,7 +78,13 @@ class _QuestionBodyState extends State<QuestionBody> {
               question.about == QuestionAbout.series
                   ? book.title
                   : widget.arrival.subject,
-              {book.id, for (final choice in question.choices) choice.id},
+              {
+                if (question.about == QuestionAbout.author)
+                  widget.arrival.subject
+                else
+                  book.id,
+                for (final choice in question.choices) choice.id,
+              },
               (id) => unawaited(_answer(chosen: id)),
             )
           else
@@ -331,32 +337,36 @@ class _FindState extends State<_Find> {
     }
   }
 
-  List<_Hit> _hits(Matches all) => [
-    if (authors)
-      for (final one in all.groups)
-        if (one.type == GroupType.author &&
-            !widget.known.contains(one.id) &&
-            !widget.known.contains(one.name))
-          (
-            id: one.id,
-            name: one.name,
-            note: bookCount(context, one.count ?? 0),
-            cover:
-                one.covers.firstOrNull ??
-                CoverRef(id: one.id, title: one.name, drawn: true),
-          )
-        else
-          for (final book in {
-            for (final book in [?all.top, ...all.books]) book.id: book,
-          }.values)
-            if (!widget.known.contains(book.id))
-              (
-                id: book.id,
-                name: book.title,
-                note: book.author ?? '',
-                cover: CoverRef.of(book),
-              ),
-  ].take(6).toList();
+  List<_Hit> _hits(Matches all) =>
+      (authors ? _writers(all) : _books(all)).take(6).toList();
+
+  Iterable<_Hit> _writers(Matches all) => [
+    for (final one in all.groups)
+      if (one.type == GroupType.author &&
+          !widget.known.contains(one.id) &&
+          !widget.known.contains(one.name))
+        (
+          id: one.id,
+          name: one.name,
+          note: bookCount(context, one.count ?? 0),
+          cover:
+              one.covers.firstOrNull ??
+              CoverRef(id: one.id, title: one.name, drawn: true),
+        ),
+  ];
+
+  Iterable<_Hit> _books(Matches all) => [
+    for (final book in {
+      for (final book in [?all.top, ...all.books]) book.id: book,
+    }.values)
+      if (!widget.known.contains(book.id))
+        (
+          id: book.id,
+          name: book.title,
+          note: book.author ?? '',
+          cover: CoverRef.of(book),
+        ),
+  ];
 
   @override
   Widget build(BuildContext context) {

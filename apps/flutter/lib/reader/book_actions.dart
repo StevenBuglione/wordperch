@@ -32,13 +32,14 @@ class BookActions extends StatefulWidget {
     this.book, {
     this.compact = false,
     this.preview = false,
+    this.shared = false,
     this.asked,
     this.answers,
     super.key,
   });
   final BookMenuAnswers? answers;
   final Future<Json>? asked;
-  final bool compact, preview;
+  final bool compact, preview, shared;
   final LibrarySession session;
   final CatalogBook book;
   @override
@@ -67,7 +68,7 @@ class _Places {
 class _BookActions extends State<BookActions> {
   static const _unanswered = <String, dynamic>{};
   late Future<Json> request = widget.asked ?? fetch();
-  bool busy = false, removable = false;
+  bool busy = false;
   late final shared = SharedBooks(widget.session.api);
   BookMenuAnswers? _own;
   late final BookMenuAnswers answers =
@@ -108,16 +109,12 @@ class _BookActions extends State<BookActions> {
     }
   }
 
-  Future<Json> fetch() async {
-    final book = widget.book, session = widget.session;
-    final own = session.adding?.ofBook(book.id) != null;
-    final offered = own || widget.preview || session.api.isDisplay
-        ? Future.value(false)
-        : shared.offered(book.id, book.library);
-    final marks = await session.browse.marks(book.id);
-    removable = await offered;
-    return marks;
-  }
+  Future<Json> fetch() => widget.session.browse.marks(widget.book.id);
+
+  bool get removable =>
+      widget.shared &&
+      !widget.preview &&
+      widget.session.adding?.ofBook(widget.book.id) == null;
 
   Future<void> removeForAll() async {
     if (busy || !await removeShared(context, shared, widget.book.id)) return;
