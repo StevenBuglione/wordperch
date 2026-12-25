@@ -9,6 +9,7 @@ import '../data/api.dart';
 import '../data/api/models.g.dart' show HomeHighlight;
 import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../data/reading_settings.dart';
 import '../data/system_shelf.dart';
 import '../domain/ai_account.dart';
 import '../domain/personalization.dart';
@@ -578,18 +579,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       }
     });
     session.readBook = (book) => unawaited(read(book));
+    session.readFrom = (book, {place, way}) =>
+        unawaited(read(book, place, null, false, null, null, null, null, way));
+    session.keepDocked = () async => await listening.item?.player.r.save();
     if (widget.access.api.isDisplay) {
-      session.tv = TvLink(session.api, (id) async {
-        final raw = await session.catalog.details(id);
-        final book = CatalogBook.fromJson(raw['book'] as Json);
-        if (!mounted || book.id != id || raw['canRead'] == false) return;
-        final current = session.tv?.current;
-        if (current == null) {
-          unawaited(read(book));
-        } else if (session.tv?.visible?.call() == true) {
-          await current.openAnother?.call(book);
-        }
-      })..start();
+      session.tv = TvLink(session.api, session.onTv, openOnTv)..start();
       watcher = Timer.periodic(const Duration(minutes: 1), (_) async {
         try {
           final current = await widget.access.restore();
@@ -922,6 +916,25 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         open(reading);
       }
     }
+  }
+
+  Future<void> openOnTv(String id, ReadingWay? way) async {
+    final raw = await session.catalog.details(id);
+    final book = CatalogBook.fromJson(raw['book'] as Json);
+    if (!mounted || book.id != id || raw['canRead'] == false) return;
+    final reading = session.tv?.current;
+    if (reading == null) {
+      session.readFrom?.call(book, way: HeldMove.of(way));
+      return;
+    }
+    Navigator.of(context).popUntil(
+      (route) => switch (route.settings.arguments) {
+        ReaderLocation(key: 'reader') => true,
+        _ => route.isFirst,
+      },
+    );
+    if (way != null) session.onTv.once(id, (tv) => tv.setMode(way));
+    await reading.openAnother?.call(book);
   }
 
   void controlDocked(ListenController player) {

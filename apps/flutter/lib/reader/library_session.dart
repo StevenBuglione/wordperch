@@ -37,11 +37,13 @@ import '../data/shelf_repository.dart';
 import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
 import 'focus/profile.dart';
+import 'held_book.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
 import 'tv_controls.dart';
 import 'tv_link.dart';
+import 'tv_watch.dart';
 
 class LibrarySession extends ChangeNotifier {
   LibrarySession(this.access, this._reader, {this.offline = false});
@@ -188,6 +190,9 @@ class LibrarySession extends ChangeNotifier {
   final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook;
+  void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
+  Future<void> Function()? keepDocked;
+  late final tvs = TvWatch(api);
   final _pages =
       <Object, ({String book, String href, int offset}) Function()>{};
   void openPage(
@@ -428,6 +433,7 @@ class LibrarySession extends ChangeNotifier {
     cancelReconnect?.call();
     downloads?.dispose();
     tv?.dispose();
+    tvs.dispose();
     _onTv.dispose();
     notebook.reviews?.dispose();
     notes.queue?.dispose();

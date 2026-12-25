@@ -466,10 +466,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.openAnother = (book) => close(next: book);
       bool active() =>
           mounted && !busy && ModalRoute.of(context)?.isCurrent == true;
-      widget.session.tv?.attach(
-        r,
-        () => active() && (!controls || pageMeetsEdges(context)),
-      );
+      widget.session.tv?.attach(r, active);
       widget.session.openPage(
         this,
         () => (book: widget.book.id, href: r.href, offset: r.offset),

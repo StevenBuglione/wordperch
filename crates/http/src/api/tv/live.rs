@@ -208,13 +208,13 @@ mod tests {
     #[tokio::test]
     async fn a_change_between_two_requests_is_never_missed() {
         let live = Live::default();
-        let line = live.reader("ann");
-        let seen = line.version();
+        let phone = live.reader("ann");
+        let seen = phone.version();
         live.told("ann");
-        line.moved_from(seen).await;
-        assert_ne!(line.version(), seen);
+        phone.moved_from(seen).await;
+        assert_ne!(phone.version(), seen);
         live.told("bob");
-        assert_eq!(live.reader("ann").version(), line.version());
+        assert_eq!(live.reader("ann").version(), phone.version());
     }
 
     #[test]
