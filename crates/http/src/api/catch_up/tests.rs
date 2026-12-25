@@ -4,6 +4,7 @@ use rusqlite::params;
 use serde_json::{Value, json};
 use wordperch_core::utf16;
 use wordperch_intelligence_api::returning::{Made, ReturningCalls as _, Whose};
+use wordperch_intelligence_api::rules::numbers::Numbers;
 use wordperch_intelligence_api::rules::returning::{Line, Page, Spot, Told, material};
 use wordperch_intelligence_api::voice::Place;
 
@@ -23,6 +24,10 @@ type Asks = <Tested as crate::Services>::AiReturning;
 
 fn returned() -> World {
     let world = World::new();
+    world.titled(
+        "e1",
+        &[("one", "Chapter 1"), ("two", "Chapter 2"), ("three", "Chapter 3")],
+    );
     let whole = i32::try_from(first_text()[0].1.len()).unwrap();
     world.read(ANN, "e1", "one", whole);
     world.read(ANN, "e1", "two", 900);
@@ -120,7 +125,7 @@ impl World {
 
     fn line(&self, text: &str, quote: &str) -> Value {
         let seen = Asks::seen::<Ports<Tested>>(&self.db, whose()).unwrap();
-        let given = material(&seen.limit, TITLE).unwrap();
+        let given = material(&seen.limit, &Numbers::default(), TITLE).unwrap();
         let at = given
             .passages
             .iter()
@@ -190,6 +195,32 @@ async fn a_catch_up_is_asked_for_once_and_kept() {
         !raw.contains("quote") && !raw.contains(RANG),
         "the book's words aren't copied: {raw}"
     );
+}
+
+async fn numbered(titles: [&str; 3], (first, second): (i64, i64), named: &Value) -> String {
+    let world = returned();
+    let hrefs = ["one", "two", "three"];
+    world.titled("e1", &std::array::from_fn::<_, 3, _>(|at| (hrefs[at], titles[at])));
+    world.will(vec![Step::Fill(world.answer())]);
+    let made = world.asks().await.remove(1);
+    for page in [&made, &world.shown().await] {
+        assert_eq!(page["place"]["chapter"].as_i64().unwrap_or(0), second);
+        assert_eq!(page["plain"]["lastLines"]["chapter"], second);
+        assert_eq!(page["told"]["now"]["from"][0]["chapter"], second);
+        assert_eq!(page["told"]["path"][0]["from"][0]["chapter"], first);
+        assert_eq!(page["plain"]["chapters"], *named);
+    }
+    world.script.asked.lock().unwrap()[0].whole.clone()
+}
+
+#[tokio::test]
+async fn the_page_and_the_ai_use_the_printed_chapters_or_none() {
+    let printed = ["Chapter XX: The Stones", "Chapter XXI", "Chapter XXII"];
+    let stones = json!([{"number": 20, "title": "The Stones"}]);
+    let asked = numbered(printed, (20, 21), &stones).await;
+    assert!(asked.contains("(chapter 21)"), "{asked}");
+    let asked = numbered(["The Stones", "The Bell", "The Secret"], (0, 0), &json!([])).await;
+    assert!(!asked.contains("(chapter "), "{asked}");
 }
 
 #[tokio::test]

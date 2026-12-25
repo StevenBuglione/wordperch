@@ -8,6 +8,7 @@ use super::super::ahead::{Ahead, Met};
 use super::super::returning::{Ask, Cited, Line, points};
 use super::super::scope::{Passage, Scope};
 use super::super::text::string;
+use super::Chapters;
 
 pub const LONGEST_SAID: usize = 2_000;
 const LONGEST_CHAPTER: usize = 24_000;
@@ -107,8 +108,9 @@ fn object(fields: &Value) -> Value {
     json!({"type": "object", "properties": fields, "required": names, "additionalProperties": false})
 }
 
-pub fn judging(limit: &Scope, ask: Option<&Ask<Cited>>, title: &str, said: &str) -> Option<Judging> {
-    if let Some(ask) = ask {
+pub fn judging(chapters: &Chapters, title: &str, said: &str) -> Option<Judging> {
+    let limit = &chapters.limit;
+    if let Some(ask) = &chapters.ask {
         let passages = holding(limit, ask);
         let points: Vec<String> = ask
             .points
@@ -128,10 +130,13 @@ pub fn judging(limit: &Scope, ask: Option<&Ask<Cited>>, title: &str, said: &str)
             points: ask.points.clone(),
         });
     }
-    let chapter = limit.up_to? - 1;
+    let chapter = limit.up_to.map(|up_to| up_to - 1).filter(|chapter| *chapter > 0)?;
     let passages = told_in(limit, chapter);
     passages.first()?;
-    let question = format!("What happens in chapter {chapter}, or what does it say?");
+    let named = chapters.named.iter().find(|named| named.number == chapter);
+    let name = named.and_then(|named| named.title.as_deref());
+    let name = name.map_or_else(String::new, |name| format!(", “{name}”"));
+    let question = format!("What happens in chapter {chapter}{name}, or what does it say?");
     let sections = [("Passages from the chapter", numbered(&passages))];
     let point = object(&json!({
         "text": {"type": "string"},

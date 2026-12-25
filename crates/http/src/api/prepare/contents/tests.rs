@@ -5,7 +5,8 @@ use std::time::Duration;
 use rusqlite::Connection;
 use wordperch_reading::prepared::{self, Contents as Stored};
 
-use super::{Place, kept_file, of_edition, titles};
+use super::{Contents, Place, files, kept_file, of_edition, titles};
+use crate::Services;
 use crate::api::Api;
 use crate::api::prepare::format::{self, Made};
 use crate::api::served::tests::{api, migrated};
@@ -25,6 +26,11 @@ fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/fixtures/contents")
         .join(name)
+}
+
+pub(in crate::api) fn keep<S: Services>(api: &Api<S>, digest: &str, contents: &Contents) {
+    let bytes = serde_json::to_vec(contents).unwrap();
+    assert!(files::write_atomically(&kept_file(api, digest), &bytes).is_ok());
 }
 
 fn reader_with_a_place(db: &Connection, edition: &str, href: &str) -> Outcome<()> {

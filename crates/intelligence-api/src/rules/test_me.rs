@@ -2,17 +2,19 @@ use std::collections::HashSet;
 
 use serde::Serialize;
 
+use super::numbers::Chapter;
 use super::random::{Random, hash_code};
-use super::recap::chapter_title;
 use super::returning::{Ask, Cited, Line, Spot, Told};
 use super::scope::{Passage, Scope};
 use super::text::{int, string, u};
 
+mod chapters;
 mod judge;
 mod lines;
 mod people;
 mod voice;
 
+pub use chapters::{Chapters, chapters};
 pub use judge::{Judged, Judging, LONGEST_SAID, judged, judging, said};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -56,20 +58,13 @@ pub struct Question {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Chapter {
-    pub number: i32,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Round {
     pub round: String,
     pub chapters: Vec<Chapter>,
     pub questions: Vec<Question>,
 }
 
-const MADE: &str = "1";
+const MADE: &str = "2";
 const FEWEST: usize = 2;
 const FEWEST_CHAPTERS: usize = 3;
 const FEWEST_STEPS: usize = 3;
@@ -82,11 +77,13 @@ pub struct Kept<'a> {
     pub ask: Option<&'a Ask<Cited>>,
 }
 
-fn named(whose: &str, path: &[Line<Cited>], ask: Option<&Ask<Cited>>) -> String {
-    let mut parts = vec![MADE, whose];
-    let points = ask.iter().flat_map(|ask| &ask.points);
-    parts.extend(path.iter().chain(points).map(|line| line.text.as_str()));
-    parts.extend(ask.map(|ask| ask.text.as_str()));
+fn named(whose: &str, chapters: &Chapters) -> String {
+    let mut parts = vec![MADE.to_owned(), whose.to_owned()];
+    let points = chapters.ask.iter().flat_map(|ask| &ask.points);
+    parts.extend(chapters.path.iter().chain(points).map(|line| line.text.clone()));
+    parts.extend(chapters.ask.iter().map(|ask| ask.text.clone()));
+    let titled = chapters.named.iter();
+    parts.extend(titled.map(|chapter| format!("{} {}", chapter.number, chapter.title.as_deref().unwrap_or_default())));
     let every = parts.join("\n");
     let bytes = every.bytes();
     let hash = bytes.fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
@@ -129,7 +126,7 @@ fn in_words(limit: &Scope, ask: Option<&Ask<Cited>>, judges: bool) -> Option<Que
             ..plain(Kind::Words, from)
         });
     }
-    let finished = limit.up_to? - 1;
+    let finished = limit.up_to.map(|up_to| up_to - 1).filter(|finished| *finished > 0)?;
     let every = lines::chapters(&limit.passages);
     let chapter = every
         .iter()
@@ -141,23 +138,22 @@ fn in_words(limit: &Scope, ask: Option<&Ask<Cited>>, judges: bool) -> Option<Que
     })
 }
 
-pub fn round(limit: &Scope, kept: Kept<'_>, judges: bool, whose: &str) -> Round {
-    let path = kept.told.map_or(&[][..], |told| told.path.as_slice());
-    let round = named(whose, path, kept.ask);
+pub fn round(chapters: &Chapters, judges: bool, whose: &str) -> Round {
+    let Chapters {
+        limit,
+        named,
+        path,
+        ask,
+    } = chapters;
+    let round = self::named(whose, chapters);
     let mut random = Random::new(hash_code(&u(&round)));
     let passages = &limit.passages;
     let people = people::People::new(passages);
     let voice = voice::question(passages, &people, &mut random);
     let order = followed(limit, path, &mut random);
-    let numbered = 1..=limit.up_to.unwrap_or(0);
-    let chapters: Vec<Chapter> = numbered
-        .map(|number| Chapter {
-            number,
-            title: chapter_title(limit, number),
-        })
-        .collect();
-    let mut used: HashSet<i32> = voice.iter().map(|voice| voice.from.spot.chapter).collect();
-    let places = if chapters.len() < FEWEST_CHAPTERS {
+    let voiced = voice.iter().map(|voice| voice.from.spot.chapter);
+    let mut used: HashSet<i32> = voiced.chain([0]).collect();
+    let places = if named.len() < FEWEST_CHAPTERS {
         0
     } else {
         1 + usize::from(voice.is_none())
@@ -169,7 +165,7 @@ pub fn round(limit: &Scope, kept: Kept<'_>, judges: bool, whose: &str) -> Round 
             questions.push(place);
         }
     }
-    questions.extend(in_words(limit, kept.ask, judges));
+    questions.extend(in_words(limit, ask.as_ref(), judges));
     if questions.len() < FEWEST {
         questions.clear();
     }
@@ -178,7 +174,7 @@ pub fn round(limit: &Scope, kept: Kept<'_>, judges: bool, whose: &str) -> Round 
     }
     Round {
         round,
-        chapters,
+        chapters: named.clone(),
         questions,
     }
 }
