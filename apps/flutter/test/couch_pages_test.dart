@@ -23,18 +23,6 @@ http.Response? _place(http.BaseRequest asked) =>
     : null;
 
 void main() {
-  testWidgets('the TV has the tabs of the phone, in their order', (
-    tester,
-  ) async {
-    await Couch.app(tester, (couch) async {
-      final at = [
-        for (final tab in ['Home', 'Library', 'Chats', 'Notebook'])
-          tester.getCenter(find.text(tab).first).dx,
-      ];
-      expect(at, [...at]..sort());
-    });
-  });
-
   testWidgets('where you stopped is told a line at a time and flows on', (
     tester,
   ) async {

@@ -34,16 +34,8 @@ class CouchShell extends StatelessWidget {
   final Widget account;
   final Widget? player;
 
-  static List<Destination> tabs(
-    Personalization prefs, {
-    required bool chats,
-    required Destination selected,
-  }) => [
-    for (final item in Destination.visible(prefs, phone: true, chats: chats))
-      if (_floating.contains(item) || item == selected) item,
-  ];
-
-  static const _floating = {Destination.home, Destination.library};
+  static List<Destination> tabs(Personalization prefs, {required bool chats}) =>
+      Destination.visible(prefs, phone: true, chats: chats);
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +49,7 @@ class CouchShell extends StatelessWidget {
             title: item.title(words),
             icon: null,
             page: page,
-            floats: _floating.contains(item),
+            floats: true,
           ),
         (
           id: 'search',
@@ -76,28 +68,22 @@ class CouchShell extends StatelessWidget {
           index == doors.length ? find() : select(doors[index].item),
       step: step,
       account: account,
-      light: (atTop) => _HomeSky(
-        session,
-        veil: selected == Destination.home || selected == Destination.library
-            ? 0
-            : .3,
-      ),
+      light: (_) => _HomeSky(session),
       dock: player,
     );
   }
 }
 
 class _HomeSky extends StatelessWidget {
-  const _HomeSky(this.session, {required this.veil});
+  const _HomeSky(this.session);
   final LibrarySession session;
-  final double veil;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
     builder: (_, _) => FutureBuilder(
       future: session.home,
-      builder: (_, found) => BookSky(session, found.data?.featured, veil: veil),
+      builder: (_, found) => BookSky(session, found.data?.featured),
     ),
   );
 }
