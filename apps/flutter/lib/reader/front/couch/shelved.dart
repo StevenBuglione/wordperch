@@ -10,6 +10,7 @@ import '../../../ui/couch/standing.dart';
 import '../../artwork.dart';
 import '../../library_session.dart';
 import '../cover_faces.dart';
+import '../covers_once_still.dart';
 import '../portrait.dart';
 import '../seated_cover.dart';
 import 'look.dart';
@@ -171,24 +172,38 @@ class AuthorFace extends StatelessWidget {
     by: 1.12,
     tilt: 0,
     shine: false,
-    child: switch (author.portrait) {
-      final version? => ValueListenableBuilder(
-        valueListenable: Portraits.of(session).watch(author.id, version),
-        builder: (context, picture, _) =>
-            picture.settled && picture.image == null
-            ? _known
-            : RoundPortrait(switch (picture.image) {
-                final image? => ResizeImage(
-                  image,
-                  width: (size * 1.25).ceil(),
-                  policy: ResizeImagePolicy.fit,
-                ),
-                null => null,
-              }, size),
+    child: CoversOnceStill(
+      ready: switch (author.covers.firstOrNull) {
+        final book? when author.portrait == null =>
+          book.drawn || CoverFaces.of(session).knows(book),
+        final book => book == null && author.portrait == null,
+      },
+      waiting: (context) => ClipOval(
+        child: SizedBox.square(
+          dimension: size,
+          child: ColoredBox(color: Tones.of(context).raised),
+        ),
       ),
-      null => _known,
-    },
+      child: _face,
+    ),
   );
+
+  Widget _face(BuildContext context) => switch (author.portrait) {
+    final version? => ValueListenableBuilder(
+      valueListenable: Portraits.of(session).watch(author.id, version),
+      builder: (context, picture, _) => picture.settled && picture.image == null
+          ? _known
+          : RoundPortrait(switch (picture.image) {
+              final image? => ResizeImage(
+                image,
+                width: (size * 1.25).ceil(),
+                policy: ResizeImagePolicy.fit,
+              ),
+              null => null,
+            }, size),
+    ),
+    null => _known,
+  };
 
   Widget get _known => ClipOval(
     child: SizedBox.square(

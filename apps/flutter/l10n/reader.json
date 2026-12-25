@@ -7547,6 +7547,18 @@
     "en": "Type here",
     "es": "Escribe aquí"
   },
+  "tvFindAuthor": {
+    "en": "Find an author",
+    "es": "Buscar un autor"
+  },
+  "tvFindBook": {
+    "en": "Find a book",
+    "es": "Buscar un libro"
+  },
+  "tvFindSeries": {
+    "en": "Find a series",
+    "es": "Buscar una serie"
+  },
   "tvAllBooks": {
     "en": "All Books",
     "es": "Todos los libros"

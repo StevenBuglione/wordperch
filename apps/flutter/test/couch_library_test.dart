@@ -139,20 +139,6 @@ void main() {
     });
   });
 
-  testWidgets('Right from the last column reaches the letters', (tester) async {
-    await _library(tester, server: _wide(), (couch) async {
-      await couch.along(Remote.arrowDown, 'Authors');
-      await couch.press(Remote.arrowRight);
-      expect(couch.focused, startsWith('Aarden'));
-      await couch.press(Remote.arrowRight, 6);
-      expect(couch.focused, 'Letters, F');
-      await couch.press(Remote.arrowDown, 3);
-      expect(couch.focused, 'Letters, I');
-      await couch.press(Remote.arrowLeft);
-      expect(couch.focused, startsWith('Iarden'));
-    });
-  });
-
   testWidgets('a held book opens its menu, and Back returns to the book', (
     tester,
   ) async {

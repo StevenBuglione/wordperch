@@ -6727,6 +6727,9 @@ class ReaderStrings {
   String get tvComicLast => _language == 'es' ? "Es el último número de tu biblioteca por ahora. Selecciona para volver." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ'š ţĥé ļåšţ îššûé îñ ýöûŕ ļîƀŕåŕý ƒöŕ ñöŵ. Šéļéçţ ţö ĝö ƀåçķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "That's the last issue in your library for now. Select to go back.";
   String get tvComicNext => _language == 'es' ? "Siguiente número" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îššûé ŏñé⟧" : "Next issue";
   String get tvComicSelectToRead => _language == 'es' ? "Selecciona para leerlo" : kDebugMode && _language == 'en-XA' ? "⟦Šéļéçţ ţö ŕéåđ îţ ŏñé ţ⟧" : "Select to read it";
+  String get tvFindAuthor => _language == 'es' ? "Buscar un autor" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñđ åñ åûţĥöŕ ŏñé⟧" : "Find an author";
+  String get tvFindBook => _language == 'es' ? "Buscar un libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñđ å ƀööķ ŏñé⟧" : "Find a book";
+  String get tvFindSeries => _language == 'es' ? "Buscar una serie" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñđ å šéŕîéš ŏñé⟧" : "Find a series";
   String get tvHintZoom => _language == 'es' ? "Seleccionar para ampliar · Abajo para Visualización" : kDebugMode && _language == 'en-XA' ? "⟦Šéļéçţ ţö žööɱ · Đöŵñ ƒöŕ Đîšþļåý ŏñé ţŵŏ ţĥ⟧" : "Select to zoom · Down for Display";
   String get tvHintZoomed => _language == 'es' ? "Flechas para moverte · Atrás para ver la página entera" : kDebugMode && _language == 'en-XA' ? "⟦Åŕŕöŵš ţö ɱöʋé · Ɓåçķ ƒöŕ ţĥé ŵĥöļé þåĝé ŏñé ţŵŏ ţĥŕé⟧" : "Arrows to move · Back for the whole page";
   String get tvHoldForMore => _language == 'es' ? "Mantén pulsado OK para ver más" : kDebugMode && _language == 'en-XA' ? "⟦Ĥöļđ ÖĶ ƒöŕ ɱöŕé ŏñé ţ⟧" : "Hold OK for more";

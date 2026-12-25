@@ -78,9 +78,14 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   void _changed() {
     if (!mounted || node.hasPrimaryFocus == lit) return;
     setState(() => lit = node.hasPrimaryFocus);
-    if (!lit) return keys.cancel();
+    if (!lit) {
+      keys.cancel();
+      return left();
+    }
     after(() => moved(at, quick: false));
   }
+
+  void left() {}
 
   void after(VoidCallback run) => WidgetsBinding.instance
     ..addPostFrameCallback((_) {
@@ -139,7 +144,8 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   }
 
   int get pace;
-  KeyEventResult page(LogicalKeyboardKey key) => KeyEventResult.ignored;
+  KeyEventResult page(LogicalKeyboardKey key, {required bool quick}) =>
+      KeyEventResult.ignored;
 
   KeyEventResult key(FocusNode _, KeyEvent event) {
     if (keys.handle(event) == KeyEventResult.handled) {
@@ -147,7 +153,9 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
     }
     final key = event.logicalKey;
     if (!CouchKeys.moves(event)) return KeyEventResult.ignored;
-    if (!CouchKeys.sideways(key) && !CouchKeys.upright(key)) return page(key);
+    if (!CouchKeys.sideways(key) && !CouchKeys.upright(key)) {
+      return page(key, quick: event is KeyRepeatEvent);
+    }
     if (!paced(event, pace)) return KeyEventResult.handled;
     return arrow(key, quick: event is KeyRepeatEvent);
   }

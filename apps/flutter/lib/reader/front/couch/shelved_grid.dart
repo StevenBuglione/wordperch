@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/browse.dart';
 import '../../../data/catalog.dart';
+import '../../../domain/letter_steps.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/grid.dart';
@@ -40,7 +41,10 @@ CouchGrid _grid(
   ValueChanged<int>? reached,
   bool first = false,
   CouchGridHandle? handle,
+  LetterSteps? letters,
 }) => CouchGrid(
+  stays: true,
+  letters: letters,
   memory: memory,
   count: count,
   columns: ShelvedLook.columns,
@@ -122,6 +126,7 @@ class FeedShelf extends StatelessWidget {
         memory: memory,
         count: feed.count,
         handle: handle,
+        letters: feed.letters,
         reached: feed.reached,
         name: (i) => switch (feed.at(i)) {
           final book? => bookName(context, book, CoverWords.author),
@@ -173,6 +178,7 @@ class GroupShelf extends StatelessWidget {
     required this.memory,
     this.first = false,
     this.handle,
+    this.letters,
     super.key,
   });
   final LibrarySession session;
@@ -181,6 +187,7 @@ class GroupShelf extends StatelessWidget {
   final Object memory;
   final bool first;
   final CouchGridHandle? handle;
+  final LetterSteps? letters;
 
   ShelvedLook get _look => groups.firstOrNull?.type == GroupType.author
       ? ShelvedLook.authors
@@ -199,6 +206,7 @@ class GroupShelf extends StatelessWidget {
     count: groups.length,
     first: first,
     handle: handle,
+    letters: letters,
     name: (i) => '${groups[i].name}, ${_standing(context, groups[i])}',
     open: (i) => open(groups[i]),
     cell: (context, i) {

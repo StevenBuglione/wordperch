@@ -36,6 +36,7 @@ class CouchFound extends StatefulWidget {
     this.open,
     this.hits,
     this.term, {
+    required this.scope,
     required this.scroll,
     required this.group,
     required this.person,
@@ -48,6 +49,7 @@ class CouchFound extends StatefulWidget {
   final BookAction open;
   final SearchResults hits;
   final String term;
+  final Scope scope;
   final ScrollController scroll;
   final ValueChanged<CollectionRef> group;
   final ValueChanged<Json> person, note;
@@ -61,7 +63,8 @@ class CouchFound extends StatefulWidget {
 class CouchFoundState extends State<CouchFound> {
   static const _edge = 72.0;
   final _cards = CouchGridHandle();
-  Scope _scope = Scope.top;
+  late Scope _wish = widget.scope;
+  Scope get _scope => _scopes.contains(_wish) ? _wish : Scope.top;
 
   SearchResults get hits => widget.hits;
 
@@ -77,7 +80,6 @@ class CouchFoundState extends State<CouchFound> {
   @override
   void didUpdateWidget(CouchFound oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_scopes.contains(_scope)) _scope = Scope.top;
     if (oldWidget.term != widget.term) _toStart();
   }
 
@@ -89,7 +91,7 @@ class CouchFoundState extends State<CouchFound> {
 
   void _show(Scope scope) {
     if (scope == _scope) return;
-    setState(() => _scope = scope);
+    setState(() => _wish = scope);
     _toStart();
   }
 

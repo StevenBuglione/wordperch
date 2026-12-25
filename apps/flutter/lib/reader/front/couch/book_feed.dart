@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/api.dart';
 import '../../../data/catalog.dart';
+import '../../../domain/letter_steps.dart';
 import '../../../domain/loaded_pages.dart';
 import '../../library_session.dart';
 
@@ -33,6 +34,7 @@ class BookFeed extends ChangeNotifier {
 
   List<CatalogBook> get books => _pages.items;
   int get count => _ended ? books.length : total ?? books.length;
+  LetterSteps? get letters => null;
   bool get waiting => books.isEmpty && !_ended && problem == null;
   CatalogBook? at(int index) => index < books.length ? books[index] : null;
 
