@@ -1,0 +1,671 @@
+# Films, series and trailers
+
+**A design, not built.** The owner approves it before any code. It covers a plugin contract for video, links from books
+to their films, trailers on Home, and playing. Outside facts were looked up on December 25, 2026
+([sources](#sources-and-what-is-unproven)). Names and numbers are drafts.
+
+Video comes from plugins, like music. **Video files**, the official example, plays films from folders the owner chose.
+A plugin for **Plex** or Jellyfin brings a whole media server. Both end up in the same Library, Home, Search and player.
+Which book became which film, what each person watched and who may watch stay in the server, whatever plugin is there.
+
+## Four ways to play
+
+| | FILE | STREAM | EMBED | CONTROLS |
+| --- | --- | --- | --- | --- |
+| The plugin names | A file in a chosen folder | A stream on the owner's media server or a declared host | A service's own player page | An item on another app or device |
+| Who sends the picture | WordPerch, straight from disk | WordPerch, passing it on | The service, to the browser | The other device |
+| Buttons | Ours | Ours | The service's own | Ours, for declared commands |
+| Trailer on Home | Yes | From the owner's media server only | Never | Never |
+| Example | Video files | Plex, Jellyfin | A YouTube-style plugin, unsupported | A TV box |
+
+An item says which ways it has, so the app has no code for a particular service. Film bytes never pass through a
+plugin's sandbox.
+
+## The contract
+
+Contract `video`, version 1, in plugin API 2.10. New crates `video-api` and `video` follow the [Rust
+architecture](../../contributing/rust-architecture.md). The [rules for
+growing](background-music.md#adding-a-capability-later) are the same as for music: an interface never changes once
+shipped, undeclared means absent, declared means exported.
+
+| Name in the manifest | Interface | Without it |
+| --- | --- | --- |
+| Required | `video` | |
+| `FILE`, `STREAM`, `EMBED`, `CONTROLS` | `video-file`, `video-stream`, `video-embed`, `video-control` | At least one is needed |
+| `CHANGES` | `video-changes` | The whole list is compared each time |
+| `DETAILS`, `ARTWORK` | `video-details`, `video-artwork` | Title and year, and a drawn poster |
+| `MEDIA` | `video-media` | Quality is unknown until it plays |
+| `SUBTITLES`, `CHAPTERS` | `video-subtitles`, `video-chapters` | Only what is inside the file |
+| `COLLECTIONS` | `video-collections` | No collections |
+| `VISIBLE` | `video-visible` | The admin's choice alone decides who sees what |
+| `WATCHED` | `video-watched` | Watching stays in WordPerch |
+
+The interfaces stay in a draft package that only our own plugins can use until Video files **and** Plex work with
+them. Then they move into the plugin API and freeze.
+
+```wit
+interface video-types {
+    use fact-types.{identifier};
+
+    enum kind { film, series, season, episode, collection, clip }
+    enum clip-kind { trailer, teaser, featurette, interview, behind-the-scenes, deleted-scene, other }
+
+    /// One copy of an item, such as its 4K file. `way` is a name from the manifest. A server ignores one it doesn't know.
+    record version { id: string, name: option<string>, way: string }
+
+    record item {
+        /// The plugin's own, at most 500 characters. It stays the same when the file moves or is replaced.
+        id: string,
+        /// Changes when anything else about the item does.
+        revision: string,
+        kind: kind,
+        title: string,
+        sort-title: option<string>,
+        /// The series of a season, the season of an episode, whatever a clip belongs to.
+        parent: option<string>,
+        /// The season's or episode's number. 0 is for specials.
+        number: option<u32>,
+        /// The last number, for a file that holds several episodes.
+        number-end: option<u32>,
+        clip: option<clip-kind>,
+        year: option<u16>,
+        added-at: option<s64>,
+        /// A folder or library the admin can allow or refuse for each reader.
+        section: option<string>,
+        /// Such as `imdb`, `tmdb`, `tvdb`, `wikidata`.
+        identifiers: list<identifier>,
+        /// In whole years. None when it isn't known, which is never the same as 0.
+        minimum-age: option<u8>,
+        /// Empty for a series, season or collection.
+        versions: list<version>,
+    }
+
+    record section { id: string, name: string }
+    record file-place { folder: string, path: string, stamp: string }
+
+    /// Where the server fetches something.
+    variant place {
+        file(file-place),
+        /// Relative to the owner's address, as in `service`. The host adds the reader's sign-in.
+        service(string),
+        /// https, on a host in the manifest's `video.hosts`. No sign-in is ever added.
+        public(string),
+    }
+
+    enum track-kind { audio, subtitle }
+    record track {
+        id: string, kind: track-kind, codec: string, language: option<string>, name: option<string>,
+        channels: option<u8>, forced: bool, usual: bool, hearing-impaired: bool,
+    }
+
+    enum play-state { playing, paused, buffering, ended, stopped }
+
+    variant video-failure {
+        not-signed-in,
+        not-found,
+        /// This reader's own account may not see it.
+        not-allowed,
+        /// The reason, for the owner's log.
+        cannot-play(string),
+        busy(option<u32>),
+        unreachable,
+        failed(string),
+    }
+}
+
+interface video {
+    use video-types.{item, section, video-failure};
+
+    record listed { id: string, revision: string }
+    record listing { rows: list<listed>, after: option<string> }
+
+    sections: func() -> result<list<section>, video-failure>;
+    /// Everything the source has, in any steady order, at most 1,000 a page. Clips are listed too. With `accounts`,
+    /// the host calls this with the sign-in of the admin who added the source.
+    catalogue: func(after: option<string>) -> result<listing, video-failure>;
+    /// At most 100 at once, asked only for a new id or revision. One that is gone is left out.
+    items: func(ids: list<string>) -> result<list<item>, video-failure>;
+}
+
+interface video-file {
+    use video-types.{file-place, video-failure};
+    /// Called while indexing, so playing a file tells the plugin nothing.
+    file: func(item: string, version: string) -> result<file-place, video-failure>;
+}
+
+interface video-stream {
+    use types.{pairs};
+    use video-types.{place, track, play-state, video-failure};
+
+    record picture-ability { codec: string, profiles: list<string>, max-level: option<u32>, max-width: u32, max-height: u32, bits: u8, ranges: list<string> }
+    record sound-ability { codec: string, max-channels: u8 }
+    /// What this device plays. `ranges` and `containers` hold names such as `hdr10`, `dolby-vision-8`, `mp4`, `mkv`.
+    record device {
+        containers: list<string>, pictures: list<picture-ability>, sounds: list<sound-ability>,
+        subtitles: list<string>, hls: bool, max-bits-per-second: option<u64>, away-from-home: bool,
+    }
+
+    enum purpose { watch, preview }
+    record wish {
+        item: string, version: string, start-ms: u64, audio: option<string>, subtitle: option<string>,
+        device: device, purpose: purpose,
+        /// False when the reader doesn't want the service to remember where they are.
+        remember: bool,
+    }
+
+    enum shape { whole-file, hls }
+    enum effort { as-is, repacked, converted }
+    record opened {
+        /// The plugin's own name for this session.
+        session: string,
+        place: place,
+        /// Extra headers for a `service` place, such as this device's profile. The host refuses `Host`, `Range`, `Cookie`
+        /// and any header a sign-in uses.
+        headers: pairs,
+        shape: shape,
+        /// How hard the service has to work. A preview is refused unless this is `as-is`.
+        effort: effort,
+        /// The place in the film where the stream's own zero is.
+        zero-ms: u64,
+        duration-ms: option<u64>,
+        /// False: a jump, or another audio or subtitle track, needs a new `open`.
+        jumps: bool,
+        tracks: list<track>,
+        /// Seconds between reports, from 5 to 60.
+        report-every: u32,
+    }
+
+    open: func(wish: wish) -> result<opened, video-failure>;
+    /// On every change of state and every `report-every` seconds. This also keeps the session alive.
+    report: func(item: string, session: string, state: play-state, at-ms: u64) -> result<_, video-failure>;
+    /// Called once for each session that `open` returned, also when the device vanished or the server restarted.
+    close: func(item: string, session: string, at-ms: u64) -> result<_, video-failure>;
+}
+
+interface video-embed {
+    use video-types.{play-state, video-failure};
+
+    /// How to talk to the page, as data. Without it the page keeps its own buttons and WordPerch keeps no place.
+    record messages {
+        /// The only origin messages go to and come from. It must be one of `video.hosts`.
+        origin: string,
+        hello: option<string>,
+        play: string,
+        pause: string,
+        /// `{seconds}` is filled in.
+        seek: option<string>,
+        /// JSON pointers into the page's messages.
+        state-at: string,
+        states: list<tuple<string, play-state>>,
+        seconds-at: option<string>,
+        length-at: option<string>,
+    }
+    /// `address` is https, on one of `video.hosts`.
+    record player-page { address: string, messages: option<messages>, wide: u32, high: u32 }
+    page: func(item: string, version: string, start-seconds: u32) -> result<player-page, video-failure>;
+}
+
+interface video-control {
+    use video-types.{play-state, video-failure};
+    record screen { id: string, name: string }
+    record now { item: option<string>, state: play-state, at-ms: option<u64>, duration-ms: option<u64> }
+    /// Each needs its name in the manifest: PLAY, PAUSE, SEEK, STOP.
+    variant command { play(tuple<string, u64>), resume, pause, seek(u64), stop }
+    screens: func() -> result<list<screen>, video-failure>;
+    /// Only ever on the screen that is named.
+    control: func(screen: string, command: command) -> result<_, video-failure>;
+    playing: func(screen: string) -> result<now, video-failure>;
+}
+
+interface video-changes {
+    use video.{listed};
+    use video-types.{video-failure};
+    /// With `start-over` the server reads the whole catalogue again.
+    record changes { changed: list<listed>, removed: list<string>, cursor: string, more: bool, start-over: bool }
+    since: func(cursor: option<string>) -> result<changes, video-failure>;
+}
+
+interface video-details {
+    use video-types.{video-failure};
+    record credit { name: string, job: string, character: option<string> }
+    record description {
+        id: string, summary: option<string>, genres: list<string>, credits: list<credit>, certificate: option<string>,
+        first-shown: option<string>, duration-ms: option<u64>, studio: option<string>,
+    }
+    details: func(ids: list<string>) -> result<list<description>, video-failure>;
+}
+
+interface video-artwork {
+    use video-types.{video-failure};
+    enum picture { poster, backdrop, logo, still }
+    /// JPEG, PNG or WebP, at most 4 MiB.
+    artwork: func(item: string, picture: picture, width: u32) -> result<option<list<u8>>, video-failure>;
+}
+
+interface video-media {
+    use video-types.{track, video-failure};
+    record contents { container: string, codec: string, width: u32, height: u32, bits: u8, range: option<string>, bits-per-second: option<u64>, duration-ms: u64, tracks: list<track> }
+    /// For streams. The server reads files itself.
+    media: func(item: string, version: string) -> result<contents, video-failure>;
+}
+
+interface video-subtitles {
+    use video-types.{place, track, video-failure};
+    record beside { track: track, place: place }
+    subtitles: func(item: string, version: string) -> result<list<beside>, video-failure>;
+}
+
+interface video-chapters {
+    use video-types.{video-failure};
+    enum mark-kind { chapter, recap, intro, credits }
+    record mark { kind: mark-kind, title: option<string>, start-ms: u64, end-ms: option<u64> }
+    chapters: func(item: string, version: string) -> result<list<mark>, video-failure>;
+}
+
+interface video-collections {
+    use video-types.{video-failure};
+    members: func(collection: string) -> result<list<string>, video-failure>;
+}
+
+interface video-visible {
+    use video-types.{video-failure};
+    record seen { ids: list<string>, after: option<string> }
+    /// Every id this reader's own account can see, at most 5,000 a page.
+    visible: func(after: option<string>) -> result<seen, video-failure>;
+}
+
+interface video-watched {
+    use video-types.{video-failure};
+    record watched { item: string, at-ms: u64, finished: bool, changed-at: s64 }
+    record watched-page { rows: list<watched>, cursor: string, more: bool }
+    since: func(cursor: option<string>) -> result<watched-page, video-failure>;
+    write: func(rows: list<watched>) -> result<_, video-failure>;
+}
+```
+
+### One plugin, several kinds, one sign-in
+
+A Plex server also has music. Today a music plugin may provide nothing else, because it must never learn what is read.
+That becomes: a **media plugin** provides any of `video`, `background-music` and later audiobooks, and nothing outside
+that group. It still can't ask for books, text or reading events. All its contracts share one address and one sign-in.
+
+Signing in is an interface of its own, so other plugins can use it. The host keeps every token in the
+[credential vault](credential-vault.md). The plugin only sees handles such as `secret:3`, which the host fills in.
+
+```wit
+interface account-service {
+    use types.{pairs};
+    /// `host` is one of `accounts.hosts`, or `service` for the owner's address.
+    record account-request { host: string, method: string, path: string, headers: pairs, body: option<tuple<string, list<u8>>> }
+    /// Fields named in `accounts.secrets` arrive as handles. At most 8 MiB.
+    record account-reply { status: u16, body: list<u8> }
+    send: func(request: account-request) -> result<account-reply, string>;
+    /// Keeps what a handle stands for under a name from the manifest, for this reader.
+    keep: func(name: string, handle: string) -> result<_, string>;
+    /// A random name for this WordPerch and this plugin. It says nothing about either.
+    installation: func() -> string;
+    /// This reader's Ed25519 key for this plugin, as a JWK. The private half never leaves the host.
+    public-key: func() -> string;
+    /// A signed JWT with this header and these claims.
+    sign: func(header: string, claims: string) -> result<string, string>;
+}
+
+interface accounts {
+    use types.{pairs};
+    /// A code to confirm somewhere else. `page` must be on one of `accounts.pages`.
+    record code { code: string, page: option<string>, seconds-left: u32, ask-every: u32 }
+    record profile { id: string, name: string }
+    record field { name: string, label: string, secret: bool }
+    record account { id: string, name: string, renew-in: option<u32> }
+    variant stage { show(code), choose(list<profile>), fill(list<field>), done(account), refused(string) }
+    /// The value of a secret field is a handle.
+    variant answer { start, ask-again, chosen(string), filled(pairs) }
+    /// The host keeps `note` between steps and gives it back.
+    record turn { stage: stage, note: string }
+    step: func(answer: answer, note: string) -> result<turn, string>;
+    renew: func() -> result<account, string>;
+    leave: func() -> result<_, string>;
+}
+
+world video-plugin { import service; export video; }
+world accounts-plugin { import account-service; export accounts; }
+```
+
+Every optional interface gets its own pair of worlds, as in [`plugin.wit`](../../../plugins/wit/plugin.wit).
+
+### Manifest
+
+```json
+{
+  "id": "plex", "name": "Plex", "version": "1.0.0", "api": 2, "apiMinor": 10,
+  "permissions": ["storage"],
+  "provides": [{ "contract": "video", "version": 1 }, { "contract": "background-music", "version": 1 }],
+  "service": { "label": "Your Plex server", "help": "Its address at home", "key": "NONE", "paths": ["library/", "video/", "photo/", ":/"] },
+  "accounts": {
+    "who": "EACH_READER",
+    "hosts": ["plex.tv", "clients.plex.tv"], "pages": ["app.plex.tv"],
+    "headers": { "Accept": "application/json", "X-Plex-Product": "WordPerch", "X-Plex-Client-Identifier": "{installation}" },
+    "secrets": [
+      { "name": "account", "fields": ["authToken", "auth_token"], "header": "X-Plex-Token", "value": "{secret}", "for": ["plex.tv", "clients.plex.tv"] },
+      { "name": "server", "fields": ["accessToken"], "header": "X-Plex-Token", "value": "{secret}", "for": ["service"] }
+    ]
+  },
+  "video": { "ways": ["STREAM"], "has": ["DETAILS", "ARTWORK", "MEDIA", "CHAPTERS", "COLLECTIONS", "VISIBLE", "WATCHED"], "hosts": [] },
+  "music": { "plays": ["STREAMS"], "lists": ["ALBUMS", "PLAYLISTS", "TRACKS"] },
+  "data": { "sends": "What you play and where you stopped", "to": "Your Plex server. Signing in also uses plex.tv", "kept": "Nothing", "paidBy": "READER", "signIn": "EACH_READER" }
+}
+```
+
+`accounts`, `video` and the value `EACH_READER` are new, and `service.paths` must start to allow `:`, which Plex's paths
+use. Video files has `folders:read`, a `folders` section, `ways: ["FILE"]` and no `service` or `accounts`.
+
+## The library
+
+The server keeps **its own index** of every source, the way it mirrors [Kavita](library-provider.md). Lists, Home and
+Search never wait for a plugin. The [budgets for large libraries](large-libraries.md) apply, tested with 100,000 items.
+
+- **Changes.** At most every 15 minutes, and when an admin asks, the server reads the changes or compares revisions,
+  then fetches only what differs. An item counts as gone only after a complete list without it.
+- **Source off or unreachable.** Its items stay, marked "Your Plex server isn't answering". Another copy plays if there
+  is one.
+- **One film, many copies.** The server's own record of a film, series, season or episode is a **screen work**. Copies
+  that share a standard identifier join it by themselves, unless title and year both disagree. A matching title and year
+  is only a suggestion to the admin. Joining can be undone.
+- **Which copy plays.** The reader's choice for this film; then copies this device plays as they are, best picture
+  first; then repacked; then converted. On a tie, a file wins, then the admin's order of sources. A new source starts
+  last.
+
+### A book and its film
+
+A link joins a book or book series to a screen work. The kinds are *adaptation*, *loosely based*, *novelisation* and
+*about*. A book can have many films and a film many books. The link holds the work's identifiers, title, year, who said
+it and who confirmed it. It exists with no video at all, and the book's page then simply names the film.
+
+1. **The admin's own choice** always wins, including "these don't belong together".
+2. **Files** give the film's identifiers through folder names and `.nfo`. An equal title only makes a suggestion.
+3. **A facts source** may say it, under the [outside sources](outside-sources.md) rules, once an admin turned it on.
+   Wikidata has "based on" (P144), under CC0. A link is confirmed by itself only if identifiers match on both sides.
+   TMDB isn't suitable: its terms rule out use with AI.
+4. **AI** may propose an identifier and nothing more. It is looked up in a source and an admin confirms it.
+
+A video plugin is never told about links. A facts source answers through an optional interface of its own:
+
+```wit
+interface facts-screen {
+    use fact-types.{identifier, ask, reply};
+    enum relation { adaptation, loosely-based, novelisation, about }
+    enum screen-kind { film, series }
+    record screen-fact {
+        kind: screen-kind, relation: relation, title: string, year: option<u16>, link: option<string>,
+        /// Those of the film or series.
+        identifiers: list<identifier>,
+        /// Those the source gives for the book. The server compares them with its own.
+        book: list<identifier>,
+    }
+    variant screen-step { ask(ask), found(list<screen-fact>), nothing, busy(option<u32>), failed(string) }
+    begin: func(book: list<identifier>) -> screen-step;
+    next: func(book: list<identifier>, note: string, reply: reply) -> screen-step;
+}
+```
+
+### Finding the right place again
+
+Nothing stores a path or address. A copy is *source plugin + item id*, and it is resolved at each play.
+
+| What happens | Result |
+| --- | --- |
+| The file moves | The same item: the `stamp` has a part that survives a move |
+| The file is replaced | The same item and place, with a new revision. A place past the new end starts over |
+| Moved and replaced | A new item. It joins the same work by identifier, otherwise it is suggested |
+| Folder or disk missing | Marked unavailable. Nothing is forgotten |
+| Plugin removed | Copies go. Works, links and places stay, and are found again when it returns |
+| Second source | Another copy of the same work, with the same place |
+
+### Server tables
+
+Migration number open until the join. `crates/video` owns all of them.
+
+```sql
+screen_works(id, kind, parent, number, title, sort_title, year, minimum_age, added_at)
+screen_identifiers(work, kind, value)
+screen_links(id, book_work, book_series, work, kind, said_by, state, decided_by, decided_at)  -- one of the two book columns; state SUGGESTED | CONFIRMED | REFUSED
+video_items(source, item, revision, kind, parent, number, title, year, section, minimum_age, clip_kind, seen_in_sync, gone_at)
+video_item_identifiers(source, item, kind, value)
+video_versions(source, item, version, way, place, media)   -- place: only a FILE's folder id, path and stamp, refreshed by each sync
+screen_copies(work, source, item, joined_by)
+video_access(reader, source, section)
+video_visible(reader, source, item)
+watch_places(reader, work, at_ms, duration_ms, finished_at, changed_at, said_by, off_tv)
+watch_history(reader, work, started_at, ended_at)
+watch_sent(reader, source, item, at_ms, finished, changed_at)
+video_search                                               -- FTS5: titles, people, year
+```
+
+`video_versions.place` is a cache for resolving, not a reference: links and places never point to it.
+
+### API
+
+Each reader route has a `/api/v2/display/…` twin for a paired TV. Admin routes need `ManageLibraries`.
+
+| Route | Does |
+| --- | --- |
+| `GET /api/v2/me/video?kind=&section=&after=` | A page of works. Search returns them as a group of its own |
+| `GET /api/v2/me/video/works/{work}`, `…/artwork/{picture}` | One work: details, seasons, clips, copies, books |
+| `GET /api/v2/me/video/continue` | Continue Watching |
+| `GET /api/v2/me/books/{book}/screen` | The films of a book, and its trailer |
+| `POST /api/v2/me/video/works/{work}/play` | Starts playing: sends what the device can play, gets the answer below |
+| `POST /api/v2/me/video/plays/{play}/report`, `DELETE …/{play}` | State and place, and the end |
+| `GET /api/v2/play/{ticket}/{part}` | The bytes, with ranges |
+| `PUT /api/v2/me/video/works/{work}/watched` | Watched, not watched, keep off the TV |
+| `GET, POST, DELETE /api/v2/me/plugins/{plugin}/account` | The sign-in steps |
+| `GET, POST, PUT /api/v2/admin/screen/links` | Links and suggestions |
+| `GET, PUT /api/v2/admin/video/sources/{source}` | Who may watch what, the order, how far the index is |
+
+```json
+{
+  "play": "p_7c…", "way": "STREAM", "source": { "id": "plex", "name": "Plex" }, "effort": "AS_IS",
+  "media": { "address": "/api/v2/play/t_9f…/main.m3u8", "shape": "HLS", "zeroMs": 0, "jumps": true },
+  "startMs": 1830000, "durationMs": 7260000, "reportEverySeconds": 10,
+  "audio": [{ "id": "a1", "language": "en", "name": "English 5.1", "chosen": true }],
+  "subtitles": [{ "id": "s2", "language": "en", "address": "/api/v2/play/t_9f…/s2.vtt" }],
+  "chapters": [{ "kind": "INTRO", "startMs": 61000, "endMs": 120000 }]
+}
+```
+
+New failure codes: `video_source_off`, `video_unreachable`, `video_not_signed_in`, `video_not_allowed`,
+`video_cannot_play`, `video_too_many_playing`.
+
+## Playing
+
+### What devices can really play
+
+| | iPhone, iPad | Android phone, Android TV | Browser |
+| --- | --- | --- | --- |
+| Player | AVPlayer | Media3 | `<video>` |
+| Files | MP4, MOV, HLS. No MKV | MP4, MKV, WebM, TS, HLS | MP4, WebM. HLS in Safari, elsewhere mostly by script |
+| Picture | H.264, HEVC. AV1 on newer models | Whatever the chip decodes | H.264. HEVC and AV1 depend on the machine |
+| Sound | AAC, FLAC, Dolby. No DTS | Depends on the device and receiver | AAC, Opus. Dolby rarely, no DTS |
+| HDR | HDR10, HLG, Dolby Vision | Depends on the TV | Not promised |
+| Picture subtitles (PGS, VobSub) | No | Yes | No |
+
+The app asks the device and never guesses from the model. The sandboxed content helper reads what is in a file, and the
+server compares. If a film can't play, WordPerch says why in one sentence.
+
+1. **As it is.** The first stages do only this.
+2. **Repacked** into HLS, without touching picture or sound. Cheap. It opens most MKV files to the iPhone.
+3. **Converted.** One 4K film can fill a home server without a hardware encoder. Burning in picture subtitles always
+   converts. HDR must be mapped to plain colour or it looks washed out. Dolby Vision may have to fall back to HDR10.
+   Surround becomes stereo where needed.
+
+A media server does steps 2 and 3 for its own films. For files, ffmpeg would do them in the content helper's sandbox. It
+is LGPL, but parts such as x264 make a build GPL. Its project gives no assurance about patents, and H.264, HEVC and
+Dolby have patent holders. So converting comes last and is off until an admin adds it.
+
+### Relaying
+
+- **The server relays every STREAM.** The media server sees WordPerch, never the device. A device gets a WordPerch
+  address with a random ticket, tied to one reader, device and item. Tickets aren't logged. They end with the session,
+  after two minutes without a report or request, and when access is withdrawn. A paused film reports, so it stays.
+- **HLS playlists are rewritten line by line.** Every address in them, keys and subtitles included, becomes a part of
+  the ticket. One that leaves the plugin's place is refused. An unknown tag with an address is dropped.
+- **Fetching directly** is allowed only from a `public` place, with the admin's yes for that source, because that
+  service then sees each device's address. Never with a sign-in, and never for a trailer on Home.
+- **Sessions.** Device abilities go to `open`. A new `open` follows a jump or another track when `jumps` is false. If
+  the device vanishes the server calls `close`; after a restart it closes the sessions it had written down.
+
+### One player for everything
+
+The pause view being built for books (title, timeline, round buttons, Info, chapters, Continue) takes a small
+description: what it is called, a timeline in words or seconds, marks, and up to three buttons. Focus, Listen,
+audiobooks and video each provide one. The controls are Flutter. Only the picture is the platform's, on Android in a
+`SurfaceView`, which HDR and true 4K need.
+
+The phone remote and "With your TV" get film commands: play, pause, jump, subtitles, audio, next episode. Leaving the
+app on a TV pauses. One thing sounds at a time: a film pauses music and stops reading aloud.
+
+### The trailer on Home
+
+The still picture comes first. After the light rests on the card for 2.5 seconds, the trailer fades in, muted, under the
+title. It stops as soon as the light moves, and plays once. OK opens the book, as today. There, *Trailer* plays it large
+with sound, and *Watch the film* starts the film if there is one. It never starts while a book is read aloud, music
+plays or a call runs, with reduced motion, on a metered connection, or if it can't play as it is. Then the card is
+simply today's card. A media server does learn that a trailer was opened, though not for which book.
+
+**Trailers spoil books.** By default none plays by itself for a book the reader is in the middle of. Nor does one play
+by itself on a TV if the film is for adults or above the reader's age limit. One switch: *Trailers on Home*.
+
+EMBED can't do any of this: YouTube allows nothing drawn over its player.
+
+## Watching and people
+
+Without a video source, none of this shows. Continue Watching is a row of its own on Home, below the reading rows.
+Watching never changes a reading place, and reading never changes a watching place. A work counts as watched when the
+credits begin, or at 95 percent.
+
+- **Who may watch.** Nobody but the admin until the admin says so, per source and section, as with music. A film shows
+  only to someone who may see one of its copies, with details from those copies only. A linked film without a copy shows
+  its title and year, within the reader's age limit.
+- **Own accounts.** On a media server, each reader connects their own account or profile on their phone. What it may see
+  is what they see here, narrowed further by WordPerch, never widened. A reader without one sees nothing of that source.
+  An admin can connect a child to a managed profile.
+- **Children.** A reader can have a highest age. An unknown age counts as too high. If copies disagree, the higher age
+  wins.
+- **In step.** Connecting asks once: "Keep your place in step with Plex?" If yes, places go both ways. The newest change
+  wins, except that an older place never undoes "watched". WordPerch recognises its own changes coming back. If no,
+  WordPerch reads and writes no places there, as far as the service lets a film play without keeping one.
+- **Private.** *Keep off the TV* hides a title from every shared screen. History is shown only on the reader's own
+  devices.
+- **Settings.** Trailers on Home, subtitle language, audio language. Everything works from the phone.
+
+## Three plugins on paper
+
+**Video files.** It walks the chosen folders for video endings. `Title (Year) [imdbid-…]` names a film, `S01E02` an
+episode, and `trailer.mp4`, `…-trailer.mp4` and `trailers/` its trailers. Artwork, `.nfo` and `.srt` files lie beside
+them. It keeps ids in `records`, found first by stamp, then by path. *The contract had to change:* `file` is asked while
+indexing, so the plugin doesn't learn what is played.
+
+**Plex.** The admin enters the address and signs in; each reader then does the same. `accounts.step` asks plex.tv for a
+code, the reader confirms on Plex's own page, and `keep` stores two tokens: the account's, and the one for this server.
+`catalogue` pages through the libraries. `open` turns `device` into Plex's decision request, then names its HLS stream
+or file. `report` sends Plex's timeline every 10 seconds, and `close` sends "stopped". *Changes this forced:* own
+headers, since `service` has none; `:` in paths; several tokens per reader; handles; a signing key for Plex's seven-day
+tokens; `renew`; `remember`; `effort`. Jellyfin fits with less: its Quick Connect code stays on the owner's server.
+
+> Signing in to Plex always uses plex.tv, Plex's own service. WordPerch has no part of its own in between: each server
+> makes up its own identifier. Plex then knows that a WordPerch server connects. Without plex.tv nobody can sign in, and
+> tokens can't be renewed.
+
+**A YouTube-style page.** It has a few items the admin typed in, and `ways: ["EMBED"]`. `page` gives the service's embed
+address and its messages as data, so no plugin code reaches a device. *The contract had to change:* the messages became
+data, and a page without them is still allowed. WordPerch neither ships nor supports such a plugin, and the contract has
+no way to name a stream taken out of such a page. Its author answers for the service's terms.
+
+**Where EMBED runs.** [Store compliance](store-compliance.md) forbids web views in the apps. So the page plays in a
+frame in the web reader, and phones open it in their browser. TVs say "Watch on your phone". YouTube also requires a
+Referer, so the service learns the server's name. The admin sees that before agreeing.
+
+## Limits and threats
+
+| Limit | |
+| --- | --- |
+| Items per source | 250,000 |
+| Title, id, summary | 500, 500 and 10,000 characters |
+| Playlist | 2 MiB, 20,000 parts |
+| Playing at once | 8 per server, 2 per reader. Converting: 1 |
+| A plugin's answer | 30 seconds |
+
+| Way | A malicious plugin could | What stops it |
+| --- | --- | --- |
+| All | Give a harsh film a child's identifier or age | Highest age wins, clashes only suggest, new sources come last |
+| All | Mark everything watched | It can write only for its own items. An admin can undo everything one source said |
+| FILE | Name a file outside the folder | The host opens it by folder and stamp, follows no symbolic links, and sets the type itself, from a short list |
+| STREAM | Reach other machines at home | Only the owner's address, or public addresses of declared hosts over https. Redirects are checked again |
+| STREAM | Pass on a token | It has only handles, and the host fills them in only for the hosts declared for that secret |
+| EMBED | Imitate a sign-in, or follow the reader | Declared hosts only, a sandboxed frame without pop-ups, top navigation, camera or microphone; messages from that origin only |
+| CONTROLS | Start a film in a bedroom | Only on a reader's action, only on the screen they picked |
+| Sign-in | Show a false page | Only a declared page, its host shown first, opened in the real browser, never on a TV |
+
+A token that the owner's own server gave out goes only back to that server, whatever the manifest says. Beyond that,
+handles protect against mistakes and leaks. They don't make a dishonest plugin honest: it can still declare a host of
+its own and claim to need it. What protects there is the admin seeing the hosts, and the review of the plugin. A damaged
+file can also attack a device's own decoder, which WordPerch can't prevent.
+
+## What must be proved
+
+`video_contract!` runs for every plugin: steady ids across pages and restarts, revisions that change, no item without a
+complete list counted as gone, each declared capability answers, failures map, sessions close exactly once, no address
+or token in any answer. A synthetic media server checks relaying, playlists, expiry, two readers with different rights,
+and conflicts. Samples: `hello-video` (a folder), `hello-media-server` and `hello-embed`. All use generated clips.
+
+## Stages
+
+| | What the owner gets | Needs |
+| --- | --- | --- |
+| 1 | On the phone, link a book to a film. Its trailer, a file in a chosen folder, plays on the TV's Home card | TV Home |
+| 2 | Watch films from folders: Library, player, Continue Watching, phone as remote, access per person | The pause view, device control |
+| 3 | Series, collections, subtitles, search, two copies as one film | 2 |
+| 4 | **Plex**, then Jellyfin: sign-in, streams, watched in step, music from the same plugin. The contract freezes | 3 |
+| 5 | Films of books found by themselves, through Wikidata | 1 |
+| 6 | Repacking, then converting | 2 |
+| 7 | EMBED and CONTROLS, with samples | 4 |
+
+Audiobooks ([#127](https://github.com/StevenBuglione/wordperch/issues/127)) share the pause view, `accounts` and range
+sending. Neither waits for the other.
+
+**Out of scope:** live TV, recording, downloads for the road, watching together across homes, DRM, getting video from
+anywhere, extracting streams from web pages, and telling the reading assistant about films.
+
+## Sources and what is unproven
+
+All read on December 25, 2026.
+
+- Plex: [server API](https://developer.plex.tv/pms/), [signing in with tokens that
+  expire](https://forums.plex.tv/t/931646).
+- Jellyfin: [Quick Connect](https://jellyfin.org/docs/general/server/quick-connect/), [film
+  names](https://jellyfin.org/docs/general/server/media/movies/),
+  [codecs](https://jellyfin.org/docs/general/clients/codec-support/),
+  [branding](https://jellyfin.org/docs/general/contributing/branding/): say "a Jellyfin client", don't use its name or
+  logo as ours.
+- YouTube: [required functionality](https://developers.google.com/youtube/terms/required-minimum-functionality),
+  [policies](https://developers.google.com/youtube/terms/developer-policies), [player
+  API](https://developers.google.com/youtube/iframe_api_reference).
+- Players: [Media3 formats](https://developer.android.com/media/media3/exoplayer/supported-formats), [Media3
+  releases](https://developer.android.com/jetpack/androidx/releases/media3), [iPhone
+  17](https://support.apple.com/en-us/125089), [Flutter platform
+  views](https://docs.flutter.dev/platform-integration/android/platform-views),
+  [browsers](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Video_codecs).
+- Law and data: [ffmpeg](https://ffmpeg.org/legal.html), [Wikidata P144](https://www.wikidata.org/wiki/Property:P144),
+  [TMDB terms](https://www.themoviedb.org/api-terms-of-use), [App Store
+  rules](https://developer.apple.com/app-store/review/guidelines/).
+
+Unproven:
+
+- Plex's terms of service couldn't be read directly. Search excerpts say the maker of a client answers for it, and that
+  watching away from home needs a paid pass. **Someone must read them before a Plex plugin is published.**
+- Whether trailers that Plex itself fetches from the internet can be played by another client.
+- Whether Plex keeps a session alive without storing the place, whether managed profiles work with the newer tokens, and
+  how a stopped conversion is cleaned up.
+- YouTube documents its player's script, not the messages below it.
+- What licence fees, if any, apply to a free, self-hosted converter.
+- HDR and fading video under Flutter on a real TV. The trailer may need a texture, the film a surface.
+- Nothing here has been built. The drafts parse together with today's plugin API, and that is all.
