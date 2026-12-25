@@ -13786,6 +13786,15 @@
           "filling": {
             "type": "boolean",
             "description": "Whether sources are still being asked for more about a book that is known."
+          },
+          "silent": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The sources that could not answer about this book, as people know them. They are asked again later. Absent when every source answered."
+          },
+          "nobodyAnswered": {
+            "type": "boolean",
+            "description": "True when no source answered at all, so that nothing is known about whether there is more to find."
           }
         }
       },
