@@ -158,6 +158,20 @@ async fn a_channel_cannot_replace_the_release_its_verifier_tested() {
     keys.evidence.now = 100;
     std::mem::swap(&mut keys.verifiers, &mut keys.publishers);
     assert!(registries.verify_channel(&request, &keys).await.is_err());
+    std::mem::swap(&mut keys.verifiers, &mut keys.publishers);
+    request.plugin = "wordperch-codex";
+    assert!(registries.verify_channel(&request, &keys).await.is_err());
+    keys.evidence.platform = Platform::LinuxAmd64;
+    assert!(registries.verify_channel(&request, &keys).await.is_err());
+    keys.evidence.helpers = Some(&stamp);
+    let adapter = registries.verify_channel(&request, &keys).await.unwrap();
+    assert_eq!(adapter.descriptor.program.as_deref(), Some("codex"));
+    assert_eq!(
+        adapter.recipe.as_deref(),
+        Some(include_bytes!("../../agents/recipes/codex.json").as_slice())
+    );
+    keys.evidence.platform = Platform::LinuxArm64;
+    assert!(registries.verify_channel(&request, &keys).await.is_err());
     keys.verifiers = keys.curators;
     assert!(registries.verify_channel(&request, &keys).await.is_err());
 }
