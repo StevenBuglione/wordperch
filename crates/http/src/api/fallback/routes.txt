@@ -738,6 +738,10 @@ health
             catch-up
               (method:GET) *
               (method:POST) *
+            test-me
+              (method:GET) *
+              words
+                (method:POST) *
         series
           {id}
             (method:GET) *
@@ -1041,6 +1045,10 @@ health
           catch-up
             (method:GET) *
             (method:POST) *
+          test-me
+            (method:GET) *
+            words
+              (method:POST) *
           next-issue
             (method:GET) *
           notes

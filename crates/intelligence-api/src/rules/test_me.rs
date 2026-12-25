@@ -4,13 +4,16 @@ use serde::Serialize;
 
 use super::random::{Random, hash_code};
 use super::recap::chapter_title;
-use super::returning::{Cited, Line, Spot, Told};
+use super::returning::{Ask, Cited, Line, Spot, Told};
 use super::scope::{Passage, Scope};
 use super::text::{int, string, u};
 
+mod judge;
 mod lines;
 mod people;
 mod voice;
+
+pub use judge::{Judged, Judging, LONGEST_SAID, judged, judging, said};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -73,9 +76,17 @@ const FEWEST_STEPS: usize = 3;
 const LONGEST_STEP: usize = 90;
 const LETTERS: [&str; 4] = ["a", "b", "c", "d"];
 
-fn named(whose: &str, path: &[Line<Cited>]) -> String {
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Kept<'a> {
+    pub told: Option<&'a Told<Cited>>,
+    pub ask: Option<&'a Ask<Cited>>,
+}
+
+fn named(whose: &str, path: &[Line<Cited>], ask: Option<&Ask<Cited>>) -> String {
     let mut parts = vec![MADE, whose];
-    parts.extend(path.iter().map(|line| line.text.as_str()));
+    let points = ask.iter().flat_map(|ask| &ask.points);
+    parts.extend(path.iter().chain(points).map(|line| line.text.as_str()));
+    parts.extend(ask.map(|ask| ask.text.as_str()));
     let every = parts.join("\n");
     let bytes = every.bytes();
     let hash = bytes.fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
@@ -109,7 +120,15 @@ fn followed(limit: &Scope, path: &[Line<Cited>], random: &mut Random) -> Option<
     })
 }
 
-fn in_words(limit: &Scope) -> Option<Question> {
+fn in_words(limit: &Scope, ask: Option<&Ask<Cited>>, judges: bool) -> Option<Question> {
+    if let Some(ask) = ask {
+        let from = ask.points.first()?.from.first()?.clone();
+        return Some(Question {
+            prompt: Some(ask.text.clone()),
+            judged: Some(judges),
+            ..plain(Kind::Words, from)
+        });
+    }
     let finished = limit.up_to? - 1;
     let every = lines::chapters(&limit.passages);
     let chapter = every
@@ -117,14 +136,14 @@ fn in_words(limit: &Scope) -> Option<Question> {
         .find(|chapter| chapter.first().is_some_and(|first| first.chapter == finished))?;
     lines::ending(chapter).map(|question| Question {
         chapter: Some(finished),
-        judged: Some(false),
+        judged: Some(judges),
         ..question
     })
 }
 
-pub fn round(limit: &Scope, told: Option<&Told<Cited>>, whose: &str) -> Round {
-    let path = told.map_or(&[][..], |told| told.path.as_slice());
-    let round = named(whose, path);
+pub fn round(limit: &Scope, kept: Kept<'_>, judges: bool, whose: &str) -> Round {
+    let path = kept.told.map_or(&[][..], |told| told.path.as_slice());
+    let round = named(whose, path, kept.ask);
     let mut random = Random::new(hash_code(&u(&round)));
     let passages = &limit.passages;
     let people = people::People::new(passages);
@@ -150,7 +169,7 @@ pub fn round(limit: &Scope, told: Option<&Told<Cited>>, whose: &str) -> Round {
             questions.push(place);
         }
     }
-    questions.extend(in_words(limit));
+    questions.extend(in_words(limit, kept.ask, judges));
     if questions.len() < FEWEST {
         questions.clear();
     }

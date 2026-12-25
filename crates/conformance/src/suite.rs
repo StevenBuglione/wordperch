@@ -126,6 +126,7 @@ impl Shared {
 }
 
 mod oidc;
+mod test_me;
 
 #[derive(Debug)]
 pub struct Context<'a> {
@@ -305,6 +306,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(jobs::scenarios());
     all.extend(study::scenarios());
     all.extend(catch_up::scenarios());
+    all.extend(test_me::scenarios());
     all.extend(intelligence::scenarios());
     all.extend(vault::scenarios());
     all.extend(ai_settings::scenarios());

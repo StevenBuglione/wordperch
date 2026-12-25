@@ -2,15 +2,17 @@ use axum::body::Body;
 use axum::http::{Method, Request, header};
 use rusqlite::params;
 use serde_json::{Value, json};
-use wordperch_contract::types::TestRound;
+use wordperch_contract::types::{TestJudged, TestRound};
+use wordperch_core::reading::units;
 use wordperch_crypto::tokens::verifier;
+use wordperch_intelligence_api::rules::scope::paragraphs;
 use wordperch_store::now;
 
 use super::super::ai::space::tests::world::{ANN, BOB, BOOK, World, cookie_of, lines};
 use super::{route, serve};
 
 const LEDGER: &str = "work-ledger";
-const AT: i32 = 1_200;
+const AT: i32 = 1_000;
 
 fn tale() -> [(&'static str, String); 5] {
     let weather = lines(
@@ -46,6 +48,8 @@ fn tale() -> [(&'static str, String); 5] {
     ]
 }
 
+const WHY: &str = "Why do they need the ferry?";
+
 fn told() -> Value {
     let line = |text: &str, chapter: i32, href: &str, start: i32| json!({"text": text, "from": [{"chapter": chapter, "href": href, "start": start, "end": start + 20}]});
     json!({
@@ -56,15 +60,42 @@ fn told() -> Value {
             line("They argue about the ferry.", 2, "two", 0),
             line("Tomas hides the oar.", 3, "three", 0),
         ],
+        "ask": {"text": WHY, "points": [
+            line("The rope is broken", 2, "two", 0),
+            line("Nobody asked Nora", 3, "three", 0),
+        ]},
     })
 }
 
 impl World {
-    fn tell(&self) {
+    fn put(&self, edition: &str, book: &str) {
+        let old = ["reading_block", "reading_resource"].map(|table| format!("DELETE FROM {table} WHERE edition_id=?"));
+        for sql in old
+            .iter()
+            .map(String::as_str)
+            .chain(["DELETE FROM reading_edition WHERE id=?"])
+        {
+            self.db.execute(sql, [edition]).unwrap();
+        }
+        self.edition(edition, book, &tale());
         self.db
-            .execute("DELETE FROM reading_edition WHERE id='e1'", [])
+            .execute("DELETE FROM reading_block WHERE edition_id=?", [edition])
             .unwrap();
-        self.edition("e1", BOOK, &tale());
+        for (spine, (href, text)) in tale().iter().enumerate() {
+            let spine = i64::try_from(spine).unwrap();
+            for (at, (start, end)) in paragraphs(&units(text)).into_iter().enumerate() {
+                self.db
+                    .execute(
+                        "INSERT INTO reading_block VALUES(?,?,?,?,?,?,'x')",
+                        params![edition, format!("{href}-{at}"), href, spine, start, end],
+                    )
+                    .unwrap();
+            }
+        }
+    }
+
+    fn tell(&self) {
+        self.put("e1", BOOK);
         for (href, text) in tale().iter().take(3) {
             self.read(ANN, "e1", href, i32::try_from(text.encode_utf16().count()).unwrap());
         }
@@ -129,7 +160,7 @@ async fn questions_come_from_what_was_read_and_ask_no_ai() {
     assert_eq!(round, world.phone(ANN).await, "the same place asks the same");
     assert_eq!(round["chapters"].as_array().unwrap().len(), 4);
     let words = &round["questions"][2];
-    assert_eq!((&words["chapter"], &words["judged"]), (&json!(3), &json!(false)));
+    assert_eq!((&words["chapter"], &words["judged"]), (&json!(3), &json!(true)));
     for question in round["questions"].as_array().unwrap() {
         let from = &question["from"];
         assert_ne!(from["href"], "five");
@@ -157,6 +188,8 @@ async fn a_kept_catch_up_adds_the_order_until_the_book_is_private() {
     let round = world.phone(ANN).await;
     assert_eq!(kinds(&round), ["order", "voice", "place", "words"]);
     assert_ne!(round["round"], before["round"]);
+    assert_eq!(round["questions"][3]["prompt"], WHY);
+    assert!(!round.to_string().contains("Nobody asked Nora"), "{round}");
     let order = &round["questions"][0];
     let text = |id: &Value| {
         let choices = order["choices"].as_array().unwrap();
@@ -212,7 +245,7 @@ async fn a_book_the_reader_cannot_open_asks_nothing() {
     let copy = "INSERT INTO library_series(id) VALUES('work-ledger');
         INSERT INTO library_copy VALUES('work-ledger','work-ledger','c1','12','121','origin',0,NULL);";
     world.db.execute_batch(copy).unwrap();
-    world.edition("e3", LEDGER, &tale());
+    world.put("e3", LEDGER);
     world.read(ANN, "e3", "four", AT);
     let phone = format!("wordperch-reader={}", cookie_of(ANN));
     for (local, cookie) in [("books", phone), ("display/books", world.paired(ANN))] {
@@ -224,3 +257,5 @@ async fn a_book_the_reader_cannot_open_asks_nothing() {
         );
     }
 }
+
+mod judging;

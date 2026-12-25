@@ -2,8 +2,10 @@ use std::collections::HashMap;
 
 use super::voice::spoken;
 use super::*;
+use crate::rules::ahead::Ahead;
 use crate::rules::returning::until;
 use crate::rules::scope::ask_scope;
+use serde_json::json;
 use wordperch_core::reading::units;
 
 const FILLER: &str = "The rain went on and nobody in the valley could remember a longer autumn than that one. \
@@ -100,6 +102,13 @@ fn told(limit: &Scope, path: &[(&str, &str)]) -> Told<Cited> {
     }
 }
 
+fn by_path(told: &Told<Cited>) -> Kept<'_> {
+    Kept {
+        told: Some(told),
+        ask: None,
+    }
+}
+
 const PATH: &[(&str, &str)] = &[
     ("Nora brings the lantern to the mill.", "Nora carried the brass lantern"),
     ("They argue about the ferry.", "You will never see that ferry again"),
@@ -109,7 +118,7 @@ const PATH: &[(&str, &str)] = &[
 #[test]
 fn a_story_gives_a_voice_a_place_and_a_chapter_to_tell() {
     let limit = read(&story(), ("c4", 600));
-    let round = round(&limit, None, "one");
+    let round = round(&limit, Kept::default(), false, "one");
     let kinds: Vec<Kind> = round.questions.iter().map(|question| question.kind).collect();
     assert_eq!(kinds, [Kind::Voice, Kind::Place, Kind::Words]);
     let ids: Vec<&str> = round.questions.iter().map(|question| question.id.as_str()).collect();
@@ -129,7 +138,7 @@ fn a_story_gives_a_voice_a_place_and_a_chapter_to_tell() {
 fn a_voice_is_the_one_the_book_names_and_nobody_else_is_in_the_passage() {
     let limit = read(&story(), ("c4", 600));
     for seed in 0..40 {
-        let round = round(&limit, None, &format!("place {seed}"));
+        let round = round(&limit, Kept::default(), false, &format!("place {seed}"));
         let voice = of(&round, Kind::Voice)[0];
         let right = voice
             .choices
@@ -195,7 +204,7 @@ fn one_person_never_stands_there_under_two_names() {
     let mut sections = story();
     sections[0] = chapter(1, "Nora Hill carried the brass lantern up to the mill at Harrowgate.");
     sections[1] = chapter(2, talk);
-    let round = round(&read(&sections, ("c4", 600)), None, "one");
+    let round = round(&read(&sections, ("c4", 600)), Kept::default(), false, "one");
     assert_eq!(of(&round, Kind::Voice), Vec::<&Question>::new());
     assert_eq!(of(&round, Kind::Place).len(), 2);
 }
@@ -204,7 +213,7 @@ fn one_person_never_stands_there_under_two_names() {
 fn a_place_is_a_line_the_book_has_once() {
     let limit = read(&story(), ("c4", 600));
     for seed in 0..20 {
-        let round = round(&limit, None, &format!("place {seed}"));
+        let round = round(&limit, Kept::default(), false, &format!("place {seed}"));
         let place = of(&round, Kind::Place)[0];
         assert!(place.choices.is_empty() && place.answer.is_empty());
         let line = units(&lit(place));
@@ -224,7 +233,7 @@ fn nothing_after_the_place_is_ever_asked() {
     let offset = 600;
     let limit = read(&sections, ("c4", offset));
     for seed in 0..60 {
-        let round = round(&limit, None, &format!("place {seed}"));
+        let round = round(&limit, Kept::default(), false, &format!("place {seed}"));
         assert!(round.chapters.iter().all(|chapter| chapter.number <= 4));
         for question in &round.questions {
             let spot = &question.from.spot;
@@ -244,10 +253,13 @@ fn nothing_after_the_place_is_ever_asked() {
 #[test]
 fn the_same_place_asks_the_same() {
     let limit = read(&story(), ("c4", 600));
-    let first = round(&limit, None, "one");
-    assert_eq!(first, round(&limit, None, "one"));
-    assert_ne!(first.round, round(&limit, None, "two").round);
-    assert_ne!(first.round, round(&limit, Some(&told(&limit, PATH)), "one").round);
+    let first = round(&limit, Kept::default(), false, "one");
+    assert_eq!(first, round(&limit, Kept::default(), false, "one"));
+    assert_ne!(first.round, round(&limit, Kept::default(), false, "two").round);
+    assert_ne!(
+        first.round,
+        round(&limit, by_path(&told(&limit, PATH)), false, "one").round
+    );
 }
 
 #[test]
@@ -255,7 +267,7 @@ fn the_order_is_the_catch_ups_own_and_never_already_right() {
     let limit = read(&story(), ("c4", 600));
     let told = told(&limit, PATH);
     for seed in 0..20 {
-        let round = round(&limit, Some(&told), &format!("place {seed}"));
+        let round = round(&limit, by_path(&told), false, &format!("place {seed}"));
         let order = &round.questions[0];
         assert_eq!(order.kind, Kind::Order);
         let text = |id: &String| {
@@ -279,7 +291,7 @@ fn a_path_out_of_order_or_from_one_passage_is_not_asked() {
         ("They still argue.", "You will never see that ferry again"),
     ];
     for path in [&backwards[..], &twice[..], &PATH[..2]] {
-        let round = round(&limit, Some(&told(&limit, path)), "one");
+        let round = round(&limit, by_path(&told(&limit, path)), false, "one");
         assert_eq!(of(&round, Kind::Order), Vec::<&Question>::new());
     }
 }
@@ -291,7 +303,7 @@ fn a_book_without_speakers_gets_two_places_from_different_chapters() {
         2,
         "The parish of Pellworth voted for a new ferry on the first of March.",
     );
-    let round = round(&read(&sections, ("c4", 600)), None, "one");
+    let round = round(&read(&sections, ("c4", 600)), Kept::default(), false, "one");
     let places = of(&round, Kind::Place);
     assert_eq!(places.len(), 2);
     assert_ne!(places[0].from.spot.chapter, places[1].from.spot.chapter);
@@ -300,8 +312,80 @@ fn a_book_without_speakers_gets_two_places_from_different_chapters() {
 #[test]
 fn too_little_read_asks_nothing() {
     let sections = story();
-    let early = round(&read(&sections, ("c1", 200)), None, "one");
+    let early = round(&read(&sections, ("c1", 200)), Kept::default(), false, "one");
     assert_eq!(early.questions, []);
-    let nothing = round(&Scope::default(), None, "one");
+    let nothing = round(&Scope::default(), Kept::default(), false, "one");
     assert_eq!((nothing.questions, nothing.chapters), (Vec::new(), Vec::new()));
+}
+
+#[test]
+fn a_kept_question_is_asked_instead_of_the_plain_one_and_its_points_stay_out() {
+    let limit = read(&story(), ("c4", 600));
+    let points = told(&limit, &[PATH[1], PATH[2]]).path;
+    let ask = Ask {
+        text: "Why does Tomas hide the oar?".to_owned(),
+        points: points.clone(),
+    };
+    let kept = Kept {
+        told: None,
+        ask: Some(&ask),
+    };
+    let round = round(&limit, kept, true, "one");
+    let words = of(&round, Kind::Words)[0];
+    assert_eq!(words.prompt.as_deref(), Some("Why does Tomas hide the oar?"));
+    assert_eq!((words.chapter, words.judged), (None, Some(true)));
+    assert_eq!(words.from, points[0].from[0]);
+    let said = serde_json::to_string(&round).unwrap();
+    assert!(points.iter().all(|point| !said.contains(&point.text)), "{said}");
+    assert_ne!(round.round, super::round(&limit, Kept::default(), true, "one").round);
+}
+
+#[test]
+fn a_judged_point_may_use_the_readers_own_names_but_never_the_books_later_ones() {
+    let sections = story();
+    let limit = read(&sections, ("c4", 600));
+    let said = "Aragorn lost his oar, and somebody hid it.";
+    let judging = judging(&limit, None, "The Lamps", said).unwrap();
+    assert!(judging.passages.iter().all(|passage| passage.chapter == 3));
+    let at = judging
+        .passages
+        .iter()
+        .position(|one| string(&one.text).contains("broken oar"));
+    let point = |text: &str| json!({"text": text, "passages": [at.unwrap() + 1], "quote": "Tomas found the broken oar", "covered": true});
+    let texts: Vec<String> = limit.passages.iter().map(|one| string(&one.text)).collect();
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let ahead = Ahead::new(&texts, &[sections[4].1.as_str()]);
+    let answer = json!({"points": [
+        point("Tomas finds the oar, not Aragorn"),
+        point("Tomas hides the oar"),
+        point("The oar went to Legolas"),
+        point("Tomas gets married"),
+    ]});
+    let judged = judged(&limit, &ahead, &judging, said, &answer).unwrap();
+    let covered: Vec<&str> = judged.covered.iter().map(|point| point.text.as_str()).collect();
+    assert_eq!(
+        covered[..2],
+        ["Tomas finds the oar, not Aragorn", "Tomas hides the oar"]
+    );
+    assert!(!covered.contains(&"The oar went to Legolas"));
+    let one = json!({"points": [point("Tomas hides the oar")]});
+    assert_eq!(
+        super::judged(&limit, &ahead, &judging, said, &one),
+        None,
+        "one point is no answer"
+    );
+}
+
+#[test]
+fn a_very_long_chapter_is_judged_by_how_it_begins_and_ends() {
+    let mut sections = story();
+    let middle: Vec<String> = (0..200).map(|at| format!("Line {at}. {FILLER}\n")).collect();
+    let middle = middle.concat();
+    sections[2].1 = format!("Chapter 3: The Third Lamp\n{middle}Tomas hid the oar at the very end.\n");
+    let judging = judging(&read(&sections, ("c4", 600)), None, "The Lamps", "An oar.").unwrap();
+    let units: usize = judging.passages.iter().map(|passage| passage.text.len()).sum();
+    assert!(units <= 24_000, "{units}");
+    assert!(judging.prompt.contains("Line 0.") && judging.prompt.contains("at the very end"));
+    assert!(!judging.prompt.contains("Line 100."));
+    assert!(judging.passages.is_sorted_by_key(|passage| passage.start));
 }

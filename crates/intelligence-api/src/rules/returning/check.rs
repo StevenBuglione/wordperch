@@ -4,8 +4,9 @@ use serde::Deserialize;
 use serde_json::Value;
 use wordperch_core::utf16;
 
+use super::ask::{LEAST_POINTS, MOST_POINTS, POINT, QUESTION};
 use super::{
-    Line, MOST_FROM, MOST_OPEN, MOST_PATH, MOST_PRESENT, NOW, OPEN, PATH, PRESENT, SHORT, Someone, Spot, Told,
+    Ask, Line, MOST_FROM, MOST_OPEN, MOST_PATH, MOST_PRESENT, NOW, OPEN, PATH, PRESENT, SHORT, Someone, Spot, Told,
 };
 use crate::rules::ahead::{Ahead, Met};
 use crate::rules::ask::sentences;
@@ -37,6 +38,13 @@ struct Answer {
     open: Vec<Written>,
     present: Vec<Written>,
     path: Vec<Written>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Question {
+    text: String,
+    points: Vec<Written>,
 }
 
 struct Checking<'a> {
@@ -205,18 +213,65 @@ impl Checking<'_> {
     }
 }
 
-pub fn told(answer: &Value, passages: &[Passage], limit: &Scope, (ahead, met): (&Ahead, &Met)) -> Option<Told<Spot>> {
-    let answer = Answer::deserialize(answer).ok()?;
+fn checking<'a>(passages: &'a [Passage], limit: &Scope, (ahead, met): (&'a Ahead, &'a Met)) -> Checking<'a> {
     let read = limit
         .passages
         .iter()
         .flat_map(|passage| passage.text.iter().copied().chain([0x0A]));
-    let checking = Checking {
+    Checking {
         passages,
         read: read.collect(),
         ahead,
         met,
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Judged {
+    #[serde(flatten)]
+    line: Written,
+    covered: bool,
+}
+
+pub(in crate::rules) fn points(
+    answer: &Value,
+    passages: &[Passage],
+    limit: &Scope,
+    known: (&Ahead, &Met),
+) -> Vec<(Line<Spot>, bool)> {
+    let points = answer.get("points").map(Vec::<Judged>::deserialize);
+    let points = points.and_then(Result::ok).unwrap_or_default();
+    let checking = checking(passages, limit, known);
+    let within = |line: &Line<Spot>| line.from.iter().all(|spot| spot.within(limit));
+    let kept = points
+        .iter()
+        .filter_map(|point| Some((checking.line(&point.line, POINT)?, point.covered)));
+    kept.filter(|(line, _)| within(line)).collect()
+}
+
+pub fn asked(answer: &Value, passages: &[Passage], limit: &Scope, known: (&Ahead, &Met)) -> Option<Ask<Spot>> {
+    let question = Question::deserialize(answer.get("ask")?).ok()?;
+    let checking = checking(passages, limit, known);
+    let text = question.text.trim();
+    let mut points = checking.lines(&question.points, POINT);
+    points.truncate(MOST_POINTS);
+    let named = question.points.iter().flat_map(|point| &point.passages);
+    let sources: Vec<&Passage> = named.filter_map(|&number| checking.passage(number)).collect();
+    let good = text.ends_with(['?', '？', '؟'])
+        && utf16::utf16_len(text) <= QUESTION
+        && points.len() >= LEAST_POINTS
+        && checking.honest(text, &sources);
+    let ask = Ask {
+        text: text.to_owned(),
+        points,
     };
+    (good && ask.within(limit)).then_some(ask)
+}
+
+pub fn told(answer: &Value, passages: &[Passage], limit: &Scope, known: (&Ahead, &Met)) -> Option<Told<Spot>> {
+    let answer = Answer::deserialize(answer).ok()?;
+    let checking = checking(passages, limit, known);
     let now = checking.line(&answer.now, NOW)?;
     let order = |line: &Line<Spot>| {
         let first = line.from.first()?;
