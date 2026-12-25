@@ -25,7 +25,12 @@ def private_store(podman, folder):
     script = folder / "podman"
     options = [podman, "--root", folder / "root", "--runroot", folder / "run", "--tmpdir", folder / "tmp",
                "--network-config-dir", folder / "networks"]
-    script.write_text(f'#!/bin/sh\nexec {shlex.join(map(str, options))} "$@"\n')
+    private = {"HOME": "home", "XDG_CONFIG_HOME": "config", "XDG_DATA_HOME": "data",
+               "XDG_CACHE_HOME": "cache", "TMPDIR": "temporary"}
+    for name in private.values():
+        (folder / name).mkdir(mode=0o700)
+    exports = "".join(f"export {key}={shlex.quote(str(folder / name))}\n" for key, name in private.items())
+    script.write_text(f'#!/bin/sh\n{exports}exec {shlex.join(map(str, options))} "$@"\n')
     script.chmod(0o755)
     return script
 
