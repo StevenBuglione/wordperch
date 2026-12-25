@@ -652,4 +652,6 @@
     <string name="library_own_biography_goes">Your text will be deleted.</string>
     <string name="library_no_picture_found">No picture of this author was found.</string>
     <string name="library_no_biography_found">No biography of this author was found.</string>
+    <string name="library_couch_listen">Hear it and follow the words</string>
+    <string name="library_couch_focus">One word at a time</string>
 </resources>
