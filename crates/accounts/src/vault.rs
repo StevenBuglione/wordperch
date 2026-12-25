@@ -226,7 +226,8 @@ fn audit(
 }
 
 pub fn providers(db: &Connection, kind: &str) -> Result<Vec<String>> {
-    let mut statement = db.prepare("SELECT DISTINCT provider FROM reader_credential WHERE kind=? ORDER BY provider")?;
+    let mut statement =
+        db.prepare_cached("SELECT DISTINCT provider FROM reader_credential WHERE kind=? ORDER BY provider")?;
     let found = statement.query_map([kind], |row| row.get(0))?;
     Ok(found.collect::<rusqlite::Result<_>>()?)
 }
@@ -274,7 +275,7 @@ pub fn slot_of(db: &Connection, principal: &str, handle: &str) -> Result<Option<
 
 pub fn remove_every(tx: &Transaction<'_>, kind: &str, provider: &str, now: i64) -> Result<usize> {
     let held: Vec<(String, String)> = tx
-        .prepare("SELECT principal_id, handle FROM reader_credential WHERE kind=? AND provider=?")?
+        .prepare_cached("SELECT principal_id, handle FROM reader_credential WHERE kind=? AND provider=?")?
         .query_map([kind, provider], |row| Ok((row.get(0)?, row.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     for (principal, handle) in &held {
