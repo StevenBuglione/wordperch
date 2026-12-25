@@ -174,7 +174,7 @@ async fn an_added_book_counts_for_the_librarys_author_for_the_person_who_has_it(
     let before = [home.pages(&home.ada).await, home.pages(&home.bea).await];
     let [known] = home.authors_named(&home.bea, "Mara Quill").await.try_into().unwrap();
     let same = home.alone(&home.bea, &by("Mara Quill", "The Paper Boat")).await;
-    let turned = home.alone(&home.bea, &by("Quill, Mara", "The Salt Road")).await;
+    let turned = home.alone(&home.bea, &by("Mara QUILL", "The Salt Road")).await;
     let turned = home.fitted(&home.bea, &turned).await;
 
     let [shown] = home.authors_named(&home.bea, "Mara Quill").await.try_into().unwrap();
@@ -201,7 +201,7 @@ async fn an_added_book_counts_for_the_librarys_author_for_the_person_who_has_it(
     assert_eq!(home.ask(&home.bea, "POST", &path, Value::Null).await.status, 200);
     let [shown] = home.authors_named(&home.bea, "Mara Quill").await.try_into().unwrap();
     assert_eq!(shown["books"].as_i64(), known["books"].as_i64().map(|books| books + 1));
-    assert_eq!(home.authors_named(&home.bea, "Quill, Mara").await.len(), 1);
+    assert_eq!(home.authors_named(&home.bea, "Mara QUILL").await.len(), 1);
 }
 
 #[tokio::test]
