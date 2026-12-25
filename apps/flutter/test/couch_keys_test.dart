@@ -7,7 +7,7 @@ import 'support/couch.dart';
 void main() {
   testWidgets('opening the app reads on with one key', (tester) async {
     await Couch.app(tester, (couch) async {
-      expect(couch.focused, 'Resume');
+      expect(couch.focused, 'Listen');
       await couch.walk(
         'Read on after opening the app',
         [Remote.select],
@@ -17,19 +17,19 @@ void main() {
     });
   });
 
-  testWidgets('Up goes to the open tab and Down returns to Resume', (
+  testWidgets('Up goes to the open tab and Down returns to Listen', (
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
       await couch.walk('To the tab bar', [Remote.arrowUp], most: 1, to: 'Home');
-      await couch.walk('And in', [Remote.arrowDown], most: 1, to: 'Resume');
+      await couch.walk('And in', [Remote.arrowDown], most: 1, to: 'Listen');
     });
   });
 
   testWidgets('another tab is Back once and then sideways', (tester) async {
     await Couch.app(tester, (couch) async {
       await couch.press(Remote.arrowDown, 3);
-      expect(couch.focused, isNot('Resume'));
+      expect(couch.focused, isNot('Listen'));
       await couch.walk(
         'From deep in Home to Library',
         [Remote.goBack, Remote.arrowRight],

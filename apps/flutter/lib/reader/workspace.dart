@@ -15,6 +15,7 @@ import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
 import '../domain/study_shortcuts.dart';
 import '../kit.dart';
+import '../ui/couch/resume_key.dart';
 import 'activity_page.dart';
 import 'ask.dart';
 import 'awake.dart';
@@ -815,6 +816,20 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
   }
 
+  bool atBook = false;
+
+  Future<void> playKey() async {
+    if (atBook) return;
+    final parked = listening.item;
+    if (parked != null) {
+      return parked.player.canPause
+          ? parked.player.toggle()
+          : unawaited(read(parked.book));
+    }
+    final book = (await session.home).featured;
+    if (book != null && mounted && !atBook) unawaited(read(book));
+  }
+
   Future<void> read(
     CatalogBook book, [
     String? href,
@@ -860,6 +875,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     CatalogBook? current = book;
     while (mounted && current != null) {
       lastBook = current;
+      atBook = true;
       final reading = current;
       final arrival = resume == null && current == book ? launch : null;
       final fromDetails = routes?.showingBook(reading.id) ?? false;
@@ -906,6 +922,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ),
         ),
       );
+      atBook = false;
       resume = null;
       href = null;
       citation = null;
@@ -1312,39 +1329,45 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       ],
     );
     if (d.couch) {
-      return CouchShell(
-        session,
-        doors: [
-          for (final item in CouchShell.tabs(prefs, chats: chats))
-            (
-              item: item,
-              page: used.contains(item) ? page(item) : const SizedBox.shrink(),
-            ),
-        ],
-        search: search.query == null
-            ? const SizedBox.shrink()
-            : CouchSearch(
-                session,
-                search,
-                open: open,
-                visit: visitPassage,
-                person: (book, name) =>
-                    unawaited(read(book, null, null, false, name)),
-                ask: (question) =>
-                    unawaited(openChat(null, question: question, askNow: true)),
-                change: searched,
+      return ResumeKey(
+        () => unawaited(playKey()),
+        child: CouchShell(
+          session,
+          doors: [
+            for (final item in CouchShell.tabs(prefs, chats: chats))
+              (
+                item: item,
+                page: used.contains(item)
+                    ? page(item)
+                    : const SizedBox.shrink(),
               ),
-        selected: selected,
-        searching: selected == Destination.library && search.searching,
-        select: selectTab,
-        find: findBooks,
-        step: couchStep,
-        account: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 20,
-          children: [activity, account],
+          ],
+          search: search.query == null
+              ? const SizedBox.shrink()
+              : CouchSearch(
+                  session,
+                  search,
+                  open: open,
+                  visit: visitPassage,
+                  person: (book, name) =>
+                      unawaited(read(book, null, null, false, name)),
+                  ask: (question) => unawaited(
+                    openChat(null, question: question, askNow: true),
+                  ),
+                  change: searched,
+                ),
+          selected: selected,
+          searching: selected == Destination.library && search.searching,
+          select: selectTab,
+          find: findBooks,
+          step: couchStep,
+          account: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 20,
+            children: [activity, account],
+          ),
+          player: player,
         ),
-        player: player,
       );
     }
     final aside = player == null

@@ -2342,6 +2342,8 @@ class ReaderStrings {
   String get libraryContinueReading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ŕéåđîñĝ ŏñé ţ⟧" : "Continue reading";
   String get libraryContinueReadingHeading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé Ŕéåđîñĝ ŏñé ţ⟧" : "Continue Reading";
   String libraryContinueTitle(Object? v1) => _language == 'es' ? "Seguir con $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé $v1 ŏñé⟧" : "Continue $v1";
+  String get libraryCouchFocus => _language == 'es' ? "Palabra por palabra" : kDebugMode && _language == 'en-XA' ? "⟦Öñé ŵöŕđ åţ å ţîɱé ŏñé ţ⟧" : "One word at a time";
+  String get libraryCouchListen => _language == 'es' ? "Escúchalo y sigue las palabras" : kDebugMode && _language == 'en-XA' ? "⟦Ĥéåŕ îţ åñđ ƒöļļöŵ ţĥé ŵöŕđš ŏñé ţŵŏ⟧" : "Hear it and follow the words";
   String get libraryDetails => _language == 'es' ? "Detalles" : kDebugMode && _language == 'en-XA' ? "⟦Đéţåîļš ŏñ⟧" : "Details";
   String get libraryDied => _language == 'es' ? "Muerte" : kDebugMode && _language == 'en-XA' ? "⟦Đîéđ ŏ⟧" : "Died";
   String get libraryEditBiography => _language == 'es' ? "Editar la biografía" : kDebugMode && _language == 'en-XA' ? "⟦Éđîţ ƀîöĝŕåþĥý ŏñé⟧" : "Edit biography";
@@ -6595,6 +6597,7 @@ class ReaderStrings {
   String get tvComicSelectToRead => _language == 'es' ? "Selecciona para leerlo" : kDebugMode && _language == 'en-XA' ? "⟦Šéļéçţ ţö ŕéåđ îţ ŏñé ţ⟧" : "Select to read it";
   String get tvHintZoom => _language == 'es' ? "Seleccionar para ampliar · Abajo para Visualización" : kDebugMode && _language == 'en-XA' ? "⟦Šéļéçţ ţö žööɱ · Đöŵñ ƒöŕ Đîšþļåý ŏñé ţŵŏ ţĥ⟧" : "Select to zoom · Down for Display";
   String get tvHintZoomed => _language == 'es' ? "Flechas para moverte · Atrás para ver la página entera" : kDebugMode && _language == 'en-XA' ? "⟦Åŕŕöŵš ţö ɱöʋé · Ɓåçķ ƒöŕ ţĥé ŵĥöļé þåĝé ŏñé ţŵŏ ţĥŕé⟧" : "Arrows to move · Back for the whole page";
+  String get tvHoldForMore => _language == 'es' ? "Mantén pulsado OK para ver más" : kDebugMode && _language == 'en-XA' ? "⟦Ĥöļđ ÖĶ ƒöŕ ɱöŕé ŏñé ţ⟧" : "Hold OK for more";
   String tvListenEndsAt(Object? v1) => _language == 'es' ? "Termina a las $v1" : kDebugMode && _language == 'en-XA' ? "⟦Éñđš åţ $v1 ŏñ⟧" : "Ends at $v1";
   String get tvListenPaused => _language == 'es' ? "En pausa" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšéđ ŏñ⟧" : "Paused";
   String tvListenStartsIn(Object? v1) => _language == 'es' ? "Sigue en $v1 segundos" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îñ $v1 šéçöñđš ŏñé ţ⟧" : "Next in $v1 seconds";
@@ -6623,6 +6626,7 @@ class ReaderStrings {
   String get tvPlaceTwo => _language == 'es' ? "Dos lugares en este libro" : kDebugMode && _language == 'en-XA' ? "⟦Ţŵö þļåçéš îñ ţĥîš ƀööķ ŏñé ţŵŏ⟧" : "Two places in this book";
   String tvPlaceTwoBody(Object? v1, Object? v2) => _language == 'es' ? "Otro dispositivo está en «$v1». Esta tele está en «$v2»." : kDebugMode && _language == 'en-XA' ? "⟦Åñöţĥéŕ đéʋîçé îš åţ “$v1”. Ţĥîš ŢṼ îš åţ “$v2”. ŏñé ţŵŏ ţĥŕéé⟧" : "Another device is at “$v1”. This TV is at “$v2”.";
   String tvPlaceTwoNamed(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v1 está en «$v2». Esta tele está en «$v3»." : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš åţ “$v2”. Ţĥîš ŢṼ îš åţ “$v3”. ŏñé ţŵŏ⟧" : "$v1 is at “$v2”. This TV is at “$v3”.";
+  String get tvReadMore => _language == 'es' ? "Leer más" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ɱöŕé ŏñé⟧" : "Read more";
   String get tvReaderAboutBook => _language == 'es' ? "Sobre el libro" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ ţĥé ƀööķ ŏñé⟧" : "About the book";
   String get tvReaderAddBookmark => _language == 'es' ? "Añadir un marcador a esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ţĥîš þåĝé ŏñé ţ⟧" : "Bookmark this page";
   String get tvReaderAlignment => _language == 'es' ? "Alineación" : kDebugMode && _language == 'en-XA' ? "⟦Åļîĝñɱéñţ ŏñé⟧" : "Alignment";

@@ -98,9 +98,13 @@ class _CouchLibraryState extends State<CouchLibrary> {
           ]),
         ),
       if (shelf.authors.isNotEmpty)
-        PileLane(session, words.libraryAuthors, [
-          for (final one in shelf.authors) groupPile(context, one, _group),
-        ], all: _all(groups(GroupType.author), const ['authors'])),
+        AuthorLane(
+          session,
+          words.libraryAuthors,
+          shelf.authors,
+          _group,
+          all: _all(groups(GroupType.author), const ['authors']),
+        ),
     ];
   }
 

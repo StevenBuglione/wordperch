@@ -7502,5 +7502,13 @@
   "tvListenPaused": {
     "en": "Paused",
     "es": "En pausa"
+  },
+  "tvReadMore": {
+    "en": "Read more",
+    "es": "Leer más"
+  },
+  "tvHoldForMore": {
+    "en": "Hold OK for more",
+    "es": "Mantén pulsado OK para ver más"
   }
 }

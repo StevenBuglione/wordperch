@@ -10,9 +10,10 @@ class TvSpoken extends StatelessWidget {
   const TvSpoken(this.player, {super.key});
   final ListenController player;
 
-  static const waiting = .6, _near = 48.0, _between = 38.0, _middle = .4;
+  static const waiting = .6, _near = 48.0, _between = 38.0, _middle = .53;
 
   static double size(int letters) => switch (letters) {
+    <= 56 => 104,
     <= 90 => 88,
     <= 170 => 72,
     <= 280 => 60,
@@ -102,15 +103,7 @@ class TvSpoken extends StatelessWidget {
                     left: 0,
                     right: 0,
                     top: top + height + _between,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: _between - 8,
-                      children: [
-                        for (final next
-                            in track.sentences.skip(index + 1).take(3))
-                          other(next),
-                      ],
-                    ),
+                    child: other(track.sentences[index + 1]),
                   ),
               ],
             ),
