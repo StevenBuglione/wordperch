@@ -923,6 +923,7 @@ final class AddedBooks {
   const AddedBooks({
     required this.limits,
     required this.mayAdd,
+    required this.mayLookUp,
     required this.startsAs,
     required this.items,
   });
@@ -930,18 +931,21 @@ final class AddedBooks {
   factory AddedBooks.fromJson(Json json) => AddedBooks(
     limits: switch (json['limits']) { final v? => AddedBookLimits.fromJson(v as Json), _ => throw const FormatException('limits') },
     mayAdd: switch (json['mayAdd']) { final v? => v as bool, _ => throw const FormatException('mayAdd') },
+    mayLookUp: switch (json['mayLookUp']) { null => null, final v => v as bool },
     startsAs: switch (json['startsAs']) { final v? => AddedBookAudience.fromJson(v), _ => throw const FormatException('startsAs') },
     items: switch (json['items']) { final v? => [for (final e in v as List) AddedBook.fromJson(e as Json)], _ => throw const FormatException('items') },
   );
 
   final AddedBookLimits limits;
   final bool mayAdd;
+  final bool? mayLookUp;
   final AddedBookAudience startsAs;
   final List<AddedBook> items;
 
   Json toJson() => {
     'limits': limits.toJson(),
     'mayAdd': mayAdd,
+    'mayLookUp': mayLookUp == null ? null : mayLookUp!,
     'startsAs': startsAs.toJson(),
     'items': [for (final e in items) e.toJson()],
   };

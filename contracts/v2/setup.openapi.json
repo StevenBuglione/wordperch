@@ -12932,12 +12932,16 @@
       "AddedBooks": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["limits", "mayAdd", "startsAs", "items"],
+        "required": ["limits", "mayAdd", "mayLookUp", "startsAs", "items"],
         "properties": {
           "limits": {"$ref": "#/components/schemas/AddedBookLimits"},
           "mayAdd": {
             "type": "boolean",
             "description": "Whether this person may add books. Without it they still see and remove what they added."
+          },
+          "mayLookUp": {
+            "type": ["boolean", "null"],
+            "description": "True when at least one outside source for books is on, so a book can be looked up and searched for. Otherwise it is left out."
           },
           "startsAs": {"$ref": "#/components/schemas/AddedBookAudience"},
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBook"}}
