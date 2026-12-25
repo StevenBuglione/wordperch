@@ -19,12 +19,11 @@ Future<T?> showCouchPanel<T>(
       ? Duration.zero
       : const Duration(milliseconds: 360),
   pageBuilder: (context, _, _) => Align(
-    alignment: AlignmentDirectional.centerEnd,
+    alignment: AlignmentDirectional.topEnd,
     child: Padding(
       padding: const EdgeInsets.all(36),
       child: SizedBox(
         width: width,
-        height: double.infinity,
         child: CouchGlass(
           radius: 44,
           child: Material(

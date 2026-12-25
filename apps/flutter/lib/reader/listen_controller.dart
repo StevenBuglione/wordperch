@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/api.dart' show ApiFailure;
 import '../data/server_speech.dart';
+import '../domain/aloud_time.dart';
 import '../domain/narration.dart';
 import '../domain/server_voice.dart';
 import '../domain/text_anchor.dart';
@@ -141,7 +142,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     return total == 0 ? 1 : (170 * rate / (6 * total)).clamp(1 / total, 1.0);
   }
 
-  static const wordsAMinute = 170;
+  static const wordsAMinute = AloudTime.wordsAMinute;
   double get chapterMinutes =>
       (track.words.length - track.word(r.offset)) / (wordsAMinute * rate);
   int get minutesLeft => chapterMinutes.floor();
