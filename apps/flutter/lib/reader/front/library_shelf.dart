@@ -30,6 +30,7 @@ class LibraryShelf {
     this.arriving,
     this.partial = false,
     this.away,
+    this.missed = const {},
   });
   final List<CatalogBook> newest;
   final int total;
@@ -40,6 +41,7 @@ class LibraryShelf {
   final Arrival? arriving;
   final bool partial;
   final Object? away;
+  final Map<String, Object> missed;
 
   static const few = 8, states = ['reading', 'unread', 'finished'];
   static const _grid = 18, _stacks = 12, _rows = 3;
@@ -56,6 +58,45 @@ class LibraryShelf {
     arriving: late,
     partial: partial,
   );
+
+  LibraryShelf keeping(LibraryShelf? before) {
+    final late = {...missed};
+    T kept<T>(String part, T now, T? was, bool Function(T was) holds) {
+      if (was == null || !late.containsKey(part) || !holds(was)) return now;
+      late.remove(part);
+      return was;
+    }
+
+    final done = kept(
+      'finished',
+      null,
+      before?.tiles['finished'],
+      (one) => one != null,
+    );
+    return LibraryShelf(
+      newest: newest,
+      total: total,
+      syncing: syncing,
+      tiles: {...tiles, 'finished': ?done},
+      series: kept('series', series, before?.series, (all) => all.isNotEmpty),
+      authors: kept(
+        'authors',
+        authors,
+        before?.authors,
+        (all) => all.isNotEmpty,
+      ),
+      collections: kept(
+        'collections',
+        collections,
+        before?.collections,
+        (all) => all.isNotEmpty,
+      ),
+      arriving: arriving,
+      partial: partial,
+      away: away,
+      missed: late,
+    );
+  }
 
   static int count(ShelfPage page) =>
       page.total ?? page.counts['all'] ?? page.books.length;
@@ -90,11 +131,20 @@ class LibraryShelf {
       if (page.books.isEmpty) return found;
       early?.call(found);
     }
+    final missed = <String, Object>{};
+    void Function(Object) misses(String part) =>
+        (error) => missed[part] = error;
     final (tiles, series, authors, collections) = await (
-      _tiles(session, kept),
-      _quietly(session.browse.index(GroupType.series, covers: 3)),
-      _quietly(session.browse.index(GroupType.author, covers: 3)),
-      _quietly(named(session)),
+      _tiles(session, kept, misses),
+      _quietly(
+        session.browse.index(GroupType.series, covers: 3),
+        misses('series'),
+      ),
+      _quietly(
+        session.browse.index(GroupType.author, covers: 3),
+        misses('authors'),
+      ),
+      _quietly(named(session, misses('collections')), misses('collections')),
     ).wait;
     return LibraryShelf(
       newest: page.books.take(_grid).toList(),
@@ -107,6 +157,7 @@ class LibraryShelf {
       ).take(math.max(rows, _stacks)).toList(),
       authors: authorsFirst(authors ?? const []).take(rows).toList(),
       collections: (collections ?? const []).take(rows).toList(),
+      missed: missed,
     );
   }
 
@@ -140,20 +191,31 @@ class LibraryShelf {
     return [for (final (_, one) in rows) one];
   }
 
-  static Future<T?> _quietly<T>(Future<T> request) async {
+  static Future<T?> _quietly<T>(
+    Future<T> request, [
+    void Function(Object error)? missed,
+  ]) async {
     try {
       return await request;
-    } on Exception {
+    } on Exception catch (error) {
+      if (!_answered(error)) missed?.call(error);
       return null;
     }
   }
 
+  static bool _answered(Object error) =>
+      error is ApiFailure &&
+      error.status ~/ 100 == 4 &&
+      !const {401, 408, 429}.contains(error.status);
+
   static Future<Map<String, ShelfTile>> _tiles(
     LibrarySession session,
     List<SavedEntry> kept,
+    void Function(Object) Function(String part) misses,
   ) async {
     final pages = await Future.wait([
-      for (final state in states) _quietly(session.catalog.page(status: state)),
+      for (final state in states)
+        _quietly(session.catalog.page(status: state), misses(state)),
     ]);
     return {
       for (final (i, state) in states.indexed)
@@ -179,11 +241,13 @@ class LibraryShelf {
     ]..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  static Future<List<NamedShelf>> named(LibrarySession session) async {
-    final (shelves, lists) = await (
-      ApiCalls(session.api).readerShelves(covers: 3),
-      _quietly(session.shelves.lists()),
-    ).wait;
+  static Future<List<NamedShelf>> named(
+    LibrarySession session, [
+    void Function(Object error)? missed,
+  ]) async {
+    final asked = _quietly(session.shelves.lists(), missed);
+    final shelves = await ApiCalls(session.api).readerShelves(covers: 3);
+    final lists = await asked;
     return [
       for (final wire.ReaderShelf shelf in [
         ...?shelves.mine,

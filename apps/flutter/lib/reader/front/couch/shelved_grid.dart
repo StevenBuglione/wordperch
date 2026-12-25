@@ -6,11 +6,9 @@ import '../../../data/browse.dart';
 import '../../../data/catalog.dart';
 import '../../../domain/letter_steps.dart';
 import '../../../kit.dart';
-import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/grid.dart';
 import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
-import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../reading_time.dart';
@@ -95,6 +93,7 @@ class FeedShelf extends StatelessWidget {
     this.feed,
     this.open, {
     required this.memory,
+    required this.missed,
     this.handle,
     super.key,
   });
@@ -103,18 +102,13 @@ class FeedShelf extends StatelessWidget {
   final BookAction open;
   final Object memory;
   final CouchGridHandle? handle;
+  final Widget Function(Object? problem, VoidCallback retry) missed;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: feed,
     builder: (context, _) {
-      if (feed.problem case final problem? when feed.empty) {
-        return SliverToBoxAdapter(
-          child: CouchBand(
-            child: Notice(humanError(problem), retry: feed.retry),
-          ),
-        );
-      }
+      if (feed.empty && !feed.waiting) return missed(feed.problem, feed.retry);
       if (feed.waiting) {
         return const SliverToBoxAdapter(
           child: SizedBox(height: 420, child: CouchWaiting()),
@@ -161,7 +155,9 @@ class _Coming extends StatelessWidget {
       height: ShelvedLook.poster.height,
       decoration: BoxDecoration(
         color: Color.alphaBlend(
-          Tones.of(context).ink.withValues(alpha: .08),
+          Tones.of(
+            context,
+          ).ink.withValues(alpha: Standing.of(context) ? .25 : .12),
           CouchFlat.color,
         ),
         borderRadius: BorderRadius.circular(15),
