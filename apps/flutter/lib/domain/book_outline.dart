@@ -76,3 +76,46 @@ bool onlyItsNumber(String name, int number) {
   };
   return said == number;
 }
+
+final _spoken = RegExp(
+  r'^(?:chapter|cap[ií]tulo)\s+(?:(\d{1,3})|([ivxlc]+))\b',
+  caseSensitive: false,
+);
+
+final _leading = RegExp(
+  r'^(?:(\d{1,3})|([ivxlc]+))\s*(?:[.:)–—-]\s*\S|[.:]?$)',
+  caseSensitive: false,
+);
+
+final _wellFormed = RegExp(
+  r'^c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$',
+  caseSensitive: false,
+);
+
+int? _numberOf(RegExpMatch? found, {required bool spoken}) {
+  if (found == null) return null;
+  if (found[1] case final digits?) return int.parse(digits);
+  final numeral = found[2]!;
+  final initial = numeral.length == 1 && 'cl'.contains(numeral.toLowerCase());
+  if (!_wellFormed.hasMatch(numeral) || initial && !spoken) return null;
+  return _roman(numeral);
+}
+
+int? numberSaidBy(OutlineEntry entry) =>
+    _numberOf(_spoken.firstMatch(entry.title), spoken: true) ??
+    (entry.depth > 0
+        ? null
+        : _numberOf(_leading.firstMatch(entry.title), spoken: false));
+
+final _division = RegExp(
+  r'^(?:part|parte|book|libro|volume|volumen)\b',
+  caseSensitive: false,
+);
+
+bool chaptersShareFiles(List<OutlineEntry> entries) {
+  final seen = <int>{};
+  return entries
+      .where((entry) => entry.depth == 0 || _spoken.hasMatch(entry.title))
+      .where((entry) => !_division.hasMatch(entry.title))
+      .any((entry) => !seen.add(entry.section));
+}
