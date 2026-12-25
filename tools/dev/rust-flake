@@ -37,6 +37,8 @@ if [[ $kind == source ]]; then
     plugins/sdk/rust/src/manifest/thinking.rs
     plugins/sdk/rust/src/manifest/voice.rs
     # The live voice checks the SDK and the server share (#311).
+    plugins/sdk/cli/src/release.rs
+    plugins/sdk/cli/src/release/evidence.rs
     plugins/sdk/harness/src/checks.rs
     plugins/voice-agents/realtime/src/service.rs
     # The agent runtime's Go helpers, which the server package carries (#268).
