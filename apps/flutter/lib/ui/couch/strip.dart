@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../tones.dart';
 import '../typography.dart';
 import 'bands.dart';
+import 'standing.dart';
 
 class CouchStrip extends StatefulWidget {
   const CouchStrip(
@@ -99,25 +100,28 @@ class CouchStripState extends State<CouchStrip> {
           focused: lit,
           label: '${widget.name}, ${widget.letters[_at]}',
           excludeSemantics: true,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final each = box.maxHeight / widget.letters.length;
-              final size = (each * .74).clamp(12.0, 23.0);
-              return Column(
-                children: [
-                  for (final (i, letter) in widget.letters.indexed)
-                    SizedBox(
-                      height: each,
-                      child: _letter(
-                        context,
-                        letter,
-                        size,
-                        lit: lit && i == _at,
+          child: Standing(
+            lit,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final each = box.maxHeight / widget.letters.length;
+                final size = (each * .74).clamp(12.0, 23.0);
+                return Column(
+                  children: [
+                    for (final (i, letter) in widget.letters.indexed)
+                      SizedBox(
+                        height: each,
+                        child: _letter(
+                          context,
+                          letter,
+                          size,
+                          lit: lit && i == _at,
+                        ),
                       ),
-                    ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
         );
       },
@@ -130,6 +134,8 @@ class CouchStripState extends State<CouchStrip> {
     double size, {
     required bool lit,
   }) => OverflowBox(
+    minHeight: 0,
+    minWidth: 0,
     maxHeight: CouchStrip.wide,
     maxWidth: CouchStrip.wide,
     child: Container(

@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/browse.dart';
 import '../../../data/catalog.dart';
+import '../../../domain/cover_title.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/standing.dart';
 import '../../artwork.dart';
 import '../../library_session.dart';
+import '../cover_faces.dart';
 import '../portrait.dart';
 import '../seated_cover.dart';
 import 'look.dart';
@@ -192,28 +194,7 @@ class AuthorFace extends StatelessWidget {
     child: SizedBox.square(
       dimension: size,
       child: switch (author.covers.firstOrNull) {
-        final book? => Stack(
-          alignment: Alignment.center,
-          children: [
-            CoverWash(session, book, Size.square(size)),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(5),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x73000000),
-                    blurRadius: 20,
-                    offset: Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(5),
-                child: WholeCover(session, book, Size.square(size * .7)),
-              ),
-            ),
-          ],
-        ),
+        final book? => _OnItsColour(session, book, size),
         null => Center(
           child: SizedBox(
             width: size * .47,
@@ -223,6 +204,64 @@ class AuthorFace extends StatelessWidget {
         ),
       },
     ),
+  );
+}
+
+class _OnItsColour extends StatelessWidget {
+  const _OnItsColour(this.session, this.book, this.size);
+  final LibrarySession session;
+  final CoverRef book;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: CoverFaces.of(session).watch(book),
+    builder: (context, face, _) {
+      final shape = face?.shape ?? 2 / 3;
+      final tall = shape > 1 ? size * .7 / shape : size * .7;
+      final wide = tall * shape;
+      final plain = PlainCover(
+        coverTitle(book.title),
+        wide,
+        author: book.author,
+      );
+      return ColoredBox(
+        color: face?.tint(context, book.title) ?? Tones.of(context).raised,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (!book.drawn) Positioned.fill(child: SoftCover(session, book)),
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x73000000),
+                    blurRadius: 20,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: SizedBox(
+                  width: wide,
+                  height: tall,
+                  child: book.drawn
+                      ? plain
+                      : CoverImage(
+                          session,
+                          book.id,
+                          width: wide,
+                          height: tall,
+                          fallback: plain,
+                        ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }
 

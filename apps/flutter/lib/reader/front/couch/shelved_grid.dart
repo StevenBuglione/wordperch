@@ -56,10 +56,10 @@ CouchGrid _grid(
   cell: cell,
 );
 
-String posterFacts(BuildContext context, CatalogBook book) {
+String? posterFacts(BuildContext context, CatalogBook book) {
   final words = context.words;
   final minutes = readingMinutes(context, book);
-  return [
+  final facts = [
     ?switch (book.firstPublished ?? book.year) {
       final year? when year > 0 => '$year',
       _ => null,
@@ -68,7 +68,8 @@ String posterFacts(BuildContext context, CatalogBook book) {
       words.adminUptimeHours((minutes / 60).round(), (minutes / 60).round())
     else if (minutes != null && minutes > 0)
       spelledTime(words, minutes),
-  ].join(' · ');
+  ];
+  return facts.isEmpty ? null : facts.join(' · ');
 }
 
 Widget shelvedBook(
@@ -79,8 +80,8 @@ Widget shelvedBook(
   child: Poster(
     session,
     CoverRef.of(book),
-    ShelvedLook.poster,
-    line: posterFacts(context, book),
+    ShelvedLook.wide,
+    says: posterFacts(context, book),
   ),
 );
 

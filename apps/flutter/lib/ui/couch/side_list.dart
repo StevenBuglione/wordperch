@@ -75,6 +75,8 @@ class CouchSideListState extends State<CouchSideList> {
     super.dispose();
   }
 
+  bool get here => _node.hasPrimaryFocus;
+
   void enter() => _node.requestFocus();
 
   void _moved() {
@@ -153,7 +155,9 @@ class CouchSideListState extends State<CouchSideList> {
           })
           ..ensureVisualUpdate();
       }
-      return KeyEventResult.handled;
+      return key == inward || again
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
     }
     if (!CouchKeys.upright(key)) return KeyEventResult.ignored;
     if (again && _steps.elapsedMilliseconds < _pace) {

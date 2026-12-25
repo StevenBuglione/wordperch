@@ -39,15 +39,16 @@ Future<void> _library(
   settings: settings,
   (couch) async {
     await couch.back();
-    await couch.along(Remote.arrowRight, 'Library');
+    await couch.along(Remote.arrowDown, 'Library');
+    await couch.press(Remote.select);
+    await couch.settle();
     expect(find.byType(CouchLibrary), findsOneWidget);
+    expect(couch.lit, ['Recently added']);
     await body(couch);
   },
 );
 
 Future<void> _toBooks(Couch couch) async {
-  await couch.press(Remote.arrowDown);
-  expect(couch.lit, ['Recently added']);
   await couch.press(Remote.arrowRight);
   expect(couch.focused, startsWith('Tide '));
 }
@@ -57,7 +58,7 @@ FrontServer _wide() => FrontServer(
   series: ['The Harbour', 'Winter Roads'],
   authors: [
     for (final letter in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.characters)
-      '$letter. Linden',
+      '${letter}arden',
   ],
 );
 
@@ -65,9 +66,12 @@ void main() {
   testWidgets('the list changes the books after a short rest', (tester) async {
     final server = _wide();
     await _library(tester, server: server, (couch) async {
-      await couch.press(Remote.arrowDown);
       expect(find.byType(FeedShelf), findsOneWidget);
-      await couch.along(Remote.arrowDown, 'Series');
+      for (var i = 0; i < 8 && couch.focused != 'Series'; i++) {
+        await tester.sendKeyEvent(Remote.arrowDown, platform: 'android');
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      expect(couch.lit, ['Series']);
       expect(find.byType(FeedShelf), findsOneWidget);
       await tester.pump(CouchSideList.rests);
       await couch.settle(2);
@@ -77,12 +81,15 @@ void main() {
       expect(couch.focused, startsWith('The Harbour'));
       await couch.press(Remote.arrowLeft);
       expect(couch.lit, ['Series']);
+      await couch.press(Remote.arrowLeft);
+      expect(couch.lit, ['Library']);
+      await couch.press(Remote.arrowRight);
+      expect(couch.lit, ['Series']);
     });
   });
 
   testWidgets('OK and Right show the list’s choice at once', (tester) async {
     await _library(tester, server: _wide(), (couch) async {
-      await couch.press(Remote.arrowDown);
       await couch.along(Remote.arrowDown, 'Series');
       await tester.sendKeyEvent(Remote.select, platform: 'android');
       await tester.pump();
@@ -114,16 +121,15 @@ void main() {
 
   testWidgets('Right from the last column reaches the letters', (tester) async {
     await _library(tester, server: _wide(), (couch) async {
-      await couch.press(Remote.arrowDown);
       await couch.along(Remote.arrowDown, 'Authors');
       await couch.press(Remote.arrowRight);
-      expect(couch.focused, startsWith('A. Linden'));
+      expect(couch.focused, startsWith('Aarden'));
       await couch.press(Remote.arrowRight, 6);
-      expect(couch.lit, ['F']);
+      expect(couch.focused, 'Letters, F');
       await couch.press(Remote.arrowDown, 3);
-      expect(couch.lit, ['I']);
+      expect(couch.focused, 'Letters, I');
       await couch.press(Remote.arrowLeft);
-      expect(couch.focused, startsWith('I. Linden'));
+      expect(couch.focused, startsWith('Iarden'));
     });
   });
 
@@ -235,7 +241,6 @@ void main() {
     }
 
     await _library(tester, replies: answer, (couch) async {
-      await couch.press(Remote.arrowDown);
       await couch.along(Remote.arrowDown, 'Collections');
       await couch.press(Remote.arrowRight);
       final shelf = couch.focused;
@@ -254,8 +259,7 @@ void main() {
   testWidgets('the account menu is one row per press', (tester) async {
     await _library(tester, (couch) async {
       await couch.back();
-      await couch.press(Remote.arrowUp);
-      await couch.press(Remote.arrowRight, 6);
+      await couch.press(Remote.arrowUp, 8);
       await couch.press(Remote.select);
       await couch.settle();
       expect(couch.focused, 'Reading activity');

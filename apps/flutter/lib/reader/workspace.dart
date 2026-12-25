@@ -1057,6 +1057,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     ),
   );
 
+  Future<void> couchSettings() =>
+      showPage<void>(context, CouchSettings(session, leave: widget.exit));
+
   Future<void> profile() async {
     if (displayOf(context).mobile && !session.api.isDisplay) {
       return openSettingsMenu(
@@ -1089,7 +1092,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         couch ? CouchActivity(session, open) : ActivityPage(session, open),
       );
     } else if (item == AccountAction.settings && couch) {
-      await showPage<void>(context, CouchSettings(session, leave: widget.exit));
+      await couchSettings();
     } else if (item == AccountAction.settings) {
       await openSettingsMenu(
         context,
@@ -1441,12 +1444,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           select: selectTab,
           find: findBooks,
           step: couchStep,
-          account: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 20,
-            children: [activity, account],
-          ),
-          player: player,
+          name: widget.reader.name,
+          profile: () => unawaited(profile()),
+          settings: () => unawaited(couchSettings()),
+          activity: activity,
+          player: player is CallStrip ? player : null,
         ),
       );
     }

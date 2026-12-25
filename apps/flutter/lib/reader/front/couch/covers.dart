@@ -6,15 +6,16 @@ import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
+import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
 import '../parts.dart';
 import '../reading_length.dart';
-import '../seated_cover.dart';
 import 'hold_hint.dart';
 import 'hold_menu.dart';
-import 'lit.dart';
 import 'look.dart';
+import 'poster.dart';
+import 'tales.dart';
 
 class CoverCell extends StatelessWidget {
   const CoverCell({
@@ -126,8 +127,6 @@ class BookLane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = CouchSize.cover;
-    final timed = says == CoverWords.time;
-    final placed = says == CoverWords.place;
     return CouchBand(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,12 +138,7 @@ class BookLane extends StatelessWidget {
             start: start,
             count: books.length + (all == null ? 0 : 1),
             width: cover.width,
-            height: CoverCell.extent(
-              context,
-              cover.height,
-              over: timed,
-              shares: placed,
-            ),
+            height: cover.height,
             name: (i) => i == books.length
                 ? '$title, ${all!.name}'
                 : bookName(context, books[i], says),
@@ -175,31 +169,29 @@ Widget bookCell(
   CoverWords says,
   Size cover,
 ) => HoldHint(
-  child: LightsPage(
+  child: Poster(
     session,
     CoverRef.of(book),
-    _coverCell(context, session, book, says, cover),
+    cover.width,
+    says: posterLine(context, session, book, says),
   ),
 );
 
-Widget _coverCell(
+String? posterLine(
   BuildContext context,
   LibrarySession session,
   CatalogBook book,
   CoverWords says,
-  Size cover,
-) => CoverCell(
-  cover: SeatedCover(session, CoverRef.of(book), cover.height, seat: cover),
-  height: cover.height,
-  title: book.title,
-  over: says == CoverWords.time ? readingLength(context, book) : null,
-  note: switch (says) {
-    CoverWords.author => book.author,
-    CoverWords.place => placeStanding(context, book),
-    CoverWords.time => null,
-  },
-  share: says == CoverWords.place ? book.share : null,
-);
+) => switch (says) {
+  CoverWords.place => placeStanding(context, book) ?? book.author,
+  CoverWords.time => readingLength(context, book) ?? book.author,
+  CoverWords.author when book.percent > 0 && !book.estimate => placeStanding(
+    context,
+    book,
+  ),
+  CoverWords.author =>
+    BookTales.of(session).now(book).aloud(context.words) ?? book.author,
+};
 
 class AllCell extends StatelessWidget {
   const AllCell(this.name, {this.size = CouchSize.cover, super.key});
@@ -212,7 +204,7 @@ class AllCell extends StatelessWidget {
     child: SizedBox.fromSize(
       size: size,
       child: CouchCard(
-        radius: 14,
+        radius: 20,
         padding: const EdgeInsets.all(20),
         child: Center(
           child: text(

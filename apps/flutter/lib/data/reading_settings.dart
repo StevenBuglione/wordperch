@@ -119,6 +119,7 @@ class ReadingSettings {
           'reader.wpm',
           'reader.focusTried',
           'reader.holdHints',
+          'reader.tvMenu',
           ?wayKey,
           if (own != null) 'reader.offered.$own',
           'listen.voice',
@@ -217,6 +218,11 @@ class ReadingSettings {
   void hintHold() => _apply({'reader.holdHints': '${_holdHints + 1}'});
   void learnHold() {
     if (!holdLearned) _apply({'reader.holdHints': '3'});
+  }
+
+  bool get menuLearned => _values['reader.tvMenu'] == '1';
+  void learnMenu() {
+    if (!menuLearned) _apply({'reader.tvMenu': '1'});
   }
 
   Appearance get appearance =>

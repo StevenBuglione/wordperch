@@ -103,6 +103,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
     if (!CouchKeys.moves(event) || !CouchKeys.sideways(key)) {
       return KeyEventResult.ignored;
     }
+    if (_side.currentState?.here ?? false) return KeyEventResult.ignored;
     if (!_handle.focused || event is KeyRepeatEvent) {
       return KeyEventResult.handled;
     }
@@ -125,7 +126,9 @@ class _CouchLibraryState extends State<CouchLibrary> {
 
   GroupType? _worth(GroupType type) {
     final rows = _rows(type);
-    return rows.length >= 24 && rows.every((row) => row.letter != null)
+    return rows.length >= 24 &&
+            rows.every((row) => row.letter != null) &&
+            _letters(type).length > 3
         ? type
         : null;
   }
@@ -192,8 +195,8 @@ class _CouchLibraryState extends State<CouchLibrary> {
     );
   }
 
-  static double _up(LibraryView view) =>
-      view == const PartView(LibraryPart.authors) ? 0 : 4;
+  static double _down(LibraryView view) =>
+      view == const PartView(LibraryPart.authors) ? 34 : 24;
 
   Widget _page(BuildContext context, LibraryContents contents) {
     final room = MediaQuery.paddingOf(context);
@@ -211,7 +214,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
               memory: ('tv-library', _view),
               [
                 SliverToBoxAdapter(
-                  child: SizedBox(height: room.top - _up(_view)),
+                  child: SizedBox(height: room.top + _down(_view)),
                 ),
                 _grid(contents),
               ],
@@ -223,21 +226,23 @@ class _CouchLibraryState extends State<CouchLibrary> {
           top: 0,
           bottom: 0,
           width: CouchSideList.wide,
-          child: CouchSideList(
-            key: _side,
-            items: contents.items(context),
-            chosen: _view,
-            choose: _choose,
-            into: _handle.enter,
-            top: room.top - 5,
-            bottom: room.bottom + 40,
-            first: true,
+          child: CouchBands(
+            child: CouchSideList(
+              key: _side,
+              items: contents.items(context),
+              chosen: _view,
+              choose: _choose,
+              into: _handle.enter,
+              top: room.top + 23,
+              bottom: room.bottom + 40,
+              first: true,
+            ),
           ),
         ),
         if (lettered != null)
           Positioned(
             right: 24,
-            top: room.top,
+            top: room.top + 24,
             bottom: _stripUp,
             width: CouchStrip.wide,
             child: CouchStrip(

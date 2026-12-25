@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/catalog.dart';
 import '../../../ui/book_cloth.dart';
 import '../../../ui/couch/glow.dart';
-import '../../../ui/couch/standing.dart';
 import '../../../ui/cover_colors.dart';
 import '../../device_style.dart';
 import '../../library_session.dart';
@@ -96,36 +95,4 @@ class _BookSkyState extends State<BookSky> {
 
   @override
   Widget build(BuildContext context) => CouchSky(veil: widget.veil);
-}
-
-class LightsPage extends StatefulWidget {
-  const LightsPage(this.session, this.book, this.child, {super.key});
-  final LibrarySession session;
-  final CoverRef book;
-  final Widget child;
-
-  @override
-  State<LightsPage> createState() => _LightsPageState();
-}
-
-class _LightsPageState extends State<LightsPage> {
-  bool _up = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final up = Standing.of(context);
-    if (up && !_up) {
-      BookGlow.show(
-        context,
-        widget.session,
-        widget.book,
-        after: BookGlow.settles,
-      );
-    }
-    _up = up;
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }
