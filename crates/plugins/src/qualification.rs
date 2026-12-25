@@ -2,10 +2,9 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use serde::Deserialize;
-use wasmtime::component::Component;
 use wordperch_harness_api::{AccountState, Conversation, Input, Operation, Outcome, Output, Task};
 
-use crate::harness::{Bounds, Translator};
+use crate::harness::Translator;
 
 pub const MEDIA_TYPE: &str = "application/vnd.wordperch.plugin.scenarios.v1+json";
 
@@ -169,11 +168,7 @@ impl Suite {
 
 pub async fn replay(component: Vec<u8>, scenarios: &[u8]) -> Result<(), &'static str> {
     let suite = Suite::parse(scenarios)?;
-    let build = tokio::task::spawn_blocking(move || {
-        let engine = crate::engine::ticking().ok()?;
-        let abi = Component::new(&engine, component).ok()?;
-        Translator::of(engine, &abi, Bounds::default()).ok()
-    });
+    let build = tokio::task::spawn_blocking(move || crate::package::candidate(&component));
     let translator = build
         .await
         .ok()

@@ -10,6 +10,7 @@ use crate::blocks::{self, Blocks, Subject, WORDPERCH};
 use wordperch_artifacts::signing::Keys;
 
 pub(crate) struct Offered {
+    pub release: wordperch_contract::types::MarketplaceRelease,
     pub registry: RegistryOut,
     pub entry: CatalogEntry,
     pub action: &'static str,
@@ -55,6 +56,7 @@ impl Registries {
     }
 
     pub(crate) async fn offered(&self, host: &impl Host) -> Result<AllOffered, Error> {
+        self.reconcile(host).await?;
         let mut all = AllOffered::default();
         let registries = self.registries()?.registries;
         if registries.is_empty() {
@@ -97,6 +99,7 @@ impl Registries {
                     key: Some(&opened.signed_by),
                 });
                 all.offered.push(Offered {
+                    release: super::receipt::listing(&registry, &entry, &opened.signed_by, "catalog"),
                     registry: registry.clone(),
                     entry,
                     action,

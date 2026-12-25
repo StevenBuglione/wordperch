@@ -6,7 +6,7 @@ use wordperch_contract::types::{
 };
 use wordperch_plugins_api::market::{Decision, Offer, Offers};
 
-use super::{Market, blocked, mark};
+use super::{Market, blocked, mark, shelf_release};
 use crate::blocks::Blocks;
 use crate::host::data;
 use crate::host::registry::failure;
@@ -76,6 +76,7 @@ fn brings(manifest: &Manifest) -> Option<MarketplaceProgram> {
 fn shelf_item(shelved: &Shelved) -> MarketplaceItem {
     let (entry, manifest) = (&shelved.entry, &shelved.manifest);
     MarketplaceItem {
+        release: Some(shelf_release(shelved)),
         id: entry.id.clone(),
         name: entry.name.clone(),
         icon: entry.icon.clone(),
@@ -114,6 +115,7 @@ fn shelf_item(shelved: &Shelved) -> MarketplaceItem {
 fn installed_item(info: &PluginInfo, manifest: &Manifest) -> MarketplaceItem {
     let (state, problem) = standing(info);
     MarketplaceItem {
+        release: None,
         id: info.id.clone(),
         name: info.name.clone(),
         icon: ICON.into(),
@@ -158,6 +160,7 @@ fn signed_update<'a>(item: &MarketplaceItem, offers: &'a [Offered]) -> Option<&'
 fn listed(offered: &Offered) -> MarketplaceItem {
     let entry = &offered.entry;
     MarketplaceItem {
+        release: Some(offered.release.clone()),
         id: entry.id.clone(),
         name: entry.name.clone(),
         icon: ICON.into(),
@@ -258,6 +261,7 @@ impl Market {
                 && shelved.manifest.harness.is_none()
                 && let Some(offered) = signed_update(&item, &all.offered)
             {
+                item.release = Some(offered.release.clone());
                 item.registry = Some(offered.registry.id.clone());
                 item.version.clone_from(&offered.entry.version);
                 item.permissions.clone_from(&offered.entry.permissions);
@@ -298,6 +302,15 @@ impl Market {
             });
         }
         for Offer { item, .. } in offers.iter_mut().filter(|offer| offer.item.installed.is_some()) {
+            if item.state != MarketplaceState::Update
+                && let Some(hash) = self.host.info(&item.id).map_err(failure)?.and_then(|info| info.sha256)
+                && let Some((registry, release)) = self.registries.recorded(&item.id, &hash)?
+            {
+                item.registry = Some(registry);
+                if item.release.as_ref().is_none_or(|shown| shown.digest != release.digest) {
+                    item.release = Some(release);
+                }
+            }
             item.keeps = state::keeps(&self.store, &item.id)?.then_some(true);
             if item.state == MarketplaceState::NeedsApproval
                 && item.asks.is_empty()
@@ -335,6 +348,7 @@ impl Market {
             let rejected = decision == Some(Decision::Rejected);
             let terms = self.new_terms(&item.id, item.program.as_ref());
             out.push(PluginUpdate {
+                release: item.release,
                 kind,
                 id: item.id,
                 name: item.name,

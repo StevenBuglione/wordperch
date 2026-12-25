@@ -28,6 +28,7 @@ pub(in crate::api::marketplace) fn said(why: &Refusal<Error>) -> String {
 
 fn wanted_by(plugin: &PluginUpdate, how: PluginChangeHow) -> MarketplaceGet {
     MarketplaceGet {
+        receipt: plugin.release.as_ref().map(|release| release.receipt.clone()),
         version: plugin.to.clone(),
         permissions: plugin.permissions.clone(),
         registry: plugin.registry.clone(),

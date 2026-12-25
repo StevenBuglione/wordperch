@@ -140,3 +140,13 @@ All with stand-in vendors, synthetic packages and keys, a fake container engine 
 - [`crates/http/src/api/marketplace/tests`](../../../crates/http/src/api/marketplace/tests): the install steps, cancelling, failures, removal, program updates, an AI's plugin and program updating and going back together, the overnight round, and an upgrade that starts from earlier data.
 - [`crates/architecture/tests/names.rs`](../../../crates/architecture/tests/names.rs): no text for people says Codex or OpenCode, apart from the listed exceptions.
 - [`apps/flutter/test/marketplace_test.dart`](../../../apps/flutter/test/marketplace_test.dart) and [`store_build_test.dart`](../../../apps/flutter/test/store_build_test.dart): what each state offers, and the store build.
+
+## Reviewing an exact release
+
+An owner can inspect the source and channel on the plugin page. For a package with release metadata the final sheet names the publisher, program, permission set, additions, signing key when present and package fingerprint. Cancel sends no install request. Studio uses synthetic Stump metadata. Store builds omit installation and private registry credential management.
+
+The reader echoes the opaque receipt from the listing or update. The server recomputes it from the source identity, signer, listing, permissions and immutable package descriptor. An approval cannot transfer to a different source, signer or package, even at the same version. On a conflict, refresh and review the new offer. A bundled package uses its file hash. Clients from before this change can still use the bundled shelf. Registry marketplace installations require a fresh receipt. An owner using the separate low-level registry API is authorizing that direct operation.
+
+Registry installations record their intent before activation. On the next marketplace scan or install, a pending origin is committed only if the installed file has the expected hash and the original registry is still present. A previous version or missing package does not acquire that origin. Completed origins can be displayed offline. No credential is included in receipts or pending records. Program preparation keeps its existing cancellation and failure handling. Going back uses the local retained version and preserves reader data.
+
+Run the marketplace and registry tests, including an interrupted database write and a substitution at the same version. The Flutter store tests open the actual plugin page at each Studio preset, cancel, then approve the original release. Remote focus uses simulated directional keys.

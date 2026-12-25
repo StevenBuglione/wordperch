@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -9,6 +10,7 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/marketplace.dart';
 import 'package:wordperch_playground/data/store_rules.dart';
 import 'package:wordperch_playground/domain/owner_place.dart';
+import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/admin/plugins.dart';
 import 'package:wordperch_playground/reader/admin/runtime.dart';
 import 'package:wordperch_playground/reader/components.dart' show humanError;
@@ -125,11 +127,13 @@ class Server {
   final PluginPowers powers;
   final owner = SampleOwner();
   final asked = <String>[];
+  String? lastPost;
   late final api = Api(
     Uri.parse('https://example.test/books/'),
     powers: powers,
     client: MockClient((request) async {
       final path = request.url.path.split('/api/v2/').last;
+      if (request.method == 'POST') lastPost = request.body;
       asked.add('${request.method} $path');
       final answer = path == 'admin/agent-runtime'
           ? runtime()
@@ -152,17 +156,21 @@ Future<Server> show(
   WidgetTester t,
   Widget Function(Api api) page, {
   PluginPowers? powers,
+  Display? screen,
 }) async {
   final server = Server(powers);
   addTearDown(server.api.close);
   t.view
-    ..physicalSize = const Size(402, 3200)
+    ..physicalSize = screen == null
+        ? const Size(402, 3200)
+        : Size(screen.w, screen.h)
     ..devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await t.pumpWidget(
     DisplayScope(
-      false,
-      phoneScreen: true,
+      screen?.couch ?? false,
+      phoneScreen: screen?.mobile ?? true,
+      tabletScreen: screen?.tabletTools,
       child: MaterialApp(
         supportedLocales: readerLocales,
         localizationsDelegates: const [
@@ -181,6 +189,45 @@ Widget body(Widget child) =>
     Scaffold(body: SingleChildScrollView(child: child));
 
 void main() {
+  for (final display in Display.values) {
+    testWidgets('approval stays bound to the release on ${display.name}', (
+      t,
+    ) async {
+      final source = Server();
+      addTearDown(source.api.close);
+      final offer = (await PluginShop(
+        source.api,
+      ).browse()).items.firstWhere((item) => item.id == 'wordperch-stump');
+      final server = await show(
+        t,
+        (api) => PluginItemPage(PluginShop(api), offer),
+        screen: display,
+      );
+      expect(find.text('Reading room · stable'), findsOneWidget);
+      final review = find.text(words.marketInstall);
+      await t.ensureVisible(review);
+      await t.pumpAndSettle();
+      await t.tap(review);
+      await t.pumpAndSettle();
+      expect(find.text('a3f759c674fbba32'), findsOneWidget);
+      expect(find.text(words.marketFingerprint), findsOneWidget);
+      expect(server.lastPost, isNull);
+      if (display.couch) {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pumpAndSettle();
+        expect(FocusManager.instance.primaryFocus, isNotNull);
+      }
+      await t.tap(find.text(words.commonCancel).last);
+      await t.pumpAndSettle();
+      expect(server.lastPost, isNull);
+      await t.tap(review);
+      await t.pumpAndSettle();
+      await t.tap(find.text(words.marketInstall).last);
+      await t.pumpAndSettle();
+      expect((jsonDecode(server.lastPost!) as Json)['receipt'], 'studio-stump');
+    });
+  }
+
   test('one build setting decides what a store build may do', () {
     expect(storeBuild, const bool.fromEnvironment('WORDPERCH_STORE_BUILD'));
     expect(const PluginPowers().store, storeBuild);

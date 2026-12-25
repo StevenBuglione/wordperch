@@ -104,6 +104,7 @@ pub(in crate::api) async fn connect<S: Services>(
         return Ok(());
     };
     let wanted = MarketplaceGet {
+        receipt: None,
         version: item.version,
         permissions: item.permissions,
         registry: item.registry,
