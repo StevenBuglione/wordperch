@@ -69,7 +69,7 @@ class TvLink {
   final bool shows;
   final VoidCallback? goHome;
   final DeviceScreen _screen;
-  late final guest = TvGuest(controls);
+  late final guest = TvGuest(controls, phoneNear: _phoneNear);
   final phone = ValueNotifier(false);
   final _clock = Stopwatch()..start();
   final _done = <String>{};
@@ -131,6 +131,14 @@ class TvLink {
     _letGo();
     current = null;
     visible = null;
+  }
+
+  Future<bool> _phoneNear() async {
+    try {
+      return (await ApiCalls(api).getDisplayPhone()).near;
+    } on ApiFailure catch (_) {
+      return false;
+    }
   }
 
   void _letGo() {

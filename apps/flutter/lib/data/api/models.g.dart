@@ -9245,6 +9245,22 @@ final class DisplayNowReply {
   };
 }
 
+final class DisplayPhone {
+  const DisplayPhone({
+    required this.near,
+  });
+
+  factory DisplayPhone.fromJson(Json json) => DisplayPhone(
+    near: switch (json['near']) { final v? => v as bool, _ => throw const FormatException('near') },
+  );
+
+  final bool near;
+
+  Json toJson() => {
+    'near': near,
+  };
+}
+
 final class DisplayProgressSave {
   const DisplayProgressSave({
     required this.href,

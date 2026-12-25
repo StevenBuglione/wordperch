@@ -8154,5 +8154,9 @@
   "withTvGone": {
     "en": "That’s no longer waiting on the TV.",
     "es": "Eso ya no está esperando en la TV."
+  },
+  "withTvTalkHere": {
+    "en": "Talk or type here",
+    "es": "Habla o escribe aquí"
   }
 }

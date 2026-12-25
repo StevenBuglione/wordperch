@@ -117,6 +117,42 @@ void main() {
     expect(find.text('Open on your phone'), findsNothing);
   });
 
+  test('an open chat page shows and hears for the phone itself', () async {
+    var near = 0;
+    final guest = TvGuest(
+      ValueNotifier(null),
+      phoneNear: () async => ++near > 0,
+    );
+    addTearDown(guest.dispose);
+    expect(await guest.phoneNear(), isFalse);
+    guest.takesHandoffs = true;
+    expect(await guest.phoneNear(), isTrue);
+    expect(near, 1);
+    final page = _Page();
+    guest
+      ..seat(page)
+      ..hear(on: true)
+      ..show('t-1')
+      ..hear(on: false);
+    expect(page.heard, ['hear true', 't-1', 'hear false']);
+    expect((guest.open, guest.showing), (false, 't-1'));
+    guest.leave();
+    expect(guest.showing, 't-1');
+    guest.show(null);
+    expect((guest.open, guest.showing), (false, null));
+    guest
+      ..show('t-2')
+      ..unseat(_Page());
+    expect(guest.showing, 't-2');
+    guest.unseat(page);
+    expect((guest.open, guest.showing), (false, null));
+    guest.show('t-3');
+    expect(guest.open, isTrue);
+    final offer = guest.handOver(HandKind.chat, target: 't-3')!;
+    guest.withdraw(offer);
+    expect((guest.handoff, guest.taken.value), (null, null));
+  });
+
   testWidgets('a handover nobody opens ends after ten minutes', (tester) async {
     final guest = TvGuest(ValueNotifier(null));
     addTearDown(guest.dispose);
@@ -152,6 +188,16 @@ void main() {
     expect(went, 1);
     pause.dispose();
   });
+}
+
+class _Page implements GuestSeat {
+  final heard = <String>[];
+
+  @override
+  void show(String thread) => heard.add(thread);
+
+  @override
+  void hear({required bool on}) => heard.add('hear $on');
 }
 
 final Map<String, Object> _talk = {

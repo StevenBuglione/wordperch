@@ -9,7 +9,6 @@ import '../../ui/phone_transport.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../components.dart';
-import '../guest/hand_panel.dart' show handNamed;
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../portrait_dock.dart';
@@ -50,7 +49,7 @@ class TvStrip extends ShelfPlayer {
     final handed = _hands ? tv.handoff : null;
     final types = handed == null && tv.field != null;
     final (title, line) = switch (handed) {
-      final handed? => (handNamed(w, handed.kind), w.withTvFrom(tv.name)),
+      final handed? => (handedNamed(w, handed.kind), w.withTvFrom(tv.name)),
       null when types => (w.withTvType(tv.name), tv.field!.label),
       null when tv.reading => (
         tv.book.title,

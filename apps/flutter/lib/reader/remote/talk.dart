@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../data/remote.dart';
 import '../components.dart';
 import '../composer/dock.dart';
 import '../composer/hub.dart';
@@ -12,10 +13,11 @@ import 'desk.dart';
 import 'where.dart';
 
 class RemoteTalk extends StatefulWidget {
-  const RemoteTalk(this.session, this.book, this.desk, {super.key});
+  const RemoteTalk(this.session, this.book, this.desk, {this.asked, super.key});
   final LibrarySession session;
   final CatalogBook? book;
   final RemoteDesk desk;
+  final RemoteHanded? asked;
 
   static const _composer = 62.0;
 
@@ -43,15 +45,32 @@ class _RemoteTalkState extends State<RemoteTalk> {
   @override
   void initState() {
     super.initState();
-    unawaited(hub.start(null, book: widget.book));
+    unawaited(_begin());
+    hub.desk.chat.draft.addListener(_occupied);
     hub.desk.sent.addListener(_sent);
     hub.desk.chat.addListener(_answers);
     hub.live.on.addListener(_talking);
     hub.live.addListener(_speaks);
   }
 
+  Future<void> _begin() async {
+    final asked = widget.asked;
+    var book = widget.book;
+    if (asked?.book case final id? when id != book?.id) {
+      try {
+        book = await widget.session.catalog.book(id);
+      } on Object catch (_) {}
+    }
+    if (mounted) await hub.start(asked?.target, book: book);
+  }
+
+  void _occupied() =>
+      desk.occupied = _talked || hub.desk.chat.draft.text.trim().isNotEmpty;
+
   @override
   void dispose() {
+    hub.desk.chat.draft.removeListener(_occupied);
+    desk.occupied = false;
     hub.desk.sent.removeListener(_sent);
     hub.desk.chat.removeListener(_answers);
     hub.live.on.removeListener(_talking);
@@ -76,6 +95,7 @@ class _RemoteTalkState extends State<RemoteTalk> {
     final on = hub.live.on.value;
     if (on == _talked) return;
     _talked = on;
+    _occupied();
     if (_onTv) {
       if (!on) {
         if (hub.live.state?.thread ?? _thread case final said?) _show(said);
