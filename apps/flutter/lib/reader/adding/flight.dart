@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,21 +23,32 @@ void flyToSeries(
   SeriesPlace.awaited.value = book.id;
   late final OverlayEntry entry;
   entry = OverlayEntry(
-    builder: (_) => _Flight(session, book, from, overlay.context, () {
-      SeriesPlace.awaited.value = null;
-      entry.remove();
-    }),
+    builder: (_) => _Flight(
+      session,
+      book,
+      from,
+      overlay.context,
+      landed: () => SeriesPlace.awaited.value = null,
+      gone: () => entry.remove(),
+    ),
   );
   overlay.insert(entry);
 }
 
 class _Flight extends StatefulWidget {
-  const _Flight(this.session, this.book, this.from, this.within, this.landed);
+  const _Flight(
+    this.session,
+    this.book,
+    this.from,
+    this.within, {
+    required this.landed,
+    required this.gone,
+  });
   final LibrarySession session;
   final CoverRef book;
   final Rect from;
   final BuildContext within;
-  final VoidCallback landed;
+  final VoidCallback landed, gone;
 
   @override
   State<_Flight> createState() => _FlightState();
@@ -44,6 +56,9 @@ class _Flight extends StatefulWidget {
 
 class _FlightState extends State<_Flight> with TickerProviderStateMixin {
   static const _patience = Duration(milliseconds: 2500);
+  static const _grace = Duration(milliseconds: 120);
+  static const _scroll = Duration(milliseconds: 520);
+  static const _settled = Interval(.58, 1);
   late final rise = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 260),
@@ -52,46 +67,77 @@ class _FlightState extends State<_Flight> with TickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 900),
   );
+  late final presence = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: const Duration(milliseconds: 180),
+  );
   late final Ticker watch = createTicker(_look);
   BuildContext? spot;
   Rect? target;
+  double? rest;
+  Duration? listed;
   bool over = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(watch.start());
+    unawaited(rise.forward());
+    presence.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed) widget.gone();
+    });
     trip.addStatusListener((status) {
-      if (status == AnimationStatus.completed) _land();
+      if (status == AnimationStatus.completed) _land(home: true);
     });
   }
 
   void _look(Duration waited) {
     final found = SeriesPlace.find(widget.within, book: widget.book.id);
     if (found == null) {
-      if (waited > _patience) _land();
+      if (listed == null && SeriesPlace.shownIn(widget.within)) listed = waited;
+      if (waited > _patience || waited - (listed ?? waited) > _grace) _land();
       return;
     }
     watch.stop();
-    setState(() => spot = found);
-    unawaited(rise.forward());
+    spot = found;
+    rest = _restOf(found);
     unawaited(
       Scrollable.ensureVisible(
         found,
         alignment: .5,
-        duration: const Duration(milliseconds: 520),
+        duration: _scroll,
         curve: Curves.easeInOutCubic,
       ),
     );
     unawaited(trip.forward());
   }
 
-  void _land() {
+  double? _restOf(BuildContext place) {
+    final box = place.findRenderObject();
+    final page = Scrollable.maybeOf(place, axis: Axis.vertical)?.position;
+    if (box == null || page == null) return null;
+    final reveal = RenderAbstractViewport.maybeOf(
+      box,
+    )?.getOffsetToReveal(box, .5, axis: Axis.vertical);
+    return reveal?.offset.clamp(page.minScrollExtent, page.maxScrollExtent);
+  }
+
+  double get _toScroll {
+    final place = spot, rest = this.rest;
+    if (place == null || !place.mounted || rest == null) return 0;
+    final page = Scrollable.maybeOf(place, axis: Axis.vertical)?.position;
+    if (page == null) return 0;
+    return (rest - page.pixels) * (1 - _settled.transform(trip.value));
+  }
+
+  void _land({bool home = false}) {
     if (over) return;
     over = true;
     watch.stop();
-    WidgetsBinding.instance.addPostFrameCallback((_) => widget.landed());
-    WidgetsBinding.instance.scheduleFrame();
+    widget.landed();
+    if (home) return widget.gone();
+    unawaited(presence.reverse());
   }
 
   @override
@@ -99,6 +145,7 @@ class _FlightState extends State<_Flight> with TickerProviderStateMixin {
     watch.dispose();
     rise.dispose();
     trip.dispose();
+    presence.dispose();
     super.dispose();
   }
 
@@ -107,18 +154,16 @@ class _FlightState extends State<_Flight> with TickerProviderStateMixin {
       final place? => SeriesPlace.rectOf(place),
       null => null,
     };
-    return target = now ?? target ?? widget.from;
+    return target = now?.translate(0, -_toScroll) ?? target ?? widget.from;
   }
 
   @override
-  Widget build(BuildContext context) => spot == null
-      ? const SizedBox.shrink()
-      : IgnorePointer(
-          child: Material(type: MaterialType.transparency, child: _moving()),
-        );
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Material(type: MaterialType.transparency, child: _moving()),
+  );
 
   Widget _moving() => AnimatedBuilder(
-    animation: Listenable.merge([rise, trip]),
+    animation: Listenable.merge([rise, trip, presence]),
     builder: (context, _) {
       final from = widget.from, goal = _goal, t = trip.value;
       final way = Curves.easeInOutCubicEmphasized.transform(t);
@@ -130,6 +175,7 @@ class _FlightState extends State<_Flight> with TickerProviderStateMixin {
           Offset(34 * math.sin(math.pi * way), 0);
       final height =
           from.height + (goal.height - from.height) * way + 14 * lift;
+      final drawn = widget.book.drawn && way > .5 ? goal.height : height;
       return Stack(
         children: [
           Positioned.fromRect(
@@ -140,12 +186,16 @@ class _FlightState extends State<_Flight> with TickerProviderStateMixin {
             ),
             child: Transform.rotate(
               angle: .05 * lift,
-              child: Center(
-                child: SeatedCover(
-                  widget.session,
-                  widget.book,
-                  height,
-                  widest: height * 2 / 3,
+              child: Transform.scale(
+                scale:
+                    height / drawn * Curves.easeOut.transform(presence.value),
+                child: Center(
+                  child: SeatedCover(
+                    widget.session,
+                    widget.book,
+                    drawn,
+                    widest: drawn * 2 / 3,
+                  ),
                 ),
               ),
             ),

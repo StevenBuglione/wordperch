@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,14 +148,31 @@ void main() {
         );
         await tester.pump();
         expect(SeriesPlace.awaited.value, 'book-a1');
-        await visit.tour.settle(24);
+        final flying = find.byElementPredicate((element) {
+          final widget = element.widget;
+          return widget is SeatedCover &&
+              widget.book.id == 'book-a1' &&
+              widget.widest == widget.height * 2 / 3 &&
+              element.findAncestorWidgetOfExactType<ArrivalCard>() == null;
+        });
+        expect(tester.getSize(flying).height, greaterThan(130));
+        final heights = <double>[];
+        for (var i = 0; i < 300 && SeriesPlace.awaited.value != null; i++) {
+          expect(flying, findsOneWidget);
+          heights.add(tester.getCenter(flying).dy);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
         expect(SeriesPlace.awaited.value, isNull);
+        await visit.tour.settle(24);
+        expect(flying, findsNothing);
         expect(find.byType(SeriesFace), findsOneWidget);
         final place = SeriesPlace.onScreen(
           tester.element(find.byType(SeriesFace)),
           book: 'book-a1',
         )!;
         expect((Offset.zero & _phone).contains(place.center), isTrue);
+        expect(heights.reduce(math.max), lessThan(place.center.dy + 12));
+        expect(heights.last, closeTo(place.center.dy, 4));
       },
     );
   });
@@ -187,6 +206,9 @@ void main() {
         expect(SeriesPlace.awaited.value, 'book-a1');
         await tester.pump(const Duration(milliseconds: 700));
         expect(find.byType(SeriesFace), findsOneWidget);
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
         expect(
           find.descendant(
             of: find.byType(Overlay).first,
