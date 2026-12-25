@@ -90,6 +90,7 @@ class CoverLight extends StatefulWidget {
     this.immersive = false,
     this.spotlight = false,
     this.immediate = false,
+    this.soft = false,
     this.ground = base,
     this.ceiling,
   }) : art = null;
@@ -100,6 +101,7 @@ class CoverLight extends StatefulWidget {
       immersive = false,
       spotlight = false,
       immediate = false,
+      soft = false,
       tile = null,
       ground = base,
       ceiling = null,
@@ -110,7 +112,7 @@ class CoverLight extends StatefulWidget {
   final MemoryImage? colorSource;
   final ScrollController? detailsScroll;
   final bool playing;
-  final bool immersive, spotlight, immediate;
+  final bool immersive, spotlight, immediate, soft;
   final Size size;
   final double dim;
   final double? ceiling;
@@ -185,7 +187,7 @@ class _CoverLight extends State<CoverLight> {
 
   Future<void> _draw(ui.Image? source, {bool immediate = false}) async {
     final generation = _generation;
-    final size = widget.size * .20;
+    final size = widget.size * (widget.soft ? .05 : .20);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     final bounds = Offset.zero & size;
@@ -193,8 +195,8 @@ class _CoverLight extends State<CoverLight> {
       bounds,
       Paint()
         ..imageFilter = ui.ImageFilter.blur(
-          sigmaX: 8.5,
-          sigmaY: 8.5,
+          sigmaX: widget.soft ? 7 : 8.5,
+          sigmaY: widget.soft ? 7 : 8.5,
           tileMode: TileMode.clamp,
         ),
     );
@@ -265,7 +267,9 @@ class _CoverLight extends State<CoverLight> {
           height: target.height * (spot ? .85 : 1.32),
         ),
         Paint()
-          ..filterQuality = FilterQuality.low
+          ..filterQuality = widget.soft
+              ? FilterQuality.medium
+              : FilterQuality.low
           ..colorFilter = matrix == null ? null : ColorFilter.matrix(matrix),
       );
       for (final gradient

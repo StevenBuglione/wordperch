@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/progress.dart';
 import '../data/reading_journal.dart';
+import '../ui/couch/button.dart';
 import 'components.dart';
 import 'contents/names.dart';
 import 'i18n/language.dart';
@@ -165,15 +166,17 @@ Future<void> offerFurther(BuildContext context, ReadingSession reader) async {
           null => words.tvPlaceTwoBody(chapter, here),
         }),
         actions: [
-          FilledButton(
-            autofocus: ahead,
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(words.readerChromeGoThere),
+          CouchButton(
+            words.readerChromeGoThere,
+            null,
+            () => Navigator.pop(context, true),
+            first: ahead,
           ),
-          FilledButton(
-            autofocus: !ahead,
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(words.tvPlaceStay),
+          CouchButton(
+            words.tvPlaceStay,
+            null,
+            () => Navigator.pop(context, false),
+            first: !ahead,
           ),
         ],
       );

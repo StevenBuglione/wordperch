@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../reader/i18n/language.dart';
 import '../reader/page_icons.dart';
+import '../ui/couch/field.dart';
+import '../ui/couch/standing.dart';
 import '../ui/hint_ink.dart';
 
 class ServerField extends StatefulWidget {
@@ -46,55 +48,49 @@ class _ServerField extends State<ServerField> {
     final tv = widget.tv, tones = Tones.of(context);
     final hint = context.words.settingsServerAddress;
     const example = 'books.example.com';
-    final size = tv ? 24.0 : 16.0;
+    const size = 16.0;
     final quiet = tones.isDark ? const Color(0xffa1a1a6) : tones.secondary;
-    final icon = PageIcon.server.glyph(quiet, size: tv ? 24 : 20);
-    final shape = BorderRadius.circular(tv ? 32 : 22);
+    final icon = PageIcon.server.glyph(quiet, size: 20);
+    final shape = BorderRadius.circular(22);
     final fill = tones.isDark ? const Color(0xff19191a) : tones.control;
     if (tv && !editing) {
-      return Semantics(
-        label: hint,
-        child: TextButton(
-          focusNode: target,
-          style:
-              TextButton.styleFrom(
-                shape: RoundedRectangleBorder(borderRadius: shape),
-                minimumSize: const Size(0, 64),
-                backgroundColor: fill,
-                foregroundColor: tones.ink,
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-              ).copyWith(
-                side: WidgetStateProperty.resolveWith(
-                  (s) => s.contains(WidgetState.focused)
-                      ? BorderSide(color: tones.ink, width: 4)
-                      : null,
-                ),
+      final typed = widget.controller.text;
+      return Press(
+        [hint, if (typed.isNotEmpty) typed].join(', '),
+        () {
+          if (widget.go != null) setState(() => editing = true);
+        },
+        Builder(
+          builder: (context) {
+            final tones = Tones.of(context);
+            return Container(
+              height: 84,
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              decoration: BoxDecoration(
+                color: Standing.of(context) ? null : CouchField.quiet(tones),
+                borderRadius: BorderRadius.circular(UiCorner.group),
               ),
-          onPressed: widget.go == null
-              ? null
-              : () => setState(() => editing = true),
-          child: Row(
-            spacing: 10,
-            children: [
-              icon,
-              Expanded(
-                child: Text(
-                  widget.controller.text.isEmpty
-                      ? example
-                      : widget.controller.text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type(
-                    size,
-                    color: widget.controller.text.isEmpty
-                        ? tones.secondary
-                        : tones.ink,
+              child: Row(
+                spacing: 24,
+                children: [
+                  PageIcon.server.glyph(tones.ink, size: 31),
+                  Expanded(
+                    child: text(
+                      typed.isEmpty ? example : typed,
+                      31,
+                      weight: FontWeight.w600,
+                      color: typed.isEmpty ? tones.secondary : tones.ink,
+                      lines: 1,
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
+        focusNode: target,
+        first: true,
+        radius: UiCorner.group,
       );
     }
     final field = Semantics(
@@ -128,23 +124,17 @@ class _ServerField extends State<ServerField> {
           ),
           hintStyle: type(
             size,
-            color: tv ? quiet : hintInk(context),
+            color: hintInk(context),
           ).copyWith(letterSpacing: 0),
           prefixIcon: Padding(
-            padding: EdgeInsets.only(left: tv ? 28 : 14, right: 10),
+            padding: const EdgeInsets.only(left: 14, right: 10),
             child: icon,
           ),
-          prefixIconConstraints: BoxConstraints(
-            minWidth: tv ? 62 : 44,
-            minHeight: tv ? 24 : 20,
-          ),
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: tv ? 16 : 11,
-          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 20),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           focusedBorder: OutlineInputBorder(
             borderRadius: shape,
-            borderSide: BorderSide(color: tones.ink, width: tv ? 4 : 2),
+            borderSide: BorderSide(color: tones.ink, width: 2),
           ),
         ),
       ),
@@ -160,7 +150,21 @@ class _ServerField extends State<ServerField> {
           const SingleActivator(LogicalKeyboardKey.escape): close,
           const SingleActivator(LogicalKeyboardKey.arrowDown): close,
         },
-        child: field,
+        child: Semantics(
+          label: hint,
+          child: CouchField(
+            widget.controller,
+            node,
+            hint: example,
+            icon: PageIcon.server.icon,
+            keyboard: TextInputType.url,
+            first: true,
+            submit: (_) {
+              close();
+              widget.go?.call();
+            },
+          ),
+        ),
       ),
     );
   }

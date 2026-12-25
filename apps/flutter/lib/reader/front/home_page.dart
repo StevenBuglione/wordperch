@@ -2,12 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/activity.dart';
 import '../../data/api/models.g.dart' show HomeHighlight;
 import '../../data/catalog.dart';
 import '../../data/discovery.dart';
 import '../../domain/home_rows.dart';
-import '../../domain/wire_values.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../activity_page.dart';
@@ -27,6 +25,7 @@ import '../returning/home_card.dart';
 import '../shelves.dart';
 import 'book_shelf.dart';
 import 'empty_shelf.dart';
+import 'home_feed.dart';
 import 'home_moments.dart';
 import 'home_opening.dart';
 import 'home_sections.dart';
@@ -61,16 +60,14 @@ class FrontHome extends StatefulWidget {
   final Future<void> Function() refresh;
   final ScrollController? scroll;
 
-  static const few = 8;
+  static const few = HomeFeed.few;
 
   @override
   State<FrontHome> createState() => _FrontHomeState();
 }
 
 class _FrontHomeState extends State<FrontHome> {
-  final _series = <String, Future<Json?>>{};
-  Future<ReadingActivity?>? _activity;
-  Future<Map<String, BookRow>>? _personal;
+  late HomeFeed _feed;
   int? _wpm;
 
   LibrarySession get session => widget.session;
@@ -91,38 +88,16 @@ class _FrontHomeState extends State<FrontHome> {
     if (oldWidget.home != home) _load();
   }
 
-  void _load() {
-    _series.clear();
-    _activity = session.offline
-        ? null
-        : Activity(
-            session.api,
-          ).read().then<ReadingActivity?>((v) => v, onError: (_) => null);
-    _personal = session.offline
-        ? null
-        : session
-              .personal(_wpm!)
-              .then((rows) => rows, onError: (_) => <String, BookRow>{});
-  }
-
-  Future<Json?> _facts(String book) => _series[book] ??= session.offline
-      ? Future.value()
-      : session.catalog
-            .details(book)
-            .then((Json v) => v['series'] as Json?, onError: (_) => null);
+  void _load() => _feed = HomeFeed(session, home, _wpm!);
 
   void _all(String title, List<CatalogBook> books) => unawaited(
     showBookGrid(context, title, CoverGrid(session, books, widget.details)),
   );
 
-  bool get _small => !home.offline && home.titles.length < FrontHome.few;
-
-  static const _guesses = {'short', 'authors', 'because', 'recent', 'shelf'};
-
   List<Widget> _sections(BuildContext context) => [
     for (final id in widget.rows.phoneLayout)
-      if (!(_small && _guesses.contains(id))) ..._section(context, id),
-    if (_small) ?_onShelf(context),
+      if (!_feed.leavesOut(id)) ..._section(context, id),
+    if (_feed.small) ?_onShelf(context),
   ];
 
   List<Widget> _section(BuildContext context, String id) {
@@ -138,7 +113,7 @@ class _FrontHomeState extends State<FrontHome> {
       'week' => [?_week()],
       'series' => [
         for (final row in rows)
-          NextInSeries(session, row.books, widget.details, _facts),
+          NextInSeries(session, row.books, widget.details, _feed.facts),
       ],
       'short' => [
         for (final row in rows)
@@ -215,20 +190,11 @@ class _FrontHomeState extends State<FrontHome> {
   }
 
   Widget? _onShelf(BuildContext context) {
-    final shown = {
-      home.featured?.id,
-      for (final id in const ['also', 'series', 'upnext', 'borrowed'])
-        for (final row in home.groups[id] ?? const <BookRow>[])
-          for (final book in row.books) book.id,
-    };
-    final rest = [
-      for (final book in home.titles)
-        if (!shown.contains(book.id)) book,
-    ];
+    final rest = _feed.alsoOnShelf;
     return rest.isEmpty ? null : _rows(context.words.libraryAlsoOnShelf, rest);
   }
 
-  Widget? _ownShelves() => switch (_personal) {
+  Widget? _ownShelves() => switch (_feed.personal) {
     null => null,
     final load => FutureBuilder(
       future: load,
@@ -256,7 +222,7 @@ class _FrontHomeState extends State<FrontHome> {
     ),
   };
 
-  Widget? _week() => switch (_activity) {
+  Widget? _week() => switch (_feed.activity) {
     null => null,
     final load => FutureBuilder(
       future: load,

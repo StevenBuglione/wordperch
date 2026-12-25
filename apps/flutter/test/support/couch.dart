@@ -17,6 +17,7 @@ typedef Remote = LogicalKeyboardKey;
 class Couch {
   Couch(this.tester);
   final WidgetTester tester;
+  final keysPressed = <Remote>[];
 
   static void screen(WidgetTester tester) {
     tester.view
@@ -85,8 +86,38 @@ class Couch {
     }
   }
 
+  Future<void> walk(
+    String task,
+    List<Remote> keys, {
+    required int most,
+    String? to,
+    Finder? sees,
+  }) async {
+    final from = lit.join(' + ');
+    final path = <String>[];
+    for (final key in keys) {
+      key == Remote.goBack ? await back() : await press(key);
+      path.add('${key.keyLabel} → ${lit.join(' + ')}');
+    }
+    await settle();
+    final told = '$task, from "$from":\n  ${path.join('\n  ')}';
+    if (to != null) expect(lit, [to], reason: told);
+    if (sees != null) expect(sees, findsWidgets, reason: told);
+    expect(keys.length, lessThanOrEqualTo(most), reason: told);
+    debugPrint('KEYS ${keys.length} of $most: $told');
+  }
+
+  Future<int> along(Remote key, String to, {int most = 60}) async {
+    for (var i = 0; i <= most; i++) {
+      if (lit.length == 1 && focused == to) return i;
+      await press(key);
+    }
+    fail('"$to" was not reached in $most presses of ${key.keyLabel}');
+  }
+
   Future<void> press(Remote key, [int times = 1]) async {
     for (var i = 0; i < times; i++) {
+      keysPressed.add(key);
       await tester.sendKeyEvent(key, platform: 'android');
       await settle(4);
     }
@@ -110,6 +141,7 @@ class Couch {
   }
 
   Future<void> back() async {
+    keysPressed.add(Remote.goBack);
     await tester.binding.handlePopRoute();
     await settle();
   }
