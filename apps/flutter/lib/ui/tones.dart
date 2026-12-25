@@ -22,7 +22,7 @@ enum Tones {
     glass,
     Color(0xff1c1c1f),
   ),
-  couch(base, white, muted, phoneTint, glass, Color(0xff1c1c1e)),
+  couch(Color(0xff2c2c2e), white, muted, phoneTint, glass, Color(0xff3a3a3c)),
   focused(
     Color(0xfffafafa),
     Color(0xff121214),

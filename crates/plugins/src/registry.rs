@@ -1,7 +1,9 @@
 mod assess;
+pub mod channel;
 mod oci;
 mod offers;
 mod rows;
+mod vault;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -28,7 +30,7 @@ pub use wordperch_plugins_api::registry::{Failure, Gate, wire};
 
 use crate::blocks::{Blocks, Subject, blocked};
 
-pub const API: (u32, u32) = (2, 0);
+pub const API: (i32, i32) = (crate::manifest::API_MAJOR, crate::manifest::API_MINOR);
 pub const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
 pub const DEFAULT_REGISTRY_KEYS: &[&str] = signing::WORDPERCH_KEYS;
 
@@ -90,6 +92,10 @@ pub trait Host: Sync {
 
     fn plugins(&self) -> Vec<Installed>;
 
+    fn shipped(&self, _id: &str) -> bool {
+        false
+    }
+
     fn listing_problems(&self, listing: &ListingFields<'_>) -> Vec<String>;
 
     fn manifest(&self, package: &[u8]) -> Result<PackageManifest, String>;
@@ -116,6 +122,7 @@ type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 pub struct Registries {
     store: Arc<Store>,
     oci: Oci,
+    owner_key: Option<wordperch_plugins_api::registry::OwnerKey>,
     now: Clock,
     wordperch: Keys,
 }
@@ -155,6 +162,7 @@ impl Registries {
         Ok(Self {
             store,
             oci: Oci::new()?,
+            owner_key: None,
             wordperch: signing::wordperch_keys(),
             now: Arc::new(|| {
                 SystemTime::now()
@@ -242,19 +250,21 @@ impl Registries {
                 )));
             }
             rows::insert_registry(db, &registry, &keys)?;
+            if let Some(pull) = &input.access {
+                self.save_access(db, &registry, Some(pull))?;
+            }
             Ok(())
         })?;
         Ok(registry)
     }
 
     pub fn remove(&self, id: &str) -> Result<bool, Error> {
-        self.store
-            .write(|db| rows::remove_registry(db, id).map_err(Error::from))
+        self.store.write(|db| vault::forget(db, id))
     }
 
     pub async fn listing(&self, id: &str, host: &impl Host) -> Result<Listing, Error> {
-        let (registry, keys) = self.trusted(id).await?;
-        let opened = self.oci.catalog(&registry.url, &keys).await?;
+        let (registry, keys, source) = self.trusted(id).await?;
+        let opened = source.catalog(&registry.url, &keys).await?;
         let installed: HashMap<String, Installed> = host.plugins().into_iter().map(|p| (p.id.clone(), p)).collect();
         let origins = self.blocking(|db| Ok(rows::installs(db)?)).await?;
         let plugins = opened
@@ -266,6 +276,8 @@ impl Registries {
                 let check = assess(
                     entry,
                     &Context {
+                        official: self.wordperch.contains_key(&opened.signed_by),
+                        shipped: current.is_some() && host.shipped(&entry.id),
                         installed: current,
                         origin: origins.get(&entry.id),
                         registry: &registry.id,
@@ -301,8 +313,8 @@ impl Registries {
         host: &H,
         consent: Consent,
     ) -> Result<H::Info, Error> {
-        let (registry, keys) = self.trusted(id).await?;
-        let opened = self.oci.catalog(&registry.url, &keys).await?;
+        let (registry, keys, source) = self.trusted(id).await?;
+        let opened = source.catalog(&registry.url, &keys).await?;
         let entry = asked_for(&opened.catalog.plugins, request)?;
         let blocks = self.blocks().await?;
         refuse_blocked(&blocks, &registry.id, entry, &opened.signed_by, None)?;
@@ -311,6 +323,8 @@ impl Registries {
         let check = assess(
             entry,
             &Context {
+                official: self.wordperch.contains_key(&opened.signed_by),
+                shipped: current.is_some() && host.shipped(&entry.id),
                 installed: current.as_ref(),
                 origin: origins.get(&entry.id),
                 registry: &registry.id,
@@ -320,7 +334,15 @@ impl Registries {
         if !matches!(check.action, "install" | "update") {
             return Err(refusal(&check).into());
         }
-        let download = self.oci.package(&registry.url, entry, &keys).await?;
+        let download = source.package(&registry.url, entry, &keys).await?;
+        if crate::shelf::known(&entry.id).is_some() && !self.wordperch.contains_key(&download.signed_by) {
+            return Err(Failure::new(
+                "plugin_id_reserved",
+                422,
+                "The package needs its original publisher's signature.",
+            )
+            .into());
+        }
         refuse_blocked(
             &blocks,
             &registry.id,

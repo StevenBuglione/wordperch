@@ -1,0 +1,98 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/reader/details.dart';
+import 'package:wordperch_playground/reader/listen_tv.dart';
+import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/reader/shelves.dart';
+
+import 'support/phone_tour.dart';
+import 'support/tv_sofa.dart';
+
+const ok = LogicalKeyboardKey.select;
+const back = LogicalKeyboardKey.escape;
+const play = LogicalKeyboardKey.mediaPlayPause;
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  void reads(TvSofa sofa) {
+    expect(find.byType(TvListen), findsOneWidget);
+    expect(sofa.controls.way, ReadingWay.listen);
+    expect(sofa.controls.playing, isTrue);
+  }
+
+  Future<void> home(TvSofa sofa) async {
+    await sofa.press(back);
+    await sofa.tour.settle();
+    expect(find.byType(ReadingPage), findsNothing);
+  }
+
+  testWidgets('Listen on Home reads aloud at once', (tester) async {
+    await TvSofa.run(tester, (sofa) async {
+      tester
+          .widget<DiscoveryView>(find.byType(DiscoveryView))
+          .listen(sofa.tour.book);
+      await sofa.tour.settle();
+      reads(sofa);
+      await sofa.press(ok);
+      expect(sofa.controls.playing, isFalse);
+    });
+  });
+
+  testWidgets('Listen on the book page reads aloud at once', (tester) async {
+    await TvSofa.run(tester, (sofa) async {
+      await sofa.tour.visit(['book', 'test']);
+      await sofa.tour.settle();
+      final page = tester.widget<BookDetails>(find.byType(BookDetails));
+      page.listen(page.book);
+      await sofa.tour.settle();
+      reads(sofa);
+      await sofa.press(ok);
+    });
+  });
+
+  testWidgets('Play on Home goes on reading after a pause in Listen', (
+    tester,
+  ) async {
+    await TvSofa.run(tester, (sofa) async {
+      await sofa.open();
+      sofa.controls.setMode(ReadingWay.listen);
+      await sofa.tour.settle();
+      if (!sofa.controls.playing) await sofa.press(ok);
+      await sofa.press(ok);
+      expect(sofa.controls.playing, isFalse);
+      await home(sofa);
+      await sofa.press(play);
+      await sofa.tour.settle();
+      reads(sofa);
+      await sofa.press(ok);
+    });
+  });
+
+  testWidgets('Play on Home opens a book in Focus without running ahead', (
+    tester,
+  ) async {
+    await TvSofa.run(tester, (sofa) async {
+      await sofa.open();
+      sofa.controls.setMode(ReadingWay.focus);
+      await sofa.tour.settle();
+      await home(sofa);
+      await sofa.press(play);
+      await sofa.tour.settle();
+      expect(sofa.controls.way, ReadingWay.focus);
+      expect(sofa.controls.playing, isFalse);
+    });
+  });
+
+  testWidgets('Listen on a phone still waits for Play', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(393, 852), (tour) async {
+      final home = tester.widget<DiscoveryView>(find.byType(DiscoveryView));
+      home.listen(tour.book);
+      await tour.settle();
+      final page = tester.widget<ReadingPage>(find.byType(ReadingPage));
+      expect(page.startListening, isTrue);
+      expect(page.speaks, isFalse);
+    });
+  });
+}

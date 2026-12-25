@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+bundle=$NIX_BUILD_TOP/bundle
+mkdir -p "$bundle"/{sdk,.cargo,schemas} "$out"
+api() {
+  sed -nE 's/^pub const API_(MAJOR|MINOR): i32 = ([0-9]+);$/\2/p' "$1" | paste -sd .
+}
+contract=$(api plugins/sdk/rust/src/manifest.rs)
+[[ $contract =~ ^[0-9]+\.[0-9]+$ && $contract == "$(api crates/plugins/src/manifest.rs)" ]] || {
+  echo "The plugin SDK and runtime must agree on the API before export" >&2
+  exit 1
+}
+release="$contract.$(cat tools/plugin-kit/revision)"
+[[ $release =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+(cd plugins && cargo package --offline --registry crates-io --no-verify --exclude-lockfile --allow-dirty \
+  --target-dir "$NIX_BUILD_TOP/packaged" --package wordperch-plugin --package wordperch-plugin-library \
+  --package wordperch-harness --package wordperch-plugin-cli)
+for crate in "$NIX_BUILD_TOP"/packaged/package/*.crate; do
+  tar -xzf "$crate" -C "$bundle/sdk"
+done
+cd "$bundle/sdk"
+mv wordperch-plugin-[0-9]* rust
+mv wordperch-harness-* harness
+mv wordperch-plugin-library-* library
+mv wordperch-plugin-cli-* cli
+cd - >/dev/null
+cp -R plugins/wit "$bundle/"
+for crate in rust harness library; do
+  diff -r plugins/wit "$bundle/sdk/$crate/wit"
+done
+cp -RL "$NIX_BUILD_TOP/cargo-vendor-dir" "$bundle/vendor"
+cp tools/plugin-kit/*.schema.json "$bundle/schemas/"
+cp LICENSE plugins/Cargo.lock "$bundle/"
+cp flake.lock "$bundle/toolchain.lock"
+printf '[source.crates-io]\nreplace-with = "bundle"\n[source.bundle]\ndirectory = "vendor"\n' >"$bundle/.cargo/config.toml"
+cd "$bundle"
+printf '\n[patch.crates-io]\nwordperch-plugin = { path = "../rust" }\n' >>sdk/cli/Cargo.toml
+cargo generate-lockfile --offline --manifest-path sdk/cli/Cargo.toml
+wit=$(find wit -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+printf 'version = "%s"\napi = "%s"\nwit_sha256 = "%s"\nrustc = "%s"\ncargo = "%s"\nlinker = "%s"\n' \
+  "$release" "$contract" "$wit" "$(rustc --version)" "$(cargo --version)" "$(wasm-ld --version)" >sdk.toml
+cp sdk.toml "$out/"
+find . -type f ! -path ./SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >SHA256SUMS
+archive=wordperch-plugin-sdk-$release.tar.gz
+tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@1 --mode='u+rw,go+r,go-w,a+X' -cf - . | gzip -n >"$out/$archive"
+cd "$out"
+sha256sum "$archive" >SHA256SUMS

@@ -92,11 +92,14 @@ class _Line extends StatelessWidget {
     liveRegion: true,
     child: Material(
       type: MaterialType.transparency,
-      child: CouchGlass(
-        radius: 40,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 20),
-          child: text(said, CouchSize.title, weight: FontWeight.w600),
+      child: FlatGlass(
+        true,
+        child: CouchGlass(
+          radius: 40,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 20),
+            child: text(said, CouchSize.title, weight: FontWeight.w600),
+          ),
         ),
       ),
     ),

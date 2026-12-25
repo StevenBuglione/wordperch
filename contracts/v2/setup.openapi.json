@@ -10346,6 +10346,39 @@
         }
       }
     },
+    "/api/v2/admin/plugin-registries/{registry}/access": {
+      "parameters": [
+        {"name": "registry", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}
+      ],
+      "put": {
+        "operationId": "pluginRegistryAccess",
+        "description": "Sets or replaces pull access for this source. No stored secret is returned.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginPullAccess"}}}
+        },
+        "responses": {
+          "204": {"description": "Changed"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "pluginRegistryRevoke",
+        "description": "Forgets the pull credential and suspends new pulls until access is set again.",
+        "responses": {
+          "204": {"description": "Revoked"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/plugin-registries/{registry}/listing": {
       "parameters": [
         {"name": "registry", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}
@@ -19892,6 +19925,26 @@
           }
         }
       },
+      "PluginPullAccess": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "secret"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Authorized repository path on this registry, including its children"
+          },
+          "username": {"type": "string"},
+          "secret": {
+            "type": "string",
+            "description": "Pull-only password or bearer token, write only",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "ca": {"type": "string"},
+          "expiresAt": {"type": "integer"}
+        }
+      },
       "PluginRegistry": {
         "type": "object",
         "required": ["id", "label", "url", "keys", "addedAt"],
@@ -19953,7 +20006,8 @@
             "minItems": 1,
             "maxItems": 5,
             "items": {"type": "string", "description": "A cosign public key: P-256, in PEM"}
-          }
+          },
+          "access": {"$ref": "#/components/schemas/PluginPullAccess"}
         }
       },
       "PluginRegistryInstall": {

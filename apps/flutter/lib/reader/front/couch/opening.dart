@@ -3,61 +3,80 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/catalog.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
-import '../../../ui/couch/standing.dart';
 import '../../library_session.dart';
-import '../../shelves.dart';
-import '../parts.dart';
+import '../seated_cover.dart';
 import 'look.dart';
-import 'standee.dart';
 
 class CouchOpening extends StatelessWidget {
   const CouchOpening(
     this.session,
     this.book, {
-    required this.words,
+    required this.title,
+    required this.facts,
     required this.ways,
-    this.name,
-    this.details,
-    this.below = 60,
+    this.over,
+    this.said,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
-  final List<Widget> words;
+  final String title, facts;
+  final String? over;
+  final Widget? said;
   final Widget ways;
-  final String? name;
-  final BookAction? details;
-  final double below;
 
-  static const top = 148.0, cover = 664.0;
-  static const widest = 500.0;
+  static const cover = 560.0;
 
   @override
   Widget build(BuildContext context) => CouchBand(
     child: Padding(
-      padding: EdgeInsets.fromLTRB(150, top, CouchSize.edge, below),
+      padding: const EdgeInsets.fromLTRB(150, 174, CouchSize.edge, 86),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
+        spacing: 96,
         children: [
-          _cover(context),
-          const SizedBox(width: 92),
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x80000000),
+                  blurRadius: 70,
+                  offset: Offset(0, 30),
+                ),
+              ],
+            ),
+            child: SeatedCover(session, CoverRef.of(book), cover, widest: 620),
+          ),
           Expanded(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: cover),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 14, bottom: 28),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: words,
-                    ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (over case final line?) ...[
+                  text(
+                    line,
+                    27,
+                    weight: FontWeight.w600,
+                    tracking: -.3,
+                    color: onLight(context),
+                    lines: 1,
                   ),
-                  ways,
+                  gap(8),
                 ],
-              ),
+                _title(),
+                gap(16),
+                text(
+                  facts,
+                  27,
+                  weight: FontWeight.w500,
+                  tracking: -.3,
+                  color: onLight(context),
+                  lines: 1,
+                ),
+                if (said case final words?) ...[gap(10), words],
+                gap(28),
+                ways,
+              ],
             ),
           ),
         ],
@@ -65,88 +84,25 @@ class CouchOpening extends StatelessWidget {
     ),
   );
 
-  Widget _cover(BuildContext context) {
-    final standing = Standee(session, CoverRef.of(book), cover, widest: widest);
-    final open = details;
-    if (open == null) return ExcludeSemantics(child: standing);
-    return Press(
-      name ?? book.title,
-      () => open(book),
-      standing,
-      look: FocusLook.own,
-    );
-  }
-}
-
-class CouchTitle extends StatelessWidget {
-  const CouchTitle(this.title, {this.over, super.key});
-  final String title;
-  final String? over;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _title() {
     final size = switch (title.length) {
-      < 22 => 96.0,
-      < 44 => 72.0,
+      < 24 => 84.0,
+      < 44 => 68.0,
       _ => 54.0,
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (over case final line?) ...[
-          text(
-            line,
-            CouchSize.body,
-            weight: FontWeight.w600,
-            tracking: -.4,
-            color: onLight(context),
-            lines: 1,
-          ),
-          gap(4),
-        ],
-        Semantics(
-          header: true,
-          child: text(
-            title,
-            size,
-            weight: FontWeight.w700,
-            tracking: -size * .034,
-            height: 1.06,
-            lines: 2,
-          ),
-        ),
-      ],
+    return Semantics(
+      header: true,
+      child: text(
+        title,
+        size,
+        weight: FontWeight.w700,
+        tracking: -size * .033,
+        height: 1.04,
+        lines: 2,
+      ),
     );
   }
 }
 
 Color onLight(BuildContext context) =>
-    Tones.of(context).ink.withValues(alpha: .87);
-
-class CouchPlace extends StatelessWidget {
-  const CouchPlace(this.line, this.share, {super.key});
-  final String line;
-  final int? share;
-
-  @override
-  Widget build(BuildContext context) {
-    final percent = share;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        text(
-          line,
-          32,
-          weight: FontWeight.w500,
-          tracking: -.5,
-          color: onLight(context),
-          lines: 1,
-        ),
-        if (percent != null && percent > 0) ...[
-          gap(18),
-          SizedBox(width: 520, child: PlaceLine(percent, height: 7)),
-        ],
-      ],
-    );
-  }
-}
+    Tones.of(context).ink.withValues(alpha: .84);

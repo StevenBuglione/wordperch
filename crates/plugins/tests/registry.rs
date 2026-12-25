@@ -2,6 +2,8 @@
 
 #[path = "registry/install.rs"]
 mod install;
+#[path = "registry/private.rs"]
+mod private;
 
 use std::sync::{Arc, Mutex};
 
@@ -158,6 +160,7 @@ fn world(entries: Vec<Entry>) -> World {
     let stand_in = Registry::start(entries).unwrap();
     let id = registries
         .add(&RegistryInput {
+            access: None,
             label: "Stand-in".into(),
             url: stand_in.address(),
             public_keys: vec![stand_in.public_key()],
@@ -196,6 +199,7 @@ const ADDRESS: &str = "ghcr.io/example/plugins";
 
 fn input(label: &str, url: &str, keys: &[&str]) -> RegistryInput {
     RegistryInput {
+        access: None,
         label: label.into(),
         url: url.into(),
         public_keys: keys.iter().map(|k| (*k).to_owned()).collect(),
@@ -321,7 +325,7 @@ async fn a_listing_says_what_may_be_installed_and_why_not() {
                 "unavailable",
                 true,
                 false,
-                Some("Made for plugin API 1.0 to 1.9; this server has 2.0.")
+                Some("Made for plugin API 1.0 to 1.9; this server has 2.8.")
             ),
             (
                 "Fixture.Bad",

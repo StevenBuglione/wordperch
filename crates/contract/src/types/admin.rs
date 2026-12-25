@@ -49,8 +49,8 @@ pub use marketplace::{
 pub use plugins::{
     PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginFolder,
     PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
-    PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall,
-    PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
+    PluginPullAccess, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
+    PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
 };
 pub use readers::{
     AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDevice, AdminReader, AdminReaders,

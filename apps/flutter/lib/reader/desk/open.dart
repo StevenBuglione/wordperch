@@ -15,7 +15,7 @@ import 'stopped_page.dart';
 bool hasWhereStopped(LibrarySession session, CatalogBook book) =>
     !session.offline &&
     book.loan == null &&
-    book.percent > 0 &&
+    book.percent > 1 &&
     book.percent < 100 &&
     book.status != 'finished';
 

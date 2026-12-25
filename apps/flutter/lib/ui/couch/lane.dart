@@ -159,32 +159,34 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
                   false)
           ? KeyEventResult.handled
           : KeyEventResult.ignored,
-    _ when CouchEdge.of(context) == key => KeyEventResult.ignored,
+    _ when CouchEdge.opens(context, key) => KeyEventResult.ignored,
     _ => KeyEventResult.handled,
   };
 
-  Widget cell(int index, String name, WidgetBuilder child) => Builder(
-    builder: (context) {
-      final on = lit && index == at;
-      if (index == at) _cell = context;
-      final menu = holds ? () => hold(context, index) : null;
-      return Semantics(
-        button: true,
-        label: name,
-        focusable: true,
-        focused: on,
-        excludeSemantics: true,
-        onTap: () => open(index),
-        onLongPress: menu,
-        child: GestureDetector(
-          onTap: () => open(index),
-          onLongPress: menu,
-          behavior: HitTestBehavior.opaque,
-          child: Standing(on, child: Builder(builder: child)),
-        ),
+  Widget cell(int index, String name, WidgetBuilder child, {bool? chosen}) =>
+      Builder(
+        builder: (context) {
+          final on = lit && index == at;
+          if (index == at) _cell = context;
+          final menu = holds ? () => hold(context, index) : null;
+          return Semantics(
+            button: true,
+            label: name,
+            focusable: true,
+            focused: on,
+            selected: chosen,
+            excludeSemantics: true,
+            onTap: () => open(index),
+            onLongPress: menu,
+            child: GestureDetector(
+              onTap: () => open(index),
+              onLongPress: menu,
+              behavior: HitTestBehavior.opaque,
+              child: Standing(on, child: Builder(builder: child)),
+            ),
+          );
+        },
       );
-    },
-  );
 
   Widget held(Widget child) => Focus(
     focusNode: node,
@@ -205,9 +207,10 @@ class CouchShelf extends StatefulWidget {
     required this.cell,
     required this.open,
     this.hold,
-    this.space = 44,
-    this.edge = 96,
+    this.space = 40,
+    this.edge = 80,
     this.first = false,
+    this.leads = false,
     this.start = 0,
     super.key,
   });
@@ -218,7 +221,7 @@ class CouchShelf extends StatefulWidget {
   final CouchCell cell;
   final ValueChanged<int> open;
   final CouchHold? hold;
-  final bool first;
+  final bool first, leads;
 
   @override
   State<CouchShelf> createState() => _CouchShelfState();
@@ -252,7 +255,9 @@ class _CouchShelfState extends LaneState<CouchShelf> {
     if (!known) at = widget.start.clamp(0, math.max(0, count - 1));
     final room = MediaQuery.sizeOf(context).width - widget.edge;
     _scroll = ScrollController(
-      initialScrollOffset: math.max(0, (at + 1) * _pitch - room),
+      initialScrollOffset: widget.leads
+          ? at * _pitch
+          : math.max(0, (at + 1) * _pitch - room),
     );
   }
 

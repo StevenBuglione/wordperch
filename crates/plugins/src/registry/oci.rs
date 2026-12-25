@@ -36,6 +36,14 @@ pub(super) struct BlockedList {
 }
 
 impl Oci {
+    pub(super) fn transport(&self) -> &Registry {
+        &self.0
+    }
+
+    pub(super) fn private(pull: wordperch_artifacts::registry::PullAccess, ca: Option<&str>) -> Result<Self, Failure> {
+        Registry::restricted(MAX_PACKAGE, pull, ca).map(Self).map_err(failure)
+    }
+
     pub(super) fn new() -> Result<Self, Failure> {
         Registry::new(MAX_PACKAGE).map(Self).map_err(failure)
     }
@@ -137,7 +145,7 @@ impl Oci {
     }
 }
 
-fn failure(problem: Problem) -> Failure {
+pub(super) fn failure(problem: Problem) -> Failure {
     let (code, status) = match problem {
         Problem::NoAnswer | Problem::Answered(_) | Problem::SignIn => ("registry_unreachable", 502),
         Problem::TooLarge => ("registry_too_large", 502),

@@ -38,6 +38,8 @@ if [[ $kind == source ]]; then
     plugins/sdk/rust/src/manifest/voice.rs
     plugins/sdk/rust/src/speech/places.rs
     # The live voice checks the SDK and the server share (#311).
+    plugins/sdk/cli/src/release.rs
+    plugins/sdk/cli/src/release/evidence.rs
     plugins/sdk/harness/src/checks.rs
     plugins/voice-agents/realtime/src/service.rs
     # The agent runtime's Go helpers, which the server package carries (#268).
@@ -56,7 +58,8 @@ elif [[ $kind == plugins ]]; then
   files+=(VERSION plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
     plugins/samples plugins/open-library/{Cargo.toml,plugin.json,src}
     # The lints and format that `#plugin-kit-templates` holds scaffolded plugins to.
-    clippy.toml rustfmt.toml)
+    clippy.toml rustfmt.toml LICENSE crates/plugins/src/manifest.rs
+    tools/plugin-kit/{export-sdk,revision,plugin.schema.json,view.schema.json})
 fi
 if [[ $kind == plugins || $kind == source ]]; then
   # Plugins tools/plugin-kit/new added to the guests' workspace: members that aren't globs or the fixed entries above.

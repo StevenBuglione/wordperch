@@ -255,3 +255,51 @@ fn versions_compare_by_number() {
     let recipe = bundled("claude").expect("a recipe");
     assert!(recipe.suits("0.1.0") && recipe.suits("1.0.0") && !recipe.suits("0.0.9"));
 }
+
+#[test]
+fn an_update_is_only_a_candidate_under_the_readers_policy_and_exact_inputs() {
+    use wordperch_agents::recipes::book::{Chosen, Origin};
+    use wordperch_agents::recipes::candidate::{Discovery, Identity};
+    for program in &PROGRAMS {
+        let current = bundled(&program.id).expect("bundled");
+        let mut next = current.clone();
+        next.revision += 1;
+        assert!(!Discovery::default().permits(current, &next, AMD64));
+        assert!(Discovery::Revisions.permits(current, &next, AMD64));
+        assert!(!Discovery::Newer.permits(&next, current, AMD64));
+        assert!(!Discovery::Newer.permits(current, &next, "other"));
+        next.version = "999999999.0.0".into();
+        assert!(!Discovery::Patches.permits(current, &next, AMD64));
+        let mut chosen = Chosen {
+            document: current.clone(),
+            origin: Origin::Bundled,
+        };
+        let plugin = "a".repeat(64);
+        let helpers = "b".repeat(64);
+        let builder = "c".repeat(64);
+        let mut inputs = Identity {
+            platform: AMD64,
+            plugin: &plugin,
+            helpers: &helpers,
+            builder: &builder,
+        };
+        let old = chosen.candidate(&inputs).expect("current");
+        assert_eq!(old.image.base_image, None);
+        inputs.platform = ARM64;
+        assert_ne!(old.fingerprint, chosen.candidate(&inputs).expect("arm").fingerprint);
+        inputs.platform = AMD64;
+        inputs.plugin = &builder;
+        assert_ne!(
+            old.fingerprint,
+            chosen.candidate(&inputs).expect("other plugin").fingerprint
+        );
+        inputs.plugin = &plugin;
+        chosen.document.revision += 1;
+        assert_ne!(
+            old.fingerprint,
+            chosen.candidate(&inputs).expect("other recipe").fingerprint
+        );
+        inputs.helpers = "not pinned";
+        assert!(chosen.candidate(&inputs).is_err());
+    }
+}
