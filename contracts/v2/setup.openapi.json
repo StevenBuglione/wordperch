@@ -8369,6 +8369,92 @@
         }
       }
     },
+    "/api/v2/books/{id}/test-me": {
+      "get": {
+        "operationId": "readerTestMe",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "A few questions about what the reader has read, made from the book and what is already written about it. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TestRound"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayTestMe"
+      }
+    },
+    "/api/v2/books/{id}/test-me/words": {
+      "post": {
+        "operationId": "readerJudgeTestMe",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TestJudge"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "One or two TestJudged lines. The first comes at once. When its state is making, a second one follows with what the answer covered and left out, or with failed.",
+            "content": {"application/x-ndjson": {"schema": {"$ref": "#/components/schemas/TestJudged"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayJudgeTestMe"
+      }
+    },
+    "/api/v2/display/books/{id}/test-me": {
+      "get": {
+        "operationId": "displayTestMe",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "A few questions about what the reader has read, made from the book and what is already written about it. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TestRound"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/books/{id}/test-me/words": {
+      "post": {
+        "operationId": "displayJudgeTestMe",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TestJudge"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "One or two TestJudged lines. The first comes at once. When its state is making, a second one follows with what the answer covered and left out, or with failed.",
+            "content": {"application/x-ndjson": {"schema": {"$ref": "#/components/schemas/TestJudged"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/intelligence": {
       "get": {
         "operationId": "adminIntelligence",
@@ -22639,6 +22725,114 @@
           },
           "key": {"type": ["string", "null"], "description": "Sent as a bearer token when set", "maxLength": 4096}
         }
+      },
+      "TestChapter": {
+        "type": "object",
+        "required": ["number"],
+        "properties": {"number": {"type": "integer", "minimum": 1}, "title": {"type": "string"}}
+      },
+      "TestChoice": {
+        "type": "object",
+        "required": ["id", "text"],
+        "properties": {
+          "id": {"type": "string"},
+          "text": {"type": "string"},
+          "chapter": {"type": "integer", "description": "Only for order: the chapter it is from.", "minimum": 1}
+        }
+      },
+      "TestJudge": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "round", "question", "said"],
+        "properties": {
+          "operationId": {"type": "string", "description": "The same ID never asks an AI twice.", "format": "uuid"},
+          "round": {"type": "string"},
+          "question": {"type": "string"},
+          "said": {"type": "string", "maxLength": 2000}
+        }
+      },
+      "TestJudged": {
+        "type": "object",
+        "required": ["state"],
+        "properties": {
+          "state": {"$ref": "#/components/schemas/TestJudging"},
+          "covered": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CatchUpLine"},
+            "description": "Only with state ready: the points the answer has."
+          },
+          "left": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CatchUpLine"},
+            "description": "Only with state ready: the points it left out."
+          }
+        }
+      },
+      "TestJudging": {
+        "type": "string",
+        "description": "making: a second line follows. ready: covered and left are there. none: no AI for this book or reader, or the round is over. failed: nothing usable was written.",
+        "enum": ["making", "ready", "none", "failed"]
+      },
+      "TestKind": {
+        "type": "string",
+        "description": "order: put the choices in the order the book tells them. voice: who says the lit words. place: which chapter the lit words are from. words: answer in your own words.",
+        "enum": ["order", "voice", "place", "words"]
+      },
+      "TestQuestion": {
+        "type": "object",
+        "required": ["id", "kind", "choices", "answer", "from"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"$ref": "#/components/schemas/TestKind"},
+          "choices": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TestChoice"},
+            "description": "Three or four for order, mixed, and three for voice. Empty for place and words."
+          },
+          "answer": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The ids of the right choices: all of them in the right order for order, one for voice. For place the right chapter is in from."
+          },
+          "from": {"$ref": "#/components/schemas/StudySource", "description": "The passage that shows the answer."},
+          "lit": {
+            "$ref": "#/components/schemas/TestSpan",
+            "description": "The words asked about, without their quotation marks. Always there for voice and place."
+          },
+          "prompt": {"type": "string", "description": "Only for words: the question written with the catch-up."},
+          "chapter": {
+            "type": "integer",
+            "description": "Only for words without a prompt: the chapter to tell about.",
+            "minimum": 1
+          },
+          "judged": {"type": "boolean", "description": "Only for words: an answer can be sent and is judged."}
+        }
+      },
+      "TestRound": {
+        "type": "object",
+        "required": ["round", "chapters", "questions"],
+        "properties": {
+          "round": {
+            "type": "string",
+            "description": "Made from the edition, the reader's place and what is written about it. It stays the same until one of them changes."
+          },
+          "chapters": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TestChapter"},
+            "description": "Every numbered chapter up to the reader's place."
+          },
+          "questions": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TestQuestion"},
+            "description": "At most four, words last. Empty when there are fewer than two good ones; then nothing is offered."
+          }
+        }
+      },
+      "TestSpan": {
+        "type": "object",
+        "description": "UTF-16 positions inside the quote of from.",
+        "required": ["start", "end"],
+        "properties": {"start": {"type": "integer", "minimum": 0}, "end": {"type": "integer", "minimum": 1}}
       },
       "TextBlock": {
         "type": "object",

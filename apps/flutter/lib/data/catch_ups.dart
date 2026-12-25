@@ -71,12 +71,13 @@ CatchUp _story(wire.BookCatchUp found) {
   return CatchUp(
     chapter: found.place?.chapter,
     lastLines: switch (plain.lastLines) {
-      final lines? => _line(lines),
+      final lines? => bookLine(lines),
       null => null,
     },
-    marked: [for (final mark in plain.highlights) _line(mark)],
+    marked: [for (final mark in plain.highlights) bookLine(mark)],
     notes: [
-      for (final note in plain.notes) CatchUpNote(note.text, _line(note.from)),
+      for (final note in plain.notes)
+        CatchUpNote(note.text, bookLine(note.from)),
     ],
     chapters: [
       for (final chapter in plain.chapters)
@@ -106,9 +107,10 @@ CatchUpItem? _item(
   String words,
   List<wire.StudySource> from, {
   String name = '',
-}) => from.isEmpty ? null : CatchUpItem(words, _line(from.first), name: name);
+}) =>
+    from.isEmpty ? null : CatchUpItem(words, bookLine(from.first), name: name);
 
-BookLine _line(wire.StudySource source) => BookLine(
+BookLine bookLine(wire.StudySource source) => BookLine(
   source.quote,
   source.chapter > 0 ? source.chapter : null,
   href: source.href,

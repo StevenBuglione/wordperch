@@ -1912,6 +1912,24 @@ final class ApiCalls {
     return _decode(() => Suggestions.fromJson(_json(reply) as Json));
   }
 
+  Future<TestRound> readerTestMe({required String id, String? reader}) async {
+    final reply = await api.call(Operation.readerTestMe, path: {'id': id}, reader: reader);
+    return _decode(() => TestRound.fromJson(_json(reply) as Json));
+  }
+
+  Stream<TestJudged> readerJudgeTestMe({required String id, required TestJudge body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.readerJudgeTestMe, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => TestJudged.fromJson(_line(line) as Json)));
+
+  Future<TestRound> displayTestMe({required String id, String? reader}) async {
+    final reply = await api.call(Operation.displayTestMe, path: {'id': id}, reader: reader);
+    return _decode(() => TestRound.fromJson(_json(reply) as Json));
+  }
+
+  Stream<TestJudged> displayJudgeTestMe({required String id, required TestJudge body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.displayJudgeTestMe, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => TestJudged.fromJson(_line(line) as Json)));
+
   Future<List<ModelOption>> adminIntelligence({String? reader}) async {
     final reply = await api.call(Operation.adminIntelligence, reader: reader);
     return _decode(() => [for (final e in _json(reply) as List) ModelOption.fromJson(e as Json)]);
@@ -3276,6 +3294,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.getBooksIdDebrief, 200) => ChapterDebrief.fromJson(json as Json),
     (Operation.getBooksIdNotesReview, 200) => NoteReviews.fromJson(json as Json),
     (Operation.bookMetadataSuggestions, 200) => Suggestions.fromJson(json as Json),
+    (Operation.readerTestMe, 200) => TestRound.fromJson(json as Json),
+    (Operation.displayTestMe, 200) => TestRound.fromJson(json as Json),
     (Operation.adminIntelligence, 200) => [for (final e in json as List) ModelOption.fromJson(e as Json)],
     (Operation.listProviderGrants, 200) => [for (final e in json as List) LocalProviderGrant.fromJson(e as Json)],
     (Operation.changeProviderGrant, 200) => LocalProviderGrant.fromJson(json as Json),
@@ -3477,5 +3497,7 @@ Object? decodeStreamLine(Operation operation, Object? json) => switch (operation
   Operation.readerAskCatchUp => BookCatchUp.fromJson(json as Json),
   Operation.readerStudyRun => StudyPage.fromJson(json as Json),
   Operation.readerStudy => StudyPage.fromJson(json as Json),
+  Operation.readerJudgeTestMe => TestJudged.fromJson(json as Json),
+  Operation.displayJudgeTestMe => TestJudged.fromJson(json as Json),
   _ => throw FormatException('No JSON lines from $operation'),
 };
