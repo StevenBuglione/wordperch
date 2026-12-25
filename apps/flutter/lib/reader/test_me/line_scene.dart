@@ -145,7 +145,7 @@ class _LineSceneState extends State<LineScene> with TickerProviderStateMixin {
   }
 
   double _scrollFor(LineFlight flight) {
-    final spare = plan!.sizes.passage * 2;
+    final spare = plan!.scaler.scale(plan!.sizes.passage) * 2.6;
     final hidden = flight.litBottom + spare - passage.height;
     return hidden <= 0 ? 0 : hidden.clamp(0, flight.litTop);
   }
