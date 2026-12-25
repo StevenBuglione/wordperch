@@ -39,6 +39,7 @@ import 'reader/perch/scan_page.dart';
 import 'reader/perch/server_step.dart';
 import 'reader/server_step.dart';
 import 'reader/television.dart';
+import 'reader/test_me/app.dart';
 import 'ui/steady_semantics.dart';
 
 @pragma('vm:entry-point')
@@ -51,6 +52,10 @@ var _tv = false;
 
 void main() {
   SteadyBinding.ensureInitialized();
+  if (WidgetsBinding.instance.platformDispatcher.defaultRouteName
+      case final scene when scene.startsWith('/test-me')) {
+    return showTestMe(scene);
+  }
   final reports = watchThisDevice(tv: () => _tv);
   final vault = Vault();
   const device = PhoneLockDevice();
