@@ -11,8 +11,8 @@ use super::text::{int, string, u};
 mod chapters;
 mod judge;
 mod lines;
-mod people;
-mod voice;
+pub(super) mod people;
+pub(super) mod voice;
 
 pub use chapters::{Chapters, chapters};
 pub use judge::{Judged, Judging, LONGEST_SAID, judged, judging, said};
