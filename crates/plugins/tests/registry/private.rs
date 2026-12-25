@@ -22,7 +22,7 @@ async fn access_is_mandatory_after_revocation_and_cannot_be_transplanted_to_a_di
     };
     source.access = Some(grant.clone());
     assert_eq!(refused(locked.add(&source)).0, "registry_locked");
-    assert!(locked.registries().unwrap().registries.is_empty());
+    assert_eq!(locked.registries().unwrap().registries.len(), 0);
     let open = locked.clone().with_owner_key(Arc::new(move || Some(Arc::clone(&key))));
     let id = open.add(&source).unwrap().id;
     let host = FakeHost::default();
