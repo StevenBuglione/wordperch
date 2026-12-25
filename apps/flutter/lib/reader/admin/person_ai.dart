@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/language.dart';
+import '../server/live_tile.dart';
+import '../server/settings_list.dart';
 import 'common.dart';
 
 class PersonAiSwitch extends StatefulWidget {
@@ -51,13 +53,12 @@ class _PersonAiSwitchState extends State<PersonAiSwitch> {
     builder: (context, found) {
       final value = found.data;
       final rights = value?['permissions'] as Json?;
-      return OwnerToggle(
-        title: context.words.serverAllowAi,
-        subtitle: context.words.serverAllowAiNote,
-        value: rights != null && rights['intelligence'] != false,
-        onChanged: rights == null || busy
-            ? null
-            : (on) => change(value!, on: on),
+      return SettingsSwitch(
+        context.words.serverAllowAi,
+        rights == null || busy ? null : (on) => change(value!, on: on),
+        on: rights != null && rights['intelligence'] != false,
+        detail: context.words.serverAllowAiNote,
+        leading: const LiveTile(ServerPlace.ai),
       );
     },
   );

@@ -37,6 +37,17 @@ async fn shown<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     Ok(ok(&AdminMusic { sources }))
 }
 
+pub(in crate::api) async fn chosen_folders<S: Services>(api: &Arc<Api<S>>) -> Result<Option<i64>, Stop> {
+    let mut chosen = None;
+    for found in installed(api, None).await? {
+        let folders = plugins::folders(api, &found.id)
+            .await?
+            .map_or(0, |found| found.folders.len());
+        chosen = Some(chosen.unwrap_or(0) + i64::try_from(folders).unwrap_or(i64::MAX));
+    }
+    Ok(chosen)
+}
+
 pub(super) async fn overview<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     shown(api).await
 }

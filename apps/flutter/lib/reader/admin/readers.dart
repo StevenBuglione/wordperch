@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/reader_link.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/account_rules.dart';
-import '../../domain/person_role.dart';
 import '../../ui/scan_code.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
@@ -15,8 +14,6 @@ import 'common.dart';
 import 'decision.dart';
 import 'household_devices.dart';
 import 'permissions.dart';
-import 'person_ai.dart';
-import 'person_role.dart';
 import 'phone_style.dart';
 import 'receipt.dart';
 
@@ -129,6 +126,31 @@ class _Code extends StatelessWidget {
   }
 }
 
+Future<void> openPermissions(BuildContext context, Api api, Json reader) {
+  final child = ReaderPermissions(
+    api,
+    reader['id'] as String,
+    reader['name'] as String,
+  );
+  if (MediaQuery.sizeOf(context).width < 680) {
+    return showPanel<void>(context, child);
+  }
+  return showDialog<void>(
+    context: context,
+    builder: (_) => Dialog(
+      alignment: Alignment.centerRight,
+      insetPadding: const EdgeInsets.all(16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 476),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
+
 class OwnerReaders extends StatelessWidget {
   const OwnerReaders(this.api, {super.key});
   final Api api;
@@ -136,7 +158,6 @@ class OwnerReaders extends StatelessWidget {
   Widget build(BuildContext context) =>
       OwnerSection(api, Operation.adminReaders, (c, value, page) {
         final all = items(value, 'readers');
-        final phone = displayOf(c).mobile;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -174,26 +195,11 @@ class OwnerReaders extends StatelessWidget {
                             if (r['wordPerchAccount'] != true)
                               'No WordPerch account yet',
                             if (r['oidcLinked'] == true) 'Identity provider',
-                            if (!phone) '${items(r, 'devices').length} devices',
+                            '${items(r, 'devices').length} devices',
                             if (usage[r['id']] case final totals?)
                               usageLabel(totals),
                           ].join(' · '),
                         ),
-                        if (phone && r['active'] != false)
-                          PersonAiSwitch(
-                            api,
-                            r['id'] as String,
-                            key: ValueKey((r['id'], page.data)),
-                          ),
-                        if (phone &&
-                            roleCanChange(
-                              isAdmin: switch (r['role']) {
-                                final String role => role == 'admin',
-                                _ => null,
-                              },
-                              active: r['active'] != false,
-                            ))
-                          PersonRoleChoice(api, r, page.reload),
                         actions([
                           if (r['active'] == true)
                             TextButton(
@@ -213,31 +219,7 @@ class OwnerReaders extends StatelessWidget {
                           ),
                           TextButton(
                             onPressed: () async {
-                              final child = ReaderPermissions(
-                                api,
-                                r['id'] as String,
-                                r['name'] as String,
-                              );
-                              if (MediaQuery.sizeOf(c).width < 680) {
-                                await showPanel<void>(c, child);
-                              } else {
-                                await showDialog<void>(
-                                  context: c,
-                                  builder: (_) => Dialog(
-                                    alignment: Alignment.centerRight,
-                                    insetPadding: const EdgeInsets.all(16),
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 476,
-                                      ),
-                                      child: SingleChildScrollView(
-                                        padding: const EdgeInsets.all(24),
-                                        child: child,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
+                              await openPermissions(c, api, r);
                               if (page.mounted) await page.reload();
                             },
                             child: Text(context.words.adminPermissions),
@@ -248,7 +230,7 @@ class OwnerReaders extends StatelessWidget {
                 );
               },
             ),
-            if (!phone) ...[
+            ...[
               section(context.words.settingsSectionDevices),
               if (all.every((r) => items(r, 'devices').isEmpty))
                 empty(context.words.clientNoPairedDevices),

@@ -138,7 +138,7 @@
         <item quantity="other">⟦%1$s þåîŕéđ ŢṼš ŏñé⟧</item>
     </plurals>
     <string name="admin_readers_subtitle">⟦%1$s, %2$s. ŏ⟧</string>
-    <string name="admin_invite_reader">⟦Îñʋîţé å ŕéåđéŕ ŏñé⟧</string>
+    <string name="admin_invite_reader">⟦Îñʋîţé šöɱéöñé ŏñé⟧</string>
     <string name="admin_readers">⟦Ŕéåđéŕš ŏñ⟧</string>
     <string name="admin_column_reader">⟦Ŕéåđéŕ ŏñ⟧</string>
     <string name="admin_column_status">⟦Šţåţûš ŏñ⟧</string>

@@ -66,7 +66,8 @@ class MarketIcon extends StatelessWidget {
 }
 
 class MarketCapsule extends StatelessWidget {
-  const MarketCapsule(this.label, this.run, {this.about, super.key});
+  const MarketCapsule(this.label, this.run, {this.about, this.fill, super.key});
+  final Color? fill;
   final String label;
   final String? about;
   final VoidCallback? run;
@@ -77,7 +78,7 @@ class MarketCapsule extends StatelessWidget {
     return TextButton(
       onPressed: run,
       style: TextButton.styleFrom(
-        backgroundColor: tones.surface(context),
+        backgroundColor: fill ?? tones.surface(context),
         foregroundColor: tones.accent,
         shape: const StadiumBorder(),
         alignment: Alignment.center,
@@ -160,6 +161,44 @@ Color stateColor(BuildContext context, MarketplaceState state) {
   };
 }
 
+class MarketSaid {
+  const MarketSaid._(this.about, this.label, this.aside);
+
+  factory MarketSaid.of(
+    BuildContext context,
+    MarketplaceItem item,
+    PluginPowers powers, {
+    required bool summary,
+  }) {
+    final w = context.words;
+    final large = largeText(context);
+    final action = item.allowed(powers);
+    final label = switch (action) {
+      MarketplaceAction.get => w.marketGet,
+      MarketplaceAction.update => w.marketUpdate,
+      MarketplaceAction.approve => w.marketReview,
+      _ => null,
+    };
+    final status = stateName(w, item);
+    final plain = !summary && item.state == MarketplaceState.installed;
+    final about = [
+      if (summary) (item.isMissing ? item.problem : null) ?? item.summary,
+      if (!plain &&
+          (large ||
+              action == MarketplaceAction.approve ||
+              !summary && label == null))
+        status,
+    ];
+    return MarketSaid._(
+      about.isEmpty ? null : about.join('\n'),
+      large ? null : label,
+      !large && label == null && summary && !item.isMissing ? status : null,
+    );
+  }
+
+  final String? about, label, aside;
+}
+
 class MarketRow extends StatelessWidget {
   const MarketRow(
     this.item,
@@ -175,46 +214,27 @@ class MarketRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = context.words;
     final large = largeText(context);
-    final action = item.allowed(powers);
-    final label = switch (action) {
-      MarketplaceAction.get => w.marketGet,
-      MarketplaceAction.update => w.marketUpdate,
-      MarketplaceAction.approve => w.marketReview,
-      _ => null,
-    };
-    final status = stateName(w, item);
-    final said = !summary && item.state == MarketplaceState.installed;
-    final about = [
-      if (summary) (item.isMissing ? item.problem : null) ?? item.summary,
-      if (!said &&
-          (large ||
-              action == MarketplaceAction.approve ||
-              !summary && label == null))
-        status,
-    ];
+    final said = MarketSaid.of(context, item, powers, summary: summary);
     return PhoneRow(
       item.name_,
       leading: large ? null : MarketIcon(item.icon),
-      subtitle: about.isEmpty ? null : about.join('\n'),
+      subtitle: said.about,
       onTap: open,
-      disclosure: label == null || large,
-      trailing: large
-          ? null
-          : label != null
-          ? MarketCapsule(label, open, about: item.name_)
-          : summary && !item.isMissing
-          ? ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 112),
-              child: text(
-                status,
-                PhoneType.detail,
-                align: TextAlign.end,
-                color: stateColor(context, item.state),
-              ),
-            )
-          : null,
+      disclosure: said.label == null,
+      trailing: switch ((said.label, said.aside)) {
+        (final label?, _) => MarketCapsule(label, open, about: item.name_),
+        (_, final aside?) => ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 112),
+          child: text(
+            aside,
+            PhoneType.detail,
+            align: TextAlign.end,
+            color: stateColor(context, item.state),
+          ),
+        ),
+        _ => null,
+      },
     );
   }
 }

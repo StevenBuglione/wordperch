@@ -1,0 +1,1 @@
+The time zone database is in the public domain. The Internet Assigned Numbers Authority publishes it at https://www.iana.org/time-zones.

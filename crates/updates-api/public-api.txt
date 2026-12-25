@@ -1,0 +1,22 @@
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Refusal { Unavailable , VersionChanged , Busy , NotKept , }
+# [derive (Debug , Clone , PartialEq , Eq , Default)] pub struct View { pub available : bool , pub automatic : bool , pub state : State , }
+const AUTOMATIC_FILE: & str
+const REQUEST_FILE: & str
+const STATE_FILE: & str
+contract::fn only_the_offered_version_can_be_asked_for < T : Updates > (folder : & Path) -> Result < () , String >
+contract::fn updates_at_night_are_on_until_someone_turns_them_off < T : Updates > (folder : & Path) -> Result < () , Refusal >
+contract::fn without_a_manager_nothing_can_be_asked < T : Updates > ()
+impl View::fn by_itself (& self) -> bool
+impl View::fn changing (& self) -> bool
+impl View::fn failed_by_itself (& self) -> Option < & Change >
+impl View::fn tonight (& self , now : i64) -> Option < & Offer >
+macro updates_contract
+pub use request :: { Asks , Automatic , LARGEST_REQUEST , Request , is_release } ;
+pub use state :: { Back , Change , Fault , Kind , Offer , Phase , STATE_FORMAT , State } ;
+trait Updates
+trait Updates::fn choose (& self , automatic : bool) -> Result < View , Refusal >
+trait Updates::fn go_back (& self , version : & str) -> Result < View , Refusal >
+trait Updates::fn look (& self) -> Result < () , Refusal >
+trait Updates::fn open (folder : Option < PathBuf >) -> Self
+trait Updates::fn update (& self , version : & str , automatic : bool) -> Result < View , Refusal >
+trait Updates::fn view (& self) -> View

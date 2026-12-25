@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/backup_storage.dart';
 import 'package:wordperch_playground/domain/server_backups.dart';
 import 'package:wordperch_playground/domain/server_care.dart';
+import 'package:wordperch_playground/domain/server_updates.dart';
 import 'package:wordperch_playground/domain/wire_values.dart';
 
 const name = 'wordperch-20261221-030000-nightly';
@@ -58,8 +61,84 @@ void main() {
       'setAside': [alert('backup_failed'), alert('not_known_here')],
     };
     expect(ServerAlert.all(data).single.id, 'disk_full:');
-    expect(ServerAlert.setAside(data).single.id, 'backup_failed:');
+    expect(ServerAlert.setAside(data).map((alert) => alert.id), [
+      'backup_failed:',
+      'not_known_here:',
+    ]);
     expect(ServerAlert.setAside({'alerts': <Json>[]}), isEmpty);
+  });
+
+  test('an update that failed at night is an alert that opens Updates', () {
+    final failed = ServerAlert.all({
+      'alerts': [
+        {
+          'id': 'update_failed:0.2.0/5',
+          'kind': 'update_failed',
+          'name': '0.2.0',
+          'action': 'open_update',
+          'since': 5,
+        },
+      ],
+    }).single;
+    expect((failed.name, failed.fix), ('0.2.0', ServerFix.update));
+  });
+
+  test('an alert this app never heard of is a trouble that opens Problems', () {
+    final data = {
+      'alerts': [
+        {
+          'id': 'roof_leaks:attic',
+          'kind': 'roof_leaks',
+          'name': 'Attic',
+          'action': 'open_something_new',
+          'since': 5,
+          'more': {'anything': true},
+        },
+        {
+          'id': 'cellar_floods:',
+          'kind': 'cellar_floods',
+          'action': 'open_backups',
+          'since': 5,
+        },
+        {'id': 'no_kind'},
+      ],
+    };
+    final found = ServerAlert.all(data);
+    expect(
+      [for (final one in found) (one.troubling, one.understood, one.fix)],
+      [(true, false, ServerFix.problems), (true, false, ServerFix.backups)],
+    );
+    expect(ServerAlert.setAside({'setAside': data['alerts']}), hasLength(2));
+  });
+
+  test('the app has words for every alert the server can send', () {
+    final source = File(
+      '../../crates/jobs-api/src/alerts.rs',
+    ).readAsStringSync();
+    final sent = {
+      for (final kind in RegExp(r'Self::\w+ => "(\w+)"').allMatches(source))
+        kind[1],
+    };
+    expect(sent, contains('plugin_failed'));
+    expect(ServerAlert.known.toSet(), containsAll(sent));
+  });
+
+  test('a broken plugin is a trouble that opens its own page', () {
+    final broken = ServerAlert.all({
+      'alerts': [
+        {
+          'id': 'plugin_failed:maps',
+          'kind': 'plugin_failed',
+          'name': 'Maps',
+          'action': 'open_plugins',
+          'since': 5,
+        },
+      ],
+    }).single;
+    expect(
+      (broken.troubling, broken.fix, broken.subject),
+      (true, ServerFix.plugin, 'maps'),
+    );
   });
 
   test('sizes are short and round the way people read them', () {
@@ -158,11 +237,10 @@ void main() {
     expect(watch.stage, RestoreStage.preparing);
   });
 
-  test('alerts this app cannot explain are left out', () {
+  test('an alert without a button this app knows has none', () {
     final alerts = ServerAlert.all({
       'alerts': [
         {'id': 'disk_full', 'kind': 'disk_full', 'since': 1, 'name': '93%'},
-        {'id': 'x', 'kind': 'something_new', 'since': 1},
         {
           'id': 'backup_failed',
           'kind': 'backup_failed',
@@ -198,7 +276,7 @@ void main() {
     expect(newer.install, ServerInstall.other);
     expect(
       [for (final install in ServerInstall.values) install.command != null],
-      [true, false, false],
+      [false, true, false, false],
     );
   });
 

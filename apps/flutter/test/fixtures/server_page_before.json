@@ -1,0 +1,2614 @@
+{
+  "all is well": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Everything’s running",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Advanced": {
+        "calls": [],
+        "opens": "Advanced"
+      },
+      "Backups": {
+        "calls": [],
+        "opens": "Backups"
+      },
+      "Close administration": {
+        "calls": [
+          "POST /api/v2/me/voice/ready"
+        ],
+        "opens": "The River Gate"
+      },
+      "Libraries": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Next time, open with your face": {
+        "calls": [],
+        "opens": "Your WordPerch password"
+      },
+      "People": {
+        "calls": [],
+        "opens": "People"
+      },
+      "Plugins": {
+        "calls": [],
+        "opens": "Plugins"
+      },
+      "Problems": {
+        "calls": [],
+        "opens": "Problems"
+      },
+      "Server name": {
+        "calls": [],
+        "opens": "Server name"
+      },
+      "Updates": {
+        "calls": [],
+        "opens": "Server update"
+      }
+    }
+  },
+  "backup_failed": {
+    "facts": [
+      "Advanced",
+      "Back up now",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "If the server broke today, everyone’s newest notes and reading places would be lost.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "The last backup didn’t finish",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/backup_failed/snooze"
+        ],
+        "opens": "Your server"
+      }
+    }
+  },
+  "backup_missing": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "If the server broke today, everyone’s newest notes and reading places would be lost.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "No backup for three days",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "See backups",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/backup_missing/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "See backups": {
+        "calls": [],
+        "opens": "Backups"
+      }
+    }
+  },
+  "copy_failed": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Backups aren’t reaching your storage",
+      "Close administration",
+      "First noticed: a date and time",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "See backups",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server",
+      "Your server still has its own. The Backups page says what’s wrong."
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/copy_failed/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "See backups": {
+        "calls": [],
+        "opens": "Backups"
+      }
+    }
+  },
+  "copy_gone": {
+    "facts": [
+      "A backup copy is missing from your storage",
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "It was there before. WordPerch sends a new one.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "See backups",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/copy_gone/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "See backups": {
+        "calls": [],
+        "opens": "Backups"
+      }
+    }
+  },
+  "disk_full": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "See backups",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "When it’s full, readers can’t save their place and backups stop. Deleting old backups can help.",
+      "Your server",
+      "Your server is 93% full"
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/disk_full/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "See backups": {
+        "calls": [],
+        "opens": "Backups"
+      }
+    }
+  },
+  "library_silent": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "Kavita isn’t answering",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "Open libraries",
+      "People",
+      "Plugins",
+      "Problems",
+      "Readers can’t open its books unless they’ve downloaded them. Check that it’s running.",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/library_silent/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "Open libraries": {
+        "calls": [],
+        "opens": "Libraries"
+      }
+    }
+  },
+  "approval_waiting": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Have a look",
+      "It stays off for readers until you look at what it asks for.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Maps is waiting for you",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Have a look": {
+        "calls": [],
+        "opens": "Plugins"
+      },
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/approval_waiting/snooze"
+        ],
+        "opens": "Your server"
+      }
+    }
+  },
+  "server_update": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "Readers can carry on as they are. Update when it suits you.",
+      "See how",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "WordPerch 0.2.0 is available",
+      "Your server"
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/server_update/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "See how": {
+        "calls": [],
+        "opens": "Server update"
+      }
+    }
+  },
+  "several at once, two set aside": {
+    "facts": [
+      "2 things set aside",
+      "Advanced",
+      "Back up now",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "Have a look",
+      "If the server broke today, everyone’s newest notes and reading places would be lost.",
+      "It stays off for readers until you look at what it asks for.",
+      "Kavita isn’t answering",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Maps is waiting for you",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "Open libraries",
+      "People",
+      "Plugins",
+      "Problems",
+      "Readers can carry on as they are. Update when it suits you.",
+      "Readers can’t open its books unless they’ve downloaded them. Check that it’s running.",
+      "See backups",
+      "See how",
+      "Server name",
+      "Studio",
+      "The last backup didn’t finish",
+      "Up to date",
+      "Updates",
+      "When it’s full, readers can’t save their place and backups stop. Deleting old backups can help.",
+      "WordPerch 0.2.0 is available",
+      "Your server",
+      "Your server is 93% full"
+    ],
+    "actions": {
+      "2 things set aside": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Have a look": {
+        "calls": [],
+        "opens": "Plugins"
+      },
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/backup_failed/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "Open libraries": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "See backups": {
+        "calls": [],
+        "opens": "Backups"
+      },
+      "See how": {
+        "calls": [],
+        "opens": "Server update"
+      }
+    }
+  },
+  "only things set aside": {
+    "facts": [
+      "1 thing set aside",
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "1 thing set aside": {
+        "calls": [],
+        "opens": "Your server"
+      }
+    }
+  },
+  "the check fails": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Couldn’t check your server. Try again.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {}
+  },
+  "setup left": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Find your books, Invite people",
+      "Finish setting up your server",
+      "I’m done",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Finish setting up your server": {
+        "calls": [],
+        "opens": "Set up your server"
+      },
+      "I’m done": {
+        "calls": [
+          "POST /api/v2/admin/setup"
+        ],
+        "opens": "Your server"
+      }
+    }
+  },
+  "no library": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Connect your first library",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Connect your first library": {
+        "calls": [],
+        "opens": "Libraries"
+      }
+    }
+  },
+  "nobody else": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Invite your first reader.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Invite your first reader.": {
+        "calls": [],
+        "opens": "People"
+      }
+    }
+  },
+  "a new version": {
+    "facts": [
+      "0.2.0 available",
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Everything’s running",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {}
+  },
+  "updates are not checked": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Everything’s running",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "Not checked",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {}
+  },
+  "a phone with Face ID": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Everything’s running",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {}
+  },
+  "people": {
+    "facts": [
+      "AI",
+      "Admin",
+      "Ask, study, recaps and X-Ray",
+      "Back",
+      "Devices",
+      "Devices that open Your server",
+      "Imani",
+      "Invite a reader",
+      "Invited · No WordPerch account yet · Identity provider",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Messages from readers",
+      "New sign-in code",
+      "Next time, open with your face",
+      "Nora",
+      "People",
+      "People without a username yet: 1. If one of them is signed out, make them a new sign-in code here.",
+      "Permissions",
+      "Reader",
+      "Readers",
+      "Removed",
+      "Role",
+      "Signed in · 12 requests in 30 days",
+      "Theo"
+    ],
+    "actions": {
+      "AI": {
+        "calls": [
+          "PUT /api/v2/admin/readers/user/permissions"
+        ],
+        "opens": "People"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Devices": {
+        "calls": [],
+        "opens": "Nora’s devices"
+      },
+      "Devices that open Your server": {
+        "calls": [],
+        "opens": "Devices that open Your server"
+      },
+      "Invite a reader": {
+        "calls": [],
+        "opens": "Invite a reader"
+      },
+      "Messages from readers": {
+        "calls": [],
+        "opens": "Messages from readers"
+      },
+      "New sign-in code": {
+        "calls": [],
+        "opens": "Make a new sign-in code for Nora?"
+      },
+      "Next time, open with your face": {
+        "calls": [],
+        "opens": "Your WordPerch password"
+      },
+      "Permissions": {
+        "calls": [],
+        "opens": "Permissions"
+      },
+      "Role": {
+        "calls": [],
+        "opens": "Role"
+      }
+    }
+  },
+  "Backups: nine nights": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: one by hand": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Made by you · 900 KB",
+      "Restore from storage",
+      "Saved backups",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: before a restore": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Before a restore · 900 KB",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "No backup yet",
+      "Restore from storage",
+      "Saved backups",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "Your server makes the first one by itself. You can also start it now.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: none yet": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "No backup yet",
+      "Restore from storage",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "Your server makes the first one by itself. You can also start it now."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      }
+    }
+  },
+  "Backups: none, and none at night": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Back up now to keep a copy of everyone’s books, notes and reading places.",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Nightly backups are turned off on this server.",
+      "No backup yet",
+      "Restore from storage"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      }
+    }
+  },
+  "Backups: the last one failed": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "Free some space on your server.",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "The last backup didn’t finish",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: waiting to start": {
+    "facts": [
+      "Back",
+      "Backup is about to start",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "Everyone can keep reading. You can leave this page.",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: making one": {
+    "facts": [
+      "Back",
+      "Backing up",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "Everyone can keep reading. You can leave this page.",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: a restore that failed": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "The backup wasn’t restored",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "Your server still has what it had before. Nothing was lost. Try the backup before it.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Backup copies": {
+    "facts": [
+      "Back",
+      "Back up and copy now",
+      "Backups",
+      "Copies elsewhere",
+      "Each backup is encrypted, then copied here. Only your recovery key opens the copies.",
+      "Last backup",
+      "Last copy",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Storage",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time",
+      "home-backups"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up and copy now": {
+        "calls": [
+          "POST /api/v2/admin/backup-storage/copy"
+        ],
+        "opens": "Backups"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "Storage": {
+        "calls": [],
+        "opens": "Storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Sending a backup copy": {
+    "facts": [
+      "Back",
+      "Back up and copy now",
+      "Backups",
+      "Copies elsewhere",
+      "Each backup is encrypted, then copied here. Only your recovery key opens the copies.",
+      "Everyone can keep reading. You can leave this page.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Sending a copy",
+      "Storage",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time",
+      "home-backups"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up and copy now": {
+        "calls": [
+          "POST /api/v2/admin/backup-storage/copy"
+        ],
+        "opens": "Backups"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "Storage": {
+        "calls": [],
+        "opens": "Storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Backup copies that fail": {
+    "facts": [
+      "Back",
+      "Back up and copy now",
+      "Backups",
+      "Copies elsewhere",
+      "Each backup is encrypted, then copied here. Only your recovery key opens the copies.",
+      "Last backup",
+      "Last copy",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Storage",
+      "The last copy didn’t get there",
+      "The storage refused the key. Check it, and that it may write, read and delete in this bucket. If it worked before, the storage may be full. WordPerch tries again every hour.",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time",
+      "home-backups"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up and copy now": {
+        "calls": [
+          "POST /api/v2/admin/backup-storage/copy"
+        ],
+        "opens": "Backups"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "Storage": {
+        "calls": [],
+        "opens": "Storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Backup copies with the plugin off": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Each backup is encrypted, then copied here. Only your recovery key opens the copies.",
+      "Last backup",
+      "Last copy",
+      "New backups aren’t being copied. The copies already made stay where they are. Tap to turn it on.",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "S3 storage is turned off",
+      "Saved backups",
+      "Storage",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time",
+      "home-backups"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Install S3 storage first"
+      },
+      "S3 storage is turned off": {
+        "calls": [],
+        "opens": "Install S3 storage first"
+      },
+      "Storage": {
+        "calls": [],
+        "opens": "Storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Backup copies after a restore": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Backups aren’t being copied to storage",
+      "Copies elsewhere",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Set up copying again",
+      "This server was restored from a backup, and no backup holds your storage’s address and keys. If you used copying before, set it up again.",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "Set up copying again": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Backup copies not confirmed": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Each backup is encrypted, then copied here. Only your recovery key opens the copies.",
+      "Finish setting up copies",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Nothing is copied until you confirm your recovery key.",
+      "Restore from storage",
+      "Saved backups",
+      "Storage",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time",
+      "home-backups"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Finish setting up copies": {
+        "calls": [],
+        "opens": "Confirm your recovery key"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "Storage": {
+        "calls": [],
+        "opens": "Storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Plugins: as they come": {
+    "facts": [
+      "3 available",
+      "AI",
+      "Ask about your books with your Claude plan",
+      "Back",
+      "ChatGPT",
+      "Claude",
+      "Get",
+      "Get, Claude",
+      "Get, S3 storage",
+      "Get, Stump",
+      "Get, Your own voice service",
+      "Installed",
+      "Kavita",
+      "Keeps encrypted copies of your backups away from home",
+      "Libraries",
+      "More",
+      "Music files",
+      "Open Library",
+      "OpenRouter / API keys",
+      "Plugin updates",
+      "Plugins",
+      "Read the books on your Stump server",
+      "S3 storage",
+      "Stump",
+      "Talk about your books through a voice server you choose",
+      "To add one from a file or another source, open Advanced, then Custom plugins.",
+      "Update",
+      "Update, ChatGPT",
+      "Update, OpenRouter / API keys",
+      "Voices",
+      "Your own voice service"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "ChatGPT": {
+        "calls": [],
+        "opens": "ChatGPT"
+      },
+      "Claude": {
+        "calls": [],
+        "opens": "Claude"
+      },
+      "Get, Claude": {
+        "calls": [],
+        "opens": "Claude"
+      },
+      "Get, S3 storage": {
+        "calls": [],
+        "opens": "S3 storage"
+      },
+      "Get, Stump": {
+        "calls": [],
+        "opens": "Stump"
+      },
+      "Get, Your own voice service": {
+        "calls": [],
+        "opens": "Your own voice service"
+      },
+      "Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      },
+      "Music files": {
+        "calls": [],
+        "opens": "Music files"
+      },
+      "Open Library": {
+        "calls": [],
+        "opens": "Open Library"
+      },
+      "OpenRouter / API keys": {
+        "calls": [],
+        "opens": "OpenRouter / API keys"
+      },
+      "Plugin updates": {
+        "calls": [],
+        "opens": "Plugin updates"
+      },
+      "S3 storage": {
+        "calls": [],
+        "opens": "S3 storage"
+      },
+      "Stump": {
+        "calls": [],
+        "opens": "Stump"
+      },
+      "Update, ChatGPT": {
+        "calls": [],
+        "opens": "ChatGPT"
+      },
+      "Update, OpenRouter / API keys": {
+        "calls": [],
+        "opens": "OpenRouter / API keys"
+      },
+      "Your own voice service": {
+        "calls": [],
+        "opens": "Your own voice service"
+      }
+    }
+  },
+  "Plugins: after a restore": {
+    "facts": [
+      "3 available",
+      "Back",
+      "Get",
+      "Get, Kavita",
+      "Home Lab",
+      "It isn’t on this server now. Its settings are still here.",
+      "Kavita",
+      "On before, not on this server now",
+      "Plugin updates",
+      "Plugins",
+      "This copy of WordPerch doesn’t include it. Add its file under Custom plugins. Its settings are still here.",
+      "To add one from a file or another source, open Advanced, then Custom plugins."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Get, Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      },
+      "Home Lab": {
+        "calls": [],
+        "opens": "Home Lab"
+      },
+      "Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      },
+      "Plugin updates": {
+        "calls": [],
+        "opens": "Plugin updates"
+      }
+    }
+  },
+  "Plugins: one waits": {
+    "facts": [
+      "3 available",
+      "Back",
+      "Installed",
+      "Needs your OK",
+      "Open Library",
+      "Plugin updates",
+      "Plugins",
+      "Review",
+      "Review, Open Library",
+      "To add one from a file or another source, open Advanced, then Custom plugins."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Open Library": {
+        "calls": [],
+        "opens": "Open Library"
+      },
+      "Plugin updates": {
+        "calls": [],
+        "opens": "Plugin updates"
+      },
+      "Review, Open Library": {
+        "calls": [],
+        "opens": "Open Library"
+      }
+    }
+  },
+  "Plugins: one has a newer version": {
+    "facts": [
+      "3 available",
+      "Back",
+      "Installed",
+      "Kavita",
+      "Plugin updates",
+      "Plugins",
+      "To add one from a file or another source, open Advanced, then Custom plugins.",
+      "Update",
+      "Update, Kavita"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      },
+      "Plugin updates": {
+        "calls": [],
+        "opens": "Plugin updates"
+      },
+      "Update, Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      }
+    }
+  },
+  "Plugins: from a store": {
+    "facts": [
+      "Back",
+      "ChatGPT",
+      "Installed",
+      "Kavita",
+      "Music files",
+      "Open Library",
+      "Open in browser",
+      "OpenRouter / API keys",
+      "Plugins",
+      "Update available",
+      "You add plugins on your server’s web page."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "ChatGPT": {
+        "calls": [],
+        "opens": "ChatGPT"
+      },
+      "Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      },
+      "Music files": {
+        "calls": [],
+        "opens": "Music files"
+      },
+      "Open Library": {
+        "calls": [],
+        "opens": "Open Library"
+      },
+      "Open in browser": {
+        "calls": [],
+        "opens": "Plugins"
+      },
+      "OpenRouter / API keys": {
+        "calls": [],
+        "opens": "OpenRouter / API keys"
+      }
+    }
+  },
+  "Libraries: three that answer": {
+    "facts": [
+      "89 KB",
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Back",
+      "Choose books",
+      "Choose books, then review each one before adding it to a library.",
+      "Close",
+      "Close inbox",
+      "Connection details",
+      "Disable",
+      "Edit book details",
+      "Family books",
+      "Hide books",
+      "Kavita",
+      "Kavita · 258 books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "Mara Quill",
+      "More",
+      "Move up",
+      "Novels",
+      "Read-only folder · 812 books",
+      "Readers can lend books",
+      "Remove",
+      "Replace Kavita",
+      "Restore file metadata",
+      "Review duplicates",
+      "Review inbox",
+      "Review new library",
+      "Review the new connection first. Your current library stays active during review.",
+      "Scan now",
+      "The Lantern",
+      "WordPerch · 214 books",
+      "quay.epub"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Choose books": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Close": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Close inbox": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Disable": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/member-novels"
+        ],
+        "opens": "Libraries"
+      },
+      "Edit book details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Family books": {
+        "calls": [],
+        "opens": "Move down"
+      },
+      "Hide books": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Move up": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/order"
+        ],
+        "opens": "Libraries"
+      },
+      "Novels": {
+        "calls": [],
+        "opens": "Move up"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Remove": {
+        "calls": [],
+        "opens": "Remove Novels?"
+      },
+      "Restore file metadata": {
+        "calls": [],
+        "opens": "Restore file metadata?"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review inbox": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Review new library": {
+        "calls": [],
+        "opens": "Replace Kavita"
+      },
+      "Scan now": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "The Lantern": {
+        "calls": [],
+        "opens": "Edit details"
+      },
+      "quay.epub": {
+        "calls": [],
+        "opens": "Add quay.epub to"
+      }
+    }
+  },
+  "Libraries: a folder first": {
+    "facts": [
+      "89 KB",
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Back",
+      "Choose books",
+      "Choose books, then review each one before adding it to a library.",
+      "Close",
+      "Close inbox",
+      "Connect Kavita",
+      "Connection details",
+      "Disable",
+      "Edit book details",
+      "Family books",
+      "Hide books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "Mara Quill",
+      "More",
+      "Move up",
+      "Novels",
+      "Read-only folder · 812 books",
+      "Readers can lend books",
+      "Remove",
+      "Restore file metadata",
+      "Review duplicates",
+      "Review inbox",
+      "Scan now",
+      "The Lantern",
+      "WordPerch · 214 books",
+      "quay.epub"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Choose books": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Close": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Close inbox": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Connect Kavita": {
+        "calls": [],
+        "opens": "Connect Kavita"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Disable": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/member-family"
+        ],
+        "opens": "Libraries"
+      },
+      "Edit book details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Family books": {
+        "calls": [],
+        "opens": "Move up"
+      },
+      "Hide books": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Move up": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/order"
+        ],
+        "opens": "Libraries"
+      },
+      "Novels": {
+        "calls": [],
+        "opens": "Move down"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Remove": {
+        "calls": [],
+        "opens": "Remove Family books?"
+      },
+      "Restore file metadata": {
+        "calls": [],
+        "opens": "Restore file metadata?"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review inbox": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Scan now": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "The Lantern": {
+        "calls": [],
+        "opens": "Edit details"
+      },
+      "quay.epub": {
+        "calls": [],
+        "opens": "Add quay.epub to"
+      }
+    }
+  },
+  "Libraries: one with accounts of its own": {
+    "facts": [
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Attic",
+      "Back",
+      "Close",
+      "Connection details",
+      "Disable",
+      "Kavita",
+      "Kavita · 258 books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "More",
+      "Personal accounts · 1 linked",
+      "Readers can lend books",
+      "Remove",
+      "Replace Kavita",
+      "Review duplicates",
+      "Review new library",
+      "Review the new connection first. Your current library stays active during review.",
+      "Stump · 42 books"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Attic": {
+        "calls": [],
+        "opens": "Disable"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Close": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Disable": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/member-attic"
+        ],
+        "opens": "Libraries"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Remove": {
+        "calls": [],
+        "opens": "Remove Attic?"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review new library": {
+        "calls": [],
+        "opens": "Replace Kavita"
+      }
+    }
+  },
+  "Libraries: one needs attention": {
+    "facts": [
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Attic",
+      "Back",
+      "Check the connection and provider in Plugins. Your notes and reading positions are safe.",
+      "Connection details",
+      "Kavita",
+      "Kavita · 258 books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "More",
+      "Personal accounts · 0 linked",
+      "Readers can lend books",
+      "Replace Kavita",
+      "Review duplicates",
+      "Review new library",
+      "Review the new connection first. Your current library stays active during review.",
+      "Stump · Needs attention",
+      "Try again"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Attic": {
+        "calls": [],
+        "opens": "Disable"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review new library": {
+        "calls": [],
+        "opens": "Replace Kavita"
+      },
+      "Try again": {
+        "calls": [],
+        "opens": "Libraries"
+      }
+    }
+  },
+  "Libraries: the plugin is off": {
+    "facts": [
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Back",
+      "Close",
+      "Connection details",
+      "Disable",
+      "Edit book details",
+      "Family books",
+      "Its books won’t open until it’s back, except copies already saved on this server. Reading progress, notes and accounts are kept.",
+      "Kavita",
+      "Kavita is turned off · 258 books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "More",
+      "Readers can lend books",
+      "Remove",
+      "Replace Kavita",
+      "Review duplicates",
+      "Review inbox",
+      "Review new library",
+      "Review the new connection first. Your current library stays active during review.",
+      "Scan now",
+      "Turn on",
+      "WordPerch · 214 books"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Close": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Disable": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/member-family"
+        ],
+        "opens": "Libraries"
+      },
+      "Edit book details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Family books": {
+        "calls": [],
+        "opens": "Disable"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Remove": {
+        "calls": [],
+        "opens": "Remove Family books?"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review inbox": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Review new library": {
+        "calls": [],
+        "opens": "Replace Kavita"
+      },
+      "Scan now": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Turn on": {
+        "calls": [],
+        "opens": "Turn on Kavita first"
+      }
+    }
+  },
+  "Libraries: one is paused": {
+    "facts": [
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Back",
+      "Close",
+      "Connection details",
+      "Enable",
+      "Family books",
+      "Kavita",
+      "Kavita · 258 books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "More",
+      "Readers can lend books",
+      "Remove",
+      "Replace Kavita",
+      "Review duplicates",
+      "Review new library",
+      "Review the new connection first. Your current library stays active during review.",
+      "WordPerch · Paused · 214 books"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Close": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Enable": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/member-family"
+        ],
+        "opens": "Libraries"
+      },
+      "Family books": {
+        "calls": [],
+        "opens": "Enable"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Remove": {
+        "calls": [],
+        "opens": "Remove Family books?"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review new library": {
+        "calls": [],
+        "opens": "Replace Kavita"
+      }
+    }
+  },
+  "Libraries: nothing yet": {
+    "facts": [
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Back",
+      "Choose WordPerch to upload books, or connect a folder or library server.",
+      "Connect Kavita",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "Readers can lend books",
+      "Start your library"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Connect Kavita": {
+        "calls": [],
+        "opens": "Connect Kavita"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      }
+    }
+  },
+  "Updates: up to date": {
+    "facts": [
+      "Back",
+      "Last checked: a date and time",
+      "Update automatically",
+      "Updates",
+      "WordPerch 0.1.0",
+      "Your server is up to date",
+      "Your server updates at night, while nobody is reading, listening or on a call. It makes a backup first."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Update automatically": {
+        "calls": [
+          "PUT /api/v2/admin/server-update/automatic"
+        ],
+        "opens": "Updates"
+      }
+    }
+  },
+  "Updates: never looked": {
+    "facts": [
+      "Back",
+      "Update automatically",
+      "Updates",
+      "WordPerch 0.1.0",
+      "Your server hasn’t looked for a new version yet.",
+      "Your server updates at night, while nobody is reading, listening or on a call. It makes a backup first."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Update automatically": {
+        "calls": [
+          "PUT /api/v2/admin/server-update/automatic"
+        ],
+        "opens": "Updates"
+      }
+    }
+  },
+  "Updates: not checked": {
+    "facts": [
+      "Back",
+      "This server doesn’t look for new versions.",
+      "Update automatically",
+      "Updates",
+      "WordPerch 0.1.0",
+      "Your server updates at night, while nobody is reading, listening or on a call. It makes a backup first."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Update automatically": {
+        "calls": [
+          "PUT /api/v2/admin/server-update/automatic"
+        ],
+        "opens": "Updates"
+      }
+    }
+  },
+  "Updates: a new version": {
+    "facts": [
+      "Back",
+      "Large libraries open twice as fast.",
+      "Listening picks up at the same sentence on every device.",
+      "Read more",
+      "Update automatically",
+      "Update now",
+      "Updates",
+      "What’s new",
+      "WordPerch 0.2.0",
+      "Your notes from a book now open next to the page they came from.",
+      "Your server updates at night, while nobody is reading, listening or on a call. It makes a backup first.",
+      "Your server updates by itself tonight, or you can update now."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Read more": {
+        "calls": [],
+        "opens": "Updates"
+      },
+      "Update automatically": {
+        "calls": [
+          "PUT /api/v2/admin/server-update/automatic"
+        ],
+        "opens": "Updates"
+      },
+      "Update now": {
+        "calls": [],
+        "opens": "Update to WordPerch 0.2.0?"
+      }
+    }
+  },
+  "Updates: a new version, not by itself": {
+    "facts": [
+      "Back",
+      "Large libraries open twice as fast.",
+      "Listening picks up at the same sentence on every device.",
+      "Read more",
+      "Update automatically",
+      "Update now",
+      "Updates",
+      "What’s new",
+      "WordPerch 0.2.0",
+      "Your notes from a book now open next to the page they came from.",
+      "Your server has 0.1.0.",
+      "Your server updates at night, while nobody is reading, listening or on a call. It makes a backup first."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Read more": {
+        "calls": [],
+        "opens": "Updates"
+      },
+      "Update automatically": {
+        "calls": [
+          "PUT /api/v2/admin/server-update/automatic"
+        ],
+        "opens": "Updates"
+      },
+      "Update now": {
+        "calls": [],
+        "opens": "Update to WordPerch 0.2.0?"
+      }
+    }
+  },
+  "Updates: asked": {
+    "facts": [
+      "Back",
+      "Getting everything ready. Everyone can keep reading.",
+      "Updates",
+      "Updating to WordPerch 0.2.0",
+      "You can leave this page."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      }
+    }
+  },
+  "Updates: preparing": {
+    "facts": [
+      "Back",
+      "Getting everything ready. Everyone can keep reading.",
+      "Updates",
+      "Updating to WordPerch 0.2.0",
+      "You can leave this page."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      }
+    }
+  },
+  "Updates: trying": {
+    "facts": [
+      "Back",
+      "Trying the new version on a copy first. Everyone can keep reading.",
+      "Updates",
+      "Updating to WordPerch 0.2.0",
+      "You can leave this page."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      }
+    }
+  },
+  "Updates: backingUp": {
+    "facts": [
+      "Back",
+      "Making a backup. Your server is away for a minute or two.",
+      "Updates",
+      "Updating to WordPerch 0.2.0",
+      "You can leave this page."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      }
+    }
+  },
+  "Updates: restarting": {
+    "facts": [
+      "Back",
+      "Updates",
+      "Updating to WordPerch 0.2.0",
+      "You can leave this page.",
+      "Your server is restarting. This page carries on by itself."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      }
+    }
+  },
+  "Updates: checking": {
+    "facts": [
+      "Back",
+      "Making sure everything works.",
+      "Updates",
+      "Updating to WordPerch 0.2.0",
+      "You can leave this page."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      }
+    }
+  },
+  "Updates: going back": {
+    "facts": [
+      "Back",
+      "Going back to WordPerch 0.1.0",
+      "Trying the new version on a copy first. Everyone can keep reading.",
+      "Updates",
+      "You can leave this page."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      }
+    }
+  },
+  "Updates: just updated": {
+    "facts": [
+      "Back",
+      "Go back to 0.1.0",
+      "Large libraries open twice as fast.",
+      "Last checked: a date and time",
+      "Listening picks up at the same sentence on every device.",
+      "New in this version",
+      "Read more",
+      "Update automatically",
+      "Updated: a date and time",
+      "Updates",
+      "WordPerch 0.2.0",
+      "Your notes from a book now open next to the page they came from.",
+      "Your server is up to date",
+      "Your server updates at night, while nobody is reading, listening or on a call. It makes a backup first."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Go back to 0.1.0": {
+        "calls": [],
+        "opens": "Go back to WordPerch 0.1.0?"
+      },
+      "Read more": {
+        "calls": [],
+        "opens": "Updates"
+      },
+      "Update automatically": {
+        "calls": [
+          "PUT /api/v2/admin/server-update/automatic"
+        ],
+        "opens": "Updates"
+      }
+    }
+  },
+  "Updates: went back by itself": {
+    "facts": [
+      "Back",
+      "The new version started but didn’t answer.",
+      "Try again",
+      "Update automatically",
+      "Updates",
+      "WordPerch 0.2.0 didn’t work",
+      "Your server updates at night, while nobody is reading, listening or on a call. It makes a backup first.",
+      "Your server went back to 0.1.0 by itself. Your books, notes and places are all there.",
+      "Your server won’t try this version again by itself. It waits for the next one."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Try again": {
+        "calls": [],
+        "opens": "Update to WordPerch 0.2.0?"
+      },
+      "Update automatically": {
+        "calls": [
+          "PUT /api/v2/admin/server-update/automatic"
+        ],
+        "opens": "Updates"
+      }
+    }
+  },
+  "Updates: nothing changed": {
+    "facts": [
+      "Back",
+      "The update to 0.2.0 didn’t finish",
+      "There isn’t enough free space on your server. Make some room, then try again.",
+      "Try again",
+      "Update automatically",
+      "Updates",
+      "Your server still runs 0.1.0, and nothing was changed.",
+      "Your server updates at night, while nobody is reading, listening or on a call. It makes a backup first."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Try again": {
+        "calls": [],
+        "opens": "Update to WordPerch 0.2.0?"
+      },
+      "Update automatically": {
+        "calls": [
+          "PUT /api/v2/admin/server-update/automatic"
+        ],
+        "opens": "Updates"
+      }
+    }
+  },
+  "Updates: going back failed": {
+    "facts": [
+      "Back",
+      "Going back to 0.1.0 didn’t work",
+      "Try again",
+      "Update automatically",
+      "Updates",
+      "Your server is already busy with another change. Try again in a few minutes.",
+      "Your server still runs 0.2.0, and nothing was changed.",
+      "Your server updates at night, while nobody is reading, listening or on a call. It makes a backup first."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Try again": {
+        "calls": [],
+        "opens": "Go back to WordPerch 0.1.0?"
+      },
+      "Update automatically": {
+        "calls": [
+          "PUT /api/v2/admin/server-update/automatic"
+        ],
+        "opens": "Updates"
+      }
+    }
+  },
+  "Updates: on another kind of server": {
+    "facts": [
+      "Back",
+      "How to update",
+      "Large libraries open twice as fast.",
+      "Listening picks up at the same sentence on every device.",
+      "Read more",
+      "The person who installed this server updates it. Your books and notes stay. Back up before you update.",
+      "Updates",
+      "What’s new",
+      "WordPerch 0.2.0",
+      "Your notes from a book now open next to the page they came from.",
+      "Your server has 0.1.0."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "How to update": {
+        "calls": [],
+        "opens": "Server details"
+      },
+      "Read more": {
+        "calls": [],
+        "opens": "Updates"
+      }
+    }
+  }
+}

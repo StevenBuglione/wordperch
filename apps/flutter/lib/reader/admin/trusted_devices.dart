@@ -11,27 +11,32 @@ import '../components.dart';
 import '../devices/approval_prompt.dart';
 import '../devices/words.dart';
 import '../i18n/language.dart';
+import '../server/live_tile.dart';
+import '../server/settings_list.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import 'decision.dart';
 
-class AdminDevicesCard extends StatefulWidget {
-  const AdminDevicesCard(
+typedef AdminDevices = ({
+  ({String title, String note, VoidCallback run})? offer,
+  Future<void> Function() open,
+});
+
+class AdminDevicesScope extends StatefulWidget {
+  const AdminDevicesScope(
     this.api, {
-    required this.child,
-    this.list = true,
+    required this.builder,
     this.newCode,
     super.key,
   });
-  final bool list;
   final Future<void> Function()? newCode;
   final Api api;
-  final Widget child;
+  final Widget Function(BuildContext context, AdminDevices? devices) builder;
   @override
-  State<AdminDevicesCard> createState() => _AdminDevicesCard();
+  State<AdminDevicesScope> createState() => _AdminDevicesScope();
 }
 
-class _AdminDevicesCard extends State<AdminDevicesCard> {
+class _AdminDevicesScope extends State<AdminDevicesScope> {
   late final door = AdminDoor(widget.api);
   AdminAccess? access;
   BiometricKind kind = BiometricKind.none;
@@ -100,53 +105,89 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
     await load();
   }
 
+  Future<void> _open() async {
+    await openPreference<void>(context, TrustedDevicesPage(widget.api));
+    if (mounted) await load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final offer = access?.canLink == true || forgotten;
+    final offered = access?.canLink == true || forgotten;
+    return widget.builder(
+      context,
+      !ready
+          ? null
+          : (
+              offer: offered
+                  ? (
+                      title: w.adminLinkOffer(biometricName(w, kind)),
+                      note: byCode ? w.newAdminNewCode : w.adminLinkNote,
+                      run: link,
+                    )
+                  : null,
+              open: _open,
+            ),
+    );
+  }
+}
+
+class AdminLinkOffer extends StatelessWidget {
+  const AdminLinkOffer(this.devices, {super.key});
+  final AdminDevices? devices;
+
+  @override
+  Widget build(BuildContext context) => switch (devices?.offer) {
+    null => const SizedBox.shrink(),
+    final offer => SettingsGroup(footer: offer.note, [
+      SettingsLine(
+        offer.title,
+        action: true,
+        leading: const LiveTile(ServerPlace.permissions),
+        open: offer.run,
+      ),
+    ]),
+  };
+}
+
+class AdminDevicesAround extends StatelessWidget {
+  const AdminDevicesAround(this.devices, this.child, {super.key});
+  final AdminDevices? devices;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final offer = devices?.offer;
     final overview = KeyedSubtree(
       key: const ValueKey('overview'),
-      child: widget.child,
+      child: child,
     );
-    if (!ready || !offer && !widget.list) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [overview],
-      );
-    }
-    final devices = PhoneGroup(
+    final rows = PhoneGroup(
       [
-        if (offer)
+        if (offer != null)
           PhoneRow(
-            w.adminLinkOffer(biometricName(w, kind)),
+            offer.title,
             leading: const PreferenceIcon('identity', Icons.shield_outlined),
             tint: Tones.of(context).accent,
             disclosure: false,
-            onTap: link,
+            onTap: offer.run,
           ),
-        if (widget.list)
-          PhoneRow(
-            w.adminTrustedDevices,
-            leading: const PreferenceIcon('devices', Icons.phone_iphone),
-            onTap: () async {
-              await openPreference<void>(
-                context,
-                TrustedDevicesPage(widget.api),
-              );
-              if (mounted) await load();
-            },
-          ),
+        PhoneRow(
+          context.words.adminTrustedDevices,
+          leading: const PreferenceIcon('devices', Icons.phone_iphone),
+          onTap: devices?.open,
+        ),
       ],
       indent: 62,
-      footer: !offer
-          ? null
-          : byCode
-          ? w.newAdminNewCode
-          : w.adminLinkNote,
+      footer: offer?.note,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: offer ? [devices, overview] : [overview, devices],
+      children: devices == null
+          ? [overview]
+          : offer == null
+          ? [overview, rows]
+          : [rows, overview],
     );
   }
 }

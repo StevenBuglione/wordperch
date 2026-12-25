@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/person_role.dart';
 import '../i18n/language.dart';
+import '../server/live_tile.dart';
+import '../server/settings_list.dart';
 import '../settings/phone_choice.dart';
 import 'common.dart';
 import 'decision.dart';
@@ -66,15 +68,31 @@ class _PersonRoleChoiceState extends State<PersonRoleChoice> {
     };
   }
 
+  Future<void> choose(BuildContext context, Map<bool, String> roles) async {
+    final w = context.words;
+    final next = await pickPreference(
+      context,
+      w.personRole,
+      roles,
+      isAdmin,
+      help: w.personRoleHelp,
+      local: true,
+    );
+    if (mounted && next != null) await change(next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    return PhoneChoice<bool>(
-      w.personRole,
-      {false: w.personRoleReader, true: w.personRoleAdmin},
-      isAdmin,
-      change,
-      help: w.personRoleHelp,
+    final roles = {false: w.personRoleReader, true: w.personRoleAdmin};
+    return Builder(
+      builder: (row) => SettingsLine(
+        w.personRole,
+        value: roles[isAdmin],
+        leading: const LiveTile(ServerPlace.person),
+        menu: true,
+        open: () => choose(row, roles),
+      ),
     );
   }
 }

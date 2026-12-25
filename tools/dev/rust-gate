@@ -176,6 +176,7 @@ step sql-statements; cargo xtask sql-check
 if [[ ${1:-} == release ]]; then
   step architecture; cargo test -p wordperch-architecture --locked --quiet
   step dependencies; cargo deny --locked check
+  step address-advisories; programs/address/advisories
   if [[ ${WORDPERCH_SKIP_GUESTS:-0} != 1 ]]; then
     step guest-dependencies; cargo deny --manifest-path plugins/Cargo.toml --locked check
     step guests; cargo fmt --manifest-path plugins/Cargo.toml --all --check
@@ -200,7 +201,10 @@ step guests;        cargo fmt --manifest-path plugins/Cargo.toml --all --check
 # The committed fixture packages are what their sources build (`nix build .#plugin-fixtures`). Builders without a
 # downloading Nix daemon (WORDPERCH_RUST=rustup) leave it to the ones with.
 # The plugin kit's templates scaffold, build, pack and pass `wordperch-plugin check` (`nix build .#plugin-kit-templates`).
+# The secure address's Go program: known security problems in what it is built from, then its own tests.
+step address-advisories; programs/address/advisories
 if [[ ${WORDPERCH_RUST:-} != rustup ]]; then
+  step address;        nix build --no-link "$(tools/dev/rust-flake source)#wordperch-address-tests"
   step guest-packages; plugins/fixtures/build --check
   if [[ ${WORDPERCH_SKIP_PLUGIN_KIT:-0} != 1 ]]; then
     step plugin-kit;     python3 -m unittest discover -s tests/integration -p test_plugin_kit.py

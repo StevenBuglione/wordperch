@@ -25,6 +25,8 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.automations => Icons.auto_awesome_outlined,
     OwnerPlace.customPlugins => Icons.extension_outlined,
     OwnerPlace.music => Icons.music_note_outlined,
+    OwnerPlace.address => Icons.public_rounded,
+    OwnerPlace.updates => Icons.refresh,
   };
 
   String title(ReaderStrings w, {bool phone = false}) => switch (this) {
@@ -45,6 +47,8 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.automations => w.serverAutomaticTasks,
     OwnerPlace.customPlugins => w.marketCustom,
     OwnerPlace.music => w.musicTitle,
+    OwnerPlace.address => w.addressTitle,
+    OwnerPlace.updates => w.adminUpdates,
   };
 
   ReaderLocation location(ReaderStrings w, {bool phone = false}) =>

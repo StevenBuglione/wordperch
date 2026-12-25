@@ -150,17 +150,19 @@ pub struct ServerAlert {
     #[wire(description = "Names this alert when snoozing it")]
     pub id: String,
     #[wire(
-        description = "backup_failed, backup_missing, copy_failed, copy_gone, disk_full, library_silent, approval_waiting or server_update; more kinds may follow"
+        description = "backup_failed, backup_missing, copy_failed, copy_gone, disk_full, library_silent, approval_waiting, plugin_failed, server_update, update_failed, address_trouble or sign_in_ends; more kinds may follow"
     )]
     pub kind: String,
     #[wire(description = "When the problem began, in Unix seconds")]
     pub since: i64,
-    #[wire(description = "A library's or plugin's name, the newer version, or how full the disk is, such as 93%")]
+    #[wire(
+        description = "A library's or plugin's name, the newer version, how full the disk is, such as 93%, how many days a sign-in has left, or the code of what is wrong with the address"
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub name: Option<String>,
     #[wire(
-        description = "What fixes it: back_up, open_backups, open_libraries, open_plugins or open_update; more may follow"
+        description = "What fixes it: back_up, open_backups, open_libraries, open_plugins, open_update or open_address; more may follow"
     )]
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -176,38 +178,60 @@ pub struct ServerAlerts {
     pub set_aside: Vec<ServerAlert>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
-#[wire(inline)]
-pub enum ServerInstall {
-    #[serde(rename = "container")]
-    Container,
-    #[serde(rename = "nix")]
-    Nix,
-    #[serde(rename = "other")]
-    Other,
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ServerGlance {
+    #[wire(description = "What needs the owner now, oldest first, without those put off")]
+    pub alerts: Vec<ServerAlert>,
+    #[wire(description = "Problems that still stand but were put off, oldest first")]
+    pub set_aside: Vec<ServerAlert>,
+    #[wire(description = "Messages from readers that nobody has opened")]
+    pub messages: i64,
+    #[wire(description = "People with an account on this server")]
+    pub people: i64,
+    #[wire(description = "People with an invitation they haven't used and that still works")]
+    pub invited: i64,
+    #[wire(
+        description = "Devices of the asking admin that may open administration. Null when asked with a server code"
+    )]
+    pub devices: Option<i64>,
+    #[wire(
+        description = "How many books the server's libraries hold, without those turned off. Null before a first sync ends"
+    )]
+    pub books: Option<i64>,
+    #[wire(description = "Folders chosen for music. Null without a music plugin, or when one can't say")]
+    pub music_folders: Option<i64>,
+    pub plugins: i64,
+    pub backups: ServerGlanceBackups,
+    pub clock: ServerGlanceClock,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ServerUpdate {
-    #[wire(description = "The version this server runs")]
-    pub current: String,
-    #[wire(description = "The newest published version, once one is known")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub latest: Option<String>,
-    #[wire(description = "Whether the newest version is newer than this server's")]
-    pub newer: bool,
-    #[wire(description = "Where to read what changed")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub notes: Option<String>,
-    #[wire(description = "Whether the server looks for new versions once a day")]
-    pub checks: bool,
-    #[wire(description = "When it last got an answer, in Unix seconds")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub checked_at: Option<i64>,
-    #[wire(description = "How the server was installed, which decides how it is updated")]
-    pub install: ServerInstall,
+pub struct ServerGlanceBackups {
+    #[wire(description = "One is waiting or being made")]
+    pub running: bool,
+    #[wire(
+        description = "When the newest backup on the server was made, in Unix seconds, without those made before a restore. Null without one"
+    )]
+    pub last: Option<i64>,
+    #[wire(
+        description = "When the next nightly backup is due, in Unix seconds, if the server is on by then. Null with nightly backups off"
+    )]
+    pub next: Option<i64>,
+    #[wire(
+        description = "Nights that ended without a backup since the last one that worked, even if that one was deleted. Null when the server can't know, or with nightly backups off"
+    )]
+    pub missed_nights: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ServerGlanceClock {
+    #[wire(description = "The server's time, in Unix seconds")]
+    pub now: i64,
+    #[wire(description = "The server's time zone, such as Europe/Madrid. Null if it has no name")]
+    pub zone: Option<String>,
+    #[wire(description = "Seconds the server's time zone is ahead of UTC now")]
+    pub offset: i64,
 }

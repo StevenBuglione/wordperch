@@ -4,7 +4,7 @@ pub mod number;
 pub mod utf8;
 mod zone;
 
-pub use zone::{Refusal, Zone, offset, system_offset, zone, zone_of};
+pub use zone::{Refusal, Zone, offset, system_offset, system_zone, zone, zone_of};
 
 use crate::numeric::Wrap;
 

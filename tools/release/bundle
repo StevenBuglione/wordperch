@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Builds a WordPerch bundle for Linux from this commit: one file that installs, updates and needs no Nix (#343).
+#
+#   tools/release/bundle [--processor x86_64|aarch64] [--web FOLDER] [--output FOLDER]
+#
+# It needs Nix, and Flutter unless --web names a reader already built with tools/dev/flutter-reader. The bundle isn't
+# signed. docs/v2.0/platform/server-manager.md describes the format and how a signature is added.
+# A builder without the repository's history passes WORDPERCH_BUILD_NUMBER and WORDPERCH_COMMIT.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+processor=$(uname -m) web='' output=target/bundles
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --processor) processor=$2 ;;
+    --web) web=$2 ;;
+    --output) output=$2 ;;
+    *) sed -n '2,9s/^# \?//p' "$0" >&2; exit 2 ;;
+  esac
+  shift 2
+done
+[[ $processor == x86_64 || $processor == aarch64 ]] || { echo "bundle: --processor is x86_64 or aarch64" >&2; exit 2; }
+
+number=${WORDPERCH_BUILD_NUMBER:-} commit=${WORDPERCH_COMMIT:-}
+if [[ -z $number || -z $commit ]]; then
+  [[ -z $(git status --porcelain) ]] || echo "bundle: this includes changes that aren't committed" >&2
+  number=${number:-$(git rev-list --count HEAD)}
+  commit=${commit:-$(git rev-parse HEAD)}
+fi
+if [[ -z $web ]]; then
+  WORDPERCH_BUILD_NUMBER=$number tools/dev/flutter-reader
+  web=apps/flutter/build/reader
+fi
+test -s "$web/index.html"
+
+flake=$(tools/dev/rust-flake source)
+build() { nix build --no-link --print-out-paths "$flake#$1"; }
+tree=$(build "wordperch-bundle-tree-$processor")
+programs=$(build "wordperch-bundle-programs-$processor")
+packer=$programs
+[[ $processor == "$(uname -m)" ]] || packer=$(build "wordperch-bundle-programs-$(uname -m)")
+
+work=$(mktemp -d)
+trap 'chmod -R u+w "$work" && rm -rf -- "$work"' EXIT
+cp -r "$tree" "$work/tree"
+chmod -R u+w "$work/tree"
+cp -rL "$web" "$work/tree/web"
+# The engine's debug tables, and an engine Flutter offers but the reader never picks: 14 MB unpacked.
+find "$work/tree/web" -type f \( -name '*.symbols' -o -name 'wimp.*' -o -name '*.js.map' \) -delete
+# Nothing leaves without its licence notices, the web reader included (#347).
+python3 tools/licences/licences.py check "$work/tree"
+mkdir -p "$output"
+news=deploy/whats-new/$(<VERSION).txt
+[[ -f $news ]] || news=
+bundle=$output/wordperch-$(<VERSION)-$number-linux-$processor.tar
+"$packer/libexec/wordperch/wordperch-manager" bundle pack --tree "$work/tree" \
+  --manager "$programs/libexec/wordperch/wordperch-manager" --build "$number" --commit "$commit" \
+  --processor "$processor" --glibc 2.28 ${news:+--whats-new "$news"} --output "$bundle"
+(cd "$output" && sha256sum "${bundle##*/}")

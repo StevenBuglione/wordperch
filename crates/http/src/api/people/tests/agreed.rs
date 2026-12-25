@@ -76,6 +76,7 @@ async fn a_source_that_came_installed_and_approved_asks_nothing_until_an_admin_t
         (&sources["people"][0]["id"], &sources["people"][0]["on"]),
         (&json!(LAB), &json!(false))
     );
+    assert_eq!(sources["people"][0]["hosts"], json!(["127.0.0.1"]));
     let (status, sources) = switched(&shelf, true).await;
     assert_eq!((status, &sources["people"][0]["on"]), (200, &json!(true)));
     assert!(asked(&shelf).await > 0);

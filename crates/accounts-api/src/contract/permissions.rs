@@ -47,6 +47,7 @@ where
             origin: Some(ORIGIN.to_owned()),
             readers: 2,
             devices: 0,
+            invited: 0,
         }
     );
     let shown = |step: &str| -> Result<Vec<_>, String> {

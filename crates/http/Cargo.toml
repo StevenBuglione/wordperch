@@ -14,6 +14,7 @@ layer = "adapter"
 workspace = true
 
 [dependencies]
+wordperch-address-api = { path = "../address-api" }
 wordperch-backup-storage-api = { path = "../backup-storage-api" }
 wordperch-folders-api = { path = "../folders-api" }
 # `ws`: the reader's voice WebSocket (M8, #268); tokio-tungstenite underneath, no TLS.
@@ -49,6 +50,7 @@ wordperch-content = { path = "../content" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
 wordperch-jobs-api = { path = "../jobs-api" }
+wordperch-manager-api = { path = "../manager-api" }
 wordperch-library-provider-api = { path = "../library-provider-api" }
 wordperch-signals = { path = "../signals" }
 wordperch-store = { path = "../store" }
@@ -61,6 +63,7 @@ wordperch-notebook-api = { path = "../notebook-api" }
 wordperch-speech-api = { path = "../speech-api" }
 wordperch-voice-api = { path = "../voice-api" }
 wordperch-telemetry-api = { path = "../telemetry-api" }
+wordperch-updates-api = { path = "../updates-api" }
 wordperch-study-api = { path = "../study-api" }
 wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
@@ -76,6 +79,7 @@ wordperch-permissions-api = { path = "../permissions-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 
 [dev-dependencies]
+wordperch-address = { path = "../address" }
 wordperch-backup-storage = { path = "../backup-storage" }
 wordperch-folders = { path = "../folders" }
 wordperch-intelligence = { path = "../intelligence" }
@@ -94,6 +98,7 @@ wordperch-jobs = { path = "../jobs" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tower = { version = "0.5", features = ["util"] }
 wordperch-telemetry = { path = "../telemetry" }
+wordperch-updates = { path = "../updates" }
 wordperch-study = { path = "../study" }
 wordperch-testkit = { path = "../testkit", features = ["clock"] }
 wordperch-accounts = { path = "../accounts" }

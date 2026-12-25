@@ -1,0 +1,29 @@
+[package]
+name = "wordperch-address"
+description = "The address domain: keeps a server's secure address and looks after the program that makes it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tracing = "0.1"
+wordperch-address-api = { path = "../address-api" }
+wordperch-crypto = { path = "../crypto" }
+zeroize = "1.9"
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "test-util"] }
+wordperch-address-api = { path = "../address-api", features = ["contract"] }

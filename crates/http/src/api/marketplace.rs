@@ -27,6 +27,7 @@ use crate::Services;
 
 pub(super) use adoption::{adopt, adopt_signed_in, connected_programs, need, providers, readers};
 pub use adoption::{copies_stop_with_a_restore, parts_in_a_backup};
+pub(super) use idle::{night, quiet};
 pub(super) use install::{claim, connect};
 pub(super) use updates::Updating;
 

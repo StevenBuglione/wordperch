@@ -24,6 +24,8 @@ const CONFINED: &[(&str, &[&str])] = &[
     ("unrar", &["wordperch-content-helper"]),
     ("rmcp", &["wordperch-mcp", "wordperch-testkit"]),
     ("utoipa-axum", &["wordperch-http"]),
+    ("tar", &["wordperch-manager"]),
+    ("zstd", &["wordperch-manager"]),
 ];
 
 const PURE: &[&str] = &[

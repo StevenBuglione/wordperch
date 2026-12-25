@@ -1,6 +1,7 @@
 mod audio;
 mod books;
 mod owner;
+pub(super) use owner::chosen_folders;
 mod player;
 mod shelf;
 #[cfg(test)]

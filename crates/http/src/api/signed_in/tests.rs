@@ -24,7 +24,7 @@ pub(in crate::api) struct House {
     pub(in crate::api) server: Arc<Api<crate::Tested>>,
     pub(in crate::api) db: Connection,
     pub(in crate::api) owner: String,
-    _state: tempfile::TempDir,
+    state: tempfile::TempDir,
 }
 
 #[derive(Clone, Copy)]
@@ -36,7 +36,14 @@ pub(in crate::api) enum From<'a> {
 
 impl House {
     pub(in crate::api) fn new() -> Self {
+        Self::beside(&[])
+    }
+
+    pub(in crate::api) fn beside(folders: &[&str]) -> Self {
         let dir = tempfile::tempdir().unwrap();
+        for folder in folders {
+            std::fs::create_dir(dir.path().join(folder)).unwrap();
+        }
         let db = migrated(dir.path());
         let token = "a".repeat(43);
         db.execute("INSERT INTO installation VALUES(1,'installation','owner')", [])
@@ -52,8 +59,12 @@ impl House {
             server: Arc::new(server),
             db,
             owner: format!("wordperch-owner={token}"),
-            _state: dir,
+            state: dir,
         }
+    }
+
+    pub(in crate::api) fn state(&self) -> &std::path::Path {
+        self.state.path()
     }
 
     pub(in crate::api) async fn send(&self, sent: Request<Body>) -> Reply {

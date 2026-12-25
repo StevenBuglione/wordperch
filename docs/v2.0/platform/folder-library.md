@@ -6,12 +6,20 @@ A WordPerch account can read a folder library on a fresh installation without a 
 
 ## Add books
 
+The steps name the buttons on a tablet, computer or TV. On a phone, **Your server → Libraries** has **Your own files** for Add WordPerch, **Files waiting to be added** for Review inbox and **A folder on your server** for Add Read-only folder. **Look for new books** and **Correct a book’s details** are on the library’s own page.
+
 1. Sign in as the installation owner. Choose **Add WordPerch**, give the library a display name and choose a single directory name such as Books. The server creates the directory and inbox under `$WORDPERCH_STATE_DIR/library-files`.
 2. Choose **Review inbox**. Choose books on a phone, tablet or computer. In a web browser you can also drag them into the open inbox. On a new server, [phone setup](household-setup.md#on-a-phone) does these steps for you. An operator can also put complete files directly into `library-files/inbox`. Publish by renaming from a staging file after writing.
 3. Review each name and size. Select a destination to file a book. WordPerch checks the selected file again, refuses to overwrite an existing book and indexes the destination. Pending files are invisible to readers.
 4. Use **Scan now** after large changes. **Edit book details** changes the title, authors and series in WordPerch. Restore file metadata to discard an override. These operations leave the publication intact.
 
 Uploads accept EPUB, FB2, PDF, CBZ, CBR and CB7 publications up to 128 MiB each. File validation runs before publication. WordPerch needs the content helper for printed books and comics. Files already in a library can be larger, subject to the server's content limits. Private editions and metadata are subject to each reader's grants. An owner can restrict folders in the reader's permissions.
+
+## Use a folder where it is
+
+`wordperch setup --books FOLDER` on the server computer connects a folder anywhere on it, without administrator rights or a mount. The command stores its full path and reads it with the same rules as a mounted one: links and hard-linked files are skipped, and another folder that takes its name is refused. WordPerch never writes there. It refuses a folder that holds its own files or lies inside them.
+
+Only the command can do this, because whoever runs it can already read those files. The browser can name only a folder inside `library-files`.
 
 ## Mount a read-only library
 

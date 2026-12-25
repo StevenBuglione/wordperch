@@ -43,7 +43,7 @@ async fn refresh_blocks<S: Services>(api: &Arc<Api<S>>) {
     }
 }
 
-pub(super) fn night(seconds: i64) -> bool {
+pub(in crate::api) fn night(seconds: i64) -> bool {
     let local = seconds + i64::from(java::system_offset(seconds));
     NIGHT.contains(&(local.rem_euclid(DAY_SECONDS) / 3600))
 }
@@ -65,8 +65,11 @@ async fn round<S: Services>(api: &Arc<Api<S>>, at: i64, failed: &mut BTreeSet<St
     true
 }
 
-async fn quiet<S: Services>(api: &Arc<Api<S>>, at: i64) -> bool {
+pub(in crate::api) async fn quiet<S: Services>(api: &Arc<Api<S>>, at: i64) -> bool {
     let since = at - QUIET_FOR;
+    if !api.activity.quiet_since(since.div_euclid(1000)) {
+        return false;
+    }
     let busy = api
         .db(move |store| {
             store.read(|db| Ok(S::ReadingStats::read_since(db, since)? || S::AiTaskStore::active_since(db, since)?))

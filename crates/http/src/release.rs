@@ -11,11 +11,16 @@ pub struct Release {
     pub version: String,
     pub build: u32,
     pub changelog: Option<String>,
+    pub local_build: bool,
 }
 
 impl Release {
     pub fn json(&self) -> String {
-        serde_json::json!({ "version": self.version, "build": self.build }).to_string()
+        let mut answer = serde_json::json!({ "version": self.version, "build": self.build });
+        if let Some(fields) = answer.as_object_mut().filter(|_| self.local_build) {
+            fields.insert("localBuild".to_owned(), true.into());
+        }
+        answer.to_string()
     }
 
     pub(crate) fn notes_response(&self) -> Response {
@@ -43,7 +48,8 @@ impl Release {
             self.version.clone()
         };
         let running = if self.build > 0 {
-            format!("WordPerch {label}, build {}", self.build)
+            let local = if self.local_build { ", a local build" } else { "" };
+            format!("WordPerch {label}, build {}{local}", self.build)
         } else {
             format!("WordPerch {label}, a development build")
         };
@@ -164,10 +170,18 @@ mod tests {
             version: "0.1.0".into(),
             build: 0,
             changelog: None,
+            local_build: false,
         };
         let page = release.notes();
         assert!(page.contains("This server runs WordPerch 0.1.0 Beta, a development build."));
         assert!(page.contains("No WordPerch release has been published yet."));
         assert_eq!(release.json(), r#"{"version":"0.1.0","build":0}"#);
+        let local = Release {
+            build: 7,
+            local_build: true,
+            ..release
+        };
+        assert_eq!(local.json(), r#"{"version":"0.1.0","build":7,"localBuild":true}"#);
+        assert!(local.notes().contains("build 7, a local build."));
     }
 }

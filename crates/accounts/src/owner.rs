@@ -51,6 +51,16 @@ pub fn issue(db: &Transaction<'_>, recovery: bool, now: i64) -> Result<String> {
     Ok(token)
 }
 
+pub fn code_until(db: &Connection, now: i64) -> Result<Option<i64>> {
+    Ok(db
+        .query_row_cached(
+            "SELECT expiry FROM bootstrap_challenge WHERE singleton=1 AND recovery=0 AND expiry>? AND attempts<?",
+            params![now, CODE_ATTEMPTS],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
 #[derive(PartialEq, Eq)]
 pub enum FirstStart {
     Owned,
@@ -72,12 +82,7 @@ pub fn first_start(db: &Transaction<'_>, now: i64) -> Result<FirstStart> {
     if name(db)?.is_some() {
         return Ok(FirstStart::Owned);
     }
-    let waiting = db.query_row_cached(
-        "SELECT EXISTS(SELECT 1 FROM bootstrap_challenge WHERE singleton=1 AND recovery=0 AND expiry>? AND attempts<?)",
-        params![now, CODE_ATTEMPTS],
-        |row| row.get::<_, bool>(0),
-    )?;
-    if waiting {
+    if code_until(db, now)?.is_some() {
         return Ok(FirstStart::CodeWaiting);
     }
     issue(db, false, now).map(FirstStart::Issued)

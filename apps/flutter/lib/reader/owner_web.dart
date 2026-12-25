@@ -5,9 +5,15 @@ import 'components.dart';
 import 'owner_page.dart' deferred as admin;
 
 class OwnerPage extends StatefulWidget {
-  const OwnerPage(this.access, {super.key, this.reader = false, this.initial});
+  const OwnerPage(
+    this.access, {
+    super.key,
+    this.reader = false,
+    this.runsServer = false,
+    this.initial,
+  });
   final Access access;
-  final bool reader;
+  final bool reader, runsServer;
   final String? initial;
 
   @override
@@ -23,6 +29,7 @@ class _OwnerPageState extends State<OwnerPage> {
     (_) => admin.OwnerPage(
       widget.access,
       reader: widget.reader,
+      runsServer: widget.runsServer,
       initial: widget.initial,
     ),
     retry: () => setState(() {

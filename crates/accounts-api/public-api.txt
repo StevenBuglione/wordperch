@@ -45,6 +45,25 @@ admin_trust::trait AdminTrust< D : Db >::fn redeemer (db : & D :: Conn , token :
 admin_trust::trait AdminTrust< D : Db >::fn step_down (tx : & D :: Tx < '_ > , token : Option < & str > , by_code : bool , now : i64) -> Result < () , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn trusted (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Trusted > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn waiting (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Waiting > , D :: Failure >
+agent_requests::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Decision { Allowed { days : i32 } , Refused , }
+agent_requests::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asking { pub id : String , pub name : String , pub expires_at : i64 , }
+agent_requests::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Granted { pub name : String , pub days : i32 , }
+agent_requests::# [derive (Default)] pub struct AgentRequests (Mutex < HashMap < String , Waiting > >) ;
+agent_requests::const INVALID: & str
+agent_requests::const LIMIT: & str
+agent_requests::const LONGEST_ACCESS_DAYS: i32
+agent_requests::const PENDING: & str
+agent_requests::const REFUSED: & str
+agent_requests::const REQUEST_SECONDS: i64
+agent_requests::impl AgentRequests : fmt :: Debug
+agent_requests::impl AgentRequests::fn ask (& self , id : String , name : String , now : i64) -> Result < Offer , & 'static str >
+agent_requests::impl AgentRequests::fn decide (& self , id : & str , code : & str , decision : Decision , now : i64) -> Result < () , & 'static str >
+agent_requests::impl AgentRequests::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
+agent_requests::impl AgentRequests::fn inspect (& self , code : & str , now : i64) -> Result < Asking , & 'static str >
+agent_requests::impl AgentRequests::fn take (& self , id : & str , proof : & str , now : i64) -> Result < Granted , & 'static str >
+agent_requests::impl Offer : fmt :: Debug
+agent_requests::impl Offer::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
+agent_requests::pub struct Offer { pub id : String , pub code : String , pub proof : String , pub expires_at : i64 , }
 attempts::# [derive (Default)] pub struct Attempts (Mutex < HashMap < [u8 ; 32] , Tried > >) ;
 attempts::impl Attempts : fmt :: Debug
 attempts::impl Attempts::fn begin (& self , session : [u8 ; 32] , now : i64) -> bool
@@ -277,11 +296,11 @@ owner::impl Stay::const fn seconds (self) -> i64
 owner::trait Owner< D : Db >
 owner::trait Owner< D : Db >::fn claim (db : & D :: Tx < '_ > , token : & str , name : & str , stay : Stay , now : i64) -> Result < Claim , D :: Failure >
 owner::trait Owner< D : Db >::fn name (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
-owner_readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Counts { pub origin : Option < String > , pub readers : i64 , pub devices : i64 , }
+owner_readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Counts { pub origin : Option < String > , pub readers : i64 , pub devices : i64 , pub invited : i64 , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] # [expect (clippy :: struct_excessive_bools , reason = "the admin wire format reports independent account, session, source and OIDC states")] pub struct Reader { pub id : String , pub name : String , pub active : bool , pub signed_in : bool , pub devices : Vec < Device > , pub oidc_linked : bool , pub word_perch_account : bool , pub credentials : Vec < Credential > , # [serde (serialize_with = "named")] pub role : Role , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Credential { pub kind : String , pub provider : String , pub state : String , pub updated_at : i64 , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Device { pub id : String , pub name : String , pub expires_at : i64 , }
-owner_readers::# [derive (Debug , Clone , Serialize)] pub struct Readers { pub readers : Vec < Reader > , }
+owner_readers::# [derive (Debug , Clone , Serialize)] pub struct Readers { pub readers : Vec < Reader > , pub invited : Vec < String > , }
 owner_readers::trait OwnerReaders< D : Db >
 owner_readers::trait OwnerReaders< D : Db >::fn active_source (db : & D :: Conn) -> Result < Option < (String , String) > , D :: Failure >
 owner_readers::trait OwnerReaders< D : Db >::fn counts (db : & D :: Conn , now : i64) -> Result < Counts , D :: Failure >

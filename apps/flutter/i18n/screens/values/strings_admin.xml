@@ -159,7 +159,7 @@
     </plurals>
     <!-- %1$s is how many readers, %2$s how many paired TVs: "2 readers, 1 paired TV." -->
     <string name="admin_readers_subtitle">%1$s, %2$s.</string>
-    <string name="admin_invite_reader">Invite a reader</string>
+    <string name="admin_invite_reader">Invite someone</string>
     <string name="admin_readers">Readers</string>
     <string name="admin_column_reader">Reader</string>
     <string name="admin_column_status">Status</string>

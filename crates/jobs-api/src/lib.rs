@@ -83,6 +83,7 @@ pub struct ServerJobs {
 
 pub trait Queue<D: Db> {
     fn waiting(db: &D::Conn, share: Share<'_>) -> Result<bool, D::Error>;
+    fn under_way(db: &D::Conn) -> Result<bool, D::Error>;
     fn queued(db: &D::Conn) -> Result<u32, D::Error>;
     fn claim(db: &D::Conn, share: Share<'_>, token: &str, now: i64) -> Result<Option<Run>, D::Error>;
     fn report(
@@ -136,4 +137,6 @@ pub trait Backup<D: Db> {
     fn remove(directory: &std::path::Path, name: &str) -> std::io::Result<bool>;
     fn adopt(directory: &std::path::Path, folder: &std::path::Path, made_at: i64) -> std::io::Result<String>;
     fn due(saved: &[backup::Saved], clock: backup::Clock) -> bool;
+    fn next_due(saved: &[backup::Saved], from: backup::Clock, offset: &dyn Fn(i64) -> i64) -> i64;
+    fn missed_nights(last: i64, now: i64, offset: &dyn Fn(i64) -> i64) -> i64;
 }

@@ -73,6 +73,10 @@ pub(crate) fn pending<'m>(
         .collect())
 }
 
+pub(crate) fn newest(rows: &[Row]) -> Result<Option<SchemaVersion>, StoreError> {
+    Ok(versions(rows)?.into_iter().flatten().max())
+}
+
 fn versions(rows: &[Row]) -> Result<Vec<Option<SchemaVersion>>, StoreError> {
     let mut versions = Vec::with_capacity(rows.len());
     for row in rows {

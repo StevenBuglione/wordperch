@@ -184,7 +184,7 @@ The oldest go first. Deleted records are overwritten on disk.
 
 The owner's file is `GET /api/v2/admin/diagnostics/file`, and a reader's is `GET /api/v2/me/diagnostics/file`. Both are gzipped JSON lines. The first line says whether the file holds reading content. A device is a number in it, not an id.
 
-From the command line, `wordperch diagnostics export <file.jsonl.gz>` writes the everyday records only, readable by its owner alone, and `wordperch diagnostics delete` deletes everything.
+From the command line, `wordperch diagnostics export <file.jsonl.gz>` writes the everyday records only, readable by its owner alone, and `wordperch diagnostics delete` deletes everything. On a server installed with the `wordperch` command, `wordperch logs` lists the recorded problems.
 
 ## Checks
 

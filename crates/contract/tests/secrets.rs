@@ -58,6 +58,17 @@ fn printing_what_an_owner_sends_or_is_given_never_shows_a_secret() {
     leaks.look::<types::ClaimRequest>(json!({"code": SECRET, "name": "Owner"}));
     leaks.look::<types::SpeechServiceChange>(json!({"address": "https://voice.test", "key": SECRET}));
     leaks.look::<types::VoiceServiceChange>(json!({"address": "https://voice.test", "key": SECRET}));
+    leaks.look::<types::AgentApproval>(json!({"code": SECRET, "expiresInDays": 7}));
+    leaks.look::<types::AgentCode>(json!({"code": SECRET}));
+    leaks.look::<types::AgentExchange>(json!({"proof": SECRET}));
+    leaks.look::<types::AgentOffer>(json!({"id": "one", "code": SECRET, "proof": SECRET, "expiresAt": 1}));
+    leaks.look::<types::ServerAddress>(json!({
+        "available": true,
+        "phase": "signIn",
+        "percent": 10,
+        "link": "https://sign-in.test/a/made-up-secret",
+        "endsSoon": false,
+    }));
     assert_eq!(leaks.0, Vec::<String>::new());
 }
 

@@ -28,6 +28,8 @@ A build for a store is made with `--dart-define=WORDPERCH_STORE_BUILD=true`. Tha
 - **Open in browser** opens the Plugins page of the owner's own server. It names no plugin and no price;
 - the app's connection to the server refuses every request in [`store_rules.dart`](../../../apps/flutter/lib/data/store_rules.dart) before sending anything. The list covers installing, updating, approving, registries and the developer switch.
 
+These rules are about plugins and AI programs. An admin can still [update the server itself](server-manager.md#from-the-app) from a store build, and go back: the app only asks the owner's own server to change its version, and nothing on the device changes. `store_build_test.dart` allows the words Update and Go back on those two questions and nowhere else.
+
 Every other build, such as one the owner installs on their own phone, has all of it. `WORDPERCH_STORE_BUILD=true tools/dev/flutter-native android` (or `iphone`) passes the setting. Nothing sets it by default, because no store build has been made. **Whoever makes one must set it.**
 
 ## The rules

@@ -1,5 +1,7 @@
+mod checkup;
 mod watch;
 
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -19,11 +21,13 @@ use wordperch_library_api::members::Members as _;
 use wordperch_plugins_api::host::Host as _;
 use wordperch_store::now;
 
-use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
 use super::support::error;
+use super::{Api, ApiConfig};
 use crate::Services;
+pub use checkup::checkup;
 use watch::{Facts, Reached, Reaches};
+use wordperch_address_api::Addresses as _;
 
 const FIRST: Duration = Duration::from_secs(20);
 const EVERY: Duration = Duration::from_mins(5);
@@ -77,21 +81,25 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 }
 
 async fn list<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+    Ok(ok(&fresh(api).await?))
+}
+
+pub(super) async fn fresh<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<t::ServerAlerts> {
     api.alerts.look_if_stale();
     listed(api).await
 }
 
-async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+async fn listed<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<t::ServerAlerts> {
     let (standing, set_aside) = api
         .db(|store| {
             let now = now();
             store.read(|db| Ok((S::Jobs::standing(db, now)?, S::Jobs::set_aside(db, now)?)))
         })
         .await?;
-    Ok(ok(&t::ServerAlerts {
+    Ok(t::ServerAlerts {
         alerts: standing.into_iter().map(shown).collect(),
         set_aside: set_aside.into_iter().map(shown).collect(),
-    }))
+    })
 }
 
 fn shown(found: Finding) -> t::ServerAlert {
@@ -120,7 +128,11 @@ async fn snooze<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: &str) -> Resu
     if !put_off {
         return Err(missing());
     }
-    listed(api).await
+    Ok(ok(&listed(api).await?))
+}
+
+pub(super) fn age<S: Services>(api: &Api<S>, now: i64) -> i64 {
+    watch::age(&api.config.state, api.started, now)
 }
 
 pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
@@ -137,6 +149,29 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
             *api.alerts.looked.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
         }
     });
+}
+
+fn stored<S: Services>(config: &ApiConfig, db: &rusqlite::Connection, now: i64) -> wordperch_store::Result<Facts> {
+    use wordperch_updates_api::Updates as _;
+    let updates = S::Updates::open(config.updates.clone()).view();
+    Ok(Facts {
+        now,
+        nightly: config.upkeep.nightly_backups,
+        failed: S::Jobs::failed_backup(db)?,
+        newest: super::backups::newest(&S::Jobs::list_saved(&config.backups)),
+        copies: S::BackupStorage::status(db)?,
+        full: [&config.state, &config.assets, &config.backups]
+            .into_iter()
+            .filter_map(|folder| super::readers::disk(folder))
+            .filter(|(_, total)| *total > 0)
+            .map(|(used, total)| used.saturating_mul(100) / total)
+            .max(),
+        newer: super::updates::worth_telling(&config.upkeep, S::Jobs::release(db)?.as_ref(), &updates),
+        went_wrong: updates
+            .failed_by_itself()
+            .map(|change| (change.version.clone(), change.at)),
+        ..Facts::default()
+    })
 }
 
 struct Shelf {
@@ -156,46 +191,33 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
     }
     let shelves = shelves(api).await?;
     probe(api, &shelves).await;
-    let approvals = match api.plugin_host().await {
-        Some(host) => host
-            .list()
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|plugin| plugin.status == t::PluginStatus::AwaitingApproval)
-            .map(|plugin| (plugin.id, plugin.name))
-            .collect(),
+    let plugins = match api.plugin_host().await {
+        Some(host) => host.list().unwrap_or_default(),
         None => Vec::new(),
     };
+    let named = |statuses: &[t::PluginStatus]| -> Vec<(String, String)> {
+        plugins
+            .iter()
+            .filter(|plugin| statuses.contains(&plugin.status))
+            .map(|plugin| (plugin.id.clone(), plugin.name.clone()))
+            .collect()
+    };
+    let approvals = named(&[t::PluginStatus::AwaitingApproval]);
+    let broken = named(&[t::PluginStatus::Failed, t::PluginStatus::Invalid]);
     let worker = Arc::clone(api);
     api.db(move |store| {
         let now = now();
         let config = &worker.config;
-        let saved = S::Jobs::list_saved(&config.backups);
-        let (failed, release, copies) = store.read(|db| {
-            let found = (
-                S::Jobs::failed_backup(db)?,
-                S::Jobs::release(db)?,
-                S::BackupStorage::status(db)?,
-            );
-            Ok::<_, wordperch_store::Error>(found)
+        let facts = store.read(|db| {
+            Ok::<_, wordperch_store::Error>(Facts {
+                running_for: watch::age(&config.state, worker.started, now),
+                shelves: shelves.into_iter().map(|shelf| (shelf.id, shelf.name)).collect(),
+                approvals,
+                broken,
+                address: worker.address.status(),
+                ..stored::<S>(config, db, now)?
+            })
         })?;
-        let facts = Facts {
-            now,
-            nightly: config.upkeep.nightly_backups,
-            running_for: watch::age(&config.state, worker.started, now),
-            failed,
-            newest: super::backups::newest(&saved),
-            copies,
-            full: [&config.state, &config.assets, &config.backups]
-                .into_iter()
-                .filter_map(|folder| super::readers::disk(folder))
-                .filter(|(_, total)| *total > 0)
-                .map(|(used, total)| used.saturating_mul(100) / total)
-                .max(),
-            shelves: shelves.into_iter().map(|shelf| (shelf.id, shelf.name)).collect(),
-            approvals,
-            newer: super::updates::newer_release(&config.upkeep, release.as_ref()),
-        };
         let round = {
             let reaches = worker.alerts.reaches.lock().unwrap_or_else(PoisonError::into_inner);
             facts.round(&reaches)
@@ -213,15 +235,15 @@ fn tell<S: Services>(tx: &rusqlite::Transaction<'_>, started: &[Finding], now: i
         return Ok(());
     }
     let readers = S::AccountsAdminTrust::linked_accounts(tx)?;
-    for found in started {
-        let (title, body) = watch::words(found);
+    for found in started.iter().filter(|found| found.kind != AlertKind::PluginFailed) {
+        let problem = watch::problem(found);
         let source = format!("server-alert:{}:{}:{}", found.kind.name(), found.subject, found.since);
         for principal in &readers {
             let post = Post {
                 principal,
                 kind: "admin",
-                title: &title,
-                body,
+                title: &problem.message,
+                body: &problem.cause,
                 source: &source,
                 book: None,
                 spoiler_chapter: None,
@@ -234,23 +256,8 @@ fn tell<S: Services>(tx: &rusqlite::Transaction<'_>, started: &[Finding], now: i
 
 async fn shelves<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<Vec<Shelf>> {
     let served = api.serves_library().await;
-    let listed: Vec<Shelf> = api
-        .db(move |store| {
-            store.read(|db| {
-                Ok(S::LibraryMembers::libraries(db, served)?
-                    .libraries
-                    .into_iter()
-                    .filter(|library| library.state != "disabled")
-                    .map(|library| Shelf {
-                        ready: library.state == "connected",
-                        id: library.id,
-                        name: library.name,
-                        kind: library.kind,
-                        location: library.location,
-                    })
-                    .collect())
-            })
-        })
+    let listed = api
+        .db(move |store| store.read(|db| Ok(listed_shelves::<S>(db, served)?)))
         .await?;
     let mut running = Vec::new();
     for shelf in listed {
@@ -265,6 +272,21 @@ async fn shelves<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<Vec<
     Ok(running)
 }
 
+fn listed_shelves<S: Services>(db: &rusqlite::Connection, served: bool) -> rusqlite::Result<Vec<Shelf>> {
+    Ok(S::LibraryMembers::libraries(db, served)?
+        .libraries
+        .into_iter()
+        .filter(|library| library.state != "disabled")
+        .map(|library| Shelf {
+            ready: library.state == "connected",
+            id: library.id,
+            name: library.name,
+            kind: library.kind,
+            location: library.location,
+        })
+        .collect())
+}
+
 async fn probe<S: Services>(api: &Arc<Api<S>>, shelves: &[Shelf]) {
     let rested = api
         .alerts
@@ -276,19 +298,18 @@ async fn probe<S: Services>(api: &Arc<Api<S>>, shelves: &[Shelf]) {
         return;
     }
     for shelf in shelves {
-        let answer = reach(api, shelf).await;
+        let answer = reach::<S>(api.config.kavita_ca.as_deref(), shelf).await;
         let mut reaches = api.alerts.reaches.lock().unwrap_or_else(PoisonError::into_inner);
         reaches.heard(&shelf.id, answer, now());
     }
 }
 
-async fn reach<S: Services>(api: &Arc<Api<S>>, shelf: &Shelf) -> Reached {
+async fn reach<S: Services>(ca: Option<&Path>, shelf: &Shelf) -> Reached {
     let remote = shelf.location.starts_with("http://") || shelf.location.starts_with("https://");
     if !remote {
         return Reached::when(shelf.ready);
     }
     if shelf.kind.eq_ignore_ascii_case("kavita") {
-        let ca = api.config.kavita_ca.as_deref();
         let Ok(client) = S::KavitaClient::new(shelf.location.trim_end_matches('/'), ca) else {
             return Reached::Unknown;
         };

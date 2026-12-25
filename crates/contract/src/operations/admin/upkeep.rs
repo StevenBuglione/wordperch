@@ -134,6 +134,34 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/admin/glance",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "serverGlance",
+            summary: None,
+            description: Some(
+                "Everything the first page of a server shows, in one answer: what needs the owner, counts, backups and the server's clock. It names no reader and says nothing about what anyone reads.",
+            ),
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The server at a glance",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ServerGlance>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/admin/alerts",
         parameters: &[],
         operations: &[Operation {
@@ -191,34 +219,6 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 error("401"),
                 error("403"),
                 error("404"),
-            ],
-            display: Display::No,
-        }],
-    },
-    PathItem {
-        path: "/api/v2/admin/server-update",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Get,
-            id: "serverUpdate",
-            summary: None,
-            description: Some(
-                "The version this server runs and the newest one published, as the server last found out.",
-            ),
-            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
-            parameters: &[],
-            body: None,
-            responses: &[
-                reply(
-                    "200",
-                    "The versions",
-                    &[Media {
-                        media_type: "application/json",
-                        schema: Schema::of::<t::ServerUpdate>(),
-                    }],
-                ),
-                error("401"),
-                error("403"),
             ],
             display: Display::No,
         }],

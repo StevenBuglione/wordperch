@@ -77,6 +77,7 @@ impl Files::fn job < 'a > (& 'a self , connection : & 'a str) -> Job < 'a >
 macro folders_contract
 trait Folders< D : Db >
 trait Folders< D : Db >::fn accept (db : & D :: Conn , job : Job < '_ > , name : & str , stamp : & str) -> Result < () , D :: Failure >
+trait Folders< D : Db >::fn adopt (tx : & D :: Tx < '_ > , connection : & str , state : & Path , folder : & Path) -> Result < usize , D :: Failure >
 trait Folders< D : Db >::fn connect (tx : & D :: Tx < '_ > , job : Job < '_ > , directory : & str , writable : bool) -> Result < () , D :: Failure >
 trait Folders< D : Db >::fn content (db : & D :: Conn , job : Job < '_ > , id : & str , limit : u64) -> Result < std :: fs :: File , D :: Failure >
 trait Folders< D : Db >::fn correct (tx : & D :: Tx < '_ > , connection : & str , id : & str , edit : Option < & Correction > , now : i64 ,) -> Result < () , D :: Failure >
