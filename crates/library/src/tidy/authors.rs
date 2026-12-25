@@ -16,11 +16,12 @@ struct Written {
     own: Place,
     name: String,
     book: String,
+    title: String,
 }
 
 fn written(db: &Connection, view: &View) -> rusqlite::Result<Vec<Written>> {
     db.prepare_cached(&format!(
-        "SELECT b.copy_id,w.connection_id,w.person_id,w.name,b.book_id {JOINED} JOIN catalog_writer w
+        "SELECT b.copy_id,w.connection_id,w.person_id,w.name,b.book_id,b.title {JOINED} JOIN catalog_writer w
             ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
             AND w.upstream_chapter=b.upstream_chapter
          WHERE {} ORDER BY b.book_id,b.copy_id",
@@ -35,6 +36,7 @@ fn written(db: &Connection, view: &View) -> rusqlite::Result<Vec<Written>> {
             },
             name: r.get(3)?,
             book: r.get(4)?,
+            title: r.get(5)?,
         })
     })?
     .collect()
@@ -44,17 +46,22 @@ pub(super) fn shown(db: &Connection, view: &View) -> Result<Vec<Side>> {
     let written = written(db, view)?;
     let credited = credited(db)?;
     let names: HashMap<&Place, &str> = written.iter().map(|one| (&one.own, one.name.as_str())).collect();
-    let mut found: BTreeMap<&Place, BTreeSet<&str>> = BTreeMap::new();
+    let mut found: BTreeMap<&Place, BTreeMap<&str, &str>> = BTreeMap::new();
     for one in &written {
         let elsewhere = credited.get(&(one.copy.clone(), one.own.id.clone()));
         let place = elsewhere.filter(|place| names.contains_key(place)).unwrap_or(&one.own);
-        found.entry(place).or_default().insert(&one.book);
+        found.entry(place).or_default().entry(&one.book).or_insert(&one.title);
     }
-    let side = |(place, books): (&Place, BTreeSet<&str>)| Side {
+    let side = |(place, books): (&Place, BTreeMap<&str, &str>)| Side {
         name: names.get(place).copied().unwrap_or_default().to_owned(),
         place: place.clone(),
         books: books.len(),
-        covers: books.into_iter().take(MOST_COVERS).map(str::to_owned).collect(),
+        covers: books.keys().take(MOST_COVERS).map(|id| (*id).to_owned()).collect(),
+        titles: books
+            .values()
+            .take(MOST_COVERS)
+            .map(|title| (*title).to_owned())
+            .collect(),
     };
     Ok(found.into_iter().map(side).collect())
 }

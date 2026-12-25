@@ -48,6 +48,7 @@ fn row(name: &str, place: Place, mut books: Vec<&ShelfBook>, missing: Vec<i64>) 
             name: name.to_owned(),
             books: books.len(),
             covers: books.iter().take(MOST_COVERS).map(|book| book.id.clone()).collect(),
+            titles: books.iter().take(MOST_COVERS).map(|book| book.title.clone()).collect(),
         },
         writers: writers.into_iter().collect(),
         numbered,
