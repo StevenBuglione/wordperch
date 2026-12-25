@@ -280,10 +280,10 @@ class _RemoteScreenState extends State<RemoteScreen> {
           ],
           if (asks)
             Positioned.fill(
+              key: ValueKey((desk.id, reading ? now.book.id : null)),
               child: RemoteTalk(
                 session,
                 reading ? now.book : null,
-                key: ValueKey((desk.id, reading ? now.book.id : null)),
                 quiet: desk.hush,
                 goOn: desk.goOn,
               ),
