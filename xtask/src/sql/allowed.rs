@@ -142,6 +142,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the reader's visible-libraries condition and one placeholder per book",
     ),
     allow(
+        "crates/library/src/catalog/query/groups.rs",
+        "preferred_copies",
+        "the reader's visible-libraries condition and one placeholder per book",
+    ),
+    allow(
         "crates/library/src/cover_checks.rs",
         "due",
         "the reader's visible-libraries condition",

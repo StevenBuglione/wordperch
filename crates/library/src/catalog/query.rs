@@ -48,7 +48,7 @@ pub(crate) const JOINED: &str =
 
 const JOINED_BY_ROW: &str = "FROM catalog_book b NOT INDEXED JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series";
 
-pub(crate) const JOINED_BY_BOOK: &str = "FROM catalog_book b INDEXED BY catalog_book_work JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series";
+pub(crate) const JOINED_BY_BOOK: &str = "FROM catalog_book b INDEXED BY catalog_book_work CROSS JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series";
 
 const WRITTEN_BY: &str = " AND b.rowid IN (SELECT a.rowid FROM catalog_writer w INDEXED BY catalog_writer_person
         CROSS JOIN catalog_book a ON a.connection_id=w.connection_id AND a.upstream_series=w.upstream_series

@@ -1,3 +1,4 @@
+use super::fold::fold_fully;
 use super::*;
 
 fn key(name: &str) -> (char, String) {
@@ -65,12 +66,32 @@ fn the_short_way_files_a_name_like_the_full_one() {
         "Wren, Ada",
         "Ada and Owen",
         "Ada & Owen",
-        "Élan Abel",
+        "Лев Морской",
         "Ada (Editor)",
         "J.-. Abel",
     ] {
         assert_eq!(simple_key(other), None, "{other}");
     }
+}
+
+#[test]
+fn the_short_way_folds_every_latin_letter_like_the_full_one() {
+    let mut quick = 0;
+    for letter in '\u{80}'..='\u{24F}' {
+        for name in [
+            format!("{letter}"),
+            format!("Mae {letter}rden"),
+            format!("{letter}. Lind{letter}n"),
+        ] {
+            if let Some(key) = simple_key(&name) {
+                assert_eq!(key, full_key(&name), "{name}");
+                quick += 1;
+            }
+        }
+        let text = format!("a{letter}b {letter}");
+        assert_eq!(fold(&text), fold_fully(&text), "{text}");
+    }
+    assert_eq!(quick, 3 * (0x17F - 0xC0 + 1 - 8));
 }
 
 #[test]

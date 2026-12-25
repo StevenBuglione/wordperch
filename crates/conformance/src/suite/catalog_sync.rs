@@ -2,7 +2,7 @@ use anyhow::{bail, ensure};
 use serde_json::Value;
 
 use super::{Context, Scenario, refused};
-use crate::client::As;
+use crate::client::{As, Reply};
 use crate::json::Lookup as _;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -21,12 +21,7 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     cx.client
         .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 30, |reply| {
-            reply.json().is_ok_and(|jobs| {
-                jobs.at("jobs").as_array().is_some_and(|jobs| {
-                    jobs.iter()
-                        .any(|j| j.at("kind") == "catalog_sync" && j.at("reader") == "other" && j.at("state") == "done")
-                })
-            })
+            ["catalog_sync", "cover_check"].iter().all(|kind| ended(reply, kind))
         })?;
     let shelf = cx.client.get(As::Cookie(&other), "/api/v2/books")?.expect(200)?;
     ensure!(
@@ -55,4 +50,12 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     });
     ensure!(runs == 1, "the new reader's sync ran {runs} times");
     Ok(())
+}
+
+fn ended(jobs: &Reply, kind: &str) -> bool {
+    let listed = jobs.json().ok().and_then(|jobs| jobs.at("jobs").as_array());
+    listed.is_some_and(|jobs| {
+        jobs.iter()
+            .any(|j| j.at("kind") == kind && j.at("reader") == "other" && j.at("state") == "done")
+    })
 }

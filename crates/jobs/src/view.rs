@@ -67,7 +67,8 @@ fn read(
          FROM server_job j LEFT JOIN library_reader r ON r.id = j.principal_id
          WHERE {filter}
          ORDER BY CASE j.state WHEN 'running' THEN 0 WHEN 'queued' THEN 1 WHEN 'paused' THEN 1 WHEN 'failed' THEN 2 ELSE 3 END,
-                  CASE WHEN j.state IN ('queued','paused') THEN j.position END, j.finished_at DESC, j.created_at
+                  CASE WHEN j.state IN ('queued','paused') THEN j.position END, j.finished_at DESC,
+                  CASE WHEN j.finished_at IS NULL THEN j.created_at END, j.created_at DESC, j.rowid DESC
          LIMIT 200"
     );
     let mut query = db.prepare(&sql)?;
