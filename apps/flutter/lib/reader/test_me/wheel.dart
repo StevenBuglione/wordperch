@@ -125,11 +125,11 @@ class _WheelAnswerState extends State<WheelAnswer> {
     final long = '${chapters.last.number}'.length;
     final room = widget.plan.answers;
     final wide = widget.plan.sizes.number * (long > 2 ? .68 : 1);
-    final whole = widget.plan.wide ? room.width / 2.26 : double.infinity;
+    final whole = widget.plan.wide ? room.width / 2.4 : double.infinity;
     return math.min(wide, whole).clamp(80.0, room.height * .62);
   }
 
-  double get _pitch => _number * (widget.plan.wide ? .85 : .92);
+  double get _pitch => _number * (widget.plan.wide ? .92 : .92);
 
   @override
   Widget build(BuildContext context) {
