@@ -83,7 +83,8 @@ class ListenController extends ChangeNotifier implements Speaks {
   double get rate => listenRates.contains(r.look.rate) ? r.look.rate! : 1;
   String? get voice => r.look.voice;
   ServerVoice? get serverVoice => ServerVoice.parse(voice);
-  bool get marksWords => serverVoice == null || serverFailure != null;
+  bool get marksWords =>
+      serverVoice == null || serverFailure != null || (_passages?.exact ?? false);
   double get position => track.fraction(r.offset);
 
   double get seekStep {

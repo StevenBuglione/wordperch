@@ -72,7 +72,7 @@ paired TV has it under `/api/v2/display`. It answers `multipart/mixed`, and each
 3. Audio, as it is made. Joined together, the audio parts are the file `/readings` sends.
 
 A reading that stops early has no closing boundary. A word can be missing, so keep the sentence marked until the next word
-comes. `wordTimes` in the list of speakers says whether to expect any. The apps don't use this route yet.
+comes. `wordTimes` in the list of speakers says whether to expect any. Listen asks for the times and reads without them from an older server.
 
 ## Verification
 

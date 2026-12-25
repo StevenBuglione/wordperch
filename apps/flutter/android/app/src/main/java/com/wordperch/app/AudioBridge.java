@@ -74,7 +74,9 @@ final class AudioBridge {
         if (length > 0) {
             Map<String, Object> progress = new HashMap<>();
             progress.put("turn", turn);
-            progress.put("fraction", (double) player.getCurrentPosition() / length);
+            int at = player.getCurrentPosition();
+            progress.put("at", at);
+            progress.put("fraction", (double) at / length);
             events.invokeMethod("progress", progress);
         }
         main.postDelayed(tick, TICK);

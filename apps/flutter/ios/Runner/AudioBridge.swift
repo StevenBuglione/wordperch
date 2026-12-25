@@ -49,7 +49,12 @@ final class AudioBridge: NSObject, AVAudioPlayerDelegate {
     ticks = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
       guard let self, let player = self.player, player.duration > 0 else { return }
       self.events.invokeMethod(
-        "progress", arguments: ["turn": self.turn, "fraction": player.currentTime / player.duration] as [String: Any])
+        "progress",
+        arguments: [
+          "turn": self.turn,
+          "at": Int(player.currentTime * 1000),
+          "fraction": player.currentTime / player.duration,
+        ] as [String: Any])
     }
     return true
   }
