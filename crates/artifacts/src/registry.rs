@@ -1,3 +1,6 @@
+mod access;
+pub use access::PullAccess;
+
 use std::net::IpAddr;
 use std::str::FromStr as _;
 use std::time::Duration;
@@ -38,7 +41,7 @@ impl Problem {
         match self {
             Self::NoAnswer => "The registry didn't answer.".to_owned(),
             Self::Answered(code) => format!("The registry answered {code}."),
-            Self::SignIn => "The registry asked for a sign-in. Only public registries can be added.".to_owned(),
+            Self::SignIn => "The registry requires a valid pull credential.".to_owned(),
             Self::TooLarge => "The registry sent more than it listed.".to_owned(),
             Self::Tampered => "The download doesn't match the digest the registry signed.".to_owned(),
             Self::Unreadable => "The registry sent an unreadable manifest.".to_owned(),
@@ -52,6 +55,7 @@ pub struct Registry {
     direct: reqwest::Client,
     largest: u64,
     loopback_http: bool,
+    access: Option<PullAccess>,
 }
 
 pub struct Artifact {
@@ -59,6 +63,7 @@ pub struct Artifact {
     at: Reference,
     digest: String,
     manifest: OciImageManifest,
+    access: Option<PullAccess>,
 }
 
 impl std::fmt::Debug for Artifact {
@@ -69,9 +74,18 @@ impl std::fmt::Debug for Artifact {
 
 impl Registry {
     pub fn new(largest: u64) -> Result<Self, Problem> {
+        Self::build(largest, None, None)
+    }
+
+    pub fn restricted(largest: u64, access: PullAccess, ca: Option<&str>) -> Result<Self, Problem> {
+        Self::build(largest, Some(access), ca)
+    }
+
+    fn build(largest: u64, access: Option<PullAccess>, ca: Option<&str>) -> Result<Self, Problem> {
+        let tls = wordperch_net::service::tls(ca).map_err(|_| Problem::SignIn)?;
         let build = |policy| {
             reqwest::Client::builder()
-                .tls_backend_preconfigured(wordperch_net::tls())
+                .tls_backend_preconfigured(tls.clone())
                 .redirect(policy)
                 .no_proxy()
                 .connect_timeout(Duration::from_secs(10))
@@ -84,6 +98,7 @@ impl Registry {
             direct: build(redirect::Policy::none())?,
             largest,
             loopback_http: false,
+            access,
         })
     }
 
@@ -104,13 +119,17 @@ impl Registry {
     }
 
     pub async fn open(&self, at: &Reference) -> Result<Artifact, Problem> {
+        if self.access.as_ref().is_some_and(|access| !access.permits(at)) {
+            return Err(Problem::SignIn);
+        }
         let client = self.client(at);
-        let (manifest, digest) = manifest(&client, at).await?;
+        let (manifest, digest) = manifest(&client, at, self.access.as_ref()).await?;
         Ok(Artifact {
             at: pin(at, at.repository(), &digest).ok_or(Problem::Unreadable)?,
             client,
             digest,
             manifest,
+            access: self.access.clone(),
         })
     }
 
@@ -143,7 +162,7 @@ impl Registry {
     }
 
     async fn send(&self, request: Request) -> Result<Response, BoxError> {
-        let http = if request.extensions().get::<NoRedirect>().is_some() {
+        let http = if self.access.is_some() || request.extensions().get::<NoRedirect>().is_some() {
             &self.direct
         } else {
             &self.following
@@ -167,6 +186,9 @@ impl Registry {
     }
 
     fn allowed(&self, url: &Url) -> bool {
+        if let Some(access) = &self.access {
+            return access.accepts(url);
+        }
         url.scheme() == "https" || (self.loopback_http && url.host_str().is_some_and(loopback))
     }
 }
@@ -197,7 +219,7 @@ impl Artifact {
             let Some(signature) = pin(&self.at, self.at.repository(), &entry.digest) else {
                 continue;
             };
-            let (manifest, _) = manifest(&self.client, &signature).await?;
+            let (manifest, _) = manifest(&self.client, &signature, self.access.as_ref()).await?;
             let Some(layer) = manifest.layers.first().filter(|layer| layer.media_type == BUNDLE) else {
                 continue;
             };
@@ -247,9 +269,17 @@ pub fn pin(at: &Reference, repository: &str, digest: &str) -> Option<Reference> 
     exact.then_some(pinned)
 }
 
-async fn manifest(client: &oci_client::Client, at: &Reference) -> Result<(OciImageManifest, String), Problem> {
+async fn manifest(
+    client: &oci_client::Client,
+    at: &Reference,
+    access: Option<&PullAccess>,
+) -> Result<(OciImageManifest, String), Problem> {
     let (bytes, _) = client
-        .pull_manifest_raw(at, &RegistryAuth::Anonymous, &[OCI_IMAGE_MEDIA_TYPE])
+        .pull_manifest_raw(
+            at,
+            access.map_or(&RegistryAuth::Anonymous, PullAccess::auth),
+            &[OCI_IMAGE_MEDIA_TYPE],
+        )
         .await
         .map_err(|error| failed(&error))?;
     let digest = format!("sha256:{}", sha256(&bytes));

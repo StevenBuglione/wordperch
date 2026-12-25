@@ -44,10 +44,29 @@ pub(super) async fn add<S: Services>(
     call: &mut Call,
 ) -> Result<Response, Stop> {
     sent_from_here(api, &call.parts)?;
-    let input: RegistryInput = source_request(call, "invalid_registry", 16_384).await?;
+    let input: RegistryInput = source_request(call, "invalid_registry", 65_536).await?;
     let registries = plugins.registries.clone();
     let added = blocking(move || registries.add(&input)).await?;
     Ok(answer(StatusCode::CREATED, &added))
+}
+
+pub(super) async fn access<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    call: &mut Call,
+    id: String,
+) -> Result<Response, Stop> {
+    sent_from_here(api, &call.parts)?;
+    let input = if call.parts.method == axum::http::Method::PUT {
+        Some(source_request(call, "invalid_registry_access", 49_152).await?)
+    } else {
+        None
+    };
+    let registries = plugins.registries.clone();
+    blocking(move || registries.change_access(&id, input.as_ref())).await?;
+    let mut reply = StatusCode::NO_CONTENT.into_response();
+    private(reply.headers_mut());
+    Ok(reply)
 }
 
 pub(super) async fn remove<S: Services>(

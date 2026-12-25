@@ -35,6 +35,39 @@ def cargo_folders():
 
 @unittest.skipUnless(shutil.which("nix") or os.environ.get("WORDPERCH_RUST_SHELL"), "the development shell builds the command")
 class Scaffold(unittest.TestCase):
+    def test_the_offline_shelf_needs_a_matching_pin_and_every_object(self):
+        with tempfile.TemporaryDirectory(prefix="wordperch-shelf-") as temporary:
+            root = pathlib.Path(temporary)
+            source = ROOT / "plugins/shelf"
+            archive, restored = root / "archive", root / "restored"
+            cargo = "cargo" if os.environ.get("WORDPERCH_RUST_SHELL") else ROOT / "tools/dev/cargo"
+
+            def shelf(*args):
+                return subprocess.run(
+                    [cargo, "run", "--quiet", "--locked", "--manifest-path", ROOT / "plugins/Cargo.toml",
+                     "--bin", "wordperch-plugin", "--", "shelf", *args],
+                    capture_output=True, text=True, timeout=900, env=cargo_folders())
+
+            result = shelf("snapshot", source, "a" * 40, "b" * 64, archive)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            pin = result.stdout.strip()
+            self.assertRegex(pin, "^[0-9a-f]{64}$")
+            self.assertNotEqual(shelf("restore", archive, "0" * 64, restored).returncode, 0)
+            self.assertFalse(restored.exists())
+            result = shelf("restore", archive, pin, restored)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            files = json.loads((archive / "shelf.lock").read_text())["files"]
+            for name in files:
+                self.assertEqual((source / name).read_bytes(), (restored / name).read_bytes(), name)
+            changed = archive / "objects" / files["wikipedia.wasm"]
+            changed.write_bytes(b"changed")
+            self.assertNotEqual(shelf("restore", archive, pin, root / "bad").returncode, 0)
+            self.assertFalse((root / "bad").exists())
+            changed.unlink()
+            self.assertNotEqual(shelf("restore", archive, pin, root / "lost").returncode, 0)
+            self.assertFalse((root / "lost").exists())
+            self.assertEqual((source / "wikipedia.wasm").read_bytes(), (restored / "wikipedia.wasm").read_bytes())
+
     def test_the_wrapper_makes_a_plugin_that_joins_the_workspace(self):
         with tempfile.TemporaryDirectory(prefix="wordperch-plugin-kit-") as temporary:
             root = pathlib.Path(temporary)

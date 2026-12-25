@@ -133,8 +133,10 @@ registry::# [derive (Debug , thiserror :: Error)] pub enum Error < F > { # [erro
 registry::impl Failure::fn new (code : & 'static str , status : u16 , detail : & str) -> Self
 registry::impl Gate::fn new (everything : bool , registry : HashSet < String > , on : HashSet < String >) -> Self
 registry::impl Gate::fn serves (& self , plugin : & str) -> bool
+registry::pub type OwnerKey = Arc < dyn Fn () -> Option < Arc < wordperch_crypto :: tink :: Aead > > + Send + Sync > ;
 registry::trait Registries< D : Db >
 registry::trait Registries< D : Db >::fn add (& self , input : & RegistryInput) -> Result < RegistryOut , Error < D :: Failure > >
+registry::trait Registries< D : Db >::fn change_access (& self , id : & str , input : Option < & wordperch_contract :: types :: PluginPullAccess > ,) -> Result < () , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn choose (& self , reader : & str , plugin : & str , on : bool , host : & Self :: Host ,) -> Result < ReaderPluginOut , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn for_reader (& self , reader : & str , host : & Self :: Host) -> Result < ReaderPlugins , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn gate (& self , owner : bool , reader : Option < & str >) -> Result < Gate , Error < D :: Failure > >
@@ -144,10 +146,11 @@ registry::trait Registries< D : Db >::fn new (store : Arc < D :: Store >) -> Res
 registry::trait Registries< D : Db >::fn registries (& self) -> Result < RegistryList , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn remove (& self , id : & str) -> Result < bool , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn uninstalled (& self , plugin : & str , delete_data : bool) -> Result < () , Error < D :: Failure > >
+registry::trait Registries< D : Db >::fn with_owner_key (self , key : OwnerKey) -> Self
 registry::trait Registries< D : Db >::type type Host ;
 registry::wire::# [derive (Debug , Clone , Copy , Deserialize)] # [serde (deny_unknown_fields)] pub struct ReaderPluginChange { pub on : bool , }
 registry::wire::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct InstallRequest { pub plugin : String , pub version : String , pub permissions : Vec < String > , }
-registry::wire::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct RegistryInput { pub label : String , pub url : String , pub public_keys : Vec < String > , }
+registry::wire::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct RegistryInput { pub label : String , pub url : String , pub public_keys : Vec < String > , pub access : Option < wordperch_contract :: types :: PluginPullAccess > , }
 registry::wire::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct CatalogEntry { pub id : String , pub name : String , pub version : String , # [serde (default)] pub description : String , # [serde (default)] pub publisher : String , pub plugin_api : ApiRange , # [serde (default)] pub permissions : Vec < String > , pub package : CatalogPackage , }
 registry::wire::# [derive (Debug , Clone , Deserialize)] pub struct ApiRange { pub min : String , # [serde (default)] pub max : Option < String > , }
 registry::wire::# [derive (Debug , Clone , Deserialize)] pub struct Catalog { # [serde (default)] pub name : Option < String > , # [serde (default)] pub plugins : Vec < CatalogEntry > , }

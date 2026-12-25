@@ -105,6 +105,7 @@ impl Shop {
 
     fn add(&self, registry: &Registry) -> String {
         let input = RegistryInput {
+            access: None,
             label: "Stand-in".into(),
             url: registry.address(),
             public_keys: vec![registry.public_key()],
