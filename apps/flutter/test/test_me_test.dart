@@ -251,14 +251,42 @@ void main() {
   group('From the catch-up page', () {
     const away = Duration(days: 40);
 
+    Map<String, dynamic> placed(Map<String, dynamic> question) => {
+      ...question,
+      'from': {...question['from'] as Map<String, dynamic>, 'href': 'c'},
+    };
+    final inBook = sampleRound(round([placed(novelVoice), placed(plainWords)]));
+
     testWidgets(
-      'it is offered, and leads to its place in the book',
+      'a missed line opens in the book',
       (tester) => returning(tester, SampleReturns(away: away), (tour, r) async {
-        expect(find.byType(CatchUpLeaf), findsOneWidget);
-        await tour.settle();
+        final before = r.href;
         await _tap(tour, 'Test me');
-        expect(find.byType(TestPage), findsOneWidget);
-      }, rounds: SampleRounds(found: sampleRound())),
+        await _tap(tour, 'Jane', frames: 34);
+        await _tap(tour, 'Next');
+        await _tap(tour, 'Show me the passage');
+        await _tap(tour, 'Done');
+        expect(r.href, before);
+        await _tap(tour, '“I am not romantic, you know. I never was.”');
+        await tour.settle(40);
+        expect(find.byType(TestPage), findsNothing);
+        expect(r.href, 'c');
+      }, rounds: SampleRounds(found: inBook)),
+    );
+
+    testWidgets(
+      'keeping on reading folds the page away and moves nothing',
+      (tester) => returning(tester, SampleReturns(away: away), (tour, r) async {
+        final before = r.href;
+        await _tap(tour, 'Test me');
+        await _tap(tour, 'Charlotte', frames: 34);
+        await _tap(tour, 'Next');
+        await _tap(tour, 'Show me the passage');
+        await _tap(tour, 'Done');
+        await _tap(tour, 'Keep reading', frames: 40);
+        expect(find.byType(CatchUpLeaf), findsNothing);
+        expect(r.href, before);
+      }, rounds: SampleRounds(found: inBook)),
     );
 
     testWidgets(
