@@ -388,8 +388,32 @@ pub(crate) fn catalog(book: &mut Book) -> Result<super::CatalogFields, Failure> 
                 .filter_map(|node| identifier(&doc.attribute_ns(node, OPF_NS, "scheme"), &doc.text_content(node)))
                 .collect(),
             series,
+            filed_as: filed_as(doc),
         }
     })
+}
+
+fn filed_as(doc: &Xml<'_, '_>) -> Vec<(String, String)> {
+    let refined = doc
+        .elements_by_tag_name_ns(OPF_NS, "meta")
+        .take(128)
+        .filter(|node| doc.attribute(*node, "property") == "file-as")
+        .map(|node| (doc.attribute(node, "refines"), doc.text_content(node)))
+        .collect::<HashMap<_, _>>();
+    doc.elements_by_tag_name_ns(DC_NS, "creator")
+        .take(64)
+        .filter_map(|node| {
+            let marked = doc.attribute_ns(node, OPF_NS, "file-as");
+            let sort = if marked.is_empty() {
+                refined.get(&format!("#{}", doc.attribute(node, "id")))?.clone()
+            } else {
+                marked
+            };
+            let sort = collapse_whitespace(&sort);
+            let fits = (1..=256).contains(&utf16::utf16_len(&sort)) && !sort.chars().any(utf16::is_iso_control);
+            fits.then(|| (collapse_whitespace(&doc.text_content(node)), sort))
+        })
+        .collect()
 }
 
 pub(super) fn position(text: &str) -> Option<f64> {

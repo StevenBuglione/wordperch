@@ -156,6 +156,7 @@ pub struct Person<'a> {
 
 pub trait People<D: Db> {
     fn details(db: &D::Conn, person: Person<'_>, language: &str) -> Result<Details, D::Error>;
+    fn found(db: &D::Conn, person: Person<'_>, language: &str) -> Result<Details, D::Error>;
     fn library_said(db: &D::Conn, connection: &str, people: &[PersonDetail], now: i64) -> Result<(), D::Error>;
     fn library_silent(db: &D::Conn, connection: &str) -> Result<(), D::Error>;
     fn library_portraits(db: &D::Conn, connection: &str) -> Result<HashMap<String, Kept>, D::Error>;

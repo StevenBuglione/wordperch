@@ -62,6 +62,7 @@ mod new_password;
 mod note_pages;
 mod oidc;
 mod opds;
+mod own_cover;
 mod owner;
 mod people;
 mod plugins;

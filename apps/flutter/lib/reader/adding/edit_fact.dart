@@ -2,26 +2,24 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/adding/facts.dart';
 import '../../domain/book_facts.dart';
 import '../../kit.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
-import 'desk.dart';
 import 'pieces.dart';
 import 'words.dart';
 
 Future<BookFacts?> editFact(
   BuildContext context,
-  AddingDesk desk,
-  String item,
+  FactDesk desk,
   BookFact fact,
   BookFacts all,
-) => smallSheet<BookFacts>(context, _EditFact(desk, item, fact, all));
+) => smallSheet<BookFacts>(context, _EditFact(desk, fact, all));
 
 class _EditFact extends StatefulWidget {
-  const _EditFact(this.desk, this.item, this.fact, this.all);
-  final AddingDesk desk;
-  final String item;
+  const _EditFact(this.desk, this.fact, this.all);
+  final FactDesk desk;
   final BookFact fact;
   final BookFacts all;
 
@@ -35,6 +33,7 @@ class _EditFactState extends State<_EditFact> {
   late final value = TextEditingController(text: before);
   late final number = TextEditingController(text: numberBefore);
   bool busy = false;
+  String? problem;
 
   String get field => widget.fact.field;
   bool get series => field == 'series';
@@ -56,14 +55,21 @@ class _EditFactState extends State<_EditFact> {
         'number': typed.isEmpty ? null : factValue('number', numbered),
     };
     if (changes.isEmpty) return Navigator.pop(context);
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      problem = null;
+    });
     BookFacts? after;
-    final done = await attempt(
+    final wrong = await problemIn(
       context,
-      () async => after = await widget.desk.queue.write(widget.item, changes),
+      () async => after = await widget.desk.write(changes),
     );
     if (!mounted) return;
-    done ? Navigator.pop(context, after) : setState(() => busy = false);
+    if (wrong == null) return Navigator.pop(context, after);
+    setState(() {
+      busy = false;
+      problem = context.words.addingNotSaved(wrong);
+    });
   }
 
   @override
@@ -111,8 +117,13 @@ class _EditFactState extends State<_EditFact> {
           ),
         ],
         gap(12),
+        if (problem case final said?) ...[SheetProblem(said), gap(10)],
         text(
-          field == 'authors' ? words.addingAuthorsLines : words.addingStays,
+          switch (widget.all.library) {
+            _ when field == 'authors' => words.addingAuthorsLines,
+            final library? => words.addingStaysOver(library),
+            null => words.addingStays,
+          },
           PhoneText.note.size,
           color: quiet(context),
         ),

@@ -346,10 +346,28 @@ fn lending(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .get(As::Cookie(&other), &format!("/api/v2/books/{}/notes", cx.book))?
         .expect(200)?;
+    borrowed_details(cx, As::Cookie(&other))?;
     cx.client
         .delete(cx.reader(), &format!("/api/v2/loans/{loan}"))?
         .expect(204)?;
     refused(&cx.client.get(As::Cookie(&other), &path)?, 404, "book_not_found")
+}
+
+fn borrowed_details(cx: &Context<'_>, borrower: As<'_>) -> anyhow::Result<()> {
+    let path = format!("/api/v2/books/{}/details", cx.book);
+    let shown = cx.client.get(borrower, &path)?.expect(200)?;
+    let fields = shown.json()?.at("fields").as_array().cloned().unwrap_or_default();
+    ensure!(!fields.is_empty(), "a borrowed book has no details");
+    for field in &fields {
+        ensure!(field.at("editable") == false, "a borrowed book can be changed: {field}");
+    }
+    let title = format!("{path}/title");
+    refused(
+        &send(cx, Method::PUT, borrower, &title, &json!({"value": "Mine now"}))?,
+        403,
+        "permission_denied",
+    )?;
+    refused(&cx.client.delete(borrower, &title)?, 403, "permission_denied")
 }
 
 fn marks(cx: &Context<'_>) -> anyhow::Result<()> {

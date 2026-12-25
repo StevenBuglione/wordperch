@@ -1,11 +1,10 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
-use wordperch_folders_api::Metadata;
 use wordperch_folders_api::adding::{Added, At, Check, Reason, State, There};
 use wordperch_store::{Error, Result, Sqlite, Store};
 
 use super::files;
 use super::{details, items, library, tidy};
-use crate::metadata::{self, Refusal};
+use crate::metadata::{self, Read, Refusal};
 
 const TRIES: i64 = 3;
 
@@ -108,14 +107,7 @@ fn known_before(db: &Connection, at: At<'_>, target: &str, digest: &str) -> Resu
         .optional()?)
 }
 
-fn place(
-    db: &Connection,
-    at: At<'_>,
-    item: &Added,
-    how: &Check<'_, Sqlite>,
-    digest: &str,
-    read: &Metadata,
-) -> Result<()> {
+fn place(db: &Connection, at: At<'_>, item: &Added, how: &Check<'_, Sqlite>, digest: &str, read: &Read) -> Result<()> {
     let audience = items::item(db, at, &item.id)?.audience;
     let target = (how.library)(db, audience)?;
     if let Some(entry) = library::there(db, std::slice::from_ref(&target), digest)? {

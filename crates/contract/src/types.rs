@@ -82,20 +82,21 @@ pub use auth::{
 };
 pub use authors::{
     AdminAuthor, Author, AuthorBiography, AuthorBiographyText, AuthorChoice, AuthorChoices, AuthorDetail, AuthorFact,
-    AuthorFactKind, AuthorFactValue, AuthorFacts, AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
+    AuthorFactKind, AuthorFactValue, AuthorFacts, AuthorFound, AuthorPortrait, AuthorSource, AuthorSourceKind,
+    AuthorYears, Authors,
 };
 pub use books::{
     Arriving, AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab,
-    AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookDetail, BookEnrichment, BookLoans, BookSeries,
-    CatalogProgress, CatchUpAsk, CatchUpChapter, CatchUpLine, CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark,
-    CatchUpState, CatchUpTold, Challenge, ChapterDebrief, ContentsEntry, CoverBook, CoverChoice, CoverState,
-    DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
-    ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy,
-    ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookRating,
-    ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave,
-    StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TrialChoice, WordLocation, WordLookup,
-    WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer,
-    XrayPerson,
+    AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookDetail, BookEnrichment, BookFoundCover,
+    BookFoundCoverKind, BookLoans, BookOwnCover, BookSeries, CatalogProgress, CatchUpAsk, CatchUpChapter, CatchUpLine,
+    CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark, CatchUpState, CatchUpTold, Challenge, ChapterDebrief,
+    ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue,
+    NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote,
+    ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo,
+    Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord,
+    StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions,
+    TrialChoice, WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind,
+    XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
@@ -136,34 +137,34 @@ pub use loans::BorrowedLoan;
 pub use me::{
     AddedBook, AddedBookAbout, AddedBookAnswer, AddedBookAudience, AddedBookAudienceInput, AddedBookCandidate,
     AddedBookChange, AddedBookChangeKind, AddedBookDetail, AddedBookDetailInput, AddedBookDetailSource,
-    AddedBookDetailSourceKind, AddedBookDetails, AddedBookFitted, AddedBookFound, AddedBookIdentifier, AddedBookInput,
-    AddedBookLimits, AddedBookOf, AddedBookPlace, AddedBookQuestion, AddedBookReason, AddedBookSeries, AddedBookState,
-    AddedBookWhy, AddedBooks, AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated, AgentTokenInput,
-    AgentTokenList, AiAccount, AiAccountState, AiAction, AiAgreement, AiAnswer, AiBookSpace, AiCode, AiConnection,
-    AiConnectionMethod, AiConnectionState, AiConnections, AiContext, AiDisclosure, AiDisconnected, AiHandoff,
-    AiHandoffRedeem, AiKnown, AiKnownChange, AiKnownSource, AiMessage, AiMessageRole, AiModel, AiModelAccount,
-    AiModelChoice, AiModelFavorites, AiModels, AiPart, AiPartSource, AiPartState, AiPartType, AiQuestion,
-    AiQuestionLink, AiQuestionState, AiQueue, AiReadEntry, AiReadLog, AiRefusal, AiRefusalReason, AiScope, AiSend,
-    AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState, AiSignInStarted, AiSpaceNote, AiSpaceNotes, AiStep,
-    AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType, AiTaskKind, AiTaskOrigin,
-    AiTaskProvider, AiTaskStatus, AiTaskStoppedBy, AiTasks, AiThread, AiThreadChange, AiThreadPage, AiThreads,
-    AiToolCall, Automation, AutomationChange, AutomationChangeEventsItem, AutomationCreated, AutomationDeliveries,
-    AutomationDelivery, AutomationDeliveryState, AutomationEventsItem, AutomationInput, AutomationInputEventsItem,
-    AutomationInputTarget, AutomationList, AutomationResult, AutomationResultState, AutomationTarget,
-    AutomationTarget2, AutomationTargetEventsItem, AutomationTestResult, AutomationTestResultState, BookHistory,
-    BookMarks, BookMarksChange, BookPrivacy, ConsentChange, ConsentTerms, CredentialInput, CredentialList,
-    CredentialSlot, CredentialSlotKind, CredentialSlotMethod, CredentialStatus, CredentialStatusKind,
-    CredentialStatusMethod, CredentialStatusState, ExportOptions, ExportOptionsFormat, FeedbackInput,
-    FeedbackInputKind, FeedbackItem, FeedbackItemKind, FeedbackItemState, FinishChange, FinishDates, FontRename,
-    GoalsChange, ImportReport, Inbox, InboxItem, InboxItemKind, IntelligenceChange, IntelligencePreferences,
-    IntelligenceState, LibraryAccount, LibraryAccountState, LibraryAccounts, ModelReceipt, ModelReceiptCharge,
-    ModelReview, NewAiThread, Owner, PushConfig, PushDeviceInput, PushDeviceInputForm, PushDeviceInputTransport,
-    PushTestResult, Reader, ReaderData, ReaderFont, ReaderFontFormat, ReaderFonts, ReaderPlugin, ReaderPluginChange,
-    ReaderPlugins, ReaderPreferences, ReaderPreferencesChange, ReaderShelf, ReaderShelfKind, ReaderShelfSort,
-    ReaderShelves, ReaderSignIn, ReaderSignInLinked, ReadingAppCreated, ReadingAppDownload, ReadingAppInput,
-    ReadingAppList, ReadingAppPassword, ReadingDay, ReadingGoals, ReadingListAdd, ReadingListDetail,
-    ReadingListSummary, ReadingLists, ReadingStats, ReadingStreak, ReceiptResolution, SharedBook, ShelfBooksChange,
-    ShelfInput, ShelfInputKind, ShelfInputSort, ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules,
+    AddedBookDetailSourceKind, AddedBookDetails, AddedBookDetailsLibrary, AddedBookFitted, AddedBookFound,
+    AddedBookIdentifier, AddedBookInput, AddedBookLimits, AddedBookOf, AddedBookPlace, AddedBookQuestion,
+    AddedBookReason, AddedBookSeries, AddedBookState, AddedBookWhy, AddedBooks, AgentActivity, AgentToken,
+    AgentTokenChange, AgentTokenCreated, AgentTokenInput, AgentTokenList, AiAccount, AiAccountState, AiAction,
+    AiAgreement, AiAnswer, AiBookSpace, AiCode, AiConnection, AiConnectionMethod, AiConnectionState, AiConnections,
+    AiContext, AiDisclosure, AiDisconnected, AiHandoff, AiHandoffRedeem, AiKnown, AiKnownChange, AiKnownSource,
+    AiMessage, AiMessageRole, AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, AiPart, AiPartSource,
+    AiPartState, AiPartType, AiQuestion, AiQuestionLink, AiQuestionState, AiQueue, AiReadEntry, AiReadLog, AiRefusal,
+    AiRefusalReason, AiScope, AiSend, AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState, AiSignInStarted,
+    AiSpaceNote, AiSpaceNotes, AiStep, AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource,
+    AiTaskEventType, AiTaskKind, AiTaskOrigin, AiTaskProvider, AiTaskStatus, AiTaskStoppedBy, AiTasks, AiThread,
+    AiThreadChange, AiThreadPage, AiThreads, AiToolCall, Automation, AutomationChange, AutomationChangeEventsItem,
+    AutomationCreated, AutomationDeliveries, AutomationDelivery, AutomationDeliveryState, AutomationEventsItem,
+    AutomationInput, AutomationInputEventsItem, AutomationInputTarget, AutomationList, AutomationResult,
+    AutomationResultState, AutomationTarget, AutomationTarget2, AutomationTargetEventsItem, AutomationTestResult,
+    AutomationTestResultState, BookHistory, BookMarks, BookMarksChange, BookPrivacy, ConsentChange, ConsentTerms,
+    CredentialInput, CredentialList, CredentialSlot, CredentialSlotKind, CredentialSlotMethod, CredentialStatus,
+    CredentialStatusKind, CredentialStatusMethod, CredentialStatusState, ExportOptions, ExportOptionsFormat,
+    FeedbackInput, FeedbackInputKind, FeedbackItem, FeedbackItemKind, FeedbackItemState, FinishChange, FinishDates,
+    FontRename, GoalsChange, ImportReport, Inbox, InboxItem, InboxItemKind, IntelligenceChange,
+    IntelligencePreferences, IntelligenceState, LibraryAccount, LibraryAccountState, LibraryAccounts, ModelReceipt,
+    ModelReceiptCharge, ModelReview, NewAiThread, Owner, PushConfig, PushDeviceInput, PushDeviceInputForm,
+    PushDeviceInputTransport, PushTestResult, Reader, ReaderData, ReaderFont, ReaderFontFormat, ReaderFonts,
+    ReaderPlugin, ReaderPluginChange, ReaderPlugins, ReaderPreferences, ReaderPreferencesChange, ReaderShelf,
+    ReaderShelfKind, ReaderShelfSort, ReaderShelves, ReaderSignIn, ReaderSignInLinked, ReadingAppCreated,
+    ReadingAppDownload, ReadingAppInput, ReadingAppList, ReadingAppPassword, ReadingDay, ReadingGoals, ReadingListAdd,
+    ReadingListDetail, ReadingListSummary, ReadingLists, ReadingStats, ReadingStreak, ReceiptResolution, SharedBook,
+    ShelfBooksChange, ShelfInput, ShelfInputKind, ShelfInputSort, ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules,
     ShelfRulesFormatsItem, ShelfRulesRatingsItem, ShelfRulesStatesItem, SpendBounds, SpendConsent, StatsPeriod,
     UpNextOrder, VoiceAvailability,
 };
@@ -302,6 +303,9 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<BookEnrichment>();
     registry.include::<BookHistory>();
     registry.include::<BookLoans>();
+    registry.include::<BookOwnCover>();
+    registry.include::<BookFoundCover>();
+    registry.include::<BookFoundCoverKind>();
     registry.include::<BookMarks>();
     registry.include::<BookMarksChange>();
     registry.include::<BookPrivacy>();

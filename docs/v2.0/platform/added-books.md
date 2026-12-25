@@ -35,6 +35,17 @@ Details are worked out from the stored records every time: a person's change fir
 
 The offline cache never deletes the file of an added book and doesn't count it. When the last person who has a book removes it, its file goes at once, with the prepared text, pages, converted copy and cover kept from it. If that is interrupted, the hourly tidying finishes it. Progress, notes and changes stay, so the same file added again brings back the same book. A cover of a book that only one person sees is never kept for the sign-in page.
 
+## Author names
+
+A file often names its author twice: the way it is said and the way it is sorted. The one that is said is shown and the other is kept beside it. A file that only has "Linden, Mae" is shown as "Mae Linden". `wordperch_core::names::shown` decides this, and turns a name round only when all of this holds:
+
+- There is one comma, and only Latin, Greek or Cyrillic letters.
+- The family name is one word, or it is two or three and only one given name follows, with or without initials, as in "García Márquez, Gabriel". Two full names on both sides, as in "Mae Linden, Tom Reed", are two people.
+- No part is an ending such as "Jr.", a word that joins people, or a word for a company or an unknown author.
+- The book isn't in a language that puts the family name first, and the family name isn't a common Chinese, Korean or Vietnamese one.
+
+Anything else stays as the file says. A plain name in the place of the sorted one is always used. Books in folder libraries keep their names, because the ids of their authors come from them.
+
 ## Fitting a book in
 
 After a book is added, fixed rules compare it with the books its reader may see: first by identifier, then by title, author, series and number, each with a fixed score. `crates/library/src/fitting` holds them as a pure function, so the same shelf gives the same answer.
@@ -42,13 +53,37 @@ After a book is added, fixed rules compare it with the books its reader may see:
 - A clear match is placed: with the book it is another file of, in a series, or under the author's name as the library writes it. `copy_fit` keeps what was changed, and undo takes back exactly that. An undone placement isn't made again.
 - If it isn't clear, the book gets one question with up to four candidates. It never gets a second one, and it can be read meanwhile.
 - A series that belongs to a library stays as that library has it. `copy_series` only says that a copy is shown there.
-- When a book joins another file of the same book, it takes the id of the one that was there first. Its own id keeps working, and undo gives it back.
+- When a book joins another file of the same book, it takes the id of the one that was there first. Its own id keeps working, and undo gives it back. Changing its title or authors afterwards leaves it joined; only undo or sharing takes it apart.
 - Several people's copies can hang on the same book. When one of them leaves, by undo or because it is removed, the others stay where they are, and the ids they were saved under keep working.
 - Placing also writes where the book is shown: `copy_series` names the library's series and `copy_writer` the library's author. The lists, the series and author pages, search and Home put both on top of the library's own rows for each reader, and only when that reader sees another book there. The library's rows, and the counts, covers and next book of everyone else, stay as they were. `copy_writer` is filled only when exactly one visible author has the same name.
 - A private book is placed for its owner alone. Sharing it takes the placement off and places it again against what everyone may see.
 - After a library sync, added books are compared again with what the library now has. Only a clear match changes anything.
 
 An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-books/{id}`. Private books aren't found there. The request needs administration to be open. `GET /api/v2/books/{id}/detail` answers `shared` to an admin when a book can be removed this way, and to nobody else.
+
+## A cover of one's own
+
+`PUT /api/v2/books/{id}/own-cover` takes a picture of at most 10 MB. The helper reads it and draws it again as a JPEG at most 1200 wide, and only that JPEG is kept, in `own_cover`, so every backup holds it. `DELETE` on the same address brings the earlier cover back. The library's own file or server is never changed.
+
+- On a private copy only its owner sees the picture, also when that copy hangs on a book the library has. For any other book everyone does, in every library that has it.
+- `PUT /api/v2/books/{id}/drawn-cover` chooses the cover the app draws. A picture chosen before is deleted, lists answer `coverState` `none` and `GET /api/v2/books/{id}/cover` answers 404. `DELETE` on `own-cover` takes this back too. For a book that has no cover beneath, nothing is kept.
+- The owner of a private copy may always change its cover. Any other book needs the permission to edit details. A borrowed book can't be changed.
+- Sharing a private book shares its cover too.
+- The picture goes when its book is removed, or when the owner of a private book erases their records. Adding the same file again doesn't bring it back.
+- `ownCover` in `GET /api/v2/books/{id}/detail` says whether this reader may change the cover, whether they chose the picture themselves, and where the cover beneath it comes from. Its `version` changes with the picture. `GET /api/v2/books/{id}/cover?of=found` serves the cover beneath.
+- While a book has a private copy, no cover of it is kept for the sign-in page.
+
+## Changing the details of any book
+
+`GET /api/v2/books/{id}/details` says for every field where its value comes from and whether this reader may change it. `PUT` and `DELETE` on `/details/{field}` change a field and take the change back. For an added book they do the same as the addresses under `/me/added-books`. For a book from a connected library the answer also names that `library`, and what the library said has the source `connection`.
+
+- Nothing is written to the connected library. The change is kept in `own_detail`, for one copy of the book, and lies on top of every later sync.
+- The title, authors, description, year and language can be changed. The series and the number are shown but can't be, because the library's grouping decides on which page a book is ([#394](https://github.com/StevenBuglione/wordperch/issues/394)).
+- Everyone who has the book sees the change, so it needs the permission to edit details. The owner of a private copy may always change that copy, and only they see it. A borrowed book can't be changed.
+- If several libraries have the same book, the change is made to every copy of it except other people's private ones.
+- `found_detail` holds what the library itself says about a changed copy, and each sync renews it. Taking a change back shows that, not what stood there when the change was made.
+- The lists, series and author pages, search and Home read the changed rows of the catalog, which are written with the change itself. An author's name that the library also has keeps the library's author. A book that is alone in its series gives that series its name, too.
+- When the person who made a change erases their records, it stays, without their name.
 
 ## Backups
 

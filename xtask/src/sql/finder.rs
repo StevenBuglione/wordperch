@@ -7,7 +7,7 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{Attribute, Expr, ExprLit, ExprMacro, ExprMethodCall, Lit, Macro, Token};
 
-use super::scan::{Dynamic, Part, Pending, Site, Statement, is_test};
+use super::scan::{Cost, Dynamic, Part, Pending, Replanned, Site, Statement, is_test};
 use super::template::{self, Piece};
 use values::{Local, bound, concat, lazily_formatted, looped, placeholders, text, unwrapped, variant};
 
@@ -21,6 +21,9 @@ const CALLS: &[(&str, usize)] = &[
     ("query_one", 3),
     ("query_row_and_then", 3),
 ];
+
+const NOT_KEPT: &[&str] = &["prepare", "query_row", "query_one", "query_row_and_then"];
+const BOUND_LIMIT: &str = "LIMIT ?";
 
 const KEYWORDS: &[&str] = &[
     "SELECT",
@@ -110,6 +113,11 @@ impl Finder {
             line: span.start().line,
             function: self.functions.last().cloned().unwrap_or_else(|| "(module)".into()),
         }
+    }
+
+    fn replanned(&mut self, span: proc_macro2::Span, cost: Cost) {
+        let site = self.site(span);
+        self.part.found.replanned.push(Replanned { site, cost });
     }
 
     fn statement(&mut self, span: proc_macro2::Span, sql: String, batch: bool) {
@@ -228,6 +236,9 @@ impl Finder {
         let Some(first) = call.args.first().filter(|_| call.args.len() == arity) else {
             return;
         };
+        if NOT_KEPT.contains(&method.as_str()) {
+            self.replanned(call.method.span(), Cost::NotKept);
+        }
         let batch = method == "execute_batch";
         let argument = unwrapped(first);
         if let Some((sql, span)) = text(argument) {
@@ -409,6 +420,9 @@ impl<'ast> Visit<'ast> for Finder {
     fn visit_expr_lit(&mut self, node: &'ast ExprLit) {
         if let Lit::Str(s) = &node.lit {
             let sql = s.value();
+            if sql.contains(BOUND_LIMIT) {
+                self.replanned(s.span(), Cost::BoundLimit);
+            }
             if looks_like_sql(&sql) {
                 self.statement(s.span(), sql, true);
             }
@@ -416,6 +430,9 @@ impl<'ast> Visit<'ast> for Finder {
     }
 
     fn visit_macro(&mut self, node: &'ast Macro) {
+        if node.tokens.to_string().contains(BOUND_LIMIT) {
+            self.replanned(node.span(), Cost::BoundLimit);
+        }
         if let Some((sql, span)) = concat(node) {
             if looks_like_sql(&sql) {
                 self.statement(span, sql, true);
@@ -469,6 +486,41 @@ mod tests {
     fn made() { db.execute_batch("CREATE TABLE note(id TEXT)"); }
 }
 "#;
+
+    #[test]
+    fn statements_planned_on_every_call_are_found() {
+        let source = r#"
+fn read(db: &Connection, most: i64) {
+    db.prepare_cached("SELECT id FROM note LIMIT 5");
+    db.query_row_cached("SELECT id FROM note", [], |r| r.get(0));
+    db.prepare_cached("SELECT id FROM note")?.query_row([], |r| r.get(0));
+    db.prepare("SELECT id FROM note");
+    db.query_row("SELECT id FROM note", [], |r| r.get(0));
+    db.prepare_cached("SELECT id FROM note LIMIT ?");
+    db.prepare_cached(&format!("SELECT {ID} FROM note LIMIT ?2"));
+    sql.push_str(" LIMIT ? OFFSET ?");
+}
+"#;
+        let mut finder = Finder::new("crates/x/src/lib.rs".into());
+        finder.visit_file(&syn::parse_file(source).unwrap());
+        let found: Vec<_> = finder
+            .part
+            .found
+            .replanned
+            .iter()
+            .map(|r| (r.site.line, r.cost))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (6, Cost::NotKept),
+                (7, Cost::NotKept),
+                (8, Cost::BoundLimit),
+                (9, Cost::BoundLimit),
+                (10, Cost::BoundLimit)
+            ]
+        );
+    }
 
     #[test]
     fn statements_constants_and_known_locals_are_found_and_tests_left_out() {

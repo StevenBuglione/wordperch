@@ -15,9 +15,9 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, token};
-use super::book::book_cover;
+use super::book::{Which, book_cover};
 use super::catalog::reader;
-use super::support::{error, internal, json, private};
+use super::support::{error, internal, json, private, query};
 use crate::Services;
 
 const DEFAULT_NAME: &str = "Home Library";
@@ -71,15 +71,19 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 async fn cover<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, book: &str) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
-    let cover = book_cover(api, &reader, book).await?;
-    show_on_wall(
-        api,
-        Some(reader.connection.clone()),
-        book,
-        cover.content_type,
-        &cover.bytes,
-    )
-    .await;
+    let found = query(&parts.uri, "of").is_some_and(|of| of == "found");
+    let which = if found { Which::Found } else { Which::Shown };
+    let cover = book_cover(api, &reader, book, which).await?;
+    if !found {
+        show_on_wall(
+            api,
+            Some(reader.connection.clone()),
+            book,
+            cover.content_type,
+            &cover.bytes,
+        )
+        .await;
+    }
     let mut reply = (StatusCode::OK, Body::from(cover.bytes)).into_response();
     private(reply.headers_mut());
     reply

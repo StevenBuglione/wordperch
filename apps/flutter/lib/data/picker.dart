@@ -29,5 +29,15 @@ Future<Uint8List?> pickPicture() async {
   }
 }
 
+Future<Uint8List?> pickPictureFile() async {
+  final files = await chooseDeviceFiles();
+  if (files.isEmpty) return null;
+  try {
+    return await readDeviceFile(files.single, maxPictureBytes);
+  } finally {
+    await forgetPickedCopies(files);
+  }
+}
+
 void openFreeModels() =>
     unawaited(launchUrl(freeModelsPage, mode: LaunchMode.externalApplication));

@@ -53,6 +53,24 @@ class Pill extends StatelessWidget {
   }
 }
 
+class SheetProblem extends StatelessWidget {
+  const SheetProblem(this.said, {this.centred = false, super.key});
+  final String said;
+  final bool centred;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: text(
+      said,
+      PhoneText.second.size,
+      tracking: -.2,
+      color: Tones.of(context).danger,
+      align: centred ? TextAlign.center : null,
+    ),
+  );
+}
+
 class PillRow extends StatelessWidget {
   const PillRow(this.children, {super.key});
   final List<Widget> children;

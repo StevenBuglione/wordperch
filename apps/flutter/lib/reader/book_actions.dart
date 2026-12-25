@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../data/adding/facts.dart';
 import '../data/adding/shared.dart';
 import '../data/api.dart';
 import '../data/book_privacy.dart';
 import '../data/catalog.dart';
 import '../data/lending.dart';
 import '../data/remote.dart';
+import '../domain/arrival.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
+import '../ui/spoken_return.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'adding/desk.dart';
@@ -25,6 +30,21 @@ import 'loan_actions.dart';
 import 'settings/heading.dart';
 
 enum BookMenuResult { finish, returned, about }
+
+typedef BookMenuPage = Future<BookMenuResult?> Function(BuildContext context);
+
+Future<Object?> followBookMenu(
+  BuildContext context,
+  Object? chosen, {
+  BuildContext? trigger,
+}) async {
+  if (chosen is! BookMenuPage) return chosen;
+  if (!context.mounted) return null;
+  final after = await chosen(context);
+  final spoken = trigger ?? context;
+  if (after == null && spoken.mounted) unawaited(speakOnReturn(spoken));
+  return after;
+}
 
 class BookActions extends StatefulWidget {
   const BookActions(
@@ -116,9 +136,17 @@ class _BookActions extends State<BookActions> {
       !widget.preview &&
       widget.session.adding?.ofBook(widget.book.id) == null;
 
-  Future<void> removeForAll() async {
-    if (busy || !await removeShared(context, shared, widget.book.id)) return;
-    if (mounted) Navigator.pop(context, BookMenuResult.returned);
+  void open(BookMenuPage page) {
+    if (mounted && !busy) Navigator.pop(context, page);
+  }
+
+  void removeForAll() {
+    final door = shared, book = widget.book.id;
+    open(
+      (context) async => await removeShared(context, door, book)
+          ? BookMenuResult.returned
+          : null,
+    );
   }
 
   Future<void> change(Future<void> Function() task) async {
@@ -136,15 +164,25 @@ class _BookActions extends State<BookActions> {
     }
   }
 
-  Future<void> restart() async {
-    if (await confirmChange(
-      context,
-      context.words.libraryMenuStartOverTitle,
-      context.words.clientThisClearsYourSavedPositionAndFinished,
-      context.words.libraryMenuStartOver,
-    )) {
-      await change(() => widget.session.browse.reset(widget.book.id));
-    }
+  void restart() {
+    final session = widget.session, book = widget.book.id;
+    open((context) async {
+      final words = context.words;
+      final sure = await confirmChange(
+        context,
+        words.libraryMenuStartOverTitle,
+        words.clientThisClearsYourSavedPositionAndFinished,
+        words.libraryMenuStartOver,
+      );
+      if (!sure) return null;
+      try {
+        await session.browse.reset(book);
+        session.refresh();
+      } on Object catch (error) {
+        if (context.mounted) toast(context, humanError(error));
+      }
+      return null;
+    });
   }
 
   void save(String field, Object value) => change(() async {
@@ -160,39 +198,57 @@ class _BookActions extends State<BookActions> {
     );
   });
 
-  void report() => openPreference<void>(
-    context,
-    FeedbackPage(widget.session.account, book: widget.book.id),
-  );
+  void report() {
+    final account = widget.session.account, book = widget.book.id;
+    open((context) async {
+      await openPreference<void>(context, FeedbackPage(account, book: book));
+      return null;
+    });
+  }
 
   Widget get privacy => BookPrivacySwitch(
     BookPrivacy(widget.session.api, widget.session.reader.id, widget.book.id),
     key: ValueKey(widget.book.id),
   );
-  Widget get loans => LoanActions(
-    widget.session,
-    widget.book,
-    onReturned: () {
-      if (mounted) Navigator.pop(context, BookMenuResult.returned);
-    },
-  );
+  Widget get loans => LoanActions(widget.session, widget.book, open: openLoans);
 
-  void membership(bool lists) => showPage<void>(
-    context,
-    Membership(widget.session, widget.book.id, lists: lists),
-  );
+  void details(Arrival? added) {
+    final session = widget.session, book = widget.book;
+    open((context) async {
+      final gone = await (added?.book == null
+          ? showBookDetails(
+              context,
+              session,
+              CoverRef.of(book),
+              ShelvedFacts(session.api, book.id, session.refresh),
+            )
+          : AddingDesk.inBook(
+              session,
+              session.adding!,
+            ).details(context, added!));
+      return gone ? BookMenuResult.returned : null;
+    });
+  }
 
-  Future<void> openLoans(BookLoans loans) async {
-    final given = await showPage<bool>(
-      context,
-      LoanPage(answers.lending, loans, widget.session.refresh),
-    );
-    if (!mounted) return;
-    if (given == true) {
-      Navigator.pop(context, BookMenuResult.returned);
-    } else {
-      await answers.askLoans();
-    }
+  void membership(bool lists) {
+    final session = widget.session, book = widget.book.id;
+    open((context) async {
+      await showPage<void>(context, Membership(session, book, lists: lists));
+      return null;
+    });
+  }
+
+  void openLoans(Lending lending, BookLoans loans) {
+    final kept = widget.answers, changed = widget.session.refresh;
+    open((context) async {
+      final given = await showPage<bool>(
+        context,
+        LoanPage(lending, loans, changed),
+      );
+      if (given == true) return BookMenuResult.returned;
+      if (context.mounted) await kept?.askLoans();
+      return null;
+    });
   }
 
   Future<void> keepBook(BookKeep keep) async {
@@ -223,7 +279,7 @@ class _BookActions extends State<BookActions> {
     final loans = answers.lends ? answers.loans : null;
     final label = loanLabel(context, loans);
     return GlassMenuItem(
-      loans == null ? null : () => openLoans(loans),
+      loans == null ? null : () => openLoans(answers.lending, loans),
       label,
       Icons.people_outline,
       answer: loans == null ? MenuAnswer.awaited : MenuAnswer.ready,
@@ -313,15 +369,6 @@ class _BookActions extends State<BookActions> {
                     ),
                   ],
                 ),
-              if (added case final item? when !preview)
-                GlassMenuItem(
-                  () => AddingDesk.inBook(
-                    widget.session,
-                    widget.session.adding!,
-                  ).details(context, item),
-                  w.addingDetails,
-                  Icons.info_outline,
-                ),
               if (!preview) ...[
                 GlassMenuItem.submenu(
                   w.libraryShelfRuleRating,
@@ -362,6 +409,12 @@ class _BookActions extends State<BookActions> {
                   ],
                   body: widget.session.reader.canAsk && manage ? privacy : null,
                 ),
+                if (manage)
+                  GlassMenuItem(
+                    () => details(added),
+                    w.addingDetails,
+                    Icons.info_outline,
+                  ),
                 GlassMenuItem(
                   report,
                   w.clientReportABookIssue,

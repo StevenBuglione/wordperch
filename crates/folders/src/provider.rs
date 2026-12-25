@@ -39,7 +39,7 @@ struct Group {
 }
 
 pub(crate) fn stable(name: &str) -> String {
-    wordperch_content::blocks::hex(&Sha256::digest(name.as_bytes()))
+    wordperch_content::naming::person_id(name)
 }
 
 fn listing(entry: &Entry) -> BookListing {

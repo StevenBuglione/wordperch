@@ -13,9 +13,9 @@ pub fn list<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
     let rows: Vec<Item> = db
         .prepare_cached(
             "SELECT id, reader_name, kind, book_id, body, diagnostics, state, created_at, reply, reply_up_to FROM reader_feedback
-             ORDER BY CASE state WHEN 'new' THEN 0 WHEN 'read' THEN 1 ELSE 2 END, created_at DESC LIMIT ?",
+             ORDER BY CASE state WHEN 'new' THEN 0 WHEN 'read' THEN 1 ELSE 2 END, created_at DESC LIMIT 200",
         )?
-        .query_map([200], |r| {
+        .query_map([], |r| {
             Ok(Item {
                 id: r.get(0)?,
                 reader: r.get(1)?,

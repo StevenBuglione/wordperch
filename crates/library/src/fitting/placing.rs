@@ -5,10 +5,10 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use wordperch_library_api::catalog::query::{View, resolve, scoped};
 use wordperch_library_api::fitting::{
-    About, Candidate, Copy, Fit, Joined, Known, Numbers, Placed, Placement, Placing, Question, Refused, Renamed, Shelf,
-    ShelfBook, ShelfSeries,
+    About, Candidate, Copy, Fit, Joined, Known, Lifted, Numbers, Placed, Placement, Placing, Question, Refused,
+    Renamed, Shelf, ShelfBook, ShelfSeries,
 };
-use wordperch_store::{Error, Result, Sqlite};
+use wordperch_store::{CachedReads as _, Error, Result, Sqlite};
 
 use super::numbers;
 use crate::catalog::query::{JOINED, view_visible};
@@ -39,8 +39,8 @@ impl Placing<Sqlite> for Library {
         place(db, copy, fit, ask)
     }
     #[inline]
-    fn lift(db: &Connection, copy: Copy<'_>, forget: Option<About>) -> Result<()> {
-        lift(db, copy, forget)
+    fn lift(db: &Connection, copy: Copy<'_>, why: Lifted) -> Result<()> {
+        lift(db, copy, why)
     }
     #[inline]
     fn leave(db: &Connection, copy: &str) -> Result<()> {
@@ -79,7 +79,7 @@ fn read<T: DeserializeOwned>(text: Option<String>) -> Result<Option<T>> {
 
 fn writers(db: &Connection, visible: &str) -> rusqlite::Result<HashMap<String, Vec<String>>> {
     let mut found: HashMap<String, Vec<String>> = HashMap::new();
-    let mut query = db.prepare(&format!(
+    let mut query = db.prepare_cached(&format!(
         "SELECT b.copy_id,w.name {JOINED} JOIN catalog_writer w ON w.connection_id=b.connection_id
             AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
          WHERE {visible} ORDER BY b.copy_id,w.position"
@@ -125,7 +125,7 @@ fn shelf(db: &Connection, view: &View, private: bool) -> Result<Shelf> {
     let mut writers = writers(db, &visible)?;
     let mut identifiers = identifiers(db)?;
     let mut series = BTreeMap::new();
-    let mut query = db.prepare(&format!(
+    let mut query = db.prepare_cached(&format!(
         "SELECT b.copy_id,b.book_id,b.title,b.number,b.language,b.isbn13,
             COALESCE(t.connection_id,b.connection_id),COALESCE(t.upstream_id,b.upstream_series),
             COALESCE(t.name,s.name),b.connection_id
@@ -166,7 +166,7 @@ fn held(db: &Connection, view: &View, main_library: &str, series: &str) -> Resul
         return Ok(Numbers::default());
     };
     let books = db
-        .prepare(&format!(
+        .prepare_cached(&format!(
             "SELECT b.book_id,b.number {JOINED} {PLACED} WHERE {}
              AND COALESCE(t.connection_id,b.connection_id)=? AND COALESCE(t.upstream_id,b.upstream_series)=?",
             seen(view, true)
@@ -264,7 +264,7 @@ fn place(db: &Connection, copy: Copy<'_>, fit: &Fit, ask: bool) -> Result<Placem
 }
 
 fn others_have(db: &Connection, copy: Copy<'_>, book: &str) -> Result<bool> {
-    Ok(db.query_row(
+    Ok(db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM catalog_book WHERE book_id=?1 AND copy_id<>?2
             AND copy_id NOT IN (SELECT id FROM private_copy))",
         [works::canonical(db, book)?.as_str(), copy.id],
@@ -276,7 +276,7 @@ fn others_see(db: &Connection, copy: Copy<'_>, series: &str) -> Result<bool> {
     let Some((connection, upstream)) = resolve(copy.main_library, series) else {
         return Ok(false);
     };
-    Ok(db.query_row(
+    Ok(db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM catalog_series WHERE connection_id=?1 AND upstream_id=?2 AND NOT (
             connection_id='native-folders'
             AND library_id IN (SELECT connection_id FROM library_member WHERE provider='added-private')))",
@@ -285,15 +285,16 @@ fn others_see(db: &Connection, copy: Copy<'_>, series: &str) -> Result<bool> {
     )?)
 }
 
-fn lift(db: &Connection, copy: Copy<'_>, forget: Option<About>) -> Result<()> {
+fn lift(db: &Connection, copy: Copy<'_>, why: Lifted) -> Result<()> {
     let Some(known) = placed(db, copy.id)?.filter(|known| !known.undone) else {
         return Ok(());
     };
     let mut placement = known.placement.unwrap_or_default();
     let chosen = placement.by_person.clone();
-    let stays = |about: About| chosen.contains(&about) && forget != Some(about);
+    let stays = |about: About| chosen.contains(&about) && why != Lifted::Edited(Some(about));
+    let same_book = matches!(why, Lifted::Edited(_)) || stays(About::Book);
     if let Some(edition) = placement.edition.take() {
-        if stays(About::Book) && (copy.private || others_have(db, copy, &edition.id)?) {
+        if same_book && (copy.private || others_have(db, copy, &edition.id)?) {
             placement.edition = Some(edition);
         } else {
             works::take_apart(db, &work(db, copy.id)?)?;
@@ -375,7 +376,7 @@ fn author_chosen(db: &Connection, view: &View, copy: Copy<'_>, id: &str) -> Resu
         return Ok(None);
     };
     let name: Option<String> = db
-        .prepare(&format!(
+        .prepare_cached(&format!(
             "SELECT w.name {JOINED} JOIN catalog_writer w ON w.connection_id=b.connection_id
                 AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
              WHERE {} AND w.connection_id=? AND w.person_id=? AND b.copy_id<>? ORDER BY w.name LIMIT 1",
@@ -397,7 +398,7 @@ fn kept(placement: &Placement) -> Result<Option<String>> {
 }
 
 fn work(db: &Connection, copy: &str) -> Result<String> {
-    db.query_row("SELECT work_id FROM library_copy WHERE id=?", [copy], |row| row.get(0))
+    db.query_row_cached("SELECT work_id FROM library_copy WHERE id=?", [copy], |row| row.get(0))
         .optional()?
         .ok_or(Error::Failure("book_not_found"))
 }
@@ -415,7 +416,7 @@ fn join_book(db: &Connection, copy: Copy<'_>, edition: &Candidate, placement: &m
 }
 
 fn in_it_already(db: &Connection, copy: Copy<'_>, connection: &str, series: &str) -> Result<bool> {
-    Ok(db.query_row(
+    Ok(db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM library_copy WHERE id=? AND connection_id=? AND upstream_series=?)",
         [copy.id, connection, series],
         |row| row.get(0),

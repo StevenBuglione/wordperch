@@ -167,7 +167,7 @@ pub fn newest_series(
                 WHERE 1=1 {filter}
                 AND EXISTS (SELECT 1 FROM catalog_book b WHERE b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
                     AND {})
-                ORDER BY s.added_at DESC, length(s.upstream_id) DESC, s.upstream_id DESC LIMIT ?
+                ORDER BY s.added_at DESC, length(s.upstream_id) DESC, s.upstream_id DESC LIMIT {limit}
             ",
         query::view_visible(view)
     );
@@ -178,7 +178,6 @@ pub fn newest_series(
         args.push(connection.into());
         args.push(raw.to_owned().into());
     }
-    args.push(limit.into());
     let mut statement = db.prepare_cached(&sql)?;
     let rows = statement.query_map(rusqlite::params_from_iter(args), |r| {
         Ok((

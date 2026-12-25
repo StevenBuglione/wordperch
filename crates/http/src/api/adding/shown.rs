@@ -8,6 +8,7 @@ use wordperch_folders_api::adding::{Added, Adding as _, At, Audience, Places, Re
 use wordperch_library_api::catalog::query::{Book, QueryCalls as _, View};
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::members::Members as _;
+use wordperch_library_api::own_covers::{OwnCovers as _, Seen};
 use wordperch_permissions_api::Permission;
 
 use super::super::access::{self, Admitted};
@@ -96,7 +97,7 @@ fn found<S: Services>(
     let (mut unlisted, mut placed, mut waiting) = (false, false, Vec::new());
     let mut items = Vec::with_capacity(added.len());
     for item in added {
-        let mut book = book::<S>(db, &item)?;
+        let mut book = book::<S>(db, at.reader, &item)?;
         if book.is_none() && item.book.is_some() {
             continue;
         }
@@ -131,7 +132,11 @@ fn found<S: Services>(
     })
 }
 
-fn book<S: Services>(db: &Connection, item: &Added) -> wordperch_store::Result<Option<t::AddedBookFound>> {
+fn book<S: Services>(
+    db: &Connection,
+    reader: &str,
+    item: &Added,
+) -> wordperch_store::Result<Option<t::AddedBookFound>> {
     let format = item
         .name
         .rsplit_once('.')
@@ -147,6 +152,12 @@ fn book<S: Services>(db: &Connection, item: &Added) -> wordperch_store::Result<O
             let Some(said) = S::Adding::metadata(db, &entry)? else {
                 return Ok(None);
             };
+            let seen = Seen {
+                principal: reader,
+                book: &id,
+                copy: &copy,
+            };
+            let chosen = S::LibraryOwnCovers::shown(db, seen)?;
             Ok(Some(t::AddedBookFound {
                 series: said.series.map(|name| t::AddedBookSeries {
                     id: book.series_name.is_some().then(|| book.upstream_series.clone()),
@@ -158,7 +169,7 @@ fn book<S: Services>(db: &Connection, item: &Added) -> wordperch_store::Result<O
                 authors: said.authors,
                 format,
                 language: said.language,
-                cover: said.cover.is_some(),
+                cover: chosen.map_or(said.cover.is_some(), |own| own.version.is_some()),
             }))
         }
         Some(There::Book(id)) => {

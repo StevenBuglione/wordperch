@@ -32,6 +32,8 @@ Future<Uint8List?> pickFile(String accept, int limit) async {
 Future<Uint8List?> pickPicture() =>
     pickFile('image/jpeg,image/png,image/webp', maxPictureBytes);
 
+Future<Uint8List?> pickPictureFile() => pickPicture();
+
 void openFreeModels() =>
     web.window.open(freeModelsPage.toString(), '_blank', 'noopener,noreferrer');
 
