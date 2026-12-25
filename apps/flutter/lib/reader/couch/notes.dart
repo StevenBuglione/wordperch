@@ -31,6 +31,7 @@ Future<void> openKeptNote(
 ) => showPage<void>(
   context,
   CouchNotePage(
+    doors.session,
     note,
     visit: () => doors.passage(
       note.note['bookId'] as String? ?? '',

@@ -14,6 +14,7 @@ import '../i18n/language.dart';
 import '../notebook/doors.dart';
 import '../notebook/search.dart' show pageIcon;
 import '../notebook/titles.dart';
+import 'jacket.dart';
 import 'notes.dart' show CouchRetry;
 import 'on_phone.dart';
 import 'page_changes.dart';
@@ -131,8 +132,15 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
   void _open(String id) => unawaited(openCouchPage(context, doors, id));
 
   @override
-  Widget build(BuildContext context) =>
-      Scaffold(backgroundColor: Tones.of(context).canvas, body: _body(context));
+  Widget build(BuildContext context) {
+    final card = _page?.card;
+    return CouchSheet(
+      doors.session,
+      book: card?.book,
+      title: _book ?? (card == null ? '' : pageTitle(context.words, card)),
+      child: _body(context),
+    );
+  }
 
   Widget _body(BuildContext context) {
     final words = context.words;
@@ -140,9 +148,23 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
     if (_unread) return CouchRetry(words.pagesUnread, () => unawaited(_read()));
     final page = _page;
     if (page == null) return const Center(child: CircularProgressIndicator());
-    return CouchReading([
-      (key: const ValueKey('head'), child: _head(context, page)),
-      if (WholeBook.fits(page))
+    final whole = WholeBook.fits(page);
+    final reading = CouchReading([
+      (
+        key: const ValueKey('head'),
+        child: whole
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  ReadStep.inset,
+                  0,
+                  ReadStep.inset,
+                  30,
+                ),
+                child: _choices(context, page),
+              )
+            : _head(context, page),
+      ),
+      if (whole)
         ...wholeParts(words, page, _source)
       else ...[
         for (final (i, block) in page.blocks.indexed)
@@ -155,6 +177,18 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
       ],
       ..._links(words.pagesLinkedFrom, page.linkedFrom),
     ], key: _reading);
+    return whole
+        ? CouchBeside(
+            doors.session,
+            page.card.book,
+            pageTitle(words, page.card),
+            [
+              words.pagesWhole,
+              sayDay(context, page.card.changed),
+            ].join('  ·  '),
+            child: reading,
+          )
+        : reading;
   }
 
   List<CouchPart> _links(String? title, List<PageLink> links) {
@@ -214,40 +248,42 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
             color: muted,
           ),
           gap(30),
-          Wrap(
-            runSpacing: 20,
-            children: [
-              OnPhone(
-                doors.session,
-                HandKind.note,
-                book: page.card.book,
-                target: page.id,
-                title: pageTitle(words, page.card),
-                offer: (go) => Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 24),
-                  child: CouchButton(
-                    words.couchWriteOnPhone,
-                    Icons.phone_iphone,
-                    go,
-                    first: true,
-                  ),
-                ),
-              ),
-              CouchButton(
-                words.couchWhatChanged,
-                Icons.history,
-                () => unawaited(
-                  showPage<void>(
-                    context,
-                    CouchPageChanges(doors.session, page.card),
-                  ),
-                ),
-                first: true,
-              ),
-            ],
-          ),
+          _choices(context, page),
         ],
       ),
+    );
+  }
+
+  Widget _choices(BuildContext context, NotePage page) {
+    final words = context.words;
+    return Wrap(
+      runSpacing: 20,
+      children: [
+        OnPhone(
+          doors.session,
+          HandKind.note,
+          book: page.card.book,
+          target: page.id,
+          title: pageTitle(words, page.card),
+          offer: (go) => Padding(
+            padding: const EdgeInsetsDirectional.only(end: 24),
+            child: CouchButton(
+              words.couchWriteOnPhone,
+              Icons.phone_iphone,
+              go,
+              first: true,
+            ),
+          ),
+        ),
+        CouchButton(
+          words.couchWhatChanged,
+          Icons.history,
+          () => unawaited(
+            showPage<void>(context, CouchPageChanges(doors.session, page.card)),
+          ),
+          first: true,
+        ),
+      ],
     );
   }
 }

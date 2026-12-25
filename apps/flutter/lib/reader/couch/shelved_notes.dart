@@ -28,7 +28,7 @@ class ShelvedBook {
       words.thinkingOneNote
     else if (written > 1)
       words.thinkingNotes('$written'),
-  ].join('  ·  ');
+  ].map((one) => one.replaceAll(' ', '\u00a0')).join('  ·  ');
 }
 
 bool _onlyMarked(NoteFacts note) =>
