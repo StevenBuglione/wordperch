@@ -23066,22 +23066,26 @@ final class TestChoice {
     required this.id,
     required this.text,
     this.chapter,
+    this.name_,
   });
 
   factory TestChoice.fromJson(Json json) => TestChoice(
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    name_: switch (json['name']) { null => null, final v => (v as num).toInt() },
   );
 
   final String id;
   final String text;
   final int? chapter;
+  final int? name_;
 
   Json toJson() => {
     'id': id,
     'text': text,
     if (chapter != null) 'chapter': chapter!,
+    if (name_ != null) 'name': name_!,
   };
 }
 
@@ -23171,6 +23175,26 @@ enum TestKind {
   String toJson() => wire;
 }
 
+final class TestName {
+  const TestName({
+    required this.title,
+    this.part,
+  });
+
+  factory TestName.fromJson(Json json) => TestName(
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    part: switch (json['part']) { null => null, final v => v as String },
+  );
+
+  final String title;
+  final String? part;
+
+  Json toJson() => {
+    'title': title,
+    if (part != null) 'part': part!,
+  };
+}
+
 final class TestQuestion {
   const TestQuestion({
     required this.id,
@@ -23181,6 +23205,7 @@ final class TestQuestion {
     this.lit,
     this.prompt,
     this.chapter,
+    this.name_,
     this.judged,
   });
 
@@ -23193,6 +23218,7 @@ final class TestQuestion {
     lit: switch (json['lit']) { null => null, final v => TestSpan.fromJson(v as Json) },
     prompt: switch (json['prompt']) { null => null, final v => v as String },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    name_: switch (json['name']) { null => null, final v => (v as num).toInt() },
     judged: switch (json['judged']) { null => null, final v => v as bool },
   );
 
@@ -23204,6 +23230,7 @@ final class TestQuestion {
   final TestSpan? lit;
   final String? prompt;
   final int? chapter;
+  final int? name_;
   final bool? judged;
 
   Json toJson() => {
@@ -23215,6 +23242,7 @@ final class TestQuestion {
     if (lit != null) 'lit': lit!.toJson(),
     if (prompt != null) 'prompt': prompt!,
     if (chapter != null) 'chapter': chapter!,
+    if (name_ != null) 'name': name_!,
     if (judged != null) 'judged': judged!,
   };
 }
@@ -23223,22 +23251,26 @@ final class TestRound {
   const TestRound({
     required this.round,
     required this.chapters,
+    this.names,
     required this.questions,
   });
 
   factory TestRound.fromJson(Json json) => TestRound(
     round: switch (json['round']) { final v? => v as String, _ => throw const FormatException('round') },
     chapters: switch (json['chapters']) { final v? => [for (final e in v as List) TestChapter.fromJson(e as Json)], _ => throw const FormatException('chapters') },
+    names: switch (json['names']) { null => null, final v => [for (final e in v as List) TestName.fromJson(e as Json)] },
     questions: switch (json['questions']) { final v? => [for (final e in v as List) TestQuestion.fromJson(e as Json)], _ => throw const FormatException('questions') },
   );
 
   final String round;
   final List<TestChapter> chapters;
+  final List<TestName>? names;
   final List<TestQuestion> questions;
 
   Json toJson() => {
     'round': round,
     'chapters': [for (final e in chapters) e.toJson()],
+    if (names != null) 'names': [for (final e in names!) e.toJson()],
     'questions': [for (final e in questions) e.toJson()],
   };
 }

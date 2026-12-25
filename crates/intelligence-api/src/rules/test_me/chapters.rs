@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use wordperch_content::contents::Contents;
 
-use super::super::numbers::{Chapter, Name, Names, Numbers};
+use super::super::numbers::{Chapter, Name, Names, Numbers, in_paragraphs};
 use super::super::returning::{Ask, Cited, Line};
 use super::super::scope::Scope;
 use super::{Kept, Question};
@@ -25,7 +25,7 @@ pub fn chapters(limit: &Scope, kept: Kept<'_>, place: Option<(&str, i32)>, conte
         Names::default()
     };
     let numbers = if printed.is_empty() { &names.places } else { &printed };
-    let limit = numbers.scope(limit, place);
+    let limit = numbers.scope(&in_paragraphs(limit), place);
     let read = numbers.read(&limit, place);
     let name = |chapter: &Chapter| Some((chapter.number, names.name(chapter.number)?.clone()));
     let path = |told: &super::Told<Cited>| told.clone().numbered(numbers).path;

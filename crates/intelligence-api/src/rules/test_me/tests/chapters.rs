@@ -76,20 +76,20 @@ fn a_judged_answer_carries_no_made_up_number() {
     let titles = ["The Alder", "The Birch", "The Cedar", "The Damson"];
     let (_, chapters) = asked(titles, true);
     let judging = super::super::judging(&chapters, "The Ferry", "An oar.").unwrap();
-    let told = |at: usize, passage: usize| {
-        let text = string(&judging.passages[passage].text);
-        json!({"text": format!("Point {} is told", ["one", "two"][at]), "passages": [passage + 1],
-            "quote": text.split(' ').take(8).collect::<Vec<_>>().join(" "), "covered": at == 0})
-    };
-    let last = judging.passages.len() - 1;
-    let answer = json!({"points": [told(0, 0), told(1, last)]});
-    let ahead = Ahead::new(&[]);
-    if let Some(judged) = super::super::judged(&chapters, &ahead, &judging, "An oar.", &answer) {
-        let lines = judged.covered.iter().chain(&judged.left);
-        assert!(lines.flat_map(|line| &line.from).all(|from| from.spot.chapter == 0));
-    } else {
-        panic!("the points are in the passages");
-    }
+    let long = |passage: &Passage| string(&passage.text).starts_with("The valley kept");
+    let at = 1 + judging.passages.iter().position(long).unwrap();
+    let told = |text: &str, quote: &str, covered: bool| json!({"text": text, "passages": [at], "quote": quote, "covered": covered});
+    let answer = json!({"points": [
+        told("The valley keeps its own hours", "The valley kept its own hours", true),
+        told("The ferry keeps none", "the ferry kept none at all", false),
+    ]});
+    let read: Vec<String> = chapters.limit.passages.iter().map(|one| string(&one.text)).collect();
+    let read: Vec<&str> = read.iter().map(String::as_str).collect();
+    let ahead = Ahead::new(&read, &["Nobody came back from the river that winter."]);
+    let judged = judged(&chapters, &ahead, &judging, "An oar.", &answer).unwrap();
+    assert_eq!((judged.covered.len(), judged.left.len()), (1, 1));
+    let mut lines = judged.covered.iter().chain(&judged.left).flat_map(|line| &line.from);
+    assert!(lines.all(|from| from.spot.chapter == 0));
 }
 
 #[test]

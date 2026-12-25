@@ -107,7 +107,7 @@ fn followed(limit: &Scope, path: &[Line<Cited>], random: &mut Random) -> Option<
     let told = path.get(path.len().saturating_sub(LETTERS.len())..)?;
     let at = |line: &Line<Cited>| {
         let spot = &line.from.first()?.spot;
-        let holds = |read: &Passage| read.href == spot.href && read.start <= spot.start && spot.end <= read.end;
+        let holds = |read: &Passage| read.href == spot.href && read.start <= spot.start && spot.start < read.end;
         limit.passages.iter().position(holds)
     };
     let places: Vec<usize> = told.iter().map(at).collect::<Option<_>>()?;

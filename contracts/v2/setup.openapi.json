@@ -23219,7 +23219,12 @@
         "properties": {
           "id": {"type": "string"},
           "text": {"type": "string"},
-          "chapter": {"type": "integer", "description": "Only for order: the chapter it is from.", "minimum": 1}
+          "chapter": {"type": "integer", "description": "Only for order: the chapter it is from.", "minimum": 1},
+          "name": {
+            "type": "integer",
+            "description": "Only for order, with names: the position in it of the chapter it is from.",
+            "minimum": 0
+          }
         }
       },
       "TestJudge": {
@@ -23260,6 +23265,17 @@
         "description": "order: put the choices in the order the book tells them. voice: who says the lit words. place: which chapter the lit words are from. words: answer in your own words.",
         "enum": ["order", "voice", "place", "words"]
       },
+      "TestName": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": {"type": "string"},
+          "part": {
+            "type": "string",
+            "description": "The heading above it, such as Book Two, when the book has several."
+          }
+        }
+      },
       "TestQuestion": {
         "type": "object",
         "required": ["id", "kind", "choices", "answer", "from"],
@@ -23274,7 +23290,7 @@
           "answer": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "The ids of the right choices: all of them in the right order for order, one for voice. For place the right chapter is in from."
+            "description": "The ids of the right choices: all of them in the right order for order, one for voice. For place the right chapter is in from, or in name."
           },
           "from": {"$ref": "#/components/schemas/StudySource", "description": "The passage that shows the answer."},
           "lit": {
@@ -23284,8 +23300,13 @@
           "prompt": {"type": "string", "description": "Only for words: the question written with the catch-up."},
           "chapter": {
             "type": "integer",
-            "description": "Only for words without a prompt: the chapter to tell about.",
+            "description": "Only for words without a prompt, when chapters are numbered: the chapter to tell about.",
             "minimum": 1
+          },
+          "name": {
+            "type": "integer",
+            "description": "Only with names: the position in it, from 0, of the chapter from is in. It is the right answer for place, and the chapter to tell about for words without a prompt.",
+            "minimum": 0
           },
           "judged": {"type": "boolean", "description": "Only for words: an answer can be sent and is judged."}
         }
@@ -23302,6 +23323,11 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/TestChapter"},
             "description": "Every numbered chapter up to the reader's place."
+          },
+          "names": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TestName"},
+            "description": "Only when the book prints no usable chapter numbers, and chapters is empty: every chapter up to the reader's place by name, in order. Two can have the same name."
           },
           "questions": {
             "type": "array",

@@ -196,7 +196,9 @@ impl<'a> Names<'a> {
             .filter(|part| part.is_some())
             .collect();
         if parts.len() < 2 {
-            every.iter_mut().for_each(|name| name.part = None);
+            for name in &mut every {
+                name.part = None;
+            }
         }
         let contents = Some(contents);
         Self {

@@ -3,10 +3,8 @@ use axum::http::{Method, Request, header};
 use rusqlite::params;
 use serde_json::{Value, json};
 use wordperch_contract::types::{TestJudged, TestRound};
-use wordperch_core::reading::units;
 use wordperch_crypto::tokens::verifier;
 use wordperch_intelligence_api::preferences::Preferences;
-use wordperch_intelligence_api::rules::scope::paragraphs;
 use wordperch_store::now;
 
 use super::super::ai::space::tests::world::{ANN, BOB, BOOK, World, cookie_of, lines};
@@ -80,20 +78,6 @@ impl World {
             self.db.execute(sql, [edition]).unwrap();
         }
         self.edition(edition, book, &tale());
-        self.db
-            .execute("DELETE FROM reading_block WHERE edition_id=?", [edition])
-            .unwrap();
-        for (spine, (href, text)) in tale().iter().enumerate() {
-            let spine = i64::try_from(spine).unwrap();
-            for (at, (start, end)) in paragraphs(&units(text)).into_iter().enumerate() {
-                self.db
-                    .execute(
-                        "INSERT INTO reading_block VALUES(?,?,?,?,?,?,'x')",
-                        params![edition, format!("{href}-{at}"), href, spine, start, end],
-                    )
-                    .unwrap();
-            }
-        }
     }
 
     fn tell(&self) {
