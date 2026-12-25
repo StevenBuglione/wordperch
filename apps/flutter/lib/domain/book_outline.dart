@@ -77,10 +77,35 @@ bool onlyItsNumber(String name, int number) {
   return said == number;
 }
 
-final _spoken = RegExp(
-  r'^(?:chapter|cap[ií]tulo)\s+(?:(\d{1,3})|([ivxlc]+))\b',
+const _label = r'(?:chapter|cap[ií]tulo)\s*(?:(\d{1,3})|([ivxlc]+))';
+
+final _opening = RegExp('^$_label\\b', caseSensitive: false);
+
+final _afterCaption = RegExp(
+  '\\b$_label\\s*(?:[.:)–—-]|\$)',
   caseSensitive: false,
 );
+
+final _separators = RegExp(r'^[\s.:)–—-]+');
+
+final _readable = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+typedef ChapterHeading = ({int number, String name, bool captioned});
+
+ChapterHeading? chapterHeading(String title) {
+  for (final rule in [_opening, _afterCaption]) {
+    final found = rule.firstMatch(title);
+    final number = _numberOf(found, spoken: true);
+    if (found == null || number == null) continue;
+    final rest = title.substring(found.end).replaceFirst(_separators, '');
+    return (
+      number: number,
+      name: _readable.hasMatch(rest) ? rest.trim() : '',
+      captioned: found.start > 0,
+    );
+  }
+  return null;
+}
 
 final _leading = RegExp(
   r'^(?:(\d{1,3})|([ivxlc]+))\s*(?:[.:)–—-]\s*\S|[.:]?$)',
@@ -102,7 +127,7 @@ int? _numberOf(RegExpMatch? found, {required bool spoken}) {
 }
 
 int? numberSaidBy(OutlineEntry entry) =>
-    _numberOf(_spoken.firstMatch(entry.title), spoken: true) ??
+    chapterHeading(entry.title)?.number ??
     (entry.depth > 0
         ? null
         : _numberOf(_leading.firstMatch(entry.title), spoken: false));
@@ -115,7 +140,7 @@ final _division = RegExp(
 bool chaptersShareFiles(List<OutlineEntry> entries) {
   final seen = <int>{};
   return entries
-      .where((entry) => entry.depth == 0 || _spoken.hasMatch(entry.title))
+      .where((entry) => entry.depth == 0 || chapterHeading(entry.title) != null)
       .where((entry) => !_division.hasMatch(entry.title))
       .any((entry) => !seen.add(entry.section));
 }
