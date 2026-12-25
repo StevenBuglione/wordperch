@@ -75,7 +75,7 @@ void main() {
         await tour.visit(['book', 'test']);
         await tour.steps(['Book actions', 'Read on Studio TV']);
         expect(find.byType(RemoteScreen), findsOneWidget);
-        await tour.tap('Back');
+        await tour.tap('Close');
         expect(find.byType(RemoteScreen), findsNothing);
         await tour.tap('Book actions');
         expect(find.text('Report a book issue'), findsOneWidget);

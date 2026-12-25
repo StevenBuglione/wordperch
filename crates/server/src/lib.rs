@@ -60,6 +60,7 @@ impl wordperch_http::Services for Wired {
     type LibraryPeople = wordperch_library::Library;
     type LibraryPortraits = wordperch_library::people::Portraits;
     type Sources = wordperch_sources::Sources;
+    type SourceBooks = wordperch_sources::Sources;
     type LibraryCatalogText = wordperch_library::Library;
     type LibraryCopies = wordperch_library::Library;
     type LibraryEvents = wordperch_library::Library;

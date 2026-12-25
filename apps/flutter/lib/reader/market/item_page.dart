@@ -272,7 +272,11 @@ class _PluginItemPageState extends State<PluginItemPage> {
         ]),
       MarketPoints(w.marketYouGet, item.gets, icon: Icons.check),
       MarketPoints(w.marketKnow, item.know, icon: Icons.info_outline),
-      MarketPoints(w.marketSees, item.sees, icon: Icons.visibility_outlined),
+      MarketPoints(w.marketSees, [
+        ...item.sees,
+        if (item.category == MarketplaceCategory.bookDetails)
+          w.addingPrivateIncluded,
+      ], icon: Icons.visibility_outlined),
       if (data != null)
         PhoneGroup([
           PhoneRow(w.marketDataTo, subtitle: data.to),

@@ -177,6 +177,34 @@ void main() {
     });
   });
 
+  testWidgets('a book menu has its rows before the server answers', (
+    tester,
+  ) async {
+    final marks = _Later();
+    await open(tester, {...answered, 'GET me/books/test/marks': marks.call}, (
+      tour,
+    ) async {
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      final before = place(tester, 'Mark as finished');
+      expect(picks(tester, 'Mark as finished'), isTrue);
+      marks.say({'finished': true, 'next': true});
+      await tour.settle();
+      expect(place(tester, 'Mark as not finished'), before);
+      await tester.tapAt(const Offset(40, 700));
+      await tour.settle();
+      await tester.tap(
+        find.bySemanticsLabel('Book actions').hitTestable().first,
+      );
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.text('Mark as finished'), findsNothing);
+      }
+      expect(find.text('Mark as not finished'), findsOneWidget);
+      await tour.settle();
+    });
+  });
+
   for (final (name, scale) in [('usual', 1.0), ('large', 1.6)]) {
     testWidgets('late answers light their rows up in place, $name text', (
       tester,

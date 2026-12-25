@@ -1,5 +1,5 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
-use wordperch_folders_api::adding::{At, Audience, Library, Shared, State};
+use wordperch_folders_api::adding::{At, Audience, Library, Listed, Shared, State};
 use wordperch_library_provider_api::LibrarySection;
 use wordperch_store::{Error, Result, Sqlite};
 
@@ -62,6 +62,28 @@ pub(super) fn there(db: &Connection, sections: &[String], digest: &str) -> Resul
         }
     }
     Ok(None)
+}
+
+pub(super) fn listed(db: &Connection) -> Result<Vec<Listed>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT f.id,a.shared,COALESCE(a.owner_id,(SELECT b.reader_id FROM added_book b
+                    WHERE b.entry_id=f.id AND b.state='added' ORDER BY b.created_at LIMIT 1))
+             FROM folder_entry f JOIN added_library a USING(connection_id)
+             WHERE f.missing_since IS NULL ORDER BY f.added_at DESC,f.id",
+        )?
+        .query_map([], |r| {
+            Ok(Listed {
+                entry: r.get(0)?,
+                audience: if r.get(1)? {
+                    Audience::Everyone
+                } else {
+                    Audience::Private
+                },
+                reader: r.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 pub(super) fn shared(db: &Connection, entry: &str) -> Result<Option<Shared>> {

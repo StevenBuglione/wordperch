@@ -87,7 +87,7 @@ class CoverCell extends StatelessWidget {
             tracking: -.3,
             height: 1.22,
             color: over == null || up ? Tones.of(context).ink : quiet(context),
-            lines: up ? 4 : 2,
+            lines: 2,
           ),
           if (note case final line?)
             text(line, CouchSize.note, color: quiet(context), lines: 1),
@@ -201,31 +201,18 @@ class AllCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: AlignmentDirectional.topStart,
-    child: Lifted(
-      radius: 20,
-      by: 1.1,
-      shine: false,
-      child: LitInk(
-        Standing.of(context),
-        child: Builder(
-          builder: (context) => Container(
-            width: size.width,
-            height: size.height,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Standing.of(context)
-                  ? Tones.of(context).canvas
-                  : Tones.of(context).ink.withValues(alpha: .1),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: text(
-              name,
-              CouchSize.body,
-              weight: FontWeight.w600,
-              align: TextAlign.center,
-              lines: 4,
-            ),
+    child: SizedBox.fromSize(
+      size: size,
+      child: CouchCard(
+        radius: 20,
+        padding: const EdgeInsets.all(20),
+        child: Center(
+          child: text(
+            name,
+            CouchSize.body,
+            weight: FontWeight.w600,
+            align: TextAlign.center,
+            lines: 4,
           ),
         ),
       ),

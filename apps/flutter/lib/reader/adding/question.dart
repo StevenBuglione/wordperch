@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/adding/queue.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../domain/arrival.dart';
+import '../../domain/record_search.dart';
 import '../../kit.dart';
 import '../../ui/reader_sheet.dart';
 import '../front/authors_list.dart' show AuthorName;
@@ -12,6 +14,7 @@ import '../front/parts.dart';
 import '../front/seated_cover.dart';
 import '../i18n/language.dart';
 import 'desk.dart';
+import 'find_record.dart';
 import 'pieces.dart';
 import 'words.dart';
 
@@ -37,25 +40,32 @@ class QuestionBody extends StatefulWidget {
 class _QuestionBodyState extends State<QuestionBody> {
   bool searching = false, busy = false;
 
-  Future<void> _answer({BookChoice? choice, String? chosen}) async {
+  Future<void> _answer({BookChoice? choice, String? chosen}) => _send(
+    (queue) => queue.answer(widget.arrival.key, choice: choice, chosen: chosen),
+  );
+
+  void _record(RecordsFound among, BookChoice choice) => unawaited(
+    _send((queue) => queue.choose(widget.arrival.key, among, choice)),
+  );
+
+  Future<void> _send(Future<void> Function(AddingQueue queue) say) async {
     if (busy) return;
+    final top = WayToTop.of(context);
     setState(() => busy = true);
-    final done = await attempt(
-      context,
-      () => widget.desk.queue.answer(
-        widget.arrival.key,
-        choice: choice,
-        chosen: chosen,
-      ),
-    );
+    final done = await attempt(context, () => say(widget.desk.queue));
+    if (done) top?.go();
     if (!mounted) return;
     setState(() => busy = false);
     if (done) widget.answered?.call();
   }
 
-  void _none() => widget.question.about == QuestionAbout.series
-      ? unawaited(_answer())
-      : setState(() => searching = true);
+  void _none() {
+    if (widget.question.about == QuestionAbout.series) {
+      return unawaited(_answer());
+    }
+    WayToTop.of(context)?.go();
+    setState(() => searching = true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +81,9 @@ class _QuestionBodyState extends State<QuestionBody> {
         children: [
           _head(context, head),
           gap(20),
-          if (searching)
+          if (searching && question.about == QuestionAbout.record)
+            FindRecord(widget.desk, widget.arrival, _record)
+          else if (searching)
             _Find(
               widget.desk,
               question.about,
@@ -205,6 +217,9 @@ class _Offer extends StatelessWidget {
 
   QuestionAbout get about => question.about;
 
+  bool get titled =>
+      about == QuestionAbout.book || about == QuestionAbout.record;
+
   String _note(BuildContext context) {
     final number = question.twice(choice) && choice.books != null
         ? null
@@ -220,7 +235,11 @@ class _Offer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final note = _note(context), high = width * 1.5;
+    final line = about == QuestionAbout.record
+        ? recordLine(context.words, choice, question.choices)
+        : (name: choice.name, note: _note(context));
+    final note = line.note, high = width * 1.5;
+    final lines = largeText(context) ? 3 : 2;
     final cover = SeatedCover(
       desk.session,
       choiceCover(choice, about),
@@ -231,15 +250,11 @@ class _Offer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         about == QuestionAbout.author
-            ? AuthorName(choice.name, PhoneText.body.size, lines: 2)
+            ? AuthorName(line.name, PhoneText.body.size, lines: 2)
             : text(
-                choice.name,
-                about == QuestionAbout.book
-                    ? PhoneText.second.size
-                    : PhoneText.body.size,
-                weight: about == QuestionAbout.book
-                    ? FontWeight.w500
-                    : FontWeight.w600,
+                line.name,
+                titled ? PhoneText.second.size : PhoneText.body.size,
+                weight: titled ? FontWeight.w500 : FontWeight.w600,
                 tracking: -.2,
                 height: 1.18,
                 lines: 2,
@@ -250,13 +265,13 @@ class _Offer extends StatelessWidget {
             note,
             PhoneText.note.size,
             color: quietOnTint(context),
-            lines: 2,
+            lines: lines,
           ),
         ],
       ],
     );
     return Press(
-      [choice.name, if (note.isNotEmpty) note].join(', '),
+      [line.name, if (note.isNotEmpty) note].join(', '),
       take,
       wide
           ? BesideOrBelow(cover, gap: 16, child: words)
@@ -280,8 +295,6 @@ class _Offer extends StatelessWidget {
   }
 }
 
-typedef _Hit = ({String id, String name, String note, CoverRef cover});
-
 class _Find extends StatefulWidget {
   const _Find(this.desk, this.about, this.typed, this.known, this.take);
   final AddingDesk desk;
@@ -296,7 +309,7 @@ class _Find extends StatefulWidget {
 
 class _FindState extends State<_Find> {
   late final words = TextEditingController(text: widget.typed);
-  List<_Hit>? found;
+  List<Hit>? found;
   Object? problem;
   Timer? later;
   int request = 0;
@@ -337,10 +350,10 @@ class _FindState extends State<_Find> {
     }
   }
 
-  List<_Hit> _hits(Matches all) =>
+  List<Hit> _hits(Matches all) =>
       (authors ? _writers(all) : _books(all)).take(6).toList();
 
-  Iterable<_Hit> _writers(Matches all) => [
+  Iterable<Hit> _writers(Matches all) => [
     for (final one in all.groups)
       if (one.type == GroupType.author &&
           !widget.known.contains(one.id) &&
@@ -355,7 +368,7 @@ class _FindState extends State<_Find> {
         ),
   ];
 
-  Iterable<_Hit> _books(Matches all) => [
+  Iterable<Hit> _books(Matches all) => [
     for (final book in {
       for (final book in [?all.top, ...all.books]) book.id: book,
     }.values)
@@ -384,65 +397,14 @@ class _FindState extends State<_Find> {
         ),
         gap(6),
         if (problem case final error?)
-          _quiet(addingProblem(context, error))
+          QuietLine(addingProblem(context, error))
         else if (hits != null && hits.isEmpty)
-          _quiet(strings.addingFindNothing),
-        for (final hit in hits ?? const <_Hit>[]) _row(hit),
+          QuietLine(strings.addingFindNothing),
+        for (final hit in hits ?? const <Hit>[])
+          HitRow(widget.desk.session, hit, () => widget.take(hit.id)),
       ],
     );
   }
-
-  Widget _quiet(String line) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Builder(
-      builder: (context) =>
-          text(line, PhoneText.second.size, color: quietOnTint(context)),
-    ),
-  );
-
-  Widget _row(_Hit hit) => Press(
-    [hit.name, if (hit.note.isNotEmpty) hit.note].join(', '),
-    () => widget.take(hit.id),
-    Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        spacing: 14,
-        children: [
-          SizedBox(
-            width: 44,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: SeatedCover(
-                widget.desk.session,
-                hit.cover,
-                60,
-                widest: 44,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AuthorName(hit.name, PhoneText.body.size, lines: 2),
-                if (hit.note.isNotEmpty)
-                  Builder(
-                    builder: (context) => text(
-                      hit.note,
-                      PhoneText.note.size,
-                      color: quietOnTint(context),
-                      lines: 1,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-    radius: 10,
-    grow: false,
-  );
 }
 
 Future<void> askSheet(

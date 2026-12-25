@@ -2,16 +2,18 @@ import 'dart:typed_data';
 
 import '../../domain/arrival.dart';
 import '../../domain/book_facts.dart';
+import '../../domain/record_search.dart';
 
 class AddingShelf {
   const AddingShelf(
     this.items, {
     this.limits = const AddingLimits(),
     this.mayAdd = false,
+    this.mayLookUp = false,
   });
   final List<Arrival> items;
   final AddingLimits limits;
-  final bool mayAdd;
+  final bool mayAdd, mayLookUp;
 }
 
 abstract interface class AddingDoor {
@@ -28,6 +30,9 @@ abstract interface class AddingDoor {
     String? chosen,
   });
   Future<Arrival> undo(String id);
+  Future<RecordsFound> search(String id, RecordSearch wanted);
+  Future<Arrival> lookAgain(String id);
+  Future<Arrival> backToFile(String id);
   Future<BookFacts> facts(String id);
   Future<BookFacts> write(String id, String field, Object? value);
   Future<BookFacts> restore(String id, String field);

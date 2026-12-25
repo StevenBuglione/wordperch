@@ -37,6 +37,11 @@ impl wordperch_library_api::copies::Copies<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn open_to_sources(db: &Connection, connection: &str, chapter: &str) -> rusqlite::Result<bool> {
+        super::open_to_sources(db, connection, chapter)
+    }
+
+    #[inline]
     fn alone(db: &Connection, connection: &str, chapter: &str) -> rusqlite::Result<bool> {
         super::alone(db, connection, chapter)
     }

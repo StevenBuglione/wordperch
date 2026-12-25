@@ -53,7 +53,8 @@ pub use automations::{
 pub use feedback::{FeedbackInput, FeedbackInputKind, FeedbackItem, FeedbackItemKind, FeedbackItemState};
 pub use fitting::{
     AddedBookAbout, AddedBookAnswer, AddedBookCandidate, AddedBookChange, AddedBookChangeKind, AddedBookFitted,
-    AddedBookOf, AddedBookPlace, AddedBookQuestion, AddedBookWhy, SharedBook,
+    AddedBookIdentity, AddedBookLookup, AddedBookOf, AddedBookPlace, AddedBookQuestion, AddedBookSearch,
+    AddedBookSearched, AddedBookWhy, SharedBook,
 };
 pub use notifications::{
     Inbox, InboxItem, InboxItemKind, PushConfig, PushDeviceInput, PushDeviceInputForm, PushDeviceInputTransport,

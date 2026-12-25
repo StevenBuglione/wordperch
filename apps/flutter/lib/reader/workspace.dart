@@ -9,6 +9,7 @@ import '../data/api.dart';
 import '../data/api/models.g.dart' show HomeHighlight;
 import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../data/reading_settings.dart';
 import '../data/system_shelf.dart';
 import '../domain/ai_account.dart';
 import '../domain/personalization.dart';
@@ -18,6 +19,7 @@ import '../kit.dart';
 import '../ui/couch/resume_key.dart';
 import 'activity_page.dart';
 import 'ask.dart';
+import 'awake.dart';
 import 'book_route.dart';
 import 'chat/ask_workspace.dart';
 import 'chats/rooms.dart';
@@ -50,6 +52,7 @@ import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/activity_button.dart';
 import 'library_session.dart';
+import 'listen_controller.dart';
 import 'listening_dock.dart';
 import 'live/call_strip.dart';
 import 'lock/scope.dart';
@@ -80,7 +83,9 @@ import 'shelf_player.dart';
 import 'shelves.dart';
 import 'step_aside.dart';
 import 'tablet_sidebar.dart';
+import 'tv/dock.dart';
 import 'tv_link.dart';
+import 'tv_type_hint.dart';
 import 'workspace_control.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
@@ -612,27 +617,32 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       }
     });
     session.readBook = (book) => unawaited(read(book));
+    session.readFrom = (book, {place, way}) =>
+        unawaited(read(book, place, null, false, null, null, null, null, way));
+    session.keepDocked = (book) async {
+      final player = listening.item?.player;
+      if (player == null || player.r.bookId != book) return;
+      player.pause();
+      await player.r.save();
+    };
     if (widget.access.api.isDisplay) {
-      session.tv = TvLink(session.api, (id) async {
-        final raw = await session.catalog.details(id);
-        final book = CatalogBook.fromJson(raw['book'] as Json);
-        if (!mounted || book.id != id || raw['canRead'] == false) return;
-        final current = session.tv?.current;
-        if (current == null) {
-          unawaited(read(book));
-        } else if (session.tv?.visible?.call() == true) {
-          await current.openAnother?.call(book);
-        }
-      })..start();
+      final tv = session.tv = TvLink(session.api, session.onTv, openOnTv)
+        ..start();
+      typeHint = TvTypeHint(
+        tv.typing,
+        () => mounted ? Overlay.maybeOf(context, rootOverlay: true) : null,
+      );
       watcher = Timer.periodic(const Duration(minutes: 1), (_) async {
         try {
           final current = await widget.access.restore();
           if (mounted && current?.id != widget.reader.id) widget.exit();
+          await session.waiting?.send();
         } on Object catch (_) {}
       });
     }
   }
 
+  TvTypeHint? typeHint;
   final used = {Destination.home};
   Destination selected = Destination.home;
   @override
@@ -653,7 +663,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _hub?.desk.writing.removeListener(wrote);
     _hub?.dispose();
     calling.dispose();
+    _tvDock?.dispose();
     listening.dispose();
+    typeHint?.dispose();
     session.dispose();
     super.dispose();
   }
@@ -936,6 +948,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             arrival: arrival,
             minimize: (player) {
               setState(() => listening.park((book: reading, player: player)));
+              if (session.api.isDisplay) controlDocked(player);
             },
             startListening: listen,
             move: move,
@@ -972,6 +985,45 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         open(reading);
       }
     }
+  }
+
+  Future<void> openOnTv(String id, ReadingWay? way) async {
+    final raw = await session.catalog.details(id);
+    final book = CatalogBook.fromJson(raw['book'] as Json);
+    if (!mounted || book.id != id || raw['canRead'] == false) return;
+    final reading = session.tv?.current;
+    if (reading == null) {
+      session.readFrom?.call(book, way: HeldMove.of(way));
+      return;
+    }
+    Navigator.of(context).popUntil(
+      (route) => switch (route.settings.arguments) {
+        ReaderLocation(key: 'reader') => true,
+        _ => route.isFirst,
+      },
+    );
+    if (way != null) session.onTv.once(id, (tv) => tv.setMode(way));
+    await reading.openAnother?.call(book);
+  }
+
+  TvDock? _tvDock;
+
+  void controlDocked(ListenController player) {
+    final docked = _tvDock = TvDock(
+      session,
+      player,
+      () => context.words,
+      AwakeScope.of(context),
+    );
+    void left() {
+      if (listening.item?.player == player) return;
+      listening.removeListener(left);
+      if (_tvDock != docked) return;
+      _tvDock = null;
+      docked.dispose();
+    }
+
+    listening.addListener(left);
   }
 
   void tab(Destination next, {bool reopen = false}) {
@@ -1359,7 +1411,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     );
     if (d.couch) {
       return ResumeKey(
-        () => unawaited(playKey()),
+        () {
+          if (_tvDock == null) unawaited(playKey());
+        },
         child: CouchShell(
           session,
           doors: [

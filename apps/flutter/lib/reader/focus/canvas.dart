@@ -18,6 +18,7 @@ class MobileFocusCanvas extends StatelessWidget {
     this.r, {
     required this.playing,
     this.turning = false,
+    this.sky,
     required this.child,
     super.key,
   });
@@ -25,6 +26,7 @@ class MobileFocusCanvas extends StatelessWidget {
   final CatalogBook book;
   final ReadingSession? r;
   final bool playing, turning;
+  final Widget? sky;
   final Widget child;
 
   @override
@@ -64,26 +66,29 @@ class MobileFocusCanvas extends StatelessWidget {
                 child: ColoredBox(
                   color: paint.background,
                   child: IgnorePointer(
-                    child: AnimatedOpacity(
-                      opacity: playing ? 0 : 1,
-                      curve: curve,
-                      duration: motion(
-                        context,
-                        turning
-                            ? 900
-                            : playing
-                            ? 140
-                            : 220,
-                      ),
-                      child: cover
-                          ? ThemeLight(
-                              session,
-                              book,
-                              c.own ? PageTone.night : page,
-                              contrast: paint.contrast,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
+                    child:
+                        sky != null && cover && !page.light && !paint.contrast
+                        ? sky
+                        : AnimatedOpacity(
+                            opacity: playing ? 0 : 1,
+                            curve: curve,
+                            duration: motion(
+                              context,
+                              turning
+                                  ? 900
+                                  : playing
+                                  ? 140
+                                  : 220,
+                            ),
+                            child: cover
+                                ? ThemeLight(
+                                    session,
+                                    book,
+                                    c.own ? PageTone.night : page,
+                                    contrast: paint.contrast,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
                   ),
                 ),
               ),

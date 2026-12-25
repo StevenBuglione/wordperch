@@ -8,6 +8,35 @@
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Writer { pub connection : String , pub id : String , pub name : String , pub pictured : bool , }
 # [derive (Debug , Clone , PartialEq)] pub struct Finding { pub source : String , pub name : String , pub record : PersonRecord , }
 # [derive (Debug , Clone , PartialEq)] pub struct SourceFacts { pub name : String , pub link : Option < String > , pub facts : Vec < Fact > , }
+books::# [derive (Debug , Clone , Copy , PartialEq , Eq , Hash)] pub struct Book < 'a > { pub connection : & 'a str , pub id : & 'a str , }
+books::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Choice { Done , NoSuchOffer , NotOffered , }
+books::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Known { Looking , Certain , Asking , Unknown , Left , }
+books::# [derive (Debug , Clone , Default , PartialEq)] pub struct Said { pub title : String , pub named_after_file : bool , pub authors : Vec < String > , pub identifiers : Vec < Identifier > , pub language : Option < String > , pub published : Option < String > , pub series : Option < String > , pub number : Option < f64 > , }
+books::# [derive (Debug , Clone , PartialEq)] pub struct BookFinding { pub source : String , pub version : String , pub record : BookRecord , }
+books::# [derive (Debug , Clone , PartialEq)] pub struct Lookup { pub known : Known , pub filling : bool , pub asked : bool , pub question : Option < Offer > , }
+books::# [derive (Debug , Clone , PartialEq)] pub struct Offer { pub id : String , pub books : Vec < Offered > , }
+books::# [derive (Debug , Clone , PartialEq)] pub struct Offered { pub id : String , pub source : String , pub name : String , pub record : BookRecord , }
+books::# [derive (Debug)] pub struct Heard < 'a > { pub ask : & 'a Ask , pub source : & 'a Introduction , pub answer : Answer < Vec < BookRecord > > , }
+books::const MOST_OFFERED: usize
+books::impl Known::const fn name (self) -> & 'static str
+books::impl Known::fn named (name : & str) -> Option < Self >
+books::trait Books< D : Db >
+books::trait Books< D : Db >::fn again (db : & D :: Conn , book : Book < '_ > , everything : bool) -> Result < () , D :: Error >
+books::trait Books< D : Db >::fn allowance (db : & D :: Conn , source : & Introduction , now : i64) -> Result < u32 , D :: Error >
+books::trait Books< D : Db >::fn answered_books (db : & D :: Conn , connection : & str) -> Result < Vec < String > , D :: Error >
+books::trait Books< D : Db >::fn ask_next (db : & D :: Conn , book : Book < '_ > , said : & Said , sources : & [& Introduction] , now : i64 ,) -> Result < Option < Ask > , D :: Error >
+books::trait Books< D : Db >::fn begin (db : & D :: Conn , book : Book < '_ >) -> Result < () , D :: Error >
+books::trait Books< D : Db >::fn choose (db : & D :: Conn , book : Book < '_ > , offer : & str , chosen : Option < & str > , now : i64) -> Result < Choice , D :: Failure >
+books::trait Books< D : Db >::fn found (db : & D :: Conn , book : Book < '_ >) -> Result < Vec < BookFinding > , D :: Error >
+books::trait Books< D : Db >::fn heard (db : & D :: Conn , book : Book < '_ > , said : & Said , heard : Heard < '_ > , now : i64) -> Result < () , D :: Error >
+books::trait Books< D : Db >::fn keep_only (db : & D :: Conn , connection : & str , books : & [String]) -> Result < () , D :: Error >
+books::trait Books< D : Db >::fn leave (db : & D :: Conn , book : Book < '_ >) -> Result < () , D :: Error >
+books::trait Books< D : Db >::fn lookup (db : & D :: Conn , book : Book < '_ >) -> Result < Option < Lookup > , D :: Error >
+books::trait Books< D : Db >::fn names (db : & D :: Conn) -> Result < Vec < (String , String) > , D :: Error >
+books::trait Books< D : Db >::fn noted (db : & D :: Conn , source : & str , answer : & Answer < Vec < BookRecord > > , now : i64) -> Result < () , D :: Error >
+books::trait Books< D : Db >::fn offer (db : & D :: Conn , book : Book < '_ > , found : Vec < (String , Vec < BookRecord >) >) -> Result < Offer , D :: Failure >
+books::trait Books< D : Db >::fn settle (db : & D :: Conn , book : Book < '_ > , sources : & [& Introduction] , may_ask : bool , now : i64 ,) -> Result < Known , D :: Failure >
+books::trait Books< D : Db >::fn waiting (db : & D :: Conn , connection : & str , books : & [String] , sources : & [& Introduction] , now : i64 ,) -> Result < Vec < String > , D :: Error >
 const ENGLISH: & str
 const LANGUAGES: [& str ; 2]
 const LANGUAGE_KEPT_SECONDS: i64

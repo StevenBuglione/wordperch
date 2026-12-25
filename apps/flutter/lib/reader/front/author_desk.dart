@@ -30,13 +30,13 @@ enum AuthorChange {
 }
 
 String foundPicture(ReaderStrings words, AdminAuthor? author) =>
-    switch (author?.found.portrait?.name_) {
+    switch (author?.found?.portrait?.name_) {
       final source? => words.libraryUsePictureFrom(source),
       null => words.libraryUseFoundPicture,
     };
 
 String foundBiography(ReaderStrings words, AdminAuthor? author) =>
-    switch (author?.found.biography?.name_) {
+    switch (author?.found?.biography?.name_) {
       final source? => words.libraryUseBiographyFrom(source),
       null => words.libraryUseFoundBiography,
     };

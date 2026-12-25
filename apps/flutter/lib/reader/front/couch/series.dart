@@ -17,11 +17,10 @@ import '../fact_strip.dart';
 import '../reading_length.dart';
 import '../seated_cover.dart';
 import '../series_order.dart';
-import 'covers.dart';
 import 'group_head.dart';
 import 'hold_menu.dart';
-import 'poster.dart';
 import 'look.dart';
+import 'poster.dart';
 
 class CouchSeries extends StatelessWidget {
   const CouchSeries(this.session, this.series, this.open, {super.key});

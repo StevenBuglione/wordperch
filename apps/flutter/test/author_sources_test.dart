@@ -106,6 +106,12 @@ void main() {
         find.textContaining('asks Open Library and Wikipedia about'),
         findsOne,
       );
+      expect(
+        find.textContaining(
+          'The title, author and ISBN of books only one person can see are sent too.',
+        ),
+        findsOne,
+      );
       expect(find.text(openLibraryHosts.join('\n')), findsOne);
       expect(find.text(wikipediaHosts.join('\n')), findsOne);
       expect(find.text('Authors found'), findsNothing);
@@ -167,6 +173,10 @@ void main() {
         expect(find.textContaining('Its file is damaged.'), findsOne);
         await tour.tap('See what’s wrong');
         expect(find.byType(PluginItemPage), findsOne);
+        expect(
+          find.text('Books only one person can see are included.'),
+          findsOne,
+        );
       },
       screen: const Size(402, 3200),
       path: const ['admin', 'libraries'],
