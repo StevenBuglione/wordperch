@@ -1,4 +1,5 @@
 mod audio;
+mod book_cover;
 mod comic;
 mod cover;
 mod pdf;
@@ -74,6 +75,7 @@ fn run(job: Job) -> Reply {
         Job::AudioCover { from, size, output } => audio::cover(&from, size, &output),
         Job::CoverCheck { path } => cover::checked(&path),
         Job::Portrait { from, small, large } => picture::portrait(&from, &small, &large),
+        Job::BookCover { file, library, output } => book_cover::whole(&file, &library, &output),
     }
 }
 
@@ -95,7 +97,7 @@ fn serve() -> Result<Reply, String> {
         Job::ComicRead { .. } | Job::ComicRender { .. } => "invalid_comic",
         Job::AudioTags { .. } | Job::AudioCover { .. } => "invalid_audio",
         Job::CoverCheck { .. } => "invalid_cover",
-        Job::Portrait { .. } => "invalid_picture",
+        Job::Portrait { .. } | Job::BookCover { .. } => "invalid_picture",
         Job::Echo { .. }
         | Job::Limits
         | Job::Pdfium

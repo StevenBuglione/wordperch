@@ -411,6 +411,7 @@ pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<Comi
                 | JobResult::Cover(_)
                 | JobResult::PdfOutline { .. }
                 | JobResult::Portrait { .. }
+                | JobResult::BookCover { .. }
                 | JobResult::Limits { .. }
                 | JobResult::Pdfium { .. }
                 | JobResult::Pdf(_)
@@ -467,6 +468,7 @@ pub fn render(
         | JobResult::Cover(_)
         | JobResult::PdfOutline { .. }
         | JobResult::Portrait { .. }
+        | JobResult::BookCover { .. }
         | JobResult::Limits { .. }
         | JobResult::Pdfium { .. }
         | JobResult::Pdf(_)
