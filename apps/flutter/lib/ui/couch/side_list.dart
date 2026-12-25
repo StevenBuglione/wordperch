@@ -42,7 +42,8 @@ class CouchSideListState extends State<CouchSideList> {
       _step = 74.0,
       _less = 68.0,
       _heading = 61.0,
-      _pace = 90;
+      _pace = 90,
+      _vanishes = 44.0;
   final _node = FocusNode(debugLabel: 'Side list');
   final _scroll = ScrollController();
   final _steps = KeyPace();
@@ -194,22 +195,31 @@ class CouchSideListState extends State<CouchSideList> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final item in widget.items) ...[
+            for (final (i, item) in widget.items.indexed) ...[
               if (item.heading case final heading?)
-                Container(
-                  height: _scaled(_heading),
-                  alignment: AlignmentDirectional.centerStart,
-                  padding: const EdgeInsetsDirectional.only(start: 36, top: 10),
-                  child: text(
-                    heading,
-                    23,
-                    weight: FontWeight.w600,
-                    color: Tones.of(context).ink.withValues(alpha: .5),
+                _fading(
+                  _topOf(i),
+                  Container(
+                    height: _scaled(_heading),
+                    alignment: AlignmentDirectional.centerStart,
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 36,
+                      top: 10,
+                    ),
+                    child: text(
+                      heading,
+                      23,
+                      weight: FontWeight.w600,
+                      color: Tones.of(context).ink.withValues(alpha: .5),
+                    ),
                   ),
                 ),
-              SizedBox(
-                height: _rowOf(item),
-                child: _row(context, item, here: here),
+              _fading(
+                _topOf(i) + _stepOf(item) - _rowOf(item),
+                SizedBox(
+                  height: _rowOf(item),
+                  child: _row(context, item, here: here),
+                ),
               ),
             ],
           ],
@@ -217,6 +227,18 @@ class CouchSideListState extends State<CouchSideList> {
       ),
     );
   }
+
+  Widget _fading(double top, Widget child) => AnimatedBuilder(
+    animation: _scroll,
+    builder: (context, child) {
+      final gone = _scroll.hasClients ? _scroll.offset - top : 0.0;
+      return Opacity(
+        opacity: 1 - (gone / _vanishes).clamp(0.0, 1.0),
+        child: child,
+      );
+    },
+    child: child,
+  );
 
   Widget _row(BuildContext context, SideItem item, {required bool here}) {
     final at = item.id == _at;
