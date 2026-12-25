@@ -217,6 +217,7 @@ async fn only_the_original_publisher_can_update_a_bundled_id_and_the_reader_can_
     let original = shelf.package("wikipedia").unwrap();
     let market = Market::with_shelf(Arc::clone(&lab.store), lab.host.clone(), registries, shelf);
     let mut wanted = MarketplaceGet {
+        receipt: None,
         version: original.manifest.version.clone(),
         permissions: original.manifest.permissions.clone(),
         allow: true,
@@ -240,6 +241,7 @@ async fn only_the_original_publisher_can_update_a_bundled_id_and_the_reader_can_
     assert_eq!(offer.asks.len(), 0);
     wanted.version = offer.version.clone();
     wanted.registry = offer.registry;
+    wanted.receipt = Some(offer.release.unwrap().receipt);
     let next = market.get("wikipedia", &wanted, PluginChangeHow::Owner).await.unwrap();
     assert_eq!(next.id, first.id);
     assert_eq!(next.version, offer.version);

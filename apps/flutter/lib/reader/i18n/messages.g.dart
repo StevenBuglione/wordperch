@@ -3029,6 +3029,8 @@ class ReaderStrings {
   String get marketAvailable => _language == 'es' ? "Disponibles" : kDebugMode && _language == 'en-XA' ? "⟦Åʋåîļåƀļé ŏñé⟧" : "Available";
   String get marketBlocked => _language == 'es' ? "Detenido por seguridad" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþþéđ ƒöŕ šåƒéţý ŏñé ţ⟧" : "Stopped for safety";
   String get marketBookDetails => _language == 'es' ? "Detalles de los libros" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ đéţåîļš ŏñé⟧" : "Book details";
+  String get marketBundled => _language == 'es' ? "Incluido con el servidor" : kDebugMode && _language == 'en-XA' ? "⟦Îñçļûđéđ ŵîţĥ ţĥé šéŕʋéŕ ŏñé ţŵŏ⟧" : "Included with the server";
+  String get marketCatalog => _language == 'es' ? "Catálogo firmado" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñéđ çåţåļöĝ ŏñé⟧" : "Signed catalog";
   String get marketConnected => _language == 'es' ? "Has iniciado sesión" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé šîĝñéđ îñ ŏñé ţ⟧" : "You’re signed in";
   String get marketCustom => _language == 'es' ? "Complementos propios" : kDebugMode && _language == 'en-XA' ? "⟦Çûšţöɱ þļûĝîñš ŏñé⟧" : "Custom plugins";
   String get marketCustomHelp => _language == 'es' ? "Añade uno desde un archivo u otra fuente" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ öñé ƒŕöɱ å ƒîļé öŕ åñöţĥéŕ šöûŕçé ŏñé ţŵŏ ţĥŕ⟧" : "Add one from a file or another source";
@@ -3042,11 +3044,13 @@ class ReaderStrings {
   String marketDownloading(Object? v1) => _language == 'es' ? "Descargando: $v1 MB" : kDebugMode && _language == 'en-XA' ? "⟦Đöŵñļöåđîñĝ: $v1 ṀƁ ŏñé ţ⟧" : "Downloading: $v1 MB";
   String marketDownloadingOf(Object? v1, Object? v2) => _language == 'es' ? "Descargando: $v1 de $v2 MB" : kDebugMode && _language == 'en-XA' ? "⟦Đöŵñļöåđîñĝ: $v1 öƒ $v2 ṀƁ ŏñé ţŵ⟧" : "Downloading: $v1 of $v2 MB";
   String get marketFailed => _language == 'es' ? "No funciona" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ŵöŕķîñĝ ŏñé⟧" : "Not working";
+  String get marketFingerprint => _language == 'es' ? "Huella del paquete" : kDebugMode && _language == 'en-XA' ? "⟦Þåçķåĝé ƒîñĝéŕþŕîñţ ŏñé ţŵ⟧" : "Package fingerprint";
   String marketFromTo(Object? v1, Object? v2) => _language == 'es' ? "De $v1 a $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ţö $v2 ŏ⟧" : "$v1 to $v2";
   String get marketGet => _language == 'es' ? "Obtener" : kDebugMode && _language == 'en-XA' ? "⟦Ĝéţ ŏ⟧" : "Get";
   String get marketGoBack => _language == 'es' ? "Volver" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ƀåçķ ŏñ⟧" : "Go back";
   String marketGoBackHelp(Object? v1) => _language == 'es' ? "La versión $v1 no se volverá a instalar salvo que lo pidas." : kDebugMode && _language == 'en-XA' ? "⟦Ṽéŕšîöñ $v1 ŵöñ’ţ ƀé îñšţåļļéđ åĝåîñ ûñļéšš ýöû åšķ ƒöŕ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Version $v1 won’t be installed again unless you ask for it.";
   String marketGoBackTitle(Object? v1, Object? v2) => _language == 'es' ? "¿Volver a $v1 $v2?" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ƀåçķ ţö $v1 $v2? ŏñé⟧" : "Go back to $v1 $v2?";
+  String get marketGrants => _language == 'es' ? "Permisos" : kDebugMode && _language == 'en-XA' ? "⟦Þéŕɱîššîöñš ŏñé⟧" : "Permissions";
   String get marketInstall => _language == 'es' ? "Instalar" : kDebugMode && _language == 'en-XA' ? "⟦Îñšţåļļ ŏñ⟧" : "Install";
   String get marketInstallStopped => _language == 'es' ? "Aún no está instalado" : kDebugMode && _language == 'en-XA' ? "⟦Îţ îšñ’ţ îñšţåļļéđ ýéţ ŏñé ţŵŏ⟧" : "It isn’t installed yet";
   String get marketInstalled => _language == 'es' ? "Instalado" : kDebugMode && _language == 'en-XA' ? "⟦Îñšţåļļéđ ŏñé⟧" : "Installed";
@@ -3066,6 +3070,7 @@ class ReaderStrings {
   String get marketNeedsNote => _language == 'es' ? "Este complemento está desactivado hasta que le des permiso." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þļûĝîñ îš öƒƒ ûñţîļ ýöû åļļöŵ ŵĥåţ îţ åšķš ƒöŕ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "This plugin is off until you allow what it asks for.";
   String get marketNeedsSetup => _language == 'es' ? "Falta configurarlo" : kDebugMode && _language == 'en-XA' ? "⟦Ñééđš šéţţîñĝ ûþ ŏñé ţ⟧" : "Needs setting up";
   String get marketNeedsYou => _language == 'es' ? "Necesita tu permiso" : kDebugMode && _language == 'en-XA' ? "⟦Ñééđš ýöûŕ ÖĶ ŏñé⟧" : "Needs your OK";
+  String get marketNoGrants => _language == 'es' ? "No solicita permisos" : kDebugMode && _language == 'en-XA' ? "⟦Ñö þéŕɱîššîöñš ŕéǫûéšţéđ ŏñé ţŵŏ⟧" : "No permissions requested";
   String get marketNone => _language == 'es' ? "No hay complementos instalados." : kDebugMode && _language == 'en-XA' ? "⟦Ñö þļûĝîñš åŕé îñšţåļļéđ. ŏñé ţŵŏ⟧" : "No plugins are installed.";
   String get marketNotNow => _language == 'es' ? "Ahora no" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ñöŵ ŏñ⟧" : "Not now";
   String marketNotReviewed(Object? v1) => _language == 'es' ? "WordPerch no ha revisado este complemento. Procede de $v1." : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ ĥåšñ’ţ ŕéʋîéŵéđ ţĥîš þļûĝîñ. Îţ çöɱéš ƒŕöɱ $v1. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "WordPerch hasn’t reviewed this plugin. It comes from $v1.";
@@ -3076,6 +3081,7 @@ class ReaderStrings {
   String get marketPaysOwner => _language == 'es' ? "Tú, por todas las personas de tu servidor" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû, ƒöŕ éʋéŕýöñé öñ ýöûŕ šéŕʋéŕ ŏñé ţŵŏ ţĥ⟧" : "You, for everyone on your server";
   String get marketPaysReader => _language == 'es' ? "Cada lector, con su propia cuenta" : kDebugMode && _language == 'en-XA' ? "⟦Éåçĥ ŕéåđéŕ, ŵîţĥ ţĥéîŕ öŵñ åççöûñţ ŏñé ţŵŏ ţĥ⟧" : "Each reader, with their own account";
   String marketPluginSize(Object? v1) => _language == 'es' ? "$v1 MB" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ṀƁ ŏ⟧" : "$v1 MB";
+  String get marketProgramRequired => _language == 'es' ? "Programa necesario en el servidor" : kDebugMode && _language == 'en-XA' ? "⟦Þŕöĝŕåɱ ŕéǫûîŕéđ öñ ýöûŕ šéŕʋéŕ ŏñé ţŵŏ ţ⟧" : "Program required on your server";
   String get marketPutOff => _language == 'es' ? "Aplazadas" : kDebugMode && _language == 'en-XA' ? "⟦Þûţ öƒƒ ŏñ⟧" : "Put off";
   String get marketReadTerms => _language == 'es' ? "Leer las condiciones" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ţĥé ţéŕɱš ŏñé⟧" : "Read the terms";
   String marketReady(Object? v1) => _language == 'es' ? "$v1 está instalado. Inicia sesión para empezar a usarlo." : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš îñšţåļļéđ. Šîĝñ îñ ţö šţåŕţ ûšîñĝ îţ. ŏñé ţŵŏ ţĥŕé⟧" : "$v1 is installed. Sign in to start using it.";
@@ -3096,7 +3102,9 @@ class ReaderStrings {
   String get marketSees => _language == 'es' ? "Qué puede ver" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îţ çåñ šéé ŏñé⟧" : "What it can see";
   String get marketSignIn => _language == 'es' ? "Iniciar sesión" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ ŏñ⟧" : "Sign in";
   String get marketSignInLater => _language == 'es' ? "Para iniciar sesión, abre Ajustes y luego Inteligencia con tu propia cuenta de lectura." : kDebugMode && _language == 'en-XA' ? "⟦Ţö šîĝñ îñ, öþéñ Šéţţîñĝš, ţĥéñ Îñţéļļîĝéñçé, ŵîţĥ ýöûŕ öŵñ ŕéåđîñĝ åççöûñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "To sign in, open Settings, then Intelligence, with your own reading account.";
+  String get marketSigner => _language == 'es' ? "Clave de firma" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñîñĝ ķéý ŏñé⟧" : "Signing key";
   String marketSize(Object? v1, Object? v2) => _language == 'es' ? "El complemento ocupa $v1 MB. Verás el tamaño del programa de $v2 cuando empiece la descarga." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þļûĝîñ îš $v1 ṀƁ. Ýöû’ļļ šéé ţĥé šîžé öƒ $v2’š þŕöĝŕåɱ ŵĥéñ îţš đöŵñļöåđ šţåŕţš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "The plugin is $v1 MB. You’ll see the size of $v2’s program when its download starts.";
+  String get marketSource => _language == 'es' ? "Origen" : kDebugMode && _language == 'en-XA' ? "⟦Šöûŕçé ŏñ⟧" : "Source";
   String get marketStepCheck => _language == 'es' ? "Comprobar que funciona" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ ţĥåţ îţ ŵöŕķš ŏñé ţŵ⟧" : "Check that it works";
   String get marketStepDone => _language == 'es' ? "Hecho" : kDebugMode && _language == 'en-XA' ? "⟦Đöñé ŏ⟧" : "Done";
   String get marketStepDownload => _language == 'es' ? "Descargar el programa" : kDebugMode && _language == 'en-XA' ? "⟦Đöŵñļöåđ ţĥé þŕöĝŕåɱ ŏñé ţŵ⟧" : "Download the program";

@@ -1,7 +1,9 @@
+mod activation;
 mod assess;
 pub mod channel;
 mod oci;
 mod offers;
+pub(crate) mod receipt;
 mod rows;
 mod vault;
 
@@ -92,6 +94,10 @@ pub trait Host: Sync {
 
     fn plugins(&self) -> Vec<Installed>;
 
+    fn installed_hash(&self, _id: &str) -> Option<String> {
+        None
+    }
+
     fn shipped(&self, _id: &str) -> bool {
         false
     }
@@ -121,6 +127,7 @@ type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 #[derive(Clone)]
 pub struct Registries {
     store: Arc<Store>,
+    activation: Arc<tokio::sync::Mutex<()>>,
     oci: Oci,
     owner_key: Option<wordperch_plugins_api::registry::OwnerKey>,
     now: Clock,
@@ -161,6 +168,7 @@ impl Registries {
     pub fn new(store: Arc<Store>) -> Result<Self, Failure> {
         Ok(Self {
             store,
+            activation: Arc::default(),
             oci: Oci::new()?,
             owner_key: None,
             wordperch: signing::wordperch_keys(),
@@ -303,7 +311,7 @@ impl Registries {
             allow: true,
             how: PluginChangeHow::Owner,
         };
-        self.install_with(id, request, host, consent).await
+        self.install_with(id, request, host, consent, None).await
     }
 
     pub async fn install_with<H: Host>(
@@ -312,10 +320,18 @@ impl Registries {
         request: &InstallRequest,
         host: &H,
         consent: Consent,
+        receipt: Option<&str>,
     ) -> Result<H::Info, Error> {
+        let _turn = self.activation.lock().await;
+        self.recover_pending(host).await?;
         let (registry, keys, source) = self.trusted(id).await?;
         let opened = source.catalog(&registry.url, &keys).await?;
         let entry = asked_for(&opened.catalog.plugins, request)?;
+        if let Some(pin) = receipt
+            && pin != receipt::listing(&registry, entry, &opened.signed_by, "catalog").receipt
+        {
+            return Err(receipt::changed().into());
+        }
         let blocks = self.blocks().await?;
         refuse_blocked(&blocks, &registry.id, entry, &opened.signed_by, None)?;
         let current = host.plugins().into_iter().find(|p| p.id == entry.id);
@@ -361,13 +377,10 @@ impl Registries {
             )
             .into());
         }
-        let info = Box::pin(host.install(
-            download.package,
-            manifest.permissions.clone(),
-            self.wordperch.contains_key(&download.signed_by),
-            consent,
-        ))
-        .await?;
+        if receipt.is_some() && download.signed_by != opened.signed_by {
+            return Err(receipt::changed().into());
+        }
+        let grants = manifest.permissions.clone();
         let mut permissions = manifest.permissions;
         permissions.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
         let row = InstallRow {
@@ -382,9 +395,7 @@ impl Registries {
             approved_at: (self.now)(),
             manifest_digest: entry.package.digest.clone(),
         };
-        self.blocking_write(move |db| rows::upsert_install(db, &row.as_row()).map_err(Error::from))
-            .await?;
-        Ok(info)
+        self.activate(host, row, download.package, grants, consent).await
     }
 
     pub fn uninstalled(&self, plugin: &str, delete_data: bool) -> Result<(), Error> {
@@ -463,6 +474,7 @@ impl Registries {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct InstallRow {
     plugin: String,
     registry: String,

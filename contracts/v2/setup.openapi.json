@@ -18058,6 +18058,7 @@
         "additionalProperties": false,
         "required": ["version", "permissions", "allow"],
         "properties": {
+          "receipt": {"type": "string"},
           "version": {"type": "string", "description": "The version the owner saw", "maxLength": 60},
           "permissions": {
             "type": "array",
@@ -18094,6 +18095,7 @@
           "asks"
         ],
         "properties": {
+          "release": {"$ref": "#/components/schemas/MarketplaceRelease"},
           "id": {"type": "string"},
           "name": {"type": "string"},
           "icon": {
@@ -18192,6 +18194,23 @@
             "format": "int64"
           },
           "problem": {"type": "string", "description": "Why it stopped, in plain words"}
+        }
+      },
+      "MarketplaceRelease": {
+        "type": "object",
+        "required": ["source", "signer", "digest", "channel", "receipt"],
+        "properties": {
+          "source": {"type": "string", "description": "The name the owner gave this source"},
+          "signer": {"type": "string", "description": "The key ID which signed the listing"},
+          "digest": {
+            "type": "string",
+            "description": "OCI manifest digest, or the packaged component digest on the offline shelf"
+          },
+          "channel": {"type": "string"},
+          "receipt": {
+            "type": "string",
+            "description": "Opaque approval binding for precisely this listing and its permissions"
+          }
         }
       },
       "MarketplaceState": {
@@ -20016,6 +20035,7 @@
           "later"
         ],
         "properties": {
+          "release": {"$ref": "#/components/schemas/MarketplaceRelease"},
           "kind": {"$ref": "#/components/schemas/PluginUpdateKind"},
           "id": {"type": "string", "description": "The plugin, or the AI program"},
           "name": {"type": "string"},

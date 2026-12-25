@@ -45,6 +45,16 @@ fn same(asked: &[String], needed: &[String]) -> bool {
     asked.iter().collect::<BTreeSet<_>>() == needed.iter().collect::<BTreeSet<_>>()
 }
 
+fn shelf_release(shelved: &Shelved) -> wordperch_contract::types::MarketplaceRelease {
+    wordperch_contract::types::MarketplaceRelease {
+        source: "WordPerch".to_owned(),
+        signer: String::new(),
+        digest: format!("sha256:{}", shelved.sha256),
+        channel: "bundled".to_owned(),
+        receipt: shelved.sha256.clone(),
+    }
+}
+
 fn mark(shelved: &Shelved) -> String {
     format!("{}@{}", shelved.manifest.version, &shelved.sha256[..12])
 }
@@ -93,6 +103,9 @@ impl Market {
             return self.get_listed(registry, id, request, how).await;
         }
         let shelved = self.on_shelf(id).await?;
+        if request.receipt.as_ref().is_some_and(|pin| pin != &shelved.sha256) {
+            return Err(crate::registry::receipt::changed().into());
+        }
         let manifest = &shelved.manifest;
         if manifest.version != request.version {
             return Err(refuse(
@@ -180,7 +193,18 @@ impl Market {
         };
         let info = self
             .registries
-            .install_with(registry, &wanted, &self.host, consent)
+            .install_with(
+                registry,
+                &wanted,
+                &self.host,
+                consent,
+                Some(
+                    request
+                        .receipt
+                        .as_deref()
+                        .ok_or_else(crate::registry::receipt::changed)?,
+                ),
+            )
             .await?;
         self.settled(id, &request.version)?;
         Ok(info)

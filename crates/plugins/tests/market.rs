@@ -116,6 +116,7 @@ impl Shop {
 
 fn asked(version: &str, permissions: &[&str]) -> MarketplaceGet {
     MarketplaceGet {
+        receipt: None,
         version: version.into(),
         permissions: permissions.iter().map(|p| (*p).to_owned()).collect(),
         registry: None,
@@ -298,12 +299,15 @@ async fn a_custom_plugin_never_updates_itself() {
     let market = shop.shipping();
     let mut request = asked("1.0.0", LAB_PERMISSIONS);
     request.registry = Some(id);
+    request.receipt = item(&market, LAB).await.release.map(|r| r.receipt);
     assert!(!item(&market, LAB).await.reviewed);
     market.get(LAB, &request, OWNER).await.unwrap();
     registry.set_entries(vec![row(LAB, "1.1.0", LAB_PERMISSIONS)]);
     let update = market.updates().await.unwrap().remove(0);
     assert_eq!((update.to.as_str(), update.automatic), ("1.1.0", false));
     request.version = "1.1.0".into();
+    assert_eq!(code(market.get(LAB, &request, OWNER).await), "plugin_release_changed");
+    request.receipt = update.release.map(|r| r.receipt);
     assert_eq!(code(market.get(LAB, &request, ALONE).await), "update_not_automatic");
     assert_eq!(shop.lab.host.info(LAB).unwrap().unwrap().version, "1.0.0");
     market.get(LAB, &request, OWNER).await.unwrap();
@@ -320,10 +324,12 @@ async fn a_registry_signed_by_wordperch_may_update_a_reviewed_plugin() {
     let market = shop.shipping();
     let mut request = asked("1.0.0", LAB_PERMISSIONS);
     request.registry = Some(id);
+    request.receipt = item(&market, LAB).await.release.map(|r| r.receipt);
     market.get(LAB, &request, OWNER).await.unwrap();
     registry.set_entries(vec![row(LAB, "1.1.0", LAB_PERMISSIONS)]);
     assert!(market.updates().await.unwrap()[0].automatic);
     request.version = "1.1.0".into();
+    request.receipt = item(&market, LAB).await.release.map(|r| r.receipt);
     let info = market.get(LAB, &request, ALONE).await.unwrap();
     assert_eq!((info.version.as_str(), info.reviewed), ("1.1.0", Some(true)));
 }
@@ -387,6 +393,7 @@ async fn a_registrys_own_block_list_reaches_only_its_plugins() {
     let mut request = asked("1.0.0", LAB_PERMISSIONS);
     market.get(LAB, &request, OWNER).await.unwrap();
     request.registry = Some(id);
+    request.receipt = item(&market, "fixture.theirs").await.release.map(|r| r.receipt);
     market.get("fixture.theirs", &request, OWNER).await.unwrap();
     let publish = |serial: i64, signing| {
         let list = serde_json::json!({"format": 1, "serial": serial,
@@ -459,4 +466,70 @@ async fn a_source_installed_from_a_file_stands_with_the_other_sources() {
         (item.category, item.state),
         (MarketplaceCategory::BookDetails, MarketplaceState::NeedsApproval)
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn approval_for_the_same_version_cannot_move_to_other_bytes() {
+    let shop = Shop::new();
+    wordperch_plugins::reviewed::set_developer(&shop.lab.store, true).unwrap();
+    let registry = Registry::start(vec![row(LAB, "1.0.0", LAB_PERMISSIONS)]).unwrap();
+    let id = shop.add(&registry);
+    let market = shop.shipping();
+    let mut request = asked("1.0.0", LAB_PERMISSIONS);
+    request.registry = Some(id);
+    assert_eq!(code(market.get(LAB, &request, OWNER).await), "plugin_release_changed");
+    request.receipt = item(&market, LAB).await.release.map(|r| r.receipt);
+    let mut swapped = row(LAB, "1.0.0", LAB_PERMISSIONS);
+    swapped.bytes.push(0);
+    registry.set_entries(vec![swapped]);
+    assert_eq!(code(market.get(LAB, &request, OWNER).await), "plugin_release_changed");
+    assert!(shop.lab.host.info(LAB).unwrap().is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn after_an_interrupted_origin_write_only_the_activated_hash_is_adopted() {
+    for matches in [true, false] {
+        let shop = Shop::new();
+        let store = &shop.lab.store;
+        wordperch_plugins::reviewed::set_developer(store, true).unwrap();
+        let registry = Registry::start(vec![row(LAB, "1.0.0", LAB_PERMISSIONS)]).unwrap();
+        let id = shop.add(&registry);
+        let market = shop.shipping();
+        let mut request = asked("1.0.0", LAB_PERMISSIONS);
+        request.registry = Some(id);
+        request.receipt = item(&market, LAB).await.release.map(|r| r.receipt);
+        store.write(|db| -> Result<(), Error> {
+            db.execute_batch("CREATE TRIGGER interrupt BEFORE INSERT ON plugin_registry_install BEGIN SELECT RAISE(ABORT, 'interrupted'); END;")?;
+            Ok(())
+        }).unwrap();
+        assert!(market.get(LAB, &request, OWNER).await.is_err());
+        drop(market);
+        assert_eq!(shop.lab.host.info(LAB).unwrap().unwrap().version, "1.0.0");
+        store.write(|db| -> Result<(), Error> {
+            db.execute_batch("DROP TRIGGER interrupt;")?;
+            db.execute("UPDATE server_setting SET value=json_set(value,'$.sha256','different') WHERE name='plugin.registry.activating' AND NOT ?",[matches])?;
+            Ok(())
+        }).unwrap();
+        shop.shipping().offers().await.unwrap();
+        shop.registries().remove(request.registry.as_deref().unwrap()).unwrap();
+        let recovered = item(&shop.shipping(), LAB).await;
+        assert_eq!(recovered.release.is_some(), matches);
+        store
+            .read(|db| -> Result<(), Error> {
+                let count: i32 = db.query_row(
+                    "SELECT count(*) FROM plugin_registry_install WHERE plugin_id=?",
+                    [LAB],
+                    |r| r.get(0),
+                )?;
+                assert_eq!(count, i32::from(matches));
+                let pending: i32 = db.query_row(
+                    "SELECT count(*) FROM server_setting WHERE name='plugin.registry.activating'",
+                    [],
+                    |r| r.get(0),
+                )?;
+                assert_eq!(pending, 0);
+                Ok(())
+            })
+            .unwrap();
+    }
 }

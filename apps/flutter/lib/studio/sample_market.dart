@@ -234,6 +234,14 @@ class SampleMarket {
     'category': category,
     'summary': summary,
     'maker': 'WordPerch',
+    if (id == 'wordperch-stump')
+      'release': {
+        'source': 'Reading room',
+        'signer': 'a3f759c674fbba32',
+        'channel': 'stable',
+        'digest': 'sha256:${'61' * 32}',
+        'receipt': 'studio-stump',
+      },
     'version': '1.0.0',
     'size': 214000,
     'gets': gets,
