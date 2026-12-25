@@ -2102,7 +2102,6 @@ class ReaderStrings {
   String get couchFocusNote => _language == 'es' ? "A qué ritmo llegan las palabras en Focus. Siempre puedes cambiarlo mientras lees." : kDebugMode && _language == 'en-XA' ? "⟦Ĥöŵ ƒåšţ ŵöŕđš çöɱé îñ Ƒöçûš. Ýöû çåñ åļŵåýš çĥåñĝé îţ ŵĥîļé ýöû ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "How fast words come in Focus. You can always change it while you read.";
   String get couchFocusSpeed => _language == 'es' ? "Velocidad de Focus" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöçûš šþééđ ŏñé⟧" : "Focus speed";
   String get couchFontNote => _language == 'es' ? "La letra con la que se muestra un libro." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ļéţţéŕš å ƀööķ îš šéţ îñ. ŏñé ţŵŏ ţ⟧" : "The letters a book is set in.";
-  String couchHighlights(Object? v1) => _language == 'es' ? "$v1 resaltados" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ĥîĝĥļîĝĥţš ŏñé⟧" : "$v1 highlights";
   String couchHoursMinutesShort(Object? v1, Object? v2) => _language == 'es' ? "$v1 h $v2 min" : kDebugMode && _language == 'en-XA' ? "⟦$v1ĥ $v2ɱ ŏ⟧" : "${v1}h ${v2}m";
   String couchHoursShort(Object? v1) => _language == 'es' ? "$v1 h" : kDebugMode && _language == 'en-XA' ? "⟦$v1ĥ ŏ⟧" : "${v1}h";
   String get couchIdeaNext => _language == 'es' ? "¿Qué debería leer ahora?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ šĥöûļđ Î ŕéåđ ñéхţ? ŏñé ţŵŏ⟧" : "What should I read next?";
@@ -2118,6 +2117,8 @@ class ReaderStrings {
   String get couchListenSpeed => _language == 'es' ? "Velocidad de escucha" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ šþééđ ŏñé⟧" : "Listening speed";
   String get couchMadeByPerch => _language == 'es' ? "WordPerch empezó esta página" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ šţåŕţéđ ţĥîš þåĝé ŏñé ţŵŏ⟧" : "WordPerch started this page";
   String get couchMadeByYou => _language == 'es' ? "Empezaste esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû šţåŕţéđ ţĥîš þåĝé ŏñé ţŵ⟧" : "You started this page";
+  String couchMarkedMany(Object? v1) => _language == 'es' ? "$v1 subrayados" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ĥîĝĥļîĝĥţš ŏñé⟧" : "$v1 highlights";
+  String get couchMarkedOne => _language == 'es' ? "1 subrayado" : kDebugMode && _language == 'en-XA' ? "⟦1 ĥîĝĥļîĝĥţ ŏñé⟧" : "1 highlight";
   String get couchMinutes => _language == 'es' ? "Minutos" : kDebugMode && _language == 'en-XA' ? "⟦Ṁîñûţéš ŏñ⟧" : "Minutes";
   String couchMinutesShort(Object? v1) => _language == 'es' ? "$v1 min" : kDebugMode && _language == 'en-XA' ? "⟦$v1ɱ ŏ⟧" : "${v1}m";
   String get couchMore => _language == 'es' ? "MÁS" : kDebugMode && _language == 'en-XA' ? "⟦ṀÖŔÉ ŏ⟧" : "MORE";
@@ -2131,7 +2132,6 @@ class ReaderStrings {
   String get couchNoNotesHow => _language == 'es' ? "Marca un pasaje o guarda una nota mientras lees en tu teléfono y aparecerá aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ṁåŕķ å þåššåĝé öŕ ķééþ å ñöţé ŵĥîļé ýöû ŕéåđ öñ ýöûŕ þĥöñé, åñđ îţ šĥöŵš ûþ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "Mark a passage or keep a note while you read on your phone, and it shows up here.";
   String get couchNotHeard => _language == 'es' ? "No te he oído bien. Pulsa Preguntar en voz alta e inténtalo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Î đîđñ’ţ çåţçĥ ţĥåţ. Þŕéšš Åšķ åļöûđ åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "I didn’t catch that. Press Ask aloud and try again.";
   String get couchNothingChanged => _language == 'es' ? "Todavía no ha cambiado nada en esta página." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ĥåš çĥåñĝéđ öñ ţĥîš þåĝé ýéţ. ŏñé ţŵŏ ţĥŕ⟧" : "Nothing has changed on this page yet.";
-  String get couchOneHighlight => _language == 'es' ? "1 resaltado" : kDebugMode && _language == 'en-XA' ? "⟦1 ĥîĝĥļîĝĥţ ŏñé⟧" : "1 highlight";
   String get couchOpenInBook => _language == 'es' ? "Abrir en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ îñ ƀööķ ŏñé⟧" : "Open in book";
   String get couchPeopleAndThings => _language == 'es' ? "Quién y qué importó" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥö åñđ ŵĥåţ ɱåţţéŕéđ ŏñé ţŵ⟧" : "Who and what mattered";
   String get couchPhoneNear => _language == 'es' ? "Habla o escribe en tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ öŕ ţýþé öñ ýöûŕ þĥöñé ŏñé ţŵŏ⟧" : "Talk or type on your phone";

@@ -21,9 +21,9 @@ class ShelvedBook {
   String count(ReaderStrings words) => [
     if (pages == 1) words.pagesOne else if (pages > 1) words.pagesMany(pages),
     if (marked == 1)
-      words.couchOneHighlight
+      words.couchMarkedOne
     else if (marked > 1)
-      words.couchHighlights(marked),
+      words.couchMarkedMany(marked),
     if (written == 1)
       words.thinkingOneNote
     else if (written > 1)

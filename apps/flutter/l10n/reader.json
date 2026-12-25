@@ -8239,16 +8239,16 @@
     "en": "Talk or type there. The answer shows here.",
     "es": "Habla o escribe ahí. La respuesta aparece aquí."
   },
-  "couchOneHighlight": {
-    "en": "1 highlight",
-    "es": "1 resaltado"
-  },
-  "couchHighlights": {
-    "en": "%1$d highlights",
-    "es": "%1$d resaltados"
-  },
   "couchConnectToAsk": {
     "en": "To ask about your books here, connect an AI account on your phone.",
     "es": "Para preguntar por tus libros aquí, conecta una cuenta de IA en tu teléfono."
+  },
+  "couchMarkedOne": {
+    "en": "1 highlight",
+    "es": "1 subrayado"
+  },
+  "couchMarkedMany": {
+    "en": "%1$d highlights",
+    "es": "%1$d subrayados"
   }
 }
