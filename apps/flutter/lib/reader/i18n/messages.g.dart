@@ -6776,6 +6776,7 @@ class ReaderStrings {
   String tvListenEndsAt(Object? v1) => _language == 'es' ? "Termina a las $v1" : kDebugMode && _language == 'en-XA' ? "⟦Éñđš åţ $v1 ŏñ⟧" : "Ends at $v1";
   String get tvListenGettingReady => _language == 'es' ? "Preparando la voz…" : kDebugMode && _language == 'en-XA' ? "⟦Ĝéţţîñĝ ţĥé ʋöîçé ŕéåđý… ŏñé ţŵŏ⟧" : "Getting the voice ready…";
   String get tvListenPaused => _language == 'es' ? "En pausa" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšéđ ŏñ⟧" : "Paused";
+  String get tvListenPlaying => _language == 'es' ? "Leyendo en voz alta" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ åļöûđ ŏñé⟧" : "Reading aloud";
   String tvListenStartsIn(Object? v1) => _language == 'es' ? "Sigue en $v1 segundos" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îñ $v1 šéçöñđš ŏñé ţ⟧" : "Next in $v1 seconds";
   String get tvNoteAgain => _language == 'es' ? "Volver a decirla" : kDebugMode && _language == 'en-XA' ? "⟦Šåý îţ åĝåîñ ŏñé⟧" : "Say it again";
   String get tvNoteBack => _language == 'es' ? "Atrás cierra sin guardar." : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ çļöšéš ŵîţĥöûţ šåʋîñĝ. ŏñé ţŵŏ⟧" : "Back closes without saving.";

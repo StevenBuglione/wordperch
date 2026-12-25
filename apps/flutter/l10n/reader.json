@@ -7699,6 +7699,10 @@
     "en": "Getting the voice ready…",
     "es": "Preparando la voz…"
   },
+  "tvListenPlaying": {
+    "en": "Reading aloud",
+    "es": "Leyendo en voz alta"
+  },
   "tvListenPaused": {
     "en": "Paused",
     "es": "En pausa"
