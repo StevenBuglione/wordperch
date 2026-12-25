@@ -1,6 +1,13 @@
 use serde_json::{Value, json};
 
+use wordperch_library_api::catalog::query::{QueryCalls as _, Scope, View};
+use wordperch_library_api::cover_checks::{CoverChecks as _, CoverState};
+use wordperch_store::Error;
+use wordperch_testkit::library::data::SECTIONS;
+
+use super::linked::LIBRARY;
 use super::stocked::{PLAIN, Stocked, Volume, one};
+use crate::{Services, Tested};
 
 const HARBOUR: (i64, &str) = (10, "Harbour");
 const OWEN: &[(i64, &str)] = &[(8, "Owen Beck")];
@@ -144,4 +151,96 @@ async fn a_collection_keeps_its_own_order_and_a_smart_shelf_its_rules() {
     assert_eq!(ids(one(&shelves, "shelf-evening")), ["five", "alone"]);
     assert_eq!(ids(one(&shelves, "shelf-by-title")), ["alone", "five"]);
     assert_eq!(ids(one(&shelves, "shelf-rest")), ["two"]);
+}
+
+#[tokio::test]
+async fn a_book_with_two_copies_is_told_by_the_preferred_one() {
+    type Lists = <Tested as Services>::LibraryCatalogQuery;
+    type Checks = <Tested as Services>::LibraryCoverChecks;
+    let volumes = [
+        ("birch", 1, &[(1, "Mae Linden")][..]),
+        ("a-birch", 2, &[(2, "Owen Beck"), (3, "Ada Wren")]),
+        ("cedar", 3, &[(1, "Mae Linden"), (3, "Ada Wren")]),
+        ("a-cedar", 4, &[]),
+        ("maple", 5, &[(3, "Ada Wren")]),
+    ]
+    .map(|(id, series, writers)| Volume {
+        id,
+        series: (series, id),
+        writers,
+        ..PLAIN
+    });
+    let stocked = Stocked::with(&volumes).await;
+    stocked.run(
+        "UPDATE catalog_writer SET position=1-position WHERE upstream_series=2",
+        [],
+    );
+    for (copy, book) in [("a-birch", "birch"), ("a-cedar", "cedar")] {
+        stocked.run("UPDATE catalog_book SET book_id=? WHERE copy_id=?", [book, copy]);
+    }
+    let view = View {
+        sources: vec![Scope {
+            connection: LIBRARY.into(),
+            sections: SECTIONS.iter().map(|section| section.id.to_string()).collect(),
+            age: None,
+            listed: None,
+        }],
+    };
+    let store = stocked.linked.house.server.store().unwrap();
+    let asked = ["maple", "birch", "cedar", "unknown"];
+    let writers = store
+        .read(|db| Ok::<_, Error>(Lists::view_writers(&view, db, &asked)?))
+        .unwrap();
+    let names = |book: &str| -> Vec<&str> { writers[book].iter().map(|(_, name)| name.as_str()).collect() };
+    assert_eq!(names("birch"), ["Ada Wren", "Owen Beck"]);
+    assert_eq!(names("cedar"), ["Mae Linden", "Ada Wren"]);
+    assert_eq!(names("maple"), ["Ada Wren"]);
+    assert_eq!(writers.len(), 3);
+
+    for (copy, verdict) in [
+        ("birch", "none"),
+        ("a-birch", "cover"),
+        ("cedar", "none"),
+        ("a-cedar", "blank"),
+    ] {
+        stocked.run(
+            "INSERT INTO cover_check(copy_id,verdict,digest,rules,library_changed_at,checked_at)
+             VALUES(?1,?2,CASE WHEN ?2<>'none' THEN x'01' END,1,'',1)",
+            [copy, verdict],
+        );
+    }
+    let states = store
+        .read(|db| Ok::<_, Error>(Checks::cover_states(db, &stocked.ada, &asked)?))
+        .unwrap();
+    assert_eq!(
+        states.into_iter().collect::<Vec<_>>(),
+        [("cedar".to_owned(), CoverState::Replaced)]
+    );
+}
+
+#[tokio::test]
+async fn home_names_the_writers_of_a_copy_the_reader_may_open() {
+    let stocked = Stocked::with(&[
+        Volume {
+            id: "birch",
+            series: (1, "Birch"),
+            ..PLAIN
+        },
+        Volume {
+            id: "a-birch",
+            series: (2, "Birch"),
+            writers: OWEN,
+            section: 1,
+            ..PLAIN
+        },
+    ])
+    .await;
+    stocked.run("UPDATE catalog_book SET book_id='birch'", []);
+    let writers = async || {
+        let home = stocked.get("home").await;
+        one(&home["books"], "birch")["authors"][0]["name"].clone()
+    };
+    assert_eq!(writers().await, "Owen Beck", "the preferred copy");
+    stocked.linked.allow_only("@north/1");
+    assert_eq!(writers().await, "Mae Linden", "the copy in the other section is hidden");
 }

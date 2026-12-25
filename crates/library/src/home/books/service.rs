@@ -1,15 +1,10 @@
-use super::{Book, Connection, HashMap, KavitaProgress, Series, View};
+use super::{Book, Connection, KavitaProgress, Series, View};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::home::books::Books<Sqlite> for crate::Library {
     #[inline]
     fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
         super::every_book(db)
-    }
-
-    #[inline]
-    fn index(books: &[Book]) -> (HashMap<&str, &Book>, HashMap<&str, Vec<&Book>>) {
-        super::index(books)
     }
 
     #[inline]

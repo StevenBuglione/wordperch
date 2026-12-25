@@ -1,5 +1,5 @@
 use unicode_general_category::{GeneralCategory as G, get_general_category};
-use unicode_normalization::UnicodeNormalization as _;
+use unicode_normalization::{UnicodeNormalization as _, char::decompose_canonical};
 
 fn mark(c: char) -> bool {
     matches!(
@@ -61,12 +61,36 @@ const fn latin(c: char) -> Option<&'static str> {
     })
 }
 
-pub(super) fn push_ascii(out: &mut String, text: &str) {
+pub(super) const fn is_plain_letter(c: char) -> bool {
+    c.is_ascii_alphanumeric()
+        || (matches!(c, '\u{C0}'..='\u{17F}') && !matches!(c, '×' | '÷' | 'Ĳ' | 'ĳ' | 'Ŀ' | 'ŀ' | 'ŉ' | 'ſ'))
+}
+
+fn push_letter(out: &mut String, letter: char) {
+    if letter.is_ascii() {
+        out.push(letter.to_ascii_lowercase());
+        return;
+    }
+    let mut bare = letter;
+    decompose_canonical(letter, |part| {
+        if part.is_ascii() {
+            bare = part;
+        }
+    });
+    for lower in bare.to_lowercase() {
+        match latin(lower) {
+            Some(letters) => out.push_str(letters),
+            None => out.push(lower),
+        }
+    }
+}
+
+pub(super) fn push_plain(out: &mut String, text: &str) {
     let from = out.len();
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() {
-            out.push(char::from(byte.to_ascii_lowercase()));
-        } else if !matches!(byte, b'\'' | b'`') && out.len() > from && !out.ends_with(' ') {
+    for c in text.chars() {
+        if is_plain_letter(c) {
+            push_letter(out, c);
+        } else if !matches!(c, '\'' | '`') && out.len() > from && !out.ends_with(' ') {
             out.push(' ');
         }
     }
@@ -76,11 +100,15 @@ pub(super) fn push_ascii(out: &mut String, text: &str) {
 }
 
 pub fn fold(text: &str) -> String {
-    if text.is_ascii() {
+    if text.chars().all(|c| c.is_ascii() || is_plain_letter(c)) {
         let mut out = String::with_capacity(text.len());
-        push_ascii(&mut out, text);
+        push_plain(&mut out, text);
         return if out.is_empty() { text.trim().to_owned() } else { out };
     }
+    fold_fully(text)
+}
+
+pub(super) fn fold_fully(text: &str) -> String {
     let mut folded = spaced(&plain(text));
     if !folded.is_ascii() {
         let mut out = String::with_capacity(folded.len());
