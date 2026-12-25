@@ -45,6 +45,7 @@ import 'package:wordperch_playground/studio/music/replies.dart';
 
 import 'adding_door.dart';
 import 'address_pages.dart';
+import 'author_sources.dart';
 import 'backup_pages.dart';
 import 'front_library.dart';
 import 'lock.dart';
@@ -800,6 +801,8 @@ final phonePages = <PhonePage>[
   _server('Server details', 'settings'),
   _server('Add a library', 'libraries', ['Your own files']),
   _server('One library', 'libraries', ['Family stories']),
+  for (final one in authorScenarios)
+    _server(one.name, 'libraries', one.inside, one.replies),
   _server('Invite someone', 'readers', ['Invite someone']),
   _server('One person', 'readers', ['Sam']),
   _server('Things set aside', '', ['Not now', '1 thing set aside']),

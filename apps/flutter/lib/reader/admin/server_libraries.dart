@@ -13,6 +13,7 @@ import '../server/live_tile.dart';
 import '../server/moment.dart';
 import '../server/settings_list.dart';
 import '../settings/heading.dart';
+import 'author_sources.dart';
 import 'common.dart';
 import 'lending.dart';
 import 'library_changes.dart';
@@ -94,6 +95,7 @@ class _Shelves extends StatelessWidget {
         LibraryOrder(page, libraries, (library) => _openOne(context, library)),
       _adding(context),
       ..._files(context),
+      AuthorSourcesRow(api),
       LendingSwitch(api),
       if (connected) _moving(context),
     ],

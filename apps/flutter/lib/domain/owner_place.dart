@@ -125,6 +125,7 @@ enum AdminTask {
     'decideDifferentWorks',
     'reverseWorkDecision',
   }),
+  lookUpAuthors(OwnerPlace.libraries, {'adminSources', 'adminSourceSwitch'}),
   lending(OwnerPlace.libraries, {'adminSettings', 'updateAdminSettings'}),
   runPlugins(OwnerPlace.plugins, {
     'getAdminPluginFolders',

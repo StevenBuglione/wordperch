@@ -7382,5 +7382,65 @@
   "readerOpeningPages": {
     "en": "Opening pages",
     "es": "Primeras páginas"
+  },
+  "careUnknown": {
+    "en": "Your server has a warning this app doesn’t know",
+    "es": "Tu servidor tiene un aviso que esta app no conoce"
+  },
+  "careUnknownNote": {
+    "en": "Update the app to read what it says.",
+    "es": "Actualiza la app para leer lo que dice."
+  },
+  "careOpenProblems": {
+    "en": "Open Problems",
+    "es": "Abrir Problemas"
+  },
+  "carePluginFailed": {
+    "en": "%1$s stopped working",
+    "es": "%1$s dejó de funcionar"
+  },
+  "carePluginFailedNote": {
+    "en": "What it adds is missing until it works again. Its page says what’s wrong.",
+    "es": "Lo que aporta falta hasta que vuelva a funcionar. Su página dice qué pasa."
+  },
+  "carePluginOpen": {
+    "en": "See what’s wrong",
+    "es": "Ver qué pasa"
+  },
+  "authorSourcesTitle": {
+    "en": "About your authors",
+    "es": "Sobre tus autores"
+  },
+  "authorSourcesSwitch": {
+    "en": "Look up your authors",
+    "es": "Buscar datos de tus autores"
+  },
+  "authorSourcesNote": {
+    "en": "For biographies, portraits and years, your server asks Open Library and Wikipedia about your books’ authors, sending only names, titles and catalog numbers. It never says who reads what.",
+    "es": "Para las biografías, los retratos y los años, tu servidor pregunta a Open Library y Wikipedia por los autores de tus libros y solo envía nombres, títulos y números de catálogo. Nunca dice quién lee qué."
+  },
+  "authorSourcesWhere": {
+    "en": "Where it asks",
+    "es": "Dónde pregunta"
+  },
+  "authorSourcesFound": {
+    "en": "Authors found",
+    "es": "Autores encontrados"
+  },
+  "authorSourcesOf": {
+    "en": "%1$s of %2$s",
+    "es": "%1$s de %2$s"
+  },
+  "authorSourcesWaiting": {
+    "en": "Still to look up",
+    "es": "Quedan por buscar"
+  },
+  "authorSourcesSlow": {
+    "en": "A large library can take a day.",
+    "es": "Una biblioteca grande puede tardar un día."
+  },
+  "authorSourcesAlso": {
+    "en": "Also ask %1$s",
+    "es": "Preguntar también a %1$s"
   }
 }

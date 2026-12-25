@@ -6,11 +6,13 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/domain/owner_place.dart';
 import 'package:wordperch_playground/domain/server_care.dart';
 import 'package:wordperch_playground/domain/server_matter.dart';
+import 'package:wordperch_playground/reader/market/item_page.dart';
 import 'package:wordperch_playground/reader/server/home_card.dart';
 import 'package:wordperch_playground/reader/server/moment.dart';
 import 'package:wordperch_playground/reader/server/settings_list.dart';
 
 import 'support/phone_tour.dart';
+import 'support/plugin_pages.dart';
 import 'support/server_inventory.dart';
 import 'support/update_pages.dart';
 
@@ -86,6 +88,10 @@ String _picture(WidgetTester tester) => tester
     .firstWhere((said) => said.properties.image ?? false)
     .properties
     .label!;
+
+String? _problems(WidgetTester tester) => tester
+    .widget<SettingsLine>(find.widgetWithText(SettingsLine, 'Problems'))
+    .value;
 
 String _title(WidgetTester tester) =>
     tester.widget<CardWords>(find.byType(CardWords)).title;
@@ -225,6 +231,75 @@ void main() {
     });
   }
 
+  testWidgets('a broken plugin is named, counted and leads to its page', (
+    tester,
+  ) async {
+    const broken = {
+      'id': 'plugin_failed:openlibrary',
+      'kind': 'plugin_failed',
+      'name': 'Open Library',
+      'action': 'open_plugins',
+      'since': 0,
+    };
+    for (final aside in [false, true]) {
+      await _open(
+        tester,
+        'all is well',
+        replies: {
+          'GET admin/alerts': {
+            'alerts': [if (!aside) broken],
+            'setAside': [if (aside) broken],
+          },
+          'GET admin/marketplace': pluginWaiting,
+        },
+        (tour) async {
+          expect(find.text('Everything’s fine'), findsNothing);
+          expect(_problems(tester), '1');
+          if (aside) return;
+          expect(_title(tester), 'Open Library stopped working');
+          expect(_picture(tester), 'The bird is looking at you.');
+          await tour.tap('See what’s wrong');
+          expect(find.byType(PluginItemPage), findsOne);
+        },
+      );
+    }
+  });
+
+  testWidgets('a warning this app does not know is still a warning', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      'all is well',
+      replies: {
+        'GET admin/alerts': {
+          'alerts': [
+            {
+              'id': 'roof_leaks:',
+              'kind': 'roof_leaks',
+              'action': 'open_roof',
+              'since': 0,
+            },
+          ],
+          'setAside': <Json>[],
+        },
+      },
+      (tour) async {
+        expect(find.text('Everything’s fine'), findsNothing);
+        expect(
+          _title(tester),
+          'Your server has a warning this app doesn’t know',
+        );
+        expect(_problems(tester), '1');
+        await tour.tap('Open Problems');
+        expect(
+          find.text('Your server has a warning this app doesn’t know'),
+          findsOne,
+        );
+      },
+    );
+  });
+
   testWidgets('an update that failed and the address lead to their pages', (
     tester,
   ) async {
@@ -262,8 +337,7 @@ void main() {
         },
         (tour) async {
           expect(_title(tester), title);
-          final row = find.widgetWithText(SettingsLine, 'Problems');
-          expect(tester.widget<SettingsLine>(row).value, '1');
+          expect(_problems(tester), '1');
           await tour.tap(action);
           expect(find.text(page), findsWidgets);
           expect(find.text('Your server'), findsNothing);

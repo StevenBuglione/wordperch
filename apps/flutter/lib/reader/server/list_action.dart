@@ -32,12 +32,13 @@ class ListAction extends StatelessWidget {
 typedef ListStep = ({String words, VoidCallback? run});
 
 class ListSteps extends StatelessWidget {
-  const ListSteps(this.steps, {super.key});
+  const ListSteps(this.steps, {this.start = ListMeasure.text, super.key});
   final List<ListStep> steps;
+  final double start;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(ListMeasure.text - 16, 2, 6, 2),
+    padding: EdgeInsets.fromLTRB(start - 16, 2, 6, 2),
     child: Wrap(
       alignment: WrapAlignment.spaceBetween,
       children: [for (final step in steps) CardLater(step.words, step.run)],

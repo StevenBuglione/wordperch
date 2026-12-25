@@ -43,7 +43,11 @@ const placeFiles = {
     '$admin/trusted_devices.dart',
   ],
   OwnerPlace.feedback: ['$admin/feedback.dart'],
-  OwnerPlace.libraries: ['$admin/libraries.dart', '$admin/lending.dart'],
+  OwnerPlace.libraries: [
+    '$admin/libraries.dart',
+    '$admin/lending.dart',
+    '$admin/author_sources.dart',
+  ],
   OwnerPlace.music: ['$admin/music.dart'],
   OwnerPlace.plugins: [
     '$market/plugins_page.dart',

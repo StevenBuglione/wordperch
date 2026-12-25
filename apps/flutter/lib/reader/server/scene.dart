@@ -167,13 +167,14 @@ class _ScenePainter extends CustomPainter {
   }
 
   double _besideSun(Offset letter) {
-    final sun = sky.sun ?? sky.moon;
-    if (sun == null) return 1;
     final seen = Offset(
       perchX + (letter.dx - perchX) * SceneMeasure.bird,
       SceneMeasure.book + (letter.dy - perchY) * SceneMeasure.bird,
     );
-    return seg((seen - sun).distance, 24, 40);
+    return [
+      for (final light in [?sky.sun, ?sky.moon])
+        seg((seen - light).distance, 24, 40),
+    ].fold(1, math.min);
   }
 
   void _book(double t) {

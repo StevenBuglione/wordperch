@@ -28,6 +28,8 @@ ServerSaid matterSaid(
       ServerFix.backups => w.careOpenBackups,
       ServerFix.libraries => w.careOpenLibrary,
       ServerFix.plugins => w.careOpenPlugins,
+      ServerFix.plugin => w.carePluginOpen,
+      ServerFix.problems => w.careOpenProblems,
       ServerFix.update => w.careOpenUpdate,
       ServerFix.address => w.careOpenAddress,
     },
@@ -96,13 +98,22 @@ String _part(ReaderStrings w, SetupPart part) => switch (part) {
     },
     note: w.addressAgainNote,
   ),
-  _ => (title: w.serverNewVersion, note: w.serverNewVersionNote(alert.name)),
+  'server_update' => (
+    title: w.serverNewVersion,
+    note: w.serverNewVersionNote(alert.name),
+  ),
+  ServerAlert.pluginFailed => (
+    title: w.carePluginFailed(alert.name),
+    note: w.carePluginFailedNote,
+  ),
+  _ => (title: w.careUnknown, note: w.careUnknownNote),
 };
 
 ServerPlace matterPlace(ServerMatter matter) => switch (matter) {
   AlertMatter(:final alert) => switch (alert.kind) {
+    _ when !alert.understood => ServerPlace.problems,
     'library_silent' => ServerPlace.libraries,
-    'approval_waiting' => ServerPlace.plugins,
+    'approval_waiting' || ServerAlert.pluginFailed => ServerPlace.plugins,
     'server_update' || 'update_failed' => ServerPlace.updates,
     'address_trouble' || 'sign_in_ends' => ServerPlace.address,
     'copy_failed' || 'copy_gone' => ServerPlace.storage,

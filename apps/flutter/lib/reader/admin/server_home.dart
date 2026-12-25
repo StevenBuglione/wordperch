@@ -2,15 +2,18 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/marketplace.dart';
 import '../../data/server_updates.dart';
 import '../../domain/server_care.dart';
 import '../../domain/server_matter.dart';
 import '../i18n/language.dart';
+import '../market/item_page.dart';
 import '../server/list_action.dart';
 import '../server/live_tile.dart';
 import '../server/moment.dart';
 import '../server/settings_list.dart';
 import '../settings/fresh.dart';
+import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import 'backups.dart';
 import 'common.dart';
@@ -151,14 +154,26 @@ class _ServerHomeState extends State<ServerHome>
   void _again() => unawaited(watch.look());
 
   void _act(ServerMatter matter) => switch (matter) {
-    AlertMatter(alert: ServerAlert(:final fix?)) => unawaited(_fix(fix)),
+    AlertMatter(:final alert) when alert.fix != null => unawaited(
+      _fix(alert.fix!, alert),
+    ),
     AlertMatter() => null,
     NeedMatter(need: ServerNeed.setup) => widget.setUp(),
     NeedMatter(need: ServerNeed.library) => widget.open(OwnerPlace.libraries),
     NeedMatter(need: ServerNeed.people) => widget.open(OwnerPlace.readers),
   };
 
-  Future<void> _fix(ServerFix fix) => watch.during(() async {
+  Future<void> _openPlugin(String id) async {
+    final shop = PluginShop(api);
+    final item = (await shop.browse()).items
+        .where((one) => one.id == id)
+        .firstOrNull;
+    if (!mounted) return;
+    if (item == null) return widget.open(OwnerPlace.plugins);
+    await openPreference<void>(context, PluginItemPage(shop, item));
+  }
+
+  Future<void> _fix(ServerFix fix, ServerAlert alert) => watch.during(() async {
     switch (fix) {
       case ServerFix.backUp:
         await api.call(Operation.startBackupJob);
@@ -169,6 +184,10 @@ class _ServerHomeState extends State<ServerHome>
         widget.open(OwnerPlace.libraries);
       case ServerFix.plugins:
         widget.open(OwnerPlace.plugins);
+      case ServerFix.plugin:
+        await _openPlugin(alert.subject);
+      case ServerFix.problems:
+        widget.open(OwnerPlace.problems);
       case ServerFix.update:
         widget.open(OwnerPlace.updates);
       case ServerFix.address:
