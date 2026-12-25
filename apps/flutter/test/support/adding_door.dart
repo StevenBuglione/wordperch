@@ -131,6 +131,11 @@ class AddingStandIn implements AddingDoor {
     closed: closed ?? item.closed,
   );
 
+  void close(String id, LookupClosed why) {
+    final item = _find(id);
+    _set(item, lookup: item.lookup, closed: why);
+  }
+
   void learn(String id, BookLookup? lookup, {ArrivalFit? fit}) =>
       _set(_find(id), lookup: lookup, fit: fit);
 

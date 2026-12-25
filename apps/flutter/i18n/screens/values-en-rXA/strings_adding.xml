@@ -108,6 +108,9 @@
     <string name="adding_fact_author">⟦Åûţĥöŕ ŏñ⟧</string>
     <string name="adding_fact_about">⟦Åƀöûţ ŏñ⟧</string>
     <string name="adding_fact_publisher">⟦Þûƀļîšĥéŕ ŏñé⟧</string>
+    <string name="adding_fact_subtitle">⟦Šûƀţîţļé ŏñ⟧</string>
+    <string name="adding_fact_first_published">⟦Ƒîŕšţ þûƀļîšĥéđ ŏñé⟧</string>
+    <string name="adding_fact_subjects">⟦Šûƀĵéçţš ŏñ⟧</string>
     <string name="adding_fact_book_number">⟦Ɓööķ ñûɱƀéŕ ŏñé⟧</string>
     <string name="adding_fact_series_book">⟦%1$s, ƀööķ %2$s ŏñ⟧</string>
     <string name="adding_fact_add">⟦Åđđ ŏ⟧</string>

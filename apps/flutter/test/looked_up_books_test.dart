@@ -346,6 +346,64 @@ void main() {
     }
   }
 
+  testWidgets('a book made private meanwhile stops offering to look', (
+    tester,
+  ) async {
+    final door = AddingStandIn(
+      mayLookUp: true,
+      landings: const {
+        'river.epub': Landing(lookup: BookLookup(BookIdentity.certain)),
+      },
+    );
+    await visitAdding(tester, door, (visit) async {
+      await visit.pick(['river.epub']);
+      door.close('a1', LookupClosed.keptFromAi);
+      await _details(visit);
+      await tester.scrollUntilVisible(
+        find.textContaining('private from AI'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Look it up again'), findsNothing);
+    });
+  });
+
+  testWidgets('found details have plain names and no numbers of a source', (
+    tester,
+  ) async {
+    const from = FactOrigin.source;
+    final door = AddingStandIn(
+      landings: const {'river.epub': Landing(title: 'The River Gate')},
+    );
+    door.details['a1'] = const BookFacts(
+      [
+        BookFact('title', 'The River Gate', editable: true),
+        BookFact('date', '2008-04-01'),
+        BookFact('subtitle', 'A novel', origin: from, source: _source),
+        BookFact('firstPublished', 1999, origin: from, source: _source),
+        BookFact('pages', 312, origin: from, source: _source),
+        BookFact('subjects', ['Ferries'], origin: from, source: _source),
+      ],
+      identifiers: [
+        BookFact('isbn', '9780000000002'),
+        BookFact('made-up-work', 'w1', origin: from, source: _source),
+      ],
+    );
+    await visitAdding(tester, door, (visit) async {
+      await visit.pick(['river.epub']);
+      await _details(visit);
+      await tester.scrollUntilVisible(
+        find.text('9780000000002'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      for (final name in ['Subtitle', 'First published', 'Pages', 'Subjects']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(find.text('w1'), findsNothing);
+    });
+  });
+
   testWidgets('without any source nothing offers to look', (tester) async {
     await visitAdding(tester, AddingStandIn(), (visit) async {
       await visit.pick(['river.epub']);

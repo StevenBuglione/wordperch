@@ -108,6 +108,9 @@
     <string name="adding_fact_author">Autor</string>
     <string name="adding_fact_about">Sinopsis</string>
     <string name="adding_fact_publisher">Editorial</string>
+    <string name="adding_fact_subtitle">Subtítulo</string>
+    <string name="adding_fact_first_published">Primera publicación</string>
+    <string name="adding_fact_subjects">Temas</string>
     <string name="adding_fact_book_number">Número de libro</string>
     <string name="adding_fact_series_book">%1$s, libro %2$s</string>
     <string name="adding_fact_add">Añadir</string>

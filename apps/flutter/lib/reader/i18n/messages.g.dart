@@ -71,8 +71,11 @@ class ReaderStrings {
   String get addingFactAdd => _language == 'es' ? "Añadir" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ŏ⟧" : "Add";
   String get addingFactAuthor => _language == 'es' ? "Autor" : kDebugMode && _language == 'en-XA' ? "⟦Åûţĥöŕ ŏñ⟧" : "Author";
   String get addingFactBookNumber => _language == 'es' ? "Número de libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ ñûɱƀéŕ ŏñé⟧" : "Book number";
+  String get addingFactFirstPublished => _language == 'es' ? "Primera publicación" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîŕšţ þûƀļîšĥéđ ŏñé⟧" : "First published";
   String get addingFactPublisher => _language == 'es' ? "Editorial" : kDebugMode && _language == 'en-XA' ? "⟦Þûƀļîšĥéŕ ŏñé⟧" : "Publisher";
   String addingFactSeriesBook(Object? v1, Object? v2) => _language == 'es' ? "$v1, libro $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1, ƀööķ $v2 ŏñ⟧" : "$v1, book $v2";
+  String get addingFactSubjects => _language == 'es' ? "Temas" : kDebugMode && _language == 'en-XA' ? "⟦Šûƀĵéçţš ŏñ⟧" : "Subjects";
+  String get addingFactSubtitle => _language == 'es' ? "Subtítulo" : kDebugMode && _language == 'en-XA' ? "⟦Šûƀţîţļé ŏñ⟧" : "Subtitle";
   String get addingFactTitle => _language == 'es' ? "Título" : kDebugMode && _language == 'en-XA' ? "⟦Ţîţļé ŏñ⟧" : "Title";
   String addingFileOnlySays(Object? v1) => _language == 'es' ? "El archivo solo dice «$v1»." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƒîļé öñļý šåýš “$v1”. ŏñé ţŵŏ⟧" : "The file only says “$v1”.";
   String get addingFilled => _language == 'es' ? "Ya están sus detalles." : kDebugMode && _language == 'en-XA' ? "⟦Îţš đéţåîļš åŕé îñ. ŏñé ţŵ⟧" : "Its details are in.";
