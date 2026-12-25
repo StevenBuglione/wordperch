@@ -380,6 +380,32 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
+        path: "/api/v2/display/phone",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "getDisplayPhone",
+            summary: None,
+            description: Some("Whether a phone of this reader is open now, so the TV can ask it to be its input."),
+            needs: Needs::Permission(Permission::ReadOwn),
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "OK",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::DisplayPhone>(),
+                    }],
+                ),
+                error("401"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/display/commands",
         parameters: &[],
         operations: &[Operation {

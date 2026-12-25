@@ -13,6 +13,7 @@ import '../ask_controller.dart';
 import '../chat/message.dart';
 import '../chat/terms.dart';
 import '../components.dart';
+import '../guest/hand_panel.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_page.dart';
@@ -114,7 +115,20 @@ class CouchTalkState extends State<CouchTalk> {
   }
 
   VoidCallback? _open(AnswerSource source) => switch (source.kind) {
-    SourceKind.web => null,
+    SourceKind.web => switch ((widget.session.tv?.guest, source.url)) {
+      (final guest?, final link?)
+          when guest.canHandOver && link.startsWith('https://') =>
+        () => unawaited(
+          continueOnPhone(
+            context,
+            guest,
+            HandKind.source,
+            title: source.label,
+            link: link,
+          ),
+        ),
+      _ => null,
+    },
     SourceKind.chat => switch ((source.thread, widget.openChat)) {
       (final thread?, final open?) => () => open(thread),
       _ => null,

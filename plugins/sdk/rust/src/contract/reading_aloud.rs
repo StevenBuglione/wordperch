@@ -1,5 +1,6 @@
 use super::{Checked, Finding};
 use crate::manifest::READING_ALOUD;
+use crate::speech::places::{Place, can_follow};
 use crate::test_host::{ServiceFault, ServiceSent, TestHost};
 use crate::{MOST_TEXT, Plugin, SpeechFailure, SpeechRequest};
 
@@ -260,8 +261,49 @@ pub fn the_passage_is_never_kept<P: Plugin + Default>(host: fn() -> TestHost<P>)
     Ok(())
 }
 
+pub fn words_are_where_they_say<P: Plugin + Default>(host: fn() -> TestHost<P>) -> Checked {
+    let voice = voice(host)?;
+    let told = host().word_times(passage(TEXT, &voice, 100)).or_else(|failure| {
+        wrong(
+            &format!("speak() failed on the answers you recorded: {failure:?}"),
+            "Record an answer with word times for the passage, in the form your service sends them.",
+        )
+    })?;
+    let words = told.unwrap_or_default();
+    if words.is_empty() {
+        return wrong(
+            "the plugin exports word_times, and the reading told no word",
+            "Return true from Reading::tells_words, and the words from Reading::words as they arrive.",
+        );
+    }
+    let text: Vec<char> = TEXT.chars().collect();
+    let mut last = None;
+    for word in words {
+        let place = Place {
+            start: word.start,
+            end: word.end,
+            from_ms: word.from_ms,
+            to_ms: word.to_ms,
+        };
+        if !can_follow(&text, last, place) {
+            return wrong(
+                &format!("WordPerch leaves out {word:?}, so that word is never marked"),
+                "Give whole words in order, as characters of SpeechRequest::text. WordPlaces finds them for you.",
+            );
+        }
+        last = Some(place);
+    }
+    Ok(())
+}
+
 #[macro_export]
 macro_rules! reading_aloud_contract {
+    ($host:ident, word_times) => {
+        $crate::reading_aloud_contract!($host);
+        $crate::__contract_tests! { reading_aloud_word_times_contract, "reading-aloud", $host, $crate::contract::reading_aloud;
+            words_are_where_they_say,
+        }
+    };
     ($host:ident) => {
         $crate::__contract_tests! { reading_aloud_contract, "reading-aloud", $host, $crate::contract::reading_aloud;
             the_manifest_declares_it,

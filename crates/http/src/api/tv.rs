@@ -1,5 +1,6 @@
 mod held;
 pub(super) mod live;
+mod near;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
@@ -40,6 +41,7 @@ pub(super) enum Route {
     State,
     Left,
     Commands,
+    Near,
     Screens,
 }
 
@@ -50,6 +52,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::PUT, "display/state") => return Some(Route::State),
         (&Method::DELETE, "display/state") => return Some(Route::Left),
         (&Method::GET, "display/commands") => return Some(Route::Commands),
+        (&Method::GET, "display/phone") => return Some(Route::Near),
         (&Method::GET, "devices/now") => return Some(Route::Screens),
         _ => {}
     }
@@ -76,6 +79,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::State => (Private::Before, held::state(api, &mut call).await),
         Route::Left => (Private::Before, held::left(api, &call.parts).await),
         Route::Commands => (Private::Before, held::commands(api, &call.parts).await),
+        Route::Near => (Private::Before, held::near(api, &call.parts).await),
         Route::Screens => (Private::Before, held::devices(api, &call.parts).await),
     };
     Ok(finish(private, result))

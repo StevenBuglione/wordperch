@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 import 'api.dart';
 import 'device_storage.dart';
 import 'native_settings.dart'
@@ -28,6 +30,7 @@ class WaitingPlaces {
   final DeviceStorage? _device;
   final String _key;
   final open = <String>{};
+  final arrived = ValueNotifier<({String book, int times})?>(null);
   Map<String, WaitingPlace>? _all;
   Future<void> _writing = Future.value();
   bool _sending = false;
@@ -109,6 +112,7 @@ class WaitingPlaces {
     if (href != null && (place.href != href || place.offset != offset)) return;
     all.remove(book);
     await _write();
+    arrived.value = (book: book, times: (arrived.value?.times ?? 0) + 1);
   }
 
   Future<void> send() async {

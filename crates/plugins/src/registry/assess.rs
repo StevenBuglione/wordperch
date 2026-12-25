@@ -180,11 +180,12 @@ mod tests {
     #[test]
     fn the_api_range_must_include_this_servers_api() {
         assert!(compatible(&range("2.0", None)));
-        assert!(compatible(&range("2.8", Some("2.8"))));
-        assert!(!compatible(&range("2.0", Some("2.7"))));
+        assert!(compatible(&range("2.9", Some("2.9"))));
+        assert!(!compatible(&range("2.0", Some("2.8"))));
         assert!(compatible(&range("2.0", Some("3.5"))));
         assert!(!compatible(&range("1.0", None)), "another major");
-        assert!(!compatible(&range("2.9", None)), "a newer minor");
+        assert!(compatible(&range("2.8", None)), "an earlier minor");
+        assert!(!compatible(&range("2.10", None)), "a newer minor");
         assert!(!compatible(&range("2.0", Some("x"))), "an unreadable max");
         assert!(!compatible(&range("2", None)));
         assert!(!compatible(&range("2.00000", None)), "five digits");
@@ -196,11 +197,11 @@ mod tests {
     fn the_mismatch_sentence_names_the_range() {
         assert_eq!(
             mismatch(&range("1.0", None)),
-            "Made for plugin API 1.0 and later; this server has 2.8."
+            "Made for plugin API 1.0 and later; this server has 2.9."
         );
         assert_eq!(
             mismatch(&range("1.0", Some("1.9"))),
-            "Made for plugin API 1.0 to 1.9; this server has 2.8."
+            "Made for plugin API 1.0 to 1.9; this server has 2.9."
         );
     }
 }

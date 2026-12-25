@@ -24,7 +24,7 @@ use crate::records::Entry;
 use crate::{
     Audio, BookFacts, BookQuery, Caller, Contributions, HookFailure, MetadataCandidate, Method, Passage, Plugin,
     Question, ReaderEvent, Request, Response, SpeechFailure, SpeechRequest, Summary, ViewAction, ViewNode, ViewRequest,
-    Voice, contribution_problems, match_path,
+    Voice, Word, contribution_problems, match_path,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -400,6 +400,18 @@ impl<P: Plugin + Default> TestHost<P> {
                 parts.push(part);
             }
             Ok((reading.audio(), parts))
+        })
+    }
+
+    pub fn word_times(&self, request: SpeechRequest) -> Result<Option<Vec<Word>>, SpeechFailure> {
+        self.on(None, |plugin, _| {
+            let mut reading = plugin.speak(request)?;
+            let mut words = Vec::new();
+            while reading.next()?.is_some() {
+                words.extend(reading.words());
+            }
+            words.extend(reading.words());
+            Ok(reading.tells_words().then_some(words))
         })
     }
 

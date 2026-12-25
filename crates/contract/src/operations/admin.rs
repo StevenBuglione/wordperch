@@ -12,5 +12,6 @@ pub(super) mod readers;
 pub(super) mod recipes;
 pub(super) mod setup;
 pub(super) mod sources;
+pub(super) mod tidy;
 pub(super) mod updates;
 pub(super) mod upkeep;

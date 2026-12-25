@@ -59,6 +59,10 @@ Each line must pass all of this, or it is left out whole. No line is ever cut or
 4. **No invented details.** A number, or words in quote marks, must be in one of its passages.
 5. **It fits:** 75 characters for `short`, 140 for `now`, 95 for `open`, 70 for `present`, 60 for `path`.
 
+## One question, kept beside it
+
+The same request also returns `ask`: one question about something that matters, with the points a good answer has. It is for [Test me](test-me.md). It is kept in the same row, beside the page and not in it, so neither the page nor the voice shows it. Its points pass the checks above. With fewer than two good ones it is dropped, and the page stands. A page kept before there was an `ask` still counts.
+
 Without `now` there is no written page. Without `short` only the sentence is missing. At most two `open`, three `present` and six `path` lines are kept, `path` in the book's order.
 
 **What no check can prove** is that a line is a fair reading of its passage. "Charlotte is his wife" passes if every word in it is known. The passage is one tap away, and that is what the reader has to go by.

@@ -29,12 +29,14 @@ class TvNote extends StatefulWidget {
     this.start,
     this.quote, {
     this.speech,
+    this.handed,
     super.key,
   });
   final Notebook notebook;
   final String book, href, quote;
   final int chapter, start;
   final Dictation? speech;
+  final ValueChanged<String>? handed;
   @override
   State<TvNote> createState() => _TvNoteState();
 }
@@ -98,6 +100,7 @@ class _TvNoteState extends State<TvNote> {
           words,
           id,
         );
+        widget.handed?.call(id);
       } else {
         await notes.notes.add(widget.book, {
           'href': widget.href,

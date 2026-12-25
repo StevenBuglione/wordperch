@@ -4,7 +4,7 @@ use rusqlite::params;
 use serde_json::{Value, json};
 use wordperch_core::utf16;
 use wordperch_intelligence_api::returning::{Made, ReturningCalls as _, Whose};
-use wordperch_intelligence_api::rules::returning::{Line, Spot, Told, material};
+use wordperch_intelligence_api::rules::returning::{Line, Page, Spot, Told, material};
 use wordperch_intelligence_api::voice::Place;
 
 use super::super::ai::space::tests::script::Step;
@@ -54,13 +54,16 @@ fn made() -> Made {
             offset: 900,
         },
         model: "small".into(),
-        told: Told {
-            short: Some(now.clone()),
-            now,
-            open: Vec::new(),
-            present: Vec::new(),
-            ideas: false,
-            path: Vec::new(),
+        page: Page {
+            told: Told {
+                short: Some(now.clone()),
+                now,
+                open: Vec::new(),
+                present: Vec::new(),
+                ideas: false,
+                path: Vec::new(),
+            },
+            ask: None,
         },
     }
 }
@@ -133,6 +136,7 @@ impl World {
             "open": [self.line("Will Corvane take the lantern?", WALKED)],
             "present": [],
             "path": [self.line("Mara walks past the stones", WALKED)],
+            "ask": {"text": "", "points": []},
         })
     }
 
@@ -429,4 +433,27 @@ async fn the_sentence_on_home_is_only_for_the_place_it_was_written_for() {
     world.read(ANN, "e1", "two", 1_101);
     assert_eq!(sentence(), None);
     assert_eq!(world.requests(), 0);
+}
+
+#[tokio::test]
+async fn the_question_is_kept_beside_the_page_and_never_shown_with_it() {
+    let world = returned();
+    let mut answer = world.answer();
+    answer["ask"] = json!({
+        "text": "Why does the bell matter to Mara?",
+        "points": [world.line("Jory Vale rings it", RANG), world.line("Mara is on her way", WALKED)],
+    });
+    world.will(vec![Step::Fill(answer)]);
+    let lines = world.asks().await;
+    assert_eq!(lines[1]["state"], "ready");
+    let shown = world.shown().await;
+    assert_eq!(shown["told"], lines[1]["told"]);
+    assert!(!format!("{lines:?}{shown}").contains("matter to Mara"));
+    let seen = Asks::seen::<Ports<Tested>>(&world.db, whose()).unwrap();
+    let ask = seen.ask.unwrap();
+    assert_eq!(
+        (ask.text.as_str(), ask.points.len()),
+        ("Why does the bell matter to Mara?", 2)
+    );
+    assert_eq!(ask.points[0].from[0].quote, RANG);
 }

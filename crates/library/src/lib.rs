@@ -25,6 +25,7 @@ pub mod shelves;
 pub mod showcase;
 pub mod source;
 pub mod suggestions;
+mod tidy;
 pub mod works;
 
 use wordperch_store::{Error, Result};

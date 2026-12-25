@@ -45,6 +45,8 @@ class _Away extends Fake implements Catalog {
     String status = 'all',
     String sort = 'added',
     int? wpm,
+    bool letters = false,
+    int? at,
   }) async => throw const ApiFailure(503, 'unavailable');
 }
 
