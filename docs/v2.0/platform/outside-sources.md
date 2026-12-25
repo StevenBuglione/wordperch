@@ -39,7 +39,7 @@ The server keeps what the admin agreed to: the hosts and the fields. An update t
 
 ## What is sent
 
-Author names, titles and identifiers. Nothing about a reader is sent. A source can still tell two things from the requests themselves: when an author is asked about, which is soon after a reader opens the page, and in which languages. A book that any reader keeps private from AI is left out, and an author known only from such books is never looked up. `WORDPERCH_OUTSIDE_SOURCES=off` stops every lookup, whatever plugins are on. Every test server and the sample server use it.
+Author names, titles and identifiers. Nothing about a reader is sent. Books someone added for themselves only are asked about like all others, without saying whose they are. An admin reads that on About your authors and on the source's page under Plugins. A source can still tell two things from the requests themselves: when an author is asked about, which is soon after a reader opens the page, and in which languages. A book that any reader keeps private from AI is left out, and an author known only from such books is never looked up. `WORDPERCH_OUTSIDE_SOURCES=off` stops every lookup, whatever plugins are on. Every test server and the sample server use it.
 
 ## Which person is meant
 
