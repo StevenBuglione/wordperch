@@ -200,6 +200,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type LibraryCatalogStates: wordperch_library_api::catalog::states::States<wordperch_store::Sqlite>;
     type LibraryCatalogSync: wordperch_library_api::catalog::sync::Sync<wordperch_store::Sqlite>;
     type LibraryCoverChecks: wordperch_library_api::cover_checks::CoverChecks<wordperch_store::Sqlite>;
+    type LibraryOwnCovers: wordperch_library_api::own_covers::OwnCovers<wordperch_store::Sqlite>;
     type LibraryFirstPublished: wordperch_library_api::first_published::FirstPublished<wordperch_store::Sqlite>;
     type LibraryFitting: wordperch_library_api::fitting::Fitting;
     type LibraryPlacing: wordperch_library_api::fitting::Placing<wordperch_store::Sqlite>;
@@ -380,6 +381,7 @@ impl Services for Tested {
     type LibraryCatalogStates = wordperch_library::Library;
     type LibraryCatalogSync = wordperch_library::Library;
     type LibraryCoverChecks = wordperch_library::Library;
+    type LibraryOwnCovers = wordperch_library::Library;
     type LibraryFirstPublished = wordperch_library::Library;
     type LibraryFitting = wordperch_library::Library;
     type LibraryPlacing = wordperch_library::Library;

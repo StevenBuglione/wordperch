@@ -6598,6 +6598,7 @@ final class BookDetail {
     this.about,
     this.series,
     this.shared,
+    this.ownCover,
   });
 
   factory BookDetail.fromJson(Json json) => BookDetail(
@@ -6610,6 +6611,7 @@ final class BookDetail {
     about: switch (json['about']) { null => null, final v => BookAbout.fromJson(v as Json) },
     series: switch (json['series']) { null => null, final v => BookSeries.fromJson(v as Json) },
     shared: switch (json['shared']) { null => null, final v => v as bool },
+    ownCover: switch (json['ownCover']) { null => null, final v => BookOwnCover.fromJson(v as Json) },
   );
 
   final HomeBook book;
@@ -6621,6 +6623,7 @@ final class BookDetail {
   final BookAbout? about;
   final BookSeries? series;
   final bool? shared;
+  final BookOwnCover? ownCover;
 
   Json toJson() => {
     'book': book.toJson(),
@@ -6632,6 +6635,7 @@ final class BookDetail {
     if (about != null) 'about': about!.toJson(),
     if (series != null) 'series': series!.toJson(),
     if (shared != null) 'shared': shared!,
+    if (ownCover != null) 'ownCover': ownCover!.toJson(),
   };
 }
 
@@ -6669,6 +6673,43 @@ final class BookEnrichment {
     'quote': quote,
     'quoteHref': quoteHref,
   };
+}
+
+final class BookFoundCover {
+  const BookFoundCover({
+    required this.kind,
+    this.name_,
+  });
+
+  factory BookFoundCover.fromJson(Json json) => BookFoundCover(
+    kind: switch (json['kind']) { final v? => BookFoundCoverKind.fromJson(v), _ => throw const FormatException('kind') },
+    name_: switch (json['name']) { null => null, final v => v as String },
+  );
+
+  final BookFoundCoverKind kind;
+  final String? name_;
+
+  Json toJson() => {
+    'kind': kind.toJson(),
+    if (name_ != null) 'name': name_!,
+  };
+}
+
+enum BookFoundCoverKind {
+  file('file'),
+  library('library'),
+  source('source'),
+  none('none');
+
+  const BookFoundCoverKind(this.wire);
+  final String wire;
+
+  static BookFoundCoverKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown BookFoundCoverKind: $value'),
+  );
+
+  String toJson() => wire;
 }
 
 final class BookHistory {
@@ -6941,6 +6982,34 @@ enum BookMusicSet {
   );
 
   String toJson() => wire;
+}
+
+final class BookOwnCover {
+  const BookOwnCover({
+    this.version,
+    this.you,
+    required this.editable,
+    required this.found,
+  });
+
+  factory BookOwnCover.fromJson(Json json) => BookOwnCover(
+    version: switch (json['version']) { null => null, final v => v as String },
+    you: switch (json['you']) { null => null, final v => v as bool },
+    editable: switch (json['editable']) { final v? => v as bool, _ => throw const FormatException('editable') },
+    found: switch (json['found']) { final v? => BookFoundCover.fromJson(v as Json), _ => throw const FormatException('found') },
+  );
+
+  final String? version;
+  final bool? you;
+  final bool editable;
+  final BookFoundCover found;
+
+  Json toJson() => {
+    if (version != null) 'version': version!,
+    if (you != null) 'you': you!,
+    'editable': editable,
+    'found': found.toJson(),
+  };
 }
 
 final class BookPrivacy {

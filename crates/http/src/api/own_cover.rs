@@ -1,0 +1,189 @@
+use std::sync::Arc;
+
+use axum::body::to_bytes;
+use axum::http::request::Parts;
+use axum::http::{StatusCode, header};
+use axum::response::Response;
+use rusqlite::Connection;
+use wordperch_content::picture::{LARGEST_FILE, portrait};
+use wordperch_contract::types::{BookFoundCover, BookFoundCoverKind, BookOwnCover};
+use wordperch_kavita_api::cover::Cover;
+use wordperch_library_api::own_covers::{OwnCovers as _, Picture, Seen, Target};
+use wordperch_library_api::showcase::Covers as _;
+use wordperch_permissions_api::Permission;
+use wordperch_store::{Error, now};
+
+use super::Api;
+use super::access::{self, Admitted};
+use super::account::{Call, Stop, ok, personal, sent_from_here, token};
+use super::book::{Own, book_copy};
+use super::catalog::reader;
+use super::support::error;
+use crate::Services;
+
+const DRAWN: &str = "image/jpeg";
+
+fn may<S: Services>(who: Option<&Admitted>, target: &Target, lent: bool) -> bool {
+    !lent && who.is_some_and(|who| target.private || who.may::<S>(Permission::EditDetails))
+}
+
+pub(super) fn chosen<S: Services>(db: &Connection, seen: Seen<'_>) -> wordperch_store::Result<Option<Cover>> {
+    let Some(own) = S::LibraryOwnCovers::shown(db, seen)? else {
+        return Ok(None);
+    };
+    let picture = S::LibraryOwnCovers::picture(db, &own.copy)?;
+    Ok(picture.map(|bytes| Cover {
+        content_type: DRAWN,
+        bytes,
+    }))
+}
+
+fn beneath<S: Services>(db: &Connection, place: &Place) -> wordperch_store::Result<BookFoundCover> {
+    let found = S::LibraryOwnCovers::beneath(db, &place.copy)?;
+    let kind = match &found {
+        Some(found) if found.bare => BookFoundCoverKind::None,
+        Some(found) if found.added => BookFoundCoverKind::File,
+        Some(_) | None => BookFoundCoverKind::Library,
+    };
+    let name = || {
+        found
+            .and_then(|found| found.library)
+            .unwrap_or_else(|| place.library.clone())
+    };
+    Ok(BookFoundCover {
+        name: (kind == BookFoundCoverKind::Library).then(name),
+        kind,
+    })
+}
+
+fn told<S: Services>(
+    db: &Connection,
+    seen: Seen<'_>,
+    who: Option<&Admitted>,
+    place: &Place,
+) -> wordperch_store::Result<BookOwnCover> {
+    let target = S::LibraryOwnCovers::target(db, seen)?;
+    let own = S::LibraryOwnCovers::shown(db, seen)?;
+    Ok(BookOwnCover {
+        you: own
+            .as_ref()
+            .is_some_and(|own| own.by.as_deref() == Some(seen.principal)),
+        version: own.map(|own| own.version),
+        editable: may::<S>(who, &target, place.lent),
+        found: beneath::<S>(db, place)?,
+    })
+}
+
+pub(super) async fn of<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    principal: &str,
+    book: &str,
+    place: Place,
+) -> Result<BookOwnCover, Stop> {
+    let who = access::of(parts).ok().cloned();
+    let (principal, book) = (principal.to_owned(), book.to_owned());
+    Ok(api
+        .db(move |store| {
+            store.read(|db| {
+                let seen = Seen {
+                    principal: &principal,
+                    book: &book,
+                    copy: &place.copy,
+                };
+                told::<S>(db, seen, who.as_ref(), &place)
+            })
+        })
+        .await?)
+}
+
+#[derive(Debug, Clone, Default)]
+pub(super) struct Place {
+    copy: String,
+    library: String,
+    lent: bool,
+}
+
+impl Place {
+    pub(super) fn of<K>(own: &Own<K>, lent: bool) -> Self {
+        Self {
+            copy: own.copy.clone(),
+            library: own.label(),
+            lent,
+        }
+    }
+}
+
+async fn place<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: &str) -> Result<Place, Stop> {
+    let token = token(api, parts, false).await?;
+    let reader = reader(api, token, false).await?;
+    let (own, loan) = book_copy(api, &reader, book).await?;
+    Ok(Place::of(&own, loan.is_some()))
+}
+
+async fn change<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    book: String,
+    place: Place,
+    picture: Option<(String, Vec<u8>)>,
+) -> Result<Response, Stop> {
+    let who = access::of(parts)?.clone();
+    let assets = api.config.assets.clone();
+    let told = personal(api, parts, false, true, move |db, grant, _| {
+        let seen = Seen {
+            principal: &grant.id,
+            book: &book,
+            copy: &place.copy,
+        };
+        let target = S::LibraryOwnCovers::target(db, seen)?;
+        if !may::<S>(Some(&who), &target, place.lent) {
+            return Err(Error::Failure("permission_denied"));
+        }
+        match &picture {
+            Some((version, bytes)) => {
+                S::LibraryOwnCovers::choose(db, &target.copy, Picture { version, bytes }, &grant.id, now())?;
+            }
+            None => S::LibraryOwnCovers::take_back(db, &target.copy)?,
+        }
+        S::LibraryShowcase::forget(&assets, &book)
+            .map_err(|_| Error::Internal("the cover before could not be taken off the sign-in page"))?;
+        told::<S>(db, seen, Some(&who), &place)
+    })
+    .await?;
+    api.home.catalog_changed();
+    Ok(ok(&told))
+}
+
+pub(super) async fn replace<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
+    sent_from_here(api, &call.parts)?;
+    let kind = call.parts.headers.get(header::CONTENT_TYPE);
+    if kind.is_none_or(|kind| kind != "application/octet-stream") {
+        return Err(Stop::Reply(error(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "expected_binary",
+        )));
+    }
+    let place = place(api, &call.parts, &book).await?;
+    let bytes = to_bytes(std::mem::take(&mut call.body), LARGEST_FILE)
+        .await
+        .map_err(|_| Stop::Reply(error(StatusCode::PAYLOAD_TOO_LARGE, "request_too_large")))?;
+    let helper = api
+        .prepare
+        .helper
+        .clone()
+        .ok_or(Stop::Fail(Error::Internal("no content helper")))?;
+    let drawn = tokio::task::spawn_blocking(move || portrait(&helper, &bytes))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .ok_or(Stop::Fail(Error::Internal("a cover could not be drawn")))?
+        .ok_or(Stop::Fail(Error::Failure("invalid_cover")))?;
+    change(api, &call.parts, book, place, Some((drawn.version, drawn.large))).await
+}
+
+pub(super) async fn take_back<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
+    sent_from_here(api, parts)?;
+    let place = place(api, parts, &book).await?;
+    change(api, parts, book, place, None).await
+}

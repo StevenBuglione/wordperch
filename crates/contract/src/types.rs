@@ -86,16 +86,16 @@ pub use authors::{
 };
 pub use books::{
     Arriving, AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab,
-    AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookDetail, BookEnrichment, BookLoans, BookSeries,
-    CatalogProgress, CatchUpAsk, CatchUpChapter, CatchUpLine, CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark,
-    CatchUpState, CatchUpTold, Challenge, ChapterDebrief, ContentsEntry, CoverBook, CoverChoice, CoverState,
-    DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
-    ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy,
-    ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookRating,
-    ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave,
-    StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TrialChoice, WordLocation, WordLookup,
-    WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer,
-    XrayPerson,
+    AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookDetail, BookEnrichment, BookFoundCover,
+    BookFoundCoverKind, BookLoans, BookOwnCover, BookSeries, CatalogProgress, CatchUpAsk, CatchUpChapter, CatchUpLine,
+    CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark, CatchUpState, CatchUpTold, Challenge, ChapterDebrief,
+    ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue,
+    NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote,
+    ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo,
+    Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord,
+    StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions,
+    TrialChoice, WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind,
+    XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
@@ -302,6 +302,9 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<BookEnrichment>();
     registry.include::<BookHistory>();
     registry.include::<BookLoans>();
+    registry.include::<BookOwnCover>();
+    registry.include::<BookFoundCover>();
+    registry.include::<BookFoundCoverKind>();
     registry.include::<BookMarks>();
     registry.include::<BookMarksChange>();
     registry.include::<BookPrivacy>();

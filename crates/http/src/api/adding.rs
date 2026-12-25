@@ -24,6 +24,7 @@ use wordperch_folders_api::adding::{
 };
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::members::Members as _;
+use wordperch_library_api::own_covers::OwnCovers as _;
 use wordperch_library_api::showcase::Covers as _;
 use wordperch_permissions_api::Permission;
 use wordperch_store::{Error, now};
@@ -315,6 +316,7 @@ async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Re
         } = S::Adding::item(db, at, &id)?
         {
             fitting::leave::<S>(db, &entry, now)?;
+            S::LibraryOwnCovers::removed(db, &entry)?;
         }
         S::Adding::remove(db, at, &id)?;
         Ok(grant.id.clone())
@@ -333,6 +335,7 @@ async fn gone<S: Services>(api: &Arc<Api<S>>, reader: &str) {
 }
 
 pub(super) fn forget<S: Services>(db: &Connection, reader: &str, now: i64) -> wordperch_store::Result<Vec<String>> {
+    S::LibraryOwnCovers::forget(db, reader)?;
     let Some(gone) = S::Adding::forget(db, reader, now)? else {
         return Ok(Vec::new());
     };

@@ -7,6 +7,7 @@ use wordperch_library_api::catalog::states::{LivePlace, States as _};
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::loans::Loans as _;
 use wordperch_library_api::offline::Offline as _;
+use wordperch_library_api::own_covers::Seen;
 use wordperch_reading_api::position::Position as _;
 
 use rusqlite::Connection;
@@ -256,10 +257,17 @@ impl<K> Own<K> {
 
 pub(super) type Order = Option<Result<Vec<String>, Failure>>;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Which {
+    Shown,
+    Found,
+}
+
 pub(super) async fn book_cover<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
+    which: Which,
 ) -> Result<wordperch_kavita_api::cover::Cover, Stop> {
     let (
         Own {
@@ -271,6 +279,23 @@ pub(super) async fn book_cover<S: Services>(
         },
         loan,
     ) = book_copy(api, reader, book).await?;
+    let (principal, wanted, asked) = (reader.grant.id.clone(), copy.clone(), book.to_owned());
+    let own = api
+        .db(move |store| {
+            store.read(|db| {
+                let seen = Seen {
+                    principal: &principal,
+                    book: &asked,
+                    copy: &wanted,
+                };
+                super::own_cover::chosen::<S>(db, seen)
+            })
+        })
+        .await?;
+    if let Some(cover) = own.filter(|_| which == Which::Shown) {
+        current(api, &upstream.source).await?;
+        return closed(api, reader, loan.as_ref(), Ok(cover)).await;
+    }
     let chapter = (chapter != WHOLE_SERIES).then_some(chapter.as_str());
     let cover = match upstream.kavita.cover(&upstream.key, &series.id, chapter).await {
         Ok(cover) => {

@@ -1012,6 +1012,9 @@ health
             (method:POST) *
             review
               (method:GET) *
+          own-cover
+            (method:PUT) *
+            (method:DELETE) *
           loans
             (method:GET) *
             (method:POST) *

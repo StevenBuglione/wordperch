@@ -432,6 +432,20 @@ offline::trait Offline< D : Db >::fn reconcile (db : & D :: Conn , originals : &
 offline::trait Offline< D : Db >::fn revoke (db : & D :: Conn , principal : & str , work : & str) -> Result < () , D :: Error >
 offline::trait Offline< D : Db >::fn title (db : & D :: Conn , principal : & str , work : & str , now : i64) -> Result < Option < String > , D :: Error >
 offline::trait Offline< D : Db >::fn used (db : & D :: Conn) -> Result < i64 , D :: Error >
+own_covers::# [derive (Debug , Clone , Copy)] pub struct Picture < 'a > { pub version : & 'a str , pub bytes : & 'a [u8] , }
+own_covers::# [derive (Debug , Clone , Copy)] pub struct Seen < 'a > { pub principal : & 'a str , pub book : & 'a str , pub copy : & 'a str , }
+own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Beneath { pub added : bool , pub bare : bool , pub library : Option < String > , }
+own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnCover { pub copy : String , pub version : String , pub private : bool , pub by : Option < String > , }
+own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Target { pub copy : String , pub private : bool , }
+own_covers::trait OwnCovers< D : Db >
+own_covers::trait OwnCovers< D : Db >::fn beneath (db : & D :: Conn , copy : & str) -> Result < Option < Beneath > , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn choose (db : & D :: Conn , copy : & str , picture : Picture < '_ > , by : & str , now : i64) -> Result < () , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn forget (db : & D :: Conn , principal : & str) -> Result < () , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn picture (db : & D :: Conn , copy : & str) -> Result < Option < Vec < u8 > > , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn removed (db : & D :: Conn , entry : & str) -> Result < () , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn shown (db : & D :: Conn , seen : Seen < '_ >) -> Result < Option < OwnCover > , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn take_back (db : & D :: Conn , copy : & str) -> Result < () , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn target (db : & D :: Conn , seen : Seen < '_ >) -> Result < Target , D :: Error >
 people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Choice { Found , Own , Nothing , }
 people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Field { Biography , Portrait , Years , }
 people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kind { Admin , Library , Source , }

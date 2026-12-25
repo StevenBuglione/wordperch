@@ -1,0 +1,147 @@
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
+use crate::types as t;
+
+pub(in crate::operations) const PATHS: &[PathItem] = &[
+    PathItem {
+        path: "/api/v2/books/{id}/cover",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "bookCover",
+            summary: None,
+            description: None,
+            needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
+            parameters: &[
+                Parameter {
+                    name: "id",
+                    location: Location::Path,
+                    required: Some(true),
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "format": "uuid"}"#),
+                },
+                Parameter {
+                    name: "of",
+                    location: Location::Query,
+                    required: None,
+                    description: Some("`found` asks for the cover beneath a chosen one."),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "enum": ["found"]}"#),
+                },
+            ],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "Authorized book cover",
+                    &[
+                        Media {
+                            media_type: "image/jpeg",
+                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+                        },
+                        Media {
+                            media_type: "image/png",
+                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+                        },
+                        Media {
+                            media_type: "image/webp",
+                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+                        },
+                        Media {
+                            media_type: "image/gif",
+                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+                        },
+                    ],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                error("503"),
+            ],
+            display: Display::Twin("getDisplayCoversId"),
+        }],
+    },
+    PathItem {
+        path: "/api/v2/books/{id}/own-cover",
+        parameters: &[],
+        operations: &[
+            Operation {
+                method: Method::Put,
+                id: "chooseOwnCover",
+                summary: Some("Shows a person's own picture as the book's cover. At most 10 MB."),
+                description: Some(
+                    "For a private book only its owner sees it. For any other book everyone does, and it needs the permission to edit details. The library's own cover is never changed.",
+                ),
+                needs: Needs::Permission(Permission::ChangeOwn),
+                parameters: &[Parameter {
+                    name: "id",
+                    location: Location::Path,
+                    required: Some(true),
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string"}"#),
+                }],
+                body: Some(Body {
+                    required: true,
+                    content: &[Media {
+                        media_type: "application/octet-stream",
+                        schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+                    }],
+                }),
+                responses: &[
+                    reply(
+                        "200",
+                        "The book's own cover as this reader sees it now",
+                        &[Media {
+                            media_type: "application/json",
+                            schema: Schema::of::<t::BookOwnCover>(),
+                        }],
+                    ),
+                    error("401"),
+                    error("403"),
+                    error("404"),
+                    error("413"),
+                    error("415"),
+                    error("422"),
+                    error("503"),
+                ],
+                display: Display::No,
+            },
+            Operation {
+                method: Method::Delete,
+                id: "takeBackOwnCover",
+                summary: Some("Takes the chosen picture away, so that the library's own cover shows again."),
+                description: None,
+                needs: Needs::Permission(Permission::ChangeOwn),
+                parameters: &[Parameter {
+                    name: "id",
+                    location: Location::Path,
+                    required: Some(true),
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string"}"#),
+                }],
+                body: None,
+                responses: &[
+                    reply(
+                        "200",
+                        "The book's own cover as this reader sees it now",
+                        &[Media {
+                            media_type: "application/json",
+                            schema: Schema::of::<t::BookOwnCover>(),
+                        }],
+                    ),
+                    error("401"),
+                    error("403"),
+                    error("404"),
+                    error("503"),
+                ],
+                display: Display::No,
+            },
+        ],
+    },
+];
