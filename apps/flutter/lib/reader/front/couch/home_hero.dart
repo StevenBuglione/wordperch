@@ -17,10 +17,9 @@ import '../../reading_spot.dart';
 import '../../returning/home_card.dart';
 import '../../shelves.dart';
 import '../home_opening.dart';
-import '../parts.dart';
 import '../reading_button.dart';
-import '../seated_cover.dart';
 import 'look.dart';
+import 'opening.dart';
 
 class CouchHero extends StatelessWidget {
   const CouchHero(
@@ -38,32 +37,17 @@ class CouchHero extends StatelessWidget {
   final BookAction? read, listen;
   final HomeReturn? returning;
 
-  static const cover = 540.0;
-
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(CouchSize.edge, 0, CouchSize.edge, 44),
-    child: Row(
-      spacing: 76,
-      children: [
-        ExcludeSemantics(
-          child: SeatedCover(session, CoverRef.of(book), cover, widest: 460),
-        ),
-        Expanded(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: cover),
-            child: ValueListenableBuilder(
-              valueListenable: session.readingSpot,
-              builder: (context, spot, _) =>
-                  _words(context, spot?.book.id == book.id ? spot : null),
-            ),
-          ),
-        ),
-      ],
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: session.readingSpot,
+    builder: (context, spot, _) => CouchOpening(
+      session,
+      book,
+      children: _words(context, spot?.book.id == book.id ? spot : null),
     ),
   );
 
-  Widget _words(BuildContext context, ReadingSpot? saved) {
+  List<Widget> _words(BuildContext context, ReadingSpot? saved) {
     final words = context.words;
     final standing = HomeOpening.standing(
       context,
@@ -71,51 +55,35 @@ class CouchHero extends StatelessWidget {
       saved,
       named: (chapter, title) => namedChapter(words, chapter, title),
     );
-    final share = saved == null ? book.share : saved.share;
-    final long = book.title.length > 44;
     final back = returning;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: text(
-            book.title,
-            long ? 58 : CouchSize.hero,
-            weight: FontWeight.w700,
-            tracking: long ? -1.5 : -2,
-            height: 1.07,
-            lines: 3,
-          ),
-        ),
-        if (book.author case final author?) ...[
-          gap(12),
-          text(author, 33, color: Tones.of(context).coverCaption, lines: 1),
-        ],
-        gap(26),
+    return [
+      CouchTitle(book.title),
+      if (book.author case final author?) ...[
+        gap(14),
         text(
-          standing.join('  ·  '),
-          CouchSize.body,
+          author,
+          35,
+          weight: FontWeight.w500,
+          tracking: -.5,
           color: Tones.of(context).coverCaption,
-          lines: 2,
+          lines: 1,
         ),
-        if (share != null && share > 0) ...[
-          gap(18),
-          SizedBox(width: 560, child: PlaceLine(share, height: 7)),
-        ],
-        gap(38),
-        CouchWays(session, book, read, listen, details),
-        if (back != null &&
-            read != null &&
-            !session.offline &&
-            back.showsAt(DateTime.now()) &&
-            !hasReadOn(back, book, saved)) ...[
-          gap(26),
-          _Return(back, () => read!(book)),
-        ],
       ],
-    );
+      gap(28),
+      CouchStanding(
+        standing.join('  ·  '),
+        saved == null ? book.share : saved.share,
+      ),
+      gap(42),
+      CouchWays(session, book, read, listen, details),
+      gap(44),
+      if (back != null &&
+          read != null &&
+          !session.offline &&
+          back.showsAt(DateTime.now()) &&
+          !hasReadOn(back, book, saved))
+        _Return(back, () => read!(book)),
+    ];
   }
 }
 
@@ -131,32 +99,23 @@ class _Return extends StatelessWidget {
       child: Press(
         [now, ?ago].join('. '),
         read,
-        Builder(
-          builder: (context) => Container(
-            constraints: const BoxConstraints(maxWidth: 980),
-            padding: const EdgeInsets.fromLTRB(28, 20, 28, 20),
-            decoration: BoxDecoration(
-              color: Standing.of(context)
-                  ? null
-                  : Tones.of(context).ink.withValues(alpha: .1),
-              borderRadius: BorderRadius.circular(UiCorner.group),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                text(now, CouchSize.body, weight: FontWeight.w600, lines: 3),
-                if (ago != null)
-                  text(
-                    ago,
-                    CouchSize.note,
-                    color: Tones.of(context).coverCaption,
-                  ),
-              ],
-            ),
+        CouchCard(
+          radius: UiCorner.group,
+          padding: const EdgeInsets.fromLTRB(28, 20, 28, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              text(now, CouchSize.body, weight: FontWeight.w600, lines: 3),
+              if (ago != null)
+                text(
+                  ago,
+                  CouchSize.note,
+                  color: Tones.of(context).coverCaption,
+                ),
+            ],
           ),
         ),
-        radius: UiCorner.group,
-        grow: false,
+        look: FocusLook.own,
       ),
     );
   }
