@@ -217,9 +217,9 @@ class PausedFlight {
   final PauseScene scene;
   late final TextPainter _from;
   late final Offset _start;
-  final _letters = <_Letter>[];
+  final _letters = <_Letter>[], _marks = <(TextPainter, Offset)>[];
 
-  static const _late = .04, _waist = .84;
+  static const _waist = .84;
   static final _joined = RegExp(
     r'^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}\p{P}]+$',
     unicode: true,
@@ -238,6 +238,22 @@ class PausedFlight {
     final skipped = kept.isEmpty ? -1 : said.indexOf(kept);
     if (gold == null || skipped < 0 || !_joined.hasMatch(said)) return;
     final landing = Offset(scene.area.left, scene._top) + scene._goldAt;
+    TextStyle worn(int at) => span.style!.merge(
+      span.getSpanForPosition(TextPosition(offset: at))?.style,
+    );
+    for (var i = 0; i < said.length; i++) {
+      if (i >= skipped && i < skipped + kept.length) continue;
+      final box = _from
+          .getBoxesForSelection(
+            TextSelection(baseOffset: i, extentOffset: i + 1),
+          )
+          .firstOrNull;
+      if (box == null) continue;
+      _marks.add((
+        _one(TextSpan(text: said[i], style: worn(i)), scaler),
+        _start + Offset(box.left, 0),
+      ));
+    }
     var at = 0;
     for (final sign in kept.characters) {
       Rect? box(TextPainter painter, int from) => painter
@@ -248,9 +264,8 @@ class PausedFlight {
           ?.toRect();
       final here = box(_from, skipped + at), there = box(gold, at);
       if (here == null || there == null) return _letters.clear();
-      final inner = span.getSpanForPosition(TextPosition(offset: skipped + at));
       final from = _one(
-        TextSpan(text: sign, style: span.style!.merge(inner?.style)),
+        TextSpan(text: sign, style: worn(skipped + at)),
         scaler,
       );
       final to = _one(TextSpan(text: sign, style: gold.text!.style), scaler);
@@ -272,13 +287,6 @@ class PausedFlight {
   static double _part(double t, double from, double to) =>
       ((t - from) / (to - from)).clamp(0.0, 1.0);
 
-  double _moved(double t, int letter) {
-    final wait = _late * letter / math.max(_letters.length - 1, 1);
-    return Curves.easeInOutCubicEmphasized.transform(
-      ((t * (1 + _late)) - wait).clamp(0.0, 1.0),
-    );
-  }
-
   void paint(Canvas canvas, Size size, double t) {
     final screen = Offset.zero & size;
     if (_letters.isEmpty) {
@@ -289,13 +297,13 @@ class PausedFlight {
         scene.paintGold(canvas);
       });
     }
+    final moved = Curves.easeInOutCubicEmphasized.transform(t);
     void every(bool landing, double strength) => _faded(
       canvas,
       screen,
       strength,
       () {
-        for (final (i, one) in _letters.indexed) {
-          final moved = _moved(t, i);
+        for (final one in _letters) {
           final painter = landing ? one.to : one.from;
           final whole =
               one.to.text!.style!.fontSize! /
@@ -320,6 +328,11 @@ class PausedFlight {
         }
       },
     );
+    _faded(canvas, screen, 1 - _part(t, 0, .16), () {
+      for (final (mark, spot) in _marks) {
+        mark.paint(canvas, spot);
+      }
+    });
     every(false, 1 - _part(t, .2, .36));
     every(true, _part(t, .12, .28));
   }
@@ -339,6 +352,9 @@ class PausedFlight {
 
   void dispose() {
     _from.dispose();
+    for (final (mark, _) in _marks) {
+      mark.dispose();
+    }
     for (final one in _letters) {
       one.from.dispose();
       one.to.dispose();
@@ -362,7 +378,7 @@ class PausePainter extends CustomPainter {
       return;
     }
     final spread = Curves.easeOutCubic.transform(
-      ((t - .32) / .68).clamp(0.0, 1.0),
+      ((t - .4) / .6).clamp(0.0, 1.0),
     );
     if (spread > 0) {
       final frame = scene.area.inflate(60);
