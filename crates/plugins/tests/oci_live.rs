@@ -353,3 +353,34 @@ async fn channel_marketplace_rechecks_approval_and_accepts_an_overlapping_key_ro
     let installed = market.get("wikipedia", &wanted, PluginChangeHow::Owner).await.unwrap();
     assert_eq!(installed.version, wanted.version);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires a separately signed sample on the disposable registry"]
+async fn a_community_publisher_can_install_a_new_id_without_an_official_signing_key() {
+    let lab = Lab::new(|_| {});
+    let registries = Registries::new(Arc::clone(&lab.store))
+        .unwrap()
+        .allowing_loopback_http_for_tests();
+    let input = RegistryInput {
+        channel: None,
+        access: None,
+        label: "Community".into(),
+        url: format!("{}/example/community", setting("WORDPERCH_LIVE_REGISTRY")),
+        public_keys: vec![setting("WORDPERCH_COMMUNITY_KEY")],
+    };
+    let source = registries.add(&input).unwrap();
+    let listing = registries.listing(&source.id, &lab.host).await.unwrap();
+    assert_eq!(listing.plugins.len(), 1);
+    let offered = &listing.plugins[0];
+    assert_eq!(offered.id, setting("WORDPERCH_COMMUNITY_ID"));
+    assert_eq!(offered.action, "install");
+    let wanted = InstallRequest {
+        plugin: offered.id.clone(),
+        version: offered.version.clone(),
+        permissions: offered.permissions.clone(),
+    };
+    let installed = registries.install(&source.id, &wanted, &lab.host).await.unwrap();
+    assert_eq!(installed.id, wanted.plugin);
+    assert_eq!(installed.version, wanted.version);
+    assert_eq!(installed.status, PluginStatus::Active);
+}

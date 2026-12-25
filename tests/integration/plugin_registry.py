@@ -166,7 +166,7 @@ def wikipedia_candidate(folder):
 
 
 def publish(folder, host, env):
-    for name in ("publisher", "other", "verifier", "retired"):
+    for name in ("publisher", "other", "verifier", "retired", "community"):
         run("cosign", "generate-key-pair", "--output-key-prefix", name, env=env, cwd=folder)
     run("cosign", "signing-config", "create", "--out", "offline.json", env=env, cwd=folder)
 
@@ -174,14 +174,18 @@ def publish(folder, host, env):
         run("cosign", "sign", "--yes", "--key", f"{role}.key", "--signing-config", "offline.json",
             "--allow-http-registry", f"{host}/{repository}@{digest}", env=env, cwd=folder)
 
-    def upload(repository, version, package):
+    def upload(repository, version, package, role="publisher"):
         out = run("wkg", "oci", "push", "--insecure", host, f"{host}/{repository}:{version}", package, env=env)
         digest = next(line.split()[-1] for line in out.splitlines() if line.startswith("digest:"))
-        sign(repository, digest)
+        sign(repository, digest, role)
         return f"{repository}@{digest}={package}"
 
     listed = [upload("example/plugins/greeter", f"{v}.0.0", greeter(folder, v)) for v in (1, 2)]
     plugin_tool("catalog", "Example plugins", folder / "catalog.json", *listed)
+    sample = os.environ.get("WORDPERCH_TEST_COMMUNITY")
+    example = Path(sample) if sample else ROOT / "plugins/samples/hello-provider/hello-provider.wasm"
+    community = upload("example/community/provider", "test", example, "community")
+    plugin_tool("catalog", "Community", folder / "community.json", "--publisher", "Sample publisher", community)
     shelf = json.loads((SHELF / "shelf.json").read_text())
     packages = [upload("example/shelf/" + item["id"], "test", SHELF / item["file"]) for item in shelf["items"]]
     wikipedia = next(item for item in packages if item.startswith("example/shelf/wikipedia@"))
@@ -190,12 +194,13 @@ def publish(folder, host, env):
     plugin_tool("catalog", "Shelf", folder / "shelf.json", "--publisher", "WordPerch", *packages)
     trial = upload("example/pilot/wikipedia", "test", wikipedia_candidate(folder))
     plugin_tool("catalog", "Independent pilot", folder / "pilot.json", trial)
-    for repository in ("example/plugins", "example/unsigned", "example/shelf", "example/pilot"):
-        filename = {"example/shelf": "shelf.json", "example/pilot": "pilot.json"}.get(repository, "catalog.json")
+    catalogs = {"example/plugins": "catalog.json", "example/unsigned": "catalog.json", "example/shelf": "shelf.json",
+                "example/pilot": "pilot.json", "example/community": "community.json"}
+    for repository, filename in catalogs.items():
         out = run("oras", "push", "--plain-http", "--format", "json", "--artifact-type", CATALOG,
                   f"{host}/{repository}:latest", f"{filename}:{CATALOG}", env=env, cwd=folder)
         if repository != "example/unsigned":
-            sign(repository, json.loads(out)["digest"])
+            sign(repository, json.loads(out)["digest"], "community" if repository == "example/community" else "publisher")
 
 
 def promotion(folder, host, env, live, tool):
@@ -264,6 +269,8 @@ def main():
                 "WORDPERCH_LIVE_KEY": (folder / "publisher.pub").read_text(),
                 "WORDPERCH_LIVE_VERIFIER": (folder / "verifier.pub").read_text(),
                 "WORDPERCH_RETIRED_KEY": (folder / "retired.pub").read_text(),
+                "WORDPERCH_COMMUNITY_KEY": (folder / "community.pub").read_text(),
+                "WORDPERCH_COMMUNITY_ID": "sample-provider" if os.environ.get("WORDPERCH_TEST_COMMUNITY") else "hello-provider",
                 "WORDPERCH_LIVE_OTHER_KEY": (folder / "other.pub").read_text(),
             }
             subprocess.run([ROOT / "tools/dev/cargo", "nextest", "run", "-p", "wordperch-plugins", "--test",
