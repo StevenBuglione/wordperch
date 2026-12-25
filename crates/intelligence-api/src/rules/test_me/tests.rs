@@ -164,6 +164,45 @@ fn a_story_gives_a_voice_a_place_and_a_chapter_to_tell() {
     assert_eq!(words.from.spot.chapter, 3);
 }
 
+fn ending(paragraphs: &[&str]) -> String {
+    let mut chapter = Vec::new();
+    for text in paragraphs {
+        let start = chapter.last().map_or(0, |before: &Passage| before.end + 2);
+        let text = units(text);
+        let end = start + int(text.len());
+        let href = "c1".to_owned();
+        chapter.push(Passage {
+            chapter: 1,
+            href,
+            start,
+            end,
+            text,
+        });
+    }
+    lines::ending(&chapter).unwrap().from.quote
+}
+
+#[test]
+fn a_chapter_to_tell_shows_its_last_whole_paragraphs() {
+    let long = "The ferry kept its hours that night. ".repeat(20);
+    let long = long.trim_end();
+    let some = "Tomas counted the lamps along the wall. ".repeat(5);
+    let some = some.trim_end();
+    let last = "“I leave it to you,” said Edith.";
+    assert_eq!(
+        ending(&["Chapter I", long, some, some, last]),
+        [some, some, last].join("\n\n")
+    );
+    let cut = ending(&["Chapter I", long, last]);
+    assert!(cut.starts_with("The ferry kept") && cut.ends_with(last), "{cut}");
+    assert!((300..=600).contains(&cut.len()), "{}", cut.len());
+    assert_eq!(
+        ending(&["Chapter I", some, last]),
+        [some, last].join("\n\n"),
+        "no heading"
+    );
+}
+
 #[test]
 fn a_voice_is_the_one_the_book_names_and_nobody_else_is_in_the_passage() {
     let limit = read(&story(), ("c4", 600));

@@ -15,6 +15,8 @@ use printed::printed;
 const DEEPEST: u8 = 2;
 const FEWEST: usize = 2;
 const SHORTEST: usize = 2;
+const SPACE: u16 = 0x20;
+const LINE: u16 = 0x0A;
 
 type At = (usize, usize);
 
@@ -194,7 +196,8 @@ pub(super) fn in_paragraphs(limit: &Scope) -> Scope {
         };
         let last = whole.last_mut().filter(|last| last.href == passage.href);
         if let Some((last, gap)) = last.and_then(|last| gap(last).map(|gap| (last, gap))) {
-            last.text.extend(std::iter::repeat_n(0x0A, gap));
+            let lost = if gap == 1 { SPACE } else { LINE };
+            last.text.extend(std::iter::repeat_n(lost, gap));
             last.text.extend(&passage.text);
         } else {
             whole.push(passage.clone());

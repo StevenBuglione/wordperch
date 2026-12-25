@@ -70,7 +70,7 @@ pub struct Round {
     pub questions: Vec<Question>,
 }
 
-const MADE: &str = "2";
+const MADE: &str = "3";
 const FEWEST: usize = 2;
 const FEWEST_CHAPTERS: usize = 3;
 const FEWEST_STEPS: usize = 3;
