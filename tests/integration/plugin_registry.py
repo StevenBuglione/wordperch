@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish, sign, browse, install and update a plugin with the standard OCI tools (#307).
 
-Starts a disposable registry on this machine, publishes the Open Library package and a newer copy of it with wkg, the
+Starts a disposable registry on this machine, publishes two Greeter versions and the reviewed shelf with wkg, the
 catalog with oras and every signature with cosign, then installs them through the server's own plugin host. Keys are
 made for the run and thrown away. Nothing leaves the machine and no registry account is used.
 
@@ -21,7 +21,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = "application/vnd.wordperch.plugin.catalog.v1+json"
-SHIPPED = ROOT / "plugins/open-library"
+SHELF = ROOT / "plugins/shelf"
 TOOLS = ("cosign", "oras", "registry", "wkg")
 
 
@@ -50,13 +50,15 @@ def without_manifest(package):
     return package[:start]
 
 
-def newer_package(folder):
-    manifest = json.loads((SHIPPED / "plugin.json").read_text())
-    manifest["version"] = "2.0.1"
+def greeter(folder, version):
+    source = ROOT / f"plugins/fixtures/greeter-v{version}"
+    manifest = json.loads((source / "plugin.json").read_text())
+    manifest["author"] = "Example"
     (folder / "plugin.json").write_text(json.dumps(manifest))
-    (folder / "component.wasm").write_bytes(without_manifest((SHIPPED / "openlibrary.wasm").read_bytes()))
-    plugin_tool("pack", folder / "component.wasm", folder / "plugin.json", folder / "newer.wasm")
-    return folder / "newer.wasm"
+    (folder / "component.wasm").write_bytes(without_manifest((source / f"greeter-v{version}.wasm").read_bytes()))
+    package = folder / f"greeter-v{version}.wasm"
+    plugin_tool("pack", folder / "component.wasm", folder / "plugin.json", package)
+    return package
 
 
 def start_registry(folder, port, env):
@@ -86,19 +88,22 @@ def publish(folder, host, env):
         run("cosign", "sign", "--yes", "--key", "publisher.key", "--signing-config", "offline.json",
             "--allow-http-registry", f"{host}/{repository}@{digest}", env=env, cwd=folder)
 
-    listed = []
-    shutil.copy(SHIPPED / "openlibrary.wasm", folder / "shipped.wasm")
-    for version, package in (("2.0.0", folder / "shipped.wasm"), ("2.0.1", newer_package(folder))):
-        repository = "example/plugins/open-library"
+    def upload(repository, version, package):
         out = run("wkg", "oci", "push", "--insecure", host, f"{host}/{repository}:{version}", package, env=env)
         digest = next(line.split()[-1] for line in out.splitlines() if line.startswith("digest:"))
         sign(repository, digest)
-        listed.append(f"{repository}@{digest}={package}")
+        return f"{repository}@{digest}={package}"
+
+    listed = [upload("example/plugins/greeter", f"{v}.0.0", greeter(folder, v)) for v in (1, 2)]
     plugin_tool("catalog", "Example plugins", folder / "catalog.json", *listed)
-    for repository in ("example/plugins", "example/unsigned"):
+    shelf = json.loads((SHELF / "shelf.json").read_text())
+    packages = [upload("example/shelf/" + item["id"], "test", SHELF / item["file"]) for item in shelf["items"]]
+    plugin_tool("catalog", "Shelf", folder / "shelf.json", "--publisher", "WordPerch", *packages)
+    for repository in ("example/plugins", "example/unsigned", "example/shelf"):
+        filename = "shelf.json" if repository == "example/shelf" else "catalog.json"
         out = run("oras", "push", "--plain-http", "--format", "json", "--artifact-type", CATALOG,
-                  f"{host}/{repository}:latest", f"catalog.json:{CATALOG}", env=env, cwd=folder)
-        if repository == "example/plugins":
+                  f"{host}/{repository}:latest", f"{filename}:{CATALOG}", env=env, cwd=folder)
+        if repository != "example/unsigned":
             sign(repository, json.loads(out)["digest"])
 
 

@@ -28,7 +28,7 @@ pub use wordperch_plugins_api::registry::{Failure, Gate, wire};
 
 use crate::blocks::{Blocks, Subject, blocked};
 
-pub const API: (u32, u32) = (2, 0);
+pub const API: (i32, i32) = (crate::manifest::API_MAJOR, crate::manifest::API_MINOR);
 pub const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
 pub const DEFAULT_REGISTRY_KEYS: &[&str] = signing::WORDPERCH_KEYS;
 

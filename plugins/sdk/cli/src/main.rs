@@ -14,7 +14,7 @@ const USAGE: &str = "usage: wordperch-plugin new <kind> <name> [--label <name ow
        wordperch-plugin test [--offline] [<plugin folder>]
        wordperch-plugin pack [--fixture] [--unchecked] <module.wasm> <plugin.json> <package.wasm>
        wordperch-plugin check [--fixture] <plugin.json, plugin folder or package.wasm>...
-       wordperch-plugin catalog <registry name> <catalog.json> <repository>@sha256:<digest>=<package.wasm>...";
+       wordperch-plugin catalog <registry name> <catalog.json> [--publisher <fallback>] <repository>@sha256:<digest>=<package.wasm>...";
 
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -45,8 +45,10 @@ fn main() -> ExitCode {
                 Ok(run_check(&args, fixture))
             }
         }
-        "catalog" => match args.as_slice() {
-            [name, out, packages @ ..] if !packages.is_empty() => Ok(run_catalog(name, out, packages)),
+        "catalog" => match (value(&mut args, "--publisher"), args.as_slice()) {
+            (Ok(publisher), [name, out, packages @ ..]) if !packages.is_empty() => {
+                Ok(run_catalog(name, out, packages, publisher.as_deref()))
+            }
             _ => Err(Usage),
         },
         _ => Err(Usage),
@@ -230,14 +232,14 @@ fn run_check(targets: &[String], fixture: bool) -> bool {
     all_ok
 }
 
-fn run_catalog(name: &str, out: &str, packages: &[String]) -> bool {
+fn run_catalog(name: &str, out: &str, packages: &[String], publisher: Option<&str>) -> bool {
     let mut entries = Vec::new();
     for text in packages {
         let read = Listed::read(text).and_then(|listed| Ok((read(&listed.file)?, listed)));
         let Some((package, listed)) = or_refuse(text, read.map_err(|e| vec![e])) else {
             return false;
         };
-        let Some(entry) = or_refuse(&listed.file, listed.entry(&package)) else {
+        let Some(entry) = or_refuse(&listed.file, listed.entry_with_publisher(&package, publisher)) else {
             return false;
         };
         entries.push(entry);

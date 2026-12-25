@@ -94,6 +94,8 @@ The catalog is a small signed file that lists your packages. `wordperch-plugin c
 wordperch-plugin catalog "Example plugins" catalog.json example/plugins/word-lookup@sha256:<digest>=word-lookup-2.0.0.wasm
 ```
 
+For existing components with no author field, pass `--publisher "Example Press"` to `catalog`. This fills only missing author names. The trusted signing key identifies who signed the release.
+
 It writes:
 
 ```json
