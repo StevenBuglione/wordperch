@@ -21,9 +21,10 @@ class Home {
   int offset = 0, revision = 0, at = 0;
   String by = 'TV';
   bool online = true, losesReplies = false;
+  int ahead = 0;
   int saves = 0;
 
-  static int now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  int now() => DateTime.now().millisecondsSinceEpoch ~/ 1000 + ahead;
 
   void phone(String chapter, int place, {int ago = 0}) {
     href = chapter;
@@ -204,11 +205,12 @@ void main() {
     expect((home.href, home.offset), (r.href, r.offset));
   });
 
-  sofa('leaving without a connection keeps the place for next time', (
+  sofa('leaving without a connection keeps the place, also with a slow clock', (
     sofa,
     home,
     r,
   ) async {
+    home.ahead = 231;
     await sofa.press(right);
     await pass(sofa, 3);
     home.online = false;

@@ -31,8 +31,18 @@ class WaitingPlaces {
   Map<String, WaitingPlace>? _all;
   Future<void> _writing = Future.value();
   bool _sending = false;
+  int _behind = 0;
 
-  int get _seconds => _now().millisecondsSinceEpoch ~/ 1000;
+  int get _own => _now().millisecondsSinceEpoch ~/ 1000;
+  int get _seconds => _own + _behind;
+  void serverTime(int? seconds) {
+    if (seconds != null) _behind = seconds - _own;
+  }
+
+  static bool wins(WaitingPlace waiting, Checkpoint? server) =>
+      server == null ||
+      server.revision == waiting.revision ||
+      (server.at ?? 0) <= waiting.at;
 
   Future<Map<String, WaitingPlace>> _read() async {
     if (_all case final known?) return known;
@@ -126,7 +136,7 @@ class WaitingPlaces {
     try {
       final result = await save(place.revision);
       final there = result.current;
-      if (result.moved && there != null && (there.at ?? 0) <= place.at) {
+      if (result.moved && there != null && wins(place, there)) {
         await save(there.revision);
       }
     } on ApiFailure catch (e) {

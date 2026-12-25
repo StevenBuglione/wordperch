@@ -161,10 +161,19 @@ Future<void> offerFurther(BuildContext context, ReadingSession reader) async {
       final words = context.words;
       return AlertDialog(
         title: Text(words.tvPlaceTwo),
-        content: Text(switch (there.device) {
-          final device? => words.tvPlaceTwoNamed(device, chapter, here),
-          null => words.tvPlaceTwoBody(chapter, here),
-        }),
+        content: Text(
+          chapter != here
+              ? switch (there.device) {
+                  final device? => words.tvPlaceTwoNamed(device, chapter, here),
+                  null => words.tvPlaceTwoBody(chapter, here),
+                }
+              : switch ((there.device, ahead)) {
+                  (final device?, true) => words.tvPlaceOnNamed(device),
+                  (final device?, false) => words.tvPlaceBackNamed(device),
+                  (null, true) => words.tvPlaceOn,
+                  (null, false) => words.tvPlaceBack,
+                },
+        ),
         actions: [
           CouchButton(
             words.readerChromeGoThere,

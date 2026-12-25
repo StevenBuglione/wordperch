@@ -7472,11 +7472,27 @@
     "es": "Quedarse aquí"
   },
   "tvPlaceFollowed": {
-    "en": "Continuing at “%1$s”, from another device",
-    "es": "Seguimos en «%1$s», desde otro dispositivo"
+    "en": "Continuing from another device · %1$s",
+    "es": "Seguimos desde otro dispositivo · %1$s"
   },
   "tvPlaceFollowedNamed": {
-    "en": "Continuing at “%1$s”, from %2$s",
-    "es": "Seguimos en «%1$s», desde %2$s"
+    "en": "Continuing from %2$s · %1$s",
+    "es": "Seguimos desde %2$s · %1$s"
+  },
+  "tvPlaceOnNamed": {
+    "en": "%1$s is further on in this chapter.",
+    "es": "%1$s va más adelante en este capítulo."
+  },
+  "tvPlaceBackNamed": {
+    "en": "%1$s is further back in this chapter.",
+    "es": "%1$s va más atrás en este capítulo."
+  },
+  "tvPlaceOn": {
+    "en": "Another device is further on in this chapter.",
+    "es": "Otro dispositivo va más adelante en este capítulo."
+  },
+  "tvPlaceBack": {
+    "en": "Another device is further back in this chapter.",
+    "es": "Otro dispositivo va más atrás en este capítulo."
   }
 }

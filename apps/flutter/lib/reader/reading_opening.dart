@@ -81,7 +81,7 @@ Future<Checkpoint?> _left(
   if (left == null) return null;
   if (left.edition != edition.id ||
       !edition.chapters.contains(left.href) ||
-      (place?.at ?? 0) > left.at) {
+      !WaitingPlaces.wins(left, place)) {
     await waiting?.sent(book);
     return null;
   }

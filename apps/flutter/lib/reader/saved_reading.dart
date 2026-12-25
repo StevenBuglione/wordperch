@@ -69,6 +69,7 @@ class SavedReading {
       return true;
     }
     if (ok) {
+      waiting?.serverTime(journal.saved?.at);
       await waiting?.sent(r.bookId, href: place.href, offset: place.offset);
     }
     if (ok && storage != null && journal.saved != null) {
