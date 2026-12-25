@@ -79,6 +79,11 @@ fn names(suggestion: &Value) -> Vec<&str> {
     names
 }
 
+fn titles_of(suggestion: &Value, name: &str) -> Value {
+    let sides = suggestion["sides"].as_array().unwrap();
+    sides.iter().find(|side| side["name"] == name).unwrap()["titles"].clone()
+}
+
 impl Home {
     async fn with_some_twice() -> (Self, FakeKavita) {
         let (home, kavita) = Self::of_two_readers().await;
@@ -151,6 +156,28 @@ async fn authors_and_series_that_are_there_twice_are_suggested_with_the_reason()
     );
     assert_eq!(series[0]["sides"][0]["books"], 2);
     assert_eq!(series[0]["sides"][0]["covers"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        titles_of(series[0], "The Lantern (Quill)"),
+        json!(["The Second Lamp", "The Last Lamp"])
+    );
+    assert_eq!(titles_of(authors[0], "QUILL, MARA"), json!(["Marsh Notes"]));
+    for side in authors
+        .iter()
+        .chain(&series)
+        .flat_map(|one| one["sides"].as_array().unwrap())
+    {
+        for (id, title) in side["covers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(side["titles"].as_array().unwrap())
+        {
+            assert_eq!(
+                home.book_named(&home.ada, title.as_str().unwrap()).await,
+                id.as_str().unwrap()
+            );
+        }
+    }
     assert_eq!(tidy["done"], json!([]));
 }
 

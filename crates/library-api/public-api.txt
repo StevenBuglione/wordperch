@@ -583,7 +583,7 @@ tidy::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Decision { Joi
 tidy::# [derive (Debug , Clone , PartialEq , Default)] pub struct Tidied { pub suggestions : Vec < Suggestion > , pub steps : Vec < Step > , }
 tidy::# [derive (Debug , Clone , PartialEq , Eq , PartialOrd , Ord , Hash)] pub struct Place { pub connection : String , pub id : String , }
 tidy::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Recorded { pub place : Place , pub source : String , pub record : String , }
-tidy::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Side { pub place : Place , pub name : String , pub books : usize , pub covers : Vec < String > , }
+tidy::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Side { pub place : Place , pub name : String , pub books : usize , pub covers : Vec < String > , pub titles : Vec < String > , }
 tidy::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Step { pub id : String , pub about : About , pub apart : bool , pub name : String , pub names : Vec < String > , pub books : usize , pub at : i64 , }
 tidy::# [derive (Debug , Clone , PartialEq)] pub enum Reason { Spelling , Shortened , Turned , Name , Author , Fills (i64) , Source (String) , }
 tidy::# [derive (Debug , Clone , PartialEq)] pub struct Suggestion { pub id : String , pub about : About , pub certainty : Certainty , pub sides : Vec < Side > , pub stays : usize , pub why : Vec < Reason > , }
