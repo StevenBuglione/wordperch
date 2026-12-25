@@ -4930,7 +4930,7 @@ class ReaderStrings {
   String get remoteContinue => _language == 'es' ? "Continuar en este teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé öñ ţĥîš þĥöñé ŏñé ţŵŏ⟧" : "Continue on this phone";
   String get remoteFaster => _language == 'es' ? "Más rápido" : kDebugMode && _language == 'en-XA' ? "⟦Ƒåšţéŕ ŏñ⟧" : "Faster";
   String get remoteHomeNote => _language == 'es' ? "Elige un libro para leerlo en la TV, o mantén pulsado cualquier libro de tu biblioteca." : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé å ƀööķ ţö ŕéåđ öñ ţĥé ŢṼ, öŕ ĥöļđ åñý ƀööķ îñ ýöûŕ ļîƀŕåŕý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Choose a book to read on the TV, or hold any book in your library.";
-  String get remoteHomeTitle => _language == 'es' ? "En Inicio" : kDebugMode && _language == 'en-XA' ? "⟦Öñ Ĥöɱé ŏñ⟧" : "On Home";
+  String get remoteHomeTitle => _language == 'es' ? "Ningún libro abierto" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƀööķ öþéñ ŏñé⟧" : "No book open";
   String get remoteLargerText => _language == 'es' ? "Texto más grande" : kDebugMode && _language == 'en-XA' ? "⟦Ļåŕĝéŕ ţéхţ ŏñé⟧" : "Larger text";
   String remoteLeft(Object? v1) => _language == 'es' ? "$v1 ya no está conectada." : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš ñö ļöñĝéŕ çöññéçţéđ. ŏñé ţŵŏ⟧" : "$v1 is no longer connected.";
   String get remoteOffNote => _language == 'es' ? "Abre WordPerch en la TV y aparecerá aquí." : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ŴöŕđÞéŕçĥ öñ ţĥé ŢṼ, åñđ îţ šĥöŵš ĥéŕé. ŏñé ţŵŏ ţĥŕéé⟧" : "Open WordPerch on the TV, and it shows here.";
