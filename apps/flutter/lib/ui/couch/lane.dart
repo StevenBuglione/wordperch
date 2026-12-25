@@ -159,7 +159,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
                   false)
           ? KeyEventResult.handled
           : KeyEventResult.ignored,
-    _ when CouchEdge.of(context) == key => KeyEventResult.ignored,
+    _ when CouchEdge.opens(context, key) => KeyEventResult.ignored,
     _ => KeyEventResult.handled,
   };
 

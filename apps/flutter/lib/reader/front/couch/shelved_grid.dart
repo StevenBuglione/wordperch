@@ -3,86 +3,65 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/browse.dart';
+import '../../../data/catalog.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/grid.dart';
 import '../../../ui/couch/lane.dart';
+import '../../../ui/couch/standing.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
-import '../../../data/catalog.dart';
-import '../authors_list.dart' show WriterRow;
 import '../library_sections.dart' show seriesStanding;
 import '../library_shelf.dart';
 import '../parts.dart';
 import 'book_feed.dart';
 import 'covers.dart';
+import 'flat.dart';
 import 'hold_hint.dart';
 import 'hold_menu.dart';
 import 'look.dart';
 import 'shelf_page.dart';
 import 'shelved.dart';
-import 'told.dart';
 
-class ShelvedGrid extends StatelessWidget {
-  const ShelvedGrid({
-    required this.memory,
-    required this.count,
-    required this.name,
-    required this.cell,
-    required this.open,
-    this.hold,
-    this.reached,
-    this.first = false,
-    this.roomAbove = CouchBand.roomAbove,
-    super.key,
-  });
-  final Object memory;
-  final int count;
-  final String Function(int index) name;
-  final CouchCell cell;
-  final ValueChanged<int> open;
-  final CouchHold? hold;
-  final ValueChanged<int>? reached;
-  final bool first;
-  final double roomAbove;
-
-  @override
-  Widget build(BuildContext context) => CouchGrid(
-    memory: memory,
-    count: count,
-    columns: ShelvedSize.columns,
-    space: ShelvedSize.space,
-    between: ShelvedSize.between,
-    height: ShelvedSize.extent(context),
-    roomAbove: roomAbove,
-    first: first,
-    reached: reached,
-    name: name,
-    open: open,
-    hold: hold,
-    cell: cell,
-  );
-}
-
-Widget _told(Told? told, ToldItem item, Widget child) =>
-    told == null ? child : Tells(told, item, child);
+CouchGrid _grid(
+  BuildContext context,
+  ShelvedLook look, {
+  required Object memory,
+  required int count,
+  required String Function(int index) name,
+  required CouchCell cell,
+  required ValueChanged<int> open,
+  CouchHold? hold,
+  ValueChanged<int>? reached,
+  bool first = false,
+  CouchGridHandle? handle,
+}) => CouchGrid(
+  memory: memory,
+  count: count,
+  columns: ShelvedLook.columns,
+  space: ShelvedLook.space,
+  between: look.between(context),
+  height: look.extent(context),
+  handle: handle,
+  first: first,
+  reached: reached,
+  name: name,
+  open: open,
+  hold: hold,
+  cell: cell,
+);
 
 Widget shelvedBook(
   BuildContext context,
   LibrarySession session,
-  CatalogBook book, {
-  Told? told,
-}) => HoldHint(
-  child: _told(
-    told,
-    toldBook(context, book),
-    Shelved(
-      title: book.title,
-      note: book.author,
-      child: WholeCover(session, CoverRef.of(book)),
-    ),
+  CatalogBook book,
+) => HoldHint(
+  child: Shelved(
+    ShelvedLook.books,
+    title: book.title,
+    child: Poster(session, CoverRef.of(book)),
   ),
 );
 
@@ -91,15 +70,15 @@ class FeedShelf extends StatelessWidget {
     this.session,
     this.feed,
     this.open, {
-    this.told,
-    this.roomAbove = CouchBand.roomAbove,
+    required this.memory,
+    this.handle,
     super.key,
   });
   final LibrarySession session;
   final BookFeed feed;
   final BookAction open;
-  final Told? told;
-  final double roomAbove;
+  final Object memory;
+  final CouchGridHandle? handle;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -117,10 +96,12 @@ class FeedShelf extends StatelessWidget {
           child: SizedBox(height: 420, child: CouchWaiting()),
         );
       }
-      return ShelvedGrid(
-        memory: ('feed', feed.status),
+      return _grid(
+        context,
+        ShelvedLook.books,
+        memory: memory,
         count: feed.count,
-        roomAbove: roomAbove,
+        handle: handle,
         reached: feed.reached,
         name: (i) => switch (feed.at(i)) {
           final book? => bookName(context, book, CoverWords.author),
@@ -135,7 +116,7 @@ class FeedShelf extends StatelessWidget {
           }
         },
         cell: (context, i) => switch (feed.at(i)) {
-          final book? => shelvedBook(context, session, book, told: told),
+          final book? => shelvedBook(context, session, book),
           null => const _Coming(),
         },
       );
@@ -148,15 +129,19 @@ class _Coming extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Shelved(
+    ShelvedLook.books,
     title: '',
-    child: EdgedLift(
-      radius: 8,
+    child: CoverStanding(
+      radius: 7,
       child: Container(
-        width: ShelvedSize.tall * 2 / 3,
-        height: ShelvedSize.tall,
+        width: ShelvedLook.poster.width,
+        height: ShelvedLook.poster.height,
         decoration: BoxDecoration(
-          color: Tones.of(context).ink.withValues(alpha: .08),
-          borderRadius: BorderRadius.circular(8),
+          color: Color.alphaBlend(
+            Tones.of(context).ink.withValues(alpha: .08),
+            CouchFlat.color,
+          ),
+          borderRadius: BorderRadius.circular(7),
         ),
       ),
     ),
@@ -169,46 +154,47 @@ class GroupShelf extends StatelessWidget {
     this.groups,
     this.open, {
     required this.memory,
-    this.told,
     this.first = false,
-    this.roomAbove = CouchBand.roomAbove,
+    this.handle,
     super.key,
   });
   final LibrarySession session;
   final List<CollectionRef> groups;
   final ValueChanged<CollectionRef> open;
   final Object memory;
-  final Told? told;
   final bool first;
-  final double roomAbove;
+  final CouchGridHandle? handle;
+
+  ShelvedLook get _look => groups.firstOrNull?.type == GroupType.author
+      ? ShelvedLook.authors
+      : ShelvedLook.groups;
 
   static String _standing(BuildContext context, CollectionRef one) =>
       one.type == GroupType.series
       ? seriesStanding(context, one)
-      : WriterRow.standing(context, one);
+      : bookCount(context, one.count ?? one.covers.length);
 
   @override
-  Widget build(BuildContext context) => ShelvedGrid(
+  Widget build(BuildContext context) => _grid(
+    context,
+    _look,
     memory: memory,
     count: groups.length,
     first: first,
-    roomAbove: roomAbove,
+    handle: handle,
     name: (i) => '${groups[i].name}, ${_standing(context, groups[i])}',
     open: (i) => open(groups[i]),
     cell: (context, i) {
       final one = groups[i];
-      return _told(
-        told,
-        toldGroup(context, one),
-        Shelved(
-          title: one.name,
-          note: _standing(context, one),
-          child: one.type == GroupType.author
-              ? AuthorFace(session, one)
-              : one.covers.isEmpty
-              ? NameCover(one.name)
-              : FannedCovers(session, one.covers),
-        ),
+      return Shelved(
+        _look,
+        title: one.name,
+        note: _standing(context, one),
+        child: one.type == GroupType.author
+            ? AuthorFace(session, one)
+            : one.covers.isEmpty
+            ? NameCover(one.name, ShelvedLook.groups.tall)
+            : FannedCovers(session, one.covers),
       );
     },
   );
@@ -219,21 +205,21 @@ class CollectionShelf extends StatelessWidget {
     this.session,
     this.shelves,
     this.open, {
-    this.told,
-    this.roomAbove = CouchBand.roomAbove,
+    this.handle,
     super.key,
   });
   final LibrarySession session;
   final List<NamedShelf> shelves;
   final BookAction open;
-  final Told? told;
-  final double roomAbove;
+  final CouchGridHandle? handle;
 
   @override
-  Widget build(BuildContext context) => ShelvedGrid(
+  Widget build(BuildContext context) => _grid(
+    context,
+    ShelvedLook.groups,
     memory: 'collections',
     count: shelves.length,
-    roomAbove: roomAbove,
+    handle: handle,
     name: (i) => [shelves[i].name, ?_books(context, i)].join(', '),
     open: (i) => openCouchShelf(
       context,
@@ -246,16 +232,13 @@ class CollectionShelf extends StatelessWidget {
     cell: (context, i) {
       final one = shelves[i];
       final said = _books(context, i);
-      return _told(
-        told,
-        (id: one.id, title: one.name, facts: [?said]),
-        Shelved(
-          title: one.name,
-          note: said,
-          child: one.books.isEmpty
-              ? NameCover(one.name)
-              : FannedCovers(session, one.books),
-        ),
+      return Shelved(
+        ShelvedLook.groups,
+        title: one.name,
+        note: said,
+        child: one.books.isEmpty
+            ? NameCover(one.name, ShelvedLook.groups.tall)
+            : FannedCovers(session, one.books),
       );
     },
   );

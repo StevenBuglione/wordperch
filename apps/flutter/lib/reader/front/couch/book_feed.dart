@@ -8,12 +8,18 @@ import '../../../domain/loaded_pages.dart';
 import '../../library_session.dart';
 
 class BookFeed extends ChangeNotifier {
-  BookFeed(this.session, {this.status = 'all', this.sort = 'added'}) {
+  BookFeed(
+    this.session, {
+    this.status = 'all',
+    this.sort = 'added',
+    this.genre,
+  }) {
     session.addListener(refresh);
     unawaited(_fill());
   }
   final LibrarySession session;
   final String status;
+  final String? genre;
   String sort;
   final _pages = LoadedPages<CatalogBook>((book) => book.id);
   Object? problem;
@@ -48,8 +54,12 @@ class BookFeed extends ChangeNotifier {
     unawaited(_fill());
   }
 
-  Future<ShelfPage> _page(String? cursor) =>
-      session.catalog.page(cursor: cursor, status: status, sort: sort);
+  Future<ShelfPage> _page(String? cursor) => session.catalog.page(
+    cursor: cursor,
+    status: status,
+    sort: sort,
+    genre: genre,
+  );
 
   void _tell() {
     if (!_closed) notifyListeners();

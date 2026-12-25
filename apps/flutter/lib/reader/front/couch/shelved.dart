@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/browse.dart';
@@ -10,28 +12,48 @@ import '../portrait.dart';
 import '../seated_cover.dart';
 import 'look.dart';
 
-abstract final class ShelvedSize {
-  static const wide = 222.0, tall = 320.0;
-  static const columns = 7;
-  static const space = 29.0, between = 43.0;
-  static const title = 24.0, note = 21.0;
-  static const _under = 14.0, _pushed = 26.0;
+class ShelvedLook {
+  const ShelvedLook({
+    required this.tall,
+    required this.step,
+    this.named = false,
+    this.centered = false,
+  });
+  final double tall, step;
+  final bool named, centered;
 
-  static double extent(BuildContext context) =>
-      tall +
-      _under +
-      CouchSize.lines(context, title, 1) +
-      CouchSize.lines(context, note, 1) +
-      2;
+  static const wide = 200.0, space = 40.0, columns = 6, edge = 80.0;
+  static const poster = Size(wide, 300);
+  static const title = 25.0, note = 22.0, _under = 14.0;
+
+  static const books = ShelvedLook(tall: 300, step: 360);
+  static const groups = ShelvedLook(tall: 236, step: 366, named: true);
+  static const authors = ShelvedLook(
+    tall: wide,
+    step: 330,
+    named: true,
+    centered: true,
+  );
+
+  double extent(BuildContext context) => named
+      ? tall +
+            _under +
+            CouchSize.lines(context, title, 1) +
+            CouchSize.lines(context, note, 1)
+      : tall;
+
+  double between(BuildContext context) => math.max(36, step - extent(context));
 }
 
 class Shelved extends StatelessWidget {
-  const Shelved({
+  const Shelved(
+    this.look, {
     required this.title,
     required this.child,
     this.note,
     super.key,
   });
+  final ShelvedLook look;
   final String title;
   final String? note;
   final Widget child;
@@ -43,101 +65,69 @@ class Shelved extends StatelessWidget {
       alignment: AlignmentDirectional.topStart,
       maxHeight: double.infinity,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: look.centered
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            height: ShelvedSize.tall,
+            height: look.tall,
             child: Align(
-              alignment: AlignmentDirectional.bottomStart,
+              alignment: look.centered
+                  ? Alignment.center
+                  : AlignmentDirectional.bottomStart,
               child: child,
             ),
           ),
           AnimatedContainer(
             duration: motion(context, CouchLook.change.inMilliseconds),
             curve: Curves.easeOutCubic,
-            height: up ? ShelvedSize._pushed : ShelvedSize._under,
+            height: ShelvedLook._under + (up ? 8 : 0),
           ),
-          text(
-            title,
-            ShelvedSize.title,
-            weight: FontWeight.w600,
-            tracking: -.3,
-            lines: 1,
-          ),
-          gap(2),
-          if (note case final line?)
-            text(
-              line,
-              ShelvedSize.note,
-              tracking: -.1,
-              lines: 1,
-              color: Tones.of(context).ink.withValues(alpha: .66),
+          AnimatedOpacity(
+            opacity: look.named || up ? 1 : 0,
+            duration: motion(context, CouchLook.change.inMilliseconds),
+            child: Column(
+              crossAxisAlignment: look.centered
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              children: [
+                text(
+                  title,
+                  ShelvedLook.title,
+                  weight: FontWeight.w500,
+                  tracking: -.3,
+                  lines: 1,
+                ),
+                if (note case final line? when look.named)
+                  text(
+                    line,
+                    ShelvedLook.note,
+                    lines: 1,
+                    color: Tones.of(
+                      context,
+                    ).ink.withValues(alpha: up ? .9 : .6),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );
   }
 }
 
-class EdgedLift extends StatelessWidget {
-  const EdgedLift({required this.radius, required this.child, super.key});
-  final double radius;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final up = Standing.of(context);
-    return Lifted(
-      by: 1.09,
-      tilt: .5,
-      radius: radius,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Standing(false, child: child),
-          if (up) Positioned.fill(child: WhiteEdge(radius)),
-        ],
-      ),
-    );
-  }
-}
-
-class WhiteEdge extends StatelessWidget {
-  const WhiteEdge(this.radius, {super.key});
-  final double radius;
-
-  static const _wide = 4.0;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: Colors.white,
-          width: _wide,
-          strokeAlign: BorderSide.strokeAlignOutside,
-        ),
-      ),
-    ),
-  );
-}
-
-class WholeCover extends StatelessWidget {
-  const WholeCover(this.session, this.book, {super.key});
+class Poster extends StatelessWidget {
+  const Poster(this.session, this.book, {super.key});
   final LibrarySession session;
   final CoverRef book;
 
   @override
-  Widget build(BuildContext context) => EdgedLift(
-    radius: 8,
-    child: SeatedCover(
-      session,
-      book,
-      ShelvedSize.tall,
-      widest: ShelvedSize.wide,
-    ),
+  Widget build(BuildContext context) => SeatedCover(
+    session,
+    book,
+    ShelvedLook.poster.height,
+    seat: ShelvedLook.poster,
   );
 }
 
@@ -146,72 +136,44 @@ class FannedCovers extends StatelessWidget {
   final LibrarySession session;
   final List<CoverRef> books;
 
-  static const _tall = 268.0, _wide = 172.0, _turn = .115, _apart = 24.0;
+  static const _peek = 24.0, _widest = 152.0, _less = .09;
 
   @override
   Widget build(BuildContext context) {
     final shown = books.take(3).toList();
-    if (shown.length < 2) return WholeCover(session, shown.first);
-    Widget behind(CoverRef book, int side) => Transform(
-      alignment: Alignment.bottomCenter,
-      transform: Matrix4.translationValues(side * _apart, -4, 0)
-        ..rotateZ(side * _turn),
-      child: SeatedCover(session, book, _tall * .93, widest: _wide * .93),
-    );
-    return Lifted(
-      by: 1.09,
-      tilt: .5,
-      shades: false,
-      radius: 8,
-      child: SizedBox(
-        width: ShelvedSize.wide,
-        height: ShelvedSize.tall,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.bottomCenter,
-          children: [
-            if (shown.length > 2) Standing(false, child: behind(shown[2], -1)),
-            Standing(false, child: behind(shown[1], 1)),
-            _Front(session, shown.first),
-          ],
-        ),
+    final tall = ShelvedLook.groups.tall;
+    return SizedBox(
+      width: ShelvedLook.wide,
+      height: tall,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final (i, book) in shown.indexed.toList().reversed)
+            PositionedDirectional(
+              key: ValueKey(book.id),
+              top: 0,
+              bottom: 0,
+              start: i == 0 ? 0 : null,
+              end: i == 0 ? null : ShelvedLook.wide - _widest - _peek * i,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: i == 0
+                    ? SeatedCover(session, book, tall, widest: _widest)
+                    : Standing(
+                        false,
+                        child: SeatedCover(
+                          session,
+                          book,
+                          tall * (1 - _less * i),
+                          widest: _widest,
+                        ),
+                      ),
+              ),
+            ),
+        ],
       ),
     );
   }
-}
-
-class _Front extends StatelessWidget {
-  const _Front(this.session, this.book);
-  final LibrarySession session;
-  final CoverRef book;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    clipBehavior: Clip.none,
-    children: [
-      DecoratedBox(
-        decoration: const BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x8c000000),
-              blurRadius: 26,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Standing(
-          false,
-          child: SeatedCover(
-            session,
-            book,
-            FannedCovers._tall,
-            widest: FannedCovers._wide,
-          ),
-        ),
-      ),
-      if (Standing.of(context)) const Positioned.fill(child: WhiteEdge(8)),
-    ],
-  );
 }
 
 class AuthorFace extends StatelessWidget {
@@ -224,41 +186,42 @@ class AuthorFace extends StatelessWidget {
     final version? => ValueListenableBuilder(
       valueListenable: Portraits.of(session).watch(author.id, version),
       builder: (context, picture, _) => picture.settled && picture.image == null
-          ? _cover
-          : EdgedLift(
-              radius: ShelvedSize.wide / 2,
+          ? _known
+          : CoverStanding(
+              radius: ShelvedLook.authors.tall / 2,
               child: RoundPortrait(switch (picture.image) {
                 final image? => ResizeImage(
                   image,
-                  width: (ShelvedSize.wide * 1.2).ceil(),
+                  width: (ShelvedLook.authors.tall * 1.2).ceil(),
                   policy: ResizeImagePolicy.fit,
                 ),
                 null => null,
-              }, ShelvedSize.wide),
+              }, ShelvedLook.authors.tall),
             ),
     ),
-    null => _cover,
+    null => _known,
   };
 
-  Widget get _cover => switch (author.covers.firstOrNull) {
-    final book? => WholeCover(session, book),
-    null => NameCover(author.name),
+  Widget get _known => switch (author.covers.firstOrNull) {
+    final book? => SeatedCover(session, book, ShelvedLook.authors.tall),
+    null => NameCover(author.name, ShelvedLook.authors.tall),
   };
 }
 
 class NameCover extends StatelessWidget {
-  const NameCover(this.name, {super.key});
+  const NameCover(this.name, this.tall, {super.key});
   final String name;
+  final double tall;
 
   @override
-  Widget build(BuildContext context) => EdgedLift(
-    radius: 8,
+  Widget build(BuildContext context) => CoverStanding(
+    radius: 6,
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(6),
       child: SizedBox(
-        width: ShelvedSize.tall * 2 / 3,
-        height: ShelvedSize.tall,
-        child: PlainCover(name, ShelvedSize.tall * 2 / 3),
+        width: tall * 2 / 3,
+        height: tall,
+        child: PlainCover(name, tall * 2 / 3),
       ),
     ),
   );

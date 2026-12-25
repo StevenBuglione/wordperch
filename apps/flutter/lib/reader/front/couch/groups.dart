@@ -3,20 +3,16 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/browse.dart';
-import '../../../ui/couch/bands.dart';
-import '../../../ui/couch/grid.dart';
 import '../../collection_page.dart' show showGroup;
 import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
 import '../groups_page.dart' show GroupSort, fileGroups;
-import '../library_shelf.dart';
 import '../parts.dart';
 import 'feed_grid.dart';
-import 'group_cells.dart';
 import 'look.dart';
-import 'shelf_page.dart';
+import 'shelved_grid.dart';
 
 class CouchGroups extends StatefulWidget {
   const CouchGroups(this.session, this.open, this.type, {super.key});
