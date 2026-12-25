@@ -7654,5 +7654,37 @@
   "couchWhereStopped": {
     "en": "Where you stopped",
     "es": "Donde te quedaste"
+  },
+  "couchNewQuestion": {
+    "en": "New question",
+    "es": "Nueva pregunta"
+  },
+  "couchWriting": {
+    "en": "Writing an answer",
+    "es": "Escribiendo una respuesta"
+  },
+  "couchOpenInBook": {
+    "en": "Open in book",
+    "es": "Abrir en el libro"
+  },
+  "couchNoNotes": {
+    "en": "Nothing kept yet",
+    "es": "Aún no hay nada guardado"
+  },
+  "couchNoNotesHow": {
+    "en": "Mark a passage or keep a note while you read on your phone, and it shows up here.",
+    "es": "Marca un pasaje o guarda una nota mientras lees en tu teléfono y aparecerá aquí."
+  },
+  "couchAllNotes": {
+    "en": "Everything",
+    "es": "Todo"
+  },
+  "couchByBook": {
+    "en": "By book",
+    "es": "Por libro"
+  },
+  "couchNoChats": {
+    "en": "No chats yet. Ask about a book on your phone, and the chat shows up here.",
+    "es": "Aún no hay chats. Pregunta por un libro en tu teléfono y el chat aparecerá aquí."
   }
 }
