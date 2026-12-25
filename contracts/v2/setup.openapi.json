@@ -4752,40 +4752,6 @@
         }
       }
     },
-    "/api/v2/display/notes/{note}": {
-      "delete": {
-        "operationId": "displayDeleteNote",
-        "parameters": [
-          {
-            "name": "note",
-            "in": "path",
-            "required": true,
-            "schema": {"type": "string", "minLength": 36, "maxLength": 36}
-          },
-          {
-            "name": "X-WordPerch-Reader",
-            "in": "header",
-            "description": "Reject a queued change if the paired reader changed.",
-            "schema": {"type": "string"}
-          },
-          {
-            "name": "expectedRevision",
-            "in": "query",
-            "description": "Refuse with note_changed when the note has another revision.",
-            "schema": {"type": "integer", "minimum": 1}
-          }
-        ],
-        "responses": {
-          "204": {"description": "Removed"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
     "/api/v2/display/books/{id}/recap-scopes": {
       "get": {
         "operationId": "displayRecapScopes",
@@ -11761,8 +11727,7 @@
           "409": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        },
-        "x-wordperch-display": "displayDeleteNote"
+        }
       }
     },
     "/api/v2/notes/search": {

@@ -103,7 +103,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("422"),
                     error("503"),
                 ],
-                display: Display::Twin("displayDeleteNote"),
+                display: Display::No,
             },
         ],
     },

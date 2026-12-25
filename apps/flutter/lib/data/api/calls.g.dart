@@ -1102,10 +1102,6 @@ final class ApiCalls {
     await api.call(Operation.displayDeleteBookmark, path: {'bookmark': bookmark}, reader: reader);
   }
 
-  Future<void> displayDeleteNote({required String note, int? expectedRevision, String? reader}) async {
-    await api.call(Operation.displayDeleteNote, path: {'note': note}, query: {'expectedRevision': ?expectedRevision?.toString()}, reader: reader);
-  }
-
   Future<RecapScopes> displayRecapScopes({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayRecapScopes, path: {'id': id}, reader: reader);
     return _decode(() => RecapScopes.fromJson(_json(reply) as Json));
