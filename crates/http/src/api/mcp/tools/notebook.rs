@@ -43,7 +43,7 @@ pub(super) fn agent_note(note: &notes::Note, title: Option<String>) -> Value {
     Value::Object(out)
 }
 
-pub(super) async fn visible<S: Services>(
+pub(in crate::api) async fn visible<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     ids: Vec<String>,

@@ -4945,6 +4945,144 @@
         }
       }
     },
+    "/api/v2/display/me/notebook": {
+      "get": {
+        "operationId": "displayNotebookHome",
+        "summary": "A paired display's notebook: recent pages, a journal for each book and one thing worth knowing. Only books its reader can open.",
+        "responses": {
+          "200": {
+            "description": "The notebook",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotebookHome"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/notebook/books/{book}": {
+      "get": {
+        "operationId": "displayBookJournal",
+        "summary": "A book's pages, open questions and what no page has used yet, for a paired display.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "path",
+            "required": true,
+            "description": "The book's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The next of the answer before this one.",
+            "schema": {"type": "string", "maxLength": 100}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The journal",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookJournal"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/notebook/pages/{page}": {
+      "get": {
+        "operationId": "displayNotePage",
+        "summary": "A page with its blocks and their sources, for a paired display.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/notebook/pages/{page}/changes": {
+      "get": {
+        "operationId": "displayNotePageHistory",
+        "summary": "What changed on a page, the newest first, for a paired display.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The next of the answer before this one.",
+            "schema": {"type": "integer", "minimum": 1}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Changes",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageHistory"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/notebook/pages/{page}/changes/{change}/undo": {
+      "post": {
+        "operationId": "displayUndoNotePageChange",
+        "summary": "Undoes one change from the history of a page a paired display shows, on every page it touched. Refused when its reader can't open one of them.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "change",
+            "in": "path",
+            "required": true,
+            "description": "The change's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was put back and what was left alone",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageUndone"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/me/speech": {
       "get": {
         "operationId": "displaySpeech",
@@ -11856,7 +11994,8 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayNotebookHome"
       }
     },
     "/api/v2/me/notebook/pages": {
@@ -11950,7 +12089,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayNotePage"
       },
       "delete": {
         "operationId": "deleteNotePage",
@@ -12006,7 +12146,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayNotePageHistory"
       },
       "post": {
         "operationId": "changeNotePage",
@@ -12088,7 +12229,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayUndoNotePageChange"
       }
     },
     "/api/v2/me/notebook/books/{book}": {
@@ -12121,7 +12263,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayBookJournal"
       }
     },
     "/api/v2/me/notebook/books/{book}/one-page": {
