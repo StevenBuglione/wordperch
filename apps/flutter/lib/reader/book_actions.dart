@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/adding/facts.dart';
 import '../data/adding/shared.dart';
 import '../data/api.dart';
 import '../data/book_privacy.dart';
 import '../data/catalog.dart';
 import '../data/lending.dart';
 import '../data/remote.dart';
+import '../domain/arrival.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
@@ -177,6 +179,22 @@ class _BookActions extends State<BookActions> {
     },
   );
 
+  void details(Arrival? added) => added?.book == null
+      ? showBookDetails(
+          context,
+          widget.session,
+          CoverRef.of(widget.book),
+          ShelvedFacts(
+            widget.session.api,
+            widget.book.id,
+            widget.session.refresh,
+          ),
+        )
+      : AddingDesk.inBook(
+          widget.session,
+          widget.session.adding!,
+        ).details(context, added!);
+
   void membership(bool lists) => showPage<void>(
     context,
     Membership(widget.session, widget.book.id, lists: lists),
@@ -313,15 +331,6 @@ class _BookActions extends State<BookActions> {
                     ),
                   ],
                 ),
-              if (added case final item? when !preview)
-                GlassMenuItem(
-                  () => AddingDesk.inBook(
-                    widget.session,
-                    widget.session.adding!,
-                  ).details(context, item),
-                  w.addingDetails,
-                  Icons.info_outline,
-                ),
               if (!preview) ...[
                 GlassMenuItem.submenu(
                   w.libraryShelfRuleRating,
@@ -362,6 +371,12 @@ class _BookActions extends State<BookActions> {
                   ],
                   body: widget.session.reader.canAsk && manage ? privacy : null,
                 ),
+                if (manage)
+                  GlassMenuItem(
+                    () => details(added),
+                    w.addingDetails,
+                    Icons.info_outline,
+                  ),
                 GlassMenuItem(
                   report,
                   w.clientReportABookIssue,

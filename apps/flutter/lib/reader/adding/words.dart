@@ -202,6 +202,18 @@ String addingProblem(BuildContext context, Object error) {
   };
 }
 
+Future<String?> problemIn(
+  BuildContext context,
+  Future<void> Function() work,
+) async {
+  try {
+    await work();
+    return null;
+  } on Object catch (error) {
+    return context.mounted ? addingProblem(context, error) : '';
+  }
+}
+
 Future<bool> attempt(BuildContext context, Future<void> Function() work) async {
   try {
     await work();

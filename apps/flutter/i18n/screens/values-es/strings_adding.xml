@@ -98,12 +98,13 @@
     <string name="adding_cover_back_to_file">Usar la portada del archivo</string>
     <string name="adding_cover_back_to">Usar la portada de %1$s</string>
     <string name="adding_cover_back_to_drawn">Usar la portada dibujada</string>
-    <string name="adding_cover_goes">La imagen elegida antes se elimina.</string>
+    <string name="adding_cover_goes">La imagen elegida se eliminará.</string>
     <string name="adding_back_to_file">Volver a los detalles del archivo</string>
     <string name="adding_back_to_file_ask">Se deshace lo que se cambió a mano.</string>
     <string name="adding_back_to_file_yes">Volver</string>
     <string name="adding_back_to_library">Volver a los detalles de la biblioteca</string>
     <string name="adding_stays_here">Tus cambios se quedan en WordPerch, no en %1$s.</string>
+    <string name="adding_not_saved">No se guardó. %1$s</string>
     <string name="adding_stays">Lo que escribas se queda, aunque se vuelva a buscar el libro.</string>
     <string name="adding_authors_lines">¿Varios autores? Uno por línea.</string>
     <string name="adding_question_waits">Hay una pregunta pendiente</string>

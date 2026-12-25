@@ -201,7 +201,6 @@ void main() {
         findsOneWidget,
       );
       expect(server.said, isEmpty);
-      await tester.pump(const Duration(seconds: 8));
     });
   });
 
@@ -213,10 +212,7 @@ void main() {
       expect(find.text('From Kavita'), findsOneWidget);
       await page.press('Use the cover from Kavita');
       expect(server.said, isEmpty);
-      expect(
-        find.text('The picture chosen before is deleted.'),
-        findsOneWidget,
-      );
+      expect(find.text('Your picture will be deleted.'), findsOneWidget);
       await page.press('Use this cover');
       expect(server.said, ['DELETE']);
       expect(find.text('From Kavita'), findsOneWidget);
@@ -239,6 +235,15 @@ void main() {
     });
   });
 
+  testWidgets('someone else’s picture isn’t called yours', (tester) async {
+    final server = _CoverServer(version: 'v0', you: false);
+    await _visit(tester, server, (page) async {
+      await page.press('Change cover');
+      await page.press('Use the cover from the file');
+      expect(find.text('The chosen picture will be deleted.'), findsOneWidget);
+    });
+  });
+
   testWidgets('a cover the server refuses stays in the sheet', (tester) async {
     final server = _CoverServer()..refuse = 422;
     await _visit(tester, server, (page) async {
@@ -246,9 +251,9 @@ void main() {
       await page.press('Choose a picture');
       await page.press('Use this cover');
       expect(server.said, ['PUT']);
+      expect(find.textContaining('Not saved.'), findsOneWidget);
       expect(find.byType(SeatedPicture), findsOneWidget);
       expect(find.text('Use this cover'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 8));
     });
   });
 

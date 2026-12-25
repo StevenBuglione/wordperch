@@ -59,7 +59,7 @@ class ReaderStrings {
   String get addingCoverChange => _language == 'es' ? "Cambiar la portada" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝé çöʋéŕ ŏñé⟧" : "Change cover";
   String get addingCoverDrawn => _language == 'es' ? "Dibujada por WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Đŕåŵñ ƀý ŴöŕđÞéŕçĥ ŏñé ţ⟧" : "Drawn by WordPerch";
   String get addingCoverFile => _language == 'es' ? "Elegir un archivo" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé å ƒîļé ŏñé⟧" : "Choose a file";
-  String get addingCoverGoes => _language == 'es' ? "La imagen elegida antes se elimina." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þîçţûŕé çĥöšéñ ƀéƒöŕé îš đéļéţéđ. ŏñé ţŵŏ ţĥŕ⟧" : "The picture chosen before is deleted.";
+  String get addingCoverGoes => _language == 'es' ? "La imagen elegida se eliminará." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé çĥöšéñ þîçţûŕé ŵîļļ ƀé đéļéţéđ. ŏñé ţŵŏ ţĥ⟧" : "The chosen picture will be deleted.";
   String get addingCoverKeep => _language == 'es' ? "Usar esta portada" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥîš çöʋéŕ ŏñé⟧" : "Use this cover";
   String get addingCoverYours => _language == 'es' ? "Elegida por ti" : kDebugMode && _language == 'en-XA' ? "⟦Çĥöšéñ ƀý ýöû ŏñé⟧" : "Chosen by you";
   String get addingDetails => _language == 'es' ? "Detalles del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ đéţåîļš ŏñé⟧" : "Book details";
@@ -87,6 +87,7 @@ class ReaderStrings {
   String get addingMakePrivate => _language == 'es' ? "Hacerlo privado" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåķé îţ þŕîʋåţé ŏñé⟧" : "Make it private";
   String get addingMovedOn => _language == 'es' ? "Esto acaba de cambiar. Míralo otra vez." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš çĥåñĝéđ å ɱöɱéñţ åĝö. Ļööķ åĝåîñ. ŏñé ţŵŏ ţĥŕ⟧" : "This changed a moment ago. Look again.";
   String get addingNoneOfThese => _language == 'es' ? "Ninguno de estos" : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé öƒ ţĥéšé ŏñé⟧" : "None of these";
+  String addingNotSaved(Object? v1) => _language == 'es' ? "No se guardó. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ šåʋéđ. $v1 ŏñé⟧" : "Not saved. $v1";
   String addingOf(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 ŏ⟧" : "$v1 of $v2";
   String get addingOk => _language == 'es' ? "Aceptar" : kDebugMode && _language == 'en-XA' ? "⟦ÖĶ ŏ⟧" : "OK";
   String get addingOnItsOwn => _language == 'es' ? "Por separado" : kDebugMode && _language == 'en-XA' ? "⟦Öñ îţš öŵñ ŏñé⟧" : "On its own";

@@ -33,6 +33,7 @@ class _EditFactState extends State<_EditFact> {
   late final value = TextEditingController(text: before);
   late final number = TextEditingController(text: numberBefore);
   bool busy = false;
+  String? problem;
 
   String get field => widget.fact.field;
   bool get series => field == 'series';
@@ -54,14 +55,21 @@ class _EditFactState extends State<_EditFact> {
         'number': typed.isEmpty ? null : factValue('number', numbered),
     };
     if (changes.isEmpty) return Navigator.pop(context);
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      problem = null;
+    });
     BookFacts? after;
-    final done = await attempt(
+    final wrong = await problemIn(
       context,
       () async => after = await widget.desk.write(changes),
     );
     if (!mounted) return;
-    done ? Navigator.pop(context, after) : setState(() => busy = false);
+    if (wrong == null) return Navigator.pop(context, after);
+    setState(() {
+      busy = false;
+      problem = context.words.addingNotSaved(wrong);
+    });
   }
 
   @override
@@ -109,6 +117,7 @@ class _EditFactState extends State<_EditFact> {
           ),
         ],
         gap(12),
+        if (problem case final said?) ...[SheetProblem(said), gap(10)],
         text(
           field == 'authors' ? words.addingAuthorsLines : words.addingStays,
           PhoneText.note.size,

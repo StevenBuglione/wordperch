@@ -98,12 +98,13 @@
     <string name="adding_cover_back_to_file">Use the cover from the file</string>
     <string name="adding_cover_back_to">Use the cover from %1$s</string>
     <string name="adding_cover_back_to_drawn">Use the drawn cover</string>
-    <string name="adding_cover_goes">The picture chosen before is deleted.</string>
+    <string name="adding_cover_goes">The chosen picture will be deleted.</string>
     <string name="adding_back_to_file">Go back to the file’s own details</string>
     <string name="adding_back_to_file_ask">What was changed by hand is taken back.</string>
     <string name="adding_back_to_file_yes">Go back</string>
     <string name="adding_back_to_library">Go back to the library’s own details</string>
     <string name="adding_stays_here">Your changes stay in WordPerch, not in %1$s.</string>
+    <string name="adding_not_saved">Not saved. %1$s</string>
     <string name="adding_stays">What you type stays, even when the book is looked up again.</string>
     <string name="adding_authors_lines">Several authors? One on each line.</string>
     <string name="adding_question_waits">A question is waiting</string>

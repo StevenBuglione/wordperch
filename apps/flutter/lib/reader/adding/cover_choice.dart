@@ -14,7 +14,6 @@ import '../../domain/own_cover.dart';
 import '../../kit.dart';
 import '../../ui/sendable_picture.dart';
 import '../../ui/wp_glyph.dart';
-import '../components.dart' show toast;
 import '../front/cover_faces.dart';
 import '../front/parts.dart';
 import '../front/seated_cover.dart';
@@ -63,7 +62,9 @@ class CoverChoice extends StatefulWidget {
 
 const _height = 153.0, _widest = _height * 2 / 3;
 
-typedef _Trial = ({CoverPicture? picture, bool back});
+enum _Pick { picture, back }
+
+typedef _Trial = ({CoverPicture? picture, _Pick way});
 
 class _CoverChoiceState extends State<CoverChoice> {
   late final covers = BookCovers(widget.session.api);
@@ -72,6 +73,7 @@ class _CoverChoiceState extends State<CoverChoice> {
       : Future.value();
   _Trial? trial;
   bool busy = false;
+  String? problem;
 
   OwnCover get own => widget.own;
   CoverRef get book => widget.book;
@@ -89,37 +91,48 @@ class _CoverChoiceState extends State<CoverChoice> {
   Future<void> _pick(Future<Uint8List?> Function() from) async {
     if (busy) return;
     busy = true;
-    await attempt(context, () async {
+    CoverPicture? picture;
+    final wrong = await problemIn(context, () async {
       final chosen = await from();
       if (chosen == null) return;
       final sent = await sendablePicture(chosen);
-      final picture = sent == null ? null : await CoverPicture.read(sent);
-      if (!mounted) return;
-      if (picture == null) {
-        return toast(context, context.words.libraryPictureRefused);
-      }
-      setState(() => trial = (picture: picture, back: false));
+      picture = sent == null ? null : await CoverPicture.read(sent);
+      if (picture == null) throw const ApiFailure(422, 'invalid_cover');
     });
     busy = false;
+    if (!mounted) return;
+    setState(() {
+      problem = wrong;
+      if (picture != null) trial = (picture: picture, way: _Pick.picture);
+    });
   }
 
   Future<void> _goBack() async {
     if (busy) return;
     final picture = await before;
-    if (mounted) setState(() => trial = (picture: picture, back: true));
+    if (mounted) setState(() => trial = (picture: picture, way: _Pick.back));
   }
 
   Future<void> _keep(_Trial tried) async {
     if (busy) return;
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      problem = null;
+    });
     OwnCover? after;
-    final done = await attempt(context, () async {
-      after = tried.back
-          ? await covers.takeBack(book.id)
-          : await covers.choose(book.id, tried.picture!.bytes);
+    final wrong = await problemIn(context, () async {
+      after = await switch (tried.way) {
+        _Pick.picture => covers.choose(book.id, tried.picture!.bytes),
+        _Pick.back => covers.takeBack(book.id),
+      };
     });
     if (!mounted) return;
-    if (!done) return setState(() => busy = false);
+    if (wrong != null) {
+      return setState(() {
+        busy = false;
+        problem = context.words.addingNotSaved(wrong);
+      });
+    }
     widget.session.showCover(book.id, tried.picture?.image);
     CoverFaces.of(widget.session).again(book.id);
     Navigator.pop(context, after);
@@ -151,10 +164,13 @@ class _CoverChoiceState extends State<CoverChoice> {
     return [
       Center(child: _face(tried.picture, 236)),
       gap(24),
-      if (own.chosen) ...[
+      if (problem case final said?) ...[
+        Center(child: SheetProblem(said, centred: true)),
+        gap(14),
+      ] else if (own.version != null) ...[
         Center(
           child: text(
-            words.addingCoverGoes,
+            own.yours ? words.libraryOwnPictureGoes : words.addingCoverGoes,
             PhoneText.note.size,
             color: quiet(context),
             align: TextAlign.center,
@@ -175,8 +191,13 @@ class _CoverChoiceState extends State<CoverChoice> {
             ),
             if (!busy)
               Pill(
-                tried.back ? words.commonCancel : words.addingCoverAnother,
-                () => setState(() => trial = null),
+                tried.way == _Pick.picture
+                    ? words.addingCoverAnother
+                    : words.commonCancel,
+                () => setState(() {
+                  trial = null;
+                  problem = null;
+                }),
               ),
           ],
         ),
@@ -203,7 +224,7 @@ class _CoverChoiceState extends State<CoverChoice> {
     final words = context.words;
     return [
       Wrap(
-        spacing: 26,
+        spacing: 16,
         runSpacing: 16,
         children: [
           _Tile(
@@ -226,6 +247,7 @@ class _CoverChoiceState extends State<CoverChoice> {
         ],
       ),
       gap(22),
+      if (problem case final said?) ...[SheetProblem(said), gap(16)],
       _Way(
         Icons.image_outlined,
         words.libraryChoosePicture,
@@ -254,7 +276,7 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
     final face = SizedBox(
-      width: 128,
+      width: 110,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
