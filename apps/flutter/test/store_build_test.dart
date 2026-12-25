@@ -207,6 +207,7 @@ void main() {
       final review = find.text(words.marketInstall);
       await t.ensureVisible(review);
       await t.pumpAndSettle();
+      expect(find.bySemanticsLabel(words.marketInstall), findsWidgets);
       await t.tap(review);
       await t.pumpAndSettle();
       expect(find.text('a3f759c674fbba32'), findsOneWidget);
@@ -222,7 +223,19 @@ void main() {
       expect(server.lastPost, isNull);
       await t.tap(review);
       await t.pumpAndSettle();
-      await t.tap(find.text(words.marketInstall).last);
+      if (display.couch) {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pumpAndSettle();
+        final approve = t.element(find.text(words.marketInstall).last);
+        if (!Focus.of(approve).hasFocus) {
+          await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await t.pumpAndSettle();
+        }
+        expect(Focus.of(approve).hasFocus, isTrue);
+        await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      } else {
+        await t.tap(find.text(words.marketInstall).last);
+      }
       await t.pumpAndSettle();
       expect((jsonDecode(server.lastPost!) as Json)['receipt'], 'studio-stump');
     });
