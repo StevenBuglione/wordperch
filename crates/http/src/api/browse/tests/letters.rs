@@ -32,6 +32,20 @@ impl Stocked {
         assert_eq!(reply.status, 200, "{path}: {}", reply.body);
         reply.body
     }
+
+    async fn books_from(&self, at: i64) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut asked = format!("at={at}");
+        loop {
+            let page = self.on_the_tv(&format!("display/books?sort=title&{asked}")).await;
+            assert_eq!((page.get("letters"), &page["total"]), (None, &json!(85)));
+            found.extend(ids(&page).into_iter().map(str::to_owned));
+            match page["nextCursor"].as_str() {
+                Some(cursor) => asked = format!("cursor={cursor}"),
+                None => return found,
+            }
+        }
+    }
 }
 
 async fn odd_titles() -> Stocked {
@@ -136,18 +150,7 @@ async fn a_jump_goes_on_to_the_end_without_gaps_on_readers_and_tvs() {
         letters(&stocked.get("books?sort=title&letters=true").await)
     );
     for (_, at) in letters(&first) {
-        let mut found = Vec::new();
-        let mut page = stocked.on_the_tv(&format!("display/books?sort=title&at={at}")).await;
-        loop {
-            assert_eq!((page.get("letters"), &page["total"]), (None, &json!(85)));
-            found.extend(ids(&page).into_iter().map(str::to_owned));
-            let Some(cursor) = page["nextCursor"].as_str().map(str::to_owned) else {
-                break;
-            };
-            page = stocked
-                .on_the_tv(&format!("display/books?sort=title&cursor={cursor}"))
-                .await;
-        }
+        let found = stocked.books_from(at).await;
         assert_eq!(found, sorted[usize::try_from(at).unwrap()..], "{at}");
     }
 }

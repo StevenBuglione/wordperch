@@ -132,6 +132,37 @@ fn asked<S: Services>(db: &Connection, ask: &Ask) -> rusqlite::Result<Query> {
     })
 }
 
+impl Counts {
+    fn of(&self, wanted: &str) -> i64 {
+        match wanted {
+            "reading" => self.reading,
+            "finished" => self.finished,
+            "unread" => self.unread,
+            _ => self.all,
+        }
+    }
+}
+
+fn counted<S: Services>(
+    db: &Connection,
+    view: &View,
+    base: &Query,
+    lists: Lists<'_>,
+) -> wordperch_store::Result<Counts> {
+    let n = S::LibraryCatalogQuery::view_counts(view, db, base, &[lists.reading, lists.finished])?;
+    let &[all, reading, finished, ..] = n.as_slice() else {
+        return Err(Error::Internal(
+            "the catalog counted fewer groups than it was asked for",
+        ));
+    };
+    Ok(Counts {
+        all,
+        reading,
+        unread: (all - reading - finished).max(0),
+        finished,
+    })
+}
+
 pub(super) fn shelf_page<S: Services>(
     db: &Connection,
     reader: &Reader,
@@ -176,30 +207,9 @@ pub(super) fn shelf_page<S: Services>(
     let counts = if at.is_some() {
         None
     } else {
-        let n = S::LibraryCatalogQuery::view_counts(view, db, &base, &[&reading, &finished])?;
-        let &[all, reading, finished, ..] = n.as_slice() else {
-            return Err(Error::Internal(
-                "the catalog counted fewer groups than it was asked for",
-            ));
-        };
-        Some(Counts {
-            all,
-            reading,
-            unread: (all - reading - finished).max(0),
-            finished,
-        })
+        Some(counted::<S>(db, view, &base, lists)?)
     };
-    let total = at.map_or_else(
-        || {
-            counts.as_ref().map_or(0, |c| match wanted {
-                "reading" => c.reading,
-                "finished" => c.finished,
-                "unread" => c.unread,
-                _ => c.all,
-            })
-        },
-        |a| a.total,
-    );
+    let total = at.map_or_else(|| counts.as_ref().map_or(0, |counts| counts.of(wanted)), |a| a.total);
     let start = ask.at.unwrap_or(0);
     let paging = Paging {
         principal: &grant.id,
