@@ -110,4 +110,27 @@ void main() {
     expect(const TestAnswer.place(4).rightFor(place), isFalse);
     expect(listing([7, 8, 12, 22]), isNull);
   });
+
+  test('A missed order looks again at its last step, numbered or not', () {
+    final order = {
+      ...novelOrder,
+      'from': {...novelOrder['from'] as Map<String, dynamic>, 'chapter': 0},
+      'choices': [
+        for (final choice in novelOrder['choices'] as List)
+          {...choice as Map<String, dynamic>}..remove('chapter'),
+      ],
+    };
+    for (final asked in [novelOrder, order]) {
+      final found = sampleRound(round([novelVoice, asked])).questions.last;
+      expect(found.kind, TestKind.order);
+      expect(
+        worthAnotherLook(found)!.words,
+        found.choice(found.answer.last).text,
+      );
+      expect(
+        worthAnotherLook(found)!.words,
+        'Charlotte says yes to Mr. Collins',
+      );
+    }
+  });
 }
