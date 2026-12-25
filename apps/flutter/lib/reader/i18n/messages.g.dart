@@ -2751,8 +2751,12 @@ class ReaderStrings {
   String get lockUnreadable => _language == 'es' ? "Ahora no se puede leer el bloqueo de la app en este teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þĥöñé’š åþþ ļöçķ çåñ’ţ ƀé ŕéåđ ŕîĝĥţ ñöŵ. ŏñé ţŵŏ ţĥŕéé⟧" : "This phone’s app lock can’t be read right now.";
   String get lockUnsentCard => _language == 'es' ? "1 repaso de tarjetas" : kDebugMode && _language == 'en-XA' ? "⟦1 çåŕđ ŕéʋîéŵ ŏñé⟧" : "1 card review";
   String lockUnsentCards(Object? v1) => _language == 'es' ? "$v1 repasos de tarjetas" : kDebugMode && _language == 'en-XA' ? "⟦$v1 çåŕđ ŕéʋîéŵš ŏñé⟧" : "$v1 card reviews";
+  String get lockUnsentChat => _language == 'es' ? "1 mensaje de chat que estabas escribiendo" : kDebugMode && _language == 'en-XA' ? "⟦1 çĥåţ ɱéššåĝé ýöû ŵéŕé ŵŕîţîñĝ ŏñé ţŵŏ ţ⟧" : "1 chat message you were writing";
+  String lockUnsentChats(Object? v1) => _language == 'es' ? "$v1 mensajes de chat que estabas escribiendo" : kDebugMode && _language == 'en-XA' ? "⟦$v1 çĥåţ ɱéššåĝéš ýöû ŵéŕé ŵŕîţîñĝ ŏñé ţŵŏ ţ⟧" : "$v1 chat messages you were writing";
   String get lockUnsentNote => _language == 'es' ? "1 cambio en tus notas" : kDebugMode && _language == 'en-XA' ? "⟦1 çĥåñĝé ţö ýöûŕ ñöţéš ŏñé ţŵŏ⟧" : "1 change to your notes";
   String lockUnsentNotes(Object? v1) => _language == 'es' ? "$v1 cambios en tus notas" : kDebugMode && _language == 'en-XA' ? "⟦$v1 çĥåñĝéš ţö ýöûŕ ñöţéš ŏñé ţŵŏ⟧" : "$v1 changes to your notes";
+  String get lockUnsentPage => _language == 'es' ? "1 página del cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦1 ñöţéƀööķ þåĝé ŏñé⟧" : "1 notebook page";
+  String lockUnsentPages(Object? v1) => _language == 'es' ? "$v1 páginas del cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ñöţéƀööķ þåĝéš ŏñé⟧" : "$v1 notebook pages";
   String get lockUnsentPlace => _language == 'es' ? "tu posición en 1 libro" : kDebugMode && _language == 'en-XA' ? "⟦ýöûŕ þļåçé îñ 1 ƀööķ ŏñé ţŵ⟧" : "your place in 1 book";
   String lockUnsentPlaces(Object? v1) => _language == 'es' ? "tu posición en $v1 libros" : kDebugMode && _language == 'en-XA' ? "⟦ýöûŕ þļåçé îñ $v1 ƀööķš ŏñé ţŵ⟧" : "your place in $v1 books";
   String get lockUseCode => _language == 'es' ? "Usar 6 dígitos" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé 6 đîĝîţš ŏñé⟧" : "Use 6 digits";
