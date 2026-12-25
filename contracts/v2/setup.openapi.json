@@ -4479,6 +4479,23 @@
         }
       }
     },
+    "/api/v2/display/books/{id}": {
+      "get": {
+        "operationId": "displayBook",
+        "summary": "One book, with what it is about. Looking at it prepares and records nothing.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {
+            "description": "The book for a paired display",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfBook"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books": {
       "get": {
         "operationId": "displayShelf",
@@ -7738,6 +7755,7 @@
     "/api/v2/books/{id}": {
       "get": {
         "operationId": "bookDetail",
+        "summary": "One book, with what it is about. Looking at it prepares and records nothing.",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
         "responses": {
           "200": {
@@ -7749,7 +7767,8 @@
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayBook"
       }
     },
     "/api/v2/books/{id}/prepare": {
@@ -17145,6 +17164,14 @@
           "field": {
             "oneOf": [{"$ref": "#/components/schemas/RemoteField"}, {"type": "null"}],
             "description": "The text field on screen. Never a password."
+          },
+          "showing": {
+            "type": ["string", "null"],
+            "description": "The conversation whose newest answer is on screen, because the reader's phone asked for it."
+          },
+          "handoff": {
+            "oneOf": [{"$ref": "#/components/schemas/RemoteHandoff"}, {"type": "null"}],
+            "description": "What the reader chose on the TV to go on with on the phone. Send it only when DisplayWaiting.takes lists handoff."
           }
         }
       },
@@ -17156,6 +17183,11 @@
           "server": {
             "type": "string",
             "description": "Changes when the server starts again. The TV then sends its state again."
+          },
+          "takes": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What this server takes in DisplayStateInput beyond the first version: showing and handoff."
           }
         }
       },
@@ -21057,7 +21089,7 @@
         "properties": {
           "action": {
             "type": "string",
-            "description": "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off). A TV that lists the skill in its state also takes open:<book id>:<pages, focus or listen>, back, forward, bookmark:<on or off>, settle (save the place now and pause), speed:<number>, mode:<pages, focus or listen>, chapter:<section, from 0>, place:<offset>:<href>, size:<up or down>, and text:<field id>:<all its text> or submit:<field id> for the text field it shows (409 display_cannot or display_field_closed otherwise). A page turn waits 3 seconds at most, a book 30 and the rest 10."
+            "description": "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off). A TV that lists the skill in its state also takes open:<book id>:<pages, focus or listen>, back, forward, bookmark:<on or off>, settle (save the place now and pause), speed:<number>, mode:<pages, focus or listen>, chapter:<section, from 0>, place:<offset>:<href>, size:<up or down>, and text:<field id>:<all its text> or submit:<field id> for the text field it shows, show:<conversation id, or none> for the newest answer of a conversation, hear:<on or off> while the phone listens to the reader, key:<up, down, left, right, ok, hold, back or home> as its remote, and took:<handoff id> once the phone has opened what the TV handed over (409 display_cannot or display_field_closed otherwise). A page turn or key waits 3 seconds at most, a book 30 and the rest 10."
           }
         }
       },
@@ -21072,6 +21104,25 @@
           },
           "label": {"type": "string"},
           "text": {"type": "string", "description": "What the field holds now."}
+        }
+      },
+      "RemoteHandoff": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the request while it is open: letters, digits and hyphens, 40 at most."
+          },
+          "kind": {"type": "string", "description": "note, draft, chat, list, source or problem."},
+          "bookId": {"type": ["string", "null"]},
+          "target": {
+            "type": ["string", "null"],
+            "description": "What to open: the notebook page of a note, the conversation of a chat or the unfinished note of a draft. A note or chat without it starts a new one, about bookId when given."
+          },
+          "title": {"type": ["string", "null"], "description": "What the phone names it by: the book or the web page."},
+          "link": {"type": ["string", "null"], "description": "The web page of a source, always https."}
         }
       },
       "RemoteNow": {
@@ -21127,6 +21178,11 @@
           "field": {
             "oneOf": [{"$ref": "#/components/schemas/RemoteField"}, {"type": "null"}],
             "description": "The text field the TV shows, which the phone can type in."
+          },
+          "showing": {"type": ["string", "null"], "description": "The conversation whose newest answer the TV shows."},
+          "handoff": {
+            "oneOf": [{"$ref": "#/components/schemas/RemoteHandoff"}, {"type": "null"}],
+            "description": "What the TV asks the phone to open."
           },
           "passage": {"type": ["string", "null"]},
           "passageStart": {"type": ["integer", "null"]},
@@ -22149,6 +22205,15 @@
           "estimate": {
             "type": "boolean",
             "description": "True when the place comes from the reader's library and is only as close as it can tell."
+          },
+          "summary": {
+            "type": "string",
+            "description": "What the book is about, as plain text. Only when one book is asked for, never in a list, and left out when nothing is known."
+          },
+          "genres": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "At most four genres in the library's order, without codes, names or places. Only when one book is asked for, never in a list, and left out when none is known."
           }
         }
       },

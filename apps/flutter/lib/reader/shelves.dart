@@ -169,7 +169,7 @@ class DiscoveryView extends StatelessWidget {
                   phone: PhoneText.page,
                 ),
               ),
-            if (!session.api.isDisplay) OnTv(session),
+            if (!session.api.isDisplay && !d.mobile) OnTv(session),
             for (final group in rows.layout)
               if (group == 'catchup' && book != null && !session.offline)
                 CatchUp(

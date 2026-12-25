@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Checkpoint, RemoteField};
+use super::{Checkpoint, RemoteField, RemoteHandoff};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -225,6 +225,20 @@ pub struct DisplayStateInput {
     #[serde(default)]
     #[wire(optional, nullable, description = "The text field on screen. Never a password.")]
     pub field: Option<RemoteField>,
+    #[serde(default)]
+    #[wire(
+        optional,
+        nullable,
+        description = "The conversation whose newest answer is on screen, because the reader's phone asked for it."
+    )]
+    pub showing: Option<String>,
+    #[serde(default)]
+    #[wire(
+        optional,
+        nullable,
+        description = "What the reader chose on the TV to go on with on the phone. Send it only when DisplayWaiting.takes lists handoff."
+    )]
+    pub handoff: Option<RemoteHandoff>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -233,4 +247,10 @@ pub struct DisplayWaiting {
     pub commands: Vec<RemoteCommand>,
     #[wire(description = "Changes when the server starts again. The TV then sends its state again.")]
     pub server: String,
+    #[serde(default)]
+    #[wire(
+        optional,
+        description = "What this server takes in DisplayStateInput beyond the first version: showing and handoff."
+    )]
+    pub takes: Vec<String>,
 }

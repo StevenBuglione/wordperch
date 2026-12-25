@@ -8066,5 +8066,153 @@
   "couchPeopleAndThings": {
     "en": "Who and what mattered",
     "es": "Quién y qué importó"
+  },
+  "withTvTitle": {
+    "en": "With your TV",
+    "es": "Con tu TV"
+  },
+  "withTvAnswerOn": {
+    "en": "Answers on %1$s",
+    "es": "Respuestas en %1$s"
+  },
+  "withTvAnswerHere": {
+    "en": "Only on this phone",
+    "es": "Solo en este teléfono"
+  },
+  "withTvAnswerWhere": {
+    "en": "Where answers show",
+    "es": "Dónde se ven las respuestas"
+  },
+  "withTvOpenChat": {
+    "en": "Open the chat on this phone",
+    "es": "Abrir el chat en este teléfono"
+  },
+  "withTvTakeOff": {
+    "en": "Take it off the TV",
+    "es": "Quitar de la TV"
+  },
+  "withTvRemote": {
+    "en": "Remote",
+    "es": "Mando"
+  },
+  "withTvRemoteClose": {
+    "en": "Close the remote",
+    "es": "Cerrar el mando"
+  },
+  "withTvUp": {
+    "en": "Up",
+    "es": "Arriba"
+  },
+  "withTvDown": {
+    "en": "Down",
+    "es": "Abajo"
+  },
+  "withTvLeft": {
+    "en": "Left",
+    "es": "Izquierda"
+  },
+  "withTvRight": {
+    "en": "Right",
+    "es": "Derecha"
+  },
+  "withTvOk": {
+    "en": "OK",
+    "es": "OK"
+  },
+  "withTvBack": {
+    "en": "Back on the TV",
+    "es": "Atrás en la TV"
+  },
+  "withTvHome": {
+    "en": "Home on the TV",
+    "es": "Inicio en la TV"
+  },
+  "withTvType": {
+    "en": "Type on %1$s",
+    "es": "Escribir en %1$s"
+  },
+  "withTvGoOnNote": {
+    "en": "Finish your note",
+    "es": "Termina tu nota"
+  },
+  "withTvGoOnList": {
+    "en": "Add to a list",
+    "es": "Añadir a una lista"
+  },
+  "withTvGoOnSource": {
+    "en": "Open the web page",
+    "es": "Abrir la página web"
+  },
+  "withTvGoOnProblem": {
+    "en": "Report a problem",
+    "es": "Informar de un problema"
+  },
+  "withTvFrom": {
+    "en": "From %1$s",
+    "es": "Desde %1$s"
+  },
+  "withTvNotNow": {
+    "en": "Not now",
+    "es": "Ahora no"
+  },
+  "tvGuestListening": {
+    "en": "Listening on your phone",
+    "es": "Escuchando en tu teléfono"
+  },
+  "tvGuestSay": {
+    "en": "Ask about anything on the page. The answer shows here.",
+    "es": "Pregunta lo que quieras sobre la página. La respuesta aparece aquí."
+  },
+  "tvGuestGoOn": {
+    "en": "Go on",
+    "es": "Seguir"
+  },
+  "tvGuestClose": {
+    "en": "Close",
+    "es": "Cerrar"
+  },
+  "tvGuestGoesOn": {
+    "en": "Goes on in %1$d",
+    "es": "Sigue en %1$d"
+  },
+  "tvGuestMissed": {
+    "en": "The answer couldn’t be shown here. It’s on your phone.",
+    "es": "La respuesta no se pudo mostrar aquí. Está en tu teléfono."
+  },
+  "tvHandTitle": {
+    "en": "Continue on your phone",
+    "es": "Continúa en tu teléfono"
+  },
+  "tvHandHow": {
+    "en": "Open WordPerch on your phone. It’s waiting above the tabs.",
+    "es": "Abre WordPerch en tu teléfono. Te espera encima de las pestañas."
+  },
+  "tvHandTaken": {
+    "en": "Open on your phone",
+    "es": "Abierto en tu teléfono"
+  },
+  "tvHandKeeps": {
+    "en": "You can go on here. Your phone keeps the offer for ten minutes.",
+    "es": "Puedes seguir aquí. Tu teléfono guarda la oferta diez minutos."
+  },
+  "tvHandSource": {
+    "en": "Open on your phone",
+    "es": "Abrir en tu teléfono"
+  },
+  "withTvGoOnPage": {
+    "en": "Write in your notebook",
+    "es": "Escribe en tu cuaderno"
+  },
+  "withTvGoOnChat": {
+    "en": "Go on with the chat",
+    "es": "Seguir con el chat"
+  },
+  "withTvOnlyHere": {
+    "en": "Only here",
+    "es": "Solo aquí"
+  },
+  "withTvGone": {
+    "en": "That’s no longer waiting on the TV.",
+    "es": "Eso ya no está esperando en la TV."
   }
 }

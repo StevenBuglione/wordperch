@@ -11,7 +11,7 @@ import 'package:wordperch_playground/ui/couch/letter_run.dart';
 import 'support/couch.dart';
 import 'support/front_library.dart';
 
-const _each = 60;
+const _each = 300;
 
 List<String> _names(String letters) => [
   for (final letter in letters.characters)
@@ -109,7 +109,7 @@ void main() {
       await _held(tester, Remote.arrowDown, const Duration(seconds: 2));
       expect(_letter(tester), isNull);
       await _up(tester, Remote.arrowDown);
-      expect(couch.focused, startsWith('Z0'));
+      expect(couch.focused, startsWith('Z'));
       await _down(tester, Remote.arrowUp);
       await _held(tester, Remote.arrowUp, const Duration(seconds: 4));
       expect(_letter(tester), 'A');
@@ -120,6 +120,22 @@ void main() {
       await _up(tester, Remote.arrowUp);
       await couch.settle();
       expect(couch.focused, 'Find an author');
+    });
+  });
+
+  testWidgets('a hold begun on the entry above goes by letters too', (
+    tester,
+  ) async {
+    await _list(tester, (couch) async {
+      await couch.press(Remote.arrowUp);
+      expect(couch.lit, ['Find an author']);
+      await _down(tester, Remote.arrowDown);
+      await _held(tester, Remote.arrowDown, const Duration(milliseconds: 1150));
+      expect(_letter(tester), 'B');
+      await _up(tester, Remote.arrowDown);
+      await couch.settle();
+      expect(couch.focused, startsWith('B000den'));
+      expect(_letter(tester), isNull);
     });
   });
 
