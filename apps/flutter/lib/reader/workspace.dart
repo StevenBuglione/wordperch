@@ -74,6 +74,7 @@ import 'step_aside.dart';
 import 'tablet_sidebar.dart';
 import 'tv_controls.dart';
 import 'tv_link.dart';
+import 'tv_type_hint.dart';
 import 'workspace_control.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
@@ -588,7 +589,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       await player.r.save();
     };
     if (widget.access.api.isDisplay) {
-      session.tv = TvLink(session.api, session.onTv, openOnTv)..start();
+      final tv = session.tv = TvLink(session.api, session.onTv, openOnTv)
+        ..start();
+      typeHint = TvTypeHint(
+        tv.typing,
+        () => mounted ? Overlay.maybeOf(context, rootOverlay: true) : null,
+      );
       watcher = Timer.periodic(const Duration(minutes: 1), (_) async {
         try {
           final current = await widget.access.restore();
@@ -598,6 +604,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
   }
 
+  TvTypeHint? typeHint;
   final used = {Destination.home};
   Destination selected = Destination.home;
   @override
@@ -618,6 +625,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _hub?.dispose();
     calling.dispose();
     listening.dispose();
+    typeHint?.dispose();
     session.dispose();
     super.dispose();
   }

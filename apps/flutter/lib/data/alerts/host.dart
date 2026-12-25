@@ -6,9 +6,15 @@ import '../api.dart';
 import 'device.dart';
 
 const _bridge = MethodChannel('wordperch/alerts');
+Future<Map<String, String>?> _described() async =>
+    Platform.isIOS || Platform.isAndroid
+    ? await _bridge.invokeMapMethod<String, String>('device')
+    : null;
+
+Future<String?> givenName() async => (await _described())?['name'];
+
 Future<AlertDevice?> device() async {
-  if (!Platform.isIOS && !Platform.isAndroid) return null;
-  final info = await _bridge.invokeMapMethod<String, String>('device');
+  final info = await _described();
   if (info == null || !const {'phone', 'tablet'}.contains(info['form'])) {
     return null;
   }

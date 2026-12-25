@@ -119,12 +119,12 @@ class _RemoteScreenState extends State<RemoteScreen> {
           GlassMenuItem(
             () => unawaited(desk.send('size:up')),
             w.remoteLargerText,
-            Icons.text_increase,
+            Icons.add,
           ),
           GlassMenuItem(
             () => unawaited(desk.send('size:down')),
             w.remoteSmallerText,
-            Icons.text_decrease,
+            Icons.remove,
           ),
         ],
         if (now.anchored)
@@ -175,8 +175,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
           session,
           reading ? now.book : null,
           Builder(builder: (context) => _page(context, now)),
-          immersive: true,
-          playing: now?.playing ?? false,
+          dim: .16,
         ),
       );
     },
@@ -400,7 +399,13 @@ class _RemoteScreenState extends State<RemoteScreen> {
       final wide = box.maxHeight < 420 && box.maxWidth > 530;
       final scale = MediaQuery.textScalerOf(context).scale(1);
       final paced = now.can('speed') && now.speed != null;
-      final rest = 92 + (paced ? 64.0 : 0) + 58 * scale + 48;
+      final words = now.passage?.trim() ?? '';
+      final heard = !wide && !_follows && words.isNotEmpty;
+      final rest =
+          92 +
+          (paced ? 64.0 : 0) +
+          (58 + (heard ? 82 : 0)) * scale +
+          (heard ? 62 : 48);
       final height = wide
           ? box.maxHeight * .86
           : math.max(120.0, math.min(box.maxHeight - rest, 360.0));
@@ -416,6 +421,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _titles(context, now),
+          if (heard) ...[const SizedBox(height: 14), _heardNow(words)],
           const SizedBox(height: 18),
           SizedBox(height: 92, child: RemoteTransport(desk, now)),
           if (paced) ...[const SizedBox(height: 14), RemotePace(desk, now)],
@@ -447,6 +453,28 @@ class _RemoteScreenState extends State<RemoteScreen> {
               ),
       );
     },
+  );
+
+  Widget _heardNow(String words) => Press(
+    '${context.words.tvRemoteOnTvNow}. $words',
+    () => setState(() => _follows = true),
+    SizedBox(
+      width: double.infinity,
+      child: Text(
+        words,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: type(
+          18,
+          book: true,
+          height: 1.45,
+          color: Tones.of(context).ink.withValues(alpha: .86),
+        ),
+      ),
+    ),
+    grow: false,
+    radius: 8,
+    feel: true,
   );
 
   Widget _titles(BuildContext context, RemoteNow now) {

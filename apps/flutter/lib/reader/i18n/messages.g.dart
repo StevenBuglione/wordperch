@@ -4811,11 +4811,10 @@ class ReaderStrings {
   String get remoteOpen => _language == 'es' ? "Abrir el mando" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ţĥé ŕéɱöţé ŏñé⟧" : "Open the remote";
   String remotePercent(Object? v1) => _language == 'es' ? "$v1 % leído" : kDebugMode && _language == 'en-XA' ? "⟦$v1% ŕéåđ ŏñ⟧" : "$v1% read";
   String get remoteScan => _language == 'es' ? "Escanear el código" : kDebugMode && _language == 'en-XA' ? "⟦Šçåñ ţĥé çöđé ŏñé⟧" : "Scan the code";
-  String get remoteScanOther => _language == 'es' ? "Esa TV usa otro servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ ŢṼ ûšéš å đîƒƒéŕéñţ šéŕʋéŕ. ŏñé ţŵŏ ţĥ⟧" : "That TV uses a different server.";
   String get remoteScanWrong => _language == 'es' ? "Ese no es el código de una TV. Abre WordPerch en tu TV y apunta al código que aparece allí." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ îšñ’ţ å ŢṼ’š çöđé. Öþéñ ŴöŕđÞéŕçĥ öñ ýöûŕ ŢṼ åñđ þöîñţ åţ ţĥé çöđé ţĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "That isn’t a TV’s code. Open WordPerch on your TV and point at the code there.";
   String get remoteSlower => _language == 'es' ? "Más lento" : kDebugMode && _language == 'en-XA' ? "⟦Šļöŵéŕ ŏñ⟧" : "Slower";
   String get remoteSmallerText => _language == 'es' ? "Texto más pequeño" : kDebugMode && _language == 'en-XA' ? "⟦Šɱåļļéŕ ţéхţ ŏñé⟧" : "Smaller text";
-  String get remoteTvFound => _language == 'es' ? "TV encontrada" : kDebugMode && _language == 'en-XA' ? "⟦ŢṼ ƒöûñđ ŏñ⟧" : "TV found";
+  String get remoteTvFound => _language == 'es' ? "Encontramos tu TV" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöûñđ ýöûŕ ŢṼ ŏñé⟧" : "Found your TV";
   String get remoteTypeHere => _language == 'es' ? "Escribe aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé ĥéŕé ŏñé⟧" : "Type here";
   String get remoteTypeOnTv => _language == 'es' ? "Escribe en tu TV" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé öñ ýöûŕ ŢṼ ŏñé⟧" : "Type on your TV";
   String remoteWords(Object? v1) => _language == 'es' ? "$v1 palabras por minuto" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ŵöŕđš å ɱîñûţé ŏñé⟧" : "$v1 words a minute";
@@ -6640,6 +6639,8 @@ class ReaderStrings {
   String get tvNoteTitle => _language == 'es' ? "Nota sobre este pasaje" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţé öñ ţĥîš þåššåĝé ŏñé ţŵ⟧" : "Note on this passage";
   String tvNoteTitleChapter(Object? v1) => _language == 'es' ? "Nota sobre este pasaje, capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţé öñ ţĥîš þåššåĝé, Çĥåþţéŕ $v1 ŏñé ţŵŏ ţ⟧" : "Note on this passage, Chapter $v1";
   String get tvNoteTyped => _language == 'es' ? "Esta TV no admite dictado. Empieza la nota aquí y termínala en tu teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŢṼ çåñ'ţ ţåķé đîçţåţîöñ. Šţåŕţ ţĥé ñöţé ĥéŕé, åñđ ƒîñîšĥ îţ öñ ýöûŕ þĥöñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "This TV can't take dictation. Start the note here, and finish it on your phone.";
+  String get tvPairNew => _language == 'es' ? "El código anterior caducó. Aquí tienes uno nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ļåšţ çöđé éñđéđ. Ĥéŕé îš å ñéŵ öñé. ŏñé ţŵŏ ţĥŕé⟧" : "The last code ended. Here is a new one.";
+  String get tvPairType => _language == 'es' ? "O en WordPerch, en tu teléfono, abre Ajustes, Dispositivos, Conectar televisor y escribe" : kDebugMode && _language == 'en-XA' ? "⟦Öŕ îñ ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé, öþéñ Šéţţîñĝš, Đéʋîçéš, Çöññéçţ ŢṼ åñđ ţýþé ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "Or in WordPerch on your phone, open Settings, Devices, Connect TV and type";
   String get tvReaderAboutBook => _language == 'es' ? "Sobre el libro" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ ţĥé ƀööķ ŏñé⟧" : "About the book";
   String get tvReaderAddBookmark => _language == 'es' ? "Añadir un marcador a esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ţĥîš þåĝé ŏñé ţ⟧" : "Bookmark this page";
   String get tvReaderAlignment => _language == 'es' ? "Alineación" : kDebugMode && _language == 'en-XA' ? "⟦Åļîĝñɱéñţ ŏñé⟧" : "Alignment";

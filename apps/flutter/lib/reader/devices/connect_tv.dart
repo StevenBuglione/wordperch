@@ -4,19 +4,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/pairing.dart';
+import '../../domain/tv_code.dart';
 import '../../kit.dart';
+import '../../native/code_scanner.dart';
+import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/decision.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../perch/scan_page.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 
 Future<bool> approveTv(
   BuildContext context,
   Pairing service,
-  String code,
-) async {
+  String code, {
+  bool scanned = false,
+}) async {
   try {
     final target = await service.review(code);
     if (!context.mounted) return false;
@@ -35,7 +40,9 @@ Future<bool> approveTv(
       toast(
         context,
         e is ApiFailure && e.status == 404
-            ? context.words.clientNoTVIsWaitingWithThatCode
+            ? scanned
+                  ? context.words.remoteCodeEnded
+                  : context.words.clientNoTVIsWaitingWithThatCode
             : humanError(e),
       );
     }
@@ -44,21 +51,32 @@ Future<bool> approveTv(
 }
 
 class ConnectTvPage extends StatefulWidget {
-  const ConnectTvPage(this.api, {this.code, super.key});
+  const ConnectTvPage(
+    this.api, {
+    this.code,
+    this.scanner = const PhoneCodeScanner(),
+    super.key,
+  });
   final Api api;
   final String? code;
+  final CodeScanner scanner;
   @override
   State<ConnectTvPage> createState() => _ConnectTvPage();
 }
 
 class _ConnectTvPage extends State<ConnectTvPage> {
   late final field = TextEditingController(text: widget.code);
-  bool busy = false;
+  final typing = FocusNode();
+  bool busy = false, scans = false, scanned = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.code == null) return;
+    if (widget.code == null) {
+      unawaited(_offerScan());
+      return;
+    }
+    scanned = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(review());
     });
@@ -67,18 +85,58 @@ class _ConnectTvPage extends State<ConnectTvPage> {
   @override
   void dispose() {
     field.dispose();
+    typing.dispose();
     super.dispose();
+  }
+
+  Future<void> _offerScan() async {
+    final able = await widget.scanner.available();
+    if (!mounted) return;
+    if (!able) return typing.requestFocus();
+    setState(() => scans = true);
+  }
+
+  Future<void> scan() async {
+    if (busy) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    String? found;
+    final end = await showPerchScan(
+      context,
+      scanner: widget.scanner,
+      read: (text) {
+        final code = tvCodeIn(text);
+        if (code == null) return ScanReading.refused((w) => w.remoteScanWrong);
+        return ScanReading.known(() async {
+          found = code;
+          return (ReaderStrings w) => w.remoteTvFound;
+        });
+      },
+    );
+    if (!mounted) return;
+    if (end == ScanEnd.typing) return typing.requestFocus();
+    if (found case final code? when end == ScanEnd.found) {
+      field.text = code;
+      scanned = true;
+      await review();
+    }
   }
 
   Future<void> review() async {
     if (busy || field.text.trim().length < 4) return;
     setState(() => busy = true);
-    final connected = await approveTv(context, Pairing(widget.api), field.text);
+    final connected = await approveTv(
+      context,
+      Pairing(widget.api),
+      field.text,
+      scanned: scanned,
+    );
     if (!mounted) return;
     if (connected) {
+      Haptics.success();
+      toast(context, context.words.remoteConnected);
       Navigator.pop(context, true);
     } else {
-      setState(() => busy = false);
+      setState(() => busy = scanned = false);
     }
   }
 
@@ -87,11 +145,21 @@ class _ConnectTvPage extends State<ConnectTvPage> {
     final w = context.words;
     final tones = Tones.of(context);
     return PhoneSettingsPage(w.clientConnectTV, [
+      if (scans)
+        PhoneGroup([
+          PhoneRow(
+            w.remoteScan,
+            leading: WpGlyph(Icons.center_focus_strong, color: tones.accent),
+            disclosure: false,
+            tint: tones.accent,
+            onTap: busy ? null : scan,
+          ),
+        ]),
       PhoneGroup([
         TextField(
           controller: field,
           enabled: !busy,
-          autofocus: widget.code == null,
+          focusNode: typing,
           autocorrect: false,
           enableSuggestions: false,
           textCapitalization: TextCapitalization.characters,

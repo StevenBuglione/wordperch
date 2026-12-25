@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/pairing.dart';
 import '../data/reader_link.dart';
+import '../data/this_device.dart';
 import '../kit.dart';
 import '../ui/scan_code.dart';
 import 'components.dart';
@@ -21,11 +22,13 @@ class PairScreen extends StatefulWidget {
 }
 
 class _PairScreen extends State<PairScreen> {
+  static const _look = Duration(milliseconds: 1500);
   late final pairing = Pairing(widget.api);
+  late final Future<String?> _name = thisDeviceName();
   Json? offer;
   Timer? timer;
   String? error;
-  bool requesting = false, exchanging = false, renew = false;
+  bool requesting = false, exchanging = false, renew = false, ended = false;
   @override
   void initState() {
     super.initState();
@@ -55,7 +58,7 @@ class _PairScreen extends State<PairScreen> {
     try {
       if (old != null) await discard(old);
       if (!mounted) return;
-      final value = await pairing.request('WordPerch TV');
+      final value = await pairing.request(await _name ?? 'WordPerch TV');
       if (!mounted) {
         await discard(value);
         return;
@@ -70,7 +73,7 @@ class _PairScreen extends State<PairScreen> {
   }
 
   void schedule() {
-    timer = Timer(const Duration(seconds: 3), poll);
+    timer = Timer(_look, poll);
   }
 
   Future<void> poll() async {
@@ -87,7 +90,7 @@ class _PairScreen extends State<PairScreen> {
       }
     } on Object catch (e) {
       if (e is ApiFailure && e.status == 404) {
-        renew = true;
+        renew = ended = true;
       } else if (mounted) {
         setState(() => error = humanError(e));
       }
@@ -123,7 +126,7 @@ class _PairScreen extends State<PairScreen> {
               ),
               Positioned(
                 left: 1270,
-                top: 220,
+                top: 180,
                 width: 560,
                 child: Column(
                   children: [
@@ -140,7 +143,7 @@ class _PairScreen extends State<PairScreen> {
                                     widget.api,
                                     query: {'pair': code},
                                   ).toString(),
-                                  'Code to scan with your phone’s camera',
+                                  context.words.setupPairQr,
                                   side: 480,
                                 ),
                         ),
@@ -148,10 +151,10 @@ class _PairScreen extends State<PairScreen> {
                     ),
                     gap(28),
                     Text(
-                      'Or enter this code at ${widget.api.server.authority}',
-                      style: type(24, color: muted),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      context.words.tvPairType,
+                      textAlign: TextAlign.center,
+                      style: type(24, color: muted, height: 1.3),
+                      maxLines: 3,
                     ),
                     gap(28),
                     Semantics(
@@ -189,7 +192,9 @@ class _PairScreen extends State<PairScreen> {
                         liveRegion: true,
                         child: text(
                           error ??
-                              'Waiting for your phone. The code refreshes every few minutes.',
+                              (ended
+                                  ? context.words.tvPairNew
+                                  : context.words.setupPairWaiting),
                           24,
                           color: muted,
                           phone: PhoneText.heading,
