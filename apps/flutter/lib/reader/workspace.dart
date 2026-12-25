@@ -32,6 +32,10 @@ import 'composer/hub.dart';
 import 'composer/listening_capsule.dart';
 import 'composer/page.dart';
 import 'composer/switch.dart';
+import 'couch/account.dart';
+import 'couch/activity.dart';
+import 'couch/settings.dart';
+import 'couch/talk_page.dart';
 import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
@@ -335,7 +339,16 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
   }
 
+  Future<void> openNotePassage(Json note) async {
+    final id = note['bookId'] as String;
+    final href = note['href'] as String;
+    final book = await session.catalog.book(id);
+    if (!mounted) return;
+    await read(book, href, ReaderCitation(id, href, note['quote'] as String));
+  }
+
   void openStudyNote({bool due = false, SavedTarget? saved}) {
+    if (displayOf(context).couch) return;
     setHighlights(false);
     setState(() => olderNotes = due || saved != null);
     tab(Destination.notebook);
@@ -484,6 +497,15 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       tab(Destination.ask);
       await hub.start(id, book: book, question: question, askNow: askNow);
       return;
+    }
+    if (displayOf(context).couch) {
+      return openCouchTalk(
+        context,
+        session,
+        thread: id,
+        book: book,
+        question: question,
+      );
     }
     await showPage<void>(
       context,
@@ -923,7 +945,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             onReturn: session.rememberReading,
             person: person,
             about: () => about = true,
-            notebook: () => notebook = true,
+            notebook: display.couch ? null : () => notebook = true,
             look: (over) => open(reading, over),
             then: (run) => next = run,
           ),
@@ -1033,11 +1055,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         const ReaderLocation(['settings'], 'Settings'),
       );
     }
-    final item = await chooseAccountAction(
-      context,
-      widget.reader.name,
-      tv: session.api.isDisplay,
-    );
+    final couch = displayOf(context).couch;
+    final item = couch
+        ? await openCouchAccount(context, session)
+        : await chooseAccountAction(
+            context,
+            widget.reader.name,
+            tv: session.api.isDisplay,
+          );
     if (!mounted) return;
     if (item == AccountAction.notes) {
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -1049,7 +1074,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         location: const ReaderLocation(['inbox'], 'Inbox'),
       );
     } else if (item == AccountAction.activity) {
-      await showPage<void>(context, ActivityPage(session, open));
+      await showPage<void>(
+        context,
+        couch ? CouchActivity(session, open) : ActivityPage(session, open),
+      );
+    } else if (item == AccountAction.settings && couch) {
+      await showPage<void>(context, CouchSettings(session, leave: widget.exit));
     } else if (item == AccountAction.settings) {
       await openSettingsMenu(
         context,
@@ -1386,7 +1416,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           searching: selected == Destination.library && search.searching,
           select: selectTab,
           find: findBooks,
-          step: couchStep,
+          step: () => false,
           account: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 20,
@@ -1448,19 +1478,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           : null,
       child: frame,
     );
-  }
-
-  bool couchStep() {
-    if (selected == Destination.ask && showingHistory) {
-      showHistory(false);
-      return true;
-    }
-    if (selected != Destination.notebook) return false;
-    if (highlights) {
-      if (highlightView.currentState?.clear() != true) setHighlights(false);
-      return true;
-    }
-    return notebookKey.currentState?.back() == true;
   }
 
   @override

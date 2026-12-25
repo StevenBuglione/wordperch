@@ -61,8 +61,13 @@ async fn answer<S: Services>(
     }))
 }
 
-pub(super) async fn chosen<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
-    let reader = signed_in(api, parts, false, true).await?;
+pub(super) async fn chosen<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    book: String,
+) -> Result<Response, Stop> {
+    let reader = signed_in(api, parts, display, true).await?;
     answer(api, &reader, book, param(parts, "edition")).await
 }
 
@@ -96,12 +101,17 @@ async fn picked<S: Services>(
     }
 }
 
-pub(super) async fn set<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
+pub(super) async fn set<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+    book: String,
+) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
     let change: BookMusicChange = call.json(1024 * 1024, "invalid_music_choice").await?;
-    let reader = signed_in(api, &call.parts, false, true).await?;
+    let reader = signed_in(api, &call.parts, display, true).await?;
     if change.chapters.is_some() && (change.edition.is_none() || change.set.is_none()) {
         return Err(invalid());
     }
@@ -171,12 +181,17 @@ fn same(a: Option<&Choice>, b: Option<&Choice>) -> bool {
     }
 }
 
-pub(super) async fn follow<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
+pub(super) async fn follow<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+    book: String,
+) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
     let change: MusicChapterChange = call.json(16_384, "invalid_music_request").await?;
-    let reader = signed_in(api, &call.parts, false, true).await?;
+    let reader = signed_in(api, &call.parts, display, true).await?;
     checked_edition(api, &reader, &change.edition, false).await?;
     let edition = change.edition;
     let chosen = in_edition(api, &reader, move |db, user, _| {

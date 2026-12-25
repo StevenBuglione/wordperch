@@ -39,10 +39,10 @@ class CouchShell extends StatelessWidget {
     required bool chats,
   }) => [
     for (final item in Destination.visible(prefs, phone: true, chats: chats))
-      if (item != Destination.series && item != Destination.authors) item,
+      if (_shown.contains(item)) item,
   ];
 
-  static const _floating = {Destination.home, Destination.library};
+  static const _shown = {Destination.home, Destination.library};
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +56,7 @@ class CouchShell extends StatelessWidget {
             title: item.title(words),
             icon: null,
             page: page,
-            floats: _floating.contains(item),
+            floats: true,
           ),
         (
           id: 'search',
@@ -75,12 +75,7 @@ class CouchShell extends StatelessWidget {
           index == doors.length ? find() : select(doors[index].item),
       step: step,
       account: account,
-      light: (atTop) => _HomeSky(
-        session,
-        veil: selected == Destination.home || selected == Destination.library
-            ? 0
-            : .3,
-      ),
+      light: (atTop) => _HomeSky(session, veil: 0),
       dock: player,
     );
   }

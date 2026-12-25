@@ -49,6 +49,7 @@ class CouchDoors extends StatefulWidget {
     this.spot,
     this.height = 296,
     this.more,
+    this.stopped,
     super.key,
   });
   final LibrarySession session;
@@ -58,6 +59,7 @@ class CouchDoors extends StatefulWidget {
   final ReadingSpot? spot;
   final double height;
   final void Function(BuildContext button)? more;
+  final VoidCallback? stopped;
 
   @override
   State<CouchDoors> createState() => _CouchDoorsState();
@@ -101,11 +103,14 @@ class _CouchDoorsState extends State<CouchDoors> {
     final said = sentenceAt(widget.spot);
     return LayoutBuilder(
       builder: (context, box) {
-        final more = widget.more;
+        final more = widget.more, stopped = widget.stopped;
+        final asides = [
+          if (stopped != null)
+            (words.couchWhereStopped, Icons.history, (_) => stopped()),
+          if (more != null) (words.libraryMore, Icons.more_horiz, more),
+        ];
         final room =
-            box.maxWidth -
-            _space -
-            (more == null ? 0 : CouchButton.tall + _space);
+            box.maxWidth - _space - asides.length * (CouchButton.tall + _space);
         double wide(int i) => room * (i == _lit ? .61 : .39);
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,18 +132,14 @@ class _CouchDoorsState extends State<CouchDoors> {
               () => _go(ReadingWay.focus),
               _OneWord(said?.line ?? widget.chapter),
             ),
-            if (more != null)
+            for (final (name, mark, run) in asides)
               Padding(
                 padding: EdgeInsets.only(
                   top: (widget.height - CouchButton.tall) / 2,
                 ),
                 child: Builder(
-                  builder: (button) => CouchButton(
-                    words.libraryMore,
-                    Icons.more_horiz,
-                    () => more(button),
-                    round: true,
-                  ),
+                  builder: (button) =>
+                      CouchButton(name, mark, () => run(button), round: true),
                 ),
               ),
           ],

@@ -7,6 +7,7 @@ import '../data/offline/storage.dart';
 import 'account_controls.dart';
 import 'admin/decision.dart';
 import 'components.dart';
+import 'couch/account.dart';
 import 'i18n/language.dart';
 import 'intelligence/departure.dart';
 import 'library_session.dart';
@@ -27,6 +28,7 @@ Future<bool> _agreed(
         ) ??
         false;
   }
+  if (displayOf(context).couch) return askCouchDisconnect(context);
   if (displayOf(context).mobile) {
     final w = context.words;
     return await ownerDecision(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
@@ -7,6 +9,7 @@ import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/couch/standing.dart';
 import '../../chapter_name.dart';
+import '../../desk/open.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../reading_spot.dart';
@@ -85,6 +88,17 @@ class CouchHero extends StatelessWidget {
               aloud,
               spot: saved,
               chapter: chapterWords(words, book, saved),
+              stopped: hasWhereStopped(session, book)
+                  ? () => unawaited(
+                      openWhereStopped(
+                        context,
+                        session,
+                        book,
+                        read: run,
+                        listen: aloud,
+                      ),
+                    )
+                  : null,
             ),
     );
   }
