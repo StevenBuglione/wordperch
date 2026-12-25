@@ -40,6 +40,7 @@ import 'focus/profile.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
+import 'tv_controls.dart';
 import 'tv_link.dart';
 
 class LibrarySession extends ChangeNotifier {
@@ -47,6 +48,13 @@ class LibrarySession extends ChangeNotifier {
   final bool offline;
   Downloads? downloads;
   TvLink? tv;
+  final _onTv = ValueNotifier<TvControls?>(null);
+  ValueListenable<TvControls?> get onTv => _onTv;
+  void showOnTv(TvControls controls) => _onTv.value = controls;
+  void leaveTv(TvControls controls) {
+    if (!_disposed && _onTv.value == controls) _onTv.value = null;
+  }
+
   void Function()? cancelReconnect;
   Future<void> _connect(QueueStore store) async {
     if (api.isDisplay) {
@@ -420,6 +428,7 @@ class LibrarySession extends ChangeNotifier {
     cancelReconnect?.call();
     downloads?.dispose();
     tv?.dispose();
+    _onTv.dispose();
     notebook.reviews?.dispose();
     notes.queue?.dispose();
     _covers.clear();
