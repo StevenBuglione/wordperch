@@ -1,3 +1,5 @@
+mod access;
+
 use crate::operations::{
     Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
 };
@@ -256,6 +258,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             display: Display::No,
         }],
     },
+    access::PATH,
     PathItem {
         path: "/api/v2/admin/plugin-registries/{registry}/listing",
         parameters: &[Parameter {

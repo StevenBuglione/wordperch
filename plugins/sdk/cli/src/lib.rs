@@ -5,6 +5,7 @@ pub mod package;
 pub mod release;
 pub mod repository;
 pub mod scaffold;
+pub mod shelf;
 pub mod trial;
 
 use wordperch_plugin::manifest::Report;

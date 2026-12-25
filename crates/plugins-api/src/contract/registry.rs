@@ -24,6 +24,7 @@ fn refused<T: Debug, F: Debug>(step: &str, result: Result<T, Error<F>>) -> Resul
 
 fn input(bench: &Bench<impl Sized>, label: &str, keys: &[&str]) -> RegistryInput {
     RegistryInput {
+        access: None,
         label: label.to_owned(),
         url: bench.registry.url.clone(),
         public_keys: strings(keys),

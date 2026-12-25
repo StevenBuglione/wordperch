@@ -167,7 +167,7 @@ fn accepted_place(address: &str) -> Result<&str, ServiceError> {
     base(address).map(|_| address)
 }
 
-fn tls(ca: Option<&str>) -> Result<rustls::ClientConfig, ServiceError> {
+pub fn tls(ca: Option<&str>) -> Result<rustls::ClientConfig, ServiceError> {
     let Some(pem) = ca.filter(|pem| !pem.trim().is_empty()) else {
         return Ok(crate::tls());
     };

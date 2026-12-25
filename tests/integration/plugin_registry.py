@@ -70,7 +70,9 @@ def start_registry(folder, port, env):
     }))
     server = subprocess.Popen(["registry", "serve", config], env=env, stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL)
-    for _ in range(100):
+    for _ in range(600):
+        if server.poll() is not None:
+            sys.exit(f"Local Distribution exited with status {server.returncode}")
         try:
             urllib.request.urlopen(f"http://127.0.0.1:{port}/v2/", timeout=1).close()
             return server
@@ -117,6 +119,24 @@ def release_channel(folder, host, env, listed, sign):
     document("selection", "application/vnd.wordperch.plugin.channel.v2+json", "other", json.dumps(channel).encode())
 
 
+def wikipedia_candidate(folder):
+    supplied = os.environ.get("WORDPERCH_TEST_WIKIPEDIA")
+    packed = Path(supplied) if supplied else SHELF / "wikipedia.wasm"
+    original = packed.read_bytes()
+    if original != (SHELF / "wikipedia.wasm").read_bytes():
+        raise ValueError("The independent pilot no longer matches the shipped component")
+    marker = b"wordperch-plugin{"
+    start = original.rindex(marker) + len(marker) - 1
+    manifest = json.JSONDecoder().raw_decode(original[start:].decode())[0]
+    major, minor, patch = map(int, manifest["version"].split("."))
+    manifest["version"] = f"{major}.{minor}.{patch + 1}"
+    (folder / "wikipedia-update.json").write_text(json.dumps(manifest))
+    (folder / "wikipedia-module.wasm").write_bytes(without_manifest(original))
+    package = folder / "wikipedia-next.wasm"
+    plugin_tool("pack", folder / "wikipedia-module.wasm", folder / "wikipedia-update.json", package)
+    return package
+
+
 def publish(folder, host, env):
     for name in ("publisher", "other", "verifier"):
         run("cosign", "generate-key-pair", "--output-key-prefix", name, env=env, cwd=folder)
@@ -139,8 +159,10 @@ def publish(folder, host, env):
     wikipedia = next(item for item in packages if item.startswith("example/shelf/wikipedia@"))
     release_channel(folder, host, env, wikipedia, sign)
     plugin_tool("catalog", "Shelf", folder / "shelf.json", "--publisher", "WordPerch", *packages)
-    for repository in ("example/plugins", "example/unsigned", "example/shelf"):
-        filename = "shelf.json" if repository == "example/shelf" else "catalog.json"
+    trial = upload("example/pilot/wikipedia", "test", wikipedia_candidate(folder))
+    plugin_tool("catalog", "Independent pilot", folder / "pilot.json", trial)
+    for repository in ("example/plugins", "example/unsigned", "example/shelf", "example/pilot"):
+        filename = {"example/shelf": "shelf.json", "example/pilot": "pilot.json"}.get(repository, "catalog.json")
         out = run("oras", "push", "--plain-http", "--format", "json", "--artifact-type", CATALOG,
                   f"{host}/{repository}:latest", f"{filename}:{CATALOG}", env=env, cwd=folder)
         if repository != "example/unsigned":

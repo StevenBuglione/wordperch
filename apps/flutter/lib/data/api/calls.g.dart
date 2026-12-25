@@ -2403,6 +2403,14 @@ final class ApiCalls {
     await api.call(Operation.pluginRegistryRemove, path: {'registry': registry}, reader: reader);
   }
 
+  Future<void> pluginRegistryAccess({required String registry, required PluginPullAccess body, String? reader}) async {
+    await api.call(Operation.pluginRegistryAccess, path: {'registry': registry}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> pluginRegistryRevoke({required String registry, String? reader}) async {
+    await api.call(Operation.pluginRegistryRevoke, path: {'registry': registry}, reader: reader);
+  }
+
   Future<PluginRegistryListing> pluginRegistryListing({required String registry, String? reader}) async {
     final reply = await api.call(Operation.pluginRegistryListing, path: {'registry': registry}, reader: reader);
     return _decode(() => PluginRegistryListing.fromJson(_json(reply) as Json));

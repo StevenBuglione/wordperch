@@ -57,16 +57,16 @@ pub use admin::{
     MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PersonRole,
     PluginChange, PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper,
     PluginDeveloperChange, PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginNeed,
-    PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction,
-    PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing,
-    PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
-    PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
-    ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState,
-    SavedBackup, SentCopy, ServerAddress, ServerAlert, ServerAlerts, ServerBack, ServerBackups, ServerChange,
-    ServerChangeKind, ServerChangeState, ServerFault, ServerGlance, ServerGlanceBackups, ServerGlanceClock,
-    ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
-    ServerSettingsReaderOpenCode, ServerUpdate, ServerVersionChoice, SettingInfo, SettingSpec, SettingType,
-    SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
+    PluginPayer, PluginProblem, PluginProgram, PluginPullAccess, PluginRegistry, PluginRegistryEntry,
+    PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
+    PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind,
+    PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation,
+    ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation,
+    RestoreStatus, RestoreStatusState, SavedBackup, SentCopy, ServerAddress, ServerAlert, ServerAlerts, ServerBack,
+    ServerBackups, ServerChange, ServerChangeKind, ServerChangeState, ServerFault, ServerGlance, ServerGlanceBackups,
+    ServerGlanceClock, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs,
+    ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, ServerVersionChoice, SettingInfo, SettingSpec,
+    SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
     SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice,
     TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
     WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
@@ -429,6 +429,7 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginProblem>();
     registry.include::<PluginRegistry>();
     registry.include::<PluginRegistryEntry>();
+    registry.include::<PluginPullAccess>();
     registry.include::<PluginRegistryInput>();
     registry.include::<PluginRegistryInstall>();
     registry.include::<PluginRegistryKey>();

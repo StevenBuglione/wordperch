@@ -1,3 +1,5 @@
+mod history;
+
 use std::collections::BTreeSet;
 
 use serde::Deserialize;
@@ -205,7 +207,8 @@ impl super::Registries {
         {
             return Err(reject("This channel is outside the selected repository."));
         }
-        let registry = self.oci.transport();
+        let source = self.channel_source(request.address).await?;
+        let registry = source.transport();
         let current = document(registry, &at, keys.curators, CHANNEL_TYPE).await?;
         let channel: Channel = serde_json::from_slice(&current.body).map_err(|_| reject("Unreadable channel."))?;
         let selected = channel.selected(request, &keys.evidence, &current.digest)?;
@@ -225,13 +228,14 @@ impl super::Registries {
             return Err(reject("Each declared platform needs its own proof in order."));
         }
         let entry = listed(&descriptor, request)?;
-        let downloaded = self.oci.package(request.address, &entry, keys.publishers).await?;
+        let downloaded = source.package(request.address, &entry, keys.publishers).await?;
         if downloaded.signed_by != release.signer {
             return Err(reject("The package and release publishers disagree."));
         }
         let manifest =
             package::manifest(&downloaded.package).map_err(|_| reject("The package has no usable manifest."))?;
         descriptor.check(&manifest, &downloaded.package).map_err(reject)?;
+        self.observe(request, channel.serial, current.digest.clone()).await?;
         Ok(Verified {
             serial: channel.serial,
             channel_digest: current.digest,
