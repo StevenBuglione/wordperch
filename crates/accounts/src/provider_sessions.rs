@@ -85,11 +85,11 @@ pub fn due(db: &Transaction<'_>, now: i64, check_seconds: i64, confirmed_seconds
     end(db, &lapsed)?;
     forget_signed_out(db, now)?;
     apply_window(db, confirmed_seconds)?;
-    let mut statement = db.prepare_cached(
+    let mut statement = db.prepare_cached(&format!(
         "SELECT id,subject,role,refresh_ciphertext FROM oidc_sign_in
-         WHERE refresh_ciphertext IS NOT NULL AND checked_at<=? ORDER BY checked_at LIMIT ?",
-    )?;
-    let rows = statement.query_map(params![now - check_seconds, limit], |row| {
+         WHERE refresh_ciphertext IS NOT NULL AND checked_at<=? ORDER BY checked_at LIMIT {limit}",
+    ))?;
+    let rows = statement.query_map([now - check_seconds], |row| {
         Ok(Due {
             id: row.get(0)?,
             subject: row.get(1)?,

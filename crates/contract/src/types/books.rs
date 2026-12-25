@@ -91,6 +91,58 @@ pub struct BookDetail {
         description = "Someone added this book and shared it, so an admin can remove it from the library. Only an admin is told."
     )]
     pub shared: bool,
+    #[wire(description = "The cover someone chose for the book, and what is beneath it. Absent on a display.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub own_cover: Option<BookOwnCover>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct BookOwnCover {
+    #[wire(
+        description = "Names the chosen picture and changes with it, so that a kept one can be fetched again. Absent while the library's own or a drawn cover shows."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub version: Option<String>,
+    #[wire(
+        optional,
+        description = "Someone chose the cover the app draws, although there is a picture. Left out otherwise."
+    )]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub drawn: bool,
+    #[wire(
+        optional,
+        description = "This reader chose the picture or the drawn cover. Left out for anyone else's."
+    )]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub you: bool,
+    #[wire(description = "This reader may choose another cover, or take the chosen one back.")]
+    pub editable: bool,
+    #[wire(description = "The cover the book has without the chosen one.")]
+    pub found: BookFoundCover,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct BookFoundCover {
+    pub kind: BookFoundCoverKind,
+    #[wire(
+        optional,
+        description = "What the library is called here. Only for a cover from a connected library."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "snake_case")]
+pub enum BookFoundCoverKind {
+    File,
+    Library,
+    Source,
+    None,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

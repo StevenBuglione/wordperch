@@ -5,6 +5,7 @@ import '../../data/browse.dart' show GroupType;
 import '../../data/catalog.dart';
 import '../../domain/arrival.dart';
 import '../../domain/book_facts.dart';
+import '../../domain/own_cover.dart';
 import '../components.dart' show humanError, toast;
 import '../i18n/language.dart';
 import '../i18n/language_names.dart';
@@ -138,7 +139,29 @@ String originOf(ReaderStrings words, BookFact fact) => switch (fact.origin) {
   FactOrigin.person when fact.yours => words.addingFromYou,
   FactOrigin.person => words.addingFromSomeone,
   FactOrigin.library => words.addingFromLibrary,
-  FactOrigin.source => words.addingFromSource(fact.source ?? 'WordPerch'),
+  FactOrigin.source ||
+  FactOrigin.connection => words.addingFromSource(fact.source ?? 'WordPerch'),
+};
+
+String coverUnder(ReaderStrings words, OwnCover own) => switch (own.origin) {
+  CoverOrigin.file => words.addingFromFile,
+  CoverOrigin.none => words.addingCoverDrawn,
+  CoverOrigin.library ||
+  CoverOrigin.source => words.addingFromSource(own.from ?? 'WordPerch'),
+};
+
+String coverFrom(ReaderStrings words, OwnCover own) => switch (own) {
+  OwnCover(drawn: true) => words.addingCoverDrawn,
+  OwnCover(chosen: true, yours: true) => words.addingCoverYours,
+  OwnCover(chosen: true) => words.addingFromSomeone,
+  _ => coverUnder(words, own),
+};
+
+String coverBack(ReaderStrings words, OwnCover own) => switch (own.origin) {
+  CoverOrigin.file => words.addingCoverBackToFile,
+  CoverOrigin.none => words.addingCoverBackToDrawn,
+  CoverOrigin.library ||
+  CoverOrigin.source => words.addingCoverBackTo(own.from ?? 'WordPerch'),
 };
 
 String factLabel(ReaderStrings words, String field) => switch (field) {
@@ -172,10 +195,24 @@ String addingProblem(BuildContext context, Object error) {
     ApiFailure(code: 'sharing_denied') => words.addingCantShare,
     ApiFailure(code: 'question_changed' || 'nothing_to_undo') =>
       words.addingMovedOn,
+    ApiFailure(code: 'invalid_cover' || 'request_too_large') =>
+      words.libraryPictureRefused,
     ApiFailure(code: 'invalid_metadata' || 'invalid_answer') =>
       words.addingCantKeep,
     _ => humanError(error),
   };
+}
+
+Future<String?> problemIn(
+  BuildContext context,
+  Future<void> Function() work,
+) async {
+  try {
+    await work();
+    return null;
+  } on Object catch (error) {
+    return context.mounted ? addingProblem(context, error) : '';
+  }
 }
 
 Future<bool> attempt(BuildContext context, Future<void> Function() work) async {

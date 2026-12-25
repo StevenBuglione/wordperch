@@ -90,7 +90,7 @@ Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entr
 1. `cargo fmt --check`
 2. `xtask comments` and `tools/dev/ratchet`: no comments, no baseline grows and no coverage floor falls
 3. `xtask contract --check` and `xtask dart --check`
-4. `xtask sql-check`: every SQL statement in the server's code is prepared against a freshly migrated database
+4. `xtask sql-check`: every SQL statement in the server's code is prepared against a freshly migrated database. In accounts, library and reading, which almost every request uses, it also refuses a statement SQLite would plan again on each call: a plain `prepare` or `query_row`, or a bound `LIMIT ?`. Write the limit into the statement. An exception needs a reason in `xtask/src/sql/allowed.rs`
 5. `clippy -D warnings`
 6. nextest, including the [architecture tests](rust-architecture.md)
 7. doctests

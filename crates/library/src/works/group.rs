@@ -89,7 +89,8 @@ fn listed_as_itself(db: &Connection, work: &str) -> rusqlite::Result<()> {
 
 pub(crate) fn private(db: &Connection, work: &str) -> rusqlite::Result<bool> {
     db.query_row_cached(
-        "SELECT EXISTS(SELECT 1 FROM private_copy WHERE work_id=?)",
+        "SELECT EXISTS(SELECT 1 FROM private_copy WHERE work_id=?1
+            OR work_id IN (SELECT alias FROM work_alias WHERE work_id=?1))",
         [work],
         |r| r.get(0),
     )

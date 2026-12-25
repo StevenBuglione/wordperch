@@ -9,6 +9,7 @@ use wordperch_contract::types as t;
 use wordperch_folders_api::adding::{Adding as _, Shared};
 use wordperch_library_api::catalog::Catalog as _;
 use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::own_covers::OwnCovers as _;
 use wordperch_store::{Error, Result};
 
 use super::super::Api;
@@ -101,6 +102,7 @@ async fn remove<S: Services>(
                 let now = wordperch_store::now();
                 let Found { entry, shared, .. } = found::<S>(tx, &id)?;
                 fitting::leave::<S>(tx, &entry, now)?;
+                S::LibraryOwnCovers::removed(tx, &entry)?;
                 S::Adding::take_down(tx, &entry, now)?;
                 Ok(shared.by)
             })

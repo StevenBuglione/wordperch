@@ -188,18 +188,22 @@ BookFacts factsOf(AddedBookDetails found) => BookFacts(
         detail.field,
         detail.value,
         detail.source,
+        library: found.library?.name_,
         editable: detail.editable,
       ),
   ],
   identifiers: [
-    for (final one in found.identifiers) _fact(one.kind, one.value, one.source),
+    for (final one in found.identifiers)
+      _fact(one.kind, one.value, one.source, library: found.library?.name_),
   ],
+  library: found.library?.name_,
 );
 
 BookFact _fact(
   String field,
   Object? value,
   AddedBookDetailSource source, {
+  String? library,
   bool editable = false,
 }) => BookFact(
   field,
@@ -209,8 +213,11 @@ BookFact _fact(
     AddedBookDetailSourceKind.person => FactOrigin.person,
     AddedBookDetailSourceKind.library => FactOrigin.library,
     AddedBookDetailSourceKind.source => FactOrigin.source,
+    AddedBookDetailSourceKind.connection => FactOrigin.connection,
   },
-  source: source.id,
+  source: source.kind == AddedBookDetailSourceKind.connection
+      ? library
+      : source.id,
   yours: source.you ?? false,
   editable: editable,
 );

@@ -7468,6 +7468,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "image",
  "mimalloc",
  "regex",
  "rusqlite",

@@ -240,9 +240,30 @@ pub struct AuthorChoices {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+pub struct AuthorFound {
+    #[wire(
+        optional,
+        description = "Where the best biography that was found comes from. Left out when there is none."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub biography: Option<AuthorSource>,
+    #[wire(
+        optional,
+        description = "Where the best portrait that was found comes from. Left out when there is none."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub portrait: Option<AuthorSource>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
 pub struct AdminAuthor {
     pub id: String,
     pub choices: AuthorChoices,
+    #[wire(
+        description = "What the library and the sources have, also while an admin shows something else or nothing."
+    )]
+    pub found: AuthorFound,
     #[wire(optional, description = "What readers see now. Left out when there is none.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub biography: Option<AuthorBiography>,

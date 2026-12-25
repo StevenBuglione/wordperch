@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/adding/facts.dart';
 import '../../data/adding/files.dart';
 import '../../data/adding/queue.dart';
 import '../../data/browse.dart' show GroupType;
+import '../../data/catalog.dart';
 import '../../domain/arrival.dart';
 import '../admin/common.dart' show confirm;
 import '../collection_chrome.dart';
@@ -123,15 +125,36 @@ class AddingDesk {
     return attempt(context, () => queue.remove(arrival.key));
   }
 
-  void details(BuildContext context, Arrival arrival) => unawaited(
-    showPage<void>(
+  Future<bool> details(BuildContext context, Arrival arrival) async {
+    final book = arrival.book;
+    if (book == null) return false;
+    return showBookDetails(
       context,
-      CollectionDock.browse(context, AddedDetailsPage(this, arrival.key)),
+      session,
+      coverOf(book),
+      ArrivalFacts(queue, arrival.key),
+      arrival: (desk: this, key: arrival.key),
+    );
+  }
+}
+
+Future<bool> showBookDetails(
+  BuildContext context,
+  LibrarySession session,
+  CoverRef book,
+  FactDesk facts, {
+  DetailsArrival? arrival,
+}) async =>
+    await showPage<bool>(
+      context,
+      CollectionDock.browse(
+        context,
+        BookDetailsPage(session, book, facts, arrival: arrival),
+      ),
       location: ReaderLocation([
         'library',
         'details',
-        arrival.book?.id ?? '',
+        book.id,
       ], context.words.addingDetails),
-    ),
-  );
-}
+    ) ??
+    false;

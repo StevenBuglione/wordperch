@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::Value;
+use wordperch_core::names::shown;
 use wordperch_folders_api::adding::{Details, Edit, Source};
 use wordperch_folders_api::{Correction, Identifier, Metadata, NATIVE};
 use wordperch_store::{Error, Result};
@@ -11,9 +12,11 @@ use wordperch_store::{Error, Result};
 use resolve::{Edited, Edits, Record, resolve};
 
 use super::items::{MISSING, UNREADABLE};
+use crate::metadata::Read;
 
 const FILE: &str = "file";
 const LIBRARY: &str = "library";
+const SORTS: &str = "file:sort";
 const SHAPE: i64 = 1;
 const INVALID: Error = Error::Failure("invalid_metadata");
 
@@ -21,11 +24,34 @@ fn names(authors: &[String]) -> Option<Value> {
     (!authors.is_empty()).then(|| Value::from(authors))
 }
 
-fn file_fields(read: &Metadata) -> BTreeMap<String, Value> {
+fn file_fields(read: &Read) -> BTreeMap<String, Value> {
+    let Read {
+        metadata: read,
+        filed_as,
+    } = read;
+    let people = read
+        .authors
+        .iter()
+        .map(|name| {
+            let sort = filed_as.iter().find(|(known, _)| known == name);
+            shown(name, sort.map(|(_, sort)| sort.as_str()), read.language.as_deref())
+        })
+        .collect::<Vec<_>>();
+    let mut authors: Vec<String> = Vec::new();
+    for person in &people {
+        if !authors.contains(&person.name) {
+            authors.push(person.name.clone());
+        }
+    }
+    let sorts = people
+        .into_iter()
+        .filter_map(|person| Some((person.name, Value::from(person.sort?))))
+        .collect::<serde_json::Map<_, _>>();
     let text = |value: &Option<String>| value.clone().map(Value::from);
     [
         ("title", Some(Value::from(read.title.clone()))),
-        ("authors", names(&read.authors)),
+        ("authors", names(&authors)),
+        (SORTS, (!sorts.is_empty()).then_some(Value::Object(sorts))),
         ("series", text(&read.series)),
         ("number", read.number.map(Value::from)),
         ("description", text(&read.description)),
@@ -40,7 +66,7 @@ fn file_fields(read: &Metadata) -> BTreeMap<String, Value> {
     .collect()
 }
 
-pub(super) fn keep_file(db: &Connection, entry: &str, digest: &str, read: &Metadata, now: i64) -> Result<()> {
+pub(super) fn keep_file(db: &Connection, entry: &str, digest: &str, read: &Read, now: i64) -> Result<()> {
     let id = wordperch_store::uuid()?;
     let fields = serde_json::to_string(&file_fields(read)).map_err(|_| UNREADABLE)?;
     db.execute(
@@ -51,7 +77,7 @@ pub(super) fn keep_file(db: &Connection, entry: &str, digest: &str, read: &Metad
         "INSERT INTO book_record(id,connection_id,book,source,reference,shape,fetched_at,fields) VALUES(?,?,?,?,?,?,?,?)",
         params![id, NATIVE, entry, FILE, digest, SHAPE, now, fields],
     )?;
-    for Identifier { kind, value } in &read.identifiers {
+    for Identifier { kind, value } in &read.metadata.identifiers {
         db.execute(
             "INSERT OR IGNORE INTO book_identifier(record_id,level,kind,value) VALUES(?,'edition',?,?)",
             params![id, kind, value],

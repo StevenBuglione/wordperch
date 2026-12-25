@@ -598,17 +598,19 @@
     <string name="library_reconnect_note_tv">⟦Ûþđåţé ýöûŕ ļîƀŕåŕý çöññéçţîöñ öñ ýöûŕ þĥöñé, ţĥéñ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="library_your_libraries">⟦Ýöûŕ ļîƀŕåŕîéš ŏñé⟧</string>
     <string name="library_choose_picture">⟦Çĥööšé å þîçţûŕé ŏñé ţ⟧</string>
-    <string name="library_use_found_picture">⟦Ûšé ţĥé þîçţûŕé ŵé ƒöûñđ ŏñé ţŵŏ⟧</string>
+    <string name="library_use_found_picture">⟦Ûšé ţĥé ƒöûñđ þîçţûŕé ŏñé ţŵ⟧</string>
+    <string name="library_use_picture_from">⟦Ûšé ţĥé þîçţûŕé ƒŕöɱ %1$s ŏñé ţŵ⟧</string>
     <string name="library_remove_picture">⟦Ŕéɱöʋé þîçţûŕé ŏñé⟧</string>
     <string name="library_edit_biography">⟦Éđîţ ƀîöĝŕåþĥý ŏñé⟧</string>
     <string name="library_write_biography">⟦Ŵŕîţé å ƀîöĝŕåþĥý ŏñé ţ⟧</string>
-    <string name="library_use_found_biography">⟦Ûšé ţĥé ƀîöĝŕåþĥý ŵé ƒöûñđ ŏñé ţŵŏ⟧</string>
+    <string name="library_use_found_biography">⟦Ûšé ţĥé ƒöûñđ ƀîöĝŕåþĥý ŏñé ţŵŏ⟧</string>
+    <string name="library_use_biography_from">⟦Ûšé ţĥé ƀîöĝŕåþĥý ƒŕöɱ %1$s ŏñé ţŵŏ⟧</string>
     <string name="library_remove_biography">⟦Ŕéɱöʋé ƀîöĝŕåþĥý ŏñé ţ⟧</string>
     <string name="library_change_author">⟦Çĥåñĝé þîçţûŕé öŕ ƀîöĝŕåþĥý ŏñé ţŵŏ⟧</string>
     <string name="library_biography_hint">⟦Å ƒéŵ þļåîñ šéñţéñçéš åƀöûţ ţĥîš åûţĥöŕ ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="library_picture_refused">⟦Ţĥåţ þîçţûŕé çåñ’ţ ƀé ûšéđ. Çĥööšé åñöţĥéŕ öñé. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="library_own_picture_goes">⟦Ýöûŕ þîçţûŕé ŵîļļ ƀé đéļéţéđ. ŏñé ţŵŏ ţ⟧</string>
     <string name="library_own_biography_goes">⟦Ýöûŕ ţéхţ ŵîļļ ƀé đéļéţéđ. ŏñé ţŵŏ⟧</string>
-    <string name="library_no_picture_found">⟦Ŵé ƒöûñđ ñö þîçţûŕé öƒ ţĥîš åûţĥöŕ. ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="library_no_biography_found">⟦Ŵé ƒöûñđ ñö ƀîöĝŕåþĥý öƒ ţĥîš åûţĥöŕ. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="library_no_picture_found">⟦Ñö þîçţûŕé öƒ ţĥîš åûţĥöŕ ŵåš ƒöûñđ. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="library_no_biography_found">⟦Ñö ƀîöĝŕåþĥý öƒ ţĥîš åûţĥöŕ ŵåš ƒöûñđ. ŏñé ţŵŏ ţĥŕ⟧</string>
 </resources>

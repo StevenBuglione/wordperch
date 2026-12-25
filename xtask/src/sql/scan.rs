@@ -30,10 +30,23 @@ pub(crate) struct Dynamic {
     pub argument: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cost {
+    NotKept,
+    BoundLimit,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Replanned {
+    pub site: Site,
+    pub cost: Cost,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Found {
     pub statements: Vec<Statement>,
     pub dynamic: Vec<Dynamic>,
+    pub replanned: Vec<Replanned>,
     pub files: usize,
 }
 
@@ -58,6 +71,7 @@ impl Part {
     fn merge(&mut self, other: Part) {
         self.found.statements.extend(other.found.statements);
         self.found.dynamic.extend(other.found.dynamic);
+        self.found.replanned.extend(other.found.replanned);
         self.found.files += other.found.files;
         for (name, texts) in other.constants {
             self.constants.entry(name).or_default().extend(texts);

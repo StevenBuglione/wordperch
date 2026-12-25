@@ -23,7 +23,7 @@ pub fn view_authors_matching(this: &View, db: &Connection, text: &str) -> rusqli
         return Ok(Vec::new());
     };
     let terms: Vec<String> = search_terms(text).into_iter().map(folded).collect();
-    let found : Vec < (String , String , String) > = db . prepare ("
+    let found : Vec < (String , String , String) > = db . prepare_cached ("
                 SELECT DISTINCT w.connection_id, w.person_id, w.name FROM catalog_search f JOIN catalog_book b ON b.rowid = f.rowid
                 JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
                 WHERE catalog_search MATCH ?

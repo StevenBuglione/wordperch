@@ -415,7 +415,7 @@ async fn search<S: Services>(api: &Arc<Api<S>>, principal: &str, parts: &Parts) 
 async fn cover<S: Services>(api: &Arc<Api<S>>, principal: &str, id: &str) -> Result<Response, Stop> {
     provider_id(id, "book_not_found")?;
     let reader = browsing(api, principal).await?;
-    let cover = book::book_cover(api, &reader, id).await?;
+    let cover = book::book_cover(api, &reader, id, book::Which::Shown).await?;
     let mut reply = (StatusCode::OK, Body::from(cover.bytes)).into_response();
     private(reply.headers_mut());
     reply

@@ -40,35 +40,17 @@ class LoanLine extends StatelessWidget {
 }
 
 class LoanActions extends StatefulWidget {
-  const LoanActions(
-    this.session,
-    this.book, {
-    required this.onReturned,
-    super.key,
-  });
+  const LoanActions(this.session, this.book, {required this.open, super.key});
   final LibrarySession session;
   final CatalogBook book;
-  final VoidCallback onReturned;
+  final void Function(Lending lending, BookLoans loans) open;
   @override
   State<LoanActions> createState() => _LoanActions();
 }
 
 class _LoanActions extends State<LoanActions> {
   late final lending = Lending(widget.session.api, widget.book.id);
-  late Future<BookLoans> request = lending.load();
-
-  Future<void> open(BookLoans loans) async {
-    final result = await showPage<bool>(
-      context,
-      LoanPage(lending, loans, widget.session.refresh),
-    );
-    if (!mounted) return;
-    if (result == true) {
-      widget.onReturned();
-    } else {
-      setState(() => request = lending.load());
-    }
-  }
+  late final Future<BookLoans> request = lending.load();
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
@@ -85,7 +67,7 @@ class _LoanActions extends State<LoanActions> {
             ListTile(
               leading: const WpGlyph(Icons.people_outline),
               title: Text(loanLabel(context, loans)),
-              onTap: () => open(loans),
+              onTap: () => widget.open(lending, loans),
             ),
           if (snapshot.connectionState == ConnectionState.done &&
               borrowed == null &&
