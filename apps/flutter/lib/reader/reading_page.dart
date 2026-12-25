@@ -31,6 +31,7 @@ import 'composer/switch.dart';
 import 'corners/host.dart';
 import 'couch/music.dart';
 import 'device_style.dart';
+import 'display_options.dart';
 import 'finished_book.dart';
 import 'focus/next.dart';
 import 'focus/turn_stage.dart';
@@ -83,6 +84,8 @@ import 'tv_controls.dart';
 import 'tv_places.dart';
 import 'voice/deeds.dart';
 import 'voice/talk.dart';
+import 'wide/room.dart';
+import 'wide/talk.dart';
 import 'word_sheet.dart';
 import 'xray.dart';
 
@@ -289,12 +292,29 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     quieten(r);
     FocusManager.instance.primaryFocus?.unfocus();
     unawaited(hub.ask(question: question, passage: passage, explain: explain));
+    if (displayOf(context).roomy &&
+        WideRoom.talks(MediaQuery.sizeOf(context))) {
+      setState(() {
+        _beside = hub;
+        _asked = passage ?? _asked;
+      });
+      return;
+    }
     await showPage<void>(
       context,
       ChatRoute.within(hub),
       location: ReaderLocation(['ask', widget.book.id], widget.book.title),
     );
     if (mounted) hub.desk.focus.unfocus();
+    carryOn();
+  }
+
+  ChatHub? _beside;
+  PagePassage? _asked;
+
+  void _alone() {
+    _beside?.desk.focus.unfocus();
+    setState(() => _beside = _asked = null);
     carryOn();
   }
 
@@ -1021,64 +1041,78 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       backgroundColor: Colors.black,
       body: BookChat(
         askHere,
-        child: ReaderAskHost(
-          widget.session,
-          widget.book,
-          key: askHost,
-          onRestore: () {
-            reader?.pause();
-            reader?.stopVoice?.call();
+        child: BesideTalk(
+          hub: _beside,
+          passage: _asked,
+          leave: _alone,
+          paper: switch (reader) {
+            final r? when !r.focus && !r.playing => PageTone.of(
+              context,
+              r,
+            ).palette(context).background,
+            _ => Colors.black,
           },
-          takeQuestion: widget.resume?.takeQuestion,
-          passageActions: widget.resume == null
-              ? null
-              : (passage) => passageActions(
-                  widget.resume!.r,
-                  passage,
-                  voice: displayOf(context).mobile && !displayOf(context).short,
+          child: ReaderAskHost(
+            widget.session,
+            widget.book,
+            key: askHost,
+            onRestore: () {
+              reader?.pause();
+              reader?.stopVoice?.call();
+            },
+            takeQuestion: widget.resume?.takeQuestion,
+            passageActions: widget.resume == null
+                ? null
+                : (passage) => passageActions(
+                    widget.resume!.r,
+                    passage,
+                    voice:
+                        displayOf(context).mobile && !displayOf(context).short,
+                  ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Pending(
+                  opened,
+                  (r) => ListenableBuilder(
+                    listenable: r,
+                    builder: (c, _) => _cornered(c, r, _view(c, r)),
+                  ),
+                  initial: widget.resume?.r,
+                  waiting: saved != null
+                      ? ReadingStill(widget.session, saved, close: close)
+                      : !widget.startListening &&
+                            (displayOf(context).mobile ||
+                                displayOf(context).couch)
+                      ? OpeningPage(widget.book.title)
+                      : null,
+                  retry: retryOpen,
+                  failure: saved == null
+                      ? null
+                      : (error) => Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Notice(humanError(error), retry: retryOpen),
+                            cancelOpening(context),
+                          ],
+                        ),
                 ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Pending(
-                opened,
-                (r) => ListenableBuilder(
-                  listenable: r,
-                  builder: (c, _) => _cornered(c, r, _view(c, r)),
-                ),
-                initial: widget.resume?.r,
-                waiting: saved != null
-                    ? ReadingStill(widget.session, saved, close: close)
-                    : !widget.startListening &&
-                          (displayOf(context).mobile ||
-                              displayOf(context).couch)
-                    ? OpeningPage(widget.book.title)
-                    : null,
-                retry: retryOpen,
-                failure: saved == null
-                    ? null
-                    : (error) => Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Notice(humanError(error), retry: retryOpen),
-                          cancelOpening(context),
-                        ],
-                      ),
-              ),
-              if (reader case final r?
-                  when carried && displayOf(context).mobile)
-                CarriedPlace(
-                  r,
-                  hidden: controls && !pageMeetsEdges(context),
-                  raised:
-                      pageMeetsEdges(context) &&
-                      (controls || MediaQuery.accessibleNavigationOf(context)),
-                  go: load,
-                  contents: () => _contents(r),
-                  close: () => setState(() => carried = false),
-                ),
-              if (reader == null && saved == null) cancelOpening(context),
-            ],
+                if (reader case final r?
+                    when carried && displayOf(context).mobile)
+                  CarriedPlace(
+                    r,
+                    hidden: controls && !pageMeetsEdges(context),
+                    raised:
+                        pageMeetsEdges(context) &&
+                        (controls ||
+                            MediaQuery.accessibleNavigationOf(context)),
+                    go: load,
+                    contents: () => _contents(r),
+                    close: () => setState(() => carried = false),
+                  ),
+                if (reader == null && saved == null) cancelOpening(context),
+              ],
+            ),
           ),
         ),
       ),

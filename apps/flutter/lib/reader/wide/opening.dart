@@ -1,0 +1,150 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/catalog.dart';
+import '../../domain/study_entry.dart' show withoutGaps;
+import '../../kit.dart';
+import '../../ui/whole_words.dart';
+import '../front/author_page.dart';
+import '../front/home_opening.dart';
+import '../front/parts.dart';
+import '../front/resume_watch.dart';
+import '../library_session.dart';
+import '../shelves.dart';
+import 'room.dart';
+
+class WideOpening extends StatelessWidget {
+  const WideOpening(
+    this.session,
+    this.book, {
+    required this.details,
+    this.passage,
+    this.read,
+    this.listen,
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final BookAction details;
+  final BookAction? read, listen;
+  final String? passage;
+
+  static double coverHeight(Size page) =>
+      page.height > page.width ? 372 : (page.height * .475).clamp(300.0, 470.0);
+
+  @override
+  Widget build(BuildContext context) {
+    final page = MediaQuery.sizeOf(context);
+    final side = WideRoom.side(page.width);
+    final height = coverHeight(page);
+    final large = page.width >= 900;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(side, large ? 22 : 26, side, 0),
+      child: Row(
+        spacing: large ? 52 : 40,
+        children: [
+          CoverButton(session, book, height, details),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: LayoutBuilder(
+                  builder: (context, box) => ValueListenableBuilder(
+                    valueListenable: session.readingSpot,
+                    builder: (context, spot, _) => _words(
+                      context,
+                      box.maxWidth,
+                      large: large,
+                      tall: height,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _words(
+    BuildContext context,
+    double room, {
+    required bool large,
+    required double tall,
+  }) {
+    final spot = session.readingSpot.value;
+    final saved = spot?.book.id == book.id ? spot : null;
+    final share = saved == null ? book.share : saved.share;
+    final said = HomeOpening.standing(context, book, saved);
+    final stopped = switch (passage) {
+      final words? when share != null && share > 0 => withoutGaps(words).trim(),
+      _ => null,
+    };
+    final buttons = math.min(room, 330.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          header: true,
+          child: WholeWords(
+            book.title,
+            large ? 46 : 38,
+            room: room,
+            weight: FontWeight.w700,
+            tracking: large ? -1.6 : -1.25,
+            height: 1.06,
+            lines: 3,
+          ),
+        ),
+        gap(8),
+        text(
+          {?book.author, ...said}.join('  ·  '),
+          PhoneText.body.size,
+          tracking: -.35,
+          color: Tones.of(context).coverCaption,
+        ),
+        if (stopped case final words? when words.isNotEmpty) ...[
+          gap(large ? 26 : 22),
+          text(
+            words,
+            large ? 22 : 20,
+            book: true,
+            height: 1.42,
+            tracking: -.2,
+            lines: 4,
+            color: Tones.of(context).ink.withValues(alpha: .86),
+          ),
+        ],
+        gap(large ? 28 : 24),
+        SizedBox(
+          width: buttons,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              if (share != null && share > 0) PlaceLine(share),
+              if (read case final run?)
+                ResumeWatch(
+                  session,
+                  book.id,
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      size: Size(
+                        buttons + 40,
+                        MediaQuery.sizeOf(context).height,
+                      ),
+                    ),
+                    child: OpeningWays(session, book, run, listen),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

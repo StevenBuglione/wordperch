@@ -52,6 +52,9 @@ The map lifted at one corner. A line of blue ink was spreading across the paper,
 Mara held the lamp low. The path ended at her feet.
 ''';
 
+const stoppedPassage =
+    'Jory sat down beside Mara and held out a thumb dark with ink. “There were two sheets in the box. One for the pilot and one for the keeper.”';
+
 const riverLine =
     'Only the river had changed. It was wider now, and the little bridge had gone.';
 const ferryLine =

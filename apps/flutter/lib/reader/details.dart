@@ -33,6 +33,7 @@ import 'dock_scroll.dart';
 import 'download_controls.dart';
 import 'finished_book.dart';
 import 'front/couch/book.dart';
+import 'front/parts.dart' show FrontHeading;
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'library_session.dart';
@@ -47,6 +48,7 @@ import 'remote_screen.dart';
 import 'search_groups.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
+import 'wide/book.dart';
 
 class BookDetails extends StatefulWidget {
   const BookDetails(
@@ -281,6 +283,7 @@ class _BookDetails extends State<BookDetails> {
         series: widget.session.offline ? null : showSeries,
       );
     }
+    if (d.roomy && widget.navigation != null) return wide();
     final phone = d.mobile;
     final portrait = phone && !d.short;
     final status = portrait ? MediaQuery.paddingOf(context).top : 0.0;
@@ -485,6 +488,64 @@ class _BookDetails extends State<BookDetails> {
     return d.browserTools
         ? DesktopEscape(dismiss: () => Navigator.maybePop(context), child: page)
         : page;
+  }
+
+  Widget wide() {
+    final session = widget.session;
+    return WideBook(
+      session,
+      now,
+      view,
+      scroll: scroll,
+      nav: widget.navigation!(context),
+      held: widget.dock,
+      jacketKey: jacketKey,
+      tools: PhoneBookTools(menu, () => select(2)),
+      whole: wholeSynopsis,
+      showWhole: () => setState(() => wholeSynopsis = true),
+      writer: session.offline ? null : author,
+      read: (book) => widget.read(book, null),
+      listen: widget.listen,
+      retry: refresh,
+      chapters: (v) => PhoneChapters(
+        v,
+        (href) => widget.read(v.book, href),
+        preparing: preparing(v),
+        heading: BookTabs(v, 0, select, 0),
+        whole: wholeChapters,
+        showWhole: () => setState(() => wholeChapters = true),
+      ),
+      beside: (v) => [
+        if (booksIn(v.series, 'books') case final series when series.isNotEmpty)
+          BookShelf(
+            session,
+            (
+              title:
+                  v.seriesLine(context.words, short: true) ??
+                  v.series['name'] as String? ??
+                  context.words.librarySeries,
+              builtIn: null,
+              books: series,
+              reason: null,
+            ),
+            widget.open,
+            seeAll: session.offline ? null : showSeries(v),
+            seriesBook: v.book.id,
+          ),
+        Builder(
+          builder: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FrontHeading(context.words.libraryDetails),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+                child: section(context, v, 2),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget section(BuildContext source, Details v, int selected) {

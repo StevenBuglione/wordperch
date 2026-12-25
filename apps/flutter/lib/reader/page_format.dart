@@ -10,6 +10,8 @@ import 'page_shape.dart';
 import 'page_type.dart';
 import 'reading_session.dart';
 import 'tv/pages.dart';
+import 'wide/room.dart';
+import 'wide/talk.dart';
 
 class PageFormat {
   PageFormat(BuildContext context, this.r) {
@@ -19,19 +21,29 @@ class PageFormat {
     continuous = !turns;
     columns = d.couch
         ? TvPages.beside(context, r)
+        : d.roomy
+        ? turns && look.columns == 2 && PageSpread.of(context)
+              ? 2
+              : 1
         : turns && d.w >= 980 && look.columns == 2
         ? 2
         : 1;
     final tabletSpread =
         columns == 2 && d.sidePanels && look.get('margins') == null;
     const columnWidth = 525.0, outerMargin = 98.0;
-    final measure = tabletSpread ? columnWidth : look.measure(d.mobile);
+    final measure = d.roomy
+        ? WideRoom.measure(d.w, columns, look.get('margins'))
+        : tabletSpread
+        ? columnWidth
+        : look.measure(d.mobile);
     gutter = d.couch
         ? TvPages.gutter
+        : d.roomy
+        ? WideRoom.gutter(d.w)
         : tabletSpread
         ? (d.w - 2 * (measure + outerMargin)).clamp(64.0, 120.0)
         : 64.0;
-    inset = d.couch
+    inset = d.couch || d.roomy
         ? 0.0
         : d.narrow && look.get('margins') == null
         ? d.inset

@@ -92,6 +92,7 @@ import 'tv/dock.dart';
 import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
+import 'wide/frame.dart';
 import 'workspace_control.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
@@ -733,6 +734,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       homeTab: homeTab,
       notebookTab: notebookTab,
       chats: widget.reader.canAsk,
+      account: profile,
     );
   }
 
@@ -1489,6 +1491,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             sidebar: pinned,
             searching: selected == Destination.library && search.searching,
             search: findBooks,
+            account: profile,
           );
     final account = AccountBadge(
       widget.reader.name,
@@ -1552,6 +1555,35 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           settings: () => unawaited(couchSettings()),
           activity: activity,
           player: player is CallStrip ? player : null,
+        ),
+      );
+    }
+    if (d.roomy) {
+      return PopScope(
+        canPop: selected == Destination.home,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) back();
+        },
+        child: WideFrame(
+          nav: nav as PrimaryBar,
+          session: session,
+          account: account,
+          light: WorkspaceLight(session, selected, homeScroll),
+          held: player == null
+              ? null
+              : StepAside(
+                  PlayerAside(
+                    session,
+                    player,
+                    home: selected == Destination.home,
+                  ),
+                  0,
+                ),
+          child: CollectionChrome(
+            collectionBar,
+            removedBook: removedBook,
+            child: body,
+          ),
         ),
       );
     }
