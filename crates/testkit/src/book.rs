@@ -13,6 +13,14 @@ pub fn illustrated(metadata: &str, text: &str) -> Vec<u8> {
     zip.finish()
 }
 
+#[must_use]
+pub fn covered(cover: &[u8]) -> Vec<u8> {
+    let item = r#"<item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/>"#;
+    let mut zip = package("", item, "A gate stands in the river.");
+    zip.file("cover.png", cover);
+    zip.finish()
+}
+
 fn package(metadata: &str, items: &str, text: &str) -> Zip {
     let mut zip = Zip::default();
     zip.entry("mimetype", "application/epub+zip");

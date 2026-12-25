@@ -1,5 +1,6 @@
 pub mod audio;
 pub mod blocks;
+pub mod book_cover;
 pub mod comic;
 pub mod contents;
 pub mod cover;

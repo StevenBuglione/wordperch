@@ -152,20 +152,18 @@ final phoneJourney = [
 const discoveryReview = [
   ('activate', 'Start a search', '@input', 'Back', 'results'),
   ('find', 'Find Mae Linden', '@findAuthor', 'Mae Linden', 'results'),
-  ('books', 'Show just the books', 'Books  2', 'The Last Light', 'results'),
-  ('all', 'Return to top results', 'Top results', 'Mae Linden', 'results'),
   ('writer', 'Browse the author', 'Mae Linden', '@author', 'author'),
   (
     'collection',
     'Open The Harbour novels',
-    'The Harbour novels, See all',
+    'The Harbour novels, 0 of 2 finished',
     '@series',
     'series',
   ),
   (
     'volume',
     'See the current book',
-    'The River Gate, Reading now · 24% read',
+    'Book 2, The River Gate, 5 min left',
     'Chapter 1',
     'kit:details',
   ),
@@ -173,7 +171,7 @@ const discoveryReview = [
   (
     'firstVolume',
     'Open the first book from the list',
-    'The Last Light Book 1  ·  37% read',
+    'Book 1, The Last Light, 4 min left',
     'Chapter 1',
     'kit:details',
   ),
@@ -185,23 +183,16 @@ const discoveryReview = [
 
 const catalogueReview = [
   (
-    'filter',
-    'Find a series among 58 books',
-    '@findCycle',
-    'The North Line, See all',
-    'author',
-  ),
-  (
     'series',
     'See all six volumes',
-    'The North Line, See all',
+    'The North Line, 2 of 6 finished',
     '@series',
     'series',
   ),
   (
     'current',
     'Open the book in progress',
-    'Signal Fire, Reading now · 46% read',
+    'Book 3, Signal Fire, 4 min left',
     'Chapter 1',
     'kit:details',
   ),
@@ -210,13 +201,13 @@ const catalogueReview = [
     'scroll',
     'Find what comes next',
     '@scrollSeries',
-    'Cold Iron Book 4  ·  Up next',
+    'Book 4, Cold Iron, 7 min',
     'series',
   ),
   (
     'next',
     'Inspect the next book',
-    'Cold Iron Book 4  ·  Up next',
+    'Book 4, Cold Iron, 7 min',
     'Chapter 1',
     'kit:details',
   ),
@@ -245,23 +236,10 @@ const catalogueReview = [
     'back',
     'Keep the same place in the series',
     'Back',
-    'Cold Iron Book 4  ·  Up next',
+    'Book 4, Cold Iron, 7 min',
     'series',
   ),
-  (
-    'return',
-    'Return to the filtered shelf',
-    'Back',
-    'The North Line, See all',
-    'author',
-  ),
-  (
-    'clear',
-    'Browse all of Mae Linden',
-    'Clear search',
-    'The Harbour novels, See all',
-    'author',
-  ),
+  ('return', 'Return to Mae Linden', 'Back', '@author', 'author'),
 ];
 
 const passageReview = [

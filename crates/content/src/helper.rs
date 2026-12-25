@@ -75,6 +75,11 @@ pub enum Job {
         small: PathBuf,
         large: PathBuf,
     },
+    BookCover {
+        file: PathBuf,
+        library: PathBuf,
+        output: PathBuf,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -104,6 +109,9 @@ pub enum JobResult {
     Portrait {
         width: u32,
         height: u32,
+    },
+    BookCover {
+        whole: bool,
     },
 }
 
