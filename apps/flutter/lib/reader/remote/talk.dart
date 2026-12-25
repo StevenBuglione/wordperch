@@ -4,25 +4,23 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
-
 import '../components.dart';
 import '../composer/dock.dart';
 import '../composer/hub.dart';
 import '../library_session.dart';
+import 'desk.dart';
+import 'where.dart';
 
 class RemoteTalk extends StatefulWidget {
-  const RemoteTalk(
-    this.session,
-    this.book, {
-    required this.quiet,
-    required this.goOn,
-    super.key,
-  });
+  const RemoteTalk(this.session, this.book, this.desk, {super.key});
   final LibrarySession session;
   final CatalogBook? book;
-  final VoidCallback quiet, goOn;
+  final RemoteDesk desk;
 
-  static const room = 62.0;
+  static const _composer = 62.0;
+
+  static double room(RemoteDesk desk) =>
+      _composer + (desk.shows ? AnswerWhere.height + 8 : 0);
 
   static double foot(BuildContext context) => math.max(
     MediaQuery.viewInsetsOf(context).bottom + 10,
@@ -35,34 +33,111 @@ class RemoteTalk extends StatefulWidget {
 
 class _RemoteTalkState extends State<RemoteTalk> {
   late final hub = ChatHub(context, widget.session);
-  bool _away = false, _talked = false;
+  bool _away = false, _talked = false, _due = false, _told = false;
+  String? _shown;
+
+  RemoteDesk get desk => widget.desk;
+  bool get _onTv => desk.shows && !desk.private;
+  String? get _thread => hub.desk.chat.thread?['id'] as String?;
 
   @override
   void initState() {
     super.initState();
     unawaited(hub.start(null, book: widget.book));
     hub.desk.sent.addListener(_sent);
+    hub.desk.chat.addListener(_answers);
     hub.live.on.addListener(_talking);
+    hub.live.addListener(_speaks);
   }
 
   @override
   void dispose() {
     hub.desk.sent.removeListener(_sent);
+    hub.desk.chat.removeListener(_answers);
     hub.live.on.removeListener(_talking);
+    hub.live.removeListener(_speaks);
+    if (_told) desk.last('hear:off');
     hub.dispose();
     super.dispose();
+  }
+
+  void _hear({required bool on}) {
+    if (_told == on) return;
+    _told = on;
+    unawaited(desk.send('hear:${on ? 'on' : 'off'}'));
+  }
+
+  void _show(String thread) {
+    _shown = thread;
+    unawaited(desk.send('show:$thread', expect: {'showing': thread}));
   }
 
   void _talking() {
     final on = hub.live.on.value;
     if (on == _talked) return;
     _talked = on;
-    on ? widget.quiet() : widget.goOn();
+    if (_onTv) {
+      if (!on) {
+        if (hub.live.state?.thread ?? _thread case final said?) _show(said);
+      }
+      _hear(on: on);
+      return;
+    }
+    if (_told) return _hear(on: false);
+    on ? desk.hush() : desk.goOn();
+  }
+
+  void _speaks() {
+    if (!_talked || !_onTv) return;
+    final thread = hub.live.state?.thread;
+    if (thread != null && thread != _shown) _show(thread);
+  }
+
+  void _choose(bool onTv) {
+    desk.keepPrivate(on: !onTv);
+    if (!onTv) {
+      final live = _talked;
+      _due = false;
+      _shown = null;
+      _told = false;
+      unawaited(desk.send('show:none', expect: {'showing': null}));
+      if (live) desk.hush();
+    } else if (_talked) {
+      _hear(on: true);
+      _shown = null;
+      _speaks();
+    }
+    setState(() {});
+  }
+
+  void _answers() {
+    if (!mounted) return;
+    final chat = hub.desk.chat;
+    if (_due && chat.error != null) {
+      _due = false;
+      toast(context, chat.error!);
+    }
+    final asked = chat.messages.lastOrNull?['role'] == 'reader';
+    if (_due && _thread != null && (asked || chat.responding)) {
+      _due = false;
+      _show(_thread!);
+    }
+    setState(() {});
   }
 
   Future<void> _sent() async {
     if (_away || !mounted) return;
-    widget.quiet();
+    if (_onTv) {
+      hub.desk.focus.unfocus();
+      setState(() => _due = true);
+      return;
+    }
+    desk.hush();
+    await _open();
+    if (mounted && !hub.live.on.value) desk.goOn();
+  }
+
+  Future<void> _open() async {
     setState(() => _away = true);
     hub.desk.focus.unfocus();
     await showPage<void>(
@@ -76,14 +151,23 @@ class _RemoteTalkState extends State<RemoteTalk> {
     if (!mounted) return;
     hub.desk.focus.unfocus();
     setState(() => _away = false);
-    if (!hub.live.on.value) widget.goOn();
+  }
+
+  void _takeOff() {
+    _shown = null;
+    unawaited(desk.send('show:none', expect: {'showing': null}));
   }
 
   @override
-  Widget build(BuildContext context) => _away
-      ? const SizedBox.shrink()
-      : Padding(
-          padding: EdgeInsets.only(bottom: RemoteTalk.foot(context)),
+  Widget build(BuildContext context) {
+    if (_away) return const SizedBox.shrink();
+    final foot = RemoteTalk.foot(context);
+    final now = desk.now, chat = hub.desk.chat;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(bottom: foot),
           child: ChatDock(
             hub.desk,
             active: true,
@@ -91,5 +175,27 @@ class _RemoteTalkState extends State<RemoteTalk> {
             talk: hub.talk,
             live: hub.live,
           ),
-        );
+        ),
+        if (desk.shows)
+          ListenableBuilder(
+            listenable: hub.desk.height,
+            builder: (context, child) => Positioned(
+              left: 16,
+              right: 16,
+              bottom: foot + hub.desk.height.value + 10,
+              child: child!,
+            ),
+            child: AnswerWhere(
+              now?.name ?? '',
+              onTv: _onTv,
+              choose: _choose,
+              shown: _onTv && _thread != null && now?.showing == _thread,
+              finding: _due || chat.responding || chat.busy,
+              chat: () => unawaited(_open()),
+              takeOff: _takeOff,
+            ),
+          ),
+      ],
+    );
+  }
 }

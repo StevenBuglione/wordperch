@@ -45,6 +45,7 @@ import 'device_style.dart';
 import 'front/couch/library.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
+import 'guest/host.dart';
 import 'held_book.dart';
 import 'held_place.dart';
 import 'highlights/view.dart';
@@ -72,6 +73,9 @@ import 'reading_lift.dart';
 import 'reading_page.dart';
 import 'reading_session.dart';
 import 'ready_chapter.dart';
+import 'remote/handed.dart';
+import 'remote/strip.dart';
+import 'remote_screen.dart';
 import 'resume_strip.dart';
 import 'search/library_tab.dart';
 import 'search/search_route.dart';
@@ -155,10 +159,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   final search = SearchRoute();
   final listening = ListeningDock();
   final calling = ValueNotifier(false);
+  bool _offers = false;
   late final shelfChanges = Listenable.merge([
     listening,
     session.readingSpot,
     calling,
+    if (!session.api.isDisplay) session.tvOffer,
   ]);
 
   void called() {
@@ -325,6 +331,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       olderNotes = true;
     }
     wasPaged = paged;
+    _offerTv(on: paged);
   }
 
   void showOlderNotes(bool show) {
@@ -619,6 +626,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.readBook = (book) => unawaited(read(book));
     session.readFrom = (book, {place, way}) =>
         unawaited(read(book, place, null, false, null, null, null, null, way));
+    session.takeHanded = (tv) =>
+        unawaited(openHanded(context, session, tv, notesDoors()));
     session.keepDocked = (book) async {
       final player = listening.item?.player;
       if (player == null || player.r.bookId != book) return;
@@ -626,8 +635,18 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       await player.r.save();
     };
     if (widget.access.api.isDisplay) {
-      final tv = session.tv = TvLink(session.api, session.onTv, openOnTv)
-        ..start();
+      final tv = session.tv = TvLink(
+        session.api,
+        session.onTv,
+        openOnTv,
+        shows: widget.reader.canAsk && !session.offline,
+        goHome: () => unawaited(homeOnTv()),
+      )..start();
+      guests = GuestHost(
+        session,
+        tv.guest,
+        () => mounted ? Navigator.of(context) : null,
+      );
       typeHint = TvTypeHint(
         tv.typing,
         () => mounted ? Overlay.maybeOf(context, rootOverlay: true) : null,
@@ -643,6 +662,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   TvTypeHint? typeHint;
+  GuestHost? guests;
   final used = {Destination.home};
   Destination selected = Destination.home;
   @override
@@ -658,6 +678,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
     session.readingSpot.removeListener(changedSpot);
+    if (_offers) session.tvOffer.removeListener(changedSpot);
     _rooms?.dispose();
     _hub?.live.on.removeListener(called);
     _hub?.desk.writing.removeListener(wrote);
@@ -666,6 +687,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _tvDock?.dispose();
     listening.dispose();
     typeHint?.dispose();
+    guests?.dispose();
     session.dispose();
     super.dispose();
   }
@@ -746,6 +768,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         );
       case HeldMove.about:
         open(book);
+      case HeldMove.tv:
+        withTv();
       case HeldMove.focus ||
           HeldMove.listen ||
           HeldMove.page ||
@@ -762,11 +786,19 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return CallStrip(session, live, key: key);
     }
     final item = listening.visibleItem;
+    final offer = displayOf(c).mobile && !session.api.isDisplay
+        ? session.tvOffer
+        : null;
+    if (offer?.asks case final tv?) return TvStrip(session, tv, key: key);
+    if (item != null && item.player.canPause) return mini(item, key: key);
+    if (offer?.reading case final tv?) return TvStrip(session, tv, key: key);
     if (item != null) return mini(item, key: key);
     final spot = session.readingSpot.value;
     final d = displayOf(c);
     if (spot == null || !d.mobile) {
-      return null;
+      return offer?.first == null
+          ? null
+          : TvStrip(session, offer!.first!, key: key);
     }
     final prefs = StyleScope.of(c)?.settings.chrome ?? Personalization.defaults;
     if (!prefs.enabled('resume')) return null;
@@ -776,6 +808,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       (launch) => read(spot.book, null, null, false, null, key, null, launch),
       () => session.rememberReading(null),
       choose: (move) => held(move, spot.book, key, ready: spot.ready),
+      tv: offer?.on ?? false ? withTv : null,
       ask:
           widget.reader.canAsk &&
               !session.offline &&
@@ -784,6 +817,19 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           : null,
       key: key,
     );
+  }
+
+  void _offerTv({required bool on}) {
+    if (_offers == on) return;
+    _offers = on;
+    on
+        ? session.tvOffer.addListener(changedSpot)
+        : session.tvOffer.removeListener(changedSpot);
+  }
+
+  void withTv() {
+    final tv = session.tvOffer.first;
+    if (tv != null) showRemote(context, session, tv.id, tv.name);
   }
 
   bool get expandedEditor =>
@@ -1024,6 +1070,17 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     await reading.openAnother?.call(book);
   }
 
+  Future<void> homeOnTv() async {
+    final reading = session.onTv.value;
+    reading?.pause();
+    try {
+      await reading?.keepPlace();
+    } on ApiFailure catch (_) {}
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    tab(Destination.home, reopen: true);
+  }
+
   TvDock? _tvDock;
 
   void controlDocked(ListenController player) {
@@ -1159,6 +1216,25 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
   }
 
+  NotesDoors notesDoors() => NotesDoors(
+    session: session,
+    visit: visitPassage,
+    ask: widget.reader.canAsk
+        ? (book, question) => unawaited(
+            openChat(
+              null,
+              book: book,
+              question: question,
+              askNow: question != null,
+            ),
+          )
+        : null,
+    library: () => tab(Destination.library),
+    note: openKeptNote,
+    chat: (id) => unawaited(openChat(id)),
+    live: widget.reader.canAsk && newChatOn(context) ? hub.live : null,
+  );
+
   Widget page(Destination item) => switch (item) {
     Destination.series || Destination.authors => GroupIndex(
       session,
@@ -1270,26 +1346,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Destination.notebook =>
       pagedNotes
           ? NotebookStage(
-              NotesDoors(
-                session: session,
-                visit: visitPassage,
-                ask: widget.reader.canAsk
-                    ? (book, question) => unawaited(
-                        openChat(
-                          null,
-                          book: book,
-                          question: question,
-                          askNow: question != null,
-                        ),
-                      )
-                    : null,
-                library: () => tab(Destination.library),
-                note: openKeptNote,
-                chat: (id) => unawaited(openChat(id)),
-                live: widget.reader.canAsk && newChatOn(context)
-                    ? hub.live
-                    : null,
-              ),
+              notesDoors(),
               active: selected == Destination.notebook,
               older: olderNotes || highlights,
               showOlder: showOlderNotes,

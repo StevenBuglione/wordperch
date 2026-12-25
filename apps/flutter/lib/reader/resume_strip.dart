@@ -27,6 +27,7 @@ class ResumeStrip extends ShelfPlayer {
     this.dismiss, {
     required this.choose,
     this.ask,
+    this.tv,
     this.collapse = 0,
     super.key,
   });
@@ -37,6 +38,7 @@ class ResumeStrip extends ShelfPlayer {
   final VoidCallback dismiss;
   final ValueChanged<HeldMove> choose;
   final void Function(CatalogBook?, String?)? ask;
+  final VoidCallback? tv;
   final double collapse;
 
   @override
@@ -49,6 +51,7 @@ class ResumeStrip extends ShelfPlayer {
     dismiss,
     choose: choose,
     ask: ask,
+    tv: tv,
     collapse: fraction,
     key: key,
   );
@@ -155,7 +158,8 @@ class ResumeStrip extends ShelfPlayer {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (collapse < 1 &&
+                          if (tv == null &&
+                              collapse < 1 &&
                               MediaQuery.textScalerOf(context).scale(1) < 1.35)
                             ClipRect(
                               child: Align(
@@ -183,11 +187,12 @@ class ResumeStrip extends ShelfPlayer {
                                 ),
                               ),
                             ),
-                          WpGlyph(
-                            Icons.keyboard_arrow_up,
-                            color: Tones.of(context).ink,
-                            size: 24,
-                          ),
+                          if (tv == null)
+                            WpGlyph(
+                              Icons.keyboard_arrow_up,
+                              color: Tones.of(context).ink,
+                              size: 24,
+                            ),
                         ],
                       ),
                     ],
@@ -197,6 +202,22 @@ class ResumeStrip extends ShelfPlayer {
                 held: choices,
               ),
             ),
+            if (tv case final open?)
+              Press(
+                w.withTvTitle,
+                open,
+                SizedBox.square(
+                  dimension: PortraitDock.height,
+                  child: Center(
+                    child: WpGlyph(
+                      Icons.tv,
+                      size: 21,
+                      color: Tones.of(context).ink,
+                    ),
+                  ),
+                ),
+                feel: true,
+              ),
             if (extra != null && collapse < 1)
               IgnorePointer(
                 ignoring: collapse > 0,

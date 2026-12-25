@@ -90,6 +90,21 @@ class RemoteDesk extends ChangeNotifier {
     });
   }
 
+  bool _private = false;
+  bool get private => _private;
+  bool get shows => now?.can('show') ?? false;
+  bool get presses => now?.can('key') ?? false;
+
+  void keepPrivate({required bool on}) {
+    if (_private == on) return;
+    _private = on;
+    notifyListeners();
+  }
+
+  void last(String action) => unawaited(
+    _remote.command(id, action).then<void>((_) {}, onError: (Object _) {}),
+  );
+
   ReadingWay? get way => wayNamed(now?.mode);
 
   bool _hushed = false;
