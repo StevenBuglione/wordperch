@@ -145,6 +145,9 @@ health
               (method:GET) *
             install
               (method:POST) *
+            access
+              (method:PUT) *
+              (method:DELETE) *
         plugins
           (method:GET) *
           (method:POST) *
