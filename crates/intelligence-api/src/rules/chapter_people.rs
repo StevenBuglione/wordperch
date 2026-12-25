@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use super::ask::sentences;
 use super::names::not_name;
-use super::numbers::Numbers;
+use super::numbers::{Numbers, in_paragraphs};
 use super::scope::{Passage, Scope};
 use super::test_me::people::{Name, names_in};
 use super::test_me::voice::spoken;
@@ -265,7 +265,8 @@ fn before(limit: &Scope, (href, offset): (&str, i32)) -> Vec<Passage> {
 
 pub fn chapter_people(limit: &Scope, numbers: &Numbers<'_>, place: (&str, i32)) -> ChapterPeople {
     let now = (place.0, (place.1 - 1).max(0));
-    people_in(&before(limit, place), |passage| {
+    let limit = numbers.scope(&in_paragraphs(limit), Some(place));
+    people_in(&before(&limit, place), |passage| {
         numbers.same_chapter((&passage.href, passage.start), now)
     })
 }
