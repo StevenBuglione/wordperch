@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'couch/press.dart';
+import 'couch/standing.dart';
 import 'glass_surface.dart';
 import 'haptics.dart';
 import 'hold_menu.dart';
@@ -28,6 +30,8 @@ class Press extends StatefulWidget {
     this.pointerFeedback = true,
     this.feel = false,
     this.menu = false,
+    this.look = FocusLook.fill,
+    this.beyond = EdgeInsets.zero,
   });
   final String name;
   final Widget child;
@@ -42,6 +46,8 @@ class Press extends StatefulWidget {
   final bool feel, menu;
   final double radius;
   final bool first;
+  final FocusLook look;
+  final EdgeInsets beyond;
   @override
   State<Press> createState() => _PressState();
 }
@@ -62,7 +68,21 @@ class _PressState extends State<Press> {
 
   @override
   Widget build(BuildContext context) {
-    final tv = televisionOf(context);
+    if (televisionOf(context)) {
+      return CouchPress(
+        widget.name,
+        widget.run,
+        widget.child,
+        look: widget.solidFocus ? FocusLook.own : widget.look,
+        hold: widget.onLongPress ?? widget.held,
+        focusNode: widget.focusNode,
+        focusChanged: widget.focusChanged,
+        first: widget.first,
+        grow: widget.grow,
+        radius: widget.radius,
+        beyond: widget.beyond,
+      );
+    }
     final onGlass = displayOf(context).mobile && OnGlass.of(context);
     return Semantics(
       button: true,
@@ -75,10 +95,9 @@ class _PressState extends State<Press> {
         autofocus: widget.first,
         mouseCursor: SystemMouseCursors.click,
         onShowFocusHighlight: (v) {
-          if (!tv) setState(() => focus = v);
+          setState(() => focus = v);
         },
         onFocusChange: (v) {
-          if (tv && mounted) setState(() => focus = v);
           _focused = v;
           widget.focusChanged?.call(v);
           if (v) {
@@ -116,8 +135,6 @@ class _PressState extends State<Press> {
             child: AnimatedScale(
               scale: down && widget.pointerFeedback && !onGlass
                   ? UiScale.pressed
-                  : focus && tv && widget.grow
-                  ? UiScale.focused
                   : over && widget.grow && widget.pointerFeedback
                   ? UiScale.hovered
                   : 1,
@@ -137,8 +154,6 @@ class _PressState extends State<Press> {
                       ? Border.all(
                           color: Tones.of(context).accent,
                           width: AccessScope.of(context)?.boldRing == true
-                              ? (tv ? 5 : 4)
-                              : tv && widget.grow
                               ? 4
                               : 2,
                         )
