@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
@@ -7,7 +8,7 @@ import '../../library_session.dart';
 import '../../tv_controls.dart';
 import 'here_time.dart';
 
-class ListenButton extends StatelessWidget {
+class ListenButton extends StatefulWidget {
   const ListenButton(
     this.session,
     this.book, {
@@ -23,26 +24,70 @@ class ListenButton extends StatelessWidget {
   final void Function(BuildContext button) hold;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: session.onTv,
-    builder: (context, controls, _) =>
-        controls == null || controls.r.bookId != book.id
-        ? _button(context, null)
-        : ListenableBuilder(
-            listenable: controls,
-            builder: (context, _) =>
-                _button(context, controls.playing ? controls : null),
-          ),
-  );
+  State<ListenButton> createState() => _ListenButtonState();
+}
 
-  Widget _button(BuildContext context, TvControls? playing) {
-    final words = context.words, place = here;
-    final reads = playing != null;
+class _ListenButtonState extends State<ListenButton> {
+  late final _onTv = widget.session.onTv;
+  TvControls? _heard;
+  bool _reads = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _onTv.addListener(_opened);
+    _follow();
+    _reads = _now;
+  }
+
+  @override
+  void dispose() {
+    _onTv.removeListener(_opened);
+    _heard?.removeListener(_changed);
+    super.dispose();
+  }
+
+  bool get _now {
+    final controls = _heard;
+    return controls != null &&
+        controls.r.bookId == widget.book.id &&
+        controls.playing;
+  }
+
+  void _follow() {
+    _heard?.removeListener(_changed);
+    _heard = _onTv.value?..addListener(_changed);
+  }
+
+  void _opened() {
+    _follow();
+    _changed();
+  }
+
+  void _changed() {
+    if (_now == _reads) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _redraw());
+    } else {
+      _redraw();
+    }
+  }
+
+  void _redraw() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words, place = widget.here;
+    final reads = _reads = _now;
     final name = reads ? words.couchPause : words.settingsListen;
+    final icon = reads ? Icons.pause : Icons.play_arrow_rounded;
     return CouchButton(
       name,
-      reads ? Icons.pause : Icons.play_arrow_rounded,
-      reads ? playing.pause : open,
+      icon,
+      reads ? _heard!.pause : widget.open,
       value: reads ? null : place?.time,
       face: place == null
           ? null
@@ -52,9 +97,9 @@ class ListenButton extends StatelessWidget {
               bar: const Size(54, 7),
               gap: 16,
               timeless: name,
-              icon: reads ? Icons.pause : Icons.play_arrow_rounded,
+              icon: icon,
             ),
-      hold: () => hold(context),
+      hold: () => widget.hold(context),
       first: true,
     );
   }
