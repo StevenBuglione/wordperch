@@ -181,7 +181,11 @@ class CouchChatsState extends State<CouchChats> {
   };
 
   @override
-  Widget build(BuildContext context) => CouchPanes(
+  Widget build(BuildContext context) => _history == null && _error == null
+      ? const Center(child: CircularProgressIndicator())
+      : _chats(context);
+
+  Widget _chats(BuildContext context) => CouchPanes(
     key: _panes,
     home: () => _home,
     enter: () => _talk.currentState?.entry,

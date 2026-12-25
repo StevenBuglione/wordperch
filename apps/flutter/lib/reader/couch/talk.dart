@@ -275,7 +275,9 @@ class CouchTalkState extends State<CouchTalk> {
               ),
             gap(24),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: ReadStep.inset),
+              padding: EdgeInsets.symmetric(
+                horizontal: chat.canAsk ? 0 : ReadStep.inset,
+              ),
               child: chat.canAsk
                   ? CouchAsk(
                       ask,
