@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -36,7 +38,25 @@ class TvRow extends StatefulWidget {
 }
 
 class _TvRowState extends State<TvRow> {
+  static const _unseen = .005;
   final _links = <int, LayerLink>{};
+  Timer? _drawn;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _drawn = Timer(
+      const Duration(milliseconds: 600),
+      () => setState(() => _ready = true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _drawn?.cancel();
+    super.dispose();
+  }
 
   List<TvItem> get _items => [for (final group in widget.groups) ...group];
 
@@ -62,7 +82,11 @@ class _TvRowState extends State<TvRow> {
       child: IgnorePointer(
         ignoring: !shown,
         child: AnimatedOpacity(
-          opacity: shown ? 1 : 0,
+          opacity: shown
+              ? 1
+              : _ready
+              ? 0
+              : _unseen,
           duration: motion(context, shown ? 180 : 140),
           curve: curve,
           child: MediaQuery.withClampedTextScaling(
@@ -89,7 +113,10 @@ class _TvRowState extends State<TvRow> {
 
   Widget? _name() {
     final items = _items, at = widget.at;
-    if (!widget.shown || at < 0 || at >= items.length || items[at].spelled) {
+    if (!widget.shown && _ready ||
+        at < 0 ||
+        at >= items.length ||
+        items[at].spelled) {
       return null;
     }
     return Positioned(
@@ -128,7 +155,7 @@ class _TvRowState extends State<TvRow> {
     link: _link(index),
     child: _TvKey(
       item,
-      focused: widget.shown && index == widget.at,
+      focused: (widget.shown || !_ready) && index == widget.at,
       press: () {
         widget.point(index);
         item.run();

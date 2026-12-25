@@ -1386,7 +1386,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     );
     if (d.couch) {
       return ResumeKey(
-        () => unawaited(playKey()),
+        () {
+          if (_tvDock == null) unawaited(playKey());
+        },
         child: CouchShell(
           session,
           doors: [

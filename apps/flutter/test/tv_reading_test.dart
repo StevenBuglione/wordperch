@@ -1,7 +1,6 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/book_turner.dart';
 import 'package:wordperch_playground/reader/chapter_scroll.dart';
@@ -9,6 +8,7 @@ import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/listen_tv.dart';
 import 'package:wordperch_playground/reader/page_text.dart';
 import 'package:wordperch_playground/reader/tv/contents.dart';
+import 'package:wordperch_playground/reader/tv/foot.dart';
 import 'package:wordperch_playground/reader/tv/row.dart';
 
 import 'support/couch.dart';
@@ -330,5 +330,61 @@ void main() {
     await sofa.press(play);
     expect(player.canPause, isTrue);
     await sofa.press(play);
+  });
+
+  sofa('Listen ends as many minutes from now as it says are left', (
+    sofa,
+  ) async {
+    sofa.controls.setMode(ReadingWay.listen);
+    await sofa.tour.settle();
+    if (!sofa.controls.playing) await sofa.press(ok);
+    final foot = sofa.tester.widget<TvFoot>(find.byType(TvFoot));
+    final minutes = int.parse(RegExp(r'\d+').firstMatch(foot.left)!.group(0)!);
+    final context = sofa.tester.element(find.byType(TvListen));
+    String at(DateTime now) =>
+        MaterialLocalizations.of(context).formatTimeOfDay(
+          TimeOfDay.fromDateTime(now.add(Duration(minutes: minutes))),
+        );
+    final now = DateTime.now();
+    expect(
+      [
+        at(now),
+        at(now.subtract(const Duration(minutes: 1))),
+      ].map((time) => 'Ends at $time'),
+      contains(foot.right),
+    );
+    await sofa.press(ok);
+  });
+
+  testWidgets('the controls are drawn before they are first asked for', (
+    tester,
+  ) async {
+    double seen() =>
+        tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TvRow(
+          [
+            [
+              (
+                name: 'Focus',
+                icon: Icons.mic_none,
+                symbol: null,
+                chosen: false,
+                spelled: true,
+                run: () {},
+              ),
+            ],
+          ],
+          at: 0,
+          shown: false,
+          ink: const Color(0xffffffff),
+          point: (_) {},
+        ),
+      ),
+    );
+    expect(seen(), inExclusiveRange(1 / 255, .01));
+    await tester.pump(const Duration(seconds: 1));
+    expect(seen(), 0);
   });
 }
