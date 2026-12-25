@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/remote/pad.dart';
 import 'package:wordperch_playground/reader/remote/where.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
 import 'package:wordperch_playground/reader/resume_strip.dart';
+import 'package:wordperch_playground/ui/wp_glyph.dart';
 
 import 'support/phone_tour.dart';
 
@@ -126,6 +127,22 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Down'));
       await tour.settle(6);
       expect(house.sent, ['den key:down']);
+    });
+  });
+
+  testWidgets('large text keeps the sign of the TV in the bar', (tester) async {
+    await phone(tester, _House([_tv(reads: true)]), textScale: 2, (tour) async {
+      await tour.tap('Library');
+      await tour.settle(20);
+      final strip = find.byType(ResumeStrip);
+      Finder sign(IconData icon) => find.descendant(
+        of: strip,
+        matching: find.byWidgetPredicate(
+          (it) => it is WpGlyph && it.icon == icon,
+        ),
+      );
+      expect(sign(Icons.tv), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 
