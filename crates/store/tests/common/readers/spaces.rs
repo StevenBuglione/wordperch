@@ -74,7 +74,9 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "what each source said about a book",
         since: super::ADDED_BOOKS,
-        sql: Sql::Same("SELECT * FROM book_record ORDER BY id"),
+        sql: Sql::Same(
+            "SELECT id,connection_id,book,source,source_version,reference,shape,fetched_at,fields FROM book_record ORDER BY id",
+        ),
     },
     Fact {
         name: "a book's identifiers",

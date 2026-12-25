@@ -43,6 +43,10 @@ impl Placing<Sqlite> for Library {
         lift(db, copy, why)
     }
     #[inline]
+    fn wait(db: &Connection, copy: &str) -> Result<()> {
+        wait(db, copy)
+    }
+    #[inline]
     fn leave(db: &Connection, copy: &str) -> Result<()> {
         leave(db, copy)
     }
@@ -322,6 +326,12 @@ fn lift(db: &Connection, copy: Copy<'_>, why: Lifted) -> Result<()> {
             question=CASE WHEN answered_at IS NULL THEN NULL ELSE question END WHERE copy_id=?3",
         params![kept(&placement)?, WAITING, copy.id],
     )?;
+    Ok(())
+}
+
+fn wait(db: &Connection, copy: &str) -> Result<()> {
+    db.prepare_cached("UPDATE copy_fit SET fitted_at=? WHERE copy_id=? AND undone_at IS NULL")?
+        .execute(params![WAITING, copy])?;
     Ok(())
 }
 

@@ -47,7 +47,7 @@ fn refused(reply: &Reply) -> (u16, &str) {
     (reply.status, text(&reply.body, "code"))
 }
 
-async fn with_two_shared() -> Home {
+pub(super) async fn with_two_shared() -> Home {
     let home = Home::new().await;
     home.add(&home.ada, "one.epub", &gate("The Salt Door", "Mara Ellison", "1"))
         .await;

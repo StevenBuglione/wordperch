@@ -1,5 +1,6 @@
 use workspace_hack as _;
 
+pub mod books;
 #[cfg(feature = "contract")]
 pub mod contract;
 pub mod records;

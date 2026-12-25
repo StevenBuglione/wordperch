@@ -1,10 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
+use wordperch_content::naming::title_key;
 use wordperch_folders_api::adding::{Details, Field, Identified, Source};
 use wordperch_folders_api::{Identifier, Metadata};
 
 pub(super) const COVER: &str = "file:cover";
+pub(super) const NAME: &str = "file:name";
 pub(super) const WORDS: &str = "file:words";
 const FIRST: [&str; 8] = [
     "title",
@@ -38,15 +40,29 @@ pub(super) struct Resolved {
     pub(super) metadata: Metadata,
 }
 
+fn series_key(value: &Value) -> Option<String> {
+    value.as_str().map(title_key)
+}
+
+fn numbers_its_own(record: &Record, series: Option<&Value>) -> bool {
+    let theirs = record.fields.get("series").and_then(series_key);
+    !matches!(record.source, Source::Plugin { .. }) || (theirs.is_some() && theirs == series.and_then(series_key))
+}
+
 fn best(field: &str, records: &[Record], edits: &Edits) -> Option<Field> {
+    let series = edits.get("series").map(|edited| &edited.value);
+    let series = series.or_else(|| records.iter().find_map(|record| record.fields.get("series")));
     let edited = edits
         .get(field)
         .map(|edited| (&edited.value, Source::Person(edited.by.clone())));
-    let (value, source) = edited.or_else(|| {
+    let said = |field: &str| {
         records
             .iter()
+            .filter(|record| field != "number" || numbers_its_own(record, series))
             .find_map(|record| Some((record.fields.get(field)?, record.source.clone())))
-    })?;
+    };
+    let named = || said(NAME).filter(|_| field == "title");
+    let (value, source) = edited.or_else(|| said(field)).or_else(named)?;
     Some(Field {
         field: field.to_owned(),
         value: value.clone(),
@@ -156,6 +172,13 @@ mod tests {
         }
     }
 
+    fn shelf() -> Source {
+        Source::Plugin {
+            id: "shelf".to_owned(),
+            link: None,
+        }
+    }
+
     fn sources() -> Vec<Record> {
         vec![
             record(
@@ -169,7 +192,7 @@ mod tests {
                 &[("isbn", "9780306406157")],
             ),
             record(
-                Source::Plugin("shelf".to_owned()),
+                shelf(),
                 &[
                     ("title", json!("Lantern Road, The")),
                     ("authors", json!(["Mara Ellison"])),
@@ -202,10 +225,21 @@ mod tests {
         assert_eq!(found.metadata.number, Some(3.0));
         assert_eq!(found.metadata.words, 1200);
         assert_eq!(source_of(&found, "title"), Some(&Source::File));
-        assert_eq!(source_of(&found, "authors"), Some(&Source::Plugin("shelf".to_owned())));
-        assert_eq!(source_of(&found, "pages"), Some(&Source::Plugin("shelf".to_owned())));
+        assert_eq!(source_of(&found, "authors"), Some(&shelf()));
+        assert_eq!(source_of(&found, "pages"), Some(&shelf()));
         assert_eq!(source_of(&found, WORDS), None);
         assert_eq!(found.details.identifiers.len(), 2);
+    }
+
+    #[test]
+    fn the_name_of_the_file_is_the_title_only_while_nobody_knows_better() {
+        let file = record(Source::File, &[(NAME, json!("scan_0017"))], &[]);
+        let alone = resolve(std::slice::from_ref(&file), &Edits::new());
+        assert_eq!(alone.metadata.title, "scan_0017");
+        assert_eq!(source_of(&alone, "title"), Some(&Source::File));
+        let known = resolve(&[file, sources().remove(1)], &Edits::new());
+        assert_eq!(known.metadata.title, "Lantern Road, The");
+        assert_eq!(source_of(&known, "title"), Some(&shelf()));
     }
 
     #[test]
@@ -221,6 +255,16 @@ mod tests {
         );
         assert_eq!(after.metadata.authors, Vec::<String>::new());
         assert_eq!(resolve(&sources(), &edits), before);
+    }
+
+    #[test]
+    fn a_source_numbers_only_the_series_the_book_is_in() {
+        let file = |series: &str| record(Source::File, &[("title", json!("A")), ("series", json!(series))], &[]);
+        let found = record(shelf(), &[("series", json!("River Gate")), ("number", json!(4.0))], &[]);
+        let number = |file| resolve(&[file, found.clone()], &Edits::new()).metadata.number;
+        assert_eq!(number(file("The River Gate")), Some(4.0));
+        assert_eq!(number(file("The Salt Coast")), None);
+        assert_eq!(number(record(Source::File, &[("title", json!("A"))], &[])), Some(4.0));
     }
 
     #[test]

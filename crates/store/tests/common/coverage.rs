@@ -223,8 +223,10 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         &["found_detail", "own_detail"],
     ),
     (
-        "what each outside source said about a writer and how it is getting on, asked again when it is missing, what an admin agreed to and the order they chose, which come back with the backup, and the languages an author was opened in, which name no reader",
+        "what each outside source said about a writer or a book, which record a book was matched with and how each source is getting on, asked again when it is missing, what an admin agreed to and the order they chose, which come back with the backup, and the languages an author was opened in, which name no reader",
         &[
+            "book_answer",
+            "book_lookup",
             "person_record",
             "reader_language",
             "source_agreement",
