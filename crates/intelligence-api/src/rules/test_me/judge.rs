@@ -71,9 +71,8 @@ fn prompt(title: &str, question: &str, sections: &[(&str, String)], said: &str) 
 
 fn holding(limit: &Scope, ask: &Ask<Cited>) -> Vec<Passage> {
     let spots = || ask.points.iter().flat_map(|point| &point.from).map(|from| &from.spot);
-    let holds = |read: &&Passage| {
-        spots().any(|spot| spot.href == read.href && read.start <= spot.start && spot.end <= read.end)
-    };
+    let holds =
+        |read: &&Passage| spots().any(|spot| spot.href == read.href && read.start < spot.end && spot.start < read.end);
     limit.passages.iter().filter(holds).cloned().collect()
 }
 

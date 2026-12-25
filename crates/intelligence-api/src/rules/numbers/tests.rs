@@ -1,10 +1,13 @@
 use std::collections::HashMap;
 
+use wordperch_content::blocks::reading_blocks;
 use wordperch_content::contents::PageMark;
 use wordperch_core::reading::units;
 
 use super::*;
+use crate::rules::returning::{Plain, material};
 use crate::rules::scope::ask_scope;
+use crate::rules::text::{contains, string};
 
 const PART: &str = "The valley kept its own hours, and the ferry kept none at all that winter. ";
 
@@ -52,9 +55,18 @@ pub(in crate::rules) fn begins(sections: &[(String, String)], href: &str, name: 
     text.find(name).unwrap()
 }
 
+pub(in crate::rules) fn blocks(sections: &[(String, String)]) -> HashMap<String, Vec<(i32, i32)>> {
+    let mut spans: HashMap<String, Vec<(i32, i32)>> = HashMap::new();
+    for block in reading_blocks(sections.iter().map(|(href, text)| (href.as_str(), text.as_str()))) {
+        let span = (int(block.start), int(block.end));
+        spans.entry(block.href).or_default().push(span);
+    }
+    spans
+}
+
 pub(in crate::rules) fn read(sections: &[(String, String)], (href, end): (&str, usize)) -> Scope {
     let end = i32::try_from(end).unwrap();
-    ask_scope(sections, &HashMap::new(), Some((href, end)), &[]).unwrap()
+    ask_scope(sections, &blocks(sections), Some((href, end)), &[]).unwrap()
 }
 
 fn chapters(numbers: &Numbers<'_>, sections: &[(String, String)], place: (&str, usize)) -> Vec<(i32, Option<String>)> {
@@ -68,10 +80,8 @@ fn told(numbers: &Numbers<'_>, sections: &[(String, String)], name: &str) -> i32
     let last = sections.last().unwrap();
     let whole = numbers.scope(&read(sections, (&last.0, last.1.len())), None);
     let mut passages = whole.passages.iter();
-    passages
-        .find(|passage| passage.text.starts_with(&scene))
-        .unwrap()
-        .chapter
+    let holds = |passage: &&Passage| contains(&passage.text, &scene);
+    passages.find(holds).unwrap().chapter
 }
 
 #[test]
@@ -220,4 +230,83 @@ fn chapters_that_lead_to_the_same_place_are_not_guessed() {
     for (name, number) in [("Alder", 0), ("Birch", 0), ("Cedar", 0), ("Damson", 4)] {
         assert_eq!(told(&numbers, &sections, name), number, "{name}");
     }
+}
+
+fn novel() -> (Vec<(String, String)>, Contents) {
+    let names = ["Alder", "Birch", "Cedar", "Damson", "Elder", "Fir", "Gorse", "Hazel"];
+    let sections = files(&[("one", &names[..5]), ("two", &names[5..])]);
+    let titles: Vec<String> = (1..)
+        .zip(names)
+        .map(|(at, name)| format!("Chapter {at}: {name}"))
+        .collect();
+    let href = |at: usize| if at < 5 { "one" } else { "two" };
+    let rows: Vec<Row<'_>> = (titles.iter().zip(names).enumerate())
+        .map(|(at, (title, name))| (title.as_str(), None, href(at), begins(&sections, href(at), name)))
+        .collect();
+    let contents = contents(&rows, &sections);
+    (sections, contents)
+}
+
+#[test]
+fn a_block_that_runs_across_chapters_is_cut_where_they_begin() {
+    let (sections, contents) = novel();
+    let numbers = Numbers::of(Some(&contents));
+    let blocks = blocks(&sections);
+    assert_eq!(
+        (blocks["one"].len(), blocks["two"].len()),
+        (1, 1),
+        "one block holds several chapters"
+    );
+    let place = ("two", begins(&sections, "two", "Hazel"));
+    let every: Vec<i32> = chapters(&numbers, &sections, place).iter().map(|one| one.0).collect();
+    assert_eq!(every, [1, 2, 3, 4, 5, 6, 7, 8]);
+    let limit = numbers.scope(&read(&sections, place), None);
+    assert!(limit.passages.iter().all(|passage| passage.chapter > 0));
+    assert_eq!(
+        numbers.newest(&read(&sections, place)),
+        Some(7),
+        "the last one hasn't been read yet"
+    );
+    for passage in &limit.passages {
+        let text = &sections.iter().find(|(href, _)| *href == passage.href).unwrap().1;
+        let (from, to) = (
+            usize::try_from(passage.start).unwrap(),
+            usize::try_from(passage.end).unwrap(),
+        );
+        assert_eq!(text[from..to], string(&passage.text), "a piece keeps its place");
+    }
+}
+
+#[test]
+fn the_catch_up_lists_every_chapter_of_a_long_block() {
+    let (sections, contents) = novel();
+    let numbers = Numbers::of(Some(&contents));
+    let limit = read(&sections, ("two", begins(&sections, "two", "Hazel")));
+    let listed = Plain::default().numbered(&limit, &numbers).chapters;
+    let listed: Vec<i32> = listed.iter().map(|chapter| chapter.number).collect();
+    assert_eq!(listed, [3, 4, 5, 6, 7], "the last five read");
+    let prompt = material(&limit, &numbers, "").unwrap().prompt;
+    for name in ["1. Alder.", "4. Damson.", "7. Gorse."] {
+        assert!(prompt.contains(name), "{name}: {prompt}");
+    }
+    assert!(!prompt.contains("8. Hazel"));
+}
+
+#[test]
+fn a_paragraph_cut_in_two_by_a_block_is_one_again() {
+    let (sections, _) = novel();
+    let sections = [("one".to_owned(), sections[0].1.repeat(3))];
+    let blocks = blocks(&sections);
+    assert!(blocks["one"].len() > 1);
+    let end = Some(("one", int(sections[0].1.len())));
+    let cut = ask_scope(&sections, &blocks, end, &[]).unwrap();
+    let whole = ask_scope(&sections, &HashMap::new(), end, &[]).unwrap();
+    let joined = in_paragraphs(&cut).passages;
+    let split = whole
+        .passages
+        .iter()
+        .filter(|passage| !joined.contains(passage))
+        .count();
+    assert!(split < blocks["one"].len(), "only a space at a cut is lost: {split}");
+    assert_eq!(in_paragraphs(&whole).passages, whole.passages);
 }
