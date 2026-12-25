@@ -117,7 +117,9 @@ class _ReadingCard extends StatelessWidget {
                         weight: FontWeight.w600,
                         tracking: -.3,
                         height: 1.15,
-                        lines: 3,
+                        lines: MediaQuery.textScalerOf(context).scale(24) > 28
+                            ? 2
+                            : 3,
                       ),
                       HereLine(HereTime.of(context, book)),
                     ],
