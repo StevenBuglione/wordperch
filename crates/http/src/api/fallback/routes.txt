@@ -141,13 +141,13 @@ health
           (method:POST) *
           {registry}
             (method:DELETE) *
+            access
+              (method:PUT) *
+              (method:DELETE) *
             listing
               (method:GET) *
             install
               (method:POST) *
-            access
-              (method:PUT) *
-              (method:DELETE) *
         plugins
           (method:GET) *
           (method:POST) *
@@ -702,6 +702,7 @@ health
         books
           (method:GET) *
           {id}
+            (method:GET) *
             notes
               (method:GET) *
               (method:POST) *

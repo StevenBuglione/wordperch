@@ -6,7 +6,7 @@ use super::*;
 use crate::api::browse::tests::linked;
 
 impl Home {
-    async fn of_two_readers() -> (Self, FakeKavita) {
+    pub(super) async fn of_two_readers() -> (Self, FakeKavita) {
         let (home, kavita) = Self::connected().await;
         linked::bind(&home.house, &home.id("bea"), &READER);
         home.permit("bea", true, false, None);
@@ -14,11 +14,11 @@ impl Home {
         (home, kavita)
     }
 
-    async fn syncs(&self) {
+    pub(super) async fn syncs(&self) {
         linked::sync(&self.house, &[&self.ada, &self.bea]).await;
     }
 
-    async fn book_named(&self, who: &str, title: &str) -> String {
+    pub(super) async fn book_named(&self, who: &str, title: &str) -> String {
         let books = self.get(who, "books").await;
         let found = books["books"].as_array().unwrap().iter().find(|b| b["title"] == title);
         text(found.unwrap_or_else(|| panic!("{title} in {books}")), "id").to_owned()
@@ -28,7 +28,7 @@ impl Home {
         self.get(who, &format!("books/{book}/details")).await
     }
 
-    async fn changes(&self, who: &str, book: &str, field: &str, value: Value) -> Reply {
+    pub(super) async fn changes(&self, who: &str, book: &str, field: &str, value: Value) -> Reply {
         let path = format!("books/{book}/details/{field}");
         self.ask(who, "PUT", &path, json!({ "value": value })).await
     }

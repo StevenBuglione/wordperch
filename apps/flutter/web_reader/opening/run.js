@@ -4,7 +4,7 @@ const DETAIL = [[1, 1], [.8, .7], [.6, .45], [.45, .3]];
 let show, place, began, t = 0, last = 0, rate = 1, step = 0, usual = 1 / 60, late = 0, frames = 0, asked = 0, closed = false;
 // Frames the graphics chip hasn't finished, when it last finished one and the longest it left the picture standing.
 const pending = [];
-let shown = 0, still = 0, first = null;
+let shown = 0, still = 0, first = null, leaving = false;
 const log = [];
 const next = self.requestAnimationFrame ? run => requestAnimationFrame(run) : run => setTimeout(() => run(performance.now()), 16);
 
@@ -24,7 +24,7 @@ function frame(at) {
   while (pending.length && gl.getSyncParameter(pending[0], gl.SYNC_STATUS) === gl.SIGNALED) {
     gl.deleteSync(pending.shift());
     if (shown) {
-      still = max(still, (at - shown) / 1000);
+      if (!leaving) still = max(still, (at - shown) / 1000);
       log.push((at - shown) / 1000);
     } else first = (now() - began) / 1000;
     shown = at;
@@ -52,13 +52,17 @@ function frame(at) {
   }
 }
 
+// The picture may be standing still at this very moment.
+function standing() {
+  if (shown && !leaving) still = max(still, (performance.now() - shown) / 1000);
+}
+
 function stop(problem) {
   if (closed) return;
   closed = true;
   if (asked && self.cancelAnimationFrame) cancelAnimationFrame(asked);
   show?.stage.close();
-  // The picture may be standing still at this very moment.
-  if (shown) still = max(still, (performance.now() - shown) / 1000);
+  standing();
   postMessage({ closed: true, problem, step, first, still: shown ? still : null, frames: log });
   self.close();
 }
@@ -85,5 +89,9 @@ self.onmessage = ({ data }) => {
     show?.stage.resize(place, DETAIL[step][0]);
   } else if (data.within !== undefined) {
     rate = max(1, (END - t) / max(.05, data.within));
+  } else if (data.leaving) {
+    // From here on the browser may be preparing what the app draws first. That says nothing about the scene.
+    standing();
+    leaving = true;
   } else if (data.stop) stop();
 };

@@ -2,8 +2,8 @@ use wordperch_store::Sqlite;
 
 impl wordperch_library_api::catalog::text::Text<Sqlite> for crate::Library {
     #[inline]
-    fn genre_name(raw: &str) -> Option<String> {
-        super::genre_name(raw)
+    fn genres(raw: &[String]) -> Vec<String> {
+        super::genres(raw)
     }
 
     #[inline]
