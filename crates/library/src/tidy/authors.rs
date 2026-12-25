@@ -119,9 +119,7 @@ impl<'a> Shelf<'a> {
         }
         let (mut first, mut found) = (Vec::new(), Vec::new());
         for mut group in groups.into_values() {
-            group.sort_by_key(|side| {
-                std::cmp::Reverse((well_written(&side.name), accents(&side.name), side.books))
-            });
+            group.sort_by_key(|side| std::cmp::Reverse((well_written(&side.name), accents(&side.name), side.books)));
             let Some(best) = group.first().copied() else { continue };
             first.push(best);
             group.retain(|side| side.place == best.place || self.may_be_one(best, side));
@@ -169,7 +167,9 @@ impl<'a> Shelf<'a> {
     fn pairs(&self, sides: &[&'a Side]) -> Vec<(&'a Side, &'a Side, u32)> {
         let mut near: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for (at, side) in sides.iter().enumerate() {
-            near.entry(format!("surname {}", parts(&side.name).surname)).or_default().push(at);
+            near.entry(format!("surname {}", parts(&side.name).surname))
+                .or_default()
+                .push(at);
             near.entry(format!("words {}", words(&side.name))).or_default().push(at);
             for (source, record) in self.records.0.get(&side.place).into_iter().flatten() {
                 near.entry(format!("record {source} {record}")).or_default().push(at);
@@ -180,7 +180,10 @@ impl<'a> Shelf<'a> {
             .flat_map(|group| {
                 let from = |(at, one): (usize, &usize)| {
                     let one = *one;
-                    group.iter().skip(at + 1).map(move |other| (one.min(*other), one.max(*other)))
+                    group
+                        .iter()
+                        .skip(at + 1)
+                        .map(move |other| (one.min(*other), one.max(*other)))
                 };
                 group.iter().enumerate().flat_map(from).collect::<Vec<_>>()
             })

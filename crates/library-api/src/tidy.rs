@@ -1,7 +1,5 @@
 use wordperch_core::db::Db;
 
-use crate::catalog::query::View;
-
 pub const MOST_SUGGESTED: usize = 200;
 pub const MOST_COVERS: usize = 3;
 
@@ -95,7 +93,7 @@ pub enum Decision {
 }
 
 pub trait Tidy<D: Db> {
-    fn look(db: &D::Conn, view: &View, recorded: &[Recorded]) -> Result<Tidied, D::Failure>;
+    fn look(db: &D::Conn, active: &str, recorded: &[Recorded]) -> Result<Tidied, D::Failure>;
     fn decide(db: &D::Conn, suggestion: &Suggestion, decision: Decision, now: i64) -> Result<(), D::Failure>;
     fn undo(db: &D::Conn, step: &str) -> Result<bool, D::Failure>;
 }

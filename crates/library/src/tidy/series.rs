@@ -77,7 +77,10 @@ fn without_the_author(row: &Row) -> Option<&str> {
     let told = fold(rest.strip_suffix(')')?);
     let theirs = row.writers.iter().map(|writer| fold(writer));
     let known = theirs.into_iter().any(|writer| {
-        !told.is_empty() && told.split(' ').all(|word| writer.split(' ').any(|theirs| theirs == word))
+        !told.is_empty()
+            && told
+                .split(' ')
+                .all(|word| writer.split(' ').any(|theirs| theirs == word))
     });
     known.then_some(name).filter(|name| !name.trim().is_empty())
 }
@@ -91,7 +94,12 @@ fn begins(long: &str, short: &str) -> bool {
 }
 
 fn fills(a: &Row, b: &Row) -> Option<i64> {
-    let from = |gaps: &Row, books: &Row| gaps.missing.iter().find(|gap| books.numbered.contains_key(gap)).copied();
+    let from = |gaps: &Row, books: &Row| {
+        gaps.missing
+            .iter()
+            .find(|gap| books.numbered.contains_key(gap))
+            .copied()
+    };
     from(a, b).or_else(|| from(b, a))
 }
 
@@ -130,7 +138,10 @@ pub(super) fn suggest(rows: &[Row], apart: &Apart) -> Vec<Suggestion> {
     cores.sort_by(|a, b| (&a.0, &a.1.side.place).cmp(&(&b.0, &b.1.side.place)));
     let mut found = Vec::new();
     for (at, (one, a)) in cores.iter().enumerate() {
-        let near = cores.iter().skip(at + 1).take_while(|(other, _)| other.starts_with(one.as_str()));
+        let near = cores
+            .iter()
+            .skip(at + 1)
+            .take_while(|(other, _)| other.starts_with(one.as_str()));
         for (other, b) in near {
             let same = one == other;
             if (same || begins(other, one)) && !are_apart(apart, &a.side.place, &b.side.place) {

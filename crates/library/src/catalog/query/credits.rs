@@ -277,8 +277,7 @@ impl Credits {
             .get(&row)?
             .iter()
             .filter_map(|at| self.links.get(*at))
-            .find(|link| name(&link.own) == own)
-?;
+            .find(|link| name(&link.own) == own)?;
         Some((name(&link.author), self.names.get(&link.author)?.clone()))
     }
 

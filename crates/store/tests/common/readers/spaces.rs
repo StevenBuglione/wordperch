@@ -124,6 +124,21 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM copy_writer ORDER BY copy_id, person_id"),
     },
     Fact {
+        name: "what an admin decided about names that are there twice",
+        since: super::TIDIED_UP,
+        sql: Sql::Same("SELECT * FROM tidy_step ORDER BY id"),
+    },
+    Fact {
+        name: "the names that are shown as another",
+        since: super::TIDIED_UP,
+        sql: Sql::Same("SELECT * FROM tidy_joined ORDER BY about, connection_id, upstream_id"),
+    },
+    Fact {
+        name: "the names that are kept apart",
+        since: super::TIDIED_UP,
+        sql: Sql::Same("SELECT * FROM tidy_apart ORDER BY about, one_connection, one_id"),
+    },
+    Fact {
         name: "where an added book was placed",
         since: super::FITTED_BOOKS,
         sql: Sql::Same("SELECT * FROM copy_fit ORDER BY copy_id"),

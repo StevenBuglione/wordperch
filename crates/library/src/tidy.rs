@@ -8,7 +8,7 @@ use std::collections::HashSet;
 
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
-use wordperch_library_api::catalog::query::View;
+use wordperch_library_api::catalog::query::{Scope, View};
 use wordperch_library_api::tidy::{
     About, Certainty, Decision, MOST_SUGGESTED, Place, Reason, Recorded, Side, Step, Suggestion, Tidied, Tidy,
 };
@@ -19,8 +19,8 @@ use decisions::Decided;
 
 impl Tidy<Sqlite> for Library {
     #[inline]
-    fn look(db: &Connection, view: &View, recorded: &[Recorded]) -> Result<Tidied> {
-        look(db, view, recorded)
+    fn look(db: &Connection, active: &str, recorded: &[Recorded]) -> Result<Tidied> {
+        look(db, &whole(db, active)?, recorded)
     }
 
     #[inline]
@@ -57,7 +57,12 @@ fn suggestion(
             told.update(part);
         }
     }
-    let id = told.finalize().iter().take(16).map(|byte| format!("{byte:02x}")).collect();
+    let id = told
+        .finalize()
+        .iter()
+        .take(16)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
     let mut best = 0;
     for (at, side) in sides.iter().enumerate() {
         if sides.get(best).is_some_and(|known| stays(side) > stays(known)) {
@@ -87,6 +92,32 @@ fn look(db: &Connection, view: &View, recorded: &[Recorded]) -> Result<Tidied> {
         About::Series => series.iter().map(|one| &one.side).find(|side| side.place == *place),
     })?;
     Ok(Tidied { suggestions, steps })
+}
+
+fn whole(db: &Connection, active: &str) -> Result<View> {
+    let mut sources: Vec<Scope> = Vec::new();
+    let mut found = db.prepare_cached(
+        "SELECT DISTINCT s.connection_id,CAST(s.library_id AS TEXT) FROM catalog_series s
+         WHERE (s.connection_id IN (?1,'native-folders')
+                OR EXISTS(SELECT 1 FROM library_member m WHERE m.connection_id=s.connection_id))
+            AND NOT EXISTS(SELECT 1 FROM library_member m WHERE m.enabled=0
+                AND m.connection_id IN (s.connection_id,CAST(s.library_id AS TEXT)))
+         ORDER BY s.connection_id<>?1,s.connection_id,2",
+    )?;
+    let mut rows = found.query([active])?;
+    while let Some(row) = rows.next()? {
+        let (connection, section): (String, String) = (row.get(0)?, row.get(1)?);
+        match sources.last_mut() {
+            Some(scope) if scope.connection == connection => scope.sections.push(section),
+            _ => sources.push(Scope {
+                connection,
+                sections: vec![section],
+                age: None,
+                listed: None,
+            }),
+        }
+    }
+    Ok(View { sources })
 }
 
 fn books(suggestion: &Suggestion) -> usize {

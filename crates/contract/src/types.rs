@@ -34,6 +34,7 @@ mod showcase;
 mod signed_in;
 mod sources;
 mod speech;
+mod tidy;
 mod voice;
 
 pub use admin::{
@@ -212,6 +213,10 @@ pub use speech::{
     SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechVoice,
     SpeechVoices,
 };
+pub use tidy::{
+    AdminTidy, TidyAbout, TidyCertainty, TidyChoice, TidyJoin, TidyOutcome, TidyReason, TidyReasonKind, TidySide,
+    TidyStep, TidySuggestion,
+};
 pub use voice::agents::{
     OwnerVoice, OwnerVoiceChange, VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent,
     VoiceProblem, VoiceSampleRequest, VoiceService, VoiceServiceChange, VoiceTest,
@@ -245,6 +250,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     music::register(registry);
     setup::register(registry);
     signed_in::register(registry);
+    tidy::register(registry);
     admin::register_access(registry);
     voice::agents::register(registry);
     register_sr_to_vo(registry);

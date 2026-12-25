@@ -6,7 +6,7 @@ use super::*;
 use crate::api::browse::tests::linked;
 
 impl Home {
-    async fn of_two_readers() -> (Self, FakeKavita) {
+    pub(super) async fn of_two_readers() -> (Self, FakeKavita) {
         let (home, kavita) = Self::connected().await;
         linked::bind(&home.house, &home.id("bea"), &READER);
         home.permit("bea", true, false, None);
@@ -14,11 +14,11 @@ impl Home {
         (home, kavita)
     }
 
-    async fn syncs(&self) {
+    pub(super) async fn syncs(&self) {
         linked::sync(&self.house, &[&self.ada, &self.bea]).await;
     }
 
-    async fn book_named(&self, who: &str, title: &str) -> String {
+    pub(super) async fn book_named(&self, who: &str, title: &str) -> String {
         let books = self.get(who, "books").await;
         let found = books["books"].as_array().unwrap().iter().find(|b| b["title"] == title);
         text(found.unwrap_or_else(|| panic!("{title} in {books}")), "id").to_owned()
@@ -38,7 +38,7 @@ impl Home {
         self.ask(who, "DELETE", &path, Value::Null).await
     }
 
-    async fn writers(&self, who: &str) -> Vec<(String, String)> {
+    pub(super) async fn writers(&self, who: &str) -> Vec<(String, String)> {
         let authors = self.get(who, "authors").await;
         let mut names = authors["authors"]
             .as_array()
@@ -64,7 +64,7 @@ impl Home {
     }
 }
 
-fn names(authors: &[(String, String)]) -> Vec<&str> {
+pub(super) fn names(authors: &[(String, String)]) -> Vec<&str> {
     authors.iter().map(|(name, _)| name.as_str()).collect()
 }
 

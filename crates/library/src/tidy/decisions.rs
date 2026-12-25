@@ -46,7 +46,10 @@ impl Decided {
             return Apart::default();
         };
         let shown = |place: &Place| kept.joined.get(place).unwrap_or(place).clone();
-        kept.apart.iter().map(|(one, other)| (shown(one), shown(other))).collect()
+        kept.apart
+            .iter()
+            .map(|(one, other)| (shown(one), shown(other)))
+            .collect()
     }
 }
 
@@ -108,7 +111,8 @@ fn join(db: &Connection, suggestion: &Suggestion, stays: &Side, step: &str) -> R
     for side in suggestion.sides.iter().filter(|side| side.place != *to) {
         db.prepare_cached(
             "INSERT INTO tidy_joined(about,connection_id,upstream_id,to_connection,to_id,shown_connection,shown_id,step)
-             VALUES(?1,?2,?3,?4,?5,?4,?5,?6)",
+             VALUES(?1,?2,?3,?4,?5,?4,?5,?6)
+             ON CONFLICT DO UPDATE SET to_connection=excluded.to_connection,to_id=excluded.to_id,step=excluded.step",
         )?
         .execute(params![
             suggestion.about.name(),
@@ -125,10 +129,7 @@ fn join(db: &Connection, suggestion: &Suggestion, stays: &Side, step: &str) -> R
 fn keep_apart(db: &Connection, suggestion: &Suggestion, step: &str) -> Result<()> {
     for (at, one) in suggestion.sides.iter().enumerate() {
         for other in suggestion.sides.iter().skip(at + 1) {
-            let (one, other) = (
-                (&one.place).min(&other.place),
-                (&one.place).max(&other.place),
-            );
+            let (one, other) = ((&one.place).min(&other.place), (&one.place).max(&other.place));
             db.prepare_cached(
                 "INSERT OR IGNORE INTO tidy_apart(about,one_connection,one_id,other_connection,other_id,step)
                  VALUES(?,?,?,?,?,?)",
@@ -167,7 +168,13 @@ fn settle(db: &Connection) -> Result<()> {
                 "UPDATE tidy_joined SET shown_connection=?4,shown_id=?5
                  WHERE about=?1 AND connection_id=?2 AND upstream_id=?3 AND (shown_connection<>?4 OR shown_id<>?5)",
             )?
-            .execute(params![about.name(), from.connection, from.id, shown.connection, shown.id])?;
+            .execute(params![
+                about.name(),
+                from.connection,
+                from.id,
+                shown.connection,
+                shown.id
+            ])?;
         }
     }
     Ok(())

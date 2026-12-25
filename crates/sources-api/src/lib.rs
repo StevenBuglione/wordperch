@@ -98,6 +98,15 @@ pub struct SourceFacts {
     pub facts: Vec<Fact>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SamePerson {
+    pub connection: String,
+    pub person: String,
+    pub source: String,
+    pub name: String,
+    pub record: String,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Progress {
     pub writers: usize,
@@ -137,6 +146,7 @@ pub trait Sources<D: Db> {
     ) -> Result<(), D::Error>;
     fn spent(db: &D::Conn, source: &str, requests: u32, now: i64) -> Result<(), D::Error>;
     fn findings(db: &D::Conn, who: Who<'_>) -> Result<Vec<Finding>, D::Error>;
+    fn same_people(db: &D::Conn) -> Result<Vec<SamePerson>, D::Error>;
     fn known(db: &D::Conn) -> Result<Vec<(String, String)>, D::Error>;
     fn portrait(db: &D::Conn, who: Who<'_>, sources: &[&Introduction], now: i64) -> Result<Option<Portrait>, D::Error>;
     fn portrait_fetched(db: &D::Conn, who: Who<'_>, source: &str, fetched: Fetched, now: i64) -> Result<(), D::Error>;

@@ -159,6 +159,7 @@ fn adding_conflicts(code: &str) -> Option<u16> {
             | "book_joined"
             | "nothing_to_undo"
             | "question_changed"
+            | "suggestion_changed"
             | "too_many_uploads"
             | "upload_moved"
     )
@@ -339,7 +340,7 @@ fn refused_input(code: &str) -> Option<u16> {
 
 fn music(code: &str) -> Option<u16> {
     Some(match code {
-        "music_source_not_found" | "plugin_folder_not_found" | "source_not_found" => 404,
+        "music_source_not_found" | "plugin_folder_not_found" | "source_not_found" | "step_not_found" => 404,
         "plugin_folder_overlaps" | "too_many_plugin_folders" => 409,
         "plugin_folder_unavailable" | "invalid_music_choice" | "invalid_music_request" => 422,
         _ => return None,
