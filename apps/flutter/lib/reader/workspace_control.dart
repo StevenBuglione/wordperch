@@ -6,6 +6,7 @@ abstract interface class WorkspaceControl {
   void listen(CatalogBook book);
   void stopListening();
   void showChat();
+  void searchFor(String words);
 }
 
 abstract interface class Minimizable {

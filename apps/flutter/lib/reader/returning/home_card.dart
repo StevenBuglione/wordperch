@@ -77,24 +77,11 @@ class _ReturnCardState extends State<ReturnCard> {
         )
       : null;
 
-  (String, String?) _said(BuildContext context) {
-    final words = ReturnWords(context.words);
-    final returning = widget.returning;
-    final ago = words.ago(returning.awayAt(DateTime.now()));
-    if (returning.sentence case final sentence? when sentence.isNotEmpty) {
-      return (sentence, null);
-    }
-    return switch (returning.stopped.chapter) {
-      final chapter? => (context.words.catchUpStopped(chapter), ago),
-      null => (ago, null),
-    };
-  }
+  (String, String?) _said(BuildContext context) =>
+      returnSaid(context, widget.returning);
 
-  bool _readOn(ReadingSpot? spot) {
-    final (:href, :offset, chapter: _) = widget.returning.stopped;
-    final left = spot?.book.id == widget.book.id ? spot?.left : null;
-    return left != null && left != (href: href, offset: offset);
-  }
+  bool _readOn(ReadingSpot? spot) =>
+      hasReadOn(widget.returning, widget.book, spot);
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -173,4 +160,22 @@ class _ReturnCardState extends State<ReturnCard> {
     radius: UiCorner.group,
     grow: false,
   );
+}
+
+(String, String?) returnSaid(BuildContext context, HomeReturn returning) {
+  final words = ReturnWords(context.words);
+  final ago = words.ago(returning.awayAt(DateTime.now()));
+  if (returning.sentence case final sentence? when sentence.isNotEmpty) {
+    return (sentence, null);
+  }
+  return switch (returning.stopped.chapter) {
+    final chapter? => (context.words.catchUpStopped(chapter), ago),
+    null => (ago, null),
+  };
+}
+
+bool hasReadOn(HomeReturn returning, CatalogBook book, ReadingSpot? spot) {
+  final (:href, :offset, chapter: _) = returning.stopped;
+  final left = spot?.book.id == book.id ? spot?.left : null;
+  return left != null && left != (href: href, offset: offset);
 }

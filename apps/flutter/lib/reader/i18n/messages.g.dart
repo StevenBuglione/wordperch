@@ -6595,6 +6595,7 @@ class ReaderStrings {
   String get tvComicSelectToRead => _language == 'es' ? "Selecciona para leerlo" : kDebugMode && _language == 'en-XA' ? "⟦Šéļéçţ ţö ŕéåđ îţ ŏñé ţ⟧" : "Select to read it";
   String get tvHintZoom => _language == 'es' ? "Seleccionar para ampliar · Abajo para Visualización" : kDebugMode && _language == 'en-XA' ? "⟦Šéļéçţ ţö žööɱ · Đöŵñ ƒöŕ Đîšþļåý ŏñé ţŵŏ ţĥ⟧" : "Select to zoom · Down for Display";
   String get tvHintZoomed => _language == 'es' ? "Flechas para moverte · Atrás para ver la página entera" : kDebugMode && _language == 'en-XA' ? "⟦Åŕŕöŵš ţö ɱöʋé · Ɓåçķ ƒöŕ ţĥé ŵĥöļé þåĝé ŏñé ţŵŏ ţĥŕé⟧" : "Arrows to move · Back for the whole page";
+  String get tvHoldForMore => _language == 'es' ? "Mantén pulsado OK para ver más" : kDebugMode && _language == 'en-XA' ? "⟦Ĥöļđ ÖĶ ƒöŕ ɱöŕé ŏñé ţ⟧" : "Hold OK for more";
   String get tvNoteAgain => _language == 'es' ? "Volver a decirla" : kDebugMode && _language == 'en-XA' ? "⟦Šåý îţ åĝåîñ ŏñé⟧" : "Say it again";
   String get tvNoteBack => _language == 'es' ? "Atrás cierra sin guardar." : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ çļöšéš ŵîţĥöûţ šåʋîñĝ. ŏñé ţŵŏ⟧" : "Back closes without saving.";
   String get tvNoteClosing => _language == 'es' ? "Se cierra cuando tu servidor la recibe." : kDebugMode && _language == 'en-XA' ? "⟦Çļöšéš öñçé ýöûŕ šéŕʋéŕ ĥåš îţ. ŏñé ţŵŏ ţ⟧" : "Closes once your server has it.";
@@ -6610,6 +6611,7 @@ class ReaderStrings {
   String get tvNoteTitle => _language == 'es' ? "Nota sobre este pasaje" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţé öñ ţĥîš þåššåĝé ŏñé ţŵ⟧" : "Note on this passage";
   String tvNoteTitleChapter(Object? v1) => _language == 'es' ? "Nota sobre este pasaje, capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţé öñ ţĥîš þåššåĝé, Çĥåþţéŕ $v1 ŏñé ţŵŏ ţ⟧" : "Note on this passage, Chapter $v1";
   String get tvNoteTyped => _language == 'es' ? "Esta TV no admite dictado. Empieza la nota aquí y termínala en tu teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŢṼ çåñ'ţ ţåķé đîçţåţîöñ. Šţåŕţ ţĥé ñöţé ĥéŕé, åñđ ƒîñîšĥ îţ öñ ýöûŕ þĥöñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "This TV can't take dictation. Start the note here, and finish it on your phone.";
+  String get tvReadMore => _language == 'es' ? "Leer más" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ɱöŕé ŏñé⟧" : "Read more";
   String get tvReaderAboutBook => _language == 'es' ? "Sobre el libro" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ ţĥé ƀööķ ŏñé⟧" : "About the book";
   String get tvReaderAddBookmark => _language == 'es' ? "Añadir un marcador a esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ţĥîš þåĝé ŏñé ţ⟧" : "Bookmark this page";
   String get tvReaderAlignment => _language == 'es' ? "Alineación" : kDebugMode && _language == 'en-XA' ? "⟦Åļîĝñɱéñţ ŏñé⟧" : "Alignment";

@@ -5,6 +5,7 @@ import '../domain/cover_shape.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/book_cloth.dart';
+import '../ui/couch/standing.dart';
 import '../ui/cover_lift.dart';
 import '../ui/cover_light.dart';
 import '../ui/ground.dart';
@@ -61,7 +62,7 @@ class PlainCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).mobile) {
+    if (displayOf(context).mobile || televisionOf(context)) {
       return _BoundCover(title, author, width, cloth);
     }
     final longest = title
@@ -322,7 +323,9 @@ class BookCover extends StatelessWidget {
     final radius = BorderRadius.circular(
       lifted ? (height < 300 ? 8 : 11) : height * .037,
     );
-    return RepaintBoundary(
+    final couch = televisionOf(context);
+    return CoverStanding(
+      radius: radius.topLeft.x,
       child: ExcludeSemantics(
         child: Container(
           width: width,
@@ -331,13 +334,15 @@ class BookCover extends StatelessWidget {
           decoration: BoxDecoration(
             color: fills ? glass : face!.tint(context, book.title),
             borderRadius: radius,
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black45,
-                offset: Offset(0, 12),
-                blurRadius: 22,
-              ),
-            ],
+            boxShadow: couch
+                ? null
+                : const [
+                    BoxShadow(
+                      color: Colors.black45,
+                      offset: Offset(0, 12),
+                      blurRadius: 22,
+                    ),
+                  ],
           ),
           foregroundDecoration:
               lifted && width >= 90 && !AccessScope.opaque(context)
@@ -576,6 +581,7 @@ class BookLight extends StatelessWidget {
                         detailsScroll: detailsScroll,
                         immediate: immediate,
                         spotlight: spotlight,
+                        soft: displayOf(context).couch,
                         ground: navigation && mobile
                             ? Tones.of(context).navigationCanvas
                             : base,

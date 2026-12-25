@@ -70,7 +70,7 @@ class AuthorFace extends StatelessWidget {
                 session,
                 author,
                 portrait,
-                _standing(context, shelf),
+                authorStanding(context, shelf),
                 status: status,
                 changes: changes,
               ),
@@ -142,19 +142,27 @@ class AuthorFace extends StatelessWidget {
       ],
     ];
   }
-
-  String _standing(BuildContext context, AuthorShelf shelf) {
-    final words = context.words;
-    final count = shelf.books.length, read = shelf.read;
-    if (count == 1) return words.libraryOneOnShelf;
-    if (count == 0) return bookCount(context, 0);
-    return switch (read) {
-      0 => words.libraryNoneFinishedYet(bookCount(context, count)),
-      _ when read == count => words.libraryEveryOneFinished(count),
-      _ => words.librarySomeFinished(read, read, bookCount(context, count)),
-    };
-  }
 }
+
+String authorStanding(BuildContext context, AuthorShelf shelf) {
+  final words = context.words;
+  final count = shelf.books.length, read = shelf.read;
+  if (count == 1) return words.libraryOneOnShelf;
+  if (count == 0) return bookCount(context, 0);
+  return switch (read) {
+    0 => words.libraryNoneFinishedYet(bookCount(context, count)),
+    _ when read == count => words.libraryEveryOneFinished(count),
+    _ => words.librarySomeFinished(read, read, bookCount(context, count)),
+  };
+}
+
+String nextReason(ReaderStrings words, AuthorNext next) => switch (next.why) {
+  NextWhy.reading => words.libraryAuthorReadingNow,
+  NextWhy.continues => words.libraryNextInSeries(next.series),
+  NextWhy.begins => words.libraryFirstInSeries(next.series),
+  NextWhy.shortest => words.libraryShortestUnread,
+  NextWhy.only => words.libraryOnShelfNow,
+};
 
 class _NextBook extends StatelessWidget {
   const _NextBook(this.session, this.next, this.open, {this.compact = false});
@@ -162,17 +170,6 @@ class _NextBook extends StatelessWidget {
   final AuthorNext next;
   final BookAction open;
   final bool compact;
-
-  String _why(BuildContext context) {
-    final words = context.words;
-    return switch (next.why) {
-      NextWhy.reading => words.libraryAuthorReadingNow,
-      NextWhy.continues => words.libraryNextInSeries(next.series),
-      NextWhy.begins => words.libraryFirstInSeries(next.series),
-      NextWhy.shortest => words.libraryShortestUnread,
-      NextWhy.only => words.libraryOnShelfNow,
-    };
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +202,7 @@ class _NextBook extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       text(
-        _why(context),
+        nextReason(context.words, next),
         PhoneText.second.size,
         color: quietOnTint(context),
         tracking: -.2,

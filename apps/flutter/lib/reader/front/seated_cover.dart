@@ -6,6 +6,8 @@ import '../../data/catalog.dart';
 import '../../domain/cover_shape.dart';
 import '../../domain/cover_title.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
+import '../../ui/couch/standing.dart';
 import '../../ui/cover_lift.dart';
 import '../artwork.dart';
 import '../library_session.dart';
@@ -19,6 +21,7 @@ class SeatedCover extends StatelessWidget {
     this.height, {
     this.widest,
     this.framed = false,
+    this.seat,
     super.key,
   });
   final LibrarySession session;
@@ -26,8 +29,19 @@ class SeatedCover extends StatelessWidget {
   final double height;
   final double? widest;
   final bool framed;
+  final Size? seat;
 
-  Size _size(CoverFace? face) => framed
+  static const _trim = .09;
+
+  bool _fills(CoverFace? face, Size size) => switch (seat) {
+    final room? =>
+      face?.shape == null || (face!.shape - room.aspectRatio).abs() <= _trim,
+    null => !framed || CoverShape.fills(face?.shape, size.aspectRatio),
+  };
+
+  Size _size(CoverFace? face) => seat != null
+      ? seat!
+      : framed
       ? CoverShape.whole(face?.shape, height)
       : measure(face, height, widest);
 
@@ -55,7 +69,7 @@ class SeatedCover extends StatelessWidget {
     valueListenable: CoverFaces.of(session).watch(book),
     builder: (context, face, _) {
       final size = _size(face);
-      final fills = !framed || CoverShape.fills(face?.shape, size.aspectRatio);
+      final fills = _fills(face, size);
       final plain = PlainCover(
         coverTitle(book.title),
         size.width,
@@ -119,35 +133,41 @@ class _Seat extends StatelessWidget {
     final radius = BorderRadius.circular(
       (size.shortestSide * .035).clamp(2, 8),
     );
+    final couch = televisionOf(context);
     return CoverLift(
-      ExcludeSemantics(
-        child: Container(
-          width: size.width,
-          height: size.height,
-          decoration: BoxDecoration(
-            color: ground,
-            borderRadius: radius,
-            boxShadow: [
-              BoxShadow(
-                color: Color(paper ? 0x33000000 : 0x73000000),
-                offset: Offset(0, height * .035),
-                blurRadius: height * .085,
-              ),
-              BoxShadow(
-                color: Color(paper ? 0x24000000 : 0x40000000),
-                offset: const Offset(0, 1),
-                blurRadius: 2,
-              ),
-            ],
-          ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(
-              width: .5,
-              color: Color(paper ? 0x26000000 : 0x2effffff),
+      CoverStanding(
+        radius: radius.topLeft.x,
+        child: ExcludeSemantics(
+          child: Container(
+            width: size.width,
+            height: size.height,
+            decoration: BoxDecoration(
+              color: ground,
+              borderRadius: radius,
+              boxShadow: couch
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: Color(paper ? 0x33000000 : 0x73000000),
+                        offset: Offset(0, height * .035),
+                        blurRadius: height * .085,
+                      ),
+                      BoxShadow(
+                        color: Color(paper ? 0x24000000 : 0x40000000),
+                        offset: const Offset(0, 1),
+                        blurRadius: 2,
+                      ),
+                    ],
             ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                width: .5,
+                color: Color(paper ? 0x26000000 : 0x2effffff),
+              ),
+            ),
+            child: ClipRRect(borderRadius: radius, child: child),
           ),
-          child: ClipRRect(borderRadius: radius, child: child),
         ),
       ),
     );
