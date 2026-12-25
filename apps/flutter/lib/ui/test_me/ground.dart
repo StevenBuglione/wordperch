@@ -96,6 +96,15 @@ class _Living extends CustomPainter {
     for (final (i, by) in _rich.indexed) i < 15 ? by * 1.42 : by,
   ];
 
+  static final _lifted = [
+    for (final (i, by) in _rich.indexed)
+      i >= 15
+          ? by
+          : i % 5 == 4
+          ? 112.0
+          : by * .95,
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
     final whole = Offset.zero & size;
@@ -126,7 +135,7 @@ class _Living extends CustomPainter {
           Paint()
             ..color = Color.fromRGBO(0, 0, 0, alpha * rise.value)
             ..filterQuality = FilterQuality.medium
-            ..colorFilter = ColorFilter.matrix(dark ? _bright : _rich),
+            ..colorFilter = ColorFilter.matrix(dark ? _bright : _lifted),
         )
         ..restore();
     }
@@ -139,19 +148,19 @@ class _Living extends CustomPainter {
       Offset(.28 + .16 * wave(2, 0), .2 + .08 * wave(3, 1)),
       1.15,
       angle,
-      dark ? .95 : .6,
+      dark ? .95 : .7,
     );
     light(
       Offset(.86 + .14 * wave(3, 2), .56 + .1 * wave(2, .4)),
       1.05,
       2.2 - angle * 2,
-      dark ? .9 : .55,
+      dark ? .9 : .65,
     );
     light(
       Offset(.2 + .18 * wave(2, 4), .92 + .06 * wave(3, 3)),
       .95,
       4 + angle * 2,
-      dark ? .85 : .5,
+      dark ? .85 : .6,
     );
     canvas
       ..drawRect(
@@ -161,9 +170,9 @@ class _Living extends CustomPainter {
             Offset.zero,
             Offset(0, size.height),
             [
-              ground.withValues(alpha: dark ? .34 : .4),
-              ground.withValues(alpha: dark ? .26 : .4),
-              ground.withValues(alpha: dark ? .44 : .4),
+              ground.withValues(alpha: dark ? .34 : .3),
+              ground.withValues(alpha: dark ? .26 : .3),
+              ground.withValues(alpha: dark ? .44 : .3),
             ],
             const [0, .5, 1],
           ),

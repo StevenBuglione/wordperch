@@ -77,6 +77,7 @@ const PATHS: &[&[PathItem]] = &[
     display::browse::PATHS,
     display::bookmarks::PATHS,
     display::recaps::PATHS,
+    display::note_pages::PATHS,
     display::speech::PATHS,
     display::study::PATHS,
     display::ai::PATHS,

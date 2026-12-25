@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import '../../domain/screen_rest.dart';
@@ -23,8 +25,26 @@ class TvDock {
   final ScreenAwake? awake;
   late final TvPlaces places;
 
-  void _sounds() =>
-      awake?.need(this, player.canPause ? ScreenNeed.throughout : null);
+  static const _settling = Duration(seconds: 1);
+  bool _plays = false;
+  Timer? _rest;
+
+  void _sounds() {
+    final plays = player.canPause;
+    awake?.need(this, plays ? ScreenNeed.throughout : null);
+    if (plays == _plays) return;
+    _plays = plays;
+    _rest?.cancel();
+    _rest = plays ? null : Timer(_settling, () => unawaited(_rested()));
+  }
+
+  Future<void> _rested() async {
+    try {
+      if (await player.r.save()) await session.lookAgain();
+    } on Object catch (_) {
+      return;
+    }
+  }
 
   Future<void> _keepOurs() async {
     player.r.journal.acceptRevision();
@@ -52,6 +72,7 @@ class TvDock {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_key);
     player.removeListener(_sounds);
+    _rest?.cancel();
     awake?.need(this, null);
     places.dispose();
     session.leaveTv(controls);

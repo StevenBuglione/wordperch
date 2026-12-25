@@ -1,8 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/front/couch/listen_button.dart';
+import 'package:wordperch_playground/reader/listen_tv.dart';
 import 'package:wordperch_playground/reader/tv/panel.dart';
 import 'package:wordperch_playground/reader/tv/playing.dart';
+import 'package:wordperch_playground/ui/couch/button.dart';
 
 import 'support/phone_tour.dart';
 import 'support/reads_aloud.dart';
@@ -47,6 +50,32 @@ void main() {
       await sofa.press(LogicalKeyboardKey.mediaPlayPause);
       await sofa.tour.settle(6);
       expect(said('Reading aloud'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the first button on Home holds the voice, then opens the book', (
+    tester,
+  ) async {
+    await away(tester, (sofa) async {
+      CouchButton button() => tester.widget<CouchButton>(
+        find
+            .descendant(
+              of: find.byType(ListenButton),
+              matching: find.byType(CouchButton),
+            )
+            .first,
+      );
+      expect(button().name, 'Pause');
+      expect(button().value, isNull);
+      button().run();
+      await sofa.tour.settle(20);
+      expect(sofa.controls.playing, isFalse);
+      expect(button().name, 'Listen');
+      expect(said('Paused'), findsOneWidget);
+      button().run();
+      await sofa.tour.settle(20);
+      expect(sign, findsNothing);
+      expect(find.byType(TvListen), findsOneWidget);
     });
   });
 

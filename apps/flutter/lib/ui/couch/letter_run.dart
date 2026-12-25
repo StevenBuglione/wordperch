@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../domain/letter_steps.dart';
 
@@ -45,9 +46,19 @@ class LetterRun {
     _gone?.cancel();
     passing.value = true;
     _step();
-    _pace = Timer.periodic(each, (_) {
+  }
+
+  void _onceDrawn() => SchedulerBinding.instance
+    ..addPostFrameCallback((_) {
+      if (passing.value && !_closed) _wait();
+    })
+    ..ensureVisualUpdate();
+
+  void _wait() {
+    _pace?.cancel();
+    _pace = Timer(each, () {
       if (_held) return _step();
-      if (++_missed >= _silence) release();
+      ++_missed < _silence ? _wait() : release();
     });
   }
 
@@ -56,9 +67,11 @@ class LetterRun {
     _missed = 0;
     final grid = _grid;
     final stop = grid?.letters?.next(grid.at, down: _down);
-    if (grid == null || stop == null) return;
+    if (grid == null) return;
+    if (stop == null) return _wait();
     letter.value = stop.letter;
     grid.pass(stop.at);
+    _onceDrawn();
   }
 
   void release() {

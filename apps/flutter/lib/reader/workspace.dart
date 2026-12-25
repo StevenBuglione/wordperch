@@ -344,14 +344,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
   }
 
-  Future<void> openNotePassage(Json note) async {
-    final id = note['bookId'] as String;
-    final href = note['href'] as String;
-    final book = await session.catalog.book(id);
-    if (!mounted) return;
-    await read(book, href, ReaderCitation(id, href, note['quote'] as String));
-  }
-
   void openStudyNote({bool due = false, SavedTarget? saved}) {
     if (displayOf(context).couch) {
       tab(Destination.notebook);
@@ -971,7 +963,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             arrival: arrival,
             minimize: (player) {
               setState(() => listening.park((book: reading, player: player)));
-              if (session.api.isDisplay) controlDocked(reading, player);
+              if (session.api.isDisplay) {
+                controlDocked(reading, player);
+                unawaited(player.r.save().catchError((Object _) => false));
+              }
             },
             startListening: listen,
             speaks: speaks,
@@ -1202,6 +1197,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       resume: displayOf(context).couch ? resume : null,
       listen: hear,
       passage: (mark) => unawaited(openMark(mark)),
+      visit: visitPassage,
       talk: session.reader.canAsk && newChatOn(context) ? hub : null,
       listeningBook: listening.visibleItem?.book.id,
     ),
@@ -1286,7 +1282,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Destination.notebook when displayOf(context).couch => CouchNotes(
       session,
       active: selected == Destination.notebook,
-      visit: openNotePassage,
+      visit: visitPassage,
       key: couchNotes,
     ),
     Destination.notebook =>

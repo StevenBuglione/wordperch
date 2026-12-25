@@ -1,0 +1,54 @@
+import '../../domain/note_facts.dart';
+import '../../domain/notebook/journal.dart';
+import '../i18n/language.dart';
+
+class ShelvedBook {
+  ShelvedBook(this.id, this.title, {this.pages = 0});
+  final String? id;
+  final String title;
+  final int pages;
+  final sources = <String>{};
+  int kept = 0;
+
+  String get key => 'book:${id ?? title}';
+
+  List<NoteFacts> notes(NoteCatalog catalog) => [
+    for (final note in catalog.filter('', order: NoteOrder.chapter))
+      if (sources.contains(note.source)) note,
+  ];
+
+  String count(ReaderStrings words) => [
+    if (pages == 1) words.pagesOne else if (pages > 1) words.pagesMany(pages),
+    if (kept == 1)
+      words.pagesNoteOne
+    else if (kept > 1)
+      words.pagesNoteMany(kept),
+  ].join('  ·  ');
+}
+
+List<ShelvedBook> shelvedBooks(NotebookHome? home, NoteCatalog catalog) {
+  final books = <ShelvedBook>[];
+  final byId = <String, ShelvedBook>{}, byTitle = <String, ShelvedBook>{};
+  String same(String title) => title.trim().toLowerCase();
+  for (final one in home?.books ?? const <BookNotes>[]) {
+    final book = ShelvedBook(one.book, one.title, pages: one.pages);
+    books.add(book);
+    byId[one.book] = byTitle[same(one.title)] = book;
+  }
+  final loose = <ShelvedBook>[];
+  for (final MapEntry(key: source, value: notes) in catalog.sources.entries) {
+    final first = notes.first;
+    if (first.book.isEmpty && first.note['bookId'] == null) continue;
+    var book = byId[source] ?? byTitle[same(first.book)];
+    if (book == null) {
+      book = ShelvedBook(first.note['bookId'] as String?, first.book);
+      byTitle[same(first.book)] = book;
+      loose.add(book);
+    }
+    book
+      ..sources.add(source)
+      ..kept += notes.length;
+  }
+  loose.sort((a, b) => same(a.title).compareTo(same(b.title)));
+  return [...books, ...loose];
+}

@@ -50,6 +50,7 @@ class HereLine extends StatelessWidget {
     this.gap = 8,
     this.weight = FontWeight.w600,
     this.timeless,
+    this.icon = Icons.play_arrow_rounded,
     super.key,
   });
   final HereTime? here;
@@ -57,6 +58,7 @@ class HereLine extends StatelessWidget {
   final Size bar;
   final FontWeight weight;
   final String? timeless;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -67,8 +69,8 @@ class HereLine extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: gap,
       children: [
-        WpGlyph(Icons.play_arrow_rounded, size: size * 1.05, color: ink),
-        if (now != null)
+        WpGlyph(icon, size: size * 1.05, color: ink),
+        if (now != null && !bar.isEmpty)
           ClipRRect(
             borderRadius: BorderRadius.circular(bar.height),
             child: SizedBox.fromSize(

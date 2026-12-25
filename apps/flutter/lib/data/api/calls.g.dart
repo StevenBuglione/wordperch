@@ -1156,6 +1156,31 @@ final class ApiCalls {
     return _decode(() => StudyOperation.fromJson(_json(reply) as Json));
   }
 
+  Future<NotebookHome> displayNotebookHome({String? reader}) async {
+    final reply = await api.call(Operation.displayNotebookHome, reader: reader);
+    return _decode(() => NotebookHome.fromJson(_json(reply) as Json));
+  }
+
+  Future<BookJournal> displayBookJournal({required String book, String? before, String? reader}) async {
+    final reply = await api.call(Operation.displayBookJournal, path: {'book': book}, query: {'before': ?before}, reader: reader);
+    return _decode(() => BookJournal.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePage> displayNotePage({required String page, String? reader}) async {
+    final reply = await api.call(Operation.displayNotePage, path: {'page': page}, reader: reader);
+    return _decode(() => NotePage.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePageHistory> displayNotePageHistory({required String page, int? before, String? reader}) async {
+    final reply = await api.call(Operation.displayNotePageHistory, path: {'page': page}, query: {'before': ?before?.toString()}, reader: reader);
+    return _decode(() => NotePageHistory.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePageUndone> displayUndoNotePageChange({required String page, required String change, String? reader}) async {
+    final reply = await api.call(Operation.displayUndoNotePageChange, path: {'page': page, 'change': change}, reader: reader);
+    return _decode(() => NotePageUndone.fromJson(_json(reply) as Json));
+  }
+
   Future<SpeechSpeakers> displaySpeech({String? reader}) async {
     final reply = await api.call(Operation.displaySpeech, reader: reader);
     return _decode(() => SpeechSpeakers.fromJson(_json(reply) as Json));
@@ -3178,6 +3203,11 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayStudyRestore, 200) => StudyPage.fromJson(json as Json),
     (Operation.displayStudyStatus, 200) => StudyOperation.fromJson(json as Json),
     (Operation.displayStudyCancel, 200) => StudyOperation.fromJson(json as Json),
+    (Operation.displayNotebookHome, 200) => NotebookHome.fromJson(json as Json),
+    (Operation.displayBookJournal, 200) => BookJournal.fromJson(json as Json),
+    (Operation.displayNotePage, 200) => NotePage.fromJson(json as Json),
+    (Operation.displayNotePageHistory, 200) => NotePageHistory.fromJson(json as Json),
+    (Operation.displayUndoNotePageChange, 200) => NotePageUndone.fromJson(json as Json),
     (Operation.displaySpeech, 200) => SpeechSpeakers.fromJson(json as Json),
     (Operation.displaySpeechVoices, 200) => SpeechVoices.fromJson(json as Json),
     (Operation.displayHighlights, 200) => HighlightPage.fromJson(json as Json),

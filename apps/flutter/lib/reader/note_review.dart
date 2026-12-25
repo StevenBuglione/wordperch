@@ -1,15 +1,11 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:uuid/uuid.dart';
 
 import '../data/api.dart';
 import '../data/notebook.dart';
-import '../data/offline/storage.dart';
-import '../domain/study_entry.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'review_round.dart';
 
 class CardRound extends StatefulWidget {
   const CardRound(this.notebook, this.cards, {super.key});
@@ -20,94 +16,41 @@ class CardRound extends StatefulWidget {
 }
 
 class _CardRound extends State<CardRound> {
-  int at = 0;
-  bool revealed = false, saving = false;
-  ({bool recalled, String id})? pending;
-  StreamSubscription<void>? updates;
-  late final int conflicts;
-  @override
-  void initState() {
-    super.initState();
-    conflicts = widget.notebook.reviews?.conflicts ?? 0;
-    updates = widget.notebook.reviews?.events.listen((_) => changed());
-    _skip();
+  late final round = ReviewRound(widget.notebook, widget.cards)
+    ..addListener(_changed);
+
+  void _changed() {
+    if (mounted) setState(() {});
   }
 
-  void _skip() {
-    final queue = widget.notebook.reviews;
-    if (queue == null) return;
-    while (at < widget.cards.length &&
-        !queue.available(widget.cards[at]['review'] as Json)) {
-      at++;
-      revealed = false;
-      pending = null;
-    }
-  }
-
-  void changed() => setState(_skip);
   @override
   void dispose() {
-    unawaited(updates?.cancel());
+    round
+      ..removeListener(_changed)
+      ..dispose();
     super.dispose();
   }
 
   Future<void> grade(bool recalled) async {
-    if (saving || at >= widget.cards.length) return;
-    final queue = widget.notebook.reviews;
-    if (queue != null) {
-      setState(() => saving = true);
-      try {
-        final review = widget.cards[at]['review'] as Json;
-        final saved = await queue.record(review, recalled);
-        if (mounted && !saved && queue.available(review)) {
-          throw const StorageFailure();
-        }
-      } on StorageFailure {
-        if (mounted) {
-          toast(context, context.words.studyReviewUnsaved);
-        }
-      } finally {
-        if (mounted) setState(() => saving = false);
-      }
-      return;
-    }
-    final request = pending ??= (recalled: recalled, id: const Uuid().v4());
-    setState(() => saving = true);
-    try {
-      await widget.notebook.grade(
-        widget.cards[at]['review'] as Json,
-        request.recalled,
-        operation: request.id,
-      );
-      if (mounted) {
-        setState(() {
-          at++;
-          revealed = false;
-          pending = null;
-        });
-      }
-    } on Object catch (e) {
-      if (mounted) {
-        if (e is ApiFailure && (e.status == 404 || e.status == 409)) {
-          toast(context, context.words.clientThisCardChangedOnAnotherDevice);
-          Navigator.pop(context);
-          return;
-        }
-        toast(context, humanError(e));
-      }
-    } finally {
-      if (mounted) setState(() => saving = false);
-    }
+    final trouble = await round.grade(recalled);
+    if (trouble == null || !mounted) return;
+    final words = context.words;
+    toast(context, switch (trouble) {
+      GradeTrouble.unsaved => words.studyReviewUnsaved,
+      GradeTrouble.changed => words.clientThisCardChangedOnAnotherDevice,
+      GradeTrouble.refused => humanError(round.error!),
+    });
+    if (trouble == GradeTrouble.changed) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
+    final at = round.at;
     final queue = widget.notebook.reviews;
-    if (at >= widget.cards.length) {
+    if (round.over) {
       final summary = queue?.pending == true
           ? 'Saved on this device. Waiting to sync.'
-          : queue != null && queue.conflicts != conflicts
+          : queue != null && queue.conflicts != round.conflicts
           ? 'A card changed elsewhere. The latest version is in Notes.'
           : at == 0
           ? 'No flashcards are due right now.'
@@ -123,7 +66,7 @@ class _CardRound extends State<CardRound> {
             children: [
               text(
                 context.words.studyAllCaughtUp,
-                tv ? 54 : 32,
+                32,
                 label: true,
                 align: TextAlign.center,
                 phone: PhoneText.title,
@@ -133,7 +76,7 @@ class _CardRound extends State<CardRound> {
                 liveRegion: true,
                 child: text(
                   summary,
-                  tv ? 26 : 18,
+                  18,
                   align: TextAlign.center,
                   lines: 5,
                   phone: PhoneText.body,
@@ -147,7 +90,6 @@ class _CardRound extends State<CardRound> {
                   () => Navigator.pop(context),
                   primary: true,
                   first: true,
-                  tv: tv,
                 ),
               ),
             ],
@@ -155,29 +97,21 @@ class _CardRound extends State<CardRound> {
         ),
       );
     }
-    final card = widget.cards[at],
-        entry = StudyEntry.parse(card['body'] as String);
-    final days = switch ((card['review'] as Json)['streak']) {
-      0 => 1,
-      1 => 3,
-      2 => 7,
-      3 => 14,
-      _ => 30,
-    };
+    final card = round.card, entry = round.entry, days = round.days;
     return Subpage.flowing(
       context.words.notesReview,
       (context) => Center(
         child: SingleChildScrollView(
           padding: flowInsets(context, const EdgeInsets.all(24)),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: tv ? 1000 : 700),
+            constraints: const BoxConstraints(maxWidth: 700),
             child: Column(
-              key: ValueKey((at, revealed)),
+              key: ValueKey((at, round.revealed)),
               mainAxisSize: MainAxisSize.min,
               children: [
                 text(
                   '${card["bookTitle"]}   ·   ${at + 1} of ${widget.cards.length}',
-                  tv ? 25 : 16,
+                  16,
                   color: gold,
                   lines: 2,
                   phone: PhoneText.body,
@@ -185,20 +119,20 @@ class _CardRound extends State<CardRound> {
                 gap(26),
                 text(
                   entry.front,
-                  tv ? 56 : 32,
+                  32,
                   label: true,
                   height: 1.28,
                   align: TextAlign.center,
                   lines: 100,
                   phone: PhoneText.title,
                 ),
-                if (revealed) ...[
+                if (round.revealed) ...[
                   gap(24),
                   const Divider(),
                   gap(24),
                   text(
                     entry.back,
-                    tv ? 38 : 22,
+                    22,
                     height: 1.5,
                     align: TextAlign.center,
                     lines: 200,
@@ -206,23 +140,21 @@ class _CardRound extends State<CardRound> {
                   ),
                 ],
                 gap(35),
-                if (saving)
+                if (round.saving)
                   const CircularProgressIndicator.adaptive()
-                else if (!revealed)
+                else if (!round.revealed)
                   action(
                     context.words.clientShowAnswer,
                     Icons.visibility_outlined,
-                    () => setState(() => revealed = true),
+                    round.reveal,
                     primary: true,
                     first: true,
-                    tv: tv,
                   )
-                else if (pending != null)
+                else if (round.pending case final pending?)
                   action(
                     context.words.clientRetryThisGrade,
                     Icons.refresh,
-                    () => grade(pending!.recalled),
-                    tv: tv,
+                    () => grade(pending.recalled),
                     first: true,
                   )
                 else
@@ -235,7 +167,6 @@ class _CardRound extends State<CardRound> {
                         context.words.studyAgain_10Min,
                         Icons.replay,
                         () => grade(false),
-                        tv: tv,
                       ),
                       action(
                         'Got it  ·  $days ${days == 1 ? 'day' : 'days'}',
@@ -243,7 +174,6 @@ class _CardRound extends State<CardRound> {
                         () => grade(true),
                         primary: true,
                         first: true,
-                        tv: tv,
                       ),
                     ],
                   ),

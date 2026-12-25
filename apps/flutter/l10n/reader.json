@@ -243,10 +243,6 @@
     "en": "Contact administrator",
     "es": "Contactar con el administrador"
   },
-  "clientContinueYourQuiz": {
-    "en": "Continue your quiz?",
-    "es": "¿Continuar el cuestionario?"
-  },
   "clientCopyItIntoYourScriptNowYour": {
     "en": "Copy it into your script now. Your server keeps only a fingerprint.",
     "es": "Cópiala ahora en tu script. El servidor solo conserva una huella digital."
@@ -8035,6 +8031,82 @@
     "en": "%1$s series",
     "es": "Serie %1$s"
   },
+  "couchHighlights": {
+    "en": "From Your Highlights",
+    "es": "De tus subrayados"
+  },
+  "couchYourWeek": {
+    "en": "Your Week",
+    "es": "Tu semana"
+  },
+  "couchStoppedRow": {
+    "en": "Where You Stopped",
+    "es": "Donde te quedaste"
+  },
+  "couchWhatChanged": {
+    "en": "What changed",
+    "es": "Qué cambió"
+  },
+  "couchChangedByYou": {
+    "en": "You changed this page",
+    "es": "Cambiaste esta página"
+  },
+  "couchChangedByPerch": {
+    "en": "WordPerch changed this page",
+    "es": "WordPerch cambió esta página"
+  },
+  "couchMadeByYou": {
+    "en": "You started this page",
+    "es": "Empezaste esta página"
+  },
+  "couchMadeByPerch": {
+    "en": "WordPerch started this page",
+    "es": "WordPerch empezó esta página"
+  },
+  "couchUndone": {
+    "en": "Undone",
+    "es": "Deshecho"
+  },
+  "couchUndoAsk": {
+    "en": "Undo this change?",
+    "es": "¿Deshacer este cambio?"
+  },
+  "couchUndoNote": {
+    "en": "The page goes back to how it was before this change. What you wrote after it stays.",
+    "es": "La página vuelve a como estaba antes de este cambio. Lo que escribiste después se queda."
+  },
+  "couchKeepChange": {
+    "en": "Leave it as it is",
+    "es": "Dejarlo como está"
+  },
+  "couchNothingChanged": {
+    "en": "Nothing has changed on this page yet.",
+    "es": "Todavía no ha cambiado nada en esta página."
+  },
+  "couchKnewDay": {
+    "en": "Got it  ·  1 day",
+    "es": "Lo sabía  ·  1 día"
+  },
+  "couchKnewDays": {
+    "en": "Got it  ·  %1$s days",
+    "es": "Lo sabía  ·  %1$s días"
+  },
+  "couchCardsOne": {
+    "en": "You went through 1 card. It comes back when it’s time.",
+    "es": "Repasaste 1 tarjeta. Volverá cuando sea el momento."
+  },
+  "couchCardsMany": {
+    "en": "You went through %1$s cards. They come back when it’s time.",
+    "es": "Repasaste %1$s tarjetas. Volverán cuando sea el momento."
+  },
+  "couchPeopleAndThings": {
+    "en": "Who and what mattered",
+    "es": "Quién y qué importó"
+  },
+  "couchBookNotes": {
+    "en": "Notes",
+    "es": "Notas"
+  },
   "testMe": {
     "en": "Test me",
     "es": "Ponme a prueba"
@@ -8158,5 +8230,13 @@
   "testMeMissed": {
     "en": "I didn’t catch that. Try again.",
     "es": "No te he entendido. Inténtalo de nuevo."
+  },
+  "couchContinue": {
+    "en": "Continue",
+    "es": "Continuar"
+  },
+  "couchPause": {
+    "en": "Pause",
+    "es": "Pausar"
   }
 }
