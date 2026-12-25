@@ -7,9 +7,10 @@ import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../reading_length.dart';
 
-String shortTime(ReaderStrings words, int minutes) => minutes < 60
+String shortTime(ReaderStrings words, int minutes, {bool brief = false}) =>
+    minutes < 60
     ? words.couchMinutesShort('$minutes')
-    : minutes % 60 == 0 || minutes >= 600
+    : brief || minutes % 60 == 0 || minutes >= 600
     ? words.couchHoursShort('${(minutes / 60).round()}')
     : words.couchHoursMinutesShort('${minutes ~/ 60}', '${minutes % 60}');
 
@@ -18,7 +19,12 @@ class HereTime {
   final String? time;
   final double share;
 
-  static HereTime? of(BuildContext context, CatalogBook book, {int? percent}) {
+  static HereTime? of(
+    BuildContext context,
+    CatalogBook book, {
+    int? percent,
+    bool brief = false,
+  }) {
     final done = percent ?? book.percent;
     if (done <= 0 || done >= 100) return null;
     final minutes = book.estimate
@@ -30,7 +36,7 @@ class HereTime {
     return HereTime(
       minutes == null || minutes <= 0
           ? null
-          : shortTime(context.words, minutes),
+          : shortTime(context.words, minutes, brief: brief),
       done / 100,
     );
   }

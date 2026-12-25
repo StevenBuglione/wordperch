@@ -169,17 +169,31 @@ class _CouchHomeState extends State<CouchHome> {
     ].take(HomeShelf.most).toList();
   }
 
-  List<Widget> _lanes(BuildContext context) {
+  List<CatalogBook> _others(List<CatalogBook> books, Set<String> shown) {
+    final left = books.where((book) => !shown.contains(book.id)).toList();
+    return left.length < _least ? books : left;
+  }
+
+  List<Widget> _lanes(BuildContext context, List<HeroBook> first) {
     final words = context.words;
+    final shown = {for (final one in first) one.book.id};
     final rows = [
       for (final (:id, :title, :books) in _shelves)
         if (books.length >= _least)
-          _lane(title, books, all: id == 'recent' ? widget.library : null),
+          _lane(
+            title,
+            _others(books, shown),
+            all: id == 'recent' ? widget.library : null,
+          ),
     ];
     return [
       if (widget.rows.visible['upnext'] ?? true) ?_own(),
       if (rows.isEmpty && home.titles.length >= _least)
-        _lane(words.libraryInYourLibrary, home.titles, all: widget.library),
+        _lane(
+          words.libraryInYourLibrary,
+          _others(home.titles, shown),
+          all: widget.library,
+        ),
       ...rows,
       if (!session.offline)
         Padding(
@@ -227,7 +241,7 @@ class _CouchHomeState extends State<CouchHome> {
               open: widget.details,
             ),
             gap(74),
-            ..._lanes(context),
+            ..._lanes(context, first),
           ],
         ),
       ),

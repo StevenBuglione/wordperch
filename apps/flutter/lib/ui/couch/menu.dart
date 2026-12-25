@@ -51,7 +51,16 @@ class CouchLabel extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: height),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(7, 0, 28, 0),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                7,
+                hint != null && MediaQuery.textScalerOf(context).scale(22) > 26
+                    ? 8
+                    : 0,
+                28,
+                hint != null && MediaQuery.textScalerOf(context).scale(22) > 26
+                    ? 10
+                    : 0,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 14,
