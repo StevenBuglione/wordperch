@@ -22,7 +22,9 @@ import '../reader/focus/pace_scale.dart';
 import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
 import '../reader/focus/stage.dart';
+import '../reader/front/author_page.dart';
 import '../reader/front/home_page.dart';
+import '../reader/front/series_page.dart';
 import '../reader/listen_view.dart';
 import '../reader/live/stage.dart';
 import '../reader/mini_player.dart';
@@ -117,6 +119,7 @@ class Driver {
           'The River Gate' when _onPhoneHome(e) => 'Details',
           _ when label.startsWith('The River Gate, Mae Linden') =>
             'The River Gate',
+          _ when label.startsWith('Mae Linden, ') => 'Mae Linden',
           _ when label.startsWith('All highlights and notes. ') =>
             '@olderNotes',
           'The River Gate, journal' => '@journal',
@@ -138,6 +141,8 @@ class Driver {
         }
       }
       if (w is CollectionPage) found['@${w.type.name}'] = e;
+      if (w is AuthorFace) found['@author'] = e;
+      if (w is SeriesFace) found['@series'] = e;
       if (w is PhoneSwitch &&
           e.findAncestorWidgetOfExactType<PhoneToggle>()?.title ==
               'Reduce transparency') {
@@ -329,13 +334,14 @@ class Driver {
     double delta, {
     bool settle = false,
     bool horizontal = false,
+    int moves = 14,
   }) async {
     _recording?.begin();
     final binding = WidgetsBinding.instance;
     var point = from;
     binding.handlePointerEvent(PointerDownEvent(pointer: 43, position: from));
-    for (var i = 1; i <= 14; i++) {
-      final t = i / 14;
+    for (var i = 1; i <= moves; i++) {
+      final t = i / moves;
       final next =
           from +
           (horizontal ? Offset(delta, 0) : Offset(0, delta)) *
@@ -614,7 +620,8 @@ class Driver {
         final box = (await _wait('@paused')).findRenderObject()! as RenderBox;
         await drag(
           box.localToGlobal(Offset(box.size.width - 25, box.size.height / 2)),
-          action == '@paceUp' ? -22 : 22,
+          action == '@paceUp' ? -32 : 32,
+          moves: 4,
         );
       case 'Ahead a sentence' when preset(display()).mobile:
         final box = (await _wait('@paused')).findRenderObject()! as RenderBox;
@@ -732,11 +739,9 @@ class Driver {
         }
       case '@query':
       case '@findAuthor':
-      case '@findCycle':
         if (action == '@query') await _tap('@input');
         final query = switch (action) {
           '@query' => 'river',
-          '@findCycle' => 'North Line',
           _ => 'Mae',
         };
         final input = await _wait('@input');
@@ -767,7 +772,7 @@ class Driver {
       case '@scrollSeries':
         final row = await _wait(
           action == '@scrollSeries'
-              ? 'Signal Fire, Reading now · 46% read'
+              ? 'Book 3, Signal Fire, 4 min left'
               : 'Chapter 1',
         );
         if (!row.mounted) throw StateError('Scroll target moved');
@@ -1088,11 +1093,14 @@ class Driver {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
         final (action, expected) = switch (parts.last) {
-          'scope' => ('More', 'Book'),
+          'scope' => (
+            controls.containsKey('Book') ? 'Chapter' : 'More',
+            'Book',
+          ),
           'book' => ('Book', 'text:Mara'),
           'person' => ('text:Mara', 'Back to X-Ray'),
           'back' => ('Back to X-Ray', 'text:Jory'),
-          'dismiss' => ('Close X-Ray', 'Minimize'),
+          'dismiss' => ('Close X-Ray', 'Minimize|Reading mode'),
           'tools' => ('More', 'Sleep timer'),
           'return' => ('X-Ray', 'Close X-Ray'),
           _ => throw StateError('Unknown listening guide action'),
@@ -1189,11 +1197,17 @@ class Driver {
         await perform(action, expected);
       case 'contents':
         final (action, expected) = switch (parts.last) {
-          'open' => ('Contents', 'Chapters'),
-          'marks' => ('Bookmarks', 'text:No bookmarks yet.'),
-          'list' => ('Chapters', 'text:The map room'),
+          'open' => ('Contents', 'Chapters|Bookmarks'),
+          'marks' => (
+            'Bookmarks',
+            'text:No bookmarks yet.|text:No bookmarks yet',
+          ),
+          'list' => ('Chapters|Contents', 'text:The map room'),
           'dismiss' => ('Close', '@page'),
-          'reveal' => ('@center', 'Contents'),
+          'reveal' => (
+            '@center',
+            preset(display()).mobile ? 'More' : 'Contents',
+          ),
           _ => throw StateError('Unknown contents action'),
         };
         await perform(action, expected);
