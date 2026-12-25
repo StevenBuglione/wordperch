@@ -217,7 +217,8 @@ class _CouchHomeState extends State<CouchHome> {
     if (!home.hasBooks) return HomeStatus(session, home: home);
     final top = MediaQuery.paddingOf(context).top;
     return CouchScroll(memory: 'tv-home', [
-      SliverToBoxAdapter(child: SizedBox(height: top)),
+      if (home.offline || home.featured == null)
+        SliverToBoxAdapter(child: SizedBox(height: top)),
       SliverToBoxAdapter(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
