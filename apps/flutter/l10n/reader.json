@@ -7552,8 +7552,8 @@
     "es": "%1$s no puede hacer eso ahora."
   },
   "remoteHomeTitle": {
-    "en": "On Home",
-    "es": "En Inicio"
+    "en": "No book open",
+    "es": "Ningún libro abierto"
   },
   "remoteHomeNote": {
     "en": "Choose a book to read on the TV, or hold any book in your library.",
@@ -8366,5 +8366,25 @@
   "couchContinue": {
     "en": "Continue",
     "es": "Continuar"
+  },
+  "couchWriteOnPhone": {
+    "en": "Write on your phone",
+    "es": "Escribir en el teléfono"
+  },
+  "couchPhoneNear": {
+    "en": "Talk or type on your phone",
+    "es": "Habla o escribe en tu teléfono"
+  },
+  "couchPhoneNearHow": {
+    "en": "Tap “Talk or type here” in WordPerch on your phone. The answer shows here.",
+    "es": "Toca «Habla o escribe aquí» en WordPerch en tu teléfono. La respuesta aparece aquí."
+  },
+  "couchPhoneReady": {
+    "en": "Your phone is ready",
+    "es": "Tu teléfono está listo"
+  },
+  "couchPhoneReadyHow": {
+    "en": "Talk or type there. The answer shows here.",
+    "es": "Habla o escribe ahí. La respuesta aparece aquí."
   }
 }

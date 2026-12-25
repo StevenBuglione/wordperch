@@ -209,6 +209,31 @@ void main() {
     },
   );
 
+  testWidgets('with two TVs each command goes to the one that is chosen', (
+    tester,
+  ) async {
+    final house = _House([
+      _tv(),
+      _tv(id: 'attic', name: 'Attic TV', reads: true),
+    ]);
+    await phone(tester, house, (tour) async {
+      expect(find.text('Attic TV · Chapter 4'), findsOneWidget);
+      await tester.tap(find.text('Salt Roads').hitTestable().last);
+      await tour.settle(20);
+      await tester.tap(find.bySemanticsLabel('Pause').hitTestable());
+      await tour.settle(6);
+      expect(house.sent, ['attic pause']);
+      await tester.tap(find.text('Attic TV').hitTestable().first);
+      await tour.settle(20);
+      await tester.tap(find.text('Den TV').hitTestable().last);
+      await tour.settle(20);
+      expect(find.text('No book open'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Down').hitTestable());
+      await tour.settle(6);
+      expect(house.sent, ['attic pause', 'den key:down']);
+    });
+  });
+
   testWidgets('a chat chosen on the TV makes the phone its input', (
     tester,
   ) async {

@@ -4,9 +4,11 @@ import '../../domain/note_facts.dart';
 import '../../domain/notebook/journal.dart';
 import '../../domain/notebook/note_page.dart';
 import '../i18n/language.dart';
+import '../library_session.dart';
 import '../notebook/search.dart' show pageIcon;
 import '../notebook/titles.dart';
 import 'notes.dart' show CouchEntry, previewOf;
+import 'on_phone.dart';
 import 'rows.dart';
 
 typedef NodeFor = FocusNode Function(String id);
@@ -23,8 +25,12 @@ Widget pageRow(
     pageTitle(words, card),
     () => open(card.id),
     detail: [
-      ?place,
-      if (card.chapter case final chapter?) words.liveChapter(chapter),
+      if (card.kind == PageKind.book)
+        words.pagesWhole
+      else ...[
+        ?place,
+        if (card.chapter case final chapter?) words.liveChapter(chapter),
+      ],
       sayDay(context, card.changed),
     ].join('  ·  '),
     icon: pageIcon(card.kind),
@@ -74,6 +80,25 @@ class _KeptNote extends StatelessWidget {
   );
 }
 
+Widget writeAbout(
+  BuildContext context,
+  LibrarySession session,
+  String book,
+  String title,
+) => OnPhone(
+  session,
+  HandKind.note,
+  book: book,
+  title: title,
+  offer: (go) => CouchRow(
+    context.words.couchWriteOnPhone,
+    go,
+    icon: Icons.phone_iphone,
+    trailing: Icons.chevron_right,
+  ),
+  key: const ValueKey('write'),
+);
+
 List<Widget> bookEntries(
   BuildContext context, {
   required Journal? journal,
@@ -81,6 +106,7 @@ List<Widget> bookEntries(
   required void Function(String page) open,
   required void Function(NoteFacts note) read,
   required NodeFor node,
+  Widget? write,
 }) {
   final words = context.words;
   final thread = journal == null ? null : threadOf(journal);
@@ -122,6 +148,7 @@ List<Widget> bookEntries(
       for (final one in thread.read) ...stretch(one),
       if (thread.loose case final loose?) ...stretch(loose),
     ],
+    ?write,
     if (notes.isNotEmpty) couchLabel(words.pagesFoundNotes),
     ...noteEntries(notes, read: read, node: node),
   ];

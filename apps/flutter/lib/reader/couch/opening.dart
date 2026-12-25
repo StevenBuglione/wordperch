@@ -11,6 +11,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import 'ask_bar.dart';
 import 'panes.dart';
+import 'phone_input.dart';
 import 'rows.dart';
 
 extension AskingFromTheCouch on AskController {
@@ -30,6 +31,7 @@ class CouchOpening extends StatelessWidget {
     this.waiting = false,
     this.speech,
     this.asking,
+    this.phone = PhoneHelp.away,
     super.key,
   });
   final LibrarySession session;
@@ -39,6 +41,7 @@ class CouchOpening extends StatelessWidget {
   final bool waiting;
   final Dictation? speech;
   final GlobalKey<CouchAskState>? asking;
+  final PhoneHelp phone;
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
@@ -92,7 +95,9 @@ class CouchOpening extends StatelessWidget {
             ),
             gap(36),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: ReadStep.inset),
+              padding: EdgeInsets.symmetric(
+                horizontal: chat.canAsk || waiting ? ReadStep.inset : 0,
+              ),
               child: waiting
                   ? StepsLine(words.couchThinking)
                   : !chat.canAsk
@@ -115,6 +120,7 @@ class CouchOpening extends StatelessWidget {
                             ],
                       first: first,
                       speech: speech,
+                      phone: phone,
                       key: asking,
                     ),
             ),
