@@ -1151,15 +1151,6 @@ final class ApiCalls {
     return _decode(() => StudyOperation.fromJson(_json(reply) as Json));
   }
 
-  Future<BookCatchUp> displayCatchUp({required String id, String? reader}) async {
-    final reply = await api.call(Operation.displayCatchUp, path: {'id': id}, reader: reader);
-    return _decode(() => BookCatchUp.fromJson(_json(reply) as Json));
-  }
-
-  Stream<BookCatchUp> displayAskCatchUp({required String id, required CatchUpAsk body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
-      .lines(Operation.displayAskCatchUp, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
-      .map((line) => _decode(() => BookCatchUp.fromJson(_line(line) as Json)));
-
   Future<NotebookHome> displayNotebookHome({String? reader}) async {
     final reply = await api.call(Operation.displayNotebookHome, reader: reader);
     return _decode(() => NotebookHome.fromJson(_json(reply) as Json));
@@ -3180,7 +3171,6 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayStudyRestore, 200) => StudyPage.fromJson(json as Json),
     (Operation.displayStudyStatus, 200) => StudyOperation.fromJson(json as Json),
     (Operation.displayStudyCancel, 200) => StudyOperation.fromJson(json as Json),
-    (Operation.displayCatchUp, 200) => BookCatchUp.fromJson(json as Json),
     (Operation.displayNotebookHome, 200) => NotebookHome.fromJson(json as Json),
     (Operation.displayBookJournal, 200) => BookJournal.fromJson(json as Json),
     (Operation.displayNotePage, 200) => NotePage.fromJson(json as Json),

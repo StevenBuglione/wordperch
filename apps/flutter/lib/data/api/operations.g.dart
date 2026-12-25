@@ -237,8 +237,6 @@ enum Operation {
   displayStudyRun('POST', '/api/v2/display/books/{id}/intelligence/run'),
   displayStudyStatus('GET', '/api/v2/display/intelligence/operations/{id}'),
   displayStudyCancel('POST', '/api/v2/display/intelligence/operations/{id}/cancel'),
-  displayCatchUp('GET', '/api/v2/display/books/{id}/catch-up'),
-  displayAskCatchUp('POST', '/api/v2/display/books/{id}/catch-up'),
   displayNotebookHome('GET', '/api/v2/display/me/notebook'),
   displayBookJournal('GET', '/api/v2/display/me/notebook/books/{book}'),
   displayNotePage('GET', '/api/v2/display/me/notebook/pages/{page}'),
