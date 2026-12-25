@@ -52,7 +52,7 @@ What the reader does goes back as something they said or did, never as an instru
 
 | What | Where |
 | --- | --- |
-| The Codex hand-off | [`plugins/harnesses/codex`](../../../plugins/harnesses/codex): `backing.rs`, and `voice.connections` in `plugin.json` |
+| The Codex hand-off | [`wordperch-plugins/plugins/wordperch-codex`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wordperch-codex): `backing.rs`, and `voice.connections` in `plugin.json` |
 | The owner's service | [`voice/session/helper.rs`](../../../crates/intelligence/src/voice/session/helper.rs) and [`api/voice/helper.rs`](../../../crates/http/src/api/voice/helper.rs) |
 | The stage and its checks | [`crates/intelligence/src/voice/stage`](../../../crates/intelligence/src/voice/stage) and `board.rs` |
 | Saving the words | [`voice/session/saver.rs`](../../../crates/intelligence/src/voice/session/saver.rs) |

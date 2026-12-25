@@ -7,6 +7,7 @@ use crate::egress::EgressPolicy;
 use crate::{Refused, matches, pattern};
 
 pub mod book;
+pub mod candidate;
 pub mod document;
 pub mod fetch;
 pub mod programs;

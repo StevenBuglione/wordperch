@@ -177,6 +177,12 @@ pub fn manifest(bytes: &[u8]) -> Result<Manifest, InvalidPlugin> {
     Ok(manifest)
 }
 
+pub(crate) fn candidate(bytes: &[u8]) -> Option<Translator> {
+    let engine = crate::engine::ticking().ok()?;
+    let package = read(&engine, bytes, false).ok()?;
+    Translator::of(engine, &package.component, Bounds::default()).ok()
+}
+
 pub(super) fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, InvalidPlugin> {
     let manifest = manifest(bytes)?;
     let component = Component::new(engine, bytes).map_err(|error| {

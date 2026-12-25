@@ -3,7 +3,7 @@
 
 Starts the pinned Kavita image with a small library of original sample books, starts the packaged WordPerch server
 on loopback port 18791 (WORDPERCH_DEV_PORT), connects the library, makes a WordPerch account for the reader `ada`,
-connects their own Kavita account to it, and installs and approves the Open Library plugin, the committed WebAssembly package (plugins/open-library/openlibrary.wasm, #269).
+connects their own Kavita account to it, and installs and approves the Open Library plugin, the committed WebAssembly package (plugins/shelf/openlibrary.wasm, #269).
 Devices reach it through `adb reverse` or an SSH tunnel, so their requests come from the server's own loopback origin.
 
   tools/dev/flutter-reader
@@ -295,7 +295,7 @@ def main():
 
 
 def install_open_library(wp, owner, state):
-    shutil.copy(ROOT / "plugins/open-library/openlibrary.wasm", state / "plugins" / "openlibrary.wasm")
+    shutil.copy(ROOT / "plugins/shelf/openlibrary.wasm", state / "plugins" / "openlibrary.wasm")
     until = monotonic() + 15
     while True:
         listed, _ = wp.request("admin/plugins", session=owner)

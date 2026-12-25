@@ -711,9 +711,9 @@ def main():
 
 PLUGIN_FIXTURES = ("greeter-v1", "greeter-v2", "broken", "hook-recorder", "view-lab", "boundary-lab", "probe")
 PLUGIN_SAMPLES = ("hello-music", "hello-remote")
-PLUGIN_SHIPPED = {"wordperch-music-files": "music-files/wordperch-music-files.wasm",
-                  "wordperch-kavita": "kavita/wordperch-kavita.wasm",
-                  "wordperch-realtime": "voice-agents/realtime/wordperch-realtime.wasm"}
+PLUGIN_SHIPPED = {"wordperch-music-files": "shelf/wordperch-music-files.wasm",
+                  "wordperch-kavita": "shelf/wordperch-kavita.wasm",
+                  "wordperch-realtime": "shelf/wordperch-realtime.wasm"}
 
 
 def plugin_fixtures():

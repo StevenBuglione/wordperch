@@ -93,6 +93,11 @@ impl Recipes {
         program: Placed,
         libraries: Option<PathBuf>,
     ) -> Option<Build> {
+        if !chosen.matches_plan(&recipe, platform, &program)
+            || (matches!(program, Placed::Download(_)) && self.approval(&chosen.document.program).is_none())
+        {
+            return None;
+        }
         let supplied = self.cache().is_some() && self.approval(&chosen.document.program).is_some();
         let download = chosen.document.downloads.get(platform).filter(|_| supplied);
         let companions = download.map_or_default(|download| download.companions.clone());

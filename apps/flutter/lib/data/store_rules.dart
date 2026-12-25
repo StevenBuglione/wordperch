@@ -14,6 +14,8 @@ const leftOutOfStores = {
   Operation.pluginRegistriesList,
   Operation.pluginRegistryAdd,
   Operation.pluginRegistryRemove,
+  Operation.pluginRegistryAccess,
+  Operation.pluginRegistryRevoke,
   Operation.pluginRegistryListing,
   Operation.pluginRegistryInstall,
   Operation.adminSetAgentRecipeRegistry,

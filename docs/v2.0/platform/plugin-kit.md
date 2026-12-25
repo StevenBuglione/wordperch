@@ -1,5 +1,7 @@
 # Plugin developer kit
 
+The [official plugin collection](plugin-collection.md) is maintained in a separate repository. This repository owns the SDK, CLI, examples and host tests.
+
 **Decision record for [#110](https://github.com/StevenBuglione/wordperch/issues/110). December 14, 2026. Updated for
 WebAssembly and plugin API 2 ([#269](https://github.com/StevenBuglione/wordperch/issues/269)), December 18, 2026, and for
 authors without a WordPerch checkout ([#309](https://github.com/StevenBuglione/wordperch/issues/309)), December 21, 2026.**
@@ -21,7 +23,7 @@ WebAssembly component for plugin API 2 ([Plugins become WebAssembly components](
 | SDK | `plugins/sdk/rust` (`wordperch-plugin`), `plugins/sdk/library` (`wordperch-plugin-library`), `plugins/sdk/harness` (`wordperch-harness`) | Typed host calls, a test host that answers as the server does, and the contract tests. Library and agent harness plugins have crates of their own because their components export different worlds. |
 | Templates | `plugins/sdk/cli/templates` | One folder per kind, built into the command, and the parts they share. Each passes rustfmt, clippy, its tests and the package check as generated, under any valid name. |
 | Guides | `AGENTS.md` in each template, copied into each plugin | For coding agents, followed end to end. Each says what the kind can do today, how to test, build, pack and check, what is forbidden, the limits the server enforces, how to sign and install, and the checklist, naming each test. |
-| Build | `plugins/fixtures/build` (`nix build .#plugin-fixtures`) | Builds every package under `plugins/`, the scaffolded ones included, with pinned nixpkgs' rustc and LLD in the Nix sandbox, offline, from `plugins/Cargo.lock`, and packs each with `wordperch-plugin pack`. A scaffolded plugin's package lands at `<folder>/<plugin id>.wasm` with its digest in `plugins/fixtures/SHA256SUMS`. The development toolchain has no Wasm target, so this is the one way to build a package in this repository. |
+| Build | `plugins/fixtures/build` (`nix build .#plugin-fixtures`) | Builds the fixtures, examples and scaffolded plugins with pinned nixpkgs' rustc and LLD in the Nix sandbox, offline, from `plugins/Cargo.lock`, and packs each with `wordperch-plugin pack`. A scaffolded plugin's package lands at `<folder>/<plugin id>.wasm` with its digest in `plugins/fixtures/SHA256SUMS`. It also verifies the independently built offline shelf and its review ledger. |
 | Validator | `tools/plugin-kit/check <plugin folder, plugin.json or package>…` | Runs `wordperch-plugin check` (`plugins/sdk/cli`). On a manifest: the server's rules (`Manifest::problems`) plus the kit's, which refuse unknown fields and name a `main` class plainly. On a package: everything the host refuses before running it (not a component, no manifest section or two, imports outside `wordperch:plugin/*`, a missing export). It names each problem in plain words and exits 1 on any. Advice, such as a missing author or a wildcard host, is printed but doesn't fail. |
 | Schema | `tools/plugin-kit/plugin.schema.json` | JSON Schema (2020-12) for `plugin.json`, plugin API 2: `api` is 2, `apiMinor` is optional (today's is 8), and `main` is gone. `crates/plugins/tests/kit_schema.rs` keeps its patterns, permissions, event kinds, setting types, required fields and API version equal to the host's manifest rules; `plugins/sdk/cli/tests/schema.rs` keeps its fields equal to the SDK's. |
 | View schema | `tools/plugin-kit/view.schema.json` | JSON Schema for a plugin view's tree ([Plugin UI as data](plugin-ui.md)). `crates/plugins/tests/kit_schema.rs` keeps its parts, fields and limits equal to `ViewNode`'s, and the SDK writes and checks trees as the server does. |
@@ -319,7 +321,7 @@ same question has the same answer, and that a refusal keeps its meaning.
 |---|---|
 | Only `host/package.rs` can turn bytes into something that runs. A `Package` can't hand out its component, and `Approved`, which can, needs an installed plugin that is on, has the permissions it asks for and isn't blocked. Other code doesn't compile. | [`crates/plugins/src/host/package.rs`](../../../crates/plugins/src/host/package.rs) |
 | No server crate embeds a WebAssembly file, reads one from `plugins/` or opens one itself. | [`crates/architecture/tests/installed_plugins.rs`](../../../crates/architecture/tests/installed_plugins.rs) |
-| Every folder in `plugins` with a `plugin.json` is on the shelf. Only `samples`, `fixtures`, `sdk`, `wit` and `shelf` are left out. | The same file |
+| Every folder in `plugins` with a `plugin.json` is on the shelf. The SDK, WIT, samples, test fixtures, contract snapshots and shelf have separate checks. | The same file |
 | One plugin of every kind is installed, found in both lists, turned off and removed, and has to stop each time. A new contract needs a new `Kind`, and that doesn't compile until this test says how to start one. | [`every_kind.rs`](../../../crates/http/src/api/marketplace/tests/every_kind.rs), [`kinds.rs`](../../../crates/plugins/src/kinds.rs) |
 
 **When a plugin is off, what depends on it says so.** A feature that needs one asks `marketplace::need` and shows the plugin's name and state, with a button to install it or turn it on. It never reports a failure for something the admin chose. `Kind::stops` holds the sentence people read before they turn a plugin off or remove it: what stops and what is kept.
@@ -335,7 +337,7 @@ passes the harness on its first or second try. The kit makes that measurable:
 The trial itself is a later step, with a sandboxed agent, synthetic data and the kinds as targets.
 
 **Which reference plugins ship?** One per kind: a library, reading aloud, background music, an agent harness, an AI provider and a reading assistant.
-Plugin API 2 also has endpoints, views, hooks, metadata sources and schedules. Open Library (`plugins/open-library`) shows a metadata
+Plugin API 2 also has endpoints, views, hooks, metadata sources and schedules. Open Library ([`wordperch-plugins/plugins/openlibrary`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/openlibrary)) shows a metadata
 source and a view, and the test fixtures in `plugins/fixtures` show endpoints, hooks and schedules. Those kinds get
 templates when an agent needs one.
 

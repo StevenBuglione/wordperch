@@ -35,7 +35,7 @@ struct Bench {
 
 async fn bench() -> Bench {
     let lab = Lab::new(|_| {});
-    lab.stock("s3-storage/s3-storage.wasm").await;
+    lab.stock("shelf/s3-storage.wasm").await;
     let s3 = S3::start(&lab.dir.path().join("s3")).await.expect("a storage service");
     let storage = lab
         .host
@@ -66,7 +66,7 @@ async fn keeps_every_rule_on(server: &str) {
         secret: text("secret"),
     };
     let lab = Lab::new(|_| {});
-    lab.stock("s3-storage/s3-storage.wasm").await;
+    lab.stock("shelf/s3-storage.wasm").await;
     let storage = lab.host.plugin_storage(S3_STORAGE, &place).expect("the S3 plugin");
     contract::every_rule(&storage, 5 * 1024 * 1024).await;
 }

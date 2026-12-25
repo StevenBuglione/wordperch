@@ -12,6 +12,7 @@ import '../settings/route.dart';
 import 'live.dart';
 import 'parts.dart';
 import 'progress.dart';
+import 'release_review.dart';
 
 typedef _Live = LiveState<PluginUpdates>;
 
@@ -63,8 +64,23 @@ class PluginUpdatesPage extends StatelessWidget {
     final w = context.words;
     final large = largeText(context);
     final shelves = UpdateShelves(found);
-    void update(PluginUpdate one) =>
-        unawaited(live.change(() => shop.update(one)));
+    Future<void> update(PluginUpdate one) async {
+      final release = one.release;
+      if (release != null) {
+        final agreed = await reviewRelease(
+          context,
+          release,
+          title: one.name_,
+          version: one.to,
+          permissions: one.permissions,
+          additions: one.asks,
+          confirm: w.marketUpdate,
+        );
+        if (!agreed || !live.mounted) return;
+      }
+      await live.change(() => shop.update(one));
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -80,7 +96,7 @@ class PluginUpdatesPage extends StatelessWidget {
         for (final one in shelves.waiting)
           _Asks(
             one,
-            allow: live.changing ? null : () => update(one),
+            allow: live.changing ? null : () => unawaited(update(one)),
             notNow: live.changing
                 ? null
                 : () => unawaited(live.change(() => shop.notNow(one))),
@@ -89,7 +105,10 @@ class PluginUpdatesPage extends StatelessWidget {
           PhoneGroup(
             [
               for (final one in shelves.ready)
-                _Ready(one, live.changing ? null : () => update(one)),
+                _Ready(
+                  one,
+                  live.changing ? null : () => unawaited(update(one)),
+                ),
               if (shelves.several)
                 PhoneRow(
                   w.marketUpdateAll,
@@ -108,7 +127,10 @@ class PluginUpdatesPage extends StatelessWidget {
             PhoneRow(found.automatic ? w.marketKept : w.marketUpToDate),
           ]),
         for (final one in shelves.putOff)
-          _Asks(one, allow: live.changing ? null : () => update(one)),
+          _Asks(
+            one,
+            allow: live.changing ? null : () => unawaited(update(one)),
+          ),
         if (found.recent.isNotEmpty)
           PhoneGroup(
             [

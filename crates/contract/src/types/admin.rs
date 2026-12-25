@@ -42,12 +42,12 @@ pub use libraries::{
 };
 pub use marketplace::{
     Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress,
-    MarketplaceState, MarketplaceStep, MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, PluginChange,
-    PluginChangeHow, PluginNeed, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
-    PluginUpdatesChange, PluginUpdatesStarted,
+    MarketplaceRelease, MarketplaceState, MarketplaceStep, MarketplaceStepName, MarketplaceStepState,
+    MarketplaceUnread, PluginChange, PluginChangeHow, PluginNeed, PluginUpdate, PluginUpdateFailure, PluginUpdateKind,
+    PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted,
 };
 pub use plugins::{
-    PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginFolder,
+    PluginChannel, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginFolder,
     PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
     PluginPullAccess, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
     PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,

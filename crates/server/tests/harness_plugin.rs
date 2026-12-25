@@ -13,7 +13,7 @@ mod common;
 mod hello_agent;
 #[path = "harness_plugin/real_containers.rs"]
 mod real_containers;
-#[path = "../../../plugins/harnesses/antigravity/src/stand_in.rs"]
+#[path = "../../../plugins/contract-fixtures/antigravity.rs"]
 mod stand_in;
 
 use std::collections::BTreeSet;

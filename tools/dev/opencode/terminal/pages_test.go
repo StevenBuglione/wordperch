@@ -18,7 +18,7 @@ func shown(s *Screen) string {
 // asked is the description with the pages of the plugin's own manifest, so the words are tested where they are kept.
 func asked(t *testing.T, answer *bool) Description {
 	t.Helper()
-	text, err := os.ReadFile("../../../../plugins/harnesses/antigravity/plugin.json")
+	text, err := os.ReadFile("../../../../plugins/contract-fixtures/wordperch-antigravity.json")
 	if err != nil {
 		t.Fatal(err)
 	}

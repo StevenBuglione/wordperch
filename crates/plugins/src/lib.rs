@@ -19,6 +19,7 @@ mod kinds;
 pub mod library_provider;
 pub mod manifest;
 pub mod market;
+pub mod qualification;
 mod records;
 pub mod registry;
 #[path = "../../../plugins/sdk/cli/src/release.rs"]

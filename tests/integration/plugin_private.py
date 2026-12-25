@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -33,7 +34,7 @@ def account(work, env, user, secret):
 
 
 def publish(work, env, host, users):
-    from plugin_registry import CATALOG, SHELF, plugin_tool, run
+    from plugin_registry import CATALOG, SHELF, plugin_tool, run, wikipedia_candidate
     env = env | {"COSIGN_PASSWORD": "", "SSL_CERT_FILE": str(work / "ca.pem")}
     publisher = "publisher:" + users["publisher"]
     docker = work / ".docker"
@@ -44,35 +45,97 @@ def publish(work, env, host, users):
     def execute(*args):
         return run(*args, env=env, cwd=work)
 
-    execute("cosign", "generate-key-pair", "--output-key-prefix", "publisher")
+    for role in ("publisher", "verifier", "curator"):
+        execute("cosign", "generate-key-pair", "--output-key-prefix", role)
     execute("cosign", "signing-config", "create", "--out", "offline.json")
 
-    def push(path, *args):
-        output = execute("oras", "push", "--ca-file", "ca.pem", "--format", "json", f"{host}/{path}:latest", *args)
+    def push(path, *args, tag="latest", role="publisher"):
+        output = execute("oras", "push", "--ca-file", "ca.pem", "--format", "json", f"{host}/{path}:{tag}", *args)
         digest = json.loads(output)["digest"]
-        execute("cosign", "sign", "--yes", "--key", "publisher.key", "--signing-config", "offline.json",
+        execute("cosign", "sign", "--yes", "--key", f"{role}.key", "--signing-config", "offline.json",
                 "--registry-cacert", "ca.pem", f"{host}/{path}@{digest}")
         return digest
+
+    for name, media in (
+        ("instructions", "application/vnd.wordperch.agent.recipe.v1+json"),
+        ("evidence", "application/vnd.in-toto+json"),
+        ("blocked", "application/vnd.wordperch.plugin.blocked.v1+json"),
+    ):
+        body = work / f"{name}.json"
+        body.write_bytes((SHELF / "blocked.json").read_bytes() if name == "blocked"
+                         else json.dumps({"fixture": name}).encode())
+        digest = push("school/tools", "--artifact-type", media, f"{body.name}:{media}", tag=name)
+        (work / f"{name}.digest").write_text(digest)
 
     wasm = work / "wikipedia.wasm"
     wasm.write_bytes((SHELF / wasm.name).read_bytes())
     (work / "wasm.json").write_text("{}")
     digest = push("school/tools/wikipedia", "--config", "wasm.json:application/vnd.wasm.config.v0+json",
                   "wikipedia.wasm:application/wasm")
+    private_channel(work, push, digest, wasm)
     plugin_tool("catalog", "School", work / "catalog.json", f"school/tools/wikipedia@{digest}={wasm}")
     push("school/tools", "--artifact-type", CATALOG, f"catalog.json:{CATALOG}")
+    candidate = wikipedia_candidate(work)
+    newer = push("school/tools/wikipedia", "--config", "wasm.json:application/vnd.wasm.config.v0+json",
+                 f"{candidate.name}:application/wasm", tag="upgrade")
+    plugin_tool("catalog", "School", work / "upgrade.json", f"school/tools/wikipedia@{newer}={candidate}")
+    push("school/tools/upgrade", "--artifact-type", CATALOG, f"upgrade.json:{CATALOG}")
+
+
+def private_channel(work, push, package, wasm):
+    from plugin_registry import plugin_tool
+    namespace = "school/tools"
+
+    def publish(name, body, media, key):
+        (work / f"{name}.json").write_bytes(body)
+        repo = f"{namespace}/{name}"
+        ref = push(repo, "--artifact-type", media, f"{name}.json:{media}", role=key)
+        return {"repository": repo, "digest": ref}
+
+    inputs = {"namespace": namespace, "revision": 1, "minimumHost": "0.1.0", "platforms": ["wasm"],
+              "package": {"repository": namespace + "/wikipedia", "digest": package}}
+    (work / "inputs.json").write_text(json.dumps(inputs))
+    descriptor = work / "descriptor.json"
+    plugin_tool("release", "prepare", work / "inputs.json", wasm, descriptor)
+    body = descriptor.read_bytes()
+    release = publish("release", body, "application/vnd.wordperch.plugin.release.v1+json", "publisher")
+    stamp = "1" * 64
+    checks = [{"check": name, "status": "passed"} for name in ["manifest", "contract", "facts@1"]]
+    statement = {
+        "_type": "https://in-toto.io/Statement/v1", "predicateType": "https://wordperch.org/qualification/v1",
+        "subject": [{"name": "wikipedia", "digest": {"sha256": hashlib.sha256(body).hexdigest()}}],
+        "predicate": {"issuedAt": 175, "expiresAt": 250, "host": stamp, "sdk": stamp, "platform": "wasm",
+                      "runner": stamp, "policy": stamp, "outcomes": checks},
+    }
+    proof = publish("proof", json.dumps(statement).encode(), "application/vnd.in-toto+json", "verifier")
+    selection = {
+        "namespace": namespace, "channel": "private", "serial": 2, "issuedAt": 170, "expiresAt": 260,
+        "plugins": [{"id": "wikipedia", "release": release, "evidence": [{"platform": "wasm", "statement": proof}]}],
+    }
+    publish("selection", json.dumps(selection).encode(), "application/vnd.wordperch.plugin.channel.v2+json", "curator")
 
 
 def verify(work, host, users):
     from plugin_registry import ROOT
     lab = os.environ | {
+        "WP_TEST_VERIFIER": (work / "verifier.pub").read_text(),
+        "WP_TEST_CURATOR": (work / "curator.pub").read_text(),
         "WP_TEST_AUTHORITY": (work / "ca.pem").read_text(),
         "WP_TEST_PUBLISHER": (work / "publisher.pub").read_text(),
         "WP_TEST_SOURCE": host + "/school/tools",
         "WP_TEST_PASSWORD": users["reader"],
     }
-    subprocess.run([ROOT / "tools/dev/cargo", "nextest", "run", "--locked", "-p", "wordperch-plugins",
-                    "--test", "oci_private", "--run-ignored", "only"], cwd=ROOT, env=lab, check=True)
+    for name in ("instructions", "evidence", "blocked"):
+        lab[f"WP_TEST_{name.upper()}"] = (work / f"{name}.digest").read_text()
+    done = subprocess.run([ROOT / "tools/dev/cargo", "nextest", "run", "--locked", "-p", "wordperch-plugins",
+                           "--test", "oci_private", "--run-ignored", "only"], cwd=ROOT, env=lab,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    for username, password in users.items():
+        encoded = base64.b64encode(f"{username}:{password}".encode())
+        if password.encode() in done.stdout or encoded in done.stdout:
+            raise RuntimeError("A private test credential appeared in diagnostic output")
+    print(done.stdout.decode(errors="replace"), end="")
+    done.check_returncode()
 
 
 def probe():
@@ -118,7 +181,7 @@ def probe():
             try:
                 for _ in range(100):
                     if server.poll() is not None:
-                        raise RuntimeError(server.stdout.read().decode()[-680:])
+                        raise RuntimeError("The private registry exited before startup")
                     try:
                         if call("GET", "", "reader") == 200:
                             break

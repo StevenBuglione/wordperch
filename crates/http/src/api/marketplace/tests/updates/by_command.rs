@@ -1,7 +1,7 @@
 use super::*;
 use crate::api::plugins::install_stopped;
 
-const OLD: &str = include_str!("../../../../../../../plugins/open-library/plugin.json");
+const OLD: &str = include_str!("../../../../../../../plugins/contract-fixtures/openlibrary.json");
 const STORAGE: &str = "storage";
 const KEEPS_DATA: &str = "Keep its own data on your server";
 

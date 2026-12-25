@@ -51,25 +51,25 @@ async fn a_private_source_requires_its_root_and_a_scoped_account_for_every_artif
     );
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "requires the disposable local Zot registry"]
-async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
-    use wordperch_contract::types::PluginPullAccess;
+fn private_registry(lab: &common::Lab) -> impl Fn() -> wordperch_plugins::registry::Registries {
     use wordperch_crypto::tink::Keyset;
     use wordperch_plugins::registry::Registries;
-    use wordperch_plugins::registry::wire::{InstallRequest, RegistryInput};
-    let lab = common::Lab::new(|_| {});
-    let publisher = decode_key(&fixture("WP_TEST_PUBLISHER")).unwrap();
+    let publisher = decode_key(&fixture("WP_TEST_PUBLISHER")).expect("publisher public key");
     let trusted = Keys::from([(key_id(&publisher), publisher.to_vec())]);
-    let key = Arc::new(Keyset::generate().unwrap().aead().unwrap());
-    let restart = || {
+    let key = Arc::new(Keyset::generate().expect("test key").aead().expect("test cipher"));
+    move || {
         let key = Arc::clone(&key);
         Registries::new(Arc::clone(&lab.store))
-            .unwrap()
+            .expect("source database")
             .with_owner_key(Arc::new(move || Some(Arc::clone(&key))))
             .with_clock(|| 200)
             .trusting_for_tests(trusted.clone())
-    };
+    }
+}
+
+fn private_input() -> wordperch_plugins::registry::wire::RegistryInput {
+    use wordperch_contract::types::PluginPullAccess;
+    use wordperch_plugins::registry::wire::RegistryInput;
     let grant = PluginPullAccess {
         path: "school/tools".to_owned(),
         username: Some("reader".to_owned()),
@@ -77,12 +77,29 @@ async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
         ca: Some(fixture("WP_TEST_AUTHORITY")),
         expires_at: Some(300),
     };
-    let input = RegistryInput {
+    RegistryInput {
+        channel: None,
         url: fixture("WP_TEST_SOURCE"),
         label: "Private collection".to_owned(),
         public_keys: vec![fixture("WP_TEST_PUBLISHER")],
-        access: Some(grant.clone()),
-    };
+        access: Some(grant),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires the disposable local Zot registry"]
+async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
+    use wordperch_plugins::registry::wire::InstallRequest;
+    let lab = common::Lab::new(|_| {});
+    let restart = private_registry(&lab);
+    let input = private_input();
+    let grant = input.access.clone().unwrap();
+    let private = restart().add(&channel(&input)).unwrap();
+    let selection = restart().listing(&private.id, &lab.host).await.unwrap();
+    assert_eq!(selection.plugins[0].name, "Wikipedia");
+    restart().change_access(&private.id, None).unwrap();
+    assert!(restart().listing(&private.id, &lab.host).await.is_err());
+    restart().remove(&private.id).unwrap();
     let source = restart().add(&input).unwrap();
     assert!(!format!("{input:?}").contains(&grant.secret));
     let registries = restart();
@@ -113,5 +130,123 @@ async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
         wordperch_plugins::registry::Host::plugins(&lab.host)
             .iter()
             .any(|p| p.id == plugin.id)
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires the disposable local Zot registry"]
+async fn program_instructions_evidence_and_blocks_use_the_same_private_grant() {
+    let at = Registry::address(&fixture("WP_TEST_SOURCE")).unwrap();
+    let ca = fixture("WP_TEST_AUTHORITY");
+    let publisher = decode_key(&fixture("WP_TEST_PUBLISHER")).unwrap();
+    let keys = Keys::from([(key_id(&publisher), publisher.to_vec())]);
+    let client = |secret: &str| {
+        let access = PullAccess::new(&at, "school/tools", Some("reader"), secret).unwrap();
+        Registry::restricted(MAX_PACKAGE, access, Some(&ca)).unwrap()
+    };
+    let valid = client(&fixture("WP_TEST_PASSWORD"));
+    let denied = client("withdrawn");
+    for (tag, media) in [
+        ("INSTRUCTIONS", "application/vnd.wordperch.agent.recipe.v1+json"),
+        ("EVIDENCE", "application/vnd.in-toto+json"),
+        ("BLOCKED", wordperch_plugins::registry::BLOCKED),
+    ] {
+        let hash = fixture(&format!("WP_TEST_{tag}"));
+        let address = pin(&at, "school/tools", &hash).unwrap();
+        assert!(denied.open(&address).await.is_err());
+        let object = valid.open(&address).await.unwrap();
+        assert_eq!(object.digest(), hash);
+        assert!(object.signer(&keys).await.unwrap().is_some());
+        let layer = object.only_layer().unwrap();
+        assert_eq!(layer.media_type, media);
+        let body = object.blob(layer, 65536).await.unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        if tag == "BLOCKED" {
+            assert_eq!(value["format"], 1);
+        } else {
+            assert_eq!(value["fixture"], tag.to_lowercase());
+        }
+    }
+}
+
+fn channel(
+    input: &wordperch_plugins::registry::wire::RegistryInput,
+) -> wordperch_plugins::registry::wire::RegistryInput {
+    let stamp = "1".repeat(64);
+    let mut private = input.clone();
+    private.url.push_str("/selection");
+    private.channel = Some(wordperch_contract::types::PluginChannel {
+        namespace: "school/tools".into(),
+        name: "private".into(),
+        plugins: vec!["wikipedia".into()],
+        curators: vec![fixture("WP_TEST_CURATOR")],
+        verifiers: vec![fixture("WP_TEST_VERIFIER")],
+        maximum_age: 100,
+        host: stamp.clone(),
+        runner: stamp.clone(),
+        sdk: stamp.clone(),
+        policy: stamp,
+        helpers: None,
+    });
+    private
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires the disposable local Zot registry"]
+async fn private_wikipedia_upgrades_and_rolls_back_without_access_to_the_registry() {
+    use wordperch_contract::types::{MarketplaceGet, MarketplaceState, PluginChangeHow};
+    use wordperch_plugins::market::Market;
+    use wordperch_plugins::shelf::Shelf;
+    let lab = common::Lab::new(|_| {});
+    let restart = private_registry(&lab);
+    let mut input = private_input();
+    input.url.push_str("/upgrade");
+    let shelf = || {
+        Shelf::new(
+            Some(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf")),
+            &[],
+        )
+    };
+    let market = || Market::with_shelf(Arc::clone(&lab.store), lab.host.clone(), restart(), shelf());
+    let original = shelf().package("wikipedia").unwrap();
+    let mut wanted = MarketplaceGet {
+        registry: None,
+        receipt: Some(original.sha256.clone()),
+        version: original.manifest.version.clone(),
+        permissions: original.manifest.permissions.clone(),
+        allow: true,
+        terms: None,
+    };
+    let id = "wikipedia";
+    let first = market().get(id, &wanted, PluginChangeHow::Owner).await.unwrap();
+    wordperch_plugins::state::put(&lab.store, id, "reference", "keep").unwrap();
+    let source = restart().add(&input).unwrap();
+    let offer = market()
+        .offers()
+        .await
+        .unwrap()
+        .offers
+        .into_iter()
+        .find(|x| x.item.id == id)
+        .unwrap()
+        .item;
+    assert_eq!(offer.registry.as_deref(), Some(source.id.as_str()));
+    assert_eq!(offer.state, MarketplaceState::Update);
+    wanted.registry = offer.registry;
+    wanted.receipt = Some(offer.release.unwrap().receipt);
+    wanted.version = offer.version;
+    let updated = market().get(id, &wanted, PluginChangeHow::Owner).await.unwrap();
+    assert_ne!(first.version, updated.version);
+    assert_eq!(first.granted, updated.granted);
+    restart().change_access(&source.id, None).unwrap();
+    assert!(restart().listing(&source.id, &lab.host).await.is_err());
+    let previous = market().go_back(id).await.unwrap();
+    assert_eq!(previous.version, first.version);
+    assert_eq!(previous.granted, first.granted);
+    assert_eq!(
+        wordperch_plugins::state::get(&lab.store, id, "reference")
+            .unwrap()
+            .as_deref(),
+        Some("keep")
     );
 }

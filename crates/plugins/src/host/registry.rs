@@ -55,11 +55,12 @@ impl Host {
 impl registry::Host for Host {
     type Info = PluginInfo;
 
+    fn installed_hash(&self, id: &str) -> Option<String> {
+        self.info(id).ok().flatten().and_then(|item| item.sha256)
+    }
+
     fn shipped(&self, id: &str) -> bool {
-        self.info(id)
-            .ok()
-            .flatten()
-            .and_then(|item| item.sha256)
+        self.installed_hash(id)
             .is_some_and(|hash| crate::reviewed::shipped(&hash))
     }
 

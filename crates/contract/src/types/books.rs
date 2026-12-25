@@ -476,6 +476,18 @@ pub struct ShelfBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub estimate: Option<bool>,
+    #[wire(
+        description = "What the book is about, as plain text. Only when one book is asked for, never in a list, and left out when nothing is known."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub summary: Option<String>,
+    #[wire(
+        description = "At most four genres in the library's order, without codes, names or places. Only when one book is asked for, never in a list, and left out when none is known."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub genres: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

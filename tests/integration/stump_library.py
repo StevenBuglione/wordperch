@@ -29,7 +29,7 @@ from unified_library import add, annotate, link, notes, upstream
 from wasm_library import install
 
 IMAGE = "aaronleopold/stump@sha256:d38249b714af1863f2f9b2c8a8bafd8361aadd4516693b97f9cdfe3172ea5d19"
-PLUGIN = Path(__file__).resolve().parents[2] / "plugins/stump/wordperch-stump.wasm"
+PLUGIN = Path(__file__).resolve().parents[2] / "plugins/shelf/wordperch-stump.wasm"
 TITLES = ["Autumn", "Spring", "Summer", "Winter"]
 
 

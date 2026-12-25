@@ -6,8 +6,11 @@ use super::*;
 const OLDER: &str = "0.9.0";
 
 fn shipped(id: &str) -> (Vec<u8>, Value) {
-    let file = plugin::shelf().join(format!("{id}.wasm")).canonicalize().unwrap();
-    let manifest = fs::read(file.with_file_name("plugin.json")).unwrap();
+    let file = plugin::shelf().join(format!("{id}.wasm"));
+    let snapshot = plugin::shelf()
+        .with_file_name("contract-fixtures")
+        .join(format!("{id}.json"));
+    let manifest = fs::read(snapshot).unwrap();
     (fs::read(file).unwrap(), serde_json::from_slice(&manifest).unwrap())
 }
 

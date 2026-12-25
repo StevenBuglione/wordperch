@@ -92,6 +92,51 @@ class Scaffold(unittest.TestCase):
                 self.assertIn(kind, unknown.stderr)
 
 
+class ReviewedCollection(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.folder = pathlib.Path(scratch.name)
+        source = ROOT / "plugins"
+        self.shelf = self.folder / "shelf"
+        shutil.copytree(source / "shelf", self.shelf)
+        shutil.copyfile(source / "shelf.lock", self.folder / "shelf.lock")
+        self.ledger = self.folder / "fixtures/SHA256SUMS"
+        self.ledger.parent.mkdir()
+        shutil.copyfile(source / "fixtures/SHA256SUMS", self.ledger)
+
+    def verify(self, expected_error=None):
+        result = subprocess.run([ROOT / "tools/plugin-kit/check-shelf", self.folder], text=True, capture_output=True)
+        if expected_error:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(expected_error, result.stderr)
+        else:
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_host_and_collection_must_approve_the_same_packages_once(self):
+        self.verify()
+        text = self.ledger.read_text()
+        line = next(line for line in text.splitlines() if "  ../shelf/" in line)
+        self.ledger.write_text("0" * 64 + line[64:] + "\n" + text)
+        self.verify("Host approval list differs")
+
+    def test_no_extra_or_substituted_objects(self):
+        extra = self.shelf / "unknown.wasm"
+        extra.touch()
+        self.verify("Unexpected or missing file")
+        extra.unlink()
+        target = self.shelf / "wikipedia.wasm"
+        target.write_bytes(b"changed")
+        self.verify("Wrong digest")
+        target.unlink()
+        target.symlink_to(ROOT / "plugins/shelf/wikipedia.wasm")
+        self.verify("wikipedia.wasm")
+
+    def test_changed_metadata_is_also_rejected(self):
+        (self.shelf / "blocked.json").write_bytes(b"[]")
+        self.verify("Wrong digest")
+
+
 class Guides(unittest.TestCase):
     def test_every_kind_has_a_guide_for_agents(self):
         self.assertTrue(KINDS)

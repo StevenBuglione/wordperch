@@ -117,6 +117,8 @@ After `tools/dev/flutter-reader`, run `python3 -I tests/integration/browser_star
 
 The Flutter host uses the existing light, dark and contrast preferences while it loads. It respects reduced motion. The recovery dialog covers missing WebAssembly, a lost graphics context and failed downloads of the guard, bootstrap or main script. A slow load can complete while the reader waits. A failed load requires an explicit retry. The test checks accessible focus, saved storage and painted pixels at phone sizes. An unrelated error after startup must leave the active book alone.
 
+After changing the opening's page or its clock, run `tests/integration/opening_memory.py` in both engines. It checks which standstills make the next visit leave out the scene, and needs no build.
+
 ## First use and reading modes
 
 The browser, phones and tablets read `welcomed`, `mode`, `reader.way` and `reader.textScale` in the device store. Setup offers Page, Focus and Listen, three appearances and four text sizes. Paired TV sessions skip first use. The same choices are available under Settings → Reading.
