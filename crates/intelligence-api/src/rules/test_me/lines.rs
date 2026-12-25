@@ -193,7 +193,7 @@ pub(super) fn mixed(steps: &[(String, i32)], random: &mut Random) -> (Vec<Choice
         Some(Choice {
             id: id.to_owned(),
             text: text.clone(),
-            chapter: Some(*chapter),
+            chapter: Some(*chapter).filter(|chapter| *chapter > 0),
         })
     });
     let ids = (0..steps.len()).filter_map(|step| places.iter().position(|&place| place == step));

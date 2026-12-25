@@ -3,7 +3,7 @@ use std::sync::Arc;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::assistant::models::{Form, ModelsCalls as _};
 use wordperch_intelligence_api::returning::{ReturningCalls as _, Seen};
-use wordperch_intelligence_api::rules::test_me::{self, Judged};
+use wordperch_intelligence_api::rules::test_me::{self, Chapters, Judged};
 use wordperch_providers_api::task;
 use wordperch_store::{Error, Result};
 
@@ -19,12 +19,12 @@ const UNUSABLE: &str = "judging_unusable";
 pub(super) async fn judged<S: Services>(
     api: &Arc<Api<S>>,
     owned: &Owned,
-    seen: &Seen,
+    (seen, chapters): (&Seen, &Chapters),
     asking: &Asking<S>,
     said: String,
 ) -> Result<Judged> {
     let place = seen.stopped.as_ref().ok_or(Error::Failure(CHANGED))?.place.clone();
-    let judging = test_me::judging(&seen.limit, seen.ask.as_ref(), &asking.title, &said);
+    let judging = test_me::judging(chapters, &asking.title, &said);
     let judging = judging.ok_or(Error::Failure(CHANGED))?;
     let form = Form {
         task: TASK,
@@ -45,6 +45,7 @@ pub(super) async fn judged<S: Services>(
     };
     let answer = filled(api, owned, &place, asking, form).await?;
     let (owned, choice, limit) = (owned.clone(), asking.choice.clone(), seen.limit.clone());
+    let named = chapters.limit.clone();
     api.db(move |store| {
         store.read(|db| {
             S::AiModels::recheck(db, &owned.reader, Some(&owned.book), Some(&choice))?;
@@ -52,7 +53,7 @@ pub(super) async fn judged<S: Services>(
                 return Err(Error::Failure(CHANGED));
             }
             let ahead = S::AiReturning::later(db, &owned.edition, &limit)?;
-            test_me::judged(&limit, &ahead, &judging, &said, &answer).ok_or(Error::Failure(UNUSABLE))
+            test_me::judged(&named, &ahead, &judging, &said, &answer).ok_or(Error::Failure(UNUSABLE))
         })
     })
     .await

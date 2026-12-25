@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use wordperch_core::reading::at as index;
 
+use super::numbers::Numbers;
 use super::scope::{Note, Passage, Scope};
 use super::text::string;
 
@@ -142,6 +143,19 @@ impl Told<Spot> {
             ideas: self.ideas,
             path: every(&self.path)?,
         })
+    }
+}
+
+impl Told<Cited> {
+    #[must_use]
+    pub fn numbered(mut self, numbers: &Numbers<'_>) -> Self {
+        let lines = self.short.iter_mut().chain([&mut self.now]);
+        let lines = lines.chain(&mut self.open).chain(&mut self.path);
+        let people = self.present.iter_mut().flat_map(|one| &mut one.from);
+        for from in lines.flat_map(|line| &mut line.from).chain(people) {
+            numbers.put(&mut from.spot);
+        }
+        self
     }
 }
 

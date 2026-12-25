@@ -1,6 +1,7 @@
 use crate::Hosts;
 use crate::config::Config;
 use crate::rules::ahead::Ahead;
+use crate::rules::numbers::Numbers;
 use crate::rules::returning::{Ask, Cited, Page, Plain, Spot, Told};
 use crate::rules::scope::Scope;
 use crate::voice::Place;
@@ -25,6 +26,23 @@ pub struct Seen {
     pub asks: bool,
 }
 
+impl Seen {
+    #[must_use]
+    pub fn numbered(self, numbers: &Numbers<'_>) -> Self {
+        let stopped = self.stopped.map(|Stopped { place, .. }| {
+            let chapter = numbers.at(&place.href, place.offset).map(|chapter| chapter.number);
+            Stopped { place, chapter }
+        });
+        Self {
+            stopped,
+            plain: self.plain.numbered(&self.limit, numbers),
+            told: self.told.map(|told| told.numbered(numbers)),
+            ask: self.ask.map(|ask| ask.numbered(numbers)),
+            ..self
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Whose<'a> {
     pub reader: &'a str,
@@ -45,7 +63,7 @@ pub trait ReturningCalls<D: Db, I: Hosts<D>> {
     fn sentence<C: Config<D>>(db: &D::Conn, whose: Whose<'_>) -> Result<Option<String>, D::Failure>;
     fn aloud<C: Config<D>>(db: &D::Conn, whose: Whose<'_>, place: &Place) -> Result<Option<String>, D::Failure>;
     fn later(db: &D::Conn, edition: &str, limit: &Scope) -> Result<Ahead, D::Failure>;
-    fn judged(limit: &Scope, ahead: &Ahead, title: &str, answer: &Value) -> Option<Page<Spot>>;
+    fn judged(limit: &Scope, numbers: &Numbers<'_>, ahead: &Ahead, title: &str, answer: &Value) -> Option<Page<Spot>>;
     fn allows<C: Config<D>>(db: &D::Conn, whose: Whose<'_>, place: &Place) -> Result<bool, D::Failure>;
     fn keep<C: Config<D>>(
         db: &D::Conn,
