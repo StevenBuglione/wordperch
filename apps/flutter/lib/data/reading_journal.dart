@@ -20,6 +20,7 @@ class ReadingJournal {
   int revision;
   bool conflicted = false;
   Checkpoint? remote;
+  bool get placeIsEstimate => progress.estimate && saved == null;
   Future<void> _queue = Future.value();
   Writer? _writer;
   String? _href;
@@ -99,6 +100,17 @@ class ReadingJournal {
         await writer.stop();
       } on ApiFailure catch (_) {}
     }
+  }
+
+  Future<Checkpoint?> elsewhere() async {
+    if (conflicted) return remote;
+    final current = await progress.current();
+    return current == null || current.revision <= revision ? null : current;
+  }
+
+  void take(Checkpoint place) {
+    remote = place;
+    conflicted = true;
   }
 
   Future<void> checkDisplay(bool Function(Checkpoint) ahead) => _run(() async {

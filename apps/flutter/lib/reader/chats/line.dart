@@ -108,7 +108,7 @@ class ChatLine extends StatelessWidget {
               context.words.aiChatsWriting,
               16,
               lines: 1,
-              phone: PhoneText.body,
+              phone: PhoneText.second,
             ),
           )
         : chat.draft != null && chat.found == null
@@ -116,7 +116,7 @@ class ChatLine extends StatelessWidget {
             chat.draft!,
             size: onPhone(
               context,
-              17,
+              15,
               leading
                   ? 18
                   : snug
@@ -124,7 +124,7 @@ class ChatLine extends StatelessWidget {
                   : 16.5,
             ),
             lines: lines,
-            book: true,
+            book: !displayOf(context).mobile,
           )
         : FoundWords(
             chat.found ??
@@ -132,7 +132,7 @@ class ChatLine extends StatelessWidget {
             words,
             size: onPhone(
               context,
-              17,
+              15,
               leading
                   ? 18
                   : snug
@@ -232,19 +232,24 @@ class FoundWords extends StatelessWidget {
       return text(
         shown,
         size,
-        book: true,
+        book: !displayOf(context).mobile,
         color: muted,
         height: 1.28,
         lines: lines,
       );
     }
-    final quiet = type(size, book: true, color: tone.secondary, height: 1.28);
+    final quiet = type(
+      size,
+      book: !displayOf(context).mobile,
+      color: tone.secondary,
+      height: 1.28,
+    );
     final loud = quiet.copyWith(
       color: tone.ink,
       fontWeight: FontWeight.w600,
       fontVariations: type(
         size,
-        book: true,
+        book: !displayOf(context).mobile,
         weight: FontWeight.w600,
       ).fontVariations,
     );

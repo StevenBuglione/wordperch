@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use wordperch_library_api::offline::Offline as _;
+use wordperch_reading_api::prepared::Prepared as _;
 
 use serde_json::Value;
 use wordperch_content::{comic, pdf};
@@ -11,7 +12,7 @@ use wordperch_store::now;
 
 use super::files::{self, Dirs};
 use super::format::{self, Format, Unread};
-use super::lock;
+use super::{ReadingCopy, lock};
 use crate::Services;
 use crate::api::Api;
 
@@ -240,6 +241,29 @@ pub(in crate::api) async fn layout<S: Services>(api: &Arc<Api<S>>, digest: &str)
     Layout::parse(&json)
         .map(Arc::new)
         .ok_or_else(|| Unread::Internal("unreadable layout".into()))
+}
+
+pub(super) async fn keep_starts<S: Services>(api: &Arc<Api<S>>, copy: &ReadingCopy) {
+    if copy.text_version != pdf::TEXT_VERSION {
+        return;
+    }
+    let edition = copy.edition_id.clone();
+    let known = api
+        .db(move |store| store.read(|db| S::ReadingPrepared::has_pages(db, &edition)))
+        .await;
+    if !matches!(known, Ok(false)) {
+        return;
+    }
+    let Ok(layout) = layout(api, &copy.source_sha256).await else {
+        return;
+    };
+    let edition = copy.edition_id.clone();
+    let kept = api
+        .db(move |store| store.write(|tx| S::ReadingPrepared::keep_pages(tx, &edition, &layout.places())))
+        .await;
+    if let Err(why) = kept {
+        tracing::warn!(%why, "Where a PDF's pages begin could not be kept");
+    }
 }
 
 pub(in crate::api) async fn comic_issue<S: Services>(

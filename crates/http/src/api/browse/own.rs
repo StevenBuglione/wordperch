@@ -80,7 +80,7 @@ fn listed<S: Services>(
         principal: &reader.grant.id,
         connection: &reader.connection,
     };
-    let states = S::LibraryCatalogStates::reading_states(db, owner.principal, owner.connection)?;
+    let states = S::LibraryCatalogStates::reading_states(db, owner.principal)?;
     let (reading, finished) = split(&states);
     let lists = Lists {
         reading: &reading,

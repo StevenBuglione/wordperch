@@ -14,6 +14,7 @@ enum ArrivalProblem {
   protected,
   damaged,
   empty,
+  chapterTooLong,
   changed,
   noSpace,
   server,
@@ -88,10 +89,16 @@ class BookChoice {
 }
 
 class BookQuestion {
-  const BookQuestion(this.id, this.about, this.choices);
+  const BookQuestion(this.id, this.about, this.choices, {this.subject});
   final String id;
+  final String? subject;
   final QuestionAbout about;
   final List<BookChoice> choices;
+
+  bool get single => choices.length == 1;
+  bool twice(BookChoice choice) => choices.any(
+    (other) => other.id != choice.id && other.name == choice.name,
+  );
 }
 
 class Arrival {
@@ -135,6 +142,11 @@ class Arrival {
       stage == ArrivalStage.checking;
   bool get stoppable => moving || stage == ArrivalStage.needsFile;
   bool get asks => stage == ArrivalStage.added && question != null;
+  String get subject => switch (question) {
+    BookQuestion(:final subject?) => subject,
+    BookQuestion(about: QuestionAbout.author) => book?.author ?? name,
+    _ => book?.title ?? name,
+  };
   bool get failed => stage == ArrivalStage.failed;
   bool get private => stage == ArrivalStage.added && !everyone;
   double get part => bytes <= 0 ? 0 : (sent / bytes).clamp(0, 1).toDouble();

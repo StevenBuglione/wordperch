@@ -47,3 +47,32 @@ final _numbered = RegExp(
 
 bool saysItsNumber(String name, int number) =>
     _numbered.hasMatch(name) || RegExp('\\b$number\\b').hasMatch(name);
+
+final _bare = RegExp(
+  r'^(?:(?:chapter|cap[ií]tulo)\s+)?(?:(\d+)|([ivxlc]+))\s*[.:]?$',
+  caseSensitive: false,
+);
+
+const _numerals = {'i': 1, 'v': 5, 'x': 10, 'l': 50, 'c': 100};
+
+int _roman(String numeral) {
+  final values = [
+    for (final letter in numeral.toLowerCase().split('')) _numerals[letter]!,
+  ];
+  var sum = 0;
+  for (final (i, value) in values.indexed) {
+    final less = i + 1 < values.length && value < values[i + 1];
+    sum += less ? -value : value;
+  }
+  return sum;
+}
+
+bool onlyItsNumber(String name, int number) {
+  final found = _bare.firstMatch(name.trim());
+  if (found == null) return false;
+  final said = switch (found[1]) {
+    final digits? => int.tryParse(digits),
+    null => _roman(found[2]!),
+  };
+  return said == number;
+}

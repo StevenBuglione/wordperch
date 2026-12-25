@@ -264,7 +264,7 @@
     <string name="notes_after">Después</string>
     <string name="notes_added_tag">Se añade  #%1$s</string>
     <string name="notes_no_chapter">Sin capítulo</string>
-    <string name="notes_move_to_chapter">%1$s  →  Capítulo %2$s</string>
+    <string name="notes_move_to_chapter">%1$s  →  %2$s</string>
     <string name="notes_accept">Aceptar</string>
     <string name="notes_skip">Omitir</string>
     <string name="notes_skip_failed">No se pudo omitir. %1$s</string>

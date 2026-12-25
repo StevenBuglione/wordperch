@@ -157,6 +157,26 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the reader's visible-libraries condition",
     ),
     allow(
+        "crates/library/src/fitting/placing.rs",
+        "writers",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/fitting/placing.rs",
+        "shelf",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/fitting/placing.rs",
+        "held",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/fitting/placing.rs",
+        "author_chosen",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
         "crates/library/src/first_published.rs",
         "first_published",
         "the lookup of one year, from a helper",

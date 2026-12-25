@@ -13,6 +13,7 @@ use super::model::{AdminTasks, Event, Origin, Part, Sent, Status, Step, Task, Ta
 use super::problems::{STOPPED, explained, outcome};
 use super::wire::{Mode, text};
 use crate::assistant::{decode, decode_some};
+use crate::gate::Kept;
 pub use wordperch_intelligence_api::tasks::store::now_ms;
 pub use wordperch_intelligence_api::tasks::store::{Link, Start};
 
@@ -71,6 +72,7 @@ pub struct Tasks {
     live: Mutex<HashMap<String, Arc<Handle>>>,
     events: broadcast::Sender<Published>,
     trails: Mutex<Trails>,
+    unread: Arc<Kept>,
 }
 
 #[derive(Debug)]
@@ -104,6 +106,7 @@ impl Tasks {
             live: Mutex::new(HashMap::new()),
             events: broadcast::channel(BUFFER).0,
             trails: Mutex::new(Trails::default()),
+            unread: Arc::default(),
         })
     }
 
@@ -113,6 +116,10 @@ impl Tasks {
 
     pub fn store(&self) -> &Arc<Store> {
         &self.store
+    }
+
+    pub(crate) const fn unread(&self) -> &Arc<Kept> {
+        &self.unread
     }
 
     pub fn announce(&self, reader: &str, event: Event) {

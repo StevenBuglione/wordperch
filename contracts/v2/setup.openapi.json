@@ -7134,7 +7134,15 @@
     "/api/v2/books/{id}/prepare": {
       "post": {
         "operationId": "prepareBook",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {
+            "name": "opening",
+            "in": "query",
+            "description": "Whether the reader is opening the book, which is the default. Send `false` to download or export it. Its place and percentage then stay as they were.",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "responses": {
           "200": {
             "description": "Prepared edition identity",
@@ -7331,6 +7339,46 @@
           "503": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "displayRecapScopes"
+      }
+    },
+    "/api/v2/books/{id}/catch-up": {
+      "get": {
+        "operationId": "readerCatchUp",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Where the reader stopped, their last lines and highlights, and the written catch-up if one that fits is kept. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookCatchUp"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "readerAskCatchUp",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CatchUpAsk"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "One or two BookCatchUp lines. The first comes at once. When its state is making, a second one follows with the written catch-up, or with failed.",
+            "content": {"application/x-ndjson": {"schema": {"$ref": "#/components/schemas/BookCatchUp"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
       }
     },
     "/api/v2/books/{id}/intelligence/prepare": {
@@ -15034,6 +15082,32 @@
         "required": ["id", "name"],
         "properties": {"id": {"$ref": "#/components/schemas/ProviderId"}, "name": {"type": "string"}}
       },
+      "BookCatchUp": {
+        "type": "object",
+        "required": ["minutesRead", "again", "state", "plain"],
+        "properties": {
+          "lastReadAt": {
+            "type": "integer",
+            "description": "The last reading on any device before this request, in seconds since 1970. Counted by the hour and never later than now. Left out for a book that was never read here.",
+            "format": "int64"
+          },
+          "minutesRead": {"type": "integer", "minimum": 0},
+          "again": {
+            "type": "boolean",
+            "description": "The reader has finished the book before, so nothing else is worked out."
+          },
+          "place": {"$ref": "#/components/schemas/CatchUpPlace"},
+          "state": {"$ref": "#/components/schemas/CatchUpState"},
+          "plain": {
+            "$ref": "#/components/schemas/CatchUpPlain",
+            "description": "From the book and the reader's own notes, without AI."
+          },
+          "told": {
+            "$ref": "#/components/schemas/CatchUpTold",
+            "description": "Written by AI and checked against what the reader has read. Only with state ready."
+          }
+        }
+      },
       "BookDetail": {
         "type": "object",
         "required": ["book", "canRead", "sections", "enrichments", "notes"],
@@ -15260,6 +15334,111 @@
           "body": {"type": "string"}
         }
       },
+      "CatchUpAsk": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId"],
+        "properties": {
+          "operationId": {"type": "string", "description": "The same ID never asks an AI twice.", "format": "uuid"}
+        }
+      },
+      "CatchUpChapter": {
+        "type": "object",
+        "required": ["number", "title"],
+        "properties": {"number": {"type": "integer", "minimum": 1}, "title": {"type": "string"}}
+      },
+      "CatchUpLine": {
+        "type": "object",
+        "required": ["text", "from"],
+        "properties": {
+          "text": {"type": "string"},
+          "from": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/StudySource"},
+            "description": "One to three passages. The first says it best."
+          }
+        }
+      },
+      "CatchUpPerson": {
+        "type": "object",
+        "required": ["name", "text", "from"],
+        "properties": {
+          "name": {"type": "string"},
+          "text": {"type": "string"},
+          "from": {"type": "array", "items": {"$ref": "#/components/schemas/StudySource"}}
+        }
+      },
+      "CatchUpPlace": {
+        "type": "object",
+        "required": ["href", "offset"],
+        "properties": {
+          "href": {"type": "string"},
+          "offset": {"type": "integer", "minimum": 0},
+          "chapter": {"type": "integer", "minimum": 1}
+        }
+      },
+      "CatchUpPlain": {
+        "type": "object",
+        "required": ["highlights", "notes", "chapters"],
+        "properties": {
+          "lastLines": {
+            "$ref": "#/components/schemas/StudySource",
+            "description": "The last whole sentences before the reader's place."
+          },
+          "highlights": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/StudySource"},
+            "description": "The reader's own highlights nearest their place, at most two."
+          },
+          "notes": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CatchUpRemark"},
+            "description": "The newest note the reader wrote on what they have read, if any."
+          },
+          "chapters": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CatchUpChapter"},
+            "description": "The last chapters read that have a name of their own, at most five."
+          }
+        }
+      },
+      "CatchUpRemark": {
+        "type": "object",
+        "required": ["text", "from"],
+        "properties": {"text": {"type": "string"}, "from": {"$ref": "#/components/schemas/StudySource"}}
+      },
+      "CatchUpState": {
+        "type": "string",
+        "description": "unasked: nothing kept fits, and asking may write it. making: a second line follows. ready: told is there. none: no AI for this book or reader. failed: nothing usable was written.",
+        "enum": ["unasked", "making", "ready", "none", "failed"]
+      },
+      "CatchUpTold": {
+        "type": "object",
+        "required": ["now", "open", "present", "ideas", "path"],
+        "properties": {
+          "short": {
+            "$ref": "#/components/schemas/CatchUpLine",
+            "description": "The headline in one short sentence, for a card."
+          },
+          "now": {"$ref": "#/components/schemas/CatchUpLine"},
+          "open": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CatchUpLine"},
+            "description": "What the people in the book don't know or haven't settled yet, at most two."
+          },
+          "present": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CatchUpPerson"},
+            "description": "Who is in the last scene, or the ideas needed for the last page, at most three."
+          },
+          "ideas": {"type": "boolean", "description": "The book explains or argues rather than tells a story."},
+          "path": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CatchUpLine"},
+            "description": "How it came to this, in the book's order, at most six steps."
+          }
+        }
+      },
       "Challenge": {
         "type": "object",
         "required": ["kind", "prompt", "options", "correct", "source", "why"],
@@ -15312,11 +15491,19 @@
           "offset": {"type": "integer", "minimum": 0},
           "revision": {
             "type": "integer",
-            "description": "0 when a device opens at Kavita's place and the reader has saved none here yet.",
+            "description": "0 when a device opens at the library's place and the reader has saved none here yet.",
             "minimum": 0
           },
           "savedBy": {"type": ["string", "null"]},
-          "savedAt": {"type": ["integer", "null"]}
+          "savedAt": {"type": ["integer", "null"]},
+          "estimate": {
+            "type": "boolean",
+            "description": "True when the reader has saved no place here and this one comes from their library."
+          },
+          "library": {
+            "$ref": "#/components/schemas/LibraryPlace",
+            "description": "A newer place in the reader's library, further from this one than it could be wrong by."
+          }
         }
       },
       "CheckpointRecoveryCode": {
@@ -16581,6 +16768,18 @@
             "type": "string",
             "enum": ["none", "replaced", "original"],
             "description": "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
+          },
+          "startedIn": {
+            "type": "string",
+            "description": "The library the reader started the book in, when their place in the text isn't known yet. Say so instead of showing progressPercent, which is only a share of that library's pages."
+          },
+          "estimate": {
+            "type": "boolean",
+            "description": "True when the place comes from the reader's library and is only as close as it can tell."
+          },
+          "returning": {
+            "$ref": "#/components/schemas/HomeReturning",
+            "description": "Only on the featured book, for a reader who may be coming back to it (#385)."
           }
         }
       },
@@ -16633,6 +16832,24 @@
             "type": ["string", "null"],
             "enum": ["review", "left", null],
             "description": "A reader's note whose passage isn't in the edition they read: review while it is anchored to another edition (#188), left once they kept it without a place."
+          }
+        }
+      },
+      "HomeReturning": {
+        "type": "object",
+        "required": ["minutesRead", "again"],
+        "properties": {
+          "lastReadAt": {
+            "type": "integer",
+            "description": "The last reading on any device, in seconds since 1970. Never later than now.",
+            "format": "int64"
+          },
+          "minutesRead": {"type": "integer", "minimum": 0},
+          "again": {"type": "boolean", "description": "The reader has finished the book before."},
+          "stopped": {"$ref": "#/components/schemas/CatchUpPlace", "description": "Where they stopped."},
+          "sentence": {
+            "type": "string",
+            "description": "Only when one was already written for this place. Home never asks an AI."
           }
         }
       },
@@ -16923,6 +17140,18 @@
             "items": {"type": "string", "maxLength": 128},
             "description": "Every library beside the first, once each."
           }
+        }
+      },
+      "LibraryPlace": {
+        "type": "object",
+        "required": ["name", "href", "offset", "progressPercent", "readAt"],
+        "properties": {
+          "name": {"type": "string", "description": "The library's name, such as Kavita."},
+          "href": {"type": "string"},
+          "offset": {"type": "integer", "minimum": 0},
+          "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100},
+          "chapterTitle": {"type": "string", "maxLength": 200},
+          "readAt": {"type": "integer", "description": "Unix seconds of the last reading there."}
         }
       },
       "LoanCandidate": {
@@ -20760,6 +20989,14 @@
             "type": "string",
             "enum": ["none", "replaced", "original"],
             "description": "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
+          },
+          "startedIn": {
+            "type": "string",
+            "description": "The library the reader started the book in, when their place in the text isn't known yet. Say so instead of showing progressPercent, which is only a share of that library's pages."
+          },
+          "estimate": {
+            "type": "boolean",
+            "description": "True when the place comes from the reader's library and is only as close as it can tell."
           }
         }
       },

@@ -32,7 +32,8 @@ class SavedReading {
   }
 
   Future<bool> save() async {
-    if (!r.changed) return true;
+    r.stopped.follow();
+    if (!r.changed || r.stopped.lookingBack) return true;
     final journal = r.journal, storage = r.downloads;
     final place = (href: r.href, offset: r.offset);
     bool ok;

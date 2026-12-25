@@ -27,7 +27,8 @@ pub(super) const fn readable(route: &Route) -> bool {
             | Assisted::AiAccounts(_)
             | Assisted::Voice(_)
             | Assisted::AiSettings(_)
-            | Assisted::StudyOps(_),
+            | Assisted::StudyOps(_)
+            | Assisted::CatchUp(_),
         )
         | Route::Setup(_)
         | Route::Devices(_)

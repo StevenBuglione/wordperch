@@ -2,10 +2,12 @@ use wordperch_library_api::catalog::states::States as _;
 pub(super) mod access;
 pub(in crate::api) mod contents;
 mod copies;
+pub(in crate::api) mod covers;
 mod eviction;
 mod files;
 mod format;
 mod pages;
+mod purpose;
 pub(in crate::api) mod ranges;
 pub(super) mod routes;
 
@@ -28,6 +30,7 @@ use wordperch_reading_api::prepared::Contents;
 use wordperch_store::{Error, now};
 
 pub(in crate::api) use files::{Dirs, temp};
+pub(in crate::api) use purpose::Purpose;
 
 pub(in crate::api) async fn comic_issue<S: Services>(
     api: &Arc<Api<S>>,
@@ -51,6 +54,7 @@ pub(in crate::api) use eviction::{clear, evict};
 use format::Unread;
 
 const VERIFIED_SECONDS: i64 = 3600;
+const COVERS_AT_ONCE: usize = 4;
 const COPY_CHECK: Duration = Duration::from_secs(10);
 const CONTENT: [&str; 4] = [
     "download_denied",
@@ -90,6 +94,7 @@ pub(in crate::api) struct State {
     converting: Mutex<()>,
     evicting: tokio::sync::Mutex<()>,
     prefetching: Mutex<HashSet<String>>,
+    covering: tokio::sync::Semaphore,
     pub(in crate::api) pages: pages::Caches,
     contents: contents::Kept,
     tickets: Mutex<HashMap<String, (Reader, String, i64)>>,
@@ -113,6 +118,7 @@ impl State {
             converting: Mutex::default(),
             evicting: tokio::sync::Mutex::default(),
             prefetching: Mutex::default(),
+            covering: tokio::sync::Semaphore::new(COVERS_AT_ONCE),
             pages: pages::Caches::default(),
             contents: contents::Kept::default(),
             tickets: Mutex::default(),
@@ -147,7 +153,7 @@ pub(in crate::api) async fn prepare<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-    next: bool,
+    purpose: Purpose,
 ) -> Result<ReadingCopy, Stop> {
     let (staged, selected, source) = match Box::pin(diagnostics::job(
         "prepare_book",
@@ -160,7 +166,7 @@ pub(in crate::api) async fn prepare<S: Services>(
     .await
     {
         Err(Stop::Library(code)) if offline::DOWN.contains(&code) => {
-            return Box::pin(offline_copy(api, reader, book))
+            return Box::pin(offline_copy(api, reader, book, purpose))
                 .await?
                 .ok_or(Stop::Library(code));
         }
@@ -184,8 +190,10 @@ pub(in crate::api) async fn prepare<S: Services>(
         read,
         text_version,
         existing,
+        purpose,
     };
     let copy = Box::pin(store(api, reader, book, input)).await?;
+    pages::keep_starts(api, &copy).await;
     if format_reusable(&copy.text_version)
         && let Some(revision) = &revision
         && !reused
@@ -201,7 +209,7 @@ pub(in crate::api) async fn prepare<S: Services>(
             },
         );
     }
-    if next && !reused {
+    if purpose != Purpose::NextInSeries && !reused {
         prefetch(api, reader, book);
     }
     if fresh {
@@ -224,6 +232,7 @@ struct StoreInput {
     read: Option<format::Read>,
     text_version: String,
     existing: Option<String>,
+    purpose: Purpose,
 }
 
 async fn stage<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<(Staged, String, Reader), Stop> {
@@ -540,7 +549,7 @@ async fn store<S: Services>(
                     (None, None) => return Err(Error::Internal("nothing to store")),
                 };
                 S::LibraryWorks::bind(tx, &input.selected, &edition)?;
-                S::ReadingPrepared::carry_over(tx, &reader.grant.id, &book, &edition, now)?;
+                S::ReadingPrepared::carry_over(tx, &reader.grant.id, &book, &edition, now, input.purpose.opens())?;
                 let carried = S::ReadingPrepared::carry_places(tx, &reader.grant.id, &book, &edition)?;
                 let layout = match &input.read {
                     Some(read) => read.layout.as_ref().map(|(_, name)| (*name).to_owned()),

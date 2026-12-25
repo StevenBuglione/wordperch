@@ -1,5 +1,6 @@
 mod annotations;
 mod ask;
+pub(super) mod catch_up;
 mod study;
 mod words;
 mod xray;
@@ -10,6 +11,10 @@ pub use annotations::{
 };
 pub use ask::{
     AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
+};
+pub use catch_up::{
+    BookCatchUp, CatchUpAsk, CatchUpChapter, CatchUpLine, CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark,
+    CatchUpState, CatchUpTold,
 };
 pub use study::{
     Challenge, ChapterDebrief, DebriefMoment, PreparedStudy, RecapBoundary, RecapScopes, StudyBlock, StudyCost,
@@ -409,6 +414,16 @@ pub struct ShelfBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub cover_state: Option<CoverState>,
+    #[wire(
+        description = "The library the reader started the book in, when their place in the text isn't known yet. Say so instead of showing progressPercent, which is only a share of that library's pages."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub started_in: Option<String>,
+    #[wire(description = "True when the place comes from the reader's library and is only as close as it can tell.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub estimate: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

@@ -10,6 +10,7 @@ import '../../kit.dart';
 import '../../ui/text_ruler.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
+import '../book_standing.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -53,10 +54,15 @@ class HomeOpening extends StatelessWidget {
     if (percent <= 0 && saved == null) {
       return _together(context, [?book.author, ?readingLength(context, book)]);
     }
+    if (book.startedIn != null && saved?.share == null) {
+      return words.readSoFar(book);
+    }
     final moved =
         saved != null &&
         (saved.chapter != book.chapter || saved.percent != book.percent);
+    final guessed = book.estimate && !(saved?.here ?? false);
     final left = switch (saved?.ready) {
+      _ when guessed => null,
       final ready? =>
         ready.look.pace
             .remaining(ready.sections, ready.href, ready.offset)
@@ -66,7 +72,8 @@ class HomeOpening extends StatelessWidget {
     };
     return _together(context, [
       if (chapter != null) words.libraryChapter(chapter),
-      _toGo(context, left) ?? words.libraryPercentRead(percent),
+      _toGo(context, left) ??
+          (guessed ? words.readSoFar(book) : words.libraryPercentRead(percent)),
     ]);
   }
 
@@ -119,7 +126,7 @@ class HomeOpening extends StatelessWidget {
           builder: (context, spot, _) {
             final saved = spot?.book.id == book.id ? spot : null;
             final standing = _standing(context, saved);
-            final percent = saved?.percent ?? book.percent;
+            final share = saved == null ? book.share : saved.share;
             return Column(
               children: [
                 if (standing.isNotEmpty) ...[
@@ -148,7 +155,7 @@ class HomeOpening extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 14,
                         children: [
-                          if (percent > 0) PlaceLine(percent),
+                          if (share != null && share > 0) PlaceLine(share),
                           if (read case final run?)
                             ResumeWatch(
                               session,

@@ -6,6 +6,7 @@ mod groups;
 pub(in crate::api) mod linked;
 mod older;
 mod stocked;
+mod whole_covers;
 
 use super::rank::{first_max, most};
 use super::*;

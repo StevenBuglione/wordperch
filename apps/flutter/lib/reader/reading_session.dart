@@ -37,6 +37,7 @@ import 'reading_chapters.dart';
 import 'reading_opening.dart';
 import 'ready_chapter.dart';
 import 'saved_reading.dart';
+import 'stopped_place.dart';
 
 class ReadingSession extends ChangeNotifier {
   ReadingSession(
@@ -47,6 +48,7 @@ class ReadingSession extends ChangeNotifier {
     this.look,
   ) {
     _refreshLook();
+    addListener(stopped.follow);
   }
   factory ReadingSession.still(Api api, String reader, ReadyChapter chapter) {
     final edition = chapter.edition;
@@ -81,6 +83,9 @@ class ReadingSession extends ChangeNotifier {
   int? chapter(String at) => chapters.number(at);
   Future<void> complete(String mode, {bool automatic = false}) =>
       chapters.complete(mode, automatic: automatic);
+
+  late final stopped = StoppedPlace(this);
+  void refresh() => notifyListeners();
 
   ChapterTime get remaining => look.pace.remaining(sections, href, offset);
   int? _focusReturn;
@@ -283,10 +288,11 @@ class ReadingSession extends ChangeNotifier {
   );
   String get word => playback.word;
   bool get playing => playback.playing;
-  double? get bookFraction {
+  double? get bookFraction => fractionAt(href, offset);
+  double? fractionAt(String at, int offset) {
     var before = 0, total = 0;
     for (final chapter in edition.chapters) {
-      if (chapter == href) before = total;
+      if (chapter == at) before = total;
       final length = edition.lengthOf(chapter);
       if (length == null) return null;
       total += length;
@@ -537,7 +543,7 @@ class ReadingSession extends ChangeNotifier {
   bool ahead(Checkpoint checkpoint) {
     final there = edition.chapters.indexOf(checkpoint.href);
     return there > section ||
-        there == section && checkpoint.offset > offset + 400;
+        there == section && checkpoint.offset > offset + StoppedPlace.apart;
   }
 
   late final saving = SavedReading(this);

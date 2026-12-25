@@ -60,7 +60,6 @@ class _FlightState extends State<_Flight> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    unawaited(rise.forward());
     unawaited(watch.start());
     trip.addStatusListener((status) {
       if (status == AnimationStatus.completed) _land();
@@ -74,7 +73,8 @@ class _FlightState extends State<_Flight> with TickerProviderStateMixin {
       return;
     }
     watch.stop();
-    spot = found;
+    setState(() => spot = found);
+    unawaited(rise.forward());
     unawaited(
       Scrollable.ensureVisible(
         found,
@@ -111,43 +111,47 @@ class _FlightState extends State<_Flight> with TickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: AnimatedBuilder(
-      animation: Listenable.merge([rise, trip]),
-      builder: (context, _) {
-        final from = widget.from, goal = _goal, t = trip.value;
-        final way = Curves.easeInOutCubicEmphasized.transform(t);
-        final lift =
-            Curves.easeOut.transform(rise.value) *
-            (1 - Curves.easeInOut.transform(t));
-        final center =
-            Offset.lerp(from.center, goal.center, way)! +
-            Offset(34 * math.sin(math.pi * way), 0);
-        final height =
-            from.height + (goal.height - from.height) * way + 14 * lift;
-        return Stack(
-          children: [
-            Positioned.fromRect(
-              rect: Rect.fromCenter(
-                center: center,
-                width: height,
-                height: height,
-              ),
-              child: Transform.rotate(
-                angle: .05 * lift,
-                child: Center(
-                  child: SeatedCover(
-                    widget.session,
-                    widget.book,
-                    height,
-                    widest: height * 2 / 3,
-                  ),
+  Widget build(BuildContext context) => spot == null
+      ? const SizedBox.shrink()
+      : IgnorePointer(
+          child: Material(type: MaterialType.transparency, child: _moving()),
+        );
+
+  Widget _moving() => AnimatedBuilder(
+    animation: Listenable.merge([rise, trip]),
+    builder: (context, _) {
+      final from = widget.from, goal = _goal, t = trip.value;
+      final way = Curves.easeInOutCubicEmphasized.transform(t);
+      final lift =
+          Curves.easeOut.transform(rise.value) *
+          (1 - Curves.easeInOut.transform(t));
+      final center =
+          Offset.lerp(from.center, goal.center, way)! +
+          Offset(34 * math.sin(math.pi * way), 0);
+      final height =
+          from.height + (goal.height - from.height) * way + 14 * lift;
+      return Stack(
+        children: [
+          Positioned.fromRect(
+            rect: Rect.fromCenter(
+              center: center,
+              width: height,
+              height: height,
+            ),
+            child: Transform.rotate(
+              angle: .05 * lift,
+              child: Center(
+                child: SeatedCover(
+                  widget.session,
+                  widget.book,
+                  height,
+                  widest: height * 2 / 3,
                 ),
               ),
             ),
-          ],
-        );
-      },
-    ),
+          ),
+        ],
+      );
+    },
   );
 }

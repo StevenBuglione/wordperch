@@ -1,9 +1,11 @@
+import '../domain/returning.dart';
 import '../domain/wire_values.dart' show items;
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
 import 'arrival.dart';
 import 'catalog.dart';
+import 'catch_ups.dart';
 
 export '../domain/wire_values.dart' show items;
 
@@ -36,6 +38,7 @@ class Discovery {
     titles = books(result.books);
     final hero = result.featured;
     featured = hero == null ? null : CatalogBook.home(hero);
+    returning = homeReturn(hero?.returning);
     final percent = featured?.percent ?? 0;
     askBook = percent > 0 && percent < 100 ? featured : reading.firstOrNull;
     final shelves = result.shelves ?? const <wire.HomeShelf>[];
@@ -92,6 +95,7 @@ class Discovery {
   final int? passageChapter;
   late final List<CatalogBook> upNext, titles, reading;
   late final CatalogBook? featured, askBook;
+  late final HomeReturn? returning;
   final groups = <String, List<BookRow>>{};
 
   static Future<Discovery> load(Api api) async => Discovery(
@@ -105,13 +109,14 @@ class Details {
   Details.fromJson(Json data)
     : book = CatalogBook.fromJson(data['book'] as Json),
       canRead = data['canRead'] == true,
+      shared = data['shared'] == true,
       sections = items(data, 'sections'),
       notes = items(data, 'notes'),
       enrichments = items(data, 'enrichments'),
       about = data['about'] as Json? ?? {},
       series = data['series'] as Json? ?? {};
   final CatalogBook book;
-  final bool canRead;
+  final bool canRead, shared;
   final List<Json> sections, notes, enrichments;
   final Json about, series;
 }

@@ -98,8 +98,8 @@ class _NoteAnswerState extends State<NoteAnswer> {
                   child: text(
                     a.written ? w.notesPlainLanguage : w.notesAuthorsWords,
                     tv ? 37 : 25,
-                    book: true,
-                    bold: true,
+                    label: true,
+                    weight: FontWeight.w600,
                     phone: PhoneText.heading,
                   ),
                 ),

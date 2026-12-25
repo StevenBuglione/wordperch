@@ -14,6 +14,7 @@ mod pattern;
 pub mod plain;
 mod random;
 pub mod recap;
+pub mod returning;
 pub mod scope;
 pub mod spaces;
 pub mod study;

@@ -11,6 +11,7 @@ use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use wordperch_core::reading::checkpoint::{self as rules, Checkpoint as Place, CheckpointRequest};
 use wordperch_core::utf16;
+use wordperch_library_api::catalog::states::LivePlace;
 use wordperch_reading_api::position;
 use wordperch_store::Error;
 
@@ -20,6 +21,9 @@ use super::book::{checked_edition, in_edition};
 use super::catalog::{Reader, reader};
 use super::support::{error, private, private_json};
 use crate::Services;
+
+mod offer;
+use offer::{LibraryPlace, library_offer};
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -147,6 +151,10 @@ struct Checkpoint {
     revision: i32,
     saved_by: Option<String>,
     saved_at: Option<i64>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    estimate: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    library: Option<LibraryPlace>,
 }
 
 impl From<Place> for Checkpoint {
@@ -157,6 +165,8 @@ impl From<Place> for Checkpoint {
             revision: place.revision,
             saved_by: place.saved_by,
             saved_at: place.saved_at,
+            estimate: false,
+            library: None,
         }
     }
 }
@@ -186,15 +196,26 @@ async fn progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String
     let reader = signed_in(api, parts, false, false).await?;
     let opened = checked_edition(api, &reader, &edition, true).await?;
     let connection = opened.connection;
-    let place = in_edition(api, &reader, move |db, user, _| {
-        S::ReadingPosition::opening(db, user, &edition, &connection, opened.live.as_ref())
+    let asked = edition.clone();
+    let opening = in_edition(api, &reader, move |db, user, _| {
+        let live = opened.live.as_ref().map(|place| LivePlace {
+            connection: &connection,
+            place,
+        });
+        S::ReadingPosition::opening(db, user, &asked, live)
     })
     .await?;
-    Ok(match place {
+    Ok(match opening {
         None => private_no_content(),
-        Some(place) => {
-            let revision = place.revision;
-            let mut reply = ok(&Checkpoint::from(place));
+        Some(opening) => {
+            let revision = opening.place.revision;
+            let mut place = Checkpoint::from(opening.place);
+            place.estimate = opening.estimate;
+            place.library = match opening.library {
+                Some(offer) => Some(library_offer(api, edition, offer).await),
+                None => None,
+            };
+            let mut reply = ok(&place);
             reply.headers_mut().insert(header::ETAG, etag(revision));
             reply
         }

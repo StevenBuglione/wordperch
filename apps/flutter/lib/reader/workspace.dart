@@ -164,7 +164,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool sidebar = false;
   ChatHub? _hub;
   ChatHub get hub => _hub ??=
-      ChatHub(context, session, resumes: true, opened: rememberChat, read: read)
+      ChatHub(
+          context,
+          session,
+          resumes: true,
+          opened: rememberChat,
+          read: read,
+          listen: (book) => unawaited(read(book, null, null, true)),
+        )
         ..live.on.addListener(called)
         ..desk.writing.addListener(wrote);
   ChatRooms? _rooms;
@@ -1039,6 +1046,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       resume: displayOf(context).couch ? resume : null,
       listen: (book) => read(book, null, null, true),
       passage: (mark) => unawaited(openMark(mark)),
+      talk: session.reader.canAsk && newChatOn(context) ? hub : null,
       listeningBook: listening.visibleItem?.book.id,
     ),
     Destination.library => LibraryTab(

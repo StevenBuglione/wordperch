@@ -75,8 +75,16 @@ class _QuestionBodyState extends State<QuestionBody> {
             _Find(
               widget.desk,
               question.about,
-              question.about == QuestionAbout.author ? book.author : book.title,
-              book.id,
+              question.about == QuestionAbout.series
+                  ? book.title
+                  : widget.arrival.subject,
+              {
+                if (question.about == QuestionAbout.author)
+                  widget.arrival.subject
+                else
+                  book.id,
+                for (final choice in question.choices) choice.id,
+              },
               (id) => unawaited(_answer(chosen: id)),
             )
           else
@@ -88,7 +96,7 @@ class _QuestionBodyState extends State<QuestionBody> {
             if (searching)
               Pill(words.addingLeaveIt, () => unawaited(_answer()))
             else
-              Pill(noneOf(words, question.about), _none),
+              Pill(noneOf(words, question), _none),
             if (!widget.inBook)
               Pill(
                 words.addingReadNow,
@@ -148,7 +156,7 @@ class _Choices extends StatelessWidget {
         spacing: 14,
         children: [
           for (final choice in all)
-            _Offer(desk, choice, question.about, () => take(choice), 96, true),
+            _Offer(desk, choice, question, () => take(choice), 96, true),
         ],
       );
     }
@@ -166,7 +174,7 @@ class _Choices extends StatelessWidget {
                 child: _Offer(
                   desk,
                   choice,
-                  question.about,
+                  question,
                   () => take(choice),
                   wide.clamp(60.0, 92.0),
                   false,
@@ -183,20 +191,24 @@ class _Offer extends StatelessWidget {
   const _Offer(
     this.desk,
     this.choice,
-    this.about,
+    this.question,
     this.take,
     this.width,
     this.wide,
   );
   final AddingDesk desk;
   final BookChoice choice;
-  final QuestionAbout about;
+  final BookQuestion question;
   final VoidCallback take;
   final double width;
   final bool wide;
 
+  QuestionAbout get about => question.about;
+
   String _note(BuildContext context) {
-    final number = choice.number;
+    final number = question.twice(choice) && choice.books != null
+        ? null
+        : choice.number;
     if (about == QuestionAbout.series && number != null) {
       return context.words.addingAsBook(volume(number));
     }
@@ -271,10 +283,11 @@ class _Offer extends StatelessWidget {
 typedef _Hit = ({String id, String name, String note, CoverRef cover});
 
 class _Find extends StatefulWidget {
-  const _Find(this.desk, this.about, this.typed, this.own, this.take);
+  const _Find(this.desk, this.about, this.typed, this.known, this.take);
   final AddingDesk desk;
   final QuestionAbout about;
-  final String typed, own;
+  final String typed;
+  final Set<String> known;
   final ValueChanged<String> take;
 
   @override
@@ -324,9 +337,14 @@ class _FindState extends State<_Find> {
     }
   }
 
-  List<_Hit> _hits(Matches all) => [
-    if (authors)
-      for (final one in all.groups.where((g) => g.type == GroupType.author))
+  List<_Hit> _hits(Matches all) =>
+      (authors ? _writers(all) : _books(all)).take(6).toList();
+
+  Iterable<_Hit> _writers(Matches all) => [
+    for (final one in all.groups)
+      if (one.type == GroupType.author &&
+          !widget.known.contains(one.id) &&
+          !widget.known.contains(one.name))
         (
           id: one.id,
           name: one.name,
@@ -334,19 +352,21 @@ class _FindState extends State<_Find> {
           cover:
               one.covers.firstOrNull ??
               CoverRef(id: one.id, title: one.name, drawn: true),
-        )
-    else
-      for (final book in {
-        for (final book in [?all.top, ...all.books]) book.id: book,
-      }.values)
-        if (book.id != widget.own)
-          (
-            id: book.id,
-            name: book.title,
-            note: book.author ?? '',
-            cover: CoverRef.of(book),
-          ),
-  ].take(6).toList();
+        ),
+  ];
+
+  Iterable<_Hit> _books(Matches all) => [
+    for (final book in {
+      for (final book in [?all.top, ...all.books]) book.id: book,
+    }.values)
+      if (!widget.known.contains(book.id))
+        (
+          id: book.id,
+          name: book.title,
+          note: book.author ?? '',
+          cover: CoverRef.of(book),
+        ),
+  ];
 
   @override
   Widget build(BuildContext context) {

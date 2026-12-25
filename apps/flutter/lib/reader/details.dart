@@ -73,7 +73,7 @@ class BookDetails extends StatefulWidget {
 
 class _BookDetails extends State<BookDetails> {
   int menuRevision = 0, tab = 0;
-  bool wholeSynopsis = false, wholeChapters = false;
+  bool wholeSynopsis = false, wholeChapters = false, shared = false;
   final scroll = ScrollController();
   final jacketKey = GlobalKey();
   static const _chapterWaits = [3, 5, 10, 20, 40, 60];
@@ -85,6 +85,7 @@ class _BookDetails extends State<BookDetails> {
     final details = Details.fromJson(
       await widget.session.catalog.details(widget.book.id),
     );
+    shared = details.shared;
     awaitChapters(details);
     return details;
   }
@@ -209,11 +210,12 @@ class _BookDetails extends State<BookDetails> {
               widget.book,
               compact: true,
               answers: answers,
+              shared: shared,
             ),
           )
         : await showPanel<Object>(
             context,
-            BookActions(widget.session, widget.book),
+            BookActions(widget.session, widget.book, shared: shared),
           );
     if (!mounted) return;
     setState(() => menuRevision++);

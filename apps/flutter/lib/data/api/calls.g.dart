@@ -1655,8 +1655,8 @@ final class ApiCalls {
     return api.call(Operation.bookCover, path: {'id': id}, reader: reader);
   }
 
-  Future<ReadingCopy> prepareBook({required String id, String? reader}) async {
-    final reply = await api.call(Operation.prepareBook, path: {'id': id}, reader: reader);
+  Future<ReadingCopy> prepareBook({required String id, String? opening, String? reader}) async {
+    final reply = await api.call(Operation.prepareBook, path: {'id': id}, query: {'opening': ?opening}, reader: reader);
     return _decode(() => ReadingCopy.fromJson(_json(reply) as Json));
   }
 
@@ -1704,6 +1704,15 @@ final class ApiCalls {
     final reply = await api.call(Operation.readerRecapScopes, path: {'id': id}, reader: reader);
     return _decode(() => RecapScopes.fromJson(_json(reply) as Json));
   }
+
+  Future<BookCatchUp> readerCatchUp({required String id, String? reader}) async {
+    final reply = await api.call(Operation.readerCatchUp, path: {'id': id}, reader: reader);
+    return _decode(() => BookCatchUp.fromJson(_json(reply) as Json));
+  }
+
+  Stream<BookCatchUp> readerAskCatchUp({required String id, required CatchUpAsk body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.readerAskCatchUp, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => BookCatchUp.fromJson(_line(line) as Json)));
 
   Future<PreparedStudy> readerStudyPrepare({required String id, required StudyRequest body, String? reader}) async {
     final reply = await api.call(Operation.readerStudyPrepare, path: {'id': id}, body: body.toJson(), reader: reader);
@@ -3094,6 +3103,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerBookmarks, 200) => ReaderBookmarks.fromJson(json as Json),
     (Operation.readerAddBookmark, 201) => ReaderBookmark.fromJson(json as Json),
     (Operation.readerRecapScopes, 200) => RecapScopes.fromJson(json as Json),
+    (Operation.readerCatchUp, 200) => BookCatchUp.fromJson(json as Json),
     (Operation.readerStudyPrepare, 200) => PreparedStudy.fromJson(json as Json),
     (Operation.readerSaveParagraph, 200) => SavedParagraph.fromJson(json as Json),
     (Operation.readerStudyRestore, 200) => StudyPage.fromJson(json as Json),
@@ -3303,6 +3313,7 @@ Object? decodeStreamLine(Operation operation, Object? json) => switch (operation
   Operation.displayStudyRun => StudyPage.fromJson(json as Json),
   Operation.displayStudy => StudyPage.fromJson(json as Json),
   Operation.followDisplayAiTasks => AiTaskEvent.fromJson(json as Json),
+  Operation.readerAskCatchUp => BookCatchUp.fromJson(json as Json),
   Operation.readerStudyRun => StudyPage.fromJson(json as Json),
   Operation.readerStudy => StudyPage.fromJson(json as Json),
   _ => throw FormatException('No JSON lines from $operation'),

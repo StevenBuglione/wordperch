@@ -9,6 +9,7 @@ import 'package:wordperch_playground/reader/adding/card.dart';
 import 'package:wordperch_playground/reader/adding/details.dart';
 import 'package:wordperch_playground/reader/adding/question.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
+import 'package:wordperch_playground/reader/front/seated_cover.dart';
 import 'package:wordperch_playground/reader/front/series_page.dart';
 import 'package:wordperch_playground/reader/front/series_place.dart';
 
@@ -56,10 +57,12 @@ Future<void> _visit(
   String appearance = 'DARK',
   Size screen = _phone,
   Map<String, Object?> saga = const {},
+  Map<String, Object?> found = const {},
 }) {
   final server = FrontServer(
     books == 0 ? [] : FrontServer.shelf(books),
     saga: saga,
+    found: found,
   );
   return PhoneTour.run(
     tester,
@@ -151,6 +154,50 @@ void main() {
           book: 'book-a1',
         )!;
         expect((Offset.zero & _phone).contains(place.center), isTrue);
+      },
+    );
+  });
+
+  testWidgets('nothing flies to a series that can’t show the book yet', (
+    tester,
+  ) async {
+    final door = AddingStandIn(
+      landings: const {
+        'crossing.epub': Landing(title: 'The Winter Crossing', fit: _series),
+      },
+    );
+    await _visit(
+      tester,
+      door,
+      saga: {
+        'books': [
+          for (var i = 1; i < 4; i++)
+            {
+              ...FrontServer.book(i, status: 'finished', percent: 100),
+              'number': i,
+            },
+        ],
+      },
+      (visit) async {
+        await visit.pick(['crossing.epub']);
+        await tester.tap(
+          find.bySemanticsLabel('Added to The Harbour Novels, book 4'),
+        );
+        await tester.pump();
+        expect(SeriesPlace.awaited.value, 'book-a1');
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(find.byType(SeriesFace), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(Overlay).first,
+            matching: find.byWidgetPredicate(
+              (widget) => widget is SeatedCover && widget.book.id == 'book-a1',
+            ),
+          ),
+          findsNothing,
+        );
+        await visit.tour.settle(30);
+        expect(SeriesPlace.awaited.value, isNull);
       },
     );
   });
@@ -266,6 +313,99 @@ void main() {
       await visit.tour.tap('Leave it as it is');
       await visit.tour.settle();
       expect(door.said, contains('answer a1 null'));
+    });
+  });
+
+  testWidgets('one offer is asked about in the singular', (tester) async {
+    const one = BookQuestion('q3', QuestionAbout.author, [
+      BookChoice('Jo Park', 'Jo Park', books: 1),
+    ], subject: 'J. Park');
+    final door = AddingStandIn(
+      landings: const {
+        'hours.epub': Landing(
+          title: 'Small Hours',
+          authors: ['Nora Vale', 'J. Park'],
+          question: one,
+        ),
+      },
+    );
+    Map<String, Object?> writer(String name) => {
+      'id': name,
+      'name': name,
+      'books': 2,
+      'read': 0,
+      'status': 'unread',
+    };
+    final found = {
+      'books': FrontServer.shelf(3),
+      'series': [writer('The Park Mysteries')],
+      'authors': [writer('J. Park'), writer('Jo Park'), writer('Lena Park')],
+    };
+    await _visit(tester, door, found: found, (visit) async {
+      await visit.pick(['hours.epub']);
+      expect(find.text('Is this J. Park?'), findsOneWidget);
+      expect(find.text('Small Hours, by Nora Vale, J. Park'), findsOneWidget);
+      await visit.tour.tap('Someone else');
+      await visit.tour.settle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'J. Park',
+      );
+      Finder row(String name) => find.descendant(
+        of: find.byType(QuestionBody),
+        matching: find.text(name),
+      );
+      expect(row('Lena Park'), findsOneWidget);
+      expect(row('2 books'), findsOneWidget);
+      expect(row('The Park Mysteries'), findsNothing);
+      expect(row('Tide 1'), findsNothing);
+      await visit.tour.tap('Lena Park, 2 books');
+      await visit.tour.settle();
+      expect(door.said, contains('answer a1 Lena Park'));
+    });
+  });
+
+  testWidgets('two series of one name differ by their books', (tester) async {
+    const twins = BookQuestion('q4', QuestionAbout.series, [
+      BookChoice('s1', 'The Harbour Novels', number: 7, books: 5),
+      BookChoice('s2', 'The Harbour Novels', number: 7, books: 1),
+    ]);
+    final door = AddingStandIn(
+      landings: const {'quay.epub': Landing(question: twins)},
+    );
+    await _visit(tester, door, (visit) async {
+      await visit.pick(['quay.epub']);
+      expect(find.text('5 books'), findsOneWidget);
+      expect(find.text('1 book'), findsOneWidget);
+      expect(find.text('As book 7'), findsNothing);
+    });
+  });
+
+  testWidgets('a book that was refused isn’t offered again', (tester) async {
+    final refused = FrontServer.shelf(30).first;
+    final question = BookQuestion('q5', QuestionAbout.book, [
+      BookChoice('${refused['id']}', '${refused['title']}'),
+    ]);
+    final door = AddingStandIn(
+      landings: {
+        'again.epub': Landing(title: '${refused['title']}', question: question),
+      },
+    );
+    await _visit(tester, door, (visit) async {
+      await visit.pick(['again.epub']);
+      expect(find.text('Is it this one?'), findsOneWidget);
+      await visit.tour.tap('A different book');
+      await visit.tour.settle();
+      expect(find.text('Which book is it?'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(QuestionBody),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Text && widget.data == refused['title'],
+          ),
+        ),
+        findsNothing,
+      );
     });
   });
 

@@ -12,7 +12,6 @@ use wordperch_library_api::{
 };
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::marks::MarksCalls as _;
-use wordperch_reading_api::position::Position as _;
 use wordperch_study_api::enrichments::Enrichments as _;
 
 use rusqlite::Connection;
@@ -20,11 +19,10 @@ use serde::Serialize;
 use serde_json::Value;
 use wordperch_content::contents::Entry;
 use wordperch_core::numeric::Wrap as _;
-use wordperch_core::reading::kavita::{kavita_place, kavita_time};
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query};
 use wordperch_library_api::catalog::states;
-use wordperch_library_api::catalog::states::Summary;
+use wordperch_library_api::catalog::states::{Located, Summary};
 use wordperch_library_api::cover_checks::CoverChecks as _;
 use wordperch_library_api::first_published::FirstPublished as _;
 use wordperch_library_api::home::cinema::Writer;
@@ -80,6 +78,10 @@ pub(in crate::api) struct CinemaBook {
     first_published: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) chapter_title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    started_in: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    estimate: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -221,16 +223,15 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
         }));
     }
 
-    let (p, c, libraries, series) = (
+    let (p, libraries, series) = (
         reader.grant.id.clone(),
-        reader.connection.clone(),
         upstream.libraries.clone(),
         book.upstream_series.clone(),
     );
     let (rows, shelf) = api
         .db(move |store| {
             store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p)?;
                 let query = Query {
                     series: Some(series),
                     sort: "series".into(),
@@ -391,7 +392,7 @@ fn page<S: Services>(
     if let Some(writer) = opened.about.as_ref().and_then(|a| a.writers.first()) {
         book.author = Some(writer.clone());
     }
-    kavita_progress::<S>(tx, reader, id, summary.as_ref(), &mut book)?;
+    library_progress::<S>(tx, p, id, summary.as_ref(), &mut book)?;
     if let Some(loan) = S::LibraryLoans::open(tx, p, id, now())? {
         book.loan = Some(Borrowed {
             lender: S::LibraryLoans::reader_name(tx, &loan.lender)?,
@@ -415,33 +416,29 @@ fn page<S: Services>(
     Ok(detail)
 }
 
-fn kavita_progress<S: Services>(
+fn library_progress<S: Services>(
     tx: &Connection,
-    reader: &Reader,
+    principal: &str,
     id: &str,
     summary: Option<&Summary>,
     book: &mut CinemaBook,
 ) -> wordperch_store::Result<()> {
-    let progress = S::ReadingPosition::kavita_progress(tx, &reader.grant.id, &reader.connection, id)
-        .ok()
-        .flatten()
-        .filter(|p| p.pages > 0 && p.pages_read > 0)
-        .filter(|p| {
-            summary.is_none_or(|s| !s.checkpoint)
-                || kavita_time(p.last_read_at.as_deref()) > summary.map_or(0, |s| s.saved_at)
-        });
-    let Some(progress) = progress else {
+    if summary.is_some_and(|s| s.checkpoint) {
+        return Ok(());
+    }
+    let edition = summary.map(|s| s.edition.as_str());
+    let Some(progress) = S::LibraryCatalogStates::library_standing(tx, principal, id, edition)? else {
         return Ok(());
     };
-    book.progress_percent = (progress.pages_read.wrapping_mul(100) / progress.pages).clamp(1, 100);
-    let Some(summary) = summary else {
-        return Ok(());
-    };
-    let hrefs = S::ReadingPosition::section_hrefs(tx, &summary.edition)?;
-    if let Some(place) = kavita_place(&hrefs, Some(&progress)) {
-        let at = S::LibraryCatalogStates::position(tx, &summary.edition, Some(&place.href), 0)?;
+    book.progress_percent = progress.percent;
+    book.started_in = progress.started_in();
+    book.estimate = progress.estimate();
+    if let Some(Located {
+        place, position: at, ..
+    }) = progress.found
+    {
         book.section_href = Some(place.href);
-        book.offset = 0;
+        book.offset = place.offset;
         book.chapter = at.chapter;
         book.chapters = Some(at.chapters);
         book.minutes_left = Some(at.minutes_left);
@@ -449,7 +446,6 @@ fn kavita_progress<S: Services>(
         book.words_left = (at.words > 0).then_some(at.words_left);
         book.words = Some(at.words);
         book.chapter_words_left = at.chapter_words_left;
-        book.progress_percent = at.percent.clamp(1, 100);
     }
     Ok(())
 }
@@ -481,6 +477,8 @@ fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, 
         authors: Vec::new(),
         first_published: None,
         chapter_title: None,
+        started_in: None,
+        estimate: false,
     }
 }
 

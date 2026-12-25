@@ -256,7 +256,8 @@ class _StepWords extends StatelessWidget {
         gap(3),
         text(line, PhoneText.second.size, color: quiet(context), tracking: -.2),
       ],
-      if (book.status == 'reading') ...[gap(10), PlaceLine(book.percent)],
+      if (book.status == 'reading')
+        if (book.share case final share?) ...[gap(10), PlaceLine(share)],
     ],
   );
 }

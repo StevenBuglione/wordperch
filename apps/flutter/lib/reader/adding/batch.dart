@@ -30,6 +30,10 @@ String _title(ReaderStrings words, ArrivalGroup batch) {
       : words.addingBatchAdded(shelved, shelved);
 }
 
+String _rest(ReaderStrings words, ArrivalGroup batch) => batch.shelved == 0
+    ? words.addingBatchFirst
+    : words.addingBatchRest(batch.shelved);
+
 String stopLabel(ReaderStrings words, ArrivalGroup batch) =>
     batch.items.every((item) => item.stoppable || item.failed)
     ? words.addingStop
@@ -46,7 +50,7 @@ class BatchCard extends StatelessWidget {
     final asks = batch.asking.length, refused = batch.refused.length;
     final stopped = batch.stopped.length;
     final note = [
-      if (!batch.done) words.addingBatchRest(batch.shelved),
+      if (!batch.done) _rest(words, batch),
       if (stopped > 0) words.addingBatchStopped(stopped, stopped),
       if (batch.done && asks > 0) words.addingBatchQuestions(asks, asks),
       if (batch.done && refused > 0) words.addingBatchRefused(refused, refused),
@@ -275,7 +279,7 @@ class BatchPage extends StatelessWidget {
                 ? batch.shelved == 0
                       ? null
                       : words.addingBatchReady
-                : words.addingBatchRest(batch.shelved),
+                : _rest(words, batch),
           ),
           if (stopped.isNotEmpty)
             ..._needs(

@@ -254,7 +254,9 @@ pub fn sketches(loads: Loads) -> Arc<dyn Sketches> {
     Arc::new(stage::Writing::new(loads))
 }
 
-pub fn ahead<C: crate::Config>(db: &Connection, reader: &str, edition: &str) -> Result<Ahead> {
+type Whole = (Vec<(String, String)>, Option<(String, i32)>);
+
+pub(crate) fn whole<C: crate::Config>(db: &Connection, reader: &str, edition: &str) -> Result<Whole> {
     let reach = <C::Evidence as wordperch_reading_api::evidence::Evidence<wordperch_store::Sqlite>>::confirmed_reach(
         db, reader, edition,
     )?;
@@ -263,10 +265,18 @@ pub fn ahead<C: crate::Config>(db: &Connection, reader: &str, edition: &str) -> 
         .query_map([edition], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let place = reach.place();
-    let place = place
-        .as_ref()
-        .map(|p| (p.href.as_str(), if p.whole { i32::MAX } else { p.offset }));
-    Ok(stage::ahead(&sections, place))
+    let place = place.map(|p| (p.href, if p.whole { i32::MAX } else { p.offset }));
+    Ok((sections, place))
+}
+
+pub fn ahead<C: crate::Config>(db: &Connection, reader: &str, edition: &str) -> Result<Ahead> {
+    let (sections, place) = whole::<C>(db, reader, edition)?;
+    let place = place.as_ref().map(|(href, offset)| (href.as_str(), *offset));
+    Ok(later(&sections, place))
+}
+
+pub(crate) fn later(sections: &[(String, String)], place: Option<(&str, i32)>) -> Ahead {
+    stage::ahead(sections, place)
 }
 
 #[cfg(test)]

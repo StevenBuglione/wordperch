@@ -61,11 +61,12 @@ pub fn carry_over<L: wordperch_reading_api::library::Library<wordperch_store::Sq
     book: &str,
     edition: &str,
     now: i64,
+    opening: bool,
 ) -> Result<i32> {
     db.execute(
-        "INSERT INTO reader_open_edition(principal_id, book_id, edition_id, opened_at) VALUES(?,?,?,?)
-         ON CONFLICT(principal_id, book_id) DO UPDATE SET edition_id=excluded.edition_id, opened_at=excluded.opened_at",
-        params![principal, book, edition, now],
+        "INSERT INTO reader_open_edition(principal_id, book_id, edition_id, opened_at) VALUES(?1,?2,?3,?4)
+         ON CONFLICT(principal_id, book_id) DO UPDATE SET edition_id=excluded.edition_id, opened_at=max(opened_at,excluded.opened_at)",
+        params![principal, book, edition, if opening { now } else { 0 }],
     )?;
     settle(db, principal, book, edition)?;
     let elsewhere: Vec<(String, String, i32, String)> = db

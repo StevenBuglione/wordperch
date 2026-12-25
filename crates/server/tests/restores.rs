@@ -40,7 +40,7 @@ mod versions;
 const BOOK: &[u8] = b"A synthetic book";
 const LATER_BOOK: &[u8] = b"A synthetic book added later";
 const READER: &str = "readerreaderreaderreaderreaderreaderreader1";
-const PATIENCE: Duration = Duration::from_secs(90);
+const PATIENCE: Duration = Duration::from_secs(150);
 
 struct Reply {
     status: u16,

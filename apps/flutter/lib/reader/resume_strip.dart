@@ -5,6 +5,8 @@ import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
+import 'book_standing.dart';
+import 'chapter_name.dart';
 import 'device_style.dart';
 import 'held_bar.dart';
 import 'held_book.dart';
@@ -61,13 +63,22 @@ class ResumeStrip extends ShelfPlayer {
       ReadingWay.focus => w.settingsFocus,
       ReadingWay.listen => w.settingsListen,
     };
-    final description = [
-      if (spot.chapter case final number?) w.libraryChapter(number),
+    final chapter = namedChapter(w, spot.chapter, spot.chapterTitle);
+    final pace = [
       if (spot.wpm case final speed?)
         w.readerWpm(speed)
-      else if (spot.percent > 0 || spot.chapter == null)
-        '${spot.percent}%',
-    ].join(' · ');
+      else if (spot.percent > 0 || chapter == null)
+        spot.here ? '${spot.percent}%' : w.readSoFarShort(book),
+    ].join();
+    final description = [?chapter, if (pace.isNotEmpty) pace].join(' · ');
+    Widget quiet(String words) => text(
+      words,
+      14,
+      lines: 1,
+      height: 1.16,
+      color: GlassSurface.quiet(context, Tones.of(context).coverCaption),
+      phone: PhoneText.note,
+    );
     void launch([Rect? release]) {
       final render = context.findRenderObject();
       if (render is RenderBox && render.hasSize) {
@@ -128,17 +139,15 @@ class ResumeStrip extends ShelfPlayer {
                             if (MediaQuery.textScalerOf(context).scale(1) <
                                 1.35)
                               Flexible(
-                                child: text(
-                                  description,
-                                  14,
-                                  lines: 1,
-                                  height: 1.16,
-                                  color: GlassSurface.quiet(
-                                    context,
-                                    Tones.of(context).coverCaption,
-                                  ),
-                                  phone: PhoneText.note,
-                                ),
+                                child: chapter == null
+                                    ? quiet(pace)
+                                    : Row(
+                                        children: [
+                                          Flexible(child: quiet(chapter)),
+                                          if (pace.isNotEmpty)
+                                            quiet(' · $pace'),
+                                        ],
+                                      ),
                               ),
                           ],
                         ),

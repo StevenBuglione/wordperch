@@ -57,6 +57,7 @@ String _problem(ReaderStrings words, ArrivalProblem? problem, int most) =>
       ArrivalProblem.protected => words.addingProblemProtected,
       ArrivalProblem.damaged => words.addingProblemDamaged,
       ArrivalProblem.empty => words.addingProblemEmpty,
+      ArrivalProblem.chapterTooLong => words.addingProblemChapterTooLong,
       ArrivalProblem.changed => words.addingProblemChanged,
       ArrivalProblem.noSpace => words.addingProblemNoSpace,
       ArrivalProblem.tooLarge => words.addingProblemTooLarge(
@@ -91,10 +92,17 @@ Asked asked(ReaderStrings words, Arrival arrival, BookQuestion question) {
       : words.addingBookBy(book.title, book.author);
   final count = question.choices.length;
   return switch (question.about) {
-    QuestionAbout.book => (ask: words.addingAskBook, clue: whose),
+    QuestionAbout.book => (
+      ask: question.single ? words.addingAskOneBook : words.addingAskBook,
+      clue: whose,
+    ),
     QuestionAbout.series => (ask: words.addingAskSeries, clue: whose),
+    QuestionAbout.author when question.single => (
+      ask: words.addingAskOneAuthor(arrival.subject),
+      clue: whose,
+    ),
     QuestionAbout.author => (
-      ask: words.addingAskAuthor(book.author),
+      ask: words.addingAskAuthor(arrival.subject),
       clue: count == 2
           ? words.addingTwoWriters
           : words.addingWritersCouldBe(count, count),
@@ -105,16 +113,18 @@ Asked asked(ReaderStrings words, Arrival arrival, BookQuestion question) {
 Asked wanted(ReaderStrings words, Arrival arrival, BookQuestion question) =>
     question.about == QuestionAbout.author
     ? (
-        ask: words.addingFindAuthor(arrival.book!.author),
+        ask: words.addingFindAuthor(arrival.subject),
         clue: words.addingFindAuthorWhere,
       )
     : (ask: words.addingFindBook, clue: words.addingFindBookWhere);
 
-String noneOf(ReaderStrings words, QuestionAbout about) => switch (about) {
-  QuestionAbout.book => words.addingNoneOfThese,
-  QuestionAbout.series => words.addingOnItsOwn,
-  QuestionAbout.author => words.addingSomeoneElse,
-};
+String noneOf(ReaderStrings words, BookQuestion question) =>
+    switch (question.about) {
+      QuestionAbout.book when question.single => words.addingAnotherBook,
+      QuestionAbout.book => words.addingNoneOfThese,
+      QuestionAbout.series => words.addingOnItsOwn,
+      QuestionAbout.author => words.addingSomeoneElse,
+    };
 
 CoverRef coverOf(NewBook book) => CoverRef(
   id: book.id,
@@ -127,6 +137,7 @@ String originOf(ReaderStrings words, BookFact fact) => switch (fact.origin) {
   FactOrigin.file => words.addingFromFile,
   FactOrigin.person when fact.yours => words.addingFromYou,
   FactOrigin.person => words.addingFromSomeone,
+  FactOrigin.library => words.addingFromLibrary,
   FactOrigin.source => words.addingFromSource(fact.source ?? 'WordPerch'),
 };
 

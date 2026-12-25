@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/adding/shared.dart';
 import '../data/api.dart';
 import '../data/book_privacy.dart';
 import '../data/catalog.dart';
@@ -10,6 +11,7 @@ import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'adding/desk.dart';
+import 'adding/shared.dart';
 import 'book_keep.dart';
 import 'book_menu_answers.dart';
 import 'collections/membership.dart';
@@ -30,13 +32,14 @@ class BookActions extends StatefulWidget {
     this.book, {
     this.compact = false,
     this.preview = false,
+    this.shared = false,
     this.asked,
     this.answers,
     super.key,
   });
   final BookMenuAnswers? answers;
   final Future<Json>? asked;
-  final bool compact, preview;
+  final bool compact, preview, shared;
   final LibrarySession session;
   final CatalogBook book;
   @override
@@ -66,6 +69,7 @@ class _BookActions extends State<BookActions> {
   static const _unanswered = <String, dynamic>{};
   late Future<Json> request = widget.asked ?? fetch();
   bool busy = false;
+  late final shared = SharedBooks(widget.session.api);
   BookMenuAnswers? _own;
   late final BookMenuAnswers answers =
       widget.answers ?? (_own = BookMenuAnswers(widget.session, widget.book));
@@ -106,6 +110,17 @@ class _BookActions extends State<BookActions> {
   }
 
   Future<Json> fetch() => widget.session.browse.marks(widget.book.id);
+
+  bool get removable =>
+      widget.shared &&
+      !widget.preview &&
+      widget.session.adding?.ofBook(widget.book.id) == null;
+
+  Future<void> removeForAll() async {
+    if (busy || !await removeShared(context, shared, widget.book.id)) return;
+    if (mounted) Navigator.pop(context, BookMenuResult.returned);
+  }
+
   Future<void> change(Future<void> Function() task) async {
     if (!mounted || busy) return;
     setState(() => busy = true);
@@ -358,6 +373,13 @@ class _BookActions extends State<BookActions> {
                   Icons.restart_alt,
                   destructive: true,
                 ),
+                if (removable)
+                  GlassMenuItem(
+                    removeForAll,
+                    w.addingRemove,
+                    Icons.delete_outline,
+                    destructive: true,
+                  ),
               ],
             ],
             heading: preview ? widget.book.title : null,
@@ -482,6 +504,12 @@ class _BookActions extends State<BookActions> {
             title: Text(context.words.clientReportABookIssue),
             onTap: busy ? null : report,
           ),
+          if (removable)
+            ListTile(
+              leading: const WpGlyph(Icons.delete_outline),
+              title: Text(context.words.addingRemove),
+              onTap: busy ? null : removeForAll,
+            ),
         ],
       );
     },
