@@ -32,10 +32,16 @@ fn plain(error: Error) -> Result<Failure, Error> {
 }
 
 impl Registries {
-    pub(super) async fn trusted(&self, id: &str) -> Result<(RegistryOut, Keys), Error> {
+    pub(super) async fn trusted(&self, id: &str) -> Result<(RegistryOut, Keys, super::Oci), Error> {
         let id = id.to_owned();
         let wordperch = self.wordperch.clone();
-        self.blocking(move |db| registry_and_keys(db, &id, wordperch)).await
+        let this = self.clone();
+        self.blocking(move |db| {
+            let (source, keys) = registry_and_keys(db, &id, wordperch)?;
+            let client = this.source(db, &source)?;
+            Ok((source, keys, client))
+        })
+        .await
     }
 
     pub(super) async fn blocks(&self) -> Result<Blocks, Error> {
@@ -59,8 +65,8 @@ impl Registries {
         let origins = self.blocking(|db| Ok(rows::installs(db)?)).await?;
         for registry in registries {
             let read = async {
-                let (_, keys) = self.trusted(&registry.id).await?;
-                Ok::<_, Error>(self.oci.catalog(&registry.url, &keys).await?)
+                let (_, keys, client) = self.trusted(&registry.id).await?;
+                Ok::<_, Error>(client.catalog(&registry.url, &keys).await?)
             };
             let opened = match read.await {
                 Ok(opened) => opened,
@@ -104,8 +110,12 @@ impl Registries {
     pub(crate) async fn refresh_blocks(&self) -> Result<bool, Error> {
         let mut changed = false;
         for registry in self.registries()?.registries {
-            let (_, keys) = self.trusted(&registry.id).await?;
-            let found = match self.oci.blocked(&registry.url, &keys).await {
+            let (_, keys, client) = match self.trusted(&registry.id).await {
+                Ok(source) => source,
+                Err(Error::Refused(_)) => continue,
+                Err(error) => return Err(error),
+            };
+            let found = match client.blocked(&registry.url, &keys).await {
                 Ok(Some(found)) => found,
                 Ok(None) => continue,
                 Err(failure) => {

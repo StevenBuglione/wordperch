@@ -49,6 +49,7 @@ async fn what_the_standard_tools_publish_installs_and_updates() {
     let host = setting("WORDPERCH_LIVE_REGISTRY");
     let add = |catalog: &str, key: &str| {
         let input = RegistryInput {
+            access: None,
             label: "Live".into(),
             url: format!("{host}/{catalog}"),
             public_keys: vec![setting(key)],

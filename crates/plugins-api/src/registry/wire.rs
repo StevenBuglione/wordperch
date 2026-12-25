@@ -68,6 +68,7 @@ pub struct RegistryInput {
     pub label: String,
     pub url: String,
     pub public_keys: Vec<String>,
+    pub access: Option<wordperch_contract::types::PluginPullAccess>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

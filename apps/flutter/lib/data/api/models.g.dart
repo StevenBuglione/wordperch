@@ -16184,6 +16184,38 @@ final class PluginProgram {
   };
 }
 
+final class PluginPullAccess {
+  const PluginPullAccess({
+    required this.path,
+    this.username,
+    required this.secret,
+    this.ca,
+    this.expiresAt,
+  });
+
+  factory PluginPullAccess.fromJson(Json json) => PluginPullAccess(
+    path: switch (json['path']) { final v? => v as String, _ => throw const FormatException('path') },
+    username: switch (json['username']) { null => null, final v => v as String },
+    secret: switch (json['secret']) { final v? => v as String, _ => throw const FormatException('secret') },
+    ca: switch (json['ca']) { null => null, final v => v as String },
+    expiresAt: switch (json['expiresAt']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String path;
+  final String? username;
+  final String secret;
+  final String? ca;
+  final int? expiresAt;
+
+  Json toJson() => {
+    'path': path,
+    if (username != null) 'username': username!,
+    'secret': secret,
+    if (ca != null) 'ca': ca!,
+    if (expiresAt != null) 'expiresAt': expiresAt!,
+  };
+}
+
 final class PluginRegistry {
   const PluginRegistry({
     required this.id,
@@ -16298,22 +16330,26 @@ final class PluginRegistryInput {
     required this.label,
     required this.url,
     required this.publicKeys,
+    this.access,
   });
 
   factory PluginRegistryInput.fromJson(Json json) => PluginRegistryInput(
     label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
     url: switch (json['url']) { final v? => v as String, _ => throw const FormatException('url') },
     publicKeys: switch (json['publicKeys']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('publicKeys') },
+    access: switch (json['access']) { null => null, final v => PluginPullAccess.fromJson(v as Json) },
   );
 
   final String label;
   final String url;
   final List<String> publicKeys;
+  final PluginPullAccess? access;
 
   Json toJson() => {
     'label': label,
     'url': url,
     'publicKeys': publicKeys,
+    if (access != null) 'access': access!.toJson(),
   };
 }
 

@@ -3,6 +3,7 @@ pub mod channel;
 mod oci;
 mod offers;
 mod rows;
+mod vault;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -117,6 +118,7 @@ type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 pub struct Registries {
     store: Arc<Store>,
     oci: Oci,
+    owner_key: Option<wordperch_plugins_api::registry::OwnerKey>,
     now: Clock,
     wordperch: Keys,
 }
@@ -156,6 +158,7 @@ impl Registries {
         Ok(Self {
             store,
             oci: Oci::new()?,
+            owner_key: None,
             wordperch: signing::wordperch_keys(),
             now: Arc::new(|| {
                 SystemTime::now()
@@ -243,19 +246,21 @@ impl Registries {
                 )));
             }
             rows::insert_registry(db, &registry, &keys)?;
+            if let Some(pull) = &input.access {
+                self.save_access(db, &registry, Some(pull))?;
+            }
             Ok(())
         })?;
         Ok(registry)
     }
 
     pub fn remove(&self, id: &str) -> Result<bool, Error> {
-        self.store
-            .write(|db| rows::remove_registry(db, id).map_err(Error::from))
+        self.store.write(|db| vault::forget(db, id))
     }
 
     pub async fn listing(&self, id: &str, host: &impl Host) -> Result<Listing, Error> {
-        let (registry, keys) = self.trusted(id).await?;
-        let opened = self.oci.catalog(&registry.url, &keys).await?;
+        let (registry, keys, source) = self.trusted(id).await?;
+        let opened = source.catalog(&registry.url, &keys).await?;
         let installed: HashMap<String, Installed> = host.plugins().into_iter().map(|p| (p.id.clone(), p)).collect();
         let origins = self.blocking(|db| Ok(rows::installs(db)?)).await?;
         let plugins = opened
@@ -302,8 +307,8 @@ impl Registries {
         host: &H,
         consent: Consent,
     ) -> Result<H::Info, Error> {
-        let (registry, keys) = self.trusted(id).await?;
-        let opened = self.oci.catalog(&registry.url, &keys).await?;
+        let (registry, keys, source) = self.trusted(id).await?;
+        let opened = source.catalog(&registry.url, &keys).await?;
         let entry = asked_for(&opened.catalog.plugins, request)?;
         let blocks = self.blocks().await?;
         refuse_blocked(&blocks, &registry.id, entry, &opened.signed_by, None)?;
@@ -321,7 +326,7 @@ impl Registries {
         if !matches!(check.action, "install" | "update") {
             return Err(refusal(&check).into());
         }
-        let download = self.oci.package(&registry.url, entry, &keys).await?;
+        let download = source.package(&registry.url, entry, &keys).await?;
         refuse_blocked(
             &blocks,
             &registry.id,
