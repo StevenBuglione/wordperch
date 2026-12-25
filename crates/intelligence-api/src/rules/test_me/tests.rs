@@ -69,13 +69,17 @@ fn here(limit: &Scope) -> Option<(&str, i32)> {
 
 fn round(limit: &Scope, kept: Kept<'_>, judges: bool, whose: &str) -> Round {
     let numbered = whole();
-    super::round(&chapters(limit, kept, here(limit), Some(&numbered)), judges, whose)
+    super::round(
+        &chapters(limit, kept, here(limit), ("The Lamps", Some(&numbered))),
+        judges,
+        whose,
+    )
 }
 
 fn judging(limit: &Scope, said: &str) -> Option<Judging> {
     let numbered = whole();
     super::judging(
-        &chapters(limit, Kept::default(), here(limit), Some(&numbered)),
+        &chapters(limit, Kept::default(), here(limit), ("The Lamps", Some(&numbered))),
         "The Lamps",
         said,
     )
@@ -372,7 +376,7 @@ fn a_judged_point_may_use_the_readers_own_names_but_never_the_books_later_ones()
     let limit = read(&sections, ("c4", 600));
     let said = "Aragorn lost his oar, and somebody hid it.";
     let numbered = whole();
-    let chapters = chapters(&limit, Kept::default(), here(&limit), Some(&numbered));
+    let chapters = chapters(&limit, Kept::default(), here(&limit), ("The Lamps", Some(&numbered)));
     let judging = judging(&limit, said).unwrap();
     assert!(judging.passages.iter().all(|passage| passage.chapter == 3));
     let at = judging

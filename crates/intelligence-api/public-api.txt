@@ -275,6 +275,7 @@ rules::numbers::impl < 'a >Numbers < 'a >::fn of (contents : Option < & 'a Conte
 rules::numbers::impl < 'a >Numbers < 'a >::fn put (& self , spot : & mut Spot)
 rules::numbers::impl < 'a >Numbers < 'a >::fn read (& self , limit : & Scope , place : Option < (& str , i32) >) -> Vec < Chapter >
 rules::numbers::impl < 'a >Numbers < 'a >::fn scope (& self , limit : & Scope , place : Option < (& str , i32) >) -> Scope
+rules::numbers::pub use names :: { Name , Names } ;
 rules::page_talk::fn answers_about_writing (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn asks_to_write (said : & str) -> bool
 rules::page_talk::fn says_how_notes_are_kept (said : & str) -> bool
@@ -370,9 +371,9 @@ rules::study::pub use super :: ask :: { Challenge , StudySource } ;
 rules::test_me::# [derive (Debug , Clone , Copy , Default)] pub struct Kept < 'a > { pub told : Option < & 'a Told < Cited > > , pub ask : Option < & 'a Ask < Cited > > , }
 rules::test_me::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] # [serde (rename_all = "lowercase")] pub enum Kind { Order , Voice , Place , Words , }
 rules::test_me::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] pub struct Lit { pub start : i32 , pub end : i32 , }
-rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Choice { pub id : String , pub text : String , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , }
-rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Question { pub id : String , pub kind : Kind , pub choices : Vec < Choice > , pub answer : Vec < String > , pub from : Cited , # [serde (skip_serializing_if = "Option::is_none")] pub lit : Option < Lit > , # [serde (skip_serializing_if = "Option::is_none")] pub prompt : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub judged : Option < bool > , }
-rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Round { pub round : String , pub chapters : Vec < Chapter > , pub questions : Vec < Question > , }
+rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Choice { pub id : String , pub text : String , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub name : Option < i32 > , }
+rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Question { pub id : String , pub kind : Kind , pub choices : Vec < Choice > , pub answer : Vec < String > , pub from : Cited , # [serde (skip_serializing_if = "Option::is_none")] pub lit : Option < Lit > , # [serde (skip_serializing_if = "Option::is_none")] pub prompt : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub name : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub judged : Option < bool > , }
+rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Round { pub round : String , pub chapters : Vec < Chapter > , # [serde (skip_serializing_if = "Vec::is_empty")] pub names : Vec < Name > , pub questions : Vec < Question > , }
 rules::test_me::fn round (chapters : & Chapters , judges : bool , whose : & str) -> Round
 rules::test_me::pub use chapters :: { Chapters , chapters } ;
 rules::test_me::pub use judge :: { Judged , Judging , LONGEST_SAID , judged , judging , said } ;

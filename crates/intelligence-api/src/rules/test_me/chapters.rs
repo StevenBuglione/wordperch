@@ -17,10 +17,15 @@ pub struct Chapters {
     pub(super) ask: Option<Ask<Cited>>,
 }
 
-pub fn chapters(limit: &Scope, kept: Kept<'_>, place: Option<(&str, i32)>, contents: Option<&Contents>) -> Chapters {
+pub fn chapters(
+    limit: &Scope,
+    kept: Kept<'_>,
+    place: Option<(&str, i32)>,
+    (book, contents): (&str, Option<&Contents>),
+) -> Chapters {
     let printed = Numbers::of(contents);
     let names = if printed.is_empty() {
-        Names::of(contents)
+        Names::of(contents, book)
     } else {
         Names::default()
     };

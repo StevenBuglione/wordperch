@@ -12,7 +12,12 @@ fn asked(titles: [&str; 4], judges: bool) -> (Round, Chapters) {
         .collect();
     let contents = contents(&rows, &sections);
     let place = ("two", i32::try_from(fourth + 40).unwrap());
-    let chapters = chapters(&read(&sections, place), Kept::default(), Some(place), Some(&contents));
+    let chapters = chapters(
+        &read(&sections, place),
+        Kept::default(),
+        Some(place),
+        ("The Ferry", Some(&contents)),
+    );
     (super::super::round(&chapters, judges, "one"), chapters)
 }
 
@@ -96,7 +101,7 @@ fn a_judged_answer_carries_no_made_up_number() {
 fn no_question_needs_a_chapter_in_a_book_without_contents() {
     let sections = story();
     let limit = read(&sections, ("c4", 600));
-    let without = chapters(&limit, by_path(&told(&limit, PATH)), None, None);
+    let without = chapters(&limit, by_path(&told(&limit, PATH)), None, ("", None));
     let round = super::super::round(&without, false, "one");
     let kinds: Vec<Kind> = round.questions.iter().map(|one| one.kind).collect();
     assert_eq!(kinds, [Kind::Order, Kind::Voice], "these need no chapter");

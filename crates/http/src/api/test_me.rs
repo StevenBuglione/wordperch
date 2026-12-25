@@ -94,8 +94,12 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(Private::Before, result))
 }
 
-async fn look<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> wordperch_store::Result<Look> {
-    let (reader, book) = (reader.to_owned(), book.to_owned());
+async fn look<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+    (book, title): (&str, &str),
+) -> wordperch_store::Result<Look> {
+    let (reader, book, title) = (reader.to_owned(), book.to_owned(), title.to_owned());
     let (owned, seen) = api
         .db(move |store| {
             store.read(|db| {
@@ -119,7 +123,7 @@ async fn look<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> wordp
         };
         let place = seen.stopped.as_ref().map(|stopped| &stopped.place);
         let here = place.map(|place| (place.href.as_str(), place.offset));
-        let chapters = chapters(&seen.limit, kept, here, contents.as_deref());
+        let chapters = chapters(&seen.limit, kept, here, (&title, contents.as_deref()));
         let edition = owned.as_ref().map_or("", |owned| owned.edition.as_str());
         let place = here.map_or_else(String::new, |(href, offset)| format!("{href}\n{offset}"));
         let round = round(&chapters, seen.asks, &format!("{edition}\n{place}"));
@@ -140,8 +144,8 @@ async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool)
 
 async fn show<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
-    with_book_titled(api, &reader, &book).await?;
-    let mut look = look(api, &reader.grant.id, &book).await?;
+    let title = with_book_titled(api, &reader, &book).await?;
+    let mut look = look(api, &reader.grant.id, (&book, &title)).await?;
     let judges = match &look.owned {
         Some(owned) => filling::choice(api, owned, judging::TASK).await?.is_some(),
         None => false,
@@ -168,7 +172,7 @@ async fn judge<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
     };
     let reader = signed_in(api, &call.parts, display).await?;
     let title = with_book_titled(api, &reader, &book).await?;
-    let look = look(api, &reader.grant.id, &book).await?;
+    let look = look(api, &reader.grant.id, (&book, &title)).await?;
     if look.round.round != answered.round {
         return Ok(stream(&Verdict::from(State::None), None));
     }

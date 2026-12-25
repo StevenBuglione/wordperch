@@ -313,7 +313,7 @@ fn a_paragraph_cut_in_two_by_a_block_is_one_again() {
 
 fn names(rows: &[Row<'_>], sections: &[(String, String)]) -> Vec<(String, Option<String>)> {
     let contents = contents(rows, sections);
-    let every = Names::of(Some(&contents)).every;
+    let every = Names::of(Some(&contents), "The Ferry: A Tale").every;
     every.into_iter().map(|name| (name.title, name.part)).collect()
 }
 
@@ -333,13 +333,21 @@ fn chapters_are_named_and_the_pages_around_them_are_not() {
     let rows = [
         ("Title Page", None, "cover", 0),
         ("Also by the Ferryman", None, "cover", 40),
+        ("THE. FERRY", None, "cover", 80),
         ("Prologue", None, "one", 0),
         ("The Birch", None, "one", begins(&sections, "one", "Birch")),
         ("The Cedar", None, "two", 0),
-        ("At the river", Some(4), "two", 300),
+        ("At the river", Some(5), "two", 300),
+        ("The Ferry", None, "two", 500),
         ("Acknowledgements", None, "after", 0),
+        ("The Full Project Gutenberg\u{2122} License", None, "after", 60),
     ];
-    let expected = [("Prologue", None), ("The Birch", None), ("The Cedar", None)];
+    let expected = [
+        ("Prologue", None),
+        ("The Birch", None),
+        ("The Cedar", None),
+        ("The Ferry", None),
+    ];
     assert_eq!(names(&rows, &sections), named(&expected));
 }
 
@@ -385,7 +393,7 @@ fn chapters_inside_one_heading_for_the_whole_book_are_named() {
 
 #[test]
 fn a_book_without_contents_has_no_names() {
-    assert_eq!(Names::of(None).every, []);
+    assert_eq!(Names::of(None, "The Ferry").every, []);
     let sections = files(&[("one", &["Alder"])]);
     assert_eq!(names(&[("Cover", None, "one", 0)], &sections), []);
 }

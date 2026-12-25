@@ -101,8 +101,13 @@ fn around(title: &str) -> bool {
         .trim_end_matches('.')
         .to_lowercase()
         .replace('\u{2019}', "'");
-    let plain = plain.replace('-', " ");
+    let plain = plain.replace('-', " ").replace('\u{2122}', "");
     AROUND.contains(&plain.as_str()) || AROUND_BEGINS.iter().any(|begins| plain.starts_with(begins))
+}
+
+fn words(text: &str) -> Vec<String> {
+    let every = text.split(|c: char| !c.is_alphanumeric());
+    every.filter(|word| !word.is_empty()).map(str::to_lowercase).collect()
 }
 
 fn nodes(contents: &Contents) -> Vec<Node<'_>> {
@@ -157,8 +162,11 @@ fn chapters_at(nodes: &[Node<'_>]) -> u8 {
     depth
 }
 
-fn named(nodes: &[&Node<'_>], depth: u8) -> Option<Name> {
-    let own = |node: &&&Node<'_>| (node.entry.depth == depth || node.holds == 0) && !around(&node.entry.title);
+fn named(nodes: &[&Node<'_>], depth: u8, is_book: impl Fn(&str) -> bool) -> Option<Name> {
+    let own = |node: &&&Node<'_>| {
+        let title = &node.entry.title;
+        (node.entry.depth == depth || node.holds == 0) && !around(title) && !is_book(title)
+    };
     let mut own = nodes.iter().filter(own);
     let only = own.next().filter(|_| own.next().is_none())?;
     Some(Name {
@@ -168,7 +176,7 @@ fn named(nodes: &[&Node<'_>], depth: u8) -> Option<Name> {
 }
 
 impl<'a> Names<'a> {
-    pub fn of(contents: Option<&'a Contents>) -> Self {
+    pub fn of(contents: Option<&'a Contents>, book: &str) -> Self {
         let Some(contents) = contents else {
             return Self::default();
         };
@@ -176,13 +184,15 @@ impl<'a> Names<'a> {
         let depth = chapters_at(&nodes);
         let mut shown: Vec<&Node<'_>> = nodes.iter().filter(|node| node.entry.depth <= depth).collect();
         shown.sort_by_key(|node| node.at);
-        let mut every = Vec::new();
+        let book = words(book);
+        let is_book = |title: &str| book.starts_with(&words(title));
+        let mut every: Vec<Name> = Vec::new();
         let mut divisions = Vec::new();
         for same in shown.chunk_by(|a, b| a.at == b.at) {
             let Some(first) = same.first() else {
                 continue;
             };
-            let name = named(same, depth);
+            let name = named(same, depth, |title| every.is_empty() && is_book(title));
             let chapter = name.as_ref().map(|_| Chapter {
                 number: int(every.len() + 1),
                 title: None,

@@ -59,7 +59,7 @@ When a book prints no usable numbers, `chapters` is empty and `names` holds ever
 
 - `part` is the heading above a chapter. It tells "Chapter 1" of Book One from "Chapter 1" of Book Two. It is left out when the book has only one.
 - `name` is a position in `names`. In a question it is the chapter `from` is in: the right answer for `place`, and the chapter to tell about for `words` without a prompt. In a choice of `order` it is that step's chapter.
-- Pages around the book, such as the cover, a preface or the acknowledgements, have no name here.
+- Pages around the book, such as the cover, a preface or the acknowledgements, have no name here. Neither does an entry before the first chapter that is the book's own title.
 - Two chapters can have the same name and part. They stay in the list, but no question asks for one of them.
 - A book without a table of contents has neither numbers nor names. It gets no `place` and no question about a whole chapter.
 
