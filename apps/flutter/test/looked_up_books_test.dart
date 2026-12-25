@@ -309,7 +309,7 @@ void main() {
     ),
     (
       LookupClosed.unsaid,
-      'This book isn’t looked up. You can type in what you know.',
+      'This book can’t be looked up. You can type in what you know.',
     ),
   ]) {
     for (final lookup in [null, ...BookIdentity.values]) {
