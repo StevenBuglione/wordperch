@@ -28,10 +28,11 @@ class ShelvedLook {
 
   static const wide = 200.0, space = 40.0, columns = 6, edge = 80.0;
   static const poster = Size(wide, 300);
-  static const title = 26.0, note = 22.0, _under = 14.0;
+  static const title = 26.0, note = 22.0, _under = 14.0, _beyond = 24.0;
+  static const _drop = 12.0;
 
   static const books = ShelvedLook(tall: 300, step: 360);
-  static const groups = ShelvedLook(tall: 236, step: 366, named: true);
+  static const groups = ShelvedLook(tall: 252, step: 382, named: true);
   static const authors = ShelvedLook(
     tall: wide,
     step: 330,
@@ -46,7 +47,10 @@ class ShelvedLook {
             CouchSize.lines(context, note, 1)
       : tall;
 
-  double between(BuildContext context) => math.max(36, step - extent(context));
+  double between(BuildContext context) => math.max(
+    named ? _drop + CouchSize.lines(context, title, 1) + 8 : 36,
+    step - extent(context),
+  );
 }
 
 class Shelved extends StatelessWidget {
@@ -66,7 +70,10 @@ class Shelved extends StatelessWidget {
   Widget build(BuildContext context) {
     final up = Standing.of(context);
     return OverflowBox(
-      alignment: AlignmentDirectional.topStart,
+      alignment: look.centered
+          ? Alignment.topCenter
+          : AlignmentDirectional.topStart,
+      maxWidth: ShelvedLook.wide + (look.named ? ShelvedLook._beyond : 0),
       maxHeight: double.infinity,
       child: Column(
         crossAxisAlignment: look.centered
@@ -86,7 +93,7 @@ class Shelved extends StatelessWidget {
           AnimatedContainer(
             duration: motion(context, CouchLook.change.inMilliseconds),
             curve: Curves.easeOutCubic,
-            height: ShelvedLook._under + (up ? 12 : 0),
+            height: ShelvedLook._under + (up ? ShelvedLook._drop : 0),
           ),
           Column(
             crossAxisAlignment: look.centered
@@ -98,7 +105,8 @@ class Shelved extends StatelessWidget {
                 ShelvedLook.title,
                 weight: FontWeight.w600,
                 tracking: -.3,
-                lines: 1,
+                lines: up && look.named ? 2 : 1,
+                align: look.centered ? TextAlign.center : null,
               ),
               if (note case final line? when look.named)
                 text(
@@ -120,7 +128,7 @@ class FannedCovers extends StatelessWidget {
   final LibrarySession session;
   final List<CoverRef> books;
 
-  static const _peek = 24.0, _widest = 152.0, _less = .09;
+  static const _peek = 16.0, _widest = 168.0, _less = .09;
 
   @override
   Widget build(BuildContext context) {

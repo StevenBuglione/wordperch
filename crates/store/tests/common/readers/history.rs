@@ -536,4 +536,12 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             r#"INSERT INTO reader_catch_up VALUES('alice','harbor-e','harbor','c1.xhtml',18,1,'small',1700005200,'{"now":{"text":"The gulls are back.","from":[{"chapter":1,"href":"c1.xhtml","start":11,"end":18}]},"open":[],"present":[],"ideas":false,"path":[]}')"#,
         ],
     ),
+    (
+        super::TIDIED_UP,
+        &[
+            r#"INSERT INTO tidy_step VALUES('step-1','author','joined','Mara Ellison','["Ellison, Mara","Mara Ellison"]',1700007000),('step-2','series','apart','Harbour','["Harbour","Harbours"]',1700007100)"#,
+            "INSERT INTO tidy_joined VALUES('author','kavita','person-9','kavita','person-1','kavita','person-1','step-1')",
+            "INSERT INTO tidy_apart VALUES('series','kavita','series-1','kavita','series-9','step-2')",
+        ],
+    ),
 ];

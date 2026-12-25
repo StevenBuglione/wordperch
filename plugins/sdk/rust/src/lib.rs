@@ -44,6 +44,8 @@ pub use imports::testing;
 pub use imports::{clock, http, library, log, reader_storage, settings, storage};
 pub use plugin::Plugin;
 pub use router::{Handler, Router, match_path};
+pub use speech::times as speech_times;
+pub use speech::times::{Word, WordPlaces};
 pub use speech::{Audio, MOST_TEXT, Reading, SpeechFailure, SpeechRequest, Voice};
 pub use text::java_double;
 pub use view::{ButtonStyle, ChoiceOption, TextStyle, ViewNode, limits as view_limits};
@@ -93,6 +95,15 @@ macro_rules! export {
 
         #[cfg(not(target_arch = "wasm32"))]
         const _: fn() = || $crate::backup_storage::exported::<__WordPerchExports>();
+    };
+    ($plugin:ty, word_times) => {
+        $crate::export!($plugin);
+
+        #[cfg(target_arch = "wasm32")]
+        $crate::speech_times::bindings::export_part!(__WordPerchExports with_types_in $crate::speech_times::bindings);
+
+        #[cfg(not(target_arch = "wasm32"))]
+        const _: fn() = || $crate::speech_times::exported::<__WordPerchExports>();
     };
     ($plugin:ty, facts) => {
         $crate::export!($plugin);

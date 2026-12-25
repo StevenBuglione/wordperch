@@ -385,6 +385,7 @@
           ./plugins/sdk/rust/src/manifest/terminal.rs
           ./plugins/sdk/rust/src/manifest/thinking.rs
           ./plugins/sdk/rust/src/manifest/voice.rs
+          ./plugins/sdk/rust/src/speech/places.rs
           ./plugins/sdk/cli/src/release.rs
           ./plugins/sdk/cli/src/release
           ./plugins/sdk/harness/src/checks.rs

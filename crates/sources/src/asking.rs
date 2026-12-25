@@ -5,7 +5,7 @@ use wordperch_sources_api::records::{
     Identifier, KnownWork, PersonLookup, PersonQuery, PersonRecord, Question, RECORD_SHAPE,
 };
 use wordperch_sources_api::source::{Answer, Introduction};
-use wordperch_sources_api::{Ask, Finding, Progress, SourceFacts, Subject, Who, Writer};
+use wordperch_sources_api::{Ask, Finding, Progress, SamePerson, SourceFacts, Subject, Who, Writer};
 use wordperch_store::CachedReads as _;
 
 use crate::matching::{self, Chosen};
@@ -457,6 +457,24 @@ pub(crate) fn facts(db: &Connection, who: Who<'_>) -> rusqlite::Result<Vec<Sourc
             facts: one.record.facts,
         })
         .collect())
+}
+
+pub(crate) fn same_people(db: &Connection) -> rusqlite::Result<Vec<SamePerson>> {
+    db.prepare_cached(
+        "SELECT p.connection_id, p.person_id, p.source, s.name, json_extract(p.record,'$.id')
+         FROM person_record p JOIN source_state s ON s.source=p.source
+         WHERE p.outcome='found' AND s.enabled=1 AND json_extract(p.record,'$.id') IS NOT NULL",
+    )?
+    .query_map([], |r| {
+        Ok(SamePerson {
+            connection: r.get(0)?,
+            person: r.get(1)?,
+            source: r.get(2)?,
+            name: r.get(3)?,
+            record: r.get(4)?,
+        })
+    })?
+    .collect()
 }
 
 pub(crate) fn known(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {

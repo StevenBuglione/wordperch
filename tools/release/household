@@ -1433,7 +1433,10 @@ def sign_tv_package(src, number):
     unsigned = src / "apps/flutter/build/native/tv-household/reader.apk"
     verify_tv_package(tools, unsigned, number)
     signed = unsigned.with_name("household.apk")
-    require(not signed.exists() and not signed.is_symlink(), "Unexpected household package")
+    # A TV step that stopped after signing leaves its copy behind; the next one signs afresh.
+    require(not signed.is_symlink() and (signed.is_file() or not signed.exists()), "Unexpected household package")
+    for leftover in (signed, signed.with_name(signed.name + ".idsig")):
+        leftover.unlink(missing_ok=True)
     for key in keys:
         run(tools / "apksigner", "sign", "--ks", key, "--ks-key-alias", "androiddebugkey",
             "--ks-pass", "env:ANDROID_DEBUG_PASSWORD", "--key-pass", "env:ANDROID_DEBUG_PASSWORD",

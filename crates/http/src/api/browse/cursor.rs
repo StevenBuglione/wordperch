@@ -22,6 +22,7 @@ pub(super) struct Cursor {
     pub(super) page: i64,
     pub(super) total: i64,
     pub(super) after: Option<Vec<Key>>,
+    pub(super) by_letter: bool,
 }
 
 pub(super) fn context(reader: &Reader, scope: &str) -> Vec<u8> {
@@ -54,6 +55,9 @@ pub(super) fn encode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, cu
     body.insert("t".into(), json!(cursor.total));
     if let Some(after) = &cursor.after {
         body.insert("k".into(), Value::Array(after.iter().map(key_json).collect()));
+    }
+    if cursor.by_letter {
+        body.insert("l".into(), json!(true));
     }
     let plain = format!("{}:{}", now() + CURSOR_SECONDS, Value::Object(body));
     let sealed = aead
@@ -98,7 +102,12 @@ pub(super) fn decode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, va
         ),
         _ => None,
     };
-    Ok(Cursor { page, total, after })
+    Ok(Cursor {
+        page,
+        total,
+        after,
+        by_letter: body.get("l").and_then(Value::as_bool).unwrap_or(false),
+    })
 }
 
 pub(super) fn url_decoder() -> base64::engine::GeneralPurpose {

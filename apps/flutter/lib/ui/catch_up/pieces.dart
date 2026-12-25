@@ -9,7 +9,7 @@ import 'look.dart';
 class LeafButton extends StatelessWidget {
   const LeafButton(this.label, this.icon, this.run, {this.held, super.key});
   final String label;
-  final IconData icon;
+  final IconData? icon;
   final VoidCallback run;
   final VoidCallback? held;
 
@@ -33,7 +33,7 @@ class LeafButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
           children: [
-            WpGlyph(icon, size: 20, color: look.ink),
+            if (icon case final mark?) WpGlyph(mark, size: 20, color: look.ink),
             Flexible(
               child: Text(
                 label,

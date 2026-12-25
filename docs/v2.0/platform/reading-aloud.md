@@ -46,9 +46,39 @@ saving, so a wrong address or key is refused at once.
 - A failure is one of seven kinds, such as a refused key or no credit left. Listen then carries on with the device's own
   voice and says so.
 
+## When each word is spoken
+
+A service that makes a voice often knows when it says each word. A plugin can pass that on (plugin API 2.9), so the app
+can mark the word being read instead of the sentence.
+
+- **For a plugin:** return `true` from `Reading::tells_words` and the words from `Reading::words`, and export with
+  `export!(MyPlugin, word_times)`. `WordPlaces` finds a service's words in the text. plugin.json needs no entry, and
+  `apiMinor` can stay as it is: an older server loads the plugin and never asks for the times. `hello-voice` shows it
+  with a made-up service path, `v1/audio/speech/timed`.
+- **The server checks every word** and leaves out one it can't rely on. A word must be a whole word inside the text, come
+  after the one before it and end before the sound does. The server measures the sound itself, for MP3, WAV, Ogg and AAC.
+  It can't measure FLAC, so a reading in FLAC has no word times. A plugin that sends wrong times gets a warning in the log,
+  with a count and never the text.
+- **Times arrive with the audio.** A word is sent just before the part of the audio that completes it, never ahead of it.
+- **No word times** come from the owner's own speech service, because `v1/audio/speech` has no place for them, nor from
+  the device's voices through this route, nor from a plugin built for an older API.
+
+`POST /api/v2/me/speech/{speaker}/readings/timed` takes the same passage as `/readings` and works for every speaker. A
+paired TV has it under `/api/v2/display`. It answers `multipart/mixed`, and each part has its length:
+
+1. JSON, once: `{"audio": "audio/mpeg", "wordTimes": true}`. With `false`, mark the sentence.
+2. JSON, when words are known: `{"words": [{"start": 11, "end": 15, "fromMs": 0, "toMs": 240}]}`. `start` and `end` are
+   places in the section's text, counted as in the passage. Times count from the start of this reading.
+3. Audio, as it is made. Joined together, the audio parts are the file `/readings` sends.
+
+A reading that stops early has no closing boundary. A word can be missing, so keep the sentence marked until the next word
+comes. `wordTimes` in the list of speakers says whether to expect any. The apps don't use this route yet.
+
 ## Verification
 
 - `reading_aloud_contract!` in the SDK runs on every plugin. `crates/speech/tests/contract.rs` runs the server's version.
+- `speech_times_contract!` runs the sample as a real plugin and shows that times arrive before the service has finished, and
+  that a word past the end of the sound is left out. The sample built for API 2.2 still reads, without word times.
 - The conformance suite connects a stand-in service, checks consent, private books and each refusal, and plays a passage.
 - `apps/flutter/test/server_speech_test.dart` covers the owner's form, the voice list, playback and the fallback.
 

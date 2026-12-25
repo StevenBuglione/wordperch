@@ -12,6 +12,7 @@ const SPEAKERS: &str = "/api/v2/me/speech";
 const SPEAKER: &str = "/api/v2/me/speech/server";
 const VOICES: &str = "/api/v2/me/speech/server/voices";
 const READINGS: &str = "/api/v2/me/speech/server/readings";
+const TIMED: &str = "/api/v2/me/speech/server/readings/timed";
 const PASSAGE: usize = 12;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -199,6 +200,21 @@ fn heard(desk: &Desk<'_>) -> anyhow::Result<()> {
             "{:?}",
             audio.raw
         );
+    }
+    for (path, who) in [
+        (TIMED.to_owned(), desk.cx.reader()),
+        (TIMED.replace("/me/", "/display/me/"), As::Cookie(&tv)),
+    ] {
+        desk.service.finishes();
+        let parts = desk.read(&path, who)?.expect(200)?;
+        let kind = parts.header_values("content-type");
+        ensure!(
+            kind.first()
+                .is_some_and(|kind| kind.starts_with("multipart/mixed; boundary=")),
+            "{kind:?}"
+        );
+        let length = parts.raw.map_or(0, |(length, _)| length);
+        ensure!(length > FIRST.len() + LAST.len(), "{:?}", parts.raw);
     }
     let asked = desk.service.asked();
     let sent: Value = serde_json::from_str(asked.first().context("nothing was sent")?)?;

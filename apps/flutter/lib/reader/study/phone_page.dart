@@ -114,37 +114,26 @@ bool studyShowsBook(BuildContext context) =>
     false;
 
 class StudyHeading extends StatelessWidget {
-  const StudyHeading(this.title, {super.key, this.trailing});
+  const StudyHeading(this.title, {super.key});
   final String title;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 46),
-    child: Row(
-      spacing: 12,
-      children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: text(
-              title,
-              31,
-              label: true,
-              tracking: -.6,
-              bold: true,
-              phone: PhoneText.title,
-            ),
-          ),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      heightFactor: 1,
+      child: Semantics(
+        header: true,
+        child: text(
+          title,
+          31,
+          label: true,
+          tracking: -.6,
+          bold: true,
+          phone: PhoneText.title,
         ),
-        if (trailing != null)
-          Flexible(
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: trailing,
-            ),
-          ),
-      ],
+      ),
     ),
   );
 }

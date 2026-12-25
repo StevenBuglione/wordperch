@@ -20,7 +20,7 @@ class NotesShelf extends ChangeNotifier {
   bool _closed = false, _wanted = false, _reading = false;
   bool unread = false;
   bool active = false;
-  bool _late = false;
+  bool _late = true;
   final _asked = <String>{};
   final lost = <String>{};
 
@@ -77,7 +77,7 @@ class NotesShelf extends ChangeNotifier {
     }
     _told();
     if (_closed) return;
-    await _readWay();
+    if (!session.api.isDisplay) await _readWay();
     if (_closed) return;
     for (final book in [..._asked]) {
       await _read(book);

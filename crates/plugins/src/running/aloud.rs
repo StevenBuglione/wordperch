@@ -1,3 +1,8 @@
+#[path = "../../../../plugins/sdk/rust/src/speech/places.rs"]
+mod places;
+mod sound;
+mod times;
+
 use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -6,11 +11,14 @@ use tokio::sync::OwnedSemaphorePermit;
 use wasmtime::Store;
 use wasmtime::component::ResourceAny;
 use wordperch_plugins_api::host::PluginSpeaker;
-use wordperch_speech_api::{Audio, Failure, MOST_TEXT, Pending, Reading, Request, Speaker, Voice};
+use wordperch_speech_api::{Audio, Failure, MOST_TEXT, Pending, Reading, Request, Speaker, Voice, Word};
+
+use self::times::Times;
 
 use super::{Running, arm, classify, describe};
 use crate::bindings::aloud::ReadingAloudHost;
 use crate::bindings::aloud::exports::wordperch::plugin::speech;
+use crate::bindings::speech_times::SpeechTimesHost;
 use crate::imports::{Caller, State};
 use crate::manifest::TEXT_READ;
 
@@ -21,6 +29,7 @@ const MOST_VOICES: usize = 500;
 struct Held {
     store: Store<State>,
     exports: ReadingAloudHost,
+    times: Option<SpeechTimesHost>,
 }
 
 #[derive(Clone)]
@@ -36,6 +45,8 @@ struct PluginReading {
     held: Held,
     reading: ResourceAny,
     audio: Audio,
+    times: Option<Times>,
+    ready: Vec<Word>,
     running: Arc<Running>,
     ended: bool,
     _turn: OwnedSemaphorePermit,
@@ -116,11 +127,39 @@ impl Running {
         .map_err(failed)?
         .map_err(Failure::Failed)?;
         let exports = ReadingAloudHost::new(&mut store, &instance).map_err(failed)?;
-        Ok(Held { store, exports })
+        let tells = self.aloud.as_ref().is_some_and(|reads| reads.tells_times);
+        let times = tells
+            .then(|| SpeechTimesHost::new(&mut store, &instance))
+            .transpose()
+            .map_err(failed)?;
+        Ok(Held { store, exports, times })
+    }
+}
+
+impl Held {
+    async fn times(&mut self, text: &str, audio: Audio) -> Result<Option<Times>, Failure> {
+        let Some(guest) = &self.times else {
+            return Ok(None);
+        };
+        let told = guest.wordperch_plugin_speech_times().call_told(&mut self.store);
+        let told = within(super::CALL_TIMEOUT, async { Ok(Ok(told.await?)) }).await?;
+        Ok(told.then(|| Times::new(text, audio)).flatten())
+    }
+
+    async fn words(&mut self, times: &mut Times) -> Result<(), Failure> {
+        if let Some(guest) = &self.times {
+            let words = guest.wordperch_plugin_speech_times().call_words(&mut self.store);
+            times.tell(within(super::CALL_TIMEOUT, async { Ok(Ok(words.await?)) }).await?);
+        }
+        Ok(())
     }
 }
 
 impl Speaker for Aloud {
+    fn word_times(&self) -> bool {
+        self.0.aloud.as_ref().is_some_and(|reads| reads.tells_times)
+    }
+
     fn voices(&self) -> Pending<'_, Vec<Voice>> {
         Box::pin(async move {
             let mut held = self.0.hold().await?;
@@ -151,7 +190,7 @@ impl Speaker for Aloud {
             let mut held = self.0.hold().await?;
             arm(&mut held.store, START, self.0.limits.fuel);
             let asked = speech::Request {
-                text: request.text,
+                text: request.text.clone(),
                 voice: request.voice,
                 language: request.language,
                 speed_percent: request.speed_percent,
@@ -164,10 +203,14 @@ impl Speaker for Aloud {
                 .call_audio(&mut held.store, reading)
                 .await
                 .map_err(|error| Failure::Failed(describe(&classify(&error))))?;
+            let audio = format(audio);
+            let times = held.times(&request.text, audio).await?;
             let reading: Box<dyn Reading> = Box::new(PluginReading {
                 held,
                 reading,
-                audio: format(audio),
+                audio,
+                times,
+                ready: Vec::new(),
                 running: Arc::clone(&self.0),
                 ended: false,
                 _turn: turn,
@@ -180,6 +223,14 @@ impl Speaker for Aloud {
 impl Reading for PluginReading {
     fn audio(&self) -> Audio {
         self.audio
+    }
+
+    fn word_times(&self) -> bool {
+        self.times.is_some()
+    }
+
+    fn words(&mut self) -> Vec<Word> {
+        std::mem::take(&mut self.ready)
     }
 
     fn next(&mut self) -> Pending<'_, Option<Vec<u8>>> {
@@ -202,15 +253,36 @@ impl Reading for PluginReading {
 impl PluginReading {
     async fn part(&mut self) -> Result<Option<Vec<u8>>, Failure> {
         arm(&mut self.held.store, PART, self.running.limits.fuel);
-        let speech = self.held.exports.wordperch_plugin_speech();
-        let reading = speech.reading();
         let deadline = Instant::now() + PART;
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
+            let reading = self.held.exports.wordperch_plugin_speech().reading();
             let part = within(left, reading.call_next(&mut self.held.store, self.reading)).await?;
+            self.time(part.as_deref()).await?;
             if part.as_ref().is_none_or(|bytes| !bytes.is_empty()) {
                 return Ok(part);
             }
         }
+    }
+
+    async fn time(&mut self, part: Option<&[u8]>) -> Result<(), Failure> {
+        let Some(times) = &mut self.times else {
+            return Ok(());
+        };
+        self.held.words(times).await?;
+        if let Some(part) = part {
+            times.hear(part);
+            self.ready.extend(times.ready());
+            return Ok(());
+        }
+        self.ready.extend(times.end());
+        if times.left_out() > 0 {
+            tracing::warn!(
+                plugin = self.running.env.id,
+                left_out = times.left_out(),
+                "a reading named words or times that can't be right"
+            );
+        }
+        Ok(())
     }
 }

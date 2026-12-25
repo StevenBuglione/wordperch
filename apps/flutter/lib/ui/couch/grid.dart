@@ -136,10 +136,17 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
     final position = scroll.position;
     final goal = (start + at ~/ widget.columns * _pitch - widget.roomAbove)
         .clamp(position.minScrollExtent, position.maxScrollExtent);
-    final near = position.viewportDimension * .7;
-    if ((goal - position.pixels).abs() > near) {
-      position.jumpTo(goal > position.pixels ? goal - near : goal + near);
-    }
+    final far = position.viewportDimension * .7;
+    final fast = _leap > 1 || (_run?.passing.value ?? false);
+    final above = math.min(far, fast ? widget.roomAbove : _pitch);
+    final below = fast
+        ? math.min(
+            far,
+            position.viewportDimension - widget.roomAbove - widget.height,
+          )
+        : far;
+    if (goal - position.pixels > below) position.jumpTo(goal - below);
+    if (position.pixels - goal > above) position.jumpTo(goal + above);
     Follow.to(scroll.context, position, goal, firm: true);
   }
 
@@ -255,12 +262,21 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
         : leave(key);
   }
 
+  void _keepUp(int row) {
+    final position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    final start = _start;
+    if (position == null || start == null) return;
+    final furthest = start + (row + 1) * _pitch - widget.roomAbove;
+    if (position.pixels > furthest) position.jumpTo(furthest);
+  }
+
   bool _rows(int by, {required bool quick}) {
     final across = widget.columns;
     final row = at ~/ across, last = (count - 1) ~/ across;
     final next = (row + by).clamp(0, last);
     if (next == row) return false;
     final column = _column ??= at % across;
+    if (by < 0) _keepUp(next);
     go(math.min(next * across + column, count - 1), quick: quick);
     return true;
   }

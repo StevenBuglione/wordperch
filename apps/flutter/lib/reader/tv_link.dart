@@ -8,10 +8,12 @@ import '../data/api.dart';
 import '../data/api/calls.g.dart';
 import '../data/api/models.g.dart' as wire;
 import '../data/decode.dart';
+import '../data/device_screen.dart';
 import '../data/reading_settings.dart';
 import '../data/remote.dart';
 import '../domain/focus_pace.dart';
 import '../domain/narration.dart';
+import 'guest/guest.dart';
 import 'reading_session.dart';
 import 'tv_controls.dart';
 import 'tv_typing.dart';
@@ -45,8 +47,16 @@ extension OnceOnTv on ValueListenable<TvControls?> {
 typedef OpenOnTv = Future<void> Function(String id, ReadingWay? way);
 
 class TvLink {
-  TvLink(this.api, this.controls, this.open, {TvTyping? typing})
-    : typing = typing ?? TvTyping();
+  TvLink(
+    this.api,
+    this.controls,
+    this.open, {
+    TvTyping? typing,
+    this.shows = false,
+    this.goHome,
+    DeviceScreen? screen,
+  }) : typing = typing ?? TvTyping(),
+       _screen = screen ?? DeviceScreen();
 
   static const _wait = Duration(seconds: 15);
   static const _gather = Duration(milliseconds: 120);
@@ -56,6 +66,10 @@ class TvLink {
   final ValueListenable<TvControls?> controls;
   final OpenOnTv open;
   final TvTyping typing;
+  final bool shows;
+  final VoidCallback? goHome;
+  final DeviceScreen _screen;
+  late final guest = TvGuest(controls, phoneNear: _phoneNear);
   final phone = ValueNotifier(false);
   final _clock = Stopwatch()..start();
   final _done = <String>{};
@@ -71,6 +85,7 @@ class TvLink {
   String? _after, _server;
   bool _started = false, _closed = false, _away = false, _older = false;
   bool _telling = false, _again = false;
+  List<String> _takes = const [];
   int _turn = 0, _failed = 0;
 
   void start() {
@@ -80,6 +95,7 @@ class TvLink {
     typing
       ..start()
       ..addListener(_changed);
+    guest.addListener(_changed);
     _life = AppLifecycleListener(onHide: _leave, onShow: _return);
     _opened();
     unawaited(_listen(++_turn));
@@ -106,12 +122,23 @@ class TvLink {
       controls.removeListener(_opened);
       typing.removeListener(_changed);
     }
+    guest
+      ..removeListener(_changed)
+      ..dispose();
     typing.dispose();
     phone.dispose();
     _life?.dispose();
     _letGo();
     current = null;
     visible = null;
+  }
+
+  Future<bool> _phoneNear() async {
+    try {
+      return (await ApiCalls(api).getDisplayPhone()).near;
+    } on ApiFailure catch (_) {
+      return false;
+    }
   }
 
   void _letGo() {
@@ -160,13 +187,27 @@ class TvLink {
 
   wire.DisplayStateInput snapshot() {
     final field = typing.value;
-    final can = ['open', if (field != null) 'text'];
+    final can = [
+      'open',
+      if (field != null) 'text',
+      if (_takes.contains('showing')) ...[
+        if (shows) 'show',
+        if (defaultTargetPlatform == TargetPlatform.android) 'key',
+      ],
+      if (guest.handoff != null) 'handoff',
+    ];
     final typed = field == null
         ? null
         : wire.RemoteField(id: field.id, label: field.label, text: field.text);
     final now = controls.value?.now;
     if (now == null) {
-      return wire.DisplayStateInput(mode: 'home', can: can, field: typed);
+      return wire.DisplayStateInput(
+        mode: 'home',
+        can: can,
+        field: typed,
+        showing: guest.showing,
+        handoff: guest.handoff,
+      );
     }
     final able = now.able;
     final listens = now.way == ReadingWay.listen;
@@ -210,6 +251,8 @@ class TvLink {
         if (able.bookmark) 'bookmark',
       ],
       field: typed,
+      showing: guest.showing,
+      handoff: guest.handoff,
     );
   }
 
@@ -299,17 +342,23 @@ class TvLink {
         final held = _held = Completer<void>();
         final reply = await api.call(
           Operation.getDisplayCommands,
-          query: {'after': ?_after, 'wait': '${_wait.inSeconds}'},
+          query: {
+            'after': ?_after,
+            'wait': _server == null ? '0' : '${_wait.inSeconds}',
+          },
           cancellation: held,
           requestTimeout: _wait + const Duration(seconds: 10),
         );
         if (turn != _turn) return;
         final waiting = reply.decode(wire.DisplayWaiting.fromJson);
         _failed = 0;
+        final met = _server == null;
         if (_server != waiting.server) {
-          final again = _server != null;
           _server = waiting.server;
-          if (again) unawaited(tell(anyway: true));
+          _takes = waiting.takes ?? const [];
+          guest.takesHandoffs = _takes.contains('handoff');
+          if (!met) unawaited(tell(anyway: true));
+          _changed();
         }
         if (waiting.commands.isNotEmpty) phone.value = true;
         for (final command in waiting.commands) {
@@ -318,7 +367,7 @@ class TvLink {
           if (turn != _turn) return;
         }
         if (_done.length > 200) _done.removeAll(_done.take(100).toList());
-        if (waiting.commands.isEmpty && took.elapsed.inSeconds < 1) {
+        if (!met && waiting.commands.isEmpty && took.elapsed.inSeconds < 1) {
           await Future<void>.delayed(const Duration(seconds: 1));
         }
       } on ApiFailure catch (e) {
@@ -365,7 +414,16 @@ class TvLink {
     final rest = at < 0 ? '' : action.substring(at + 1);
     try {
       switch (word) {
+        case 'show':
+          guest.show(rest == 'none' ? null : rest);
+        case 'hear':
+          guest.hear(on: rest == 'on');
+        case 'took':
+          guest.took(rest);
+        case 'key':
+          await _press(rest);
         case 'open':
+          guest.leave(goOn: false);
           final split = rest.indexOf(':');
           final id = split < 0 ? rest : rest.substring(0, split);
           await _open(id, split < 0 ? null : _ways[rest.substring(split + 1)]);
@@ -380,6 +438,12 @@ class TvLink {
           await _control(word, rest);
       }
     } on Object catch (_) {}
+  }
+
+  Future<void> _press(String key) async {
+    if (key != 'home') return _screen.press(key);
+    guest.leave(goOn: false);
+    goHome?.call();
   }
 
   Future<void> _open(String id, ReadingWay? way) async {
@@ -400,6 +464,10 @@ class TvLink {
   }
 
   Future<void> _control(String word, String rest) async {
+    if (guest.open) {
+      if (word == 'pause') return guest.stayPaused();
+      guest.leave();
+    }
     final here = controls.value;
     if (here == null || _covered) return;
     switch (word) {

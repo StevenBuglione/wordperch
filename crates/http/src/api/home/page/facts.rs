@@ -19,20 +19,26 @@ fn credited<S: Services>(
     state: &State,
     ask: &Ask,
     books: &[&str],
-) -> wordperch_store::Result<Writers> {
+) -> wordperch_store::Result<(Writers, HashSet<String>)> {
     if !ask.source.ready() {
-        return Ok(S::LibraryCatalogQuery::view_writers(&ask.view, db, books)?);
+        let found = S::LibraryCatalogQuery::view_writers(&ask.view, db, books)?;
+        return Ok((found, HashSet::new()));
     }
     let every = curated::every::<S>(state, db, ask.keeps)?;
     let libraries = ask.library_ids();
     let mut found = Writers::new();
     let mut several = Vec::new();
+    let mut moved = HashSet::new();
     for id in books {
         let mut copies = every
             .copies(id)
             .filter(|book| book.allowed(&libraries, ask.age, &ask.shown));
         match (copies.next(), copies.next()) {
             (Some(_), Some(_)) => several.push(*id),
+            (Some(only), None) if !only.credited.is_empty() => {
+                several.push(*id);
+                moved.insert(only.id.clone());
+            }
             (Some(only), None) => {
                 found.insert(only.id.clone(), only.writers.clone());
             }
@@ -42,7 +48,7 @@ fn credited<S: Services>(
     if !several.is_empty() {
         found.extend(S::LibraryCatalogQuery::view_writers(&ask.view, db, &several)?);
     }
-    Ok(found)
+    Ok((found, moved))
 }
 
 pub(super) fn with_facts<S: Services>(
@@ -59,15 +65,18 @@ pub(super) fn with_facts<S: Services>(
             book.cover_state = Some(state.name());
         }
     }
-    let writers = match catalog {
+    let (writers, moved) = match catalog {
         Some((state, ask)) => credited::<S>(db, state, ask, &ids)?,
-        None => HashMap::new(),
+        None => (HashMap::new(), HashSet::new()),
     };
     let published = S::LibraryFirstPublished::first_published(db, &ids)?;
     for book in home.each_book() {
         book.authors = writers
             .get(&book.id)
             .map_or_else(Vec::new, |writers| book_authors(writers));
+        if let Some(shown) = book.authors.first().filter(|_| moved.contains(&book.id)) {
+            book.author = Some(shown.name.clone());
+        }
         book.first_published = published.get(&book.id).copied();
     }
     if verdicts.is_empty() {

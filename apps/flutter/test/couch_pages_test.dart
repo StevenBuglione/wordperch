@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:wordperch_playground/reader/desk/stopped_page.dart';
+import 'package:wordperch_playground/reader/previously/page.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'support/couch.dart';
@@ -23,25 +23,24 @@ http.Response? _place(http.BaseRequest asked) =>
     : null;
 
 void main() {
-  testWidgets('where you stopped is told a line at a time and flows on', (
+  testWidgets('Catch me up tells what came before and flows on', (
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
       await _toBook(couch);
-      await couch.along(Remote.arrowRight, 'Where you stopped', most: 4);
+      await couch.along(Remote.arrowRight, 'Catch me up', most: 4);
       await couch.press(Remote.select);
-      expect(find.byType(StoppedPage), findsOneWidget);
-      expect(couch.focused, anyOf('Listen', 'Focus'));
+      expect(find.byType(PreviouslyPage), findsOneWidget);
       await couch.walk(
         'Back to the book',
         [Remote.goBack],
         most: 1,
-        to: 'Where you stopped',
+        to: 'Catch me up',
       );
-      expect(find.byType(StoppedPage), findsNothing);
+      expect(find.byType(PreviouslyPage), findsNothing);
       await couch.press(Remote.select);
-      await couch.settle(500);
-      expect(find.byType(StoppedPage), findsNothing);
+      await couch.settle(900);
+      expect(find.byType(PreviouslyPage), findsNothing);
       expect(find.byType(ReadingPage), findsOneWidget);
     }, replies: {'*': _place});
   });
@@ -49,10 +48,10 @@ void main() {
   testWidgets('a book without a saved place goes straight on', (tester) async {
     await Couch.app(tester, (couch) async {
       await _toBook(couch);
-      await couch.along(Remote.arrowRight, 'Where you stopped', most: 4);
+      await couch.along(Remote.arrowRight, 'Catch me up', most: 4);
       await couch.press(Remote.select);
       await couch.settle(20);
-      expect(find.byType(StoppedPage), findsNothing);
+      expect(find.byType(PreviouslyPage), findsNothing);
       expect(find.byType(ReadingPage), findsOneWidget);
     });
   });
