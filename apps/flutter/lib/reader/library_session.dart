@@ -15,6 +15,7 @@ import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/catch_ups.dart';
 import '../data/conversations.dart';
+import '../data/cover_line.dart';
 import '../data/discovery.dart';
 import '../data/kept_answers.dart';
 import '../data/music_shelf.dart';
@@ -186,6 +187,9 @@ class LibrarySession extends ChangeNotifier {
       ? null
       : ServerTestRounds(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
+  final _coverWeights = <String, int>{};
+  late final _coverLine = CoverLine<Uint8List?>();
+  static const _coversOnTv = 40 << 20;
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
@@ -413,17 +417,26 @@ class LibrarySession extends ChangeNotifier {
 
   Future<MemoryImage?> cover(String id) {
     final found = _covers.remove(id);
-    if (_covers.length >= (api.isDisplay ? 96 : 120)) {
+    while (_coversFull) {
       final oldest = _covers.keys.first;
       final _ = _visibleCovers.remove(oldest);
       final _ = _covers.remove(oldest);
+      final _ = _coverWeights.remove(oldest);
     }
     return _covers[id] = found ?? _load(id);
   }
 
+  bool get _coversFull => api.isDisplay
+      ? _covers.length >= 600 ||
+            _coverWeights.values.fold(0, (all, one) => all + one) > _coversOnTv
+      : _covers.length >= 120;
+
   Future<MemoryImage?> _load(String id) async {
     try {
-      final bytes = await catalog.cover(id);
+      final bytes = await (api.isDisplay
+          ? _coverLine.ask(() => catalog.cover(id))
+          : catalog.cover(id));
+      if (_covers.containsKey(id)) _coverWeights[id] = bytes?.length ?? 0;
       return bytes == null || bytes.isEmpty ? null : MemoryImage(bytes);
     } on ApiFailure {
       return null;

@@ -15,6 +15,8 @@ pub(super) struct Volume<'a> {
     pub(super) section: usize,
 }
 
+pub(super) const TV: &str = "ttttttttttttttttttttttttttttttttttttttttttt";
+
 pub(super) const PLAIN: Volume<'static> = Volume {
     id: "",
     series: (0, ""),
@@ -135,6 +137,14 @@ impl Stocked {
                 params![self.ada, id, book, position],
             );
         }
+    }
+
+    pub(super) fn pair_a_tv(&self) {
+        self.run(
+            "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,last_active_at)
+             VALUES('6f1c0000-0000-4000-8000-000000000001',?,'Den',?,9999999999,5)",
+            rusqlite::params![self.ada, wordperch_crypto::tokens::verifier(TV).as_slice()],
+        );
     }
 
     pub(super) async fn get(&self, path: &str) -> Value {

@@ -284,9 +284,9 @@ class _TvPrintState extends State<TvPrint> {
 
   Future<void> _contents() async {
     _hide();
-    final place = await showTvContents(context, r, widget.places);
+    final place = await showTvContents(context, r, widget.places, ways: false);
     if (place == null || !mounted) return;
-    p.to(p.layout.pageOf(r.edition.chapters[place.$1], place.$2));
+    p.to(p.layout.pageOf(r.edition.chapters[place.section], place.offset));
   }
 
   List<TvItem> _items(ReaderStrings w) {

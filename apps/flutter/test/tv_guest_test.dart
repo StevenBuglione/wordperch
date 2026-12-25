@@ -170,10 +170,14 @@ void main() {
       await couch.settle();
       await tester.tap(find.bySemanticsLabel('More').first);
       await couch.settle();
+      await tester.tap(find.text('Add to collection'));
+      await couch.settle();
+      expect(tester.takeException(), isNull);
       await tester.tap(find.text('Add to list'));
       await couch.settle();
       expect(tester.takeException(), isNull);
       expect(find.text('Add to list'), findsOneWidget);
+      expect(find.text('Add to collection'), findsNothing);
       expect(find.text('Read next'), findsNothing);
       expect(find.text('Continue on your phone'), findsOneWidget);
       expect((line.state['handoff'] as Map?)?['kind'], 'list');

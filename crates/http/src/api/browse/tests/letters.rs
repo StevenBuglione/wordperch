@@ -1,10 +1,6 @@
-use rusqlite::params;
 use serde_json::{Value, json};
-use wordperch_crypto::tokens::verifier;
 
-use super::stocked::{PLAIN, Stocked, Volume};
-
-const TV: &str = "ttttttttttttttttttttttttttttttttttttttttttt";
+use super::stocked::{PLAIN, Stocked, TV, Volume};
 
 fn ids(list: &Value) -> Vec<&str> {
     let books = list["books"].as_array().unwrap().iter();
@@ -139,11 +135,7 @@ async fn many() -> (Stocked, Vec<String>) {
 #[tokio::test]
 async fn a_jump_goes_on_to_the_end_without_gaps_on_readers_and_tvs() {
     let (stocked, sorted) = many().await;
-    stocked.run(
-        "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,last_active_at)
-         VALUES('6f1c0000-0000-4000-8000-000000000001',?,'Den',?,9999999999,5)",
-        params![stocked.ada, verifier(TV).as_slice()],
-    );
+    stocked.pair_a_tv();
     let first = stocked.on_the_tv("display/books?sort=title&letters=true").await;
     assert_eq!(
         letters(&first),

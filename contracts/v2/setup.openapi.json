@@ -1034,7 +1034,8 @@
           "413": {"$ref": "#/components/responses/Error"},
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayChangeShelfBooks"
       }
     },
     "/api/v2/me/shelves/{id}/books/order": {
@@ -5807,6 +5808,33 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/shelves/{id}/books": {
+      "post": {
+        "operationId": "displayChangeShelfBooks",
+        "description": "Adds books to the end of one of the paired reader's collections and takes others out. A TV can't make, rename or remove a collection.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 8, "maxLength": 64}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfBooksChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Shelf",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelf"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
         }
       }
     },
