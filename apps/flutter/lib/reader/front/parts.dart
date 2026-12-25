@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/text_ruler.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -222,7 +223,11 @@ class TilePairs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final across = largeText(context) ? 1 : 2;
+    final across = largeText(context)
+        ? 1
+        : displayOf(context).roomy
+        ? tiles.length.clamp(1, 4)
+        : 2;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
       child: Column(

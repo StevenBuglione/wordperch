@@ -243,9 +243,10 @@ class ChatRoute extends StatefulWidget {
     this.question,
     this.askNow = false,
     super.key,
-  }) : hub = null;
+  }) : hub = null,
+       leave = null;
 
-  ChatRoute.within(ChatHub this.hub, {super.key})
+  ChatRoute.within(ChatHub this.hub, {this.leave, super.key})
     : session = hub.session,
       thread = null,
       book = null,
@@ -253,6 +254,7 @@ class ChatRoute extends StatefulWidget {
       askNow = false;
 
   final ChatHub? hub;
+  final VoidCallback? leave;
   final LibrarySession session;
   final String? thread, question;
   final CatalogBook? book;
@@ -311,7 +313,8 @@ class _ChatRouteState extends State<ChatRoute> {
                 active: true,
                 history: false,
                 toggleHistory: null,
-                back: () => Navigator.maybePop(context),
+                back: widget.leave ?? () => Navigator.maybePop(context),
+                closes: widget.leave != null,
                 models: (button) => unawaited(hub.models(button)),
                 safeBottom: 0,
               ),

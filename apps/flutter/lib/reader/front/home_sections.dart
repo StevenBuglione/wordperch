@@ -7,6 +7,7 @@ import '../../data/discovery.dart';
 import '../../domain/chat_shelf.dart' show daysSince;
 import '../../domain/wire_values.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/whole_words.dart';
 import '../cover_press.dart';
 import '../i18n/language.dart';
@@ -258,10 +259,12 @@ class _ShelfCover extends StatelessWidget {
   final BookAction open;
   final bool timed;
 
-  static const height = 168.0;
+  static double heightOf(BuildContext context) =>
+      displayOf(context).roomy ? 204 : 168;
 
   @override
   Widget build(BuildContext context) {
+    final height = heightOf(context);
     final cover = CoverRef.of(book);
     final length = readingLength(context, book);
     final large = largeText(context);

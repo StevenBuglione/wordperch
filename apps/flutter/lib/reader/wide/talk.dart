@@ -1,0 +1,168 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../kit.dart';
+import '../../ui/adaptive.dart';
+import '../chat/phone_passage.dart';
+import '../composer/hub.dart';
+import '../composer/open_book.dart' show PagePassage;
+import 'room.dart';
+
+class PageSpread extends InheritedWidget {
+  const PageSpread({required this.two, required super.child, super.key});
+  final bool two;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PageSpread>()?.two ??
+      WideRoom(MediaQuery.sizeOf(context).width).besides;
+
+  @override
+  bool updateShouldNotify(PageSpread old) => old.two != two;
+}
+
+class BesideTalk extends StatefulWidget {
+  const BesideTalk({
+    required this.hub,
+    required this.passage,
+    required this.leave,
+    required this.paper,
+    required this.child,
+    super.key,
+  });
+  final ChatHub? hub;
+  final Color paper;
+  final PagePassage? passage;
+  final VoidCallback leave;
+  final Widget child;
+
+  @override
+  State<BesideTalk> createState() => _BesideTalk();
+}
+
+class _BesideTalk extends State<BesideTalk> {
+  bool _moving = false;
+
+  @override
+  void didUpdateWidget(BesideTalk old) {
+    super.didUpdateWidget(old);
+    if ((old.hub == null) != (widget.hub == null)) _moving = true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!displayOf(context).roomy) return widget.child;
+    final BesideTalk(:hub, :passage, :leave, :paper, :child) = widget;
+    final around = MediaQuery.of(context);
+    final room = WideRoom(around.size.width);
+    final open = hub != null;
+    final beside = room.besides;
+    const inset = WideRoom.inset;
+    final low = WideRoom.below(around.size.height);
+    final taken = !open
+        ? Size.zero
+        : beside
+        ? const Size(WideRoom.talk + inset, 0)
+        : Size(0, low);
+    final page = Size(
+      around.size.width - taken.width,
+      around.size.height - taken.height,
+    );
+    final panel = beside
+        ? Size(WideRoom.talk, around.size.height - _top(around) - inset)
+        : Size(around.size.width - 2 * inset, low - inset);
+    final time = _moving ? motion(context, 320) : Duration.zero;
+    final reading = around.copyWith(
+      size: page,
+      padding: beside || !open ? null : around.padding.copyWith(bottom: 0),
+      viewPadding: beside || !open
+          ? null
+          : around.viewPadding.copyWith(bottom: 0),
+    );
+    return ColoredBox(
+      color: open ? paper : Colors.transparent,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AnimatedPositionedDirectional(
+            duration: time,
+            curve: curve,
+            onEnd: () => _moving = false,
+            start: 0,
+            top: 0,
+            width: page.width,
+            height: page.height,
+            child: MediaQuery(
+              data: reading,
+              child: PageSpread(
+                two: open ? beside && room.spreadBesideTalk : beside,
+                child: PhoneQuestionSlot(
+                  null,
+                  passage: open ? passage : null,
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+          AnimatedPositionedDirectional(
+            duration: time,
+            curve: curve,
+            end: open || !beside ? inset : -panel.width - inset,
+            bottom: open || beside ? inset : -panel.height - inset,
+            width: panel.width,
+            height: panel.height,
+            child: hub == null
+                ? const SizedBox.shrink()
+                : _Panel(hub, panel, leave),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static double _top(MediaQueryData around) =>
+      around.viewPadding.top > 0 ? around.viewPadding.top : WideRoom.inset;
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel(this.hub, this.size, this.leave);
+  final ChatHub hub;
+  final Size size;
+  final VoidCallback leave;
+
+  static const _radius = 30.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.phoneDark;
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(_radius),
+      side: BorderSide(color: tone.ink.withValues(alpha: .13), width: .7),
+    );
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: shape,
+        shadows: const [
+          BoxShadow(
+            color: Color(0x4d000000),
+            blurRadius: 36,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: ShapeDecoration(shape: shape),
+        child: ClipRSuperellipse(
+          borderRadius: BorderRadius.circular(_radius),
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              size: size,
+              padding: EdgeInsets.zero,
+              viewPadding: EdgeInsets.zero,
+            ),
+            child: ToneScope(tone, child: ChatRoute.within(hub, leave: leave)),
+          ),
+        ),
+      ),
+    );
+  }
+}

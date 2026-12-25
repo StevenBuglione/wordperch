@@ -550,7 +550,8 @@ class BookLight extends StatelessWidget {
                   builder: (_, b) {
                     final mobile = displayOf(context).mobile;
                     final portrait =
-                        b.maxHeight > b.maxWidth &&
+                        (b.maxHeight > b.maxWidth ||
+                            displayOf(context).roomy) &&
                         (Tones.of(context) == Tones.phoneDark ||
                             (immersive &&
                                 mobile &&

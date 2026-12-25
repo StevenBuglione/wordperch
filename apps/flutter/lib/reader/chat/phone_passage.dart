@@ -355,6 +355,10 @@ class PhoneQuestionSlot extends InheritedWidget {
         : null;
   }
 
+  static ({String href, ReadRange range, String quote})? lit(
+    BuildContext context,
+  ) => context.dependOnInheritedWidgetOfExactType<PhoneQuestionSlot>()?.passage;
+
   final PhoneQuestionBar? bar;
 
   static PhoneQuestionBar? of(BuildContext context) =>

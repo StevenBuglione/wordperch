@@ -167,7 +167,7 @@ class HomeOpening extends StatelessWidget {
                             ResumeWatch(
                               session,
                               book.id,
-                              child: _Ways(session, book, run, listen),
+                              child: OpeningWays(session, book, run, listen),
                             ),
                         ],
                       ),
@@ -183,8 +183,14 @@ class HomeOpening extends StatelessWidget {
   }
 }
 
-class _Ways extends StatelessWidget {
-  const _Ways(this.session, this.book, this.read, this.listen);
+class OpeningWays extends StatelessWidget {
+  const OpeningWays(
+    this.session,
+    this.book,
+    this.read,
+    this.listen, {
+    super.key,
+  });
   final LibrarySession session;
   final CatalogBook book;
   final BookAction read;

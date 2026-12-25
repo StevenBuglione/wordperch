@@ -176,7 +176,7 @@ class _PageBody extends State<PageBody> {
     final turns =
         room != null &&
         !continuous &&
-        (columns == 1 || d.couch) &&
+        (columns == 1 || d.couch || d.roomy) &&
         !widget.still &&
         widget.endOf != null;
     final flows =

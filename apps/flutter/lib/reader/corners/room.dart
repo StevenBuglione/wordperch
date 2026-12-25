@@ -10,7 +10,8 @@ class CornerRoom {
   static const size = 44.0;
   static const _above = 16.0, _round = 30.0;
 
-  double get _foot => safe.bottom > 0 ? _round : _above;
+  double get _foot =>
+      safe.bottom > 0 && screen.shortestSide < 600 ? _round : _above;
   double get foot => _foot;
   double get _head => safe.top > 0 ? _firstLine : _above;
   double get _firstLine => safe.top < 62 ? safe.top + 3 : safe.top;

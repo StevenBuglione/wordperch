@@ -148,6 +148,7 @@ Future<void> _start() async {
                 display.couch,
                 phoneScreen: display.mobile,
                 tabletScreen: display.tabletTools,
+                roomy: query['wide'] == 'on',
                 child: display.mobile && query['clock'] == 'on'
                     ? _WithClock(app!, paper: query['theme'] == 'paper')
                     : app!,

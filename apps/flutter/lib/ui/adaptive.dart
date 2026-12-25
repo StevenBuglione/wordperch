@@ -12,14 +12,16 @@ class DisplayScope extends InheritedWidget {
     this.tv, {
     this.phoneScreen,
     this.tabletScreen,
+    this.roomy = false,
     required super.child,
     super.key,
   });
-  final bool tv;
+  final bool tv, roomy;
   final bool? phoneScreen, tabletScreen;
   @override
   bool updateShouldNotify(DisplayScope old) =>
       old.tv != tv ||
+      old.roomy != roomy ||
       old.phoneScreen != phoneScreen ||
       old.tabletScreen != tabletScreen;
 }
@@ -28,6 +30,12 @@ Display displayOf(BuildContext context) {
   final size = MediaQuery.sizeOf(context);
   final scope = context.dependOnInheritedWidgetOfExactType<DisplayScope>();
   final tv = scope?.tv ?? false;
+  if (!tv &&
+      (scope?.roomy ?? false) &&
+      size.width >= 600 &&
+      size.height > 500) {
+    return Display('roomy', 'Window', size.width, size.height);
+  }
   if (kIsWeb && !tv) {
     return browserDisplay(
       size,

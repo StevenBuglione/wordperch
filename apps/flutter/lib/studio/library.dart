@@ -713,6 +713,8 @@ class StudioLibrary {
         'reading': visible.where((b) => b['status'] == 'reading').toList(),
         if (visible.firstOrNull case final first?)
           'featured': {...first, 'returning': ?returns?.home},
+        if (visible.firstOrNull?['id'] == 'test')
+          'passage': {'text': stoppedPassage, 'chapter': 1},
         if (state == 'offline') 'libraryOffline': true,
         if (state == 'unshared') 'noLibrary': true,
       });

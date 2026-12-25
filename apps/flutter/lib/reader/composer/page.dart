@@ -32,10 +32,11 @@ class ChatPage extends StatelessWidget {
     required this.safeBottom,
     this.back,
     this.playing,
+    this.closes = false,
     super.key,
   });
   final ChatDesk desk;
-  final bool active, history;
+  final bool active, history, closes;
   final ValueChanged<bool>? toggleHistory;
   final ValueChanged<BuildContext> models;
   final VoidCallback? back;
@@ -140,6 +141,7 @@ class ChatPage extends StatelessWidget {
                   desk,
                   models: models,
                   back: back,
+                  closes: closes,
                   playing: playing,
                   showHistory: toggleHistory == null
                       ? null
@@ -161,7 +163,9 @@ class _Header extends StatelessWidget {
     this.showHistory,
     this.back,
     this.playing,
+    this.closes = false,
   });
+  final bool closes;
   final Widget? playing;
   final ChatDesk desk;
   final ValueChanged<BuildContext> models;
@@ -183,8 +187,8 @@ class _Header extends StatelessWidget {
           if (back case final leave?)
             GlassSurface(
               child: circle(
-                context.words.composerBack,
-                Icons.arrow_back_ios_new,
+                closes ? context.words.commonClose : context.words.composerBack,
+                closes ? Icons.close : Icons.arrow_back_ios_new,
                 leave,
                 flat: true,
                 size: 46,
