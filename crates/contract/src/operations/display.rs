@@ -2,6 +2,7 @@ pub(super) mod ai;
 pub(super) mod book_actions;
 pub(super) mod bookmarks;
 pub(super) mod browse;
+pub(super) mod catch_up;
 pub(super) mod lists;
 pub(super) mod me;
 pub(super) mod pages;

@@ -13,6 +13,8 @@ use super::super::browse::tests::linked::Linked;
 use super::{route, serve};
 use crate::{Ports, Tested};
 
+mod tv;
+
 const TITLE: &str = "The Lantern";
 const RANG: &str = "Jory Vale rang the ferry bell 9 times";
 const WALKED: &str = "Mara walked past the stones";
@@ -65,17 +67,22 @@ fn made() -> Made {
 
 impl World {
     async fn caught_up(&self, reader: &str, body: Option<Value>) -> (u16, Vec<Value>) {
-        let method = if body.is_some() { Method::POST } else { Method::GET };
         let local = format!("books/{BOOK}/catch-up");
+        let cookie = format!("wordperch-reader={}", cookie_of(reader));
+        self.called(&local, cookie, body).await
+    }
+
+    async fn called(&self, local: &str, cookie: String, body: Option<Value>) -> (u16, Vec<Value>) {
+        let method = if body.is_some() { Method::POST } else { Method::GET };
         let request = Request::builder()
             .method(method.clone())
             .uri(format!("/api/v2/{local}"))
-            .header(header::COOKIE, format!("wordperch-reader={}", cookie_of(reader)))
+            .header(header::COOKIE, cookie)
             .header(header::ORIGIN, ORIGIN)
             .header(header::CONTENT_TYPE, "application/json")
             .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
             .unwrap();
-        let reply = Box::pin(serve(&self.api, request, route(&method, &local).unwrap()))
+        let reply = Box::pin(serve(&self.api, request, route(&method, local).unwrap()))
             .await
             .unwrap();
         let status = reply.status().as_u16();

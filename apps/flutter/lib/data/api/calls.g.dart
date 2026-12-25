@@ -1136,6 +1136,15 @@ final class ApiCalls {
     return _decode(() => StudyOperation.fromJson(_json(reply) as Json));
   }
 
+  Future<BookCatchUp> displayCatchUp({required String id, String? reader}) async {
+    final reply = await api.call(Operation.displayCatchUp, path: {'id': id}, reader: reader);
+    return _decode(() => BookCatchUp.fromJson(_json(reply) as Json));
+  }
+
+  Stream<BookCatchUp> displayAskCatchUp({required String id, required CatchUpAsk body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.displayAskCatchUp, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => BookCatchUp.fromJson(_line(line) as Json)));
+
   Future<SpeechSpeakers> displaySpeech({String? reader}) async {
     final reply = await api.call(Operation.displaySpeech, reader: reader);
     return _decode(() => SpeechSpeakers.fromJson(_json(reply) as Json));
@@ -3040,6 +3049,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayStudyRestore, 200) => StudyPage.fromJson(json as Json),
     (Operation.displayStudyStatus, 200) => StudyOperation.fromJson(json as Json),
     (Operation.displayStudyCancel, 200) => StudyOperation.fromJson(json as Json),
+    (Operation.displayCatchUp, 200) => BookCatchUp.fromJson(json as Json),
     (Operation.displaySpeech, 200) => SpeechSpeakers.fromJson(json as Json),
     (Operation.displaySpeechVoices, 200) => SpeechVoices.fromJson(json as Json),
     (Operation.displayHighlights, 200) => HighlightPage.fromJson(json as Json),
@@ -3347,6 +3357,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
 Object? decodeStreamLine(Operation operation, Object? json) => switch (operation) {
   Operation.followReaderAiTasks => AiTaskEvent.fromJson(json as Json),
   Operation.displayStudyRun => StudyPage.fromJson(json as Json),
+  Operation.displayAskCatchUp => BookCatchUp.fromJson(json as Json),
   Operation.displayStudy => StudyPage.fromJson(json as Json),
   Operation.followDisplayAiTasks => AiTaskEvent.fromJson(json as Json),
   Operation.readerAskCatchUp => BookCatchUp.fromJson(json as Json),
