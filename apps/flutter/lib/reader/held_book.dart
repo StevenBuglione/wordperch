@@ -6,6 +6,7 @@ import '../domain/reading_pace.dart';
 import 'book_labels.dart';
 import 'chapter_name.dart';
 import 'front/cover_faces.dart';
+import 'held_catch_up.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listening_dock.dart';
@@ -31,7 +32,8 @@ class HeldBook {
     this.detail, {
     required this.moves,
     this.changes,
-  }) : lines = null;
+  }) : lines = null,
+       catchUp = null;
 
   const HeldBook.reading(
     this.session,
@@ -39,6 +41,7 @@ class HeldBook {
     this.way, {
     required List<List<String>> Function(ReaderStrings words) this.lines,
     required Listenable this.changes,
+    this.catchUp,
   }) : detail = null,
        moves = const {HeldMove.about, HeldMove.contents};
 
@@ -92,6 +95,7 @@ class HeldBook {
   final List<List<String>> Function(ReaderStrings words)? lines;
   final Set<HeldMove> moves;
   final Listenable? changes;
+  final HeldCatchUp? catchUp;
 
   List<String> told(ReaderStrings words) => [
     ...?lines?.call(words).map(joined),

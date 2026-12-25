@@ -12,6 +12,7 @@ import 'package:wordperch_playground/data/api/models.g.dart'
 import 'package:wordperch_playground/data/bookmarks.dart';
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/catch_ups.dart';
 import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/data/edition.dart';
 import 'package:wordperch_playground/data/native_session.dart';
@@ -23,6 +24,7 @@ import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/data/study.dart';
 import 'package:wordperch_playground/data/word_lookup.dart';
 import 'package:wordperch_playground/data/wordperch_accounts.dart';
+import 'package:wordperch_playground/domain/returning.dart';
 
 import 'wire_record.dart';
 
@@ -278,6 +280,11 @@ Future<void> _probe(Uri server, String id) async {
         'restore study',
       );
     }
+    stage = 'catch up';
+    final returning = ServerCatchUps(api, user.id);
+    await returning.look(id);
+    final told = await returning.ask(id).toList();
+    check(told.single.answer == CatchUpAnswer.none, 'catch up without AI');
     stage = 'display pairing';
     await verifyPairing(api, server, id);
     stage = 'logout';

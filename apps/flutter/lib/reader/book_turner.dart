@@ -246,6 +246,7 @@ class BookTurnerState extends State<BookTurner> {
     );
     return SingleChildScrollView(
       primary: false,
+      clipBehavior: Clip.none,
       physics: const NeverScrollableScrollPhysics(),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: math.max(1, layout.size.height)),

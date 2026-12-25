@@ -101,6 +101,17 @@ class ReadingJournal {
     }
   }
 
+  Future<Checkpoint?> elsewhere() async {
+    if (conflicted) return remote;
+    final current = await progress.current();
+    return current == null || current.revision <= revision ? null : current;
+  }
+
+  void take(Checkpoint place) {
+    remote = place;
+    conflicted = true;
+  }
+
   Future<void> checkDisplay(bool Function(Checkpoint) ahead) => _run(() async {
     if (!progress.api.isDisplay || conflicted || _save != null) return;
     final current = await progress.current();

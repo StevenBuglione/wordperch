@@ -173,6 +173,20 @@ preferences::impl Preferences::fn encode (& self) -> String
 preferences::impl Preferences::fn keeps_notes (& self) -> bool
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , reader : & str) -> Result < Stored , D :: Failure >
+returning::# [derive (Debug , Clone , Copy)] pub struct Whose < 'a > { pub reader : & 'a str , pub book : & 'a str , pub edition : & 'a str , }
+returning::# [derive (Debug , Clone , Default)] pub struct Seen { pub stopped : Option < Stopped > , pub limit : Scope , pub plain : Plain , pub told : Option < Told < Cited > > , pub outdated : bool , pub whole : bool , pub asks : bool , }
+returning::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Made { pub place : Place , pub model : String , pub told : Told < Spot > , }
+returning::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stopped { pub place : Place , pub chapter : Option < i32 > , }
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn allows < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ > , place : & Place) -> Result < bool , D :: Failure >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn aloud < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ > , place : & Place) -> Result < Option < String > , D :: Failure >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn forget (db : & D :: Conn , whose : Whose < '_ >) -> Result < () , D :: Failure >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn judged (limit : & Scope , ahead : & Ahead , title : & str , answer : & Value) -> Option < Told < Spot > >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn keep < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ > , made : & Made , now : i64 ,) -> Result < Option < Told < Cited > > , D :: Failure >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn later (db : & D :: Conn , edition : & str , limit : & Scope) -> Result < Ahead , D :: Failure >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn seen < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < Seen , D :: Failure >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn sentence < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < Option < String > , D :: Failure >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn whole < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < bool , D :: Failure >
 rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , Chinese , Japanese , WithoutSpaces , }
 rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub said : & 'a str , pub opens : bool , }
 rules::ahead::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : HashSet < String > , pub capital_nouns : bool , pub runs : Arc < HashSet < u64 > > , pub writing : Writing , forms : Arc < Forms > , }
@@ -274,6 +288,23 @@ rules::recap::fn chapter_title (scope : & Scope , chapter : i32) -> Option < Str
 rules::recap::fn latest_sitting (completions : & [(i32 , i64)] , up_to : i32) -> Option < i32 >
 rules::recap::fn recap_scopes (scope : & Scope , completions : & [(String , i64)]) -> RecapScopes
 rules::recap::fn timed (scope : & Scope , completions : & [(String , i64)]) -> Vec < (i32 , i64) >
+rules::returning::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Line < P > { pub text : String , pub from : Vec < P > , }
+rules::returning::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Someone < P > { pub name : String , pub text : String , pub from : Vec < P > , }
+rules::returning::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Spot { pub chapter : i32 , pub href : String , pub start : i32 , pub end : i32 , }
+rules::returning::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Told < P > { # [serde (default = "Option::default" , skip_serializing_if = "Option::is_none")] pub short : Option < Line < P > > , pub now : Line < P > , pub open : Vec < Line < P > > , pub present : Vec < Someone < P > > , pub ideas : bool , pub path : Vec < Line < P > > , }
+rules::returning::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Cited { # [serde (flatten)] pub spot : Spot , pub quote : String , }
+rules::returning::const FURTHER: i64
+rules::returning::const RULES: i64
+rules::returning::fn until (scope : & Scope , reached : Option < usize > , (href , offset) : (& str , i32)) -> Scope
+rules::returning::impl Spot::fn cited (& self , texts : & Texts) -> Option < Cited >
+rules::returning::impl Told < Spot >::fn aloud (& self) -> String
+rules::returning::impl Told < Spot >::fn cited (& self , texts : & Texts) -> Option < Told < Cited > >
+rules::returning::impl Told < Spot >::fn spots (& self) -> impl Iterator < Item = & Spot >
+rules::returning::impl Told < Spot >::fn within (& self , limit : & Scope) -> bool
+rules::returning::pub type Texts = HashMap < String , Vec < u16 > > ;
+rules::returning::pub use check :: told ;
+rules::returning::pub use material :: { Material , material } ;
+rules::returning::pub use plain :: { Named , Plain , Remark , last_lines , plain } ;
 rules::scope::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Scope { pub up_to : Option < i32 > , pub passages : Vec < Passage > , pub notes : Vec < Note > , }
 rules::scope::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Note { pub id : String , pub href : String , pub start : i32 , pub end : i32 , pub quote : String , pub body : String , pub chapter : Option < i32 > , pub placement : Option < String > , }
 rules::scope::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Passage { pub chapter : i32 , pub href : String , pub start : i32 , pub end : i32 , pub text : Vec < u16 > , }

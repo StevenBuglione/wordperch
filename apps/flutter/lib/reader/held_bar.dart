@@ -13,6 +13,7 @@ import '../ui/hold_slide.dart';
 import 'artwork.dart';
 import 'held_book.dart';
 import 'held_card.dart';
+import 'held_row.dart';
 import 'held_shape.dart';
 import 'i18n/language.dart';
 import 'navigation.dart';
@@ -310,6 +311,12 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     });
   }
 
+  void _leave(VoidCallback then) {
+    if (_closing || _leaving) return;
+    _close();
+    then();
+  }
+
   void _choose(HeldMove move) {
     if (_closing || _leaving) return;
     if (move.way == widget.facts.way || (_down && move == HeldMove.about)) {
@@ -484,9 +491,17 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
                           : -_rise(_place(_sheet)?.size ?? Size.zero, 1 - at),
                       open: () => unawaited(_enter()),
                       choose: _choose,
+                      leave: _leave,
                     ),
                   ),
-                  if (!_still) _ghost(context),
+                  if (!_still)
+                    HeldRow(
+                      widget.row,
+                      motion: _motion,
+                      open: _open,
+                      place: (size) =>
+                          _localBar(size).shift(_rise(size, _open.value)),
+                    ),
                   if (!_down) _cover(context),
                 ],
               ),
@@ -503,32 +518,6 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   double get _across =>
       (HeldCardSize.words - (widget.inset + PortraitDock.seat.width + 10)) *
       (Directionality.of(context) == TextDirection.rtl ? -1 : 1);
-
-  Widget _ghost(BuildContext context) => Positioned.fill(
-    child: IgnorePointer(
-      child: ExcludeSemantics(
-        child: ExcludeFocus(
-          child: HeroMode(
-            enabled: false,
-            child: CustomSingleChildLayout(
-              delegate: HeldPlaced(
-                _motion,
-                (size) => _localBar(size).shift(_rise(size, _open.value)),
-              ),
-              child: AnimatedBuilder(
-                animation: _open,
-                child: widget.row,
-                builder: (_, row) => Opacity(
-                  opacity: 1 - (_open.value / .3).clamp(0.0, 1.0),
-                  child: row,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 
   Rect _jacket(Size size, TextDirection way) => HeldShape.jacket(
     _localDock(size),

@@ -17,6 +17,7 @@ import '../library_session.dart';
 import '../listen_controller.dart';
 import '../reading_session.dart';
 import '../reading_time.dart';
+import '../returning/desk.dart';
 import 'capsule.dart';
 import 'room.dart';
 
@@ -34,6 +35,7 @@ class PlacePill extends StatefulWidget {
     required this.contents,
     this.player,
     this.look,
+    this.returning,
     super.key,
   });
   final LibrarySession session;
@@ -43,6 +45,7 @@ class PlacePill extends StatefulWidget {
   final ListenController? player;
   final ValueChanged<Growth?>? look;
   final VoidCallback contents;
+  final ReturnDesk? returning;
 
   @override
   State<PlacePill> createState() => _PlacePillState();
@@ -153,6 +156,7 @@ class _PlacePillState extends State<PlacePill> {
   }
 
   void _shown(VoidCallback? close) {
+    if (close != null) widget.returning?.visit.held();
     _clear = false;
     r.openOver.show(
       this,
@@ -165,7 +169,7 @@ class _PlacePillState extends State<PlacePill> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _changes,
+    listenable: Listenable.merge([_changes, widget.returning]),
     builder: (context, _) {
       if (widget.way == ReadingWay.page && r.numbered.ending) {
         return const SizedBox.shrink();
@@ -182,6 +186,7 @@ class _PlacePillState extends State<PlacePill> {
           widget.way,
           lines: _lines,
           changes: _changes,
+          catchUp: widget.returning?.held(context),
         ),
         row: row,
         margin: EdgeInsets.symmetric(vertical: _spare(context)),

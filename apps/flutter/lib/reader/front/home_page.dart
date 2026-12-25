@@ -14,6 +14,7 @@ import '../activity_page.dart';
 import '../collections/arrange.dart';
 import '../collections/shelf_index.dart';
 import '../components.dart';
+import '../composer/hub.dart' show ChatHub;
 import '../cover_grid.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -22,6 +23,7 @@ import '../library_session.dart';
 import '../on_tv.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../returning/home_card.dart';
 import '../shelves.dart';
 import 'book_shelf.dart';
 import 'empty_shelf.dart';
@@ -45,6 +47,7 @@ class FrontHome extends StatefulWidget {
     required this.library,
     required this.passage,
     required this.refresh,
+    this.talk,
     this.scroll,
     super.key,
   });
@@ -54,6 +57,7 @@ class FrontHome extends StatefulWidget {
   final BookAction details, read, listen;
   final VoidCallback library;
   final OpenPassage passage;
+  final ChatHub? talk;
   final Future<void> Function() refresh;
   final ScrollController? scroll;
 
@@ -280,6 +284,25 @@ class _FrontHomeState extends State<FrontHome> {
   static Widget _spaced(Widget child) =>
       Padding(padding: const EdgeInsets.only(top: 46), child: child);
 
+  Widget? _return() {
+    final (book, returning) = (home.featured, home.returning);
+    if (book == null || returning == null || !home.canRead) return null;
+    if (session.offline || !returning.showsAt(DateTime.now())) return null;
+    final talk = widget.talk;
+    return ListenableBuilder(
+      listenable: Listenable.merge([talk?.live]),
+      builder: (context, _) => ReturnCard(
+        session,
+        book,
+        returning,
+        read: () => widget.read(book),
+        talk: talk == null || !talk.live.mayTalk
+            ? null
+            : (reason) => unawaited(talk.talkAbout(book, reason)),
+      ),
+    );
+  }
+
   Widget _offline(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(UiEdge.page, 8, UiEdge.page, 0),
     child: Row(
@@ -329,6 +352,7 @@ class _FrontHomeState extends State<FrontHome> {
                     read: home.canRead ? widget.read : null,
                     listen: home.canRead ? widget.listen : null,
                   ),
+                ?_return(),
                 if (!session.api.isDisplay) OnTv(session),
                 for (final section in _sections(context))
                   _spacesItself(section) ? section : _spaced(section),

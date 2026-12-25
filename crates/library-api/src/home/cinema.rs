@@ -73,6 +73,29 @@ pub struct Book {
     pub offset: i32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter_title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub returning: Option<Returning>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Returning {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_read_at: Option<i64>,
+    pub minutes_read: i64,
+    pub again: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<Stopped>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sentence: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Stopped {
+    pub href: String,
+    pub offset: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter: Option<i32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -109,6 +132,7 @@ impl Book {
             first_published: None,
             offset: summary.map_or(0, |s| s.offset),
             chapter_title: None,
+            returning: None,
         }
     }
 

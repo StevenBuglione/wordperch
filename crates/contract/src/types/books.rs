@@ -1,5 +1,6 @@
 mod annotations;
 mod ask;
+pub(super) mod catch_up;
 mod study;
 mod words;
 mod xray;
@@ -10,6 +11,10 @@ pub use annotations::{
 };
 pub use ask::{
     AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
+};
+pub use catch_up::{
+    BookCatchUp, CatchUpAsk, CatchUpChapter, CatchUpLine, CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark,
+    CatchUpState, CatchUpTold,
 };
 pub use study::{
     Challenge, ChapterDebrief, DebriefMoment, PreparedStudy, RecapBoundary, RecapScopes, StudyBlock, StudyCost,

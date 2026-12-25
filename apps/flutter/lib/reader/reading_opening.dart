@@ -96,6 +96,9 @@ Future<void> _start(
   } else {
     await r.load(section, offset);
   }
+  if (r.book case final book? when target == null) {
+    r.stopped.lookBack(book, place);
+  }
   r.changed = false;
   if (target == null && !r.original) {
     r.focus = r.look.way == ReadingWay.focus;

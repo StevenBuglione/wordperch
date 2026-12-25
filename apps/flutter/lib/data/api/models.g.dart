@@ -6376,6 +6376,46 @@ final class BookAuthor {
   };
 }
 
+final class BookCatchUp {
+  const BookCatchUp({
+    this.lastReadAt,
+    required this.minutesRead,
+    required this.again,
+    this.place,
+    required this.state,
+    required this.plain,
+    this.told,
+  });
+
+  factory BookCatchUp.fromJson(Json json) => BookCatchUp(
+    lastReadAt: switch (json['lastReadAt']) { null => null, final v => (v as num).toInt() },
+    minutesRead: switch (json['minutesRead']) { final v? => (v as num).toInt(), _ => throw const FormatException('minutesRead') },
+    again: switch (json['again']) { final v? => v as bool, _ => throw const FormatException('again') },
+    place: switch (json['place']) { null => null, final v => CatchUpPlace.fromJson(v as Json) },
+    state: switch (json['state']) { final v? => CatchUpState.fromJson(v), _ => throw const FormatException('state') },
+    plain: switch (json['plain']) { final v? => CatchUpPlain.fromJson(v as Json), _ => throw const FormatException('plain') },
+    told: switch (json['told']) { null => null, final v => CatchUpTold.fromJson(v as Json) },
+  );
+
+  final int? lastReadAt;
+  final int minutesRead;
+  final bool again;
+  final CatchUpPlace? place;
+  final CatchUpState state;
+  final CatchUpPlain plain;
+  final CatchUpTold? told;
+
+  Json toJson() => {
+    if (lastReadAt != null) 'lastReadAt': lastReadAt!,
+    'minutesRead': minutesRead,
+    'again': again,
+    if (place != null) 'place': place!.toJson(),
+    'state': state.toJson(),
+    'plain': plain.toJson(),
+    if (told != null) 'told': told!.toJson(),
+  };
+}
+
 final class BookDetail {
   const BookDetail({
     required this.book,
@@ -6927,6 +6967,212 @@ final class CatchUp {
     'kind': kind.toJson(),
     'title': title,
     'body': body,
+  };
+}
+
+final class CatchUpAsk {
+  const CatchUpAsk({
+    required this.operationId,
+  });
+
+  factory CatchUpAsk.fromJson(Json json) => CatchUpAsk(
+    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
+  );
+
+  final String operationId;
+
+  Json toJson() => {
+    'operationId': operationId,
+  };
+}
+
+final class CatchUpChapter {
+  const CatchUpChapter({
+    required this.number,
+    required this.title,
+  });
+
+  factory CatchUpChapter.fromJson(Json json) => CatchUpChapter(
+    number: switch (json['number']) { final v? => (v as num).toInt(), _ => throw const FormatException('number') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+  );
+
+  final int number;
+  final String title;
+
+  Json toJson() => {
+    'number': number,
+    'title': title,
+  };
+}
+
+final class CatchUpLine {
+  const CatchUpLine({
+    required this.text,
+    required this.from,
+  });
+
+  factory CatchUpLine.fromJson(Json json) => CatchUpLine(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    from: switch (json['from']) { final v? => [for (final e in v as List) StudySource.fromJson(e as Json)], _ => throw const FormatException('from') },
+  );
+
+  final String text;
+  final List<StudySource> from;
+
+  Json toJson() => {
+    'text': text,
+    'from': [for (final e in from) e.toJson()],
+  };
+}
+
+final class CatchUpPerson {
+  const CatchUpPerson({
+    required this.name_,
+    required this.text,
+    required this.from,
+  });
+
+  factory CatchUpPerson.fromJson(Json json) => CatchUpPerson(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    from: switch (json['from']) { final v? => [for (final e in v as List) StudySource.fromJson(e as Json)], _ => throw const FormatException('from') },
+  );
+
+  final String name_;
+  final String text;
+  final List<StudySource> from;
+
+  Json toJson() => {
+    'name': name_,
+    'text': text,
+    'from': [for (final e in from) e.toJson()],
+  };
+}
+
+final class CatchUpPlace {
+  const CatchUpPlace({
+    required this.href,
+    required this.offset,
+    this.chapter,
+  });
+
+  factory CatchUpPlace.fromJson(Json json) => CatchUpPlace(
+    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
+    offset: switch (json['offset']) { final v? => (v as num).toInt(), _ => throw const FormatException('offset') },
+    chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String href;
+  final int offset;
+  final int? chapter;
+
+  Json toJson() => {
+    'href': href,
+    'offset': offset,
+    if (chapter != null) 'chapter': chapter!,
+  };
+}
+
+final class CatchUpPlain {
+  const CatchUpPlain({
+    this.lastLines,
+    required this.highlights,
+    required this.notes,
+    required this.chapters,
+  });
+
+  factory CatchUpPlain.fromJson(Json json) => CatchUpPlain(
+    lastLines: switch (json['lastLines']) { null => null, final v => StudySource.fromJson(v as Json) },
+    highlights: switch (json['highlights']) { final v? => [for (final e in v as List) StudySource.fromJson(e as Json)], _ => throw const FormatException('highlights') },
+    notes: switch (json['notes']) { final v? => [for (final e in v as List) CatchUpRemark.fromJson(e as Json)], _ => throw const FormatException('notes') },
+    chapters: switch (json['chapters']) { final v? => [for (final e in v as List) CatchUpChapter.fromJson(e as Json)], _ => throw const FormatException('chapters') },
+  );
+
+  final StudySource? lastLines;
+  final List<StudySource> highlights;
+  final List<CatchUpRemark> notes;
+  final List<CatchUpChapter> chapters;
+
+  Json toJson() => {
+    if (lastLines != null) 'lastLines': lastLines!.toJson(),
+    'highlights': [for (final e in highlights) e.toJson()],
+    'notes': [for (final e in notes) e.toJson()],
+    'chapters': [for (final e in chapters) e.toJson()],
+  };
+}
+
+final class CatchUpRemark {
+  const CatchUpRemark({
+    required this.text,
+    required this.from,
+  });
+
+  factory CatchUpRemark.fromJson(Json json) => CatchUpRemark(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    from: switch (json['from']) { final v? => StudySource.fromJson(v as Json), _ => throw const FormatException('from') },
+  );
+
+  final String text;
+  final StudySource from;
+
+  Json toJson() => {
+    'text': text,
+    'from': from.toJson(),
+  };
+}
+
+enum CatchUpState {
+  unasked('unasked'),
+  making('making'),
+  ready('ready'),
+  none('none'),
+  failed('failed');
+
+  const CatchUpState(this.wire);
+  final String wire;
+
+  static CatchUpState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown CatchUpState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class CatchUpTold {
+  const CatchUpTold({
+    this.short,
+    required this.now,
+    required this.open,
+    required this.present,
+    required this.ideas,
+    required this.path,
+  });
+
+  factory CatchUpTold.fromJson(Json json) => CatchUpTold(
+    short: switch (json['short']) { null => null, final v => CatchUpLine.fromJson(v as Json) },
+    now: switch (json['now']) { final v? => CatchUpLine.fromJson(v as Json), _ => throw const FormatException('now') },
+    open: switch (json['open']) { final v? => [for (final e in v as List) CatchUpLine.fromJson(e as Json)], _ => throw const FormatException('open') },
+    present: switch (json['present']) { final v? => [for (final e in v as List) CatchUpPerson.fromJson(e as Json)], _ => throw const FormatException('present') },
+    ideas: switch (json['ideas']) { final v? => v as bool, _ => throw const FormatException('ideas') },
+    path: switch (json['path']) { final v? => [for (final e in v as List) CatchUpLine.fromJson(e as Json)], _ => throw const FormatException('path') },
+  );
+
+  final CatchUpLine? short;
+  final CatchUpLine now;
+  final List<CatchUpLine> open;
+  final List<CatchUpPerson> present;
+  final bool ideas;
+  final List<CatchUpLine> path;
+
+  Json toJson() => {
+    if (short != null) 'short': short!.toJson(),
+    'now': now.toJson(),
+    'open': [for (final e in open) e.toJson()],
+    'present': [for (final e in present) e.toJson()],
+    'ideas': ideas,
+    'path': [for (final e in path) e.toJson()],
   };
 }
 
@@ -10264,6 +10510,7 @@ final class HomeBook {
     this.authors,
     this.firstPublished,
     this.coverState,
+    this.returning,
   });
 
   factory HomeBook.fromJson(Json json) => HomeBook(
@@ -10290,6 +10537,7 @@ final class HomeBook {
     authors: switch (json['authors']) { null => null, final v => [for (final e in v as List) BookAuthor.fromJson(e as Json)] },
     firstPublished: switch (json['firstPublished']) { null => null, final v => (v as num).toInt() },
     coverState: switch (json['coverState']) { null => null, final v => HomeBookCoverState.fromJson(v) },
+    returning: switch (json['returning']) { null => null, final v => HomeReturning.fromJson(v as Json) },
   );
 
   final String id;
@@ -10315,6 +10563,7 @@ final class HomeBook {
   final List<BookAuthor>? authors;
   final int? firstPublished;
   final HomeBookCoverState? coverState;
+  final HomeReturning? returning;
 
   Json toJson() => {
     'id': id,
@@ -10340,6 +10589,7 @@ final class HomeBook {
     if (authors != null) 'authors': [for (final e in authors!) e.toJson()],
     if (firstPublished != null) 'firstPublished': firstPublished!,
     if (coverState != null) 'coverState': coverState!.toJson(),
+    if (returning != null) 'returning': returning!.toJson(),
   };
 }
 
@@ -10483,6 +10733,38 @@ final class HomeNote {
     if (revision != null) 'revision': revision!,
     if (review != null) 'review': review!.toJson(),
     if (placement != null) 'placement': placement!.toJson(),
+  };
+}
+
+final class HomeReturning {
+  const HomeReturning({
+    this.lastReadAt,
+    required this.minutesRead,
+    required this.again,
+    this.stopped,
+    this.sentence,
+  });
+
+  factory HomeReturning.fromJson(Json json) => HomeReturning(
+    lastReadAt: switch (json['lastReadAt']) { null => null, final v => (v as num).toInt() },
+    minutesRead: switch (json['minutesRead']) { final v? => (v as num).toInt(), _ => throw const FormatException('minutesRead') },
+    again: switch (json['again']) { final v? => v as bool, _ => throw const FormatException('again') },
+    stopped: switch (json['stopped']) { null => null, final v => CatchUpPlace.fromJson(v as Json) },
+    sentence: switch (json['sentence']) { null => null, final v => v as String },
+  );
+
+  final int? lastReadAt;
+  final int minutesRead;
+  final bool again;
+  final CatchUpPlace? stopped;
+  final String? sentence;
+
+  Json toJson() => {
+    if (lastReadAt != null) 'lastReadAt': lastReadAt!,
+    'minutesRead': minutesRead,
+    'again': again,
+    if (stopped != null) 'stopped': stopped!.toJson(),
+    if (sentence != null) 'sentence': sentence!,
   };
 }
 

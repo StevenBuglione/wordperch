@@ -34,7 +34,10 @@ String? chapterLine(
   (int section, int offset)? place,
 ]) {
   final (:number, :name) = _chapter(r, place);
-  if (name.isEmpty) return number == null ? null : words.libraryChapter(number);
+  if (number != null && (name.isEmpty || onlyItsNumber(name, number))) {
+    return words.libraryChapter(number);
+  }
+  if (name.isEmpty) return null;
   return number == null || saysItsNumber(name, number)
       ? name
       : words.readerChapterNamed(number, name);

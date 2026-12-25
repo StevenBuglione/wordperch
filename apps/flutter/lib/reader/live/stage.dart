@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/voice_agents.dart';
+import '../../data/voice_wire.dart' show VoicePurpose;
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/faded_glass.dart';
@@ -32,7 +33,11 @@ String liveStatus(ReaderStrings words, LiveTalk live) => switch (live.phase) {
     words.liveReading(live.stage.reading),
   LivePhase.connecting => words.composerConnecting,
   LivePhase.listening when live.state?.missed ?? false => words.voiceMissed,
-  LivePhase.listening => words.composerLiveListening,
+  LivePhase.listening => switch (live.talk?.waitsFor) {
+    VoicePurpose.catchUp => words.catchUpSay,
+    VoicePurpose.remember => words.catchUpSayFirst,
+    null => words.composerLiveListening,
+  },
   LivePhase.thinking => words.composerThinking,
   LivePhase.speaking => words.composerSpeaking,
   LivePhase.interrupted => words.composerGoAhead,
