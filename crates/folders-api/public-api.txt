@@ -69,6 +69,7 @@ adding::trait Adding< D : Db >::fn there (db : & D :: Conn , sections : & [Strin
 adding::trait Adding< D : Db >::fn tidy (store : & D :: Store , places : & Places , now : i64 , clear : & Clear < '_ , D >) -> Result < usize , D :: Failure >
 adding::trait Adding< D : Db >::fn unfitted (db : & D :: Conn , entry : & str) -> Result < Option < Metadata > , D :: Failure >
 adding::trait Adding< D : Db >::fn waiting (db : & D :: Conn) -> Result < Vec < (String , String) > , D :: Failure >
+adding::trait Adding< D : Db >::fn writer (name : & str) -> String
 const NATIVE: & str
 const UPLOAD_LIMIT: usize
 contract::fn a_fresh_database_is_ready < D : Db , T : Folders < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,

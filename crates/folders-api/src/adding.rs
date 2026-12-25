@@ -275,4 +275,5 @@ pub trait Adding<D: Db> {
     fn take_down(db: &D::Conn, entry: &str, now: i64) -> Result<(), D::Failure>;
     fn take_back(db: &D::Conn, entry: &str, field: &str, now: i64) -> Result<(), D::Failure>;
     fn free(places: &Path) -> Result<u64, D::Failure>;
+    fn writer(name: &str) -> String;
 }

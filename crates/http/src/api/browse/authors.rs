@@ -78,7 +78,7 @@ fn author_rows<S: Services>(
     let ids: Vec<String> = states.keys().cloned().collect();
     let mut read: HashMap<String, i64> = HashMap::new();
     let mut reading: HashSet<String> = HashSet::new();
-    for (book, people) in S::LibraryCatalogQuery::writers_of(db, &ids)? {
+    for (book, people) in S::LibraryCatalogQuery::writers_of(view, db, &ids)? {
         let Some(state) = states.get(&book) else { continue };
         tally(state.status, people, &mut read, &mut reading);
     }

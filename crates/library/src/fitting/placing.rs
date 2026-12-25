@@ -18,7 +18,7 @@ const UNREADABLE: Error = Error::Internal("a placement could not be read");
 const PLACED: &str = "LEFT JOIN copy_series p ON p.copy_id=b.copy_id
     LEFT JOIN catalog_series t ON t.connection_id=p.connection_id AND t.upstream_id=p.upstream_series";
 
-const NATIVE: &str = "native-folders";
+pub(super) const NATIVE: &str = "native-folders";
 const WAITING: i64 = 0;
 
 impl Placing<Sqlite> for Library {
@@ -53,6 +53,10 @@ impl Placing<Sqlite> for Library {
     #[inline]
     fn answer(db: &Connection, copy: Copy<'_>, question: &str, chosen: Option<&Candidate>) -> Result<Placement> {
         answer(db, copy, question, chosen)
+    }
+    #[inline]
+    fn credit(db: &Connection, view: &View, copy: Copy<'_>, writers: &[(String, String)]) -> Result<()> {
+        super::crediting::credit(db, view, copy, writers)
     }
     #[inline]
     fn undo(db: &Connection, copy: Copy<'_>) -> Result<Placement> {
@@ -104,7 +108,7 @@ fn identifiers(db: &Connection) -> rusqlite::Result<HashMap<String, Vec<Known>>>
     Ok(found)
 }
 
-fn seen(view: &View, private: bool) -> String {
+pub(super) fn seen(view: &View, private: bool) -> String {
     let mut visible = view_visible(view);
     if !private {
         visible.push_str(" AND NOT EXISTS (SELECT 1 FROM private_copy own WHERE own.id=b.copy_id)");
@@ -183,7 +187,7 @@ fn held(db: &Connection, view: &View, main_library: &str, series: &str) -> Resul
     Ok(numbers::numbers(&shelf, series))
 }
 
-fn refused(db: &Connection, copy: &str) -> Result<Refused> {
+pub(super) fn refused(db: &Connection, copy: &str) -> Result<Refused> {
     let rows = db
         .prepare_cached(
             "SELECT about,CASE about WHEN 'book' THEN COALESCE((SELECT work_id FROM work_alias WHERE alias=target),target)
@@ -302,6 +306,7 @@ fn lift(db: &Connection, copy: Copy<'_>, forget: Option<About>) -> Result<()> {
             db.execute("DELETE FROM copy_series WHERE copy_id=?", [copy.id])?;
         }
     }
+    db.execute("DELETE FROM copy_writer WHERE copy_id=?", [copy.id])?;
     if !stays(About::Author) {
         placement.authors.clear();
     }
@@ -328,6 +333,7 @@ fn leave(db: &Connection, copy: &str) -> Result<()> {
         }
     }
     db.execute("DELETE FROM copy_series WHERE copy_id=?", [copy])?;
+    db.execute("DELETE FROM copy_writer WHERE copy_id=?", [copy])?;
     db.execute("DELETE FROM copy_fit WHERE copy_id=?", [copy])?;
     Ok(())
 }
@@ -504,6 +510,7 @@ fn undo(db: &Connection, copy: Copy<'_>) -> Result<Placement> {
         db.execute("DELETE FROM copy_series WHERE copy_id=?", [copy.id])?;
         keep_apart(db, copy, About::Series, &joined.series.id)?;
     }
+    db.execute("DELETE FROM copy_writer WHERE copy_id=?", [copy.id])?;
     for renamed in &placement.authors {
         keep_apart(db, copy, About::Author, &renamed.to)?;
     }

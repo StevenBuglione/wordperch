@@ -9,6 +9,26 @@ const PAGE: &str = "series/%40north%2F10";
 const LIST: &str = "series?covers=3";
 const SHELF: &str = "books?series=%40north%2F10&sort=title";
 
+const FILLED_WHEN_PREPARED: [&str; 6] = ["editionId", "chapters", "minutesLeft", "minutes", "wordsLeft", "words"];
+
+fn before_preparing(mut page: Value) -> Value {
+    match &mut page {
+        Value::Object(fields) => {
+            fields.retain(|name, _| !FILLED_WHEN_PREPARED.contains(&name.as_str()));
+            for value in fields.values_mut() {
+                *value = before_preparing(value.take());
+            }
+        }
+        Value::Array(items) => {
+            for value in items {
+                *value = before_preparing(value.take());
+            }
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+    }
+    page
+}
+
 impl Home {
     async fn with_two_readers() -> (Self, FakeKavita) {
         let (home, kavita) = Self::connected().await;
@@ -19,8 +39,8 @@ impl Home {
 
     async fn pages(&self, who: &str) -> Vec<Value> {
         let mut pages = Vec::new();
-        for path in [LIST, PAGE, SHELF, "search?q=Lantern", "authors?covers=3", "home"] {
-            pages.push(self.get(who, path).await);
+        for path in [LIST, PAGE, SHELF, "search?query=Lantern", "authors?covers=3", "home"] {
+            pages.push(before_preparing(self.get(who, path).await));
         }
         pages
     }
@@ -102,7 +122,7 @@ async fn a_shared_book_is_placed_only_for_those_who_see_the_series() {
     assert_eq!(own["series"], Value::Null, "{own}");
     assert_eq!(home.in_the_list(&home.carl).await, None);
     assert_eq!(home.ask(&home.carl, "GET", PAGE, Value::Null).await.status, 404);
-    for page in ["books", "series?covers=3", "home", "search?q=Third"] {
+    for page in ["books", "series?covers=3", "home", "search?query=Third"] {
         let page = home.get(&home.carl, page).await.to_string();
         assert!(!page.contains("north"), "{page}");
     }
@@ -125,4 +145,97 @@ async fn the_next_book_can_be_a_placed_one_and_never_someone_elses() {
     assert_eq!(home.in_the_list(&home.bea).await.unwrap()["status"], "reading");
     assert_eq!(home.get(&home.ada, PAGE).await["next"], Value::Null);
     assert_eq!(home.in_the_list(&home.ada).await.unwrap()["status"], "finished");
+}
+
+impl Home {
+    async fn authors_named(&self, who: &str, name: &str) -> Vec<Value> {
+        let list = self.get(who, "authors?covers=3").await;
+        let rows = list["authors"].as_array().unwrap();
+        rows.iter().filter(|row| row["name"] == name).cloned().collect()
+    }
+
+    async fn page_of(&self, who: &str, author: &Value) -> Value {
+        let id = text(author, "id").replace('@', "%40").replace('/', "%2F");
+        self.get(who, &format!("authors/{id}")).await
+    }
+}
+
+fn by(author: &str, title: &str) -> Vec<u8> {
+    volume(title, author, None, "")
+}
+
+#[tokio::test]
+async fn an_added_book_counts_for_the_librarys_author_for_the_person_who_has_it() {
+    let (home, _kavita) = Home::with_two_readers().await;
+    let before = [home.pages(&home.ada).await, home.pages(&home.bea).await];
+    let [known] = home.authors_named(&home.bea, "Mara Quill").await.try_into().unwrap();
+    let same = home.alone(&home.bea, &by("Mara Quill", "The Paper Boat")).await;
+    let turned = home.alone(&home.bea, &by("Quill, Mara", "The Salt Road")).await;
+    let turned = home.fitted(&home.bea, &turned).await;
+
+    let [shown] = home.authors_named(&home.bea, "Mara Quill").await.try_into().unwrap();
+    assert_eq!(shown["id"], known["id"]);
+    assert_eq!(shown["books"].as_i64(), known["books"].as_i64().map(|books| books + 2));
+    assert_eq!(shown["series"], known["series"]);
+    let page = home.page_of(&home.bea, &shown).await.to_string();
+    for item in [&same, &turned] {
+        let id = text(&item["book"], "id");
+        assert!(page.contains(id), "{page}");
+        let detail = home.get(&home.bea, &format!("books/{id}/detail")).await;
+        assert_eq!(detail["book"]["authors"][0]["id"], known["id"], "{detail}");
+    }
+    let found = home.get(&home.bea, "search?query=Quill").await;
+    let people = found["authors"].as_array().unwrap();
+    assert_eq!(
+        people.iter().filter(|row| row["name"] == "Mara Quill").count(),
+        1,
+        "{found}"
+    );
+    assert_eq!(home.pages(&home.ada).await, before[0], "nothing changes for the admin");
+
+    let path = format!("{PATH}/{}/undo", text(&turned, "id"));
+    assert_eq!(home.ask(&home.bea, "POST", &path, Value::Null).await.status, 200);
+    let [shown] = home.authors_named(&home.bea, "Mara Quill").await.try_into().unwrap();
+    assert_eq!(shown["books"].as_i64(), known["books"].as_i64().map(|books| books + 1));
+    assert_eq!(home.authors_named(&home.bea, "Quill, Mara").await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_shared_book_keeps_its_own_author_for_those_who_do_not_see_the_library() {
+    let (home, _kavita) = Home::with_two_readers().await;
+    let boat = home
+        .add(&home.ada, "boat.epub", &by("Mara Quill", "The Paper Boat"))
+        .await;
+    let id = text(&boat["book"], "id").to_owned();
+    for who in [&home.ada, &home.bea] {
+        let [author] = home.authors_named(who, "Mara Quill").await.try_into().unwrap();
+        assert!(home.page_of(who, &author).await.to_string().contains(&id));
+    }
+    let [own] = home.authors_named(&home.carl, "Mara Quill").await.try_into().unwrap();
+    assert_eq!(own["books"], 1);
+    let detail = home.get(&home.carl, &format!("books/{id}/detail")).await;
+    assert_eq!(detail["book"]["authors"][0]["id"], own["id"]);
+    for page in ["authors?covers=3", "home", "search?query=Quill"] {
+        let page = home.get(&home.carl, page).await.to_string();
+        assert!(!page.contains("north"), "{page}");
+    }
+}
+
+#[tokio::test]
+async fn a_placed_book_stands_among_its_series_on_the_authors_page() {
+    let (home, _kavita) = Home::with_two_readers().await;
+    home.alone(&home.bea, &by("Mara Quill", "A Paper Boat")).await;
+    home.alone(&home.bea, &volume_of_the_lantern("Zenith", "1.5")).await;
+    let [author] = home.authors_named(&home.bea, "Mara Quill").await.try_into().unwrap();
+    let page = home.page_of(&home.bea, &author).await;
+    let titles: Vec<&str> = page["books"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|book| text(book, "title"))
+        .collect();
+    let at = |title: &str| titles.iter().position(|known| *known == title).unwrap();
+    assert_eq!(at("Zenith"), at("The Lantern") + 1, "{titles:?}");
+    assert_eq!(at("The Iron Key"), at("Zenith") + 1, "{titles:?}");
+    assert!(at("A Paper Boat") > at("The Iron Key"), "{titles:?}");
 }

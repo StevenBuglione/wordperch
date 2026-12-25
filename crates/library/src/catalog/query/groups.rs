@@ -5,8 +5,8 @@ use wordperch_library_api::catalog::query::scoped;
 
 use super::order::{Direction, ON_AN_AUTHORS_PAGE, Sql, order_of};
 use super::{
-    Brief, Group, Grouping, JOINED, JOINED_BY_BOOK, Key, PREFERENCE, Placed, Query, View, Writers, marks, placements,
-    placements_for, view_condition, view_parsed, view_visible,
+    Brief, Group, Grouping, JOINED, JOINED_BY_BOOK, Key, PREFERENCE, Placed, Query, View, Writers, added, added_for,
+    marks, placements, view_condition, view_parsed, view_visible,
 };
 
 const IN_A_SERIES: &str = "(b.number IS NULL), b.number, b.position, b.book_id";
@@ -86,17 +86,19 @@ pub fn view_groups(
             }
         }
     }
-    if by == Grouping::Series {
-        let placements = placements(this, db)?;
-        let wanted = only.map(|only| only.iter().map(|id| view_parsed(this, id)).collect());
-        placements.groups(&mut found, wanted.as_ref());
+    match by {
+        Grouping::Author => added(this, db)?.credits.groups(&mut found),
+        Grouping::Series => {
+            let wanted = only.map(|only| only.iter().map(|id| view_parsed(this, id)).collect());
+            placements(this, db)?.groups(&mut found, wanted.as_ref());
+        }
     }
     Ok(found)
 }
 
 pub fn view_ids(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Vec<String>> {
-    let placements = placements_for(this, db, query)?;
-    let Some(condition) = view_condition(this, query, &placements) else {
+    let added = added_for(this, db, query)?;
+    let Some(condition) = view_condition(this, query, &added) else {
         return Ok(Vec::new());
     };
     let mut sql = Sql::default();
@@ -152,9 +154,10 @@ pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Re
 pub fn view_writers(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Result<Writers> {
     let mut found: Writers = HashMap::new();
     let mut copies: HashMap<String, String> = HashMap::new();
+    let credits = added(this, db)?.credits;
     for chunk in books.chunks(500) {
         let sql = format!(
-            "SELECT b.book_id, b.copy_id, w.connection_id, w.person_id, w.name {JOINED_BY_BOOK}
+            "SELECT b.book_id, b.copy_id, w.connection_id, w.person_id, w.name, b.rowid {JOINED_BY_BOOK}
              JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
                  AND w.upstream_chapter=b.upstream_chapter
              WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}, w.position",
@@ -167,6 +170,7 @@ pub fn view_writers(this: &View, db: &Connection, books: &[&str]) -> rusqlite::R
             let (book, copy): (String, String) = (row.get(0)?, row.get(1)?);
             if *copies.entry(book.clone()).or_insert_with(|| copy.clone()) == copy {
                 let writer = scoped(row.get_ref(2)?.as_str()?, row.get_ref(3)?.as_str()?);
+                let writer = credits.author_of(row.get(5)?, &writer).unwrap_or(writer);
                 found.entry(book).or_default().push((writer, row.get(4)?));
             }
         }

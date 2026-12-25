@@ -58,7 +58,7 @@ catalog::query::trait QueryCalls< D : Db >::fn view_series (this : & View , db :
 catalog::query::trait QueryCalls< D : Db >::fn view_shown (this : & View , db : & D :: Conn) -> Result < Shown , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_visible_books (this : & View , db : & D :: Conn , ids : & [String]) -> Result < Vec < String > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_writers (this : & View , db : & D :: Conn , books : & [& str]) -> Result < Writers , D :: Error >
-catalog::query::trait QueryCalls< D : Db >::fn writers_of (db : & D :: Conn , books : & [String]) -> Result < HashMap < String , Vec < String > > , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn writers_of (this : & View , db : & D :: Conn , books : & [String]) -> Result < HashMap < String , Vec < String > > , D :: Error >
 catalog::search::trait Search< D : Db >
 catalog::search::trait Search< D : Db >::fn nearest_spelling (query : & str , names : & [String]) -> Option < String >
 catalog::search::trait Search< D : Db >::fn view_authors_matching (this : & View , db : & D :: Conn , text : & str) -> Result < Vec < Author > , D :: Error >
@@ -190,6 +190,7 @@ fitting::trait Fitting::fn numbers (shelf : & Shelf , series : & str) -> Numbers
 fitting::trait Placing< D : Db >
 fitting::trait Placing< D : Db >::fn answer (db : & D :: Conn , copy : Copy < '_ > , question : & str , chosen : Option < & Candidate > ,) -> Result < Placement , D :: Failure >
 fitting::trait Placing< D : Db >::fn chosen (db : & D :: Conn , view : & View , copy : Copy < '_ > , about : About , id : & str ,) -> Result < Option < Candidate > , D :: Failure >
+fitting::trait Placing< D : Db >::fn credit (db : & D :: Conn , view : & View , copy : Copy < '_ > , writers : & [(String , String)]) -> Result < () , D :: Failure >
 fitting::trait Placing< D : Db >::fn held (db : & D :: Conn , view : & View , main_library : & str , series : & str) -> Result < Numbers , D :: Failure >
 fitting::trait Placing< D : Db >::fn leave (db : & D :: Conn , copy : & str) -> Result < () , D :: Failure >
 fitting::trait Placing< D : Db >::fn lift (db : & D :: Conn , copy : Copy < '_ > , forget : Option < About >) -> Result < () , D :: Failure >

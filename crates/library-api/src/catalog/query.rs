@@ -252,7 +252,7 @@ pub trait QueryCalls<D: Db> {
         connection: &str,
         books: &[String],
     ) -> Result<Vec<(String, String)>, D::Error>;
-    fn writers_of(db: &D::Conn, books: &[String]) -> Result<HashMap<String, Vec<String>>, D::Error>;
+    fn writers_of(this: &View, db: &D::Conn, books: &[String]) -> Result<HashMap<String, Vec<String>>, D::Error>;
     fn book(db: &D::Conn, connection: &str, id: &str) -> Result<Option<Book>, D::Error>;
     fn book_by_copy(db: &D::Conn, id: &str, copy: &str) -> Result<Option<Book>, D::Error>;
     fn rule_condition(rules: &crate::shelves::Rules, connection: &str, reader: &str, wpm: i64, today: i64)

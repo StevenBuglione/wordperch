@@ -1,5 +1,6 @@
 mod author;
 mod book;
+mod crediting;
 mod numbers;
 mod placing;
 mod series;

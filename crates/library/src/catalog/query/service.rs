@@ -111,8 +111,8 @@ impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Librar
     }
 
     #[inline]
-    fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap<String, Vec<String>>> {
-        super::writers_of(db, books)
+    fn writers_of(this: &View, db: &Connection, books: &[String]) -> rusqlite::Result<HashMap<String, Vec<String>>> {
+        super::writers_of(this, db, books)
     }
 
     #[inline]

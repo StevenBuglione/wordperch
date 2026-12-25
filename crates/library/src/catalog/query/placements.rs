@@ -144,6 +144,16 @@ impl Placements {
         Some(held.members.iter().map(|member| member.row).collect())
     }
 
+    pub(super) fn moved(&self, row: i64) -> bool {
+        self.places.contains_key(&row)
+    }
+
+    pub(super) fn series_at(&self, row: i64, own: &Place, books: i64) -> Option<Place> {
+        let place = self.places.get(&row).unwrap_or(own);
+        let books = self.held.get(place).map_or(books, Held::books);
+        (books > 1).then(|| place.clone())
+    }
+
     pub(super) fn series_of(&self, row: i64) -> Option<String> {
         self.places.get(&row).map(|(source, series)| scoped(source, series))
     }

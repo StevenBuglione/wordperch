@@ -1,3 +1,4 @@
+mod credits;
 mod genres;
 mod groups;
 mod lookup;
@@ -19,6 +20,7 @@ use wordperch_core::{
 };
 
 use super::text;
+use credits::{Credits, credits};
 pub use genres::{genre_spellings, view_genres};
 pub use groups::{view_briefs, view_groups, view_ids, view_writers};
 pub use lookup::{book, book_by_copy, series_of, writers_of};
@@ -118,8 +120,7 @@ fn marks(n: usize) -> String {
 
 fn in_the_series(sql: &mut Sql, place: (String, String), placements: &Placements) {
     if let Some(rows) = placements.rows(&place) {
-        let rows = serde_json::to_string(&rows).unwrap_or_default();
-        sql.add(" AND b.rowid IN (SELECT value FROM json_each(?))", [Key::Text(rows)]);
+        of_rows(sql, &rows);
         return;
     }
     let (from, series) = place;
@@ -129,15 +130,39 @@ fn in_the_series(sql: &mut Sql, place: (String, String), placements: &Placements
     );
 }
 
-fn view_condition(this: &View, query: &Query, placements: &Placements) -> Option<Sql> {
+#[derive(Default)]
+struct Added {
+    placements: Placements,
+    credits: Credits,
+}
+
+fn added(this: &View, db: &Connection) -> rusqlite::Result<Added> {
+    let placements = placements(this, db)?;
+    let credits = credits(this, db, &placements)?;
+    Ok(Added { placements, credits })
+}
+
+fn by_the_author(sql: &mut Sql, person: (String, String), credits: &Credits) {
+    if let Some(rows) = credits.rows(&person) {
+        of_rows(sql, &rows);
+        return;
+    }
+    sql.add(WRITTEN_BY, [Key::Text(person.0), Key::Text(person.1)]);
+}
+
+fn of_rows(sql: &mut Sql, rows: &[i64]) {
+    let rows = serde_json::to_string(rows).unwrap_or_default();
+    sql.add(" AND b.rowid IN (SELECT value FROM json_each(?))", [Key::Text(rows)]);
+}
+
+fn view_condition(this: &View, query: &Query, added: &Added) -> Option<Sql> {
     let mut sql = Sql::default();
     sql.text(&view_visible(this));
     if let Some(id) = &query.author {
-        let (from, person) = view_parsed(this, id);
-        sql.add(WRITTEN_BY, [Key::Text(from), Key::Text(person)]);
+        by_the_author(&mut sql, view_parsed(this, id), &added.credits);
     }
     if let Some(id) = &query.series {
-        in_the_series(&mut sql, view_parsed(this, id), placements);
+        in_the_series(&mut sql, view_parsed(this, id), &added.placements);
     }
     if let Some(spellings) = &query.genres {
         let list = if spellings.is_empty() {
@@ -219,9 +244,21 @@ fn view_parsed(this: &View, id: &str) -> (String, String) {
     resolve(primary, id).map_or_else(Default::default, |(source, local)| (source, local.to_owned()))
 }
 
+fn arrange(this: &View, query: &Query, added: &Added, moved: &HashSet<String>, page: &mut Page) {
+    if query.after.is_some() || query.offset > 0 {
+        return;
+    }
+    if let Some(id) = query.series.as_ref().filter(|_| query.sort == "series") {
+        added.placements.arrange(&view_parsed(this, id), page);
+    }
+    if query.author.is_some() && query.sort == "author-page" && !moved.is_empty() {
+        credits::arrange(page, moved);
+    }
+}
+
 pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Page> {
-    let placements = placements(this, db)?;
-    let Some(condition) = view_condition(this, query, &placements) else {
+    let added = added(this, db)?;
+    let Some(condition) = view_condition(this, query, &added) else {
         return Ok(Page {
             total: query.counted.then_some(0),
             ..Page::default()
@@ -255,13 +292,18 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
         marks(keys.len())
     );
     let mut by_row: HashMap<i64, Book> = HashMap::new();
+    let mut moved: HashSet<String> = HashSet::new();
     let mut statement = db.prepare_cached(&sql)?;
     let mut rows = statement.query(rusqlite::params_from_iter(keys.iter().map(|(row, _)| row)))?;
     while let Some(r) = rows.next()? {
         let row = r.get(21)?;
         let mut book = read_book(r, 22)?;
-        if !placements.is_empty() {
-            placements.show(row, &(r.get(19)?, r.get(2)?), &mut book);
+        if !added.placements.is_empty() {
+            added.placements.show(row, &(r.get(19)?, r.get(2)?), &mut book);
+        }
+        added.credits.show(row, &mut book);
+        if added.placements.moved(row) || added.credits.moved(row) {
+            moved.insert(book.id.clone());
         }
         by_row.insert(row, book);
     }
@@ -275,27 +317,21 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
             page.keys.push(key);
         }
     }
-    if let Some(id) = query
-        .series
-        .as_ref()
-        .filter(|_| query.sort == "series" && query.after.is_none())
-    {
-        placements.arrange(&view_parsed(this, id), &mut page);
-    }
+    arrange(this, query, &added, &moved, &mut page);
     Ok(page)
 }
 
-fn placements_for(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Placements> {
-    if query.series.is_some() {
-        placements(this, db)
+fn added_for(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Added> {
+    if query.series.is_some() || query.author.is_some() {
+        added(this, db)
     } else {
-        Ok(Placements::default())
+        Ok(Added::default())
     }
 }
 
 pub fn view_counts(this: &View, db: &Connection, query: &Query, groups: &[&[String]]) -> rusqlite::Result<Vec<i64>> {
-    let placements = placements_for(this, db, query)?;
-    let Some(condition) = view_condition(this, query, &placements) else {
+    let added = added_for(this, db, query)?;
+    let Some(condition) = view_condition(this, query, &added) else {
         return Ok(vec![0; groups.len() + 1]);
     };
     let mut sql = Sql::default();
@@ -475,6 +511,7 @@ pub(super) fn view_authors_of(
             Ok((filed, author))
         })?
         .collect::<rusqlite::Result<_>>()?;
+    added(this, db)?.credits.authors(&mut authors);
     authors.sort_by(|(a, one), (b, other)| (a.order(), &one.name).cmp(&(b.order(), &other.name)));
     Ok(authors.into_iter().map(|(_, author)| author).collect())
 }

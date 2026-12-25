@@ -200,6 +200,7 @@ pub trait Placing<D: Db> {
         question: &str,
         chosen: Option<&Candidate>,
     ) -> Result<Placement, D::Failure>;
+    fn credit(db: &D::Conn, view: &View, copy: Copy<'_>, writers: &[(String, String)]) -> Result<(), D::Failure>;
     fn undo(db: &D::Conn, copy: Copy<'_>) -> Result<Placement, D::Failure>;
     fn held(db: &D::Conn, view: &View, main_library: &str, series: &str) -> Result<Numbers, D::Failure>;
 }
