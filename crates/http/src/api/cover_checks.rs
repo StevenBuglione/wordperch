@@ -13,7 +13,7 @@ use wordperch_kavita_api::client::{Adapt as _, Client};
 use wordperch_kavita_api::cover::Cover;
 use wordperch_library_api::catalog::query::{Listed, Scope, View};
 use wordperch_library_api::catalog::text::WHOLE_SERIES;
-use wordperch_library_api::cover_checks::{CoverChecks as _, Due, Judged, Seen, judged_anew};
+use wordperch_library_api::cover_checks::{CoverChecks as _, Due, Judged, Printed, Seen, judged_anew};
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, Result, now};
 
@@ -152,31 +152,44 @@ pub(super) struct Comparing {
     wanted: AtomicBool,
 }
 
-pub(super) async fn judged<S: Services>(api: &Arc<Api<S>>) -> Result<Vec<Judged>> {
+pub(super) async fn judged<S: Services>(
+    api: &Arc<Api<S>>,
+    judge: impl FnOnce(Vec<Printed>) -> Vec<Judged> + Send + 'static,
+) -> Result<Vec<Judged>> {
     let printed = api
         .db(|store| store.read(|db| Ok(S::LibraryCoverChecks::printed(db)?)))
         .await?;
-    tokio::task::spawn_blocking(move || judged_anew(printed))
+    tokio::task::spawn_blocking(move || judge(printed))
         .await
         .map_err(|_| Error::Internal("the covers could not be compared"))
 }
 
 pub(super) async fn compare<S: Services>(api: &Arc<Api<S>>) -> Result<()> {
+    compare_by(api, judged_anew).await
+}
+
+pub(super) async fn compare_by<S: Services>(
+    api: &Arc<Api<S>>,
+    judge: impl FnOnce(Vec<Printed>) -> Vec<Judged> + Send + 'static,
+) -> Result<()> {
     let comparing = &api.prepare.comparing;
     comparing.wanted.store(true, Ordering::SeqCst);
     let _turn = comparing.turn.lock().await;
     if !comparing.wanted.swap(false, Ordering::SeqCst) {
         return Ok(());
     }
-    let compared = compare_now(api).await;
+    let compared = compare_now(api, judge).await;
     if compared.is_err() {
         comparing.wanted.store(true, Ordering::SeqCst);
     }
     compared
 }
 
-async fn compare_now<S: Services>(api: &Arc<Api<S>>) -> Result<()> {
-    let judged = judged(api).await?;
+async fn compare_now<S: Services>(
+    api: &Arc<Api<S>>,
+    judge: impl FnOnce(Vec<Printed>) -> Vec<Judged> + Send + 'static,
+) -> Result<()> {
+    let judged = judged(api, judge).await?;
     keep_judged(api, judged).await
 }
 
