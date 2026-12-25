@@ -1,5 +1,5 @@
 use super::{Connection, FinishChange, Goals, GoalsChange, Result, Stats, Visits, java};
-use wordperch_store::Sqlite;
+use wordperch_store::{CachedReads as _, Sqlite};
 
 impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::stats::StatsCalls<Sqlite>
     for crate::Reading<L>
@@ -21,7 +21,7 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
 
     #[inline]
     fn read_since(db: &Connection, millis: i64) -> Result<bool> {
-        Ok(db.query_row(
+        Ok(db.query_row_cached(
             "SELECT EXISTS(SELECT 1 FROM reading_evidence_writer WHERE last_recorded_ms>=?)",
             [millis],
             |row| row.get(0),
