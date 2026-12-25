@@ -190,7 +190,10 @@ A stream ends at once when the owner takes the reader's access away.
 
 - **Nobody, until the owner says so**, for each source and each reader. A source a reader may not use isn't in their list
   and answers as if it didn't exist.
-- Only signed-in readers. There are no routes for a paired TV.
+- Only signed-in readers, and the TVs they paired. A TV has the same routes under `/api/v2/display/me/music` and
+  `/api/v2/display/me/books/{book}/music`: it lists, plays, controls and chooses what its reader may, and shows covers. A
+  choice made on the TV is the reader's, so it is there on the phone too. Who may listen and which folders are read stays
+  with the owner, so there is no route for that on a TV. A TV that was removed is refused at once.
 
 ## What a plugin and an AI may know
 

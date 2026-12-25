@@ -3,7 +3,7 @@ use reqwest::Method;
 use serde_json::{Value, json};
 use wordperch_testkit::music::{KEY, MusicService, Provider as _, QUIET};
 
-use super::plugins::{install, owner, remove};
+use super::plugins::{install, owner, remove, tv};
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Client, Reply};
 use crate::json::Lookup as _;
@@ -13,6 +13,7 @@ const FOLDERS: &str = "/api/v2/admin/plugins/wordperch-music-files/folders";
 const LOOK: &str = "/api/v2/admin/plugins/wordperch-music-files/look";
 const FILES: &str = "wordperch-music-files";
 const MINE: &str = "/api/v2/me/music";
+const MINE_ON_TV: &str = "/api/v2/display/me/music";
 const OWN: &str = "/api/v2/me/music/wordperch-music-files";
 const REMOTE: &str = "/api/v2/me/music/hello-remote";
 const TONES: usize = 6;
@@ -197,7 +198,7 @@ fn own_files(cx: &Context<'_>) -> anyhow::Result<()> {
     let shown = shown.json()?.at("folders").at(0).clone();
     ensure!(shown.at("unreadable") == 2, "{shown}");
     listed(&listener)?;
-    streamed(&listener)?;
+    streamed(&listener).and_then(|()| television(&listener))?;
     listener.may(FILES, &[])?;
     refused(
         &listener.get(&format!("{OWN}/items?view=tracks"))?,
@@ -303,6 +304,50 @@ fn streamed(listener: &Listener<'_>) -> anyhow::Result<()> {
         let crafted = listener.get(&format!("{OWN}/items/{id}/audio"))?;
         refused(&crafted, 404, "music_not_found")?;
     }
+    Ok(())
+}
+
+fn television(listener: &Listener<'_>) -> anyhow::Result<()> {
+    let tv = tv(&quietly(listener.cx, &listener.client))?;
+    let tv = As::Cookie(&tv);
+    let shown = listener.client.get(tv, MINE_ON_TV)?.expect(200)?;
+    ensure!(
+        *shown.json()? == *listener.get(MINE)?.expect(200)?.json()?,
+        "a TV is offered other music than its reader: {}",
+        shown.json()?
+    );
+    let own = format!("{MINE_ON_TV}/{FILES}");
+    let tracks = listener
+        .client
+        .get(tv, &format!("{own}/items?view=tracks"))?
+        .expect(200)?;
+    let id = text(tracks.json()?.at("items").at(0), "id")?;
+    let audio = format!("{own}/items/{id}/audio");
+    let part = [("Range", "bytes=0-99")];
+    let heard = listener
+        .client
+        .send(Method::GET, tv, &audio, None, &part)?
+        .expect(206)?;
+    ensure!(length(&heard) == 100, "the wrong part was sent to a TV");
+    let albums = listener
+        .client
+        .get(tv, &format!("{own}/items?view=albums"))?
+        .expect(200)?;
+    let album = text(albums.json()?.at("items").at(0), "id")?;
+    let cover = listener
+        .client
+        .get(tv, &format!("{own}/items/{album}/artwork?size=64"))?;
+    ensure!([200, 204].contains(&cover.status), "a cover on a TV: {}", cover.status);
+    for who in [As::Nobody, listener.cx.reader()] {
+        ensure!(
+            listener.client.get(who, MINE_ON_TV)?.status == 401,
+            "a TV's music was listed without a paired TV"
+        );
+    }
+    ensure!(
+        listener.client.get(tv, ADMIN)?.status == 403,
+        "a TV may look after the music"
+    );
     Ok(())
 }
 

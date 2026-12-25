@@ -11,7 +11,7 @@ use wordperch_reading_api::music::{BookMusic as _, Choice, Chosen, Kind, Part};
 use wordperch_store::{Error, now};
 
 use super::player::Player;
-use super::{Found, everyone, one, refused};
+use super::{Found, everyone, on_a_tv, one, refused};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, ok, trusted, untrusted};
@@ -62,7 +62,7 @@ async fn answer<S: Services>(
 }
 
 pub(super) async fn chosen<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
-    let reader = signed_in(api, parts, false, true).await?;
+    let reader = signed_in(api, parts, on_a_tv(parts), true).await?;
     answer(api, &reader, book, param(parts, "edition")).await
 }
 
@@ -101,7 +101,7 @@ pub(super) async fn set<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: S
         return Err(untrusted());
     }
     let change: BookMusicChange = call.json(1024 * 1024, "invalid_music_choice").await?;
-    let reader = signed_in(api, &call.parts, false, true).await?;
+    let reader = signed_in(api, &call.parts, on_a_tv(&call.parts), true).await?;
     if change.chapters.is_some() && (change.edition.is_none() || change.set.is_none()) {
         return Err(invalid());
     }
@@ -176,7 +176,7 @@ pub(super) async fn follow<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book
         return Err(untrusted());
     }
     let change: MusicChapterChange = call.json(16_384, "invalid_music_request").await?;
-    let reader = signed_in(api, &call.parts, false, true).await?;
+    let reader = signed_in(api, &call.parts, on_a_tv(&call.parts), true).await?;
     checked_edition(api, &reader, &change.edition, false).await?;
     let edition = change.edition;
     let chosen = in_edition(api, &reader, move |db, user, _| {

@@ -1,5 +1,6 @@
 use super::{
-    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Response, Schema, error,
+    reply,
 };
 use crate::types as t;
 
@@ -21,9 +22,9 @@ macro_rules! body {
     };
 }
 
-const BINARY: Schema = Schema::Json(r#"{"type": "string", "format": "binary"}"#);
+pub(in crate::operations) const BINARY: Schema = Schema::Json(r#"{"type": "string", "format": "binary"}"#);
 
-const SOURCE: Parameter = Parameter {
+pub(in crate::operations) const SOURCE: Parameter = Parameter {
     name: "source",
     location: Location::Path,
     required: Some(true),
@@ -32,7 +33,7 @@ const SOURCE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 64}"#),
 };
 
-const ITEM: Parameter = Parameter {
+pub(in crate::operations) const ITEM: Parameter = Parameter {
     name: "item",
     location: Location::Path,
     required: Some(true),
@@ -41,7 +42,7 @@ const ITEM: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 500}"#),
 };
 
-const BOOK: Parameter = Parameter {
+pub(in crate::operations) const BOOK: Parameter = Parameter {
     name: "book",
     location: Location::Path,
     required: Some(true),
@@ -50,7 +51,7 @@ const BOOK: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 64}"#),
 };
 
-const VIEW: Parameter = Parameter {
+pub(in crate::operations) const VIEW: Parameter = Parameter {
     name: "view",
     location: Location::Query,
     required: Some(true),
@@ -59,7 +60,7 @@ const VIEW: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "enum": ["albums", "playlists", "tracks", "search", "inside"]}"#),
 };
 
-const QUERY: Parameter = Parameter {
+pub(in crate::operations) const QUERY: Parameter = Parameter {
     name: "q",
     location: Location::Query,
     required: Some(false),
@@ -68,7 +69,7 @@ const QUERY: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 200}"#),
 };
 
-const INSIDE: Parameter = Parameter {
+pub(in crate::operations) const INSIDE: Parameter = Parameter {
     name: "inside",
     location: Location::Query,
     required: Some(false),
@@ -77,7 +78,7 @@ const INSIDE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 500}"#),
 };
 
-const CURSOR: Parameter = Parameter {
+pub(in crate::operations) const CURSOR: Parameter = Parameter {
     name: "cursor",
     location: Location::Query,
     required: Some(false),
@@ -86,7 +87,7 @@ const CURSOR: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 500}"#),
 };
 
-const LIMIT: Parameter = Parameter {
+pub(in crate::operations) const LIMIT: Parameter = Parameter {
     name: "limit",
     location: Location::Query,
     required: Some(false),
@@ -95,7 +96,7 @@ const LIMIT: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 100, "default": 50}"#),
 };
 
-const SIZE: Parameter = Parameter {
+pub(in crate::operations) const SIZE: Parameter = Parameter {
     name: "size",
     location: Location::Query,
     required: Some(false),
@@ -104,7 +105,7 @@ const SIZE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "integer", "minimum": 64, "maximum": 1024, "default": 320}"#),
 };
 
-const RANGE: Parameter = Parameter {
+pub(in crate::operations) const RANGE: Parameter = Parameter {
     name: "Range",
     location: Location::Header,
     required: Some(false),
@@ -113,7 +114,7 @@ const RANGE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string"}"#),
 };
 
-const EDITION: Parameter = Parameter {
+pub(in crate::operations) const EDITION: Parameter = Parameter {
     name: "edition",
     location: Location::Query,
     required: Some(false),
@@ -121,6 +122,167 @@ const EDITION: Parameter = Parameter {
     deprecated: false,
     schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
 };
+
+pub(in crate::operations) const SOURCES: &[Response] =
+    &[reply("200", "The sources", json!(t::MusicSources)), error("401")];
+
+pub(in crate::operations) const PAGE: &[Response] = &[
+    reply("200", "One page", json!(t::MusicPage)),
+    error("400"),
+    error("401"),
+    error("404"),
+    error("409"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const ONE_ITEM: &[Response] = &[
+    reply("200", "The album, playlist or track", json!(t::MusicItem)),
+    error("401"),
+    error("404"),
+    error("409"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const ARTWORK: &[Response] = &[
+    reply(
+        "200",
+        "The cover, as JPEG, PNG or WebP",
+        &[Media {
+            media_type: "image/*",
+            schema: BINARY,
+        }],
+    ),
+    reply("204", "It has no cover", &[]),
+    error("400"),
+    error("401"),
+    error("404"),
+    error("409"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const AUDIO: &[Response] = &[
+    reply(
+        "200",
+        "The whole track",
+        &[Media {
+            media_type: "audio/*",
+            schema: BINARY,
+        }],
+    ),
+    reply(
+        "206",
+        "The part asked for",
+        &[Media {
+            media_type: "audio/*",
+            schema: BINARY,
+        }],
+    ),
+    error("401"),
+    error("404"),
+    error("409"),
+    error("416"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const PLAYER: &[Response] = &[
+    reply("200", "What is playing", json!(t::MusicPlaying)),
+    error("401"),
+    error("404"),
+    error("409"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const COMMANDED: &[Response] = &[
+    reply("200", "What is playing now", json!(t::MusicPlaying)),
+    error("400"),
+    error("401"),
+    error("403"),
+    error("404"),
+    error("409"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const DESTINATIONS: &[Response] = &[
+    reply("200", "The places it can play", json!(t::MusicDestinations)),
+    error("401"),
+    error("404"),
+    error("409"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const CHOSEN: &[Response] = &[
+    reply("200", "The places it can play", json!(t::MusicDestinations)),
+    error("400"),
+    error("401"),
+    error("403"),
+    error("404"),
+    error("409"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const LEFT: &[Response] = &[
+    reply("200", "The places it can play", json!(t::MusicDestinations)),
+    error("401"),
+    error("403"),
+    error("404"),
+    error("409"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const BOOK_MUSIC: &[Response] = &[
+    reply("200", "The reader's music for the book", json!(t::BookMusic)),
+    error("401"),
+    error("404"),
+];
+
+pub(in crate::operations) const BOOK_MUSIC_SET: &[Response] = &[
+    reply("200", "The reader's music for the book", json!(t::BookMusic)),
+    error("400"),
+    error("401"),
+    error("403"),
+    error("404"),
+    error("409"),
+    error("422"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const FOLLOWED: &[Response] = &[
+    reply("200", "The music for the chapter", json!(t::MusicFollowed)),
+    error("400"),
+    error("401"),
+    error("403"),
+    error("404"),
+    error("409"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
+pub(in crate::operations) const ASKS_READERS: Option<Body> = body!(t::MusicReaders);
+pub(in crate::operations) const ASKS_COMMAND: Option<Body> = body!(t::MusicCommand);
+pub(in crate::operations) const ASKS_DESTINATION_CHOICE: Option<Body> = body!(t::MusicDestinationChoice);
+pub(in crate::operations) const ASKS_BOOK_CHANGE: Option<Body> = body!(t::BookMusicChange);
+pub(in crate::operations) const ASKS_CHAPTER_CHANGE: Option<Body> = body!(t::MusicChapterChange);
 
 pub(super) const PATHS: &[PathItem] = &[
     PathItem {
@@ -152,7 +314,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some("Says who may use a source. A reader who no longer may is stopped at once."),
             needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
-            body: body!(t::MusicReaders),
+            body: ASKS_READERS,
             responses: &[
                 reply("200", "The owner's music", json!(t::AdminMusic)),
                 error("400"),
@@ -176,8 +338,8 @@ pub(super) const PATHS: &[PathItem] = &[
             needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
-            responses: &[reply("200", "The sources", json!(t::MusicSources)), error("401")],
-            display: Display::No,
+            responses: SOURCES,
+            display: Display::Twin("displayMusic"),
         }],
     },
     PathItem {
@@ -191,17 +353,8 @@ pub(super) const PATHS: &[PathItem] = &[
             needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[VIEW, QUERY, INSIDE, CURSOR, LIMIT],
             body: None,
-            responses: &[
-                reply("200", "One page", json!(t::MusicPage)),
-                error("400"),
-                error("401"),
-                error("404"),
-                error("409"),
-                error("429"),
-                error("502"),
-                error("503"),
-            ],
-            display: Display::No,
+            responses: PAGE,
+            display: Display::Twin("displayMusicItems"),
         }],
     },
     PathItem {
@@ -215,16 +368,8 @@ pub(super) const PATHS: &[PathItem] = &[
             needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
-            responses: &[
-                reply("200", "The album, playlist or track", json!(t::MusicItem)),
-                error("401"),
-                error("404"),
-                error("409"),
-                error("429"),
-                error("502"),
-                error("503"),
-            ],
-            display: Display::No,
+            responses: ONE_ITEM,
+            display: Display::Twin("displayMusicItem"),
         }],
     },
     PathItem {
@@ -238,25 +383,8 @@ pub(super) const PATHS: &[PathItem] = &[
             needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[SIZE],
             body: None,
-            responses: &[
-                reply(
-                    "200",
-                    "The cover, as JPEG, PNG or WebP",
-                    &[Media {
-                        media_type: "image/*",
-                        schema: BINARY,
-                    }],
-                ),
-                reply("204", "It has no cover", &[]),
-                error("400"),
-                error("401"),
-                error("404"),
-                error("409"),
-                error("429"),
-                error("502"),
-                error("503"),
-            ],
-            display: Display::No,
+            responses: ARTWORK,
+            display: Display::Twin("displayMusicArtwork"),
         }],
     },
     PathItem {
@@ -272,32 +400,8 @@ pub(super) const PATHS: &[PathItem] = &[
             needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[RANGE],
             body: None,
-            responses: &[
-                reply(
-                    "200",
-                    "The whole track",
-                    &[Media {
-                        media_type: "audio/*",
-                        schema: BINARY,
-                    }],
-                ),
-                reply(
-                    "206",
-                    "The part asked for",
-                    &[Media {
-                        media_type: "audio/*",
-                        schema: BINARY,
-                    }],
-                ),
-                error("401"),
-                error("404"),
-                error("409"),
-                error("416"),
-                error("429"),
-                error("502"),
-                error("503"),
-            ],
-            display: Display::No,
+            responses: AUDIO,
+            display: Display::Twin("displayMusicAudio"),
         }],
     },
     PathItem {
@@ -314,16 +418,8 @@ pub(super) const PATHS: &[PathItem] = &[
                 needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
-                responses: &[
-                    reply("200", "What is playing", json!(t::MusicPlaying)),
-                    error("401"),
-                    error("404"),
-                    error("409"),
-                    error("429"),
-                    error("502"),
-                    error("503"),
-                ],
-                display: Display::No,
+                responses: PLAYER,
+                display: Display::Twin("displayMusicPlayer"),
             },
             Operation {
                 method: Method::Post,
@@ -334,19 +430,9 @@ pub(super) const PATHS: &[PathItem] = &[
                 ),
                 needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
-                body: body!(t::MusicCommand),
-                responses: &[
-                    reply("200", "What is playing now", json!(t::MusicPlaying)),
-                    error("400"),
-                    error("401"),
-                    error("403"),
-                    error("404"),
-                    error("409"),
-                    error("429"),
-                    error("502"),
-                    error("503"),
-                ],
-                display: Display::No,
+                body: ASKS_COMMAND,
+                responses: COMMANDED,
+                display: Display::Twin("displayCommandMusicPlayer"),
             },
         ],
     },
@@ -362,16 +448,8 @@ pub(super) const PATHS: &[PathItem] = &[
                 needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
-                responses: &[
-                    reply("200", "The places it can play", json!(t::MusicDestinations)),
-                    error("401"),
-                    error("404"),
-                    error("409"),
-                    error("429"),
-                    error("502"),
-                    error("503"),
-                ],
-                display: Display::No,
+                responses: DESTINATIONS,
+                display: Display::Twin("displayMusicDestinations"),
             },
             Operation {
                 method: Method::Put,
@@ -382,19 +460,9 @@ pub(super) const PATHS: &[PathItem] = &[
                 ),
                 needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
-                body: body!(t::MusicDestinationChoice),
-                responses: &[
-                    reply("200", "The places it can play", json!(t::MusicDestinations)),
-                    error("400"),
-                    error("401"),
-                    error("403"),
-                    error("404"),
-                    error("409"),
-                    error("429"),
-                    error("502"),
-                    error("503"),
-                ],
-                display: Display::No,
+                body: ASKS_DESTINATION_CHOICE,
+                responses: CHOSEN,
+                display: Display::Twin("displayChooseMusicDestination"),
             },
             Operation {
                 method: Method::Delete,
@@ -404,17 +472,8 @@ pub(super) const PATHS: &[PathItem] = &[
                 needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: None,
-                responses: &[
-                    reply("200", "The places it can play", json!(t::MusicDestinations)),
-                    error("401"),
-                    error("403"),
-                    error("404"),
-                    error("409"),
-                    error("429"),
-                    error("502"),
-                    error("503"),
-                ],
-                display: Display::No,
+                responses: LEFT,
+                display: Display::Twin("displayLeaveMusicDestination"),
             },
         ],
     },
@@ -430,12 +489,8 @@ pub(super) const PATHS: &[PathItem] = &[
                 needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[EDITION],
                 body: None,
-                responses: &[
-                    reply("200", "The reader's music for the book", json!(t::BookMusic)),
-                    error("401"),
-                    error("404"),
-                ],
-                display: Display::No,
+                responses: BOOK_MUSIC,
+                display: Display::Twin("displayBookMusic"),
             },
             Operation {
                 method: Method::Put,
@@ -446,20 +501,9 @@ pub(super) const PATHS: &[PathItem] = &[
                 ),
                 needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
-                body: body!(t::BookMusicChange),
-                responses: &[
-                    reply("200", "The reader's music for the book", json!(t::BookMusic)),
-                    error("400"),
-                    error("401"),
-                    error("403"),
-                    error("404"),
-                    error("409"),
-                    error("422"),
-                    error("429"),
-                    error("502"),
-                    error("503"),
-                ],
-                display: Display::No,
+                body: ASKS_BOOK_CHANGE,
+                responses: BOOK_MUSIC_SET,
+                display: Display::Twin("displaySetBookMusic"),
             },
         ],
     },
@@ -475,19 +519,9 @@ pub(super) const PATHS: &[PathItem] = &[
             ),
             needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
-            body: body!(t::MusicChapterChange),
-            responses: &[
-                reply("200", "The music for the chapter", json!(t::MusicFollowed)),
-                error("400"),
-                error("401"),
-                error("403"),
-                error("404"),
-                error("409"),
-                error("429"),
-                error("502"),
-                error("503"),
-            ],
-            display: Display::No,
+            body: ASKS_CHAPTER_CHANGE,
+            responses: FOLLOWED,
+            display: Display::Twin("displayFollowBookMusic"),
         }],
     },
 ];

@@ -55,6 +55,10 @@ fn administered(method: &Method, rest: &str) -> Option<Route> {
     (*method == Method::GET && rest.is_empty()).then_some(Route::Overview)
 }
 
+fn on_a_tv(parts: &Parts) -> bool {
+    parts.uri.path().starts_with("/api/v2/display/")
+}
+
 fn of_source(method: &Method, rest: &str) -> Option<Route> {
     let (source, rest) = rest.split_once('/')?;
     let source = super::segment(source)?;
@@ -84,6 +88,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         let rest = if rest.is_empty() { rest } else { rest.strip_prefix('/')? };
         return administered(method, rest);
     }
+    let local = local.strip_prefix("display/").unwrap_or(local);
     if let Some(rest) = local.strip_prefix("me/books/") {
         let (book, rest) = rest.split_once('/')?;
         return match (method, rest) {
@@ -195,7 +200,7 @@ async fn one<S: Services>(api: &Arc<Api<S>>, reader: &str, source: &str) -> Resu
 }
 
 async fn asked<S: Services>(api: &Arc<Api<S>>, parts: &Parts, source: &str) -> Result<(String, Found), Stop> {
-    let reader = signed_in(api, parts, false, true).await?.grant.id;
+    let reader = signed_in(api, parts, on_a_tv(parts), true).await?.grant.id;
     let found = one(api, &reader, source).await?;
     Ok((reader, found))
 }
@@ -232,7 +237,7 @@ fn capabilities(can: &Capabilities) -> MusicCapabilities {
 }
 
 async fn sources<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    let reader = signed_in(api, parts, false, true).await?;
+    let reader = signed_in(api, parts, on_a_tv(parts), true).await?;
     let found = everyone(api, &reader.grant.id).await?;
     let sources = found.into_iter().map(|found| MusicSource {
         can: capabilities(&found.can()),

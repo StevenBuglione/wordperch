@@ -1136,6 +1136,69 @@ final class ApiCalls {
     return _decode(() => StudyOperation.fromJson(_json(reply) as Json));
   }
 
+  Future<MusicSources> displayMusic({String? reader}) async {
+    final reply = await api.call(Operation.displayMusic, reader: reader);
+    return _decode(() => MusicSources.fromJson(_json(reply) as Json));
+  }
+
+  Future<MusicPage> displayMusicItems({required String source, required String view, String? q, String? inside, String? cursor, int? limit, String? reader}) async {
+    final reply = await api.call(Operation.displayMusicItems, path: {'source': source}, query: {'view': view, 'q': ?q, 'inside': ?inside, 'cursor': ?cursor, 'limit': ?limit?.toString()}, reader: reader);
+    return _decode(() => MusicPage.fromJson(_json(reply) as Json));
+  }
+
+  Future<MusicItem> displayMusicItem({required String source, required String item, String? reader}) async {
+    final reply = await api.call(Operation.displayMusicItem, path: {'source': source, 'item': item}, reader: reader);
+    return _decode(() => MusicItem.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> displayMusicArtwork({required String source, required String item, int? size, String? reader}) async {
+    return api.call(Operation.displayMusicArtwork, path: {'source': source, 'item': item}, query: {'size': ?size?.toString()}, reader: reader);
+  }
+
+  Future<Reply> displayMusicAudio({required String source, required String item, String? reader}) async {
+    return api.call(Operation.displayMusicAudio, path: {'source': source, 'item': item}, reader: reader);
+  }
+
+  Future<MusicPlaying> displayMusicPlayer({required String source, String? reader}) async {
+    final reply = await api.call(Operation.displayMusicPlayer, path: {'source': source}, reader: reader);
+    return _decode(() => MusicPlaying.fromJson(_json(reply) as Json));
+  }
+
+  Future<MusicPlaying> displayCommandMusicPlayer({required String source, required MusicCommand body, String? reader}) async {
+    final reply = await api.call(Operation.displayCommandMusicPlayer, path: {'source': source}, body: body.toJson(), reader: reader);
+    return _decode(() => MusicPlaying.fromJson(_json(reply) as Json));
+  }
+
+  Future<MusicDestinations> displayMusicDestinations({required String source, String? reader}) async {
+    final reply = await api.call(Operation.displayMusicDestinations, path: {'source': source}, reader: reader);
+    return _decode(() => MusicDestinations.fromJson(_json(reply) as Json));
+  }
+
+  Future<MusicDestinations> displayChooseMusicDestination({required String source, required MusicDestinationChoice body, String? reader}) async {
+    final reply = await api.call(Operation.displayChooseMusicDestination, path: {'source': source}, body: body.toJson(), reader: reader);
+    return _decode(() => MusicDestinations.fromJson(_json(reply) as Json));
+  }
+
+  Future<MusicDestinations> displayLeaveMusicDestination({required String source, String? reader}) async {
+    final reply = await api.call(Operation.displayLeaveMusicDestination, path: {'source': source}, reader: reader);
+    return _decode(() => MusicDestinations.fromJson(_json(reply) as Json));
+  }
+
+  Future<BookMusic> displayBookMusic({required String book, String? edition, String? reader}) async {
+    final reply = await api.call(Operation.displayBookMusic, path: {'book': book}, query: {'edition': ?edition}, reader: reader);
+    return _decode(() => BookMusic.fromJson(_json(reply) as Json));
+  }
+
+  Future<BookMusic> displaySetBookMusic({required String book, required BookMusicChange body, String? reader}) async {
+    final reply = await api.call(Operation.displaySetBookMusic, path: {'book': book}, body: body.toJson(), reader: reader);
+    return _decode(() => BookMusic.fromJson(_json(reply) as Json));
+  }
+
+  Future<MusicFollowed> displayFollowBookMusic({required String book, required MusicChapterChange body, String? reader}) async {
+    final reply = await api.call(Operation.displayFollowBookMusic, path: {'book': book}, body: body.toJson(), reader: reader);
+    return _decode(() => MusicFollowed.fromJson(_json(reply) as Json));
+  }
+
   Future<SpeechSpeakers> displaySpeech({String? reader}) async {
     final reply = await api.call(Operation.displaySpeech, reader: reader);
     return _decode(() => SpeechSpeakers.fromJson(_json(reply) as Json));
@@ -3040,6 +3103,17 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayStudyRestore, 200) => StudyPage.fromJson(json as Json),
     (Operation.displayStudyStatus, 200) => StudyOperation.fromJson(json as Json),
     (Operation.displayStudyCancel, 200) => StudyOperation.fromJson(json as Json),
+    (Operation.displayMusic, 200) => MusicSources.fromJson(json as Json),
+    (Operation.displayMusicItems, 200) => MusicPage.fromJson(json as Json),
+    (Operation.displayMusicItem, 200) => MusicItem.fromJson(json as Json),
+    (Operation.displayMusicPlayer, 200) => MusicPlaying.fromJson(json as Json),
+    (Operation.displayCommandMusicPlayer, 200) => MusicPlaying.fromJson(json as Json),
+    (Operation.displayMusicDestinations, 200) => MusicDestinations.fromJson(json as Json),
+    (Operation.displayChooseMusicDestination, 200) => MusicDestinations.fromJson(json as Json),
+    (Operation.displayLeaveMusicDestination, 200) => MusicDestinations.fromJson(json as Json),
+    (Operation.displayBookMusic, 200) => BookMusic.fromJson(json as Json),
+    (Operation.displaySetBookMusic, 200) => BookMusic.fromJson(json as Json),
+    (Operation.displayFollowBookMusic, 200) => MusicFollowed.fromJson(json as Json),
     (Operation.displaySpeech, 200) => SpeechSpeakers.fromJson(json as Json),
     (Operation.displaySpeechVoices, 200) => SpeechVoices.fromJson(json as Json),
     (Operation.displayHighlights, 200) => HighlightPage.fromJson(json as Json),
