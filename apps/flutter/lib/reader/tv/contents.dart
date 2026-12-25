@@ -8,6 +8,7 @@ import '../../data/notes.dart';
 import '../../domain/book_outline.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
+import '../../ui/couch/standing.dart';
 import '../components.dart' show humanError;
 import '../contents/names.dart';
 import '../contents/sheet.dart' show ContentsTab;
@@ -309,7 +310,7 @@ class _TvContentsState extends State<TvContents> {
   );
 }
 
-class TvHead extends StatefulWidget {
+class TvHead extends StatelessWidget {
   const TvHead(
     this.name, {
     required this.node,
@@ -323,50 +324,37 @@ class TvHead extends StatefulWidget {
   final VoidCallback show;
 
   @override
-  State<TvHead> createState() => _TvHeadState();
-}
-
-class _TvHeadState extends State<TvHead> {
-  bool _focused = false;
-
-  @override
   Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: widget.shown,
-    label: widget.name,
-    excludeSemantics: true,
-    onTap: widget.show,
-    child: Focus(
-      focusNode: widget.node,
-      onFocusChange: (focused) {
-        setState(() => _focused = focused);
-        if (focused) widget.show();
-      },
-      child: GestureDetector(
-        onTap: widget.show,
-        child: AnimatedContainer(
-          duration: motion(context, 110),
+    selected: shown ? true : null,
+    child: Press(
+      name,
+      show,
+      Builder(
+        builder: (context) => Container(
           height: 60,
           padding: const EdgeInsets.symmetric(horizontal: 26),
           decoration: ShapeDecoration(
             shape: const StadiumBorder(),
-            color: _focused
-                ? Colors.white
-                : widget.shown
+            color: shown && !Standing.of(context)
                 ? const Color(0x2effffff)
                 : const Color(0x00ffffff),
           ),
           child: Center(
             child: text(
-              widget.name,
+              name,
               27,
               weight: FontWeight.w600,
               lines: 1,
-              color: _focused ? Colors.black : white,
+              color: Tones.of(context).ink,
             ),
           ),
         ),
       ),
+      focusNode: node,
+      focusChanged: (focused) {
+        if (focused) show();
+      },
+      grow: false,
     ),
   );
 }

@@ -53,6 +53,7 @@ class TvDesk extends StatefulWidget {
 class _TvDeskState extends State<TvDesk> {
   final _node = FocusNode(debugLabel: 'the book');
   final _held = HeldKey();
+  final _pressed = <LogicalKeyboardKey>{};
   Timer? _idle, _pace;
   int _at = 0;
   bool _carriesOn = false;
@@ -190,7 +191,12 @@ class _TvDeskState extends State<TvDesk> {
   };
 
   KeyEventResult _key(FocusNode _, KeyEvent event) {
+    if (event is KeyDownEvent) _pressed.add(event.logicalKey);
+    if (event is KeyRepeatEvent && !_pressed.contains(event.logicalKey)) {
+      return KeyEventResult.handled;
+    }
     if (event is KeyUpEvent) {
+      _pressed.remove(event.logicalKey);
       if (!_carriesOn) return KeyEventResult.ignored;
       _carriesOn = false;
       tv.play();

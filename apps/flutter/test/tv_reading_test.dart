@@ -1,15 +1,15 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/book_turner.dart';
 import 'package:wordperch_playground/reader/chapter_scroll.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/page_text.dart';
 import 'package:wordperch_playground/reader/tv/contents.dart';
-import 'package:wordperch_playground/reader/tv/panel.dart';
 import 'package:wordperch_playground/reader/tv/row.dart';
 
+import 'support/couch.dart';
 import 'support/phone_tour.dart';
 import 'support/tv_sofa.dart';
 
@@ -47,35 +47,9 @@ void main() {
 
   TvRow row(TvSofa sofa) => sofa.tester.widget(find.byType(TvRow));
 
-  String focused(TvSofa sofa) => sofa.tester
-      .widgetList<Semantics>(
-        find.descendant(
-          of: find.byType(TvRow),
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is Semantics && widget.properties.focused == true,
-          ),
-        ),
-      )
-      .map((found) => found.properties.label!)
-      .single;
+  List<String> lit(TvSofa sofa) => Couch(sofa.tester).lit;
 
-  List<String> whiteLines(TvSofa sofa) => [
-    for (final line in sofa.tester.elementList(find.byType(TvLine)))
-      if (sofa.tester
-          .widgetList<AnimatedContainer>(
-            find.descendant(
-              of: find.byElementPredicate((e) => e == line),
-              matching: find.byType(AnimatedContainer),
-            ),
-          )
-          .any(
-            (box) =>
-                box.decoration is ShapeDecoration &&
-                (box.decoration! as ShapeDecoration).color == Colors.white,
-          ))
-        (line.widget as TvLine).name,
-  ];
+  String focused(TvSofa sofa) => lit(sofa).single;
 
   sofa('a page is whole: it never scrolls and no line is cut', (sofa) async {
     expect(find.byType(ChapterScroll), findsNothing);
@@ -177,9 +151,9 @@ void main() {
     await sofa.press(right);
     await sofa.press(ok);
     expect(find.byType(TvContents), findsOneWidget);
-    expect(whiteLines(sofa), ['The Crossing']);
+    expect(focused(sofa), startsWith('The Crossing'));
     await sofa.press(down);
-    expect(whiteLines(sofa), ['The House on the Far Bank']);
+    expect(focused(sofa), startsWith('The House on the Far Bank'));
     await sofa.press(ok);
     await sofa.tour.settle();
     expect(find.byType(TvContents), findsNothing);
@@ -188,6 +162,27 @@ void main() {
     await sofa.press(right);
     await sofa.tour.settle(40);
     expect(sofa.controls.r.offset, greaterThan(0));
+  });
+
+  sofa('a long press that closed a panel does nothing to the page', (
+    sofa,
+  ) async {
+    await sofa.press(ok);
+    await sofa.press(right);
+    await sofa.press(ok);
+    await sofa.press(down);
+    await sofa.tester.sendKeyDownEvent(ok, platform: 'android');
+    await sofa.tour.settle();
+    for (var i = 0; i < 6; i++) {
+      await sofa.tester.sendKeyRepeatEvent(ok, platform: 'android');
+      await sofa.tester.pump(const Duration(milliseconds: 50));
+    }
+    await sofa.tester.sendKeyUpEvent(ok, platform: 'android');
+    await sofa.tour.settle();
+    expect(find.byType(TvContents), findsNothing);
+    expect(sofa.controls.r.section, 1);
+    expect(sofa.controls.r.offset, 0);
+    expect(row(sofa).shown, isFalse);
   });
 
   sofa('Back from Contents returns to the page', (sofa) async {

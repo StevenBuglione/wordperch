@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/couch/standing.dart';
 import '../../ui/wp_glyph.dart';
 
 const tvPanelWidth = 880.0;
@@ -17,7 +18,7 @@ Future<T?> showTvPanel<T>(
   barrierColor: Color(dims ? 0x66000000 : 0x00000000),
   transitionDuration: motion(context, 260),
   pageBuilder: (context, _, _) => ToneScope(
-    Tones.dark,
+    Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
     child: Align(
       alignment: AlignmentDirectional.centerEnd,
       child: Padding(
@@ -84,7 +85,7 @@ class TvPanel extends StatelessWidget {
   );
 }
 
-class TvLine extends StatefulWidget {
+class TvLine extends StatelessWidget {
   const TvLine(
     this.name, {
     required this.run,
@@ -92,11 +93,9 @@ class TvLine extends StatefulWidget {
     this.value,
     this.under,
     this.marked = false,
-    this.chosen = false,
     this.first = false,
     this.inset = 0,
     this.serif = false,
-    this.lines = 2,
     this.less,
     this.more,
     this.held,
@@ -107,190 +106,121 @@ class TvLine extends StatefulWidget {
   final String name;
   final String? value, under;
   final IconData? icon;
-  final bool marked, chosen, first, serif;
+  final bool marked, first, serif;
   final double inset;
-  final int lines;
   final VoidCallback? run, less, more, held;
   final FocusNode? node;
   final (bool, bool) ends;
 
-  @override
-  State<TvLine> createState() => _TvLineState();
-}
+  static const _corner = 22.0, _placeOnWhite = Color(0xff9a6b00);
 
-class _TvLineState extends State<TvLine> {
-  bool _focused = false, _down = false;
-
-  static final _confirm = {
-    LogicalKeyboardKey.select,
-    LogicalKeyboardKey.enter,
-    LogicalKeyboardKey.numpadEnter,
-    LogicalKeyboardKey.gameButtonA,
-  };
-
-  KeyEventResult _key(FocusNode _, KeyEvent event) {
-    final key = event.logicalKey;
-    final step = switch (key) {
-      LogicalKeyboardKey.arrowLeft => widget.less,
-      LogicalKeyboardKey.arrowRight => widget.more,
+  KeyEventResult _step(FocusNode _, KeyEvent event) {
+    final step = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => less,
+      LogicalKeyboardKey.arrowRight => more,
       _ => null,
     };
-    if (step != null) {
-      if (event is! KeyUpEvent) step();
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.contextMenu && widget.held != null) {
-      if (event is KeyDownEvent) widget.held!();
-      return KeyEventResult.handled;
-    }
-    if (!_confirm.contains(key)) return KeyEventResult.ignored;
-    if (event is KeyDownEvent) {
-      _down = true;
-      if (widget.held == null) _run();
-    } else if (event is KeyRepeatEvent) {
-      if (_down && widget.held != null) {
-        _down = false;
-        widget.held!();
-      }
-    } else if (_down && widget.held != null) {
-      _run();
-    }
+    if (step == null) return KeyEventResult.ignored;
+    if (event is! KeyUpEvent) step();
     return KeyEventResult.handled;
   }
 
-  void _run() {
-    _down = false;
-    (widget.run ?? widget.more)?.call();
-  }
-
-  void _seen(bool focused) {
-    setState(() => _focused = focused);
-    _down = false;
-    if (focused) {
-      Scrollable.ensureVisible(
-        context,
-        alignment: .5,
-        duration: motion(context, 160),
-        curve: curve,
-      ).ignore();
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final TvLine(:name, :value, :under, :icon) = widget;
-    final ink = _focused ? Colors.black : white;
-    final quiet = _focused ? const Color(0xa6000000) : muted;
-    final able = widget.run != null || widget.more != null;
-    final steps = widget.less != null || widget.more != null;
-    final contrast = MediaQuery.highContrastOf(context);
-    return Semantics(
-      button: true,
-      enabled: able,
-      selected: widget.marked || widget.chosen,
-      label: [name, ?under, if (steps) ?value].join(', '),
-      value: steps ? null : value,
-      excludeSemantics: true,
-      onTap: able ? _run : null,
-      onLongPress: widget.held,
-      onIncrease: widget.more,
-      onDecrease: widget.less,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 3),
+    child: Semantics(
+      selected: marked ? true : null,
+      onIncrease: more,
+      onDecrease: less,
       child: Focus(
-        focusNode: widget.node,
-        autofocus: widget.first,
-        canRequestFocus: able,
-        onFocusChange: _seen,
-        onKeyEvent: _key,
-        child: GestureDetector(
-          onTap: able ? _run : null,
-          child: AnimatedContainer(
-            duration: motion(context, 110),
-            constraints: const BoxConstraints(minHeight: 72),
-            margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 3),
-            padding: EdgeInsetsDirectional.fromSTEB(
-              24 + widget.inset,
-              14,
-              24,
-              14,
-            ),
-            decoration: ShapeDecoration(
-              color: _focused
-                  ? Colors.white
-                  : widget.marked
-                  ? const Color(0x1affffff)
-                  : const Color(0x00ffffff),
-              shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(22),
-                side: _focused && contrast
-                    ? const BorderSide(width: 4)
-                    : BorderSide.none,
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _step,
+        child: Press(
+          [name, ?under, ?value].join(', '),
+          run ?? more ?? () {},
+          Builder(builder: _face),
+          first: first,
+          focusNode: node,
+          onLongPress: held,
+          radius: _corner,
+          grow: false,
+        ),
+      ),
+    ),
+  );
+
+  Widget _face(BuildContext context) {
+    final tones = Tones.of(context), focused = Standing.of(context);
+    final steps = less != null || more != null;
+    final quiet = tones.secondary;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 72),
+      padding: EdgeInsetsDirectional.fromSTEB(24 + inset, 14, 24, 14),
+      decoration: ShapeDecoration(
+        color: marked && !focused
+            ? tones.ink.withValues(alpha: .1)
+            : const Color(0x00ffffff),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(_corner),
+        ),
+      ),
+      child: Row(
+        children: [
+          if (icon case final icon?) ...[
+            WpGlyph(icon, size: 32, color: tones.ink),
+            gap(20),
+          ],
+          if (marked) ...[
+            Container(
+              width: 7,
+              height: 34,
+              decoration: BoxDecoration(
+                color: focused ? _placeOnWhite : tones.notice,
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
-            child: Row(
+            gap(18),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[
-                  WpGlyph(icon, size: 32, color: ink),
-                  gap(20),
-                ],
-                if (widget.marked) ...[
-                  Container(
-                    width: 7,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: _focused ? const Color(0xffb07b00) : gold,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                  gap(18),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      text(
-                        name,
-                        29,
-                        book: widget.serif,
-                        weight: widget.marked
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        lines: widget.lines,
-                        color: able ? ink : quiet,
-                      ),
-                      if (under != null) ...[
-                        gap(6),
-                        text(under, 24, color: quiet, lines: 1),
-                      ],
-                    ],
-                  ),
+                text(
+                  name,
+                  29,
+                  book: serif,
+                  weight: marked ? FontWeight.w600 : FontWeight.w400,
+                  lines: 2,
+                  color: run == null && !steps ? quiet : tones.ink,
                 ),
-                if (value != null) ...[
-                  gap(24),
-                  if (steps) _step(!widget.ends.$1, Icons.chevron_left),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 330),
-                    child: text(value, 27, color: quiet, lines: 1),
-                  ),
-                  if (steps) _step(!widget.ends.$2, Icons.chevron_right),
-                ],
-                if (widget.chosen) ...[
-                  gap(20),
-                  WpGlyph(Icons.check, size: 30, color: ink),
+                if (under case final under?) ...[
+                  gap(6),
+                  text(under, 24, color: quiet, lines: 1),
                 ],
               ],
             ),
           ),
-        ),
+          if (value case final value?) ...[
+            gap(24),
+            if (steps) _way(tones, Icons.chevron_left, focused && !ends.$1),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 330),
+              child: text(value, 27, color: quiet, lines: 1),
+            ),
+            if (steps) _way(tones, Icons.chevron_right, focused && !ends.$2),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _step(bool able, IconData icon) => Opacity(
-    opacity: _focused && able ? 1 : 0,
+  Widget _way(Tones tones, IconData icon, bool shown) => Opacity(
+    opacity: shown ? 1 : 0,
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: WpGlyph(icon, size: 30, color: Colors.black),
+      child: WpGlyph(icon, size: 30, color: tones.ink),
     ),
   );
 }

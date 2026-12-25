@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/couch/standing.dart';
 
 class TvGo extends StatelessWidget {
   const TvGo(this.name, {this.run, super.key});
@@ -16,22 +17,28 @@ class TvGo extends StatelessWidget {
     onTap: run,
     child: GestureDetector(
       onTap: run,
-      child: Container(
-        height: 72,
-        padding: const EdgeInsets.symmetric(horizontal: 40),
-        decoration: const ShapeDecoration(
-          shape: StadiumBorder(),
-          color: Colors.white,
-        ),
-        child: Center(
-          widthFactor: 1,
-          child: text(
-            name,
-            29,
-            weight: FontWeight.w600,
-            color: Colors.black,
-            lines: 1,
-          ),
+      child: Standing(
+        true,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              height: 72,
+              padding: const EdgeInsets.symmetric(horizontal: 40),
+              decoration: CouchLook.filled(100),
+              child: Center(
+                widthFactor: 1,
+                child: text(
+                  name,
+                  29,
+                  weight: FontWeight.w600,
+                  color: Tones.focused.ink,
+                  lines: 1,
+                ),
+              ),
+            ),
+            if (FocusRing.wanted(context)) const FocusRing(100),
+          ],
         ),
       ),
     ),

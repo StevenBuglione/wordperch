@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/reading_settings.dart';
 import '../../domain/page_theme.dart';
 import '../../kit.dart';
+import '../../ui/couch/standing.dart';
 import '../../ui/wp_glyph.dart';
 import '../display_options.dart';
 import '../i18n/language.dart';
@@ -192,7 +193,7 @@ class _TvThemesState extends State<TvThemes> {
   }
 }
 
-class _Tile extends StatefulWidget {
+class _Tile extends StatelessWidget {
   const _Tile(
     this.name,
     this.page, {
@@ -204,115 +205,69 @@ class _Tile extends StatefulWidget {
   final bool chosen;
   final VoidCallback choose;
 
-  @override
-  State<_Tile> createState() => _TileState();
-}
-
-class _TileState extends State<_Tile> {
-  bool _focused = false;
+  static const _corner = 22.0;
 
   @override
-  Widget build(BuildContext context) {
-    final sample = widget.page.palette(context);
-    final still = MediaQuery.disableAnimationsOf(context);
-    final contrast = MediaQuery.highContrastOf(context);
-    return Semantics(
-      button: true,
-      selected: widget.chosen,
-      label: widget.name,
-      excludeSemantics: true,
-      onTap: widget.choose,
-      child: FocusableActionDetector(
-        onShowFocusHighlight: (_) {},
-        onFocusChange: (focused) {
-          setState(() => _focused = focused);
-          if (focused) {
-            Scrollable.ensureVisible(
-              context,
-              alignment: .5,
-              duration: motion(context, 160),
-            ).ignore();
-          }
-        },
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              widget.choose();
-              return null;
-            },
-          ),
-        },
-        child: GestureDetector(
-          onTap: widget.choose,
-          child: Column(
+  Widget build(BuildContext context) => Semantics(
+    selected: chosen ? true : null,
+    child: Press(
+      name,
+      choose,
+      Builder(
+        builder: (context) {
+          final focused = Standing.of(context), tones = Tones.of(context);
+          return Column(
             children: [
-              AnimatedScale(
-                scale: _focused && !still ? 1.08 : 1,
-                duration: motion(context, 160),
-                curve: curve,
-                child: Container(
-                  height: 124,
-                  decoration: BoxDecoration(
-                    color: sample.background,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: _focused && contrast
-                          ? Colors.white
-                          : sample.ink.withValues(alpha: .2),
-                      width: _focused && contrast ? 5 : 1.5,
-                    ),
-                    boxShadow: [
-                      if (_focused) ...const [
-                        BoxShadow(
-                          color: Color(0x99000000),
-                          blurRadius: 30,
-                          offset: Offset(0, 16),
-                        ),
-                        BoxShadow(color: Color(0x38ffffff), blurRadius: 26),
-                      ],
-                    ],
-                  ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Center(
-                        child: Text(
-                          context.words.clientAa,
-                          textScaler: TextScaler.noScaling,
-                          style: type(
-                            46,
-                            book: widget.page.theme.font != 'inter',
-                            bold: widget.page.theme.bold,
-                            color: sample.ink,
-                            height: 1.1,
-                          ),
-                        ),
-                      ),
-                      if (widget.chosen)
-                        PositionedDirectional(
-                          end: 14,
-                          top: 12,
-                          child: WpGlyph(
-                            Icons.check,
-                            size: 28,
-                            color: sample.ink,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              gap(_focused ? 16 : 12),
+              Lifted(radius: _corner, child: _sample(context)),
+              gap(16),
               text(
-                widget.name,
+                name,
                 24,
                 lines: 1,
-                weight: _focused ? FontWeight.w600 : FontWeight.w400,
-                color: _focused ? white : muted,
+                weight: focused ? FontWeight.w600 : FontWeight.w400,
+                color: focused ? tones.ink : tones.secondary,
               ),
             ],
+          );
+        },
+      ),
+      look: FocusLook.own,
+      radius: _corner,
+    ),
+  );
+
+  Widget _sample(BuildContext context) {
+    final sample = page.palette(context);
+    return Container(
+      height: 124,
+      decoration: BoxDecoration(
+        color: sample.background,
+        borderRadius: BorderRadius.circular(_corner),
+        border: Border.all(color: sample.ink.withValues(alpha: .2), width: 1.5),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: Text(
+              context.words.clientAa,
+              textScaler: TextScaler.noScaling,
+              style: type(
+                46,
+                book: page.theme.font != 'inter',
+                bold: page.theme.bold,
+                color: sample.ink,
+                height: 1.1,
+              ),
+            ),
           ),
-        ),
+          if (chosen)
+            PositionedDirectional(
+              end: 14,
+              top: 12,
+              child: WpGlyph(Icons.check, size: 28, color: sample.ink),
+            ),
+        ],
       ),
     );
   }

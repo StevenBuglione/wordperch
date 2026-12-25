@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/couch/standing.dart';
 import '../../ui/symbol_view.dart';
 import '../../ui/wp_glyph.dart';
 import 'pages.dart';
@@ -94,12 +95,8 @@ class _TvKey extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = focused ? Colors.black : white;
+    final ink = (focused ? Tones.focused : Tones.dark).ink;
     final named = item.spelled || focused;
-    final ring =
-        focused &&
-        (AccessScope.of(context)?.boldRing == true ||
-            MediaQuery.highContrastOf(context));
     final mark = switch (item) {
       (icon: final icon?, symbol: _, name: _, chosen: _, spelled: _, run: _) =>
         WpGlyph(icon, size: 30, color: ink),
@@ -124,56 +121,53 @@ class _TvKey extends StatelessWidget {
       child: GestureDetector(
         onTap: press,
         behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: motion(context, 140),
-          curve: curve,
-          height: _height,
-          constraints: const BoxConstraints(minWidth: _height + 8),
-          padding: EdgeInsets.symmetric(horizontal: named ? 24 : 0),
-          alignment: Alignment.center,
-          foregroundDecoration: ring
-              ? const ShapeDecoration(
-                  shape: StadiumBorder(side: BorderSide(width: 3)),
-                )
-              : null,
-          decoration: ShapeDecoration(
-            shape: ring
-                ? const StadiumBorder(
-                    side: BorderSide(
-                      color: Colors.white,
-                      width: 5,
-                      strokeAlign: BorderSide.strokeAlignOutside,
-                    ),
-                  )
-                : const StadiumBorder(),
-            color: focused
-                ? Colors.white
-                : item.chosen && item.spelled
-                ? const Color(0x2effffff)
-                : const Color(0x00ffffff),
-          ),
-          child: AnimatedSize(
-            duration: motion(context, 180),
-            curve: curve,
-            alignment: AlignmentDirectional.centerStart,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 12,
-              children: [
-                ?mark,
-                if (named)
-                  text(
-                    item.name,
-                    27,
-                    weight: FontWeight.w600,
-                    color: ink,
-                    lines: 1,
-                  ),
-              ],
-            ),
+        child: Standing(
+          focused,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _key(context, ink, mark, named: named),
+              if (focused && FocusRing.wanted(context)) const FocusRing(100),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _key(
+    BuildContext context,
+    Color ink,
+    Widget? mark, {
+    required bool named,
+  }) => AnimatedContainer(
+    duration: motion(context, 140),
+    curve: curve,
+    height: _height,
+    constraints: const BoxConstraints(minWidth: _height + 8),
+    padding: EdgeInsets.symmetric(horizontal: named ? 24 : 0),
+    alignment: Alignment.center,
+    decoration: ShapeDecoration(
+      shape: const StadiumBorder(),
+      color: focused
+          ? Tones.focused.canvas
+          : item.chosen && item.spelled
+          ? const Color(0x2effffff)
+          : const Color(0x00ffffff),
+    ),
+    child: AnimatedSize(
+      duration: motion(context, 180),
+      curve: curve,
+      alignment: AlignmentDirectional.centerStart,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          ?mark,
+          if (named)
+            text(item.name, 27, weight: FontWeight.w600, color: ink, lines: 1),
+        ],
+      ),
+    ),
+  );
 }
