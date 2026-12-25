@@ -29,6 +29,12 @@ import 'composer/hub.dart';
 import 'composer/listening_capsule.dart';
 import 'composer/page.dart';
 import 'composer/switch.dart';
+import 'couch/account.dart';
+import 'couch/activity.dart';
+import 'couch/chats.dart';
+import 'couch/notes.dart';
+import 'couch/settings.dart';
+import 'couch/talk_page.dart';
 import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
@@ -295,6 +301,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   ReaderLocation? removedBook;
   bool inspectingNote = false, notebookBusy = false;
   final notebookKey = GlobalKey<NotebookPageState>();
+  final couchChats = GlobalKey<CouchChatsState>();
+  final couchNotes = GlobalKey<CouchNotesState>();
   final notebookStage = GlobalKey<NotebookStageState>();
   bool olderNotes = false;
   bool get pagedNotes => displayOf(context).mobile && !session.api.isDisplay;
@@ -326,7 +334,27 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
   }
 
+  Future<void> openNotePassage(Json note) async {
+    final id = note['bookId'] as String;
+    final href = note['href'] as String;
+    final book = await session.catalog.book(id);
+    if (!mounted) return;
+    await read(book, href, ReaderCitation(id, href, note['quote'] as String));
+  }
+
+  void openCouchNote({required bool due, SavedTarget? saved}) {
+    tab(Destination.notebook);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final notes = couchNotes.currentState;
+      if (due) unawaited(notes?.review());
+      if (saved != null) unawaited(notes?.show(saved.id));
+    });
+  }
+
   void openStudyNote({bool due = false, SavedTarget? saved}) {
+    if (displayOf(context).couch) {
+      return openCouchNote(due: due, saved: saved);
+    }
     setHighlights(false);
     setState(() => olderNotes = due || saved != null);
     tab(Destination.notebook);
@@ -475,6 +503,15 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       tab(Destination.ask);
       await hub.start(id, book: book, question: question, askNow: askNow);
       return;
+    }
+    if (displayOf(context).couch) {
+      return openCouchTalk(
+        context,
+        session,
+        thread: id,
+        book: book,
+        question: question,
+      );
     }
     await showPage<void>(
       context,
@@ -960,11 +997,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         const ReaderLocation(['settings'], 'Settings'),
       );
     }
-    final item = await chooseAccountAction(
-      context,
-      widget.reader.name,
-      tv: session.api.isDisplay,
-    );
+    final couch = displayOf(context).couch;
+    final item = couch
+        ? await openCouchAccount(context, session)
+        : await chooseAccountAction(
+            context,
+            widget.reader.name,
+            tv: session.api.isDisplay,
+          );
     if (!mounted) return;
     if (item == AccountAction.notes) {
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -976,7 +1016,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         location: const ReaderLocation(['inbox'], 'Inbox'),
       );
     } else if (item == AccountAction.activity) {
-      await showPage<void>(context, ActivityPage(session, open));
+      await showPage<void>(
+        context,
+        couch ? CouchActivity(session, open) : ActivityPage(session, open),
+      );
+    } else if (item == AccountAction.settings && couch) {
+      await showPage<void>(context, CouchSettings(session, leave: widget.exit));
     } else if (item == AccountAction.settings) {
       await openSettingsMenu(
         context,
@@ -1107,6 +1152,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       ),
     ),
+    Destination.ask when displayOf(context).couch => CouchChats(
+      session,
+      active: selected == Destination.ask,
+      onThread: rememberChat,
+      key: couchChats,
+    ),
     Destination.ask => AskWorkspace(
       session,
       active: selected == Destination.ask,
@@ -1117,6 +1168,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       activityButton: displayOf(context).narrow
           ? ActivityButton(session, openChat)
           : null,
+    ),
+    Destination.notebook when displayOf(context).couch => CouchNotes(
+      session,
+      active: selected == Destination.notebook,
+      visit: openNotePassage,
+      key: couchNotes,
     ),
     Destination.notebook =>
       pagedNotes
@@ -1342,12 +1399,20 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       if (showingHistory && rooms.room != null) return rooms.leave();
       return tab(Destination.home);
     }
+    if (selected == Destination.ask &&
+        couchChats.currentState?.back() == true) {
+      return;
+    }
     if (selected == Destination.ask && showingHistory) {
       showHistory(false);
       return;
     }
     if (selected == Destination.library && search.searching) {
       leaveSearch();
+      return;
+    }
+    if (selected == Destination.notebook &&
+        couchNotes.currentState?.back() == true) {
       return;
     }
     if (selected == Destination.notebook && highlights) {

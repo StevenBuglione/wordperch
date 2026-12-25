@@ -1,0 +1,323 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/api.dart' show Json;
+import '../../data/free_models.dart';
+import '../../domain/answer_source.dart';
+import '../../domain/chat_answer.dart';
+import '../../domain/reader_citation.dart';
+import '../../kit.dart';
+import '../../speech/dictation.dart';
+import '../ask_controller.dart';
+import '../chat/message.dart';
+import '../chat/terms.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../reading_page.dart';
+import 'answer.dart';
+import 'ask_bar.dart';
+import 'opening.dart';
+import 'panes.dart';
+import 'rows.dart';
+
+class CouchTalk extends StatefulWidget {
+  const CouchTalk(
+    this.session,
+    this.chat, {
+    this.openChat,
+    this.active = true,
+    this.speech,
+    super.key,
+  });
+  final LibrarySession session;
+  final AskController chat;
+  final ValueChanged<String>? openChat;
+  final bool active;
+  final Dictation? speech;
+
+  @override
+  State<CouchTalk> createState() => CouchTalkState();
+}
+
+class CouchTalkState extends State<CouchTalk> {
+  static const _shown = 5;
+  final _beginning = FocusNode(debugLabel: 'Newest answer');
+  final _ask = FocusNode(debugLabel: 'Ask');
+  final _scroll = ScrollController();
+  final _latest = GlobalKey();
+  int _turns = _shown;
+  int _placed = 0;
+  bool _answering = false;
+
+  AskController get chat => widget.chat;
+
+  FocusNode get entry => _beginning.context != null ? _beginning : _ask;
+
+  @override
+  void initState() {
+    super.initState();
+    chat.addListener(_changed);
+    if (widget.active) widget.session.typed.open(ask);
+    _changed();
+  }
+
+  @override
+  void didUpdateWidget(CouchTalk oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) return;
+    widget.active
+        ? widget.session.typed.open(ask)
+        : widget.session.typed.close(ask);
+  }
+
+  @override
+  void dispose() {
+    widget.session.typed.close(ask);
+    chat.removeListener(_changed);
+    _beginning.dispose();
+    _ask.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool get _within =>
+      _ask.hasFocus ||
+      (context.findAncestorStateOfType<CouchPanesState>()?.inDetail ?? true);
+
+  void _changed() {
+    final answered = _answering && !chat.responding && !chat.busy;
+    _answering = chat.responding || chat.busy && _answering;
+    final count = chat.messages.length;
+    if (count == _placed && !answered) return;
+    _placed = count;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_latest.currentContext case final at?) {
+        Scrollable.ensureVisible(at, alignment: .03);
+      }
+      if (answered && _within && _beginning.context != null) {
+        _beginning.requestFocus();
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void ask(String words) => unawaited(_send(words));
+
+  Future<void> _send(String words) async {
+    if (chat.busy || chat.responding) return;
+    _answering = true;
+    _ask.requestFocus();
+    await chat.send(
+      question: words,
+      consent: () => reviewTerms(
+        context,
+        FreeModels(widget.session.api, widget.session.reader.id),
+      ),
+    );
+    if (mounted && !chat.responding) setState(() => _answering = false);
+  }
+
+  VoidCallback? _open(AnswerSource source) => switch (source.kind) {
+    SourceKind.web => null,
+    SourceKind.chat => switch ((source.thread, widget.openChat)) {
+      (final thread?, final open?) => () => open(thread),
+      _ => null,
+    },
+    SourceKind.book when source.placed && _book != null => () => unawaited(
+      _visit(_book!, source),
+    ),
+    SourceKind.book => null,
+  };
+
+  String? get _book => chat.thread?['book'] as String? ?? chat.book?.id;
+
+  Future<void> _visit(String id, AnswerSource source) async {
+    try {
+      final book = chat.book?.id == id
+          ? chat.book!
+          : await widget.session.catalog.book(id);
+      if (!mounted) return;
+      await openCitedPassage(
+        context,
+        widget.session,
+        book,
+        ReaderCitation(
+          id,
+          '${source.href}#${source.start}',
+          source.onPage!,
+          end: source.end,
+        ),
+      );
+    } on Object catch (e) {
+      if (mounted) toast(context, humanError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([chat, widget.session.activity]),
+    builder: (context, _) {
+      final words = context.words;
+      if (chat.thread == null && chat.messages.isEmpty) {
+        if (chat.busy && !_answering) return const _Waiting();
+        if (chat.error case final problem? when !_answering) {
+          return CouchNote(problem, null);
+        }
+        return CouchOpening(
+          widget.session,
+          chat,
+          ask: ask,
+          first: _ask,
+          waiting: chat.busy,
+          speech: widget.speech,
+        );
+      }
+      final turns = chat.messages;
+      final from = _startOf(turns);
+      final newest = turns.lastIndexWhere((m) => m['role'] == 'assistant');
+      final question = turns.lastIndexWhere((m) => m['role'] == 'reader');
+      final task =
+          widget.session.activity?.state.tasks[chat.thread?['liveTask']];
+      return SingleChildScrollView(
+        controller: _scroll,
+        padding: EdgeInsets.only(
+          top: CouchScroll.lead,
+          bottom: CouchScroll.foot(context),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Heading(chat.thread?['title'] as String? ?? '', chat.contextTitle),
+            if (from > 0)
+              CouchRow(
+                words.couchEarlier,
+                () => setState(() => _turns += _shown),
+                icon: Icons.keyboard_arrow_up,
+              ),
+            for (final (i, message) in turns.indexed.skip(from))
+              if (message['role'] == 'reader')
+                Padding(
+                  key: i == question ? _latest : null,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: 160,
+                    top: 34,
+                    bottom: 18,
+                  ),
+                  child: ReaderTurn(message),
+                )
+              else
+                CouchAnswer(
+                  message,
+                  widget.session.activity?.state.tasks[message['task']],
+                  open: _open,
+                  beginning: i == newest ? _beginning : null,
+                ),
+            if (chat.responding || chat.busy && _answering)
+              Padding(
+                padding: const EdgeInsets.all(ReadStep.inset),
+                child: _Thinking(task),
+              ),
+            if (chat.error case final problem?)
+              Padding(
+                padding: const EdgeInsets.all(ReadStep.inset),
+                child: Semantics(
+                  liveRegion: true,
+                  child: text(problem, CouchText.body, height: 1.4),
+                ),
+              ),
+            gap(24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: ReadStep.inset),
+              child: chat.canAsk
+                  ? CouchAsk(
+                      ask,
+                      ideas: newest == turns.length - 1 && newest >= 0
+                          ? suggestions(turns[newest])
+                          : const [],
+                      answering: chat.responding
+                          ? () => unawaited(chat.stop())
+                          : null,
+                      first: _ask,
+                      speech: widget.speech,
+                    )
+                  : text(
+                      words.clientConnectAnAIAccountOnYourPhone,
+                      CouchText.small,
+                      color: muted,
+                      height: 1.4,
+                    ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  int _startOf(List<Json> turns) {
+    var left = _turns;
+    for (var i = turns.length - 1; i >= 0; i--) {
+      if (turns[i]['role'] == 'reader' && --left == 0) return i;
+    }
+    return 0;
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.title, this.book);
+  final String title;
+  final String? book;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: ReadStep.inset),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Semantics(
+          header: true,
+          child: text(
+            title,
+            CouchText.head,
+            bold: true,
+            tracking: -.6,
+            lines: 2,
+            height: 1.16,
+          ),
+        ),
+        if (book case final name?)
+          text(name, CouchText.small, color: muted, lines: 1),
+      ],
+    ),
+  );
+}
+
+class _Thinking extends StatelessWidget {
+  const _Thinking(this.task);
+  final Json? task;
+
+  @override
+  Widget build(BuildContext context) {
+    final live = task;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return StepsLine(
+      (live == null ? null : stepsLine(live, now)) ??
+          context.words.couchThinking,
+    );
+  }
+}
+
+class _Waiting extends StatelessWidget {
+  const _Waiting();
+
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: SizedBox.square(
+      dimension: 44,
+      child: CircularProgressIndicator(strokeWidth: 3),
+    ),
+  );
+}
