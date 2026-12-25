@@ -167,6 +167,9 @@ async fn undoable<S: Services>(
     loop {
         let found = history(api, parts, id.to_owned(), before).await?;
         if let Some(change) = found.changes.iter().find(|one| one.id == change) {
+            if change.pages_added > 0 {
+                return Err(Stop::Fail(Error::Failure(NO_CHANGE)));
+            }
             for touched in change.pages.iter().filter(|touched| touched.page != id) {
                 open_page(api, parts, reader, &touched.page).await?;
             }

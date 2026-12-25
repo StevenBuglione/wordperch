@@ -125,7 +125,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             method: Method::Post,
             id: "displayUndoNotePageChange",
             summary: Some(
-                "Undoes one change from the history of a page a paired display shows, on every page it touched. Refused when its reader can't open one of them.",
+                "Undoes one change from the history of a page a paired display shows, on every page it touched. Refused when its reader can't open one of them, and when the change made a page, because undoing it would delete that page.",
             ),
             description: None,
             needs: Needs::Permission(Permission::ChangeOwn),

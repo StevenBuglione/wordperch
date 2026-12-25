@@ -82,6 +82,17 @@ async fn a_tv_reads_pages_and_undoes_a_change() {
 }
 
 #[tokio::test]
+async fn a_tv_never_deletes_a_page_by_undoing_how_it_was_made() {
+    let (world, _) = written().await;
+    let (_, history) = on_tv(&world, ANN, Method::GET, "/pages/page-tide/changes").await;
+    let made = history["changes"].as_array().unwrap().last().unwrap();
+    assert_eq!(made["pagesAdded"], 1, "{made}");
+    let undo = format!("/pages/page-tide/changes/{}/undo", made["id"].as_str().unwrap());
+    assert_eq!(on_tv(&world, ANN, Method::POST, &undo).await.0, 404);
+    assert_eq!(on_tv(&world, ANN, Method::GET, "/pages/page-tide").await.0, 200);
+}
+
+#[tokio::test]
 async fn a_tv_sees_only_its_own_readers_notes() {
     let (world, change) = written().await;
     let (_, home) = on_tv(&world, BOB, Method::GET, "").await;

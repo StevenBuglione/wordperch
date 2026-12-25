@@ -5069,7 +5069,7 @@
     "/api/v2/display/me/notebook/pages/{page}/changes/{change}/undo": {
       "post": {
         "operationId": "displayUndoNotePageChange",
-        "summary": "Undoes one change from the history of a page a paired display shows, on every page it touched. Refused when its reader can't open one of them.",
+        "summary": "Undoes one change from the history of a page a paired display shows, on every page it touched. Refused when its reader can't open one of them, and when the change made a page, because undoing it would delete that page.",
         "parameters": [
           {
             "name": "page",
