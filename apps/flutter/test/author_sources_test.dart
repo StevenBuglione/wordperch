@@ -140,6 +140,10 @@ void main() {
     await _open(tester, server, (tour) async {
       expect(_on(tester), isFalse);
       expect(find.text(wikipediaHosts.join('\n')), findsOne);
+      expect(
+        tester.getTopLeft(find.text('Wikipedia')).dy,
+        lessThan(tester.getTopLeft(find.text('Open Library')).dy),
+      );
       await tour.tap('Look up your authors');
       expect(_on(tester), isTrue);
       expect(server.calls.first, 'POST plugins/openlibrary/enable');

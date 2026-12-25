@@ -51,7 +51,7 @@ class AuthorSources {
             on: one.on,
             hosts: one.hosts ?? const [],
           ),
-        for (final id in missing(known))
+        for (final id in missing(known).toList().reversed)
           for (final item in shop?.items ?? const <MarketplaceItem>[])
             if (item.id == id) AuthorSource.missing(item),
       ], known.authors);
@@ -67,6 +67,11 @@ class AuthorSources {
   bool get on => all.any((one) => one.on);
   bool get busy => all.any((one) => one.installing);
 
-  Iterable<AuthorSource> startable(PluginPowers powers) =>
-      all.where((one) => !one.on && !one.stuck(powers));
+  Iterable<AuthorSource> startable(PluginPowers powers) {
+    final able = all.where((one) => !one.on && !one.stuck(powers));
+    return [
+      for (final id in shipped) ...able.where((one) => one.id == id),
+      ...able.where((one) => !shipped.contains(one.id)),
+    ];
+  }
 }
