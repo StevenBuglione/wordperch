@@ -5,7 +5,13 @@ import '../../../data/api/models.g.dart' show ChapterPeopleState;
 import '../../../data/catalog.dart';
 import '../../library_session.dart';
 
-typedef PersonMet = ({String name, String quote, int start, bool here});
+typedef PersonMet = ({
+  String name,
+  String quote,
+  String href,
+  int start,
+  bool here,
+});
 typedef FindsPeople = Future<List<PersonMet>> Function(String href, int at);
 
 extension PeopleInBook on LibrarySession {
@@ -16,7 +22,13 @@ extension PeopleInBook on LibrarySession {
     return [
       if (reply.state == ChapterPeopleState.known)
         for (final one in reply.people)
-          (name: one.name_, quote: one.quote, start: one.start, here: one.here),
+          (
+            name: one.name_,
+            quote: one.quote,
+            href: one.href,
+            start: one.start,
+            here: one.here,
+          ),
     ];
   };
 }
@@ -51,7 +63,7 @@ class PeopleSoFar extends ChangeNotifier {
     if (_closed || _asked != asked) return;
     _met = [
       for (final one in found)
-        if (!one.here || one.start <= at) one,
+        if (!one.here || one.href != href || one.start <= at) one,
     ];
     notifyListeners();
   }

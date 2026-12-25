@@ -400,10 +400,15 @@ void main() {
           );
         },
       };
-  Map<String, Object> person(String name, int start, {bool here = true}) => {
+  Map<String, Object> person(
+    String name,
+    int start, {
+    bool here = true,
+    String? href,
+  }) => {
     'name': name,
     'quote': 'Mara put a finger on the stripe of stone.',
-    'href': SampleNovel.near(4, 'current,')['href']! as String,
+    'href': href ?? SampleNovel.near(4, 'current,')['href']! as String,
     'start': start,
     'end': start + 40,
     'here': here,
@@ -414,6 +419,7 @@ void main() {
     replies: people('known', [
       person('Mara', 20),
       person('Jory', 90000),
+      person('The keeper', 90000, href: 'elsewhere'),
       person('The pilot', 700, here: false),
     ]),
     (sofa) async {
@@ -426,14 +432,17 @@ void main() {
       );
       expect(
         [for (final card in cards) (card.person.name, card.person.earlier)],
-        [('Mara', null), ('The pilot', w.tvPauseEarlier)],
+        [('Mara', null), ('The keeper', null), ('The pilot', w.tvPauseEarlier)],
       );
       final before = sentence(sofa);
       await sofa.press(down);
       await sofa.press(right);
       await sofa.press(ok);
       expect(sentence(sofa), before);
-      await sofa.press(left);
+      await sofa.press(right);
+      await sofa.press(ok);
+      expect(sentence(sofa), before);
+      await sofa.press(left, 2);
       await sofa.press(ok);
       expect(sentence(sofa), isNot(before));
       expect(gold(sofa), isNull);

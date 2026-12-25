@@ -139,7 +139,9 @@ class BookPanels {
             one.quote,
           ].join('. '),
           run: () {
-            if (one.here) desk.look(source.track.sentence(one.start));
+            if (one.here && one.href == r.href) {
+              desk.look(source.track.sentence(one.start));
+            }
           },
           face: (_, lit) => PausePersonCard((
             name: one.name,
