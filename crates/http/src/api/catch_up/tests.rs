@@ -13,6 +13,8 @@ use super::super::browse::tests::linked::Linked;
 use super::{route, serve};
 use crate::{Ports, Tested};
 
+mod tv;
+
 const TITLE: &str = "The Lantern";
 const RANG: &str = "Jory Vale rang the ferry bell 9 times";
 const WALKED: &str = "Mara walked past the stones";
@@ -70,8 +72,12 @@ impl World {
     }
 
     async fn caught_up_as(&self, prefix: &str, cookie: &str, body: Option<Value>) -> (u16, Vec<Value>) {
+        self.called(&format!("{prefix}books/{BOOK}/catch-up"), cookie, body)
+            .await
+    }
+
+    async fn called(&self, local: &str, cookie: &str, body: Option<Value>) -> (u16, Vec<Value>) {
         let method = if body.is_some() { Method::POST } else { Method::GET };
-        let local = format!("{prefix}books/{BOOK}/catch-up");
         let request = Request::builder()
             .method(method.clone())
             .uri(format!("/api/v2/{local}"))
@@ -80,7 +86,7 @@ impl World {
             .header(header::CONTENT_TYPE, "application/json")
             .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
             .unwrap();
-        let reply = Box::pin(serve(&self.api, request, route(&method, &local).unwrap()))
+        let reply = Box::pin(serve(&self.api, request, route(&method, local).unwrap()))
             .await
             .unwrap();
         let status = reply.status().as_u16();
