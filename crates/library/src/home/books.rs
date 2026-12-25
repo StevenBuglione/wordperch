@@ -30,7 +30,7 @@ type At = (String, String, String);
 fn placed(db: &Connection) -> rusqlite::Result<HashMap<At, String>> {
     db.prepare_cached(
         "SELECT b.connection_id, b.upstream_series, b.upstream_chapter, p.connection_id, p.upstream_series
-         FROM copy_series p CROSS JOIN catalog_book b ON b.copy_id=p.copy_id",
+         FROM shown_series p CROSS JOIN catalog_book b ON b.copy_id=p.copy_id",
     )?
     .query_map([], |row| {
         let shown_in = scoped(row.get_ref(3)?.as_str()?, row.get_ref(4)?.as_str()?);
@@ -43,7 +43,7 @@ fn credited(db: &Connection) -> rusqlite::Result<HashMap<At, Vec<(String, String
     let mut found: HashMap<At, Vec<(String, String)>> = HashMap::new();
     let mut statement = db.prepare_cached(
         "SELECT b.connection_id, b.upstream_series, b.upstream_chapter, k.person_id, k.connection_id, k.author_id
-         FROM copy_writer k CROSS JOIN catalog_book b ON b.copy_id=k.copy_id",
+         FROM shown_writer k CROSS JOIN catalog_book b ON b.copy_id=k.copy_id",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {

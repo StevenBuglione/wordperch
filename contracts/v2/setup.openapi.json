@@ -10217,6 +10217,97 @@
         }
       }
     },
+    "/api/v2/admin/tidy": {
+      "get": {
+        "operationId": "adminTidy",
+        "summary": "Authors and series that look like they are in the library twice, and what was decided.",
+        "description": "Names are compared on the server and nobody is asked. Books only one person can see are left out.",
+        "responses": {
+          "200": {
+            "description": "The suggestions and decisions as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminTidy"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/tidy/join": {
+      "post": {
+        "operationId": "adminTidyJoin",
+        "summary": "Shows the sides of each suggestion as one.",
+        "description": "Only what WordPerch shows changes. The files and the connected libraries stay as they are. With 409 one of the suggestions has changed, and none is followed.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TidyJoin"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The suggestions and decisions as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminTidy"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/tidy/suggestions/{id}/apart": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The id of the suggestion.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "post": {
+        "operationId": "adminTidyKeepApart",
+        "summary": "Keeps the sides apart. They are never suggested again.",
+        "responses": {
+          "200": {
+            "description": "The suggestions and decisions as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminTidy"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/tidy/steps/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The id of the decision.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "delete": {
+        "operationId": "adminTidyUndo",
+        "summary": "Takes a decision back, so that everything it was about is shown as before.",
+        "responses": {
+          "200": {
+            "description": "The suggestions and decisions as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminTidy"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/ai/tasks": {
       "get": {
         "operationId": "listAdminAiTasks",
@@ -14242,6 +14333,23 @@
         "additionalProperties": false,
         "required": ["role"],
         "properties": {"role": {"$ref": "#/components/schemas/PersonRole"}}
+      },
+      "AdminTidy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["suggestions", "done"],
+        "properties": {
+          "suggestions": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TidySuggestion"},
+            "description": "The surest first, and at most 200."
+          },
+          "done": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TidyStep"},
+            "description": "What was decided, the latest first, and at most 100. Each can be undone."
+          }
+        }
       },
       "AdminTrustRequest": {
         "type": "object",
@@ -23117,6 +23225,113 @@
         "type": "object",
         "required": ["descriptor", "text"],
         "properties": {"descriptor": {"$ref": "#/components/schemas/BlockDescriptor"}, "text": {"type": "string"}}
+      },
+      "TidyAbout": {"type": "string", "enum": ["author", "series"]},
+      "TidyCertainty": {"type": "string", "enum": ["spelling", "likely", "guess"]},
+      "TidyChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": {"type": "string"},
+          "stays": {"type": "string", "description": "The id of the side whose name is kept."}
+        }
+      },
+      "TidyJoin": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["suggestions"],
+        "properties": {
+          "suggestions": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TidyChoice"},
+            "description": "The suggestions to follow. Each is a step of its own that can be undone."
+          }
+        }
+      },
+      "TidyOutcome": {"type": "string", "enum": ["joined", "apart"]},
+      "TidyReason": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TidyReasonKind",
+            "description": "Why they look like one: only the spelling differs, a name is shortened, first and last name are turned around, the name is the same, the author is the same, one has the number the other lacks, or an outside source knows both as one."
+          },
+          "number": {
+            "type": "integer",
+            "description": "The number that is missing in one and there in the other. Only with the kind fills."
+          },
+          "source": {
+            "type": "string",
+            "description": "The outside source, as people know it. Only with the kind source."
+          }
+        }
+      },
+      "TidyReasonKind": {
+        "type": "string",
+        "enum": ["spelling", "shortened", "turned", "name", "author", "fills", "source"]
+      },
+      "TidySide": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "books", "covers"],
+        "properties": {
+          "id": {"type": "string", "description": "The author or series to open."},
+          "name": {"type": "string"},
+          "books": {"type": "integer", "minimum": 0},
+          "covers": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Up to three of its books, for their covers."
+          }
+        }
+      },
+      "TidyStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "about", "outcome", "name", "names", "books", "at"],
+        "properties": {
+          "id": {"type": "string"},
+          "about": {"$ref": "#/components/schemas/TidyAbout"},
+          "outcome": {"$ref": "#/components/schemas/TidyOutcome"},
+          "name": {
+            "type": "string",
+            "description": "The name that was kept. With apart, the name that would have been."
+          },
+          "names": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Every name it was about, that one included."
+          },
+          "books": {
+            "type": "integer",
+            "description": "How many books are shown under the kept name now. 0 with apart.",
+            "minimum": 0
+          },
+          "at": {"type": "integer"}
+        }
+      },
+      "TidySuggestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "about", "certainty", "sides", "stays", "why"],
+        "properties": {
+          "id": {"type": "string", "description": "Names this suggestion while its sides stay the same."},
+          "about": {"$ref": "#/components/schemas/TidyAbout"},
+          "certainty": {
+            "$ref": "#/components/schemas/TidyCertainty",
+            "description": "With spelling, only the way the name is written differs. Those can be joined together. A guess needs a closer look."
+          },
+          "sides": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TidySide"},
+            "description": "Two or more that look like one."
+          },
+          "stays": {"type": "string", "description": "The id of the side whose name is kept unless another is chosen."},
+          "why": {"type": "array", "items": {"$ref": "#/components/schemas/TidyReason"}}
+        }
       },
       "TrialChoice": {
         "type": "object",

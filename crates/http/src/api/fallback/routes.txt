@@ -177,6 +177,17 @@ health
               (method:PUT) *
           {subject}
             (method:PUT) *
+        tidy
+          (method:GET) *
+          join
+            (method:POST) *
+          suggestions
+            {id}
+              apart
+                (method:POST) *
+          steps
+            {id}
+              (method:DELETE) *
         authors
           {id}
             (method:GET) *

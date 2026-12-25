@@ -2356,6 +2356,26 @@ final class ApiCalls {
     return _decode(() => OutsideSources.fromJson(_json(reply) as Json));
   }
 
+  Future<AdminTidy> adminTidy({String? reader}) async {
+    final reply = await api.call(Operation.adminTidy, reader: reader);
+    return _decode(() => AdminTidy.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminTidy> adminTidyJoin({required TidyJoin body, String? reader}) async {
+    final reply = await api.call(Operation.adminTidyJoin, body: body.toJson(), reader: reader);
+    return _decode(() => AdminTidy.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminTidy> adminTidyKeepApart({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminTidyKeepApart, path: {'id': id}, reader: reader);
+    return _decode(() => AdminTidy.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminTidy> adminTidyUndo({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminTidyUndo, path: {'id': id}, reader: reader);
+    return _decode(() => AdminTidy.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminAiTasks> listAdminAiTasks({String? reader}) async {
     final reply = await api.call(Operation.listAdminAiTasks, reader: reader);
     return _decode(() => AdminAiTasks.fromJson(_json(reply) as Json));
@@ -3412,6 +3432,10 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminSources, 200) => OutsideSources.fromJson(json as Json),
     (Operation.adminSourceSwitch, 200) => OutsideSources.fromJson(json as Json),
     (Operation.adminSourcesOrder, 200) => OutsideSources.fromJson(json as Json),
+    (Operation.adminTidy, 200) => AdminTidy.fromJson(json as Json),
+    (Operation.adminTidyJoin, 200) => AdminTidy.fromJson(json as Json),
+    (Operation.adminTidyKeepApart, 200) => AdminTidy.fromJson(json as Json),
+    (Operation.adminTidyUndo, 200) => AdminTidy.fromJson(json as Json),
     (Operation.listAdminAiTasks, 200) => AdminAiTasks.fromJson(json as Json),
     (Operation.cancelAdminAiTask, 200) => AiTask.fromJson(json as Json),
     (Operation.adminFeedback, 200) => FeedbackList.fromJson(json as Json),
