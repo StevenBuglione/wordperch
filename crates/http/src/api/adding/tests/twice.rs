@@ -1,3 +1,4 @@
+use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{Person, Series};
 
 use super::fitting::with_two_shared;
@@ -63,6 +64,10 @@ fn about<'a>(tidy: &'a Value, about: &str) -> Vec<&'a Value> {
     suggestions.filter(|one| one["about"] == about).collect()
 }
 
+fn in_a_path(id: &str) -> String {
+    id.replace('/', "%2F")
+}
+
 fn names(suggestion: &Value) -> Vec<&str> {
     let mut names: Vec<&str> = suggestion["sides"]
         .as_array()
@@ -75,25 +80,25 @@ fn names(suggestion: &Value) -> Vec<&str> {
 }
 
 impl Home {
-    async fn with_some_twice() -> Self {
+    async fn with_some_twice() -> (Self, FakeKavita) {
         let (home, kavita) = Self::of_two_readers().await;
         kavita.rearrange(there_twice);
         home.syncs().await;
-        home
+        (home, kavita)
     }
 
     async fn tidy(&self) -> Value {
-        self.get(&self.ada, TIDY).await
+        self.get(&self.house.owner, TIDY).await
     }
 
     async fn joins(&self, suggestions: Value) -> Reply {
         let body = json!({ "suggestions": suggestions });
-        self.ask(&self.ada, "POST", &format!("{TIDY}/join"), body).await
+        self.ask(&self.house.owner, "POST", &format!("{TIDY}/join"), body).await
     }
 
     async fn undoes(&self, step: &Value) -> Reply {
         let path = format!("{TIDY}/steps/{}", text(step, "id"));
-        self.ask(&self.ada, "DELETE", &path, Value::Null).await
+        self.ask(&self.house.owner, "DELETE", &path, Value::Null).await
     }
 
     async fn everything(&self) -> Vec<Value> {
@@ -113,7 +118,7 @@ impl Home {
 
 #[tokio::test]
 async fn authors_and_series_that_are_there_twice_are_suggested_with_the_reason() {
-    let home = Home::with_some_twice().await;
+    let (home, _kavita) = Home::with_some_twice().await;
     let tidy = home.tidy().await;
     let authors = about(&tidy, "author");
     assert_eq!(authors.len(), 2, "{tidy}");
@@ -147,7 +152,7 @@ async fn authors_and_series_that_are_there_twice_are_suggested_with_the_reason()
 
 #[tokio::test]
 async fn joining_shows_one_to_everybody_outlives_a_sync_and_is_undone_completely() {
-    let home = Home::with_some_twice().await;
+    let (home, _kavita) = Home::with_some_twice().await;
     let before = home.everything().await;
     let tidy = home.tidy().await;
     let spelled = about(&tidy, "author")[0].clone();
@@ -167,14 +172,20 @@ async fn joining_shows_one_to_everybody_outlives_a_sync_and_is_undone_completely
     for _ in 0..2 {
         for who in [&home.ada, &home.bea] {
             assert_eq!(
-                super::details::names(&home.writers(who).await),
+                details::names(&home.writers(who).await),
                 ["Jory Fenn", "M. Quill", "Mara Quill"]
             );
-            let page = home.get(who, &format!("authors/{}", text(&spelled, "stays"))).await;
+            let page = home
+                .get(who, &format!("authors/{}", in_a_path(text(&spelled, "stays"))))
+                .await;
             assert!(page.to_string().contains("Marsh Notes"), "{page}");
-            let old = home.ask(who, "GET", &format!("authors/{old}"), Value::Null).await;
+            let old = home
+                .ask(who, "GET", &format!("authors/{}", in_a_path(&old)), Value::Null)
+                .await;
             assert_eq!(old.status, 404, "{}", old.body);
-            let series = home.get(who, &format!("series/{}", text(&lantern, "stays"))).await;
+            let series = home
+                .get(who, &format!("series/{}", in_a_path(text(&lantern, "stays"))))
+                .await;
             for title in ["The Lantern", "The Second Lamp", "The Iron Key", "The Last Lamp"] {
                 assert!(series.to_string().contains(title), "{title}: {series}");
             }
@@ -199,7 +210,7 @@ async fn joining_shows_one_to_everybody_outlives_a_sync_and_is_undone_completely
 
 #[tokio::test]
 async fn a_join_onto_one_that_is_joined_later_follows_it_and_comes_back() {
-    let home = Home::with_some_twice().await;
+    let (home, _kavita) = Home::with_some_twice().await;
     let first = about(&home.tidy().await, "author")[0]["id"].clone();
     let joined = home.joins(json!([{ "id": first }])).await.body;
     let before = home.everything().await;
@@ -213,7 +224,7 @@ async fn a_join_onto_one_that_is_joined_later_follows_it_and_comes_back() {
     let joined = home.joins(json!([{ "id": second["id"], "stays": short["id"] }])).await;
     assert_eq!(joined.status, 200, "{}", joined.body);
     assert_eq!(
-        super::details::names(&home.writers(&home.bea).await),
+        details::names(&home.writers(&home.bea).await),
         ["Jory Fenn", "M. Quill"]
     );
     assert_eq!(about(&joined.body, "author"), Vec::<&Value>::new());
@@ -225,14 +236,17 @@ async fn a_join_onto_one_that_is_joined_later_follows_it_and_comes_back() {
 
 #[tokio::test]
 async fn what_is_kept_apart_is_never_suggested_again_unless_that_is_undone() {
-    let home = Home::with_some_twice().await;
+    let (home, _kavita) = Home::with_some_twice().await;
     let tidy = home.tidy().await;
     let before = home.everything().await;
     for one in tidy["suggestions"].as_array().unwrap() {
         let path = format!("{TIDY}/suggestions/{}/apart", text(one, "id"));
-        let kept = home.ask(&home.ada, "POST", &path, Value::Null).await;
+        let kept = home.ask(&home.house.owner, "POST", &path, Value::Null).await;
         assert_eq!(kept.status, 200, "{}", kept.body);
-        assert_eq!(home.ask(&home.ada, "POST", &path, Value::Null).await.status, 409);
+        assert_eq!(
+            home.ask(&home.house.owner, "POST", &path, Value::Null).await.status,
+            409
+        );
     }
     home.syncs().await;
     let after = home.tidy().await;
@@ -266,7 +280,9 @@ async fn a_private_book_is_never_part_of_a_suggestion_and_only_admins_see_them()
     let tidy = home.tidy().await;
     assert_eq!(tidy, json!({ "suggestions": [], "done": [] }));
     for (method, path) in [("GET", TIDY.to_owned()), ("DELETE", format!("{TIDY}/steps/one"))] {
-        assert_eq!(home.ask(&home.bea, method, &path, Value::Null).await.status, 403);
+        for who in [&home.bea, &home.ada] {
+            assert_eq!(home.ask(who, method, &path, Value::Null).await.status, 403);
+        }
     }
     let nothing = home.joins(json!([])).await;
     assert_eq!(nothing.status, 422, "{}", nothing.body);

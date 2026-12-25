@@ -190,7 +190,7 @@ fn held(db: &Connection, view: &View, main_library: &str, series: &str) -> Resul
         books,
         ..Shelf::default()
     };
-    Ok(numbers::numbers(&shelf, series))
+    Ok(numbers(&shelf, series))
 }
 
 pub(super) fn refused(db: &Connection, copy: &str) -> Result<Refused> {

@@ -3,10 +3,11 @@ use std::collections::HashMap;
 use rusqlite::Connection;
 use wordperch_library_api::catalog::query::scoped;
 
+use super::credits::once;
 use super::order::{Direction, ON_AN_AUTHORS_PAGE, Sql, order_of};
 use super::{
-    Brief, Group, Grouping, JOINED, JOINED_BY_BOOK, Key, PREFERENCE, Placed, Query, View, Writers, added, added_for,
-    marks, placements, view_condition, view_parsed, view_visible,
+    Added, Brief, Group, Grouping, JOINED, JOINED_BY_BOOK, Key, PREFERENCE, Placed, Query, View, Writers, added,
+    added_for, marks, placements, view_condition, view_parsed, view_visible,
 };
 
 const IN_A_SERIES: &str = "(b.number IS NULL), b.number, b.position, b.book_id";
@@ -140,12 +141,21 @@ pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Re
         let mut statement = db.prepare_cached(&sql)?;
         let mut rows = statement.query(rusqlite::params_from_iter(chunk))?;
         while let Some(row) = rows.next()? {
-            let shown_in = placements.series_of(row.get(5)?);
+            let at = row.get(5)?;
+            let shown_in = placements.series_of(at);
+            let writer: Option<String> = row.get(6)?;
+            let shown_as = match writer {
+                Some(writer) => credits.author_of(at, &scoped(row.get_ref(3)?.as_str()?, &writer)),
+                None => None,
+            };
             let own = || Ok::<_, rusqlite::Error>(scoped(row.get_ref(3)?.as_str()?, row.get_ref(4)?.as_str()?));
             let brief = Brief {
                 series: shown_in.map_or_else(own, Ok)?,
                 title: row.get(1)?,
-                author: row.get(2)?,
+                author: match shown_as {
+                    Some((_, name)) => Some(name),
+                    None => row.get(2)?,
+                },
             };
             found.entry(row.get(0)?).or_insert(brief);
         }

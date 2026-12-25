@@ -10,7 +10,7 @@ use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
 use wordperch_library_api::catalog::query::{Scope, View};
 use wordperch_library_api::tidy::{
-    About, Certainty, Decision, MOST_SUGGESTED, Place, Reason, Recorded, Side, Step, Suggestion, Tidied, Tidy,
+    About, Certainty, Decision, MOST_SUGGESTED, Place, Reason, Recorded, Side, Suggestion, Tidied, Tidy,
 };
 use wordperch_store::{Result, Sqlite};
 

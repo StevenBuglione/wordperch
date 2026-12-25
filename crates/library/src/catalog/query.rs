@@ -150,7 +150,7 @@ fn added(this: &View, db: &Connection) -> rusqlite::Result<Added> {
 fn added_to(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Added> {
     let mut added = added(this, db)?;
     if let Some(id) = &query.author {
-        added.written = added.credits.rows(this, db, &view_parsed(this, id))?;
+        added.written = added.credits.rows(&view_parsed(this, id));
     }
     Ok(added)
 }

@@ -258,17 +258,14 @@ impl Credits {
         found
     }
 
-    pub(super) fn rows(&self, this: &View, db: &Connection, author: &Place) -> rusqlite::Result<Option<Rows>> {
+    pub(super) fn rows(&self, author: &Place) -> Option<Rows> {
         let rows = |links: Vec<&Link>| links.into_iter().map(|link| link.row).collect::<Vec<_>>();
         let found = Rows {
             arriving: rows(self.links.iter().filter(|link| link.author == *author).collect()),
             leaving: rows(self.links.iter().filter(|link| link.own == *author).collect()),
         };
-        if found.arriving.is_empty() && found.leaving.is_empty() {
-            return Ok(None);
-        }
-        let left = !found.arriving.is_empty() || Written::new(this, db, &self.links).has_any(author)?;
-        Ok(left.then_some(found))
+        let moved = !found.arriving.is_empty() || !found.leaving.is_empty();
+        moved.then_some(found)
     }
 
     pub(super) fn author_of(&self, row: i64, own: &str) -> Option<(String, String)> {
