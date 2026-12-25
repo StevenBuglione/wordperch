@@ -214,9 +214,6 @@ fn remote(cx: &Context<'_>) -> anyhow::Result<()> {
         seen.json()?
     );
     put(cx, As::Cookie(&tv), now, &json!({"mode": "home", "title": "ignored"}))?.expect(200)?;
-    cx.client
-        .delete(cx.reader(), &format!("/api/v2/devices/{device}"))?
-        .expect(204)?;
     Ok(())
 }
 
