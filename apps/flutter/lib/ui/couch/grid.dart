@@ -152,14 +152,12 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
     if (run == null) return super.key(node, event);
     if (event is KeyDownEvent) run.release();
     if (CouchKeys.upright(event.logicalKey)) {
+      final down = event.logicalKey == LogicalKeyboardKey.arrowDown;
       switch (event) {
         case KeyDownEvent():
-          run.press(
-            this,
-            down: event.logicalKey == LogicalKeyboardKey.arrowDown,
-          );
+          run.press(this, down: down);
         case KeyRepeatEvent():
-          run.again();
+          run.again(this, down: down);
           if (run.passing.value) return KeyEventResult.handled;
         case KeyUpEvent():
           run.release();

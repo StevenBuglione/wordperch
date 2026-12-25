@@ -33,7 +33,10 @@ class LetterRun {
     _start = Timer(rows, _begin);
   }
 
-  void again() => _held = true;
+  void again(LetterGrid grid, {required bool down}) {
+    if (_grid != grid || _down != down) press(grid, down: down);
+    _held = true;
+  }
 
   void _begin() {
     final grid = _grid;
