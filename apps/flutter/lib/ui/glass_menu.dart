@@ -436,9 +436,9 @@ class _PanelState extends State<GlassMenuPanel> {
               primary: true,
               physics: const ClampingScrollPhysics(),
               padding: EdgeInsets.all(phone ? MenuLook.inset : 8),
-              child: Builder(builder: widget.builder),
+              child: MenuContent(child: Builder(builder: widget.builder)),
             )
-          : Builder(builder: widget.builder),
+          : MenuContent(child: Builder(builder: widget.builder)),
     );
     return CustomSingleChildLayout(
       delegate: MenuPlacement(

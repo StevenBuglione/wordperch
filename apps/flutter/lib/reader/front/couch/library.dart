@@ -21,6 +21,7 @@ import 'book_feed.dart';
 import 'feed_grid.dart';
 import 'group_cells.dart';
 import 'groups.dart';
+import 'lit.dart';
 import 'look.dart';
 
 class CouchLibrary extends StatefulWidget {
@@ -98,9 +99,13 @@ class _CouchLibraryState extends State<CouchLibrary> {
           ]),
         ),
       if (shelf.authors.isNotEmpty)
-        PileLane(session, words.libraryAuthors, [
-          for (final one in shelf.authors) groupPile(context, one, _group),
-        ], all: _all(groups(GroupType.author), const ['authors'])),
+        AuthorLane(
+          session,
+          words.libraryAuthors,
+          shelf.authors,
+          _group,
+          all: _all(groups(GroupType.author), const ['authors']),
+        ),
     ];
   }
 
@@ -209,49 +214,29 @@ class _States extends StatelessWidget {
     );
   }
 
-  Widget _tile(BuildContext context, String name, ShelfTile tile) => Lifted(
-    radius: UiCorner.sheet,
-    by: 1.035,
-    child: LitInk(
-      Standing.of(context),
-      child: Builder(
-        builder: (context) => Container(
-          padding: const EdgeInsets.fromLTRB(34, 28, 30, 28),
-          decoration: BoxDecoration(
-            color: Standing.of(context)
-                ? Tones.of(context).canvas
-                : Color.alphaBlend(
-                    Tones.of(context).ink.withValues(alpha: .1),
-                    Tones.of(context).canvas,
-                  ),
-            borderRadius: BorderRadius.circular(UiCorner.sheet),
+  Widget _tile(BuildContext context, String name, ShelfTile tile) {
+    final card = CouchCard(
+      padding: const EdgeInsets.fromLTRB(34, 28, 30, 28),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                text(name, 37, weight: FontWeight.w700, tracking: -.8),
+                text(grouped(context, tile.count), 33, color: quiet(context)),
+              ],
+            ),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    text(name, 37, weight: FontWeight.w700, tracking: -.8),
-                    text(
-                      grouped(context, tile.count),
-                      33,
-                      color: quiet(context),
-                    ),
-                  ],
-                ),
-              ),
-              Standing(
-                false,
-                child: CoverPile(session, tile.books, 150, step: 26),
-              ),
-            ],
-          ),
-        ),
+          CoverPile(session, tile.books, 150, step: 26),
+        ],
       ),
-    ),
-  );
+    );
+    return tile.books.isEmpty
+        ? card
+        : LightsPage(session, tile.books.first, card);
+  }
 }
 
 class CouchStatus extends StatefulWidget {

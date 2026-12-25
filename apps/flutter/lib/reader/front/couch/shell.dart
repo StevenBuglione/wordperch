@@ -2,11 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/personalization.dart';
 import '../../../ui/couch/frame.dart';
-import '../../../ui/tones.dart';
-import '../../artwork.dart';
 import '../../destinations.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import 'lit.dart';
 
 typedef CouchDoor = ({Destination item, Widget page});
 
@@ -38,9 +37,10 @@ class CouchShell extends StatelessWidget {
   static List<Destination> tabs(
     Personalization prefs, {
     required bool chats,
+    required Destination selected,
   }) => [
     for (final item in Destination.visible(prefs, phone: true, chats: chats))
-      if (item != Destination.series && item != Destination.authors) item,
+      if (_floating.contains(item) || item == selected) item,
   ];
 
   static const _floating = {Destination.home, Destination.library};
@@ -76,47 +76,28 @@ class CouchShell extends StatelessWidget {
           index == doors.length ? find() : select(doors[index].item),
       step: step,
       account: account,
-      light: (atTop) => CouchLight(
+      light: (atTop) => _HomeSky(
         session,
-        veil: selected != Destination.home || searching
-            ? .72
-            : atTop
+        veil: selected == Destination.home || selected == Destination.library
             ? 0
-            : .5,
+            : .3,
       ),
       dock: player,
     );
   }
 }
 
-class CouchLight extends StatelessWidget {
-  const CouchLight(this.session, {required this.veil, super.key});
+class _HomeSky extends StatelessWidget {
+  const _HomeSky(this.session, {required this.veil});
   final LibrarySession session;
   final double veil;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      ListenableBuilder(
-        listenable: session,
-        builder: (_, _) => FutureBuilder(
-          future: session.home,
-          builder: (_, found) => BookLight(
-            session,
-            found.data?.featured,
-            const SizedBox.expand(),
-            dim: .1,
-          ),
-        ),
-      ),
-      AnimatedOpacity(
-        opacity: veil,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 420),
-        child: ColoredBox(color: Tones.of(context).canvas),
-      ),
-    ],
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (_, _) => FutureBuilder(
+      future: session.home,
+      builder: (_, found) => BookSky(session, found.data?.featured, veil: veil),
+    ),
   );
 }

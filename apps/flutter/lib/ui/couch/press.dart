@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'bands.dart';
 import 'follow.dart';
 import 'keeper.dart';
+import 'rise.dart';
 import 'standing.dart';
 
 class CouchPress extends StatefulWidget {
@@ -88,7 +89,7 @@ class _CouchPressState extends State<CouchPress> {
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
         if (mounted && _focused) {
-          Follow.reveal(context, upright: !CouchBand.holds(context));
+          Follow.reveal(context, upright: CouchBand.of(context) == null);
         }
       })
       ..ensureVisualUpdate();
@@ -148,13 +149,10 @@ class _CouchPressState extends State<CouchPress> {
     );
   }
 
-  Widget _filled(BuildContext context, bool lit) => AnimatedScale(
-    scale: lit && widget.grow ? CouchLook.growth(_size) : 1,
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : CouchLook.change,
-    curve: Curves.easeOutCubic,
-    child: Stack(
+  Widget _filled(BuildContext context, bool lit) => Rise(
+    lit,
+    by: widget.grow ? CouchLook.growth(_size) : 1,
+    face: (context, _) => Stack(
       clipBehavior: Clip.none,
       fit: StackFit.passthrough,
       children: [

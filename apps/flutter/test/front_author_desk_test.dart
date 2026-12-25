@@ -70,9 +70,15 @@ Future<Uint8List> _drawn(int width, int height) async {
 }
 
 class _Desk {
-  _Desk({this.biography, this.portrait, this.admin = true, this.finds = true});
+  _Desk({
+    this.biography,
+    this.portrait,
+    this.admin = true,
+    this.finds = true,
+    this.older = false,
+  });
   static const text = 'She kept the harbour lamps lit.';
-  final bool admin, finds;
+  final bool admin, finds, older;
   String? biography, portrait;
   int status = 200;
   final sent = <String>[];
@@ -137,9 +143,10 @@ class _Desk {
           'biography': _choice(biography),
           'portrait': _choice(portrait),
         },
-        'found': finds
-            ? {'portrait': _found, 'biography': _found}
-            : <String, Object?>{},
+        if (!older)
+          'found': finds
+              ? {'portrait': _found, 'biography': _found}
+              : <String, Object?>{},
         ...shown,
       });
     }
@@ -325,6 +332,17 @@ void main() {
         find.text('No biography of this author was found.'),
         findsOneWidget,
       );
+    });
+  });
+
+  testWidgets('a server from before own covers still offers every choice', (
+    tester,
+  ) async {
+    final desk = _Desk(biography: 'Mine.', portrait: 'own', older: true);
+    await _open(tester, desk, (tour) async {
+      await _hold(tester, tour, find.byType(RoundPortrait));
+      expect(find.text('Edit biography'), findsOneWidget);
+      expect(find.text('Use the found biography'), findsOneWidget);
     });
   });
 

@@ -11,7 +11,7 @@ use crate::blocks::Blocks;
 use crate::host::data;
 use crate::host::registry::failure;
 use crate::kinds;
-use crate::manifest::{AGENT_HARNESS, LIBRARY, Manifest, VOICE_AGENT};
+use crate::manifest::{AGENT_HARNESS, FACTS, LIBRARY, Manifest, VOICE_AGENT};
 use crate::registry::{Error, Offered, compare_versions};
 use crate::shelf::{Shelved, known};
 use crate::state;
@@ -19,7 +19,9 @@ use crate::state;
 pub(super) const ICON: &str = "plugin";
 
 fn category(manifest: &Manifest) -> MarketplaceCategory {
-    if manifest.provides(AGENT_HARNESS) {
+    if manifest.provides(FACTS) {
+        MarketplaceCategory::BookDetails
+    } else if manifest.provides(AGENT_HARNESS) {
         MarketplaceCategory::Ai
     } else if manifest.provides(VOICE_AGENT) {
         MarketplaceCategory::Voices
@@ -77,7 +79,11 @@ fn shelf_item(shelved: &Shelved) -> MarketplaceItem {
         id: entry.id.clone(),
         name: entry.name.clone(),
         icon: entry.icon.clone(),
-        category: entry.category,
+        category: if manifest.provides(FACTS) {
+            MarketplaceCategory::BookDetails
+        } else {
+            entry.category
+        },
         summary: entry.summary.clone(),
         maker: if manifest.author.is_empty() {
             "WordPerch".into()

@@ -54,7 +54,7 @@ class PileGrid extends StatelessWidget {
   final Object memory;
   final bool first;
 
-  static const _columns = 5;
+  static const _columns = 6;
 
   @override
   Widget build(BuildContext context) => CouchGrid(
@@ -64,10 +64,38 @@ class PileGrid extends StatelessWidget {
     space: 58,
     height: PileSize.extent(context),
     first: first,
-    name: (i) => [piles[i].name, ?piles[i].standing].join(', '),
+    name: (i) => pileName(piles[i]),
     open: (i) => piles[i].open(),
     cell: (context, i) =>
         PileCell(session, piles[i].name, piles[i].standing, piles[i].books),
+  );
+}
+
+class AuthorGrid extends StatelessWidget {
+  const AuthorGrid(
+    this.session,
+    this.authors,
+    this.open, {
+    required this.memory,
+    this.first = false,
+    super.key,
+  });
+  final LibrarySession session;
+  final List<CollectionRef> authors;
+  final ValueChanged<CollectionRef> open;
+  final Object memory;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) => CouchGrid(
+    memory: memory,
+    count: authors.length,
+    columns: 5,
+    height: AuthorSize.extent(context),
+    first: first,
+    name: (i) => AuthorCell.said(context, authors[i]),
+    open: (i) => open(authors[i]),
+    cell: (context, i) => AuthorCell(session, authors[i]),
   );
 }
 
@@ -142,6 +170,7 @@ class _CouchGroupsState extends State<CouchGroups> {
     final title = _authors ? words.libraryAuthors : words.librarySeries;
     final all = _groups;
     final begun = all == null ? const <CollectionRef>[] : _begun(all);
+    final split = begun.isNotEmpty && begun.length < (all?.length ?? 0);
     return CouchPage(
       widget.session,
       null,
@@ -170,25 +199,39 @@ class _CouchGroupsState extends State<CouchGroups> {
               ),
             )
           else ...[
-            if (begun.isNotEmpty && begun.length < all.length)
+            if (split)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: CouchSize.between),
-                  child: PileLane(
-                    widget.session,
-                    _authors
-                        ? words.libraryYouAreReading
-                        : words.libraryInProgress,
-                    [for (final one in begun) groupPile(context, one, _open)],
-                  ),
+                  child: _authors
+                      ? AuthorLane(
+                          widget.session,
+                          words.libraryYouAreReading,
+                          begun,
+                          _open,
+                          first: true,
+                        )
+                      : PileLane(widget.session, words.libraryInProgress, [
+                          for (final one in begun)
+                            groupPile(context, one, _open),
+                        ], first: true),
                 ),
               ),
-            PileGrid(
-              widget.session,
-              [for (final one in _rows) groupPile(context, one, _open)],
-              memory: ('groups', _sort),
-              first: true,
-            ),
+            if (_authors)
+              AuthorGrid(
+                widget.session,
+                _rows,
+                _open,
+                memory: ('authors', _sort),
+                first: !split,
+              )
+            else
+              PileGrid(
+                widget.session,
+                [for (final one in _rows) groupPile(context, one, _open)],
+                memory: ('groups', _sort),
+                first: !split,
+              ),
           ],
         ]),
       ),

@@ -1299,6 +1299,61 @@
         }
       }
     },
+    "/api/v2/me/added-books/{id}/search": {
+      "post": {
+        "operationId": "searchAddedBook",
+        "description": "Asks the outside sources that are on which book this could be. Answer with one of the candidates to take it. Nothing changes before that.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookSearch"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "What they found, in the admin's order of sources",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookSearched"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/added-books/{id}/lookup": {
+      "post": {
+        "operationId": "lookUpAddedBook",
+        "description": "Looks the book up again in every source that is on. What a person changed stays, and no question comes back.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The book, being looked up",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBook"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "leaveAddedBookAsItIs",
+        "description": "Goes back to what the file says: everything people changed and sources found is taken off, and the book is not looked up again by itself.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The book as its file has it",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBook"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/shared-books/{id}": {
       "get": {
         "operationId": "sharedBook",
@@ -5736,6 +5791,322 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music": {
+      "get": {
+        "operationId": "displayMusic",
+        "responses": {
+          "200": {
+            "description": "The sources",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicSources"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/items": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "displayMusicItems",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "description": "What to list. Only what the source says it can do is answered.",
+            "schema": {"type": "string", "enum": ["albums", "playlists", "tracks", "search", "inside"]}
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "With search",
+            "schema": {"type": "string", "maxLength": 200}
+          },
+          {
+            "name": "inside",
+            "in": "query",
+            "required": false,
+            "description": "With inside: the album or playlist",
+            "schema": {"type": "string", "maxLength": 500}
+          },
+          {"name": "cursor", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 500}},
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/items/{item}": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {"name": "item", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 500}}
+      ],
+      "get": {
+        "operationId": "displayMusicItem",
+        "responses": {
+          "200": {
+            "description": "The album, playlist or track",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicItem"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/items/{item}/artwork": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {"name": "item", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 500}}
+      ],
+      "get": {
+        "operationId": "displayMusicArtwork",
+        "parameters": [
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "The longest side in pixels. The source may answer with another size.",
+            "schema": {"type": "integer", "minimum": 64, "maximum": 1024, "default": 320}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cover, as JPEG, PNG or WebP",
+            "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "204": {"description": "It has no cover"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/items/{item}/audio": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {"name": "item", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 500}}
+      ],
+      "get": {
+        "operationId": "displayMusicAudio",
+        "parameters": [
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "Bytes, as in RFC 9110",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole track",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "206": {
+            "description": "The part asked for",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "416": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/player": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "displayMusicPlayer",
+        "responses": {
+          "200": {
+            "description": "What is playing",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicPlaying"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "displayCommandMusicPlayer",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicCommand"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "What is playing now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicPlaying"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/destinations": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "displayMusicDestinations",
+        "description": "Where a controlled player can play, and which place the reader chose. Choosing one is left to their phone.",
+        "responses": {
+          "200": {
+            "description": "The places it can play",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicDestinations"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/books/{book}/music": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "get": {
+        "operationId": "displayBookMusic",
+        "parameters": [
+          {
+            "name": "edition",
+            "in": "query",
+            "required": false,
+            "description": "The edition being read; chapter choices come back for it",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reader's music for the book",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMusic"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "displaySetBookMusic",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMusicChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The reader's music for the book",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMusic"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/books/{book}/music/chapter": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "post": {
+        "operationId": "displayFollowBookMusic",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicChapterChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The music for the chapter",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicFollowed"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -10799,7 +11170,8 @@
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicSources"}}}
           },
           "401": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusic"
       }
     },
     "/api/v2/me/music/{source}/items": {
@@ -10855,7 +11227,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicItems"
       }
     },
     "/api/v2/me/music/{source}/items/{item}": {
@@ -10881,7 +11254,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicItem"
       }
     },
     "/api/v2/me/music/{source}/items/{item}/artwork": {
@@ -10918,7 +11292,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicArtwork"
       }
     },
     "/api/v2/me/music/{source}/items/{item}/audio": {
@@ -10959,7 +11334,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicAudio"
       }
     },
     "/api/v2/me/music/{source}/player": {
@@ -10985,7 +11361,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicPlayer"
       },
       "post": {
         "operationId": "commandMeMusicPlayer",
@@ -11007,7 +11384,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayCommandMusicPlayer"
       }
     },
     "/api/v2/me/music/{source}/destinations": {
@@ -11032,7 +11410,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicDestinations"
       },
       "put": {
         "operationId": "chooseMeMusicDestination",
@@ -11097,7 +11476,8 @@
           },
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayBookMusic"
       },
       "put": {
         "operationId": "setMeBookMusic",
@@ -11120,7 +11500,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displaySetBookMusic"
       }
     },
     "/api/v2/me/books/{book}/music/chapter": {
@@ -11147,7 +11528,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayFollowBookMusic"
       }
     },
     "/api/v2/admin/voice": {
@@ -12700,10 +13082,14 @@
           "question": {
             "$ref": "#/components/schemas/AddedBookQuestion",
             "description": "What WordPerch was not sure about. The book can be read all the same, and the question may stay open."
+          },
+          "lookup": {
+            "$ref": "#/components/schemas/AddedBookLookup",
+            "description": "How far looking the book up has come. Left out when no source is asked about it."
           }
         }
       },
-      "AddedBookAbout": {"type": "string", "enum": ["book", "series", "author"]},
+      "AddedBookAbout": {"type": "string", "enum": ["book", "series", "author", "record"]},
       "AddedBookAnswer": {
         "type": "object",
         "additionalProperties": false,
@@ -12742,6 +13128,11 @@
           "number": {"type": "number"},
           "cover": {"type": "string", "description": "The id of a book whose cover can stand for it."},
           "library": {"type": "string", "description": "The connected library it is in. Left out for WordPerch's own."},
+          "source": {
+            "type": "string",
+            "description": "The outside source that has it, as people know it. Only when the question is about a record."
+          },
+          "published": {"type": "string", "description": "When it came out: a year or a date. Only with a source."},
           "why": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookWhy"}}
         }
       },
@@ -12807,7 +13198,9 @@
             "type": "boolean",
             "description": "True when the person is the one asking. Only with the kind person."
           },
-          "id": {"type": "string", "description": "The plugin that found it. Only with the kind source."}
+          "id": {"type": "string", "description": "The plugin that found it. Only with the kind source."},
+          "name": {"type": "string", "description": "The source as people know it. Only with the kind source."},
+          "link": {"type": "string", "description": "Its page about the book. Only with the kind source."}
         }
       },
       "AddedBookDetailSourceKind": {"type": "string", "enum": ["file", "person", "library", "source", "connection"]},
@@ -12880,6 +13273,7 @@
           "source": {"$ref": "#/components/schemas/AddedBookDetailSource"}
         }
       },
+      "AddedBookIdentity": {"type": "string", "enum": ["looking", "certain", "asking", "unknown"]},
       "AddedBookInput": {
         "type": "object",
         "additionalProperties": false,
@@ -12906,6 +13300,21 @@
           "formats": {"type": "array", "items": {"type": "string"}}
         }
       },
+      "AddedBookLookup": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["identity", "filling"],
+        "properties": {
+          "identity": {
+            "$ref": "#/components/schemas/AddedBookIdentity",
+            "description": "Whether the outside sources know which book this is."
+          },
+          "filling": {
+            "type": "boolean",
+            "description": "Whether sources are still being asked for more about a book that is known."
+          }
+        }
+      },
       "AddedBookOf": {
         "type": "object",
         "additionalProperties": false,
@@ -12928,7 +13337,10 @@
         "properties": {
           "id": {"type": "string"},
           "about": {"$ref": "#/components/schemas/AddedBookAbout"},
-          "subject": {"type": "string", "description": "What the file says: its title, its series or its author."},
+          "subject": {
+            "type": "string",
+            "description": "What the file says: its title, its series or its author. With record, its title."
+          },
           "candidates": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/AddedBookCandidate"},
@@ -12939,6 +13351,32 @@
       "AddedBookReason": {
         "type": "string",
         "enum": ["unsupported", "protected", "damaged", "chapter_too_long", "empty", "changed", "no_space", "server"]
+      },
+      "AddedBookSearch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {"type": "string"},
+          "author": {"type": "string"},
+          "isbn": {"type": "string", "description": "With it, only the number is looked for."}
+        }
+      },
+      "AddedBookSearched": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question", "candidates", "silent"],
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "What to answer with, together with a candidate. Another search takes its place."
+          },
+          "candidates": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookCandidate"}},
+          "silent": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The sources that could not answer now, as people know them."
+          }
+        }
       },
       "AddedBookSeries": {
         "type": "object",
@@ -12964,6 +13402,10 @@
           "mayAdd": {
             "type": "boolean",
             "description": "Whether this person may add books. Without it they still see and remove what they added."
+          },
+          "mayLookUp": {
+            "type": "boolean",
+            "description": "True when at least one outside source for books is on, so a book can be looked up and searched for. Otherwise it is left out."
           },
           "startsAs": {"$ref": "#/components/schemas/AddedBookAudience"},
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBook"}}
@@ -13083,13 +13525,13 @@
       "AdminApprovalStatus": {"type": "string", "enum": ["waiting", "approved", "refused"]},
       "AdminAuthor": {
         "type": "object",
-        "required": ["id", "choices", "found"],
+        "required": ["id", "choices"],
         "properties": {
           "id": {"type": "string"},
           "choices": {"$ref": "#/components/schemas/AuthorChoices"},
           "found": {
             "$ref": "#/components/schemas/AuthorFound",
-            "description": "What the library and the sources have, also while an admin shows something else or nothing."
+            "description": "What the library and the sources have, also while an admin shows something else or nothing. An older server leaves it out."
           },
           "biography": {
             "$ref": "#/components/schemas/AuthorBiography",

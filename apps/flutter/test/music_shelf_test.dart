@@ -37,7 +37,7 @@ void main() {
     }
   });
 
-  test('Nobody is asked for music offline or on a display', () async {
+  test('Nobody is asked for music offline, and a display may ask', () async {
     var asked = 0;
     final offline = MusicDesk(
       shelf((_) async {
@@ -50,7 +50,7 @@ void main() {
     await offline.ready();
     final tv = StudioLibrary('standard', music: SampleMusic()).open(tv: true);
     addTearDown(tv.close);
-    expect(await MusicShelf(tv).sources(), isEmpty);
+    expect(await MusicShelf(tv).sources(), isNotEmpty);
     expect((asked, offline.offered), (0, false));
     offline.dispose();
   });

@@ -16,13 +16,16 @@ adding::# [derive (Debug , Clone , Copy)] pub struct Edit < 'a > { pub entry : &
 adding::# [derive (Debug , Clone , Copy)] pub struct Leaving < 'a > { pub digest : & 'a str , pub books : & 'a [String] , pub file : bool , }
 adding::# [derive (Debug , Clone , Copy)] pub struct Part < 'a > { pub from : u64 , pub bytes : & 'a [u8] , }
 adding::# [derive (Debug , Clone , PartialEq , Default)] pub struct Details { pub identifiers : Vec < Identified > , pub fields : Vec < Field > , }
-adding::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Source { File , Library , Person (Option < String >) , Plugin (String) , }
+adding::# [derive (Debug , Clone , PartialEq , Default)] pub struct LookedUp { pub source : String , pub version : String , pub reference : String , pub link : Option < String > , pub fields : BTreeMap < String , Value > , pub identifiers : Vec < Identifier > , pub works : Vec < Identifier > , }
+adding::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Source { File , Library , Person (Option < String >) , Plugin { id : String , link : Option < String > } , }
 adding::# [derive (Debug , Clone , PartialEq , Eq)] pub enum There { Entry (String) , Book (String) , }
 adding::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Added { pub id : String , pub key : String , pub name : String , pub bytes : u64 , pub received : u64 , pub state : State , pub reason : Option < Reason > , pub audience : Audience , pub created_at : i64 , pub entry : Option < String > , pub book : Option < String > , }
 adding::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Forgotten { pub library : String , pub books : Vec < String > , }
 adding::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Identified { pub kind : String , pub value : String , pub source : Source , }
+adding::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Listed { pub entry : String , pub audience : Audience , pub reader : Option < String > , }
 adding::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Shared { pub by : Option < String > , pub added_at : i64 , }
 adding::# [derive (Debug , Clone , PartialEq)] pub struct Field { pub field : String , pub value : Value , pub source : Source , }
+adding::# [derive (Debug , Clone , PartialEq)] pub struct Sought { pub metadata : Metadata , pub named_after_file : bool , }
 adding::# [derive (Debug , Clone)] pub struct Places { pub originals : PathBuf , pub adding : PathBuf , }
 adding::const FILE_LIMIT: u64
 adding::const FORMATS: [& str ; 6]
@@ -56,6 +59,8 @@ adding::trait Adding< D : Db >::fn item (db : & D :: Conn , at : At < '_ > , id 
 adding::trait Adding< D : Db >::fn items (db : & D :: Conn , at : At < '_ >) -> Result < Vec < Added > , D :: Failure >
 adding::trait Adding< D : Db >::fn kept (db : & D :: Conn) -> Result < HashSet < String > , D :: Failure >
 adding::trait Adding< D : Db >::fn library (db : & D :: Conn , owner : Option < & str >) -> Result < Option < String > , D :: Failure >
+adding::trait Adding< D : Db >::fn listed (db : & D :: Conn) -> Result < Vec < Listed > , D :: Failure >
+adding::trait Adding< D : Db >::fn looked_up (db : & D :: Conn , entry : & str , found : & [LookedUp] , now : i64) -> Result < bool , D :: Failure >
 adding::trait Adding< D : Db >::fn metadata (db : & D :: Conn , entry : & str) -> Result < Option < Metadata > , D :: Failure >
 adding::trait Adding< D : Db >::fn open_library (db : & D :: Conn , connection : & str , owner : Option < & str >) -> Result < () , D :: Failure >
 adding::trait Adding< D : Db >::fn own_sections (db : & D :: Conn , reader : & str) -> Result < Vec < LibrarySection > , D :: Failure >
@@ -63,6 +68,7 @@ adding::trait Adding< D : Db >::fn receive (store : & D :: Store , at : At < '_ 
 adding::trait Adding< D : Db >::fn remove (db : & D :: Conn , at : At < '_ > , id : & str) -> Result < () , D :: Failure >
 adding::trait Adding< D : Db >::fn shared (db : & D :: Conn , entry : & str) -> Result < Option < Shared > , D :: Failure >
 adding::trait Adding< D : Db >::fn show_to (db : & D :: Conn , at : At < '_ > , id : & str , audience : Audience , library : & Library < '_ , D > ,) -> Result < () , D :: Failure >
+adding::trait Adding< D : Db >::fn sought (db : & D :: Conn , entry : & str) -> Result < Option < Sought > , D :: Failure >
 adding::trait Adding< D : Db >::fn take_back (db : & D :: Conn , entry : & str , field : & str , now : i64) -> Result < () , D :: Failure >
 adding::trait Adding< D : Db >::fn take_down (db : & D :: Conn , entry : & str , now : i64) -> Result < () , D :: Failure >
 adding::trait Adding< D : Db >::fn there (db : & D :: Conn , sections : & [String] , digest : & str) -> Result < Option < String > , D :: Failure >

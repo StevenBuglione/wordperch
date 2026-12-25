@@ -1,7 +1,6 @@
 package com.wordperch.app
 
 import android.app.Activity
-import android.content.pm.PackageManager
 import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -9,7 +8,6 @@ import io.flutter.plugin.common.MethodChannel
 
 class ScreenBridge(private val activity: Activity, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "wordperch/screen")
-    private val television = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
     init {
         stayOn(false)
@@ -31,7 +29,6 @@ class ScreenBridge(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     private fun stayOn(on: Boolean) {
-        if (television) return
         if (on) {
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {

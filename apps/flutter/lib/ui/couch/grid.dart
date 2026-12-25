@@ -49,6 +49,7 @@ class CouchGrid extends StatefulWidget {
 
 class _CouchGridState extends LaneState<CouchGrid> {
   double? _start;
+  int? _column;
 
   static const _hurry = 14, _rush = 34;
 
@@ -81,6 +82,31 @@ class _CouchGridState extends LaneState<CouchGrid> {
   @override
   double? get place => _start;
 
+  @override
+  int nearest(double across, {required bool down}) {
+    final wide = MediaQuery.sizeOf(context).width;
+    final box = Scrollable.maybeOf(
+      context,
+      axis: Axis.vertical,
+    )?.context.findRenderObject();
+    final (left, room) = box is RenderBox && box.hasSize
+        ? (box.localToGlobal(Offset.zero).dx, box.size.width)
+        : (0.0, wide);
+    final width = CouchGrid.cellWidth(
+      room,
+      widget.columns,
+      space: widget.space,
+      edge: widget.edge,
+    );
+    final column =
+        ((across - left - widget.edge - width / 2) / (width + widget.space))
+            .round()
+            .clamp(0, widget.columns - 1);
+    _column = column;
+    final row = down ? 0 : (count - 1) ~/ widget.columns;
+    return row * widget.columns + column;
+  }
+
   int get _leap => repeats > _rush
       ? 3
       : repeats > _hurry
@@ -99,18 +125,45 @@ class _CouchGridState extends LaneState<CouchGrid> {
       if (next < 0 || next >= count || next ~/ across != at ~/ across) {
         return leave(key);
       }
+      _column = null;
+      bands?.turned();
       go(next, quick: false);
       return KeyEventResult.handled;
     }
+    return _rows(
+          key == LogicalKeyboardKey.arrowUp ? -_leap : _leap,
+          quick: quick,
+        )
+        ? KeyEventResult.handled
+        : leave(key);
+  }
+
+  bool _rows(int by, {required bool quick}) {
+    final across = widget.columns;
     final row = at ~/ across, last = (count - 1) ~/ across;
-    if (key == LogicalKeyboardKey.arrowUp) {
-      if (row == 0) return leave(key);
-      go(at - across * math.min(_leap, row), quick: quick);
-    } else {
-      if (row == last) return leave(key);
-      final rows = math.min(_leap, last - row);
-      go(math.min(at + across * rows, count - 1), quick: quick);
-    }
+    final next = (row + by).clamp(0, last);
+    if (next == row) return false;
+    final column = _column ??= at % across;
+    go(math.min(next * across + column, count - 1), quick: quick);
+    return true;
+  }
+
+  static final _pageUp = {
+    LogicalKeyboardKey.pageUp,
+    LogicalKeyboardKey.channelUp,
+  };
+  static final _pageDown = {
+    LogicalKeyboardKey.pageDown,
+    LogicalKeyboardKey.channelDown,
+  };
+
+  @override
+  KeyEventResult page(LogicalKeyboardKey key) {
+    final down = _pageDown.contains(key);
+    if (!down && !_pageUp.contains(key)) return KeyEventResult.ignored;
+    final screen = MediaQuery.sizeOf(context).height;
+    final rows = math.max(1, (screen - widget.roomAbove) ~/ _pitch);
+    _rows(down ? rows : -rows, quick: true);
     return KeyEventResult.handled;
   }
 

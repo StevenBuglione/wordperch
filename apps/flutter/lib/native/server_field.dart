@@ -130,8 +130,14 @@ class _ServerField extends State<ServerField> {
             padding: const EdgeInsets.only(left: 14, right: 10),
             child: icon,
           ),
-          prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 20),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 44,
+            minHeight: 20,
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 11,
+          ),
           focusedBorder: OutlineInputBorder(
             borderRadius: shape,
             borderSide: BorderSide(color: tones.ink, width: 2),

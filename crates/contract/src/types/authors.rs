@@ -261,9 +261,11 @@ pub struct AdminAuthor {
     pub id: String,
     pub choices: AuthorChoices,
     #[wire(
-        description = "What the library and the sources have, also while an admin shows something else or nothing."
+        optional,
+        description = "What the library and the sources have, also while an admin shows something else or nothing. An older server leaves it out."
     )]
-    pub found: AuthorFound,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<AuthorFound>,
     #[wire(optional, description = "What readers see now. Left out when there is none.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub biography: Option<AuthorBiography>,

@@ -5,7 +5,7 @@ use wordperch_sources_api::records::{
     Identifier, KnownWork, PersonLookup, PersonQuery, PersonRecord, Question, RECORD_SHAPE,
 };
 use wordperch_sources_api::source::{Answer, Introduction};
-use wordperch_sources_api::{Ask, Finding, Progress, SourceFacts, Who, Writer};
+use wordperch_sources_api::{Ask, Finding, Progress, SourceFacts, Subject, Who, Writer};
 use wordperch_store::CachedReads as _;
 
 use crate::matching::{self, Chosen};
@@ -421,7 +421,7 @@ fn failed(db: &Connection, who: Who<'_>, source: &str, now: i64) -> rusqlite::Re
 }
 
 pub(crate) fn findings(db: &Connection, who: Who<'_>) -> rusqlite::Result<Vec<Finding>> {
-    let enabled = order::enabled(db)?;
+    let enabled = order::enabled(db, Subject::People)?;
     let row = |r: &Row<'_>| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, read(r.get(2)?)));
     let mut findings: Vec<Finding> = db
         .prepare_cached(

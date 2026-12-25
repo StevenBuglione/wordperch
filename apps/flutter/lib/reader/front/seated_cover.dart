@@ -21,6 +21,7 @@ class SeatedCover extends StatelessWidget {
     this.height, {
     this.widest,
     this.framed = false,
+    this.seat,
     super.key,
   });
   final LibrarySession session;
@@ -28,8 +29,19 @@ class SeatedCover extends StatelessWidget {
   final double height;
   final double? widest;
   final bool framed;
+  final Size? seat;
 
-  Size _size(CoverFace? face) => framed
+  static const _trim = .09;
+
+  bool _fills(CoverFace? face, Size size) => switch (seat) {
+    final room? =>
+      face?.shape == null || (face!.shape - room.aspectRatio).abs() <= _trim,
+    null => !framed || CoverShape.fills(face?.shape, size.aspectRatio),
+  };
+
+  Size _size(CoverFace? face) => seat != null
+      ? seat!
+      : framed
       ? CoverShape.whole(face?.shape, height)
       : measure(face, height, widest);
 
@@ -57,7 +69,7 @@ class SeatedCover extends StatelessWidget {
     valueListenable: CoverFaces.of(session).watch(book),
     builder: (context, face, _) {
       final size = _size(face);
-      final fills = !framed || CoverShape.fills(face?.shape, size.aspectRatio);
+      final fills = _fills(face, size);
       final plain = PlainCover(
         coverTitle(book.title),
         size.width,

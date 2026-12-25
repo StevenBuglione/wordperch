@@ -26,10 +26,12 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   CouchBandsState? bands;
   int at = 0;
   BuildContext? _cell;
-  bool lit = false, nested = false;
+  bool lit = false;
+  CouchBandState? _band;
   final _steps = Stopwatch()..start();
   int repeats = 0;
 
+  bool get nested => _band != null;
   int get count;
   Object get memory;
   bool get first;
@@ -50,8 +52,8 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (bands == null) {
-      nested = CouchBand.holds(context);
       bands = CouchBands.of(context);
+      _band = CouchBand.of(context)?..hold(node, this);
       if (!nested) bands?.add(this);
       at = math.max(0, math.min(bands?.placeOf(memory) ?? 0, count - 1));
     }
@@ -67,6 +69,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   void dispose() {
     keys.cancel();
     bands?.remove(this);
+    _band?.release(node);
     FocusKeeper.forget(node);
     node.dispose();
     super.dispose();
@@ -85,9 +88,31 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
     })
     ..ensureVisualUpdate();
 
+  RenderBox? get _seat {
+    final cell = _cell;
+    if (cell == null || !cell.mounted) return null;
+    final box = cell.findRenderObject();
+    return box is RenderBox && box.attached && box.hasSize ? box : null;
+  }
+
   @override
-  bool enter() {
+  double? get across => switch (_seat) {
+    final box? => CouchBands.lineOf(box),
+    null => null,
+  };
+
+  int nearest(double across, {required bool down});
+
+  @override
+  bool enter({double? across, bool down = true}) {
     if (count == 0) return false;
+    if (across != null) {
+      final next = nearest(across, down: down).clamp(0, count - 1);
+      if (next != at) {
+        setState(() => at = next);
+        bands?.remember(memory, next);
+      }
+    }
     node.requestFocus();
     return true;
   }
@@ -114,16 +139,15 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   }
 
   int get pace;
+  KeyEventResult page(LogicalKeyboardKey key) => KeyEventResult.ignored;
 
   KeyEventResult key(FocusNode _, KeyEvent event) {
     if (keys.handle(event) == KeyEventResult.handled) {
       return KeyEventResult.handled;
     }
     final key = event.logicalKey;
-    if (!CouchKeys.moves(event) ||
-        !CouchKeys.sideways(key) && !CouchKeys.upright(key)) {
-      return KeyEventResult.ignored;
-    }
+    if (!CouchKeys.moves(event)) return KeyEventResult.ignored;
+    if (!CouchKeys.sideways(key) && !CouchKeys.upright(key)) return page(key);
     if (!paced(event, pace)) return KeyEventResult.handled;
     return arrow(key, quick: event is KeyRepeatEvent);
   }
@@ -250,6 +274,24 @@ class _CouchShelfState extends LaneState<CouchShelf> {
   }
 
   @override
+  int nearest(double across, {required bool down}) {
+    final box = context.findRenderObject();
+    final scroll = _scroll;
+    if (box is! RenderBox || !box.hasSize || scroll == null) return at;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final local = box.globalToLocal(Offset(across, 0)).dx;
+    final inside = rtl ? box.size.width - local : local;
+    final gone = scroll.hasClients ? scroll.offset : 0.0;
+    final least = ((gone - widget.edge) / _pitch).ceil();
+    final most =
+        ((gone + box.size.width - widget.edge * 1.5 - widget.width) / _pitch)
+            .floor();
+    final next = ((inside + gone - widget.edge - widget.width / 2) / _pitch)
+        .round();
+    return next.clamp(math.max(0, least), math.max(math.max(0, least), most));
+  }
+
+  @override
   KeyEventResult arrow(LogicalKeyboardKey key, {required bool quick}) {
     if (!CouchKeys.sideways(key)) return leave(key);
     final back = Directionality.of(context) == TextDirection.rtl
@@ -257,6 +299,7 @@ class _CouchShelfState extends LaneState<CouchShelf> {
         : LogicalKeyboardKey.arrowLeft;
     final next = at + (key == back ? -1 : 1);
     if (next < 0 || next >= count) return leave(key);
+    bands?.turned();
     go(next, quick: quick);
     return KeyEventResult.handled;
   }

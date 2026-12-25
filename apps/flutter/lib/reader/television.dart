@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../presets.dart';
+import '../ui/couch/glow.dart';
 import '../ui/couch/keeper.dart';
 import '../ui/couch/press.dart';
+import '../ui/couch/resume_key.dart';
 import '../ui/couch/theme.dart';
 import 'components.dart';
 
@@ -17,7 +19,7 @@ class Television extends StatelessWidget {
   static KeyEventResult _once(FocusNode _, KeyEvent event) =>
       event is KeyRepeatEvent && OkKey.keys.contains(event.logicalKey)
       ? KeyEventResult.handled
-      : KeyEventResult.ignored;
+      : ResumeKey.handle(event);
 
   @override
   Widget build(BuildContext context) {
@@ -75,8 +77,10 @@ class Television extends StatelessWidget {
       skipTraversal: true,
       onKeyEvent: _once,
       child: Builder(
-        builder: (context) =>
-            Theme(data: couchTheme(Theme.of(context)), child: child),
+        builder: (context) => Theme(
+          data: couchTheme(Theme.of(context)),
+          child: CouchStage(child: child),
+        ),
       ),
     ),
   );

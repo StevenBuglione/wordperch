@@ -7443,6 +7443,14 @@
     "en": "Also ask %1$s",
     "es": "Preguntar también a %1$s"
   },
+  "tvReadMore": {
+    "en": "Read more",
+    "es": "Leer más"
+  },
+  "tvHoldForMore": {
+    "en": "Hold OK for more",
+    "es": "Mantén pulsado OK para ver más"
+  },
   "remoteOnYourTv": {
     "en": "On your TV",
     "es": "En tu TV"
@@ -7570,5 +7578,269 @@
   "remoteTvFound": {
     "en": "Found your TV",
     "es": "Encontramos tu TV"
+  },
+  "tvListenStartsIn": {
+    "en": "Next in %1$d seconds",
+    "es": "Sigue en %1$d segundos"
+  },
+  "tvReaderBookmarksHint": {
+    "en": "Choose the bookmark in the controls to keep a page.",
+    "es": "Elige el marcador en los controles para guardar una página."
+  },
+  "tvReaderHighlightsHint": {
+    "en": "What you highlight on your phone shows here.",
+    "es": "Lo que resaltes en el teléfono aparece aquí."
+  },
+  "tvPlaceTwo": {
+    "en": "Two places in this book",
+    "es": "Dos lugares en este libro"
+  },
+  "tvPlaceTwoNamed": {
+    "en": "%1$s is at “%2$s”. This TV is at “%3$s”.",
+    "es": "%1$s está en «%2$s». Esta tele está en «%3$s»."
+  },
+  "tvPlaceTwoBody": {
+    "en": "Another device is at “%1$s”. This TV is at “%2$s”.",
+    "es": "Otro dispositivo está en «%1$s». Esta tele está en «%2$s»."
+  },
+  "tvPlaceStay": {
+    "en": "Stay here",
+    "es": "Quedarse aquí"
+  },
+  "tvPlaceFollowed": {
+    "en": "Continuing from another device · %1$s",
+    "es": "Seguimos desde otro dispositivo · %1$s"
+  },
+  "tvPlaceFollowedNamed": {
+    "en": "Continuing from %2$s · %1$s",
+    "es": "Seguimos desde %2$s · %1$s"
+  },
+  "tvPlaceOnNamed": {
+    "en": "%1$s is further on in this chapter.",
+    "es": "%1$s va más adelante en este capítulo."
+  },
+  "tvPlaceBackNamed": {
+    "en": "%1$s is further back in this chapter.",
+    "es": "%1$s va más atrás en este capítulo."
+  },
+  "tvPlaceOn": {
+    "en": "Another device is further on in this chapter.",
+    "es": "Otro dispositivo va más adelante en este capítulo."
+  },
+  "tvPlaceBack": {
+    "en": "Another device is further back in this chapter.",
+    "es": "Otro dispositivo va más atrás en este capítulo."
+  },
+  "tvListenEndsAt": {
+    "en": "Ends at %1$s",
+    "es": "Termina a las %1$s"
+  },
+  "tvListenPaused": {
+    "en": "Paused",
+    "es": "En pausa"
+  },
+  "couchSources": {
+    "en": "Where this comes from",
+    "es": "De dónde sale"
+  },
+  "couchNotHeard": {
+    "en": "I didn’t catch that. Press Ask aloud and try again.",
+    "es": "No te he oído bien. Pulsa Preguntar en voz alta e inténtalo de nuevo."
+  },
+  "couchTypeHow": {
+    "en": "Open WordPerch on your phone and tap this TV. What you type appears here.",
+    "es": "Abre WordPerch en tu teléfono y toca esta TV. Lo que escribas aparece aquí."
+  },
+  "couchAskAloud": {
+    "en": "Ask aloud",
+    "es": "Preguntar en voz alta"
+  },
+  "couchTypeOnPhone": {
+    "en": "Type on your phone",
+    "es": "Escribir en el teléfono"
+  },
+  "couchTalkOnPhone": {
+    "en": "To talk with your book out loud, start a live conversation on your phone.",
+    "es": "Para hablar con tu libro en voz alta, empieza una conversación en vivo en tu teléfono."
+  },
+  "couchEarlier": {
+    "en": "Earlier in this chat",
+    "es": "Antes en este chat"
+  },
+  "couchThinking": {
+    "en": "Thinking…",
+    "es": "Pensando…"
+  },
+  "couchWhatToAsk": {
+    "en": "What would you like to know?",
+    "es": "¿Qué te gustaría saber?"
+  },
+  "couchAbout": {
+    "en": "About %1$s",
+    "es": "Sobre %1$s"
+  },
+  "couchIdeaNext": {
+    "en": "What should I read next?",
+    "es": "¿Qué debería leer ahora?"
+  },
+  "couchIdeaRecap": {
+    "en": "What should I remember so far?",
+    "es": "¿Qué debo recordar hasta ahora?"
+  },
+  "couchIdeaPeople": {
+    "en": "Who’s who so far?",
+    "es": "¿Quién es quién hasta ahora?"
+  },
+  "couchIdeaOpen": {
+    "en": "What is still unanswered?",
+    "es": "¿Qué queda por resolver?"
+  },
+  "couchXraySoFar": {
+    "en": "Met so far",
+    "es": "Hasta ahora en el libro"
+  },
+  "couchXrayNobodyHere": {
+    "en": "Nobody you know is on this page.",
+    "es": "Nadie que conozcas aparece en esta página."
+  },
+  "couchXrayPassages": {
+    "en": "Passages",
+    "es": "Pasajes"
+  },
+  "couchVersion": {
+    "en": "Version",
+    "es": "Versión"
+  },
+  "couchSettingsElsewhere": {
+    "en": "Everything else is in Settings on your phone or on the web.",
+    "es": "Todo lo demás está en Ajustes, en tu teléfono o en la web."
+  },
+  "couchTheme": {
+    "en": "Page color",
+    "es": "Color de la página"
+  },
+  "couchFocusSpeed": {
+    "en": "Focus speed",
+    "es": "Velocidad de Focus"
+  },
+  "couchListenSpeed": {
+    "en": "Listening speed",
+    "es": "Velocidad de escucha"
+  },
+  "couchVoice": {
+    "en": "Voice",
+    "es": "Voz"
+  },
+  "couchVoiceUsual": {
+    "en": "This TV’s voice",
+    "es": "La voz de esta tele"
+  },
+  "couchReader": {
+    "en": "Reading as",
+    "es": "Leyendo como"
+  },
+  "couchServer": {
+    "en": "Library",
+    "es": "Biblioteca"
+  },
+  "couchDisconnectAsk": {
+    "en": "Disconnect this TV?",
+    "es": "¿Desconectar esta tele?"
+  },
+  "couchDisconnectNote": {
+    "en": "Your books, notes and place stay safe on your server. You can link this TV again at any time.",
+    "es": "Tus libros, notas y posición siguen a salvo en tu servidor. Puedes volver a vincular esta tele cuando quieras."
+  },
+  "couchDisconnect": {
+    "en": "Disconnect",
+    "es": "Desconectar"
+  },
+  "couchStay": {
+    "en": "Stay",
+    "es": "Quedarse"
+  },
+  "couchSettingsLook": {
+    "en": "Reading look",
+    "es": "Aspecto de lectura"
+  },
+  "couchTvName": {
+    "en": "This TV’s name",
+    "es": "Nombre de esta tele"
+  },
+  "couchThemeNote": {
+    "en": "The paper behind the words when you read.",
+    "es": "El papel detrás de las palabras cuando lees."
+  },
+  "couchSizeNote": {
+    "en": "For the page of a book.",
+    "es": "Para la página de un libro."
+  },
+  "couchFontNote": {
+    "en": "The letters a book is set in.",
+    "es": "La letra con la que se muestra un libro."
+  },
+  "couchFocusNote": {
+    "en": "How fast words come in Focus. You can always change it while you read.",
+    "es": "A qué ritmo llegan las palabras en Focus. Siempre puedes cambiarlo mientras lees."
+  },
+  "couchListenNote": {
+    "en": "How fast books are read aloud.",
+    "es": "A qué velocidad se leen los libros en voz alta."
+  },
+  "couchVoiceNote": {
+    "en": "The voice that reads books aloud on this TV.",
+    "es": "La voz que lee los libros en esta tele."
+  },
+  "couchLinkedNote": {
+    "en": "This TV is linked to this reader.",
+    "es": "Esta tele está vinculada a este lector."
+  },
+  "couchLicencesNote": {
+    "en": "The free software WordPerch is built with.",
+    "es": "El software libre con el que está hecho WordPerch."
+  },
+  "couchToday": {
+    "en": "Minutes today",
+    "es": "Minutos hoy"
+  },
+  "couchMinutes": {
+    "en": "Minutes",
+    "es": "Minutos"
+  },
+  "couchDaysRead": {
+    "en": "Days read",
+    "es": "Días de lectura"
+  },
+  "couchFinished": {
+    "en": "Finished",
+    "es": "Terminados"
+  },
+  "couchStreak": {
+    "en": "Days in a row",
+    "es": "Días seguidos"
+  },
+  "couchMusicCannotPlay": {
+    "en": "This TV can’t play this music.",
+    "es": "Esta tele no puede reproducir esta música."
+  },
+  "couchMusicPlace": {
+    "en": "Choose on your phone where this music plays.",
+    "es": "Elige en tu teléfono dónde suena esta música."
+  },
+  "couchMusicNone": {
+    "en": "There is no music on your server yet.",
+    "es": "Todavía no hay música en tu servidor."
+  },
+  "couchTypeHere": {
+    "en": "Your question",
+    "es": "Tu pregunta"
+  },
+  "couchTypeOnTv": {
+    "en": "Use the TV’s keyboard",
+    "es": "Usar el teclado de la TV"
+  },
+  "couchWhereStopped": {
+    "en": "Where you stopped",
+    "es": "Donde te quedaste"
   }
 }

@@ -564,6 +564,11 @@ health
               (method:PUT) *
             undo
               (method:POST) *
+            search
+              (method:POST) *
+            lookup
+              (method:POST) *
+              (method:DELETE) *
             details
               (method:GET) *
               {field}
@@ -802,6 +807,22 @@ health
           diagnostics
             reports
               (method:POST) *
+          music
+            (method:GET) *
+            {source}
+              items
+                (method:GET) *
+                {item}
+                  (method:GET) *
+                  artwork
+                    (method:GET) *
+                  audio
+                    (method:GET) *
+              player
+                (method:GET) *
+                (method:POST) *
+              destinations
+                (method:GET) *
           speech
             (method:GET) *
             {speaker}
@@ -855,6 +876,11 @@ health
               marks
                 (method:GET) *
                 (method:PUT) *
+              music
+                (method:GET) *
+                (method:PUT) *
+                chapter
+                  (method:POST) *
               start-over
                 (method:POST) *
           lists

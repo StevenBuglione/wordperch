@@ -6,6 +6,7 @@ import '../../book_actions.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
+import 'hold_hint.dart';
 
 Future<void> showHoldMenu(
   BuildContext cell,
@@ -14,6 +15,7 @@ Future<void> showHoldMenu(
   BookAction open,
 ) async {
   if (session.offline) return open(book);
+  HoldHint.learned(cell);
   final outcome = await showGlassPopover<BookMenuResult>(
     cell,
     dismiss: cell.words.commonClose,

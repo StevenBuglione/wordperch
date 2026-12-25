@@ -19,7 +19,6 @@ import '../reader/composer/hub.dart';
 import '../reader/corners/middles.dart';
 import '../reader/focus/pace_ruler.dart';
 import '../reader/focus/pace_scale.dart';
-import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
 import '../reader/focus/stage.dart';
 import '../reader/front/author_page.dart';
@@ -207,7 +206,6 @@ class Driver {
           found['@annotationInput'] = e;
         }
       }
-      if (w is RemoteKey && w.target == PlayerTarget.speed) found['@speed'] = e;
       if (w is ResumeStrip) found['@nowReading'] = e;
       if (w is FocusSpeed || w is FocusPaceCapsule) found['@speed'] = e;
       if (w is PaceRuler) found['@ruler'] = e;

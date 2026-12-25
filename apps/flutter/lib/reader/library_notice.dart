@@ -131,13 +131,20 @@ class HomeStatus extends StatelessWidget {
   );
 }
 
-Future<void> openOwnerLibraries(
+Future<void> openOwnerLibraries(BuildContext context, LibrarySession session) =>
+    _openOwner(context, session, OwnerPlace.libraries);
+
+Future<void> openOwnerPlugins(BuildContext context, LibrarySession session) =>
+    _openOwner(context, session, OwnerPlace.plugins);
+
+Future<void> _openOwner(
   BuildContext context,
   LibrarySession session,
+  OwnerPlace place,
 ) async {
   await showPage<void>(
     context,
-    OwnerPage(session.access, reader: true, initial: OwnerPlace.libraries.path),
+    OwnerPage(session.access, reader: true, initial: place.path),
     location: ReaderLocation.admin,
   );
   session.refresh();

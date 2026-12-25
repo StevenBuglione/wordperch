@@ -36,6 +36,7 @@ import '../data/reading_settings.dart';
 import '../data/shelf_repository.dart';
 import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
+import '../data/waiting_places.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
 import 'music/desk.dart';
@@ -50,6 +51,7 @@ class LibrarySession extends ChangeNotifier {
   final bool offline;
   Downloads? downloads;
   TvLink? tv;
+  late final waiting = api.isDisplay ? WaitingPlaces(api, reader.id) : null;
   final _onTv = ValueNotifier<TvControls?>(null);
   ValueListenable<TvControls?> get onTv => _onTv;
   void showOnTv(TvControls controls) => _onTv.value = controls;
@@ -157,10 +159,7 @@ class LibrarySession extends ChangeNotifier {
     );
   }
 
-  late final music = MusicDesk(
-    MusicShelf(api),
-    allowed: !offline && !api.isDisplay,
-  );
+  late final music = MusicDesk(MusicShelf(api), allowed: !offline);
   late final account = ReaderAccount(api)..unread.addListener(_attend);
   late final alerts = DeviceAlerts(account, reader.id);
   late final shelves = ShelfRepository(api);

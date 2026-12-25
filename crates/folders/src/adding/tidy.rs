@@ -38,6 +38,7 @@ fn go_missing(db: &Connection, entry: &str, now: i64) -> Result<bool> {
          ON CONFLICT(sha256) DO UPDATE SET due_at=excluded.due_at",
         params![entry, now],
     )?;
+    details::drop_found(db, entry)?;
     let gone = db.execute(
         "UPDATE folder_entry SET missing_since=? WHERE id=? AND missing_since IS NULL
          AND connection_id IN (SELECT connection_id FROM added_library)",
