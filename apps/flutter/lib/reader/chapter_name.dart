@@ -16,7 +16,9 @@ import 'reading_session.dart';
       .firstOrNull;
   final said = facts?['title'];
   final name = at < 0 ? (said is String ? said.trim() : '') : rows[at].title;
-  final number = facts == null ? section + 1 : facts['chapter'] as int?;
+  final printed = at < 0 ? null : numberSaidBy(rows[at]);
+  final counted = facts == null ? section + 1 : facts['chapter'] as int?;
+  final number = printed ?? (chaptersShareFiles(rows) ? null : counted);
   return (number: number, name: name);
 }
 
