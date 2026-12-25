@@ -211,8 +211,8 @@ pub use signed_in::{
 };
 pub use sources::{OutsideProgress, OutsideSource, OutsideSourceOrder, OutsideSourceSwitch, OutsideSources};
 pub use speech::{
-    SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechVoice,
-    SpeechVoices,
+    SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechTimedStart,
+    SpeechTimedWords, SpeechVoice, SpeechVoices, SpeechWord,
 };
 pub use voice::agents::{
     OwnerVoice, OwnerVoiceChange, VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent,

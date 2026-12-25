@@ -1,3 +1,6 @@
+pub(crate) mod places;
+pub mod times;
+
 use std::cell::RefCell;
 
 use crate::bindings::exports::wordperch::plugin::speech as exports;
@@ -11,6 +14,12 @@ pub const MOST_TEXT: usize = 4000;
 pub trait Reading {
     fn audio(&self) -> Audio;
     fn next(&mut self) -> Result<Option<Vec<u8>>, SpeechFailure>;
+    fn tells_words(&self) -> bool {
+        false
+    }
+    fn words(&mut self) -> Vec<times::Word> {
+        Vec::new()
+    }
 }
 
 #[doc(hidden)]
@@ -28,7 +37,10 @@ impl exports::GuestReading for Spoken {
     }
 
     fn next(&self) -> Result<Option<Vec<u8>>, SpeechFailure> {
-        self.0.borrow_mut().next()
+        let mut reading = self.0.borrow_mut();
+        let part = reading.next()?;
+        times::hears(reading.words());
+        Ok(part)
     }
 }
 
@@ -40,7 +52,9 @@ impl<T: Exports> exports::Guest for T {
     }
 
     fn speak(request: SpeechRequest) -> Result<exports::Reading, SpeechFailure> {
-        T::with(|plugin| plugin.speak(request)).map(|reading| exports::Reading::new(Spoken(RefCell::new(reading))))
+        let reading = T::with(|plugin| plugin.speak(request))?;
+        times::begins(reading.tells_words());
+        Ok(exports::Reading::new(Spoken(RefCell::new(reading))))
     }
 }
 
