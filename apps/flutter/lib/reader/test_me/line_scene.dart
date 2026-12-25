@@ -121,6 +121,7 @@ class _LineSceneState extends State<LineScene> with TickerProviderStateMixin {
         scaler: plan.scaler,
         direction: Directionality.of(context),
         smallSize: plan.sizes.passage,
+        ratio: MediaQuery.devicePixelRatioOf(context),
         line: words.line(question),
         lineSize: plan.lineSize,
         lineWidth: plan.lineArea.width,
