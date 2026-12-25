@@ -16,6 +16,7 @@ fn sides(names: &[(&str, usize)]) -> Vec<Side> {
             name: (*name).to_owned(),
             books: *books,
             covers: Vec::new(),
+            titles: Vec::new(),
         })
         .collect()
 }
@@ -64,4 +65,21 @@ fn a_source_that_knows_both_joins_them_and_one_that_knows_two_keeps_them_apart()
     );
     let two = [recorded("J. Fenn", "OL2"), recorded("Jory Fenn", "OL3")];
     assert_eq!(found(&[("J. Fenn", 1), ("Jory Fenn", 2)], &two), []);
+}
+
+#[test]
+fn everything_that_differs_only_in_spelling_can_be_joined_at_once() {
+    let names = [
+        ("Mara Quill", 3),
+        ("QUILL, MARA", 1),
+        ("Mara QUILL", 1),
+        ("M. Quill", 1),
+        ("Jory Fenn", 2),
+        ("Fenn, Jory", 1),
+    ];
+    let suggestions = suggest(&sides(&names), &[], &Apart::default());
+    let spelled = suggestions.iter().filter(|one| one.certainty == Certainty::Spelling);
+    let sides: Vec<&Place> = spelled.flat_map(|one| &one.sides).map(|side| &side.place).collect();
+    let distinct: HashSet<&Place> = sides.iter().copied().collect();
+    assert_eq!((sides.len(), distinct.len()), (5, 5));
 }

@@ -23343,6 +23343,7 @@ final class TidySide {
     required this.name_,
     required this.books,
     required this.covers,
+    required this.titles,
   });
 
   factory TidySide.fromJson(Json json) => TidySide(
@@ -23350,18 +23351,21 @@ final class TidySide {
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     books: switch (json['books']) { final v? => (v as num).toInt(), _ => throw const FormatException('books') },
     covers: switch (json['covers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('covers') },
+    titles: switch (json['titles']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('titles') },
   );
 
   final String id;
   final String name_;
   final int books;
   final List<String> covers;
+  final List<String> titles;
 
   Json toJson() => {
     'id': id,
     'name': name_,
     'books': books,
     'covers': covers,
+    'titles': titles,
   };
 }
 

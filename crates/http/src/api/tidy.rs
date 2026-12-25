@@ -176,6 +176,7 @@ fn side(side: Side) -> t::TidySide {
         name: side.name,
         books: count(side.books),
         covers: side.covers,
+        titles: side.titles,
     }
 }
 
