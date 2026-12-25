@@ -185,7 +185,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
     final room = CornerRoom.of(context), w = context.words;
     final reading = now != null && now.reading;
     final field = now?.field, way = desk.way;
-    final keys = MediaQuery.viewInsetsOf(context).bottom;
+    final keys = MediaQuery.viewInsetsOf(context).bottom, typing = keys > 0;
     final asks =
         session.reader.canAsk &&
         !session.offline &&
@@ -234,7 +234,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
             height: CornerRoom.size,
             child: Center(child: _named(context)),
           ),
-          if (reading && now.can('bookmark') && field == null)
+          if (reading && now.can('bookmark') && field == null && !typing)
             Positioned.fromRect(
               rect: room.more.shift(Offset(0, -lift)),
               child: GlassSurface(
@@ -263,14 +263,15 @@ class _RemoteScreenState extends State<RemoteScreen> {
                 ),
               ),
             ),
-            Positioned(
-              left: (room.screen.width - room.middleWidth) / 2,
-              width: room.middleWidth,
-              top: room.more.top - lift,
-              height: CornerRoom.size,
-              child: Center(child: _bring(context)),
-            ),
-            if (now.can('mode') && way != null)
+            if (!typing)
+              Positioned(
+                left: (room.screen.width - room.middleWidth) / 2,
+                width: room.middleWidth,
+                top: room.more.top - lift,
+                height: CornerRoom.size,
+                child: Center(child: _bring(context)),
+              ),
+            if (now.can('mode') && way != null && !typing)
               ViewButton(
                 way: way,
                 home: room.view.center - Offset(0, lift),
