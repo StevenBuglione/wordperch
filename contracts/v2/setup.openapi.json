@@ -18631,6 +18631,11 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "What it can say, such as biography, portrait or years."
+          },
+          "hosts": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The hosts it sends requests to, and no others. What an admin agrees to by turning it on."
           }
         }
       },

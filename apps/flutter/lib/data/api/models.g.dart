@@ -14937,6 +14937,7 @@ final class OutsideSource {
     required this.name_,
     required this.on,
     required this.supplies,
+    this.hosts,
   });
 
   factory OutsideSource.fromJson(Json json) => OutsideSource(
@@ -14944,18 +14945,21 @@ final class OutsideSource {
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
     supplies: switch (json['supplies']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('supplies') },
+    hosts: switch (json['hosts']) { null => null, final v => [for (final e in v as List) e as String] },
   );
 
   final String id;
   final String name_;
   final bool on;
   final List<String> supplies;
+  final List<String>? hosts;
 
   Json toJson() => {
     'id': id,
     'name': name_,
     'on': on,
     'supplies': supplies,
+    if (hosts != null) 'hosts': hosts!,
   };
 }
 

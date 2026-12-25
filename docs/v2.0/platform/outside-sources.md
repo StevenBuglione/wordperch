@@ -62,6 +62,8 @@ For each field: an admin's own choice first, then the reader's library, then the
 
 An admin sees the sources with `GET /api/v2/admin/sources` and changes the order with `PUT /api/v2/admin/sources/people` or `…/books`. Until then the order is Wikipedia, Open Library, then the others by id.
 
+On a phone, an admin finds one switch for all of them under Your server, Libraries, About your authors. It is off until an admin turns it on. The page says what is asked and lists the hosts of each source (`hosts` in the answer above, which are the `network:` permissions of its plugin). Sources that aren't installed yet are listed from the marketplace with their hosts, and are installed only when the switch is turned on. The page never shows who opened an author.
+
 When a source is turned off, the next one takes over. Turning it on again brings its values back without asking.
 
 A source may also supply labelled facts of its own, such as awards. They are shown as that source's.

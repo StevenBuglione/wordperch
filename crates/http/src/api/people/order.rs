@@ -98,7 +98,13 @@ fn row(source: &Asked, about: Option<&About>, on: &[String]) -> OutsideSource {
         name: introduction.name.clone(),
         on: on.contains(&introduction.id),
         supplies: about.map_or_else(Vec::new, |about| about.supplies.clone()),
+        hosts: Some(hosts(&introduction.asks)),
     }
+}
+
+fn hosts(asks: &[String]) -> Vec<String> {
+    let hosts = asks.iter().filter_map(|asked| asked.strip_prefix("network:"));
+    hosts.map(str::to_owned).collect()
 }
 
 pub(super) async fn shown<S: Services>(api: &Arc<Api<S>>, sources: Vec<Asked>) -> Result<OutsideSources, Stop> {
