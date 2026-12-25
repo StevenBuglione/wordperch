@@ -68,7 +68,12 @@ void main() {
         final place = sofa.controls.now;
         for (var i = 0; i < 12 && page.evaluate().isNotEmpty; i++) {
           await voice.done();
-          await sofa.tour.settle(80);
+          final said = voice.said.length;
+          for (var n = 0; n < 40 && voice.said.length == said; n++) {
+            await sofa.tour.settle(2);
+          }
+          await voice.word(0, 1);
+          await sofa.tour.settle(10);
         }
         expect(page, findsNothing);
         expect(voice.said.length, inInclusiveRange(2, 6));
@@ -79,6 +84,28 @@ void main() {
       });
     },
   );
+
+  testWidgets('a voice that wakes slowly never holds up a line', (
+    tester,
+  ) async {
+    await previously(tester, written(), (sofa, voice) async {
+      await sofa.tour.settle(40);
+      final first = voice.said.single;
+      await sofa.tour.settle(180);
+      expect(voice.said.toSet().length, greaterThan(1));
+      expect(voice.said.last, isNot(first));
+      for (var i = 0; i < 40 && page.evaluate().isNotEmpty; i++) {
+        await sofa.tour.settle(40);
+      }
+      expect(page, findsNothing);
+      expect(sofa.controls.way, ReadingWay.listen);
+      expect(sofa.controls.playing, isTrue);
+      expect(find.text('Getting the voice ready…'), findsOneWidget);
+      await voice.word(0, 3);
+      await sofa.tour.settle(4);
+      expect(find.text('Getting the voice ready…'), findsNothing);
+    });
+  });
 
   testWidgets('no line comes from after the place', (tester) async {
     await previously(tester, written(), (sofa, voice) async {

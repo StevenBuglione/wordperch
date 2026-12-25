@@ -7695,6 +7695,10 @@
     "en": "Next chapter in %1$d",
     "es": "Siguiente capítulo en %1$d"
   },
+  "tvListenGettingReady": {
+    "en": "Getting the voice ready…",
+    "es": "Preparando la voz…"
+  },
   "tvListenPaused": {
     "en": "Paused",
     "es": "En pausa"

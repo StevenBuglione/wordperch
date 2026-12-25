@@ -19,13 +19,15 @@ const menu = LogicalKeyboardKey.contextMenu;
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
+  late Voice voice;
+
   void sofa(
     String name,
     Future<void> Function(TvSofa sofa, FakeOutput output) body, {
     String? step,
     double textScale = 1,
   }) => testWidgets(name, (tester) async {
-    Voice(tester);
+    voice = Voice(tester);
     final outputs = <FakeOutput>[];
     await TvSofa.run(
       tester,
@@ -95,6 +97,8 @@ void main() {
     final tv = sofa.controls, full = output.level;
     expect(output.playing, isTrue);
     tv.startListening();
+    await sofa.tour.settle(4);
+    await voice.word(0, 3);
     await sofa.tour.settle(30);
     expect(tv.way, ReadingWay.listen);
     expect(output.level, lessThan(full / 2));
@@ -115,9 +119,10 @@ void main() {
     final tv = sofa.controls, full = output.level;
     tv.setMode(ReadingWay.listen);
     await sofa.tour.settle(20);
-    final voice = Voice(sofa.tester);
     final player = tv.voice!;
     final first = player.recite(tv.r.href, 0, 'One line.');
+    await sofa.tour.settle(4);
+    await voice.word(0, 3);
     await sofa.tour.settle(20);
     expect(output.level, lessThan(full / 2));
     await voice.done();

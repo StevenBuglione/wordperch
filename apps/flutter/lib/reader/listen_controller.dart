@@ -60,6 +60,52 @@ class ListenController extends ChangeNotifier implements Speaks {
   String? error;
   bool Function({required bool stops})? atEnd;
   bool get canPause => playing || remaining > 0;
+
+  bool _steady = false, _heard = false, _known = false, preparing = false;
+  Timer? _slow, _silent;
+  static const _soon = Duration(milliseconds: 600);
+  static const _longestWait = Duration(seconds: 45);
+  static const _wordless = Duration(milliseconds: 1200);
+
+  bool get heard => _heard;
+  bool get marksNow => marksWords && (!_steady || _known);
+
+  void settle() {
+    if (_steady) return;
+    _steady = true;
+    _warm();
+  }
+
+  void _warm() {
+    _known = false;
+    if (_steady && serverVoice == null) unawaited(warmVoice(voice));
+  }
+
+  void _await({required bool carriesOn}) {
+    if (!_steady) return;
+    _heard = carriesOn;
+    if (carriesOn) return;
+    _slow?.cancel();
+    _slow = Timer(_soon, () {
+      preparing = true;
+      _notify();
+      _slow = Timer(_longestWait - _soon, silence);
+    });
+  }
+
+  void _hear() {
+    if (_heard || !_steady || !(playing || _reciting)) return;
+    _still();
+    _heard = _known = true;
+    _notify();
+  }
+
+  void _still() {
+    _slow?.cancel();
+    _silent?.cancel();
+    _heard = preparing = false;
+  }
+
   @override
   bool get sounding => canPause || _reciting;
   @override
@@ -120,7 +166,7 @@ class ListenController extends ChangeNotifier implements Speaks {
 
   void _notify() {
     if (_closed) return;
-    r.speaking.value = sounding;
+    r.speaking.value = sounding && (!_steady || _heard);
     notifyListeners();
   }
 
@@ -129,7 +175,7 @@ class ListenController extends ChangeNotifier implements Speaks {
   void silence() {
     if (_pausing?.isActive ?? false) {
       _pausing?.cancel();
-      _reciting = false;
+      _reciting = _heard = false;
     }
     speaker.stop();
     _passages?.stop();
@@ -138,6 +184,7 @@ class ListenController extends ChangeNotifier implements Speaks {
   void pause() {
     _turn++;
     silence();
+    _still();
     playing = false;
     _reciting = false;
     remaining = 0;
@@ -175,6 +222,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     silence();
     serverFailure = null;
     r.look.setVoice(id);
+    _warm();
     _notify();
   }
 
@@ -209,14 +257,14 @@ class ListenController extends ChangeNotifier implements Speaks {
 
   void seek(double fraction) => _go(track.target(fraction));
   void _go(int offset) {
-    final resume = playing;
+    final resume = playing, heard = _heard;
     pause();
     r.seek(offset);
     ended = false;
     error = null;
     preview();
     if (resume) {
-      unawaited(_play());
+      unawaited(_play(carriesOn: heard));
     } else {
       _notify();
     }
@@ -245,11 +293,13 @@ class ListenController extends ChangeNotifier implements Speaks {
   }
 
   Future<bool?> recite(String href, int start, String words) async {
+    final heard = _heard;
     pause();
     if (_closed) return null;
     SoundFloor.shared.take(this);
     final turn = _turn;
     _reciting = true;
+    _await(carriesOn: heard);
     serverFailure = null;
     if (serverVoice != null) passages.output.prepare();
     _notify();
@@ -260,8 +310,11 @@ class ListenController extends ChangeNotifier implements Speaks {
       spoken = false;
     }
     if (!current(turn)) return null;
+    final kept = spoken && _heard;
+    _still();
+    _heard = kept;
     _pausing = Timer(_betweenLines, () {
-      _reciting = false;
+      _reciting = _heard = false;
       _notify();
     });
     return spoken;
@@ -276,13 +329,18 @@ class ListenController extends ChangeNotifier implements Speaks {
     String? href,
   }) async {
     final chosen = serverVoice;
-    if (chosen == null) return speaker.speak(phrase, rate, voice, onWord);
+    void said(int start, int end) {
+      _hear();
+      onWord(start, end);
+    }
+
+    if (chosen == null) return _aloud(phrase, voice, said, sentence);
     if (serverFailure == null) {
       try {
         return await passages.speak(
           _passage(chosen, start, start + phrase.length, href: href),
           phrase,
-          onWord,
+          said,
           ahead: [
             if (sentence != null)
               for (final next in track.sentences.skip(sentence + 1).take(2))
@@ -296,16 +354,45 @@ class ListenController extends ChangeNotifier implements Speaks {
         _notify();
       }
     }
-    return speaker.speak(phrase, rate, null, onWord);
+    return _aloud(phrase, null, said, sentence);
   }
 
-  Future<void> _play() async {
+  Future<bool> _aloud(
+    String phrase,
+    String? voice,
+    Boundary said,
+    int? sentence,
+  ) {
+    final engine = speaker;
+    if (!_steady || engine is! ReadySpeaker) {
+      return engine.speak(phrase, rate, voice, said);
+    }
+    final next = sentence == null
+        ? null
+        : track.sentences.elementAtOrNull(sentence + 1);
+    return engine.speakOn(
+      phrase,
+      rate,
+      voice,
+      said,
+      ahead: next == null ? null : track.text.substring(next.start, next.end),
+      begun: () {
+        _silent?.cancel();
+        if (!_heard) _silent = Timer(_wordless, _hear);
+      },
+    );
+  }
+
+  Future<void> _play({bool carriesOn = false}) async {
     if (playing || track.sentences.isEmpty || _closed) return;
     SoundFloor.shared.take(this);
+    final heard = carriesOn || _heard;
     if (_reciting) silence();
     _reciting = false;
     final turn = ++_turn;
     playing = true;
+    _still();
+    _await(carriesOn: heard);
     ended = false;
     error = null;
     _notify();
@@ -336,6 +423,7 @@ class ListenController extends ChangeNotifier implements Speaks {
         });
         if (!current(turn) || href != r.href) return;
         if (!ok) {
+          _still();
           playing = false;
           error =
               'This device couldn’t read aloud. Check its installed voices.';
@@ -349,6 +437,7 @@ class ListenController extends ChangeNotifier implements Speaks {
         r.spoken(reported);
       }
       if (!current(turn)) return;
+      _still();
       playing = false;
       highlight = null;
       r.spoken(r.text.length);
@@ -379,6 +468,7 @@ class ListenController extends ChangeNotifier implements Speaks {
       }
     } on Object catch (e) {
       if (current(turn)) {
+        _still();
         playing = false;
         error = humanError(e);
       }

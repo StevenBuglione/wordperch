@@ -58,6 +58,7 @@ class PreviouslyPage extends StatefulWidget {
 class _PreviouslyPageState extends State<PreviouslyPage> {
   static const _title = Duration(milliseconds: 2600);
   static const _patience = Duration(seconds: 15);
+  static const _voiceWakes = Duration(seconds: 45);
   static const _breath = Duration(milliseconds: 550);
 
   final _hurry = Completer<void>(), _answered = Completer<void>();
@@ -200,13 +201,17 @@ class _PreviouslyPageState extends State<PreviouslyPage> {
     );
     final took = Stopwatch()..start();
     if (spoken) {
+      _next = Timer(unhurried('${line.said} ${line.words}') + _breath, () {
+        if (!player.heard) _show(_at + 1);
+      });
       final done = await player
           .recite(line.href, line.start, line.words)
           .timeout(
-            unhurried(line.words) * 3 + _patience,
+            unhurried(line.words) * 3 + _voiceWakes,
             onTimeout: () => false,
           );
       if (_left || !mounted || turn != _turn || done == null) return;
+      _next?.cancel();
       if (!done) {
         _mute = true;
         return unawaited(_say(line));

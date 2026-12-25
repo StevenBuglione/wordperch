@@ -53,7 +53,9 @@ class TvListen extends StatelessWidget {
     return TvFoot(
       share: player.position,
       left: words.readerMinutesLeftInChapter(minutes),
-      right: player.canPause
+      right: player.preparing
+          ? words.tvListenGettingReady
+          : player.canPause
           ? words.tvListenEndsAt(
               MaterialLocalizations.of(
                 context,

@@ -6774,6 +6774,7 @@ class ReaderStrings {
   String get tvHintZoomed => _language == 'es' ? "Flechas para moverte · Atrás para ver la página entera" : kDebugMode && _language == 'en-XA' ? "⟦Åŕŕöŵš ţö ɱöʋé · Ɓåçķ ƒöŕ ţĥé ŵĥöļé þåĝé ŏñé ţŵŏ ţĥŕé⟧" : "Arrows to move · Back for the whole page";
   String get tvHoldForMore => _language == 'es' ? "Mantén pulsado OK para ver más" : kDebugMode && _language == 'en-XA' ? "⟦Ĥöļđ ÖĶ ƒöŕ ɱöŕé ŏñé ţ⟧" : "Hold OK for more";
   String tvListenEndsAt(Object? v1) => _language == 'es' ? "Termina a las $v1" : kDebugMode && _language == 'en-XA' ? "⟦Éñđš åţ $v1 ŏñ⟧" : "Ends at $v1";
+  String get tvListenGettingReady => _language == 'es' ? "Preparando la voz…" : kDebugMode && _language == 'en-XA' ? "⟦Ĝéţţîñĝ ţĥé ʋöîçé ŕéåđý… ŏñé ţŵŏ⟧" : "Getting the voice ready…";
   String get tvListenPaused => _language == 'es' ? "En pausa" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšéđ ŏñ⟧" : "Paused";
   String tvListenStartsIn(Object? v1) => _language == 'es' ? "Sigue en $v1 segundos" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îñ $v1 šéçöñđš ŏñé ţ⟧" : "Next in $v1 seconds";
   String get tvNoteAgain => _language == 'es' ? "Volver a decirla" : kDebugMode && _language == 'en-XA' ? "⟦Šåý îţ åĝåîñ ŏñé⟧" : "Say it again";

@@ -6,6 +6,8 @@ picks one of the server's. The server gets its voices from a speech service the 
 
 On an iPhone or iPad, the list has the installed voices for the system language, the enhanced and premium ones first, without Apple's novelty voices. If a novelty voice was chosen before, Listen reads with the usual voice instead of failing.
 
+A TV can take many seconds to wake its voice. The app wakes it when **Listen** is focused or opened, shows the sentence straight away, and says "Getting the voice ready…" after a moment. The music stays as it is and no word is marked until the voice reports its first word. The next sentence waits in the TV's own queue, so there is no gap between two sentences. After 45 seconds without a voice, Listen says that it couldn't read aloud.
+
 | | Speech service | Plugin |
 | --- | --- | --- |
 | Who sets it up | The owner enters an address. No code. | The owner installs a plugin that declares `reading-aloud`. |
