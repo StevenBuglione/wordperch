@@ -115,3 +115,39 @@ async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
             .any(|p| p.id == plugin.id)
     );
 }
+
+#[tokio::test]
+#[ignore = "requires the disposable local Zot registry"]
+async fn program_instructions_evidence_and_blocks_use_the_same_private_grant() {
+    let at = Registry::address(&fixture("WP_TEST_SOURCE")).unwrap();
+    let ca = fixture("WP_TEST_AUTHORITY");
+    let publisher = decode_key(&fixture("WP_TEST_PUBLISHER")).unwrap();
+    let keys = Keys::from([(key_id(&publisher), publisher.to_vec())]);
+    let client = |secret: &str| {
+        let access = PullAccess::new(&at, "school/tools", Some("reader"), secret).unwrap();
+        Registry::restricted(MAX_PACKAGE, access, Some(&ca)).unwrap()
+    };
+    let valid = client(&fixture("WP_TEST_PASSWORD"));
+    let denied = client("withdrawn");
+    for (tag, media) in [
+        ("INSTRUCTIONS", "application/vnd.wordperch.agent.recipe.v1+json"),
+        ("EVIDENCE", "application/vnd.in-toto+json"),
+        ("BLOCKED", wordperch_plugins::registry::BLOCKED),
+    ] {
+        let hash = fixture(&format!("WP_TEST_{tag}"));
+        let address = pin(&at, "school/tools", &hash).unwrap();
+        assert!(denied.open(&address).await.is_err());
+        let object = valid.open(&address).await.unwrap();
+        assert_eq!(object.digest(), hash);
+        assert!(object.signer(&keys).await.unwrap().is_some());
+        let layer = object.only_layer().unwrap();
+        assert_eq!(layer.media_type, media);
+        let body = object.blob(layer, 65536).await.unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        if tag == "BLOCKED" {
+            assert_eq!(value["format"], 1);
+        } else {
+            assert_eq!(value["fixture"], tag.to_lowercase());
+        }
+    }
+}
