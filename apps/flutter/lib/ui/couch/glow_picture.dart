@@ -16,11 +16,6 @@ abstract final class GlowPicture {
       .withSaturation(colors.primary.saturation * .62)
       .toColor();
 
-  static Color warmth(CoverColors colors) => colors.accent
-      .withLightness(.52)
-      .withSaturation((colors.accent.saturation * .9).clamp(0, 1))
-      .toColor();
-
   static Future<ui.Image> draw(GlowSource source) async {
     final soft = switch (source.cover) {
       final cover? => await _softened(cover),

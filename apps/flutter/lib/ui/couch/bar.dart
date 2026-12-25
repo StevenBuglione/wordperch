@@ -44,7 +44,7 @@ class CouchBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 210),
           child: FittedBox(fit: BoxFit.scaleDown, child: _pill(context)),
         ),
-        PositionedDirectional(end: 96, child: account),
+        PositionedDirectional(end: 80, child: account),
       ],
     ),
   );

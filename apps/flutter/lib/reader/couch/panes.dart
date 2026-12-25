@@ -220,35 +220,19 @@ class CouchScroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final below = _below;
-    final canvas = Tones.of(context).canvas;
     return LayoutBuilder(
       builder: (context, box) => OverflowBox(
         alignment: Alignment.topCenter,
         minHeight: box.maxHeight + below,
         maxHeight: box.maxHeight + below,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            child,
-            Align(
-              alignment: Alignment.topCenter,
-              child: IgnorePointer(
-                child: SizedBox(
-                  height: lead,
-                  width: double.infinity,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [canvas, canvas.withValues(alpha: 0)],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (area) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x00000000), Color(0xff000000)],
+          ).createShader(Rect.fromLTWH(0, 0, area.width, lead)),
+          child: child,
         ),
       ),
     );
