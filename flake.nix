@@ -100,15 +100,12 @@
       # Plugins that `tools/plugin-kit/new` added to the guests' workspace: the members of plugins/Cargo.toml that no glob
       # or fixed entry in `pluginSources` already covers, such as `anki-export`.
       scaffoldedPlugins = lib: builtins.filter
-        (member: !(lib.hasInfix "*" member) && !(builtins.elem member [ "open-library" "sdk/rust" "sdk/library" "sdk/harness" "sdk/cli" ]))
+        (member: !(lib.hasInfix "*" member) && !(builtins.elem member [ "sdk/rust" "sdk/library" "sdk/harness" "sdk/cli" ]))
         (builtins.fromTOML (builtins.readFile ./plugins/Cargo.toml)).workspace.members;
       # The guests' workspace as the Nix builds see it: sources, manifests and the lock, never a built package.
       pluginSources = lib: lib.fileset.difference
         (lib.fileset.unions ([
           ./plugins/Cargo.toml ./plugins/Cargo.lock ./plugins/wit ./plugins/sdk ./plugins/fixtures ./plugins/samples
-          # Only Open Library's Rust sources, its manifest and plugin.json, never its committed package.
-          ./plugins/open-library/Cargo.toml ./plugins/open-library/plugin.json
-          (lib.fileset.fileFilter (file: file.hasExt "rs") ./plugins/open-library/src)
         ] ++ map
           (member: lib.fileset.fileFilter
             (file: file.hasExt "rs" || builtins.elem file.name [ "Cargo.toml" "plugin.json" "pack-flags" ])
@@ -171,7 +168,7 @@
 
       # The plugin guests (#269): the `wordperch-plugin` command, built natively, and every package under plugins, built
       # for wasm32-unknown-unknown with nixpkgs' rustc and packed by that command. `$out` mirrors plugins/: each test
-      # fixture's `fixtures/<name>/<name>.wasm` (packed with --fixture), Open Library's `open-library/openlibrary.wasm`,
+      # fixture's `fixtures/<name>/<name>.wasm` (packed with --fixture),
       # each sample's `samples/<dir>/<plugin id>.wasm` and each scaffolded plugin's `<dir>/<plugin id>.wasm`, with
       # `fixtures/SHA256SUMS` over all of them, which `plugins/fixtures/build --check` compares with the committed copies.
       # Crates come from plugins/Cargo.lock; nothing else is downloaded.
@@ -191,7 +188,7 @@
           # Each package: its directory, crate and output path. A fixture's crate and file are named for its directory;
           # anything else names its crate in Cargo.toml and its file for its plugin id.
           dirs=() crates=() files=()
-          for dir in fixtures/*/ open-library/ samples/*/ $scaffolded; do
+          for dir in fixtures/*/ samples/*/ $scaffolded; do
             dir=''${dir%/}
             [[ -f $dir/plugin.json ]] || continue
             dirs+=("$dir")
@@ -221,7 +218,7 @@
             target/release/wordperch-plugin pack "''${flags[@]}" \
               "target/wasm32-unknown-unknown/release/''${crates[i]//-/_}.wasm" "$dir/plugin.json" "$out/''${files[i]}"
           done
-          (cd "$out/fixtures" && sha256sum -- */*.wasm ../open-library/*.wasm ../samples/*/*.wasm \
+          (cd "$out/fixtures" && sha256sum -- */*.wasm ../samples/*/*.wasm \
             $(for dir in $scaffolded; do echo "../$dir*.wasm"; done) >SHA256SUMS)
           runHook postBuild
         '';
@@ -350,20 +347,14 @@
         meta.description = "WordPerch's plugin kit, inside and outside the repository, built and checked";
       };
 
-      # The shelf (#316): the reviewed plugins the marketplace offers, as files beside the server. A new plugin needs only
-      # its package and its entry in plugins/shelf, where the packages are links to the ones built for each plugin.
+      # This is the independently built, reviewed collection. Verify the entire closure before packaging.
       pluginShelf = pkgs:
         let
-          inherit (pkgs.lib) fileset;
-          packages = fileset.fileFilter (file: file.hasExt "wasm") ./plugins;
-          src = fileset.toSource {
-            root = ./plugins;
-            fileset = fileset.union ./plugins/shelf
-              (fileset.difference packages (fileset.union (fileset.maybeMissing ./plugins/fixtures) (fileset.maybeMissing ./plugins/samples)));
-          };
+          src = pkgs.lib.fileset.toSource { root = ./plugins; fileset = pkgs.lib.fileset.unions [ ./plugins/shelf ./plugins/shelf.lock ./plugins/fixtures/SHA256SUMS ]; };
         in
-        pkgs.runCommandLocal "wordperch-plugin-shelf" { } ''
-          cp -rL ${src}/shelf $out
+        pkgs.runCommandLocal "wordperch-plugin-shelf" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+          python3 ${./tools/plugin-kit/check-shelf} ${src}
+          cp -r ${src}/shelf $out
         '';
 
       # What the Rust builds below compile from.
@@ -398,7 +389,7 @@
           ./plugins/sdk/cli/src/release.rs
           ./plugins/sdk/cli/src/release
           ./plugins/sdk/harness/src/checks.rs
-          ./plugins/voice-agents/realtime/src/service.rs
+          ./plugins/contract-fixtures/realtime.rs
           ./VERSION
           (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
         ];

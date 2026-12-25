@@ -4,6 +4,8 @@
 mod install;
 #[path = "registry/private.rs"]
 mod private;
+#[path = "registry/recovery.rs"]
+mod recovery;
 
 use std::sync::{Arc, Mutex};
 
@@ -143,7 +145,7 @@ fn database(dir: &TempDir) -> Arc<Store> {
 }
 
 struct World {
-    _dir: TempDir,
+    dir: TempDir,
     store: Arc<Store>,
     registries: Registries,
     stand_in: Registry,
@@ -160,6 +162,7 @@ fn world(entries: Vec<Entry>) -> World {
     let stand_in = Registry::start(entries).unwrap();
     let id = registries
         .add(&RegistryInput {
+            channel: None,
             access: None,
             label: "Stand-in".into(),
             url: stand_in.address(),
@@ -168,7 +171,7 @@ fn world(entries: Vec<Entry>) -> World {
         .unwrap()
         .id;
     World {
-        _dir: dir,
+        dir,
         store,
         registries,
         stand_in,
@@ -199,6 +202,7 @@ const ADDRESS: &str = "ghcr.io/example/plugins";
 
 fn input(label: &str, url: &str, keys: &[&str]) -> RegistryInput {
     RegistryInput {
+        channel: None,
         access: None,
         label: label.into(),
         url: url.into(),
@@ -325,7 +329,7 @@ async fn a_listing_says_what_may_be_installed_and_why_not() {
                 "unavailable",
                 true,
                 false,
-                Some("Made for plugin API 1.0 to 1.9; this server has 2.8.")
+                Some("Made for plugin API 1.0 to 1.9; this server has 2.9.")
             ),
             (
                 "Fixture.Bad",

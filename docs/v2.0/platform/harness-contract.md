@@ -41,7 +41,7 @@ handle: func(input: input) -> list<output>;
 | Running a session, and the checks on each line | [`crates/providers/src/harness.rs`](../../../crates/providers/src/harness.rs) |
 | Programs from any plugin | [`crates/providers/src/plugged.rs`](../../../crates/providers/src/plugged.rs) |
 | SDK, its contract tests and the shared Agent Client Protocol translator | [`plugins/sdk/harness`](../../../plugins/sdk/harness) |
-| WordPerch's own translators | [`plugins/harnesses`](../../../plugins/harnesses) |
+| WordPerch's own translators | [`wordperch-plugins/plugins`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins) |
 
 ### The `harness` section of `plugin.json`
 
@@ -363,7 +363,7 @@ of messages use less than 0.2% of it. No frame finished after the next one was d
 ## Measurements
 
 These were taken with a prototype, a 144 KB component that spoke the Codex App Server's voice protocol both ways. Its
-code is now part of [`plugins/harnesses/codex`](../../../plugins/harnesses/codex). The
+code is now part of [`wordperch-plugins/plugins/wordperch-codex`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wordperch-codex). The
 benchmark compared it with the native adapter, so it was removed with that adapter. It is in the history at
 `895b04ee0`, as `crates/server/benches/harness_translator`.
 

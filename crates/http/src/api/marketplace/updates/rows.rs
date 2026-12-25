@@ -70,6 +70,7 @@ impl Row {
 
     pub(super) fn going_back(left: &PluginChange, runs: String) -> Self {
         let plugin = PluginUpdate {
+            release: None,
             kind: left.kind,
             id: left.id.clone(),
             name: left.name.clone(),
@@ -158,6 +159,7 @@ pub(super) fn program_part<S: Services>(
     let rejected = decision == Some(Decision::Rejected);
     let mending = programs.host.images.outlived_its_plugin(&recipe.id);
     Ok(Some(PluginUpdate {
+        release: None,
         kind,
         id: recipe.id.clone(),
         name: connector.name.clone(),

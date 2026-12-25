@@ -125,8 +125,7 @@ impl World {
 
     pub(super) async fn with_files() -> Self {
         let world = Self::new().await;
-        let package =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/music-files/wordperch-music-files.wasm");
+        let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf/wordperch-music-files.wasm");
         let host = world.api.plugin_host().await.unwrap();
         host.set_developer(true).await.unwrap();
         host.install(std::fs::read(package).unwrap().into()).await.unwrap();

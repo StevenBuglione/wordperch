@@ -304,7 +304,7 @@ fn from_an_older_release(home: &Home, id: &str, version: &str, manifest: &str) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_reviewed_plugin_updates_itself_at_night_and_going_back_lasts() {
     let home = Home::new();
-    let manifest = include_str!("../../../../../../plugins/open-library/plugin.json");
+    let manifest = include_str!("../../../../../../plugins/contract-fixtures/openlibrary.json");
     from_an_older_release(&home, DETAILS, "1.9.0", manifest);
     let world = World::at(home, passing()).await;
     let installed = async || world.item(DETAILS).await["installed"].clone();

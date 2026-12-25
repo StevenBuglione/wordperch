@@ -1,4 +1,5 @@
 mod history;
+pub(super) mod policy;
 
 use std::collections::BTreeSet;
 
@@ -63,6 +64,9 @@ pub struct Request<'a> {
 
 #[derive(Debug)]
 pub struct Verified {
+    pub targets: Vec<(String, Platform)>,
+    pub release_ref: Artifact,
+    pub evidence_ref: Artifact,
     pub serial: u64,
     pub channel_digest: String,
     pub descriptor_digest: String,
@@ -288,6 +292,13 @@ impl super::Registries {
         .await?;
         self.observe(request, channel.serial, current.digest.clone()).await?;
         Ok(Verified {
+            targets: channel
+                .plugins
+                .iter()
+                .flat_map(|plugin| plugin.evidence.iter().map(|proof| (plugin.id.clone(), proof.platform)))
+                .collect(),
+            release_ref: selected.release.clone(),
+            evidence_ref: selected.proof(keys.evidence.platform)?.clone(),
             serial: channel.serial,
             channel_digest: current.digest,
             descriptor_digest: release.digest,

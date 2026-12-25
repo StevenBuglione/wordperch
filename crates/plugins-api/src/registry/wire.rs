@@ -65,6 +65,7 @@ pub struct RegistryList {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RegistryInput {
+    pub channel: Option<wordperch_contract::types::PluginChannel>,
     pub label: String,
     pub url: String,
     pub public_keys: Vec<String>,

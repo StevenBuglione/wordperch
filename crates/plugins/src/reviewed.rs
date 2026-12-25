@@ -16,7 +16,7 @@ static SHIPPED: LazyLock<HashSet<&str>> = LazyLock::new(|| {
     BUILDS
         .lines()
         .filter_map(|line| line.split_once("  "))
-        .filter(|(_, file)| file.starts_with("../") && !file.starts_with("../samples/"))
+        .filter(|(_, file)| file.starts_with("../shelf/"))
         .map(|(digest, _)| digest)
         .collect()
 });
@@ -71,7 +71,7 @@ mod tests {
                 .and_then(|line| line.split_once("  "))
                 .map_or_else(|| panic!("{file} is listed"), |(digest, _)| digest)
         };
-        assert!(shipped(digest("../open-library/openlibrary.wasm")));
+        assert!(shipped(digest("../shelf/openlibrary.wasm")));
         assert!(!shipped(digest("../samples/hello-assistant/hello-assistant.wasm")));
         assert!(!shipped(digest("minimal/minimal.wasm")));
         assert!(!shipped(""));

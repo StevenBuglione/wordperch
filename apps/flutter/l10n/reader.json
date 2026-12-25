@@ -3403,6 +3403,38 @@
     "en": "WordPerch hasn’t reviewed this plugin.",
     "es": "WordPerch no ha revisado este complemento."
   },
+  "marketSource": {
+    "en": "Source",
+    "es": "Origen"
+  },
+  "marketCatalog": {
+    "en": "Signed catalog",
+    "es": "Catálogo firmado"
+  },
+  "marketBundled": {
+    "en": "Included with the server",
+    "es": "Incluido con el servidor"
+  },
+  "marketProgramRequired": {
+    "en": "Program required on your server",
+    "es": "Programa necesario en el servidor"
+  },
+  "marketGrants": {
+    "en": "Permissions",
+    "es": "Permisos"
+  },
+  "marketNoGrants": {
+    "en": "No permissions requested",
+    "es": "No solicita permisos"
+  },
+  "marketSigner": {
+    "en": "Signing key",
+    "es": "Clave de firma"
+  },
+  "marketFingerprint": {
+    "en": "Package fingerprint",
+    "es": "Huella del paquete"
+  },
   "marketVersion": {
     "en": "Version",
     "es": "Versión"
@@ -7546,6 +7578,18 @@
   "remoteTypeHere": {
     "en": "Type here",
     "es": "Escribe aquí"
+  },
+  "tvFindAuthor": {
+    "en": "Find an author",
+    "es": "Buscar un autor"
+  },
+  "tvFindBook": {
+    "en": "Find a book",
+    "es": "Buscar un libro"
+  },
+  "tvFindSeries": {
+    "en": "Find a series",
+    "es": "Buscar una serie"
   },
   "tvAllBooks": {
     "en": "All Books",

@@ -35,6 +35,7 @@ async fn a_registry_installs_through_the_host() {
         .unwrap()
         .allowing_loopback_http_for_tests();
     let input = RegistryInput {
+        channel: None,
         access: None,
         label: "Stand-in".into(),
         url: stand_in.address(),

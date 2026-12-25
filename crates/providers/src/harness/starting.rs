@@ -291,7 +291,8 @@ mod tests {
 
     fn terminal() -> Terminal {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let manifest = std::fs::read_to_string(root.join("plugins/harnesses/antigravity/plugin.json")).unwrap();
+        let manifest =
+            std::fs::read_to_string(root.join("plugins/contract-fixtures/wordperch-antigravity.json")).unwrap();
         let manifest: Value = serde_json::from_str(&manifest).unwrap();
         let terminal = manifest.pointer("/harness/terminal").unwrap();
         serde_json::from_value(terminal.clone()).unwrap()

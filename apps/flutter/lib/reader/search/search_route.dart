@@ -1,13 +1,19 @@
 import 'package:flutter/foundation.dart';
 
 import '../../data/location.dart';
+import 'results_model.dart';
 
 class SearchRoute {
   String? _query;
   bool _returnHome = false;
   bool _browsed = false;
   int _revision = 0;
+  Scope _scope = Scope.top;
   final asked = ValueNotifier('');
+
+  Scope get scope => _scope;
+  bool get narrowed => searching && _scope != Scope.top;
+  void narrow(Scope scope) => _scope = scope;
 
   int get revision => _revision;
   String? get query => _query;
@@ -30,6 +36,7 @@ class SearchRoute {
 
   void ask(String words) {
     enter(words, fromHome: false);
+    _scope = Scope.top;
     asked.value = '';
     asked.value = words;
   }
@@ -43,6 +50,7 @@ class SearchRoute {
   void leave() {
     _query = null;
     _returnHome = false;
+    _scope = Scope.top;
   }
 
   void visitLibrary() {

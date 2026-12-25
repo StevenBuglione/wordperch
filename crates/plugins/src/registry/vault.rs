@@ -112,6 +112,10 @@ pub(super) fn forget(db: &Connection, id: &str) -> Result<bool, Error> {
     let removed = rows::remove_registry(db, id)?;
     if removed {
         db.execute("DELETE FROM server_secret WHERE name=?", [name(id)])?;
+        db.execute(
+            "DELETE FROM server_setting WHERE name=?",
+            [super::channel::policy::name(id)],
+        )?;
     }
     Ok(removed)
 }

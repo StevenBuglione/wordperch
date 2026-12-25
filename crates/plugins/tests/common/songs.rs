@@ -102,7 +102,7 @@ pub(crate) fn home_with(configure: impl FnOnce(&mut Options)) -> Home {
 pub(crate) fn music_files() -> Vec<u8> {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../plugins/music-files/wordperch-music-files.wasm"
+        "/../../plugins/shelf/wordperch-music-files.wasm"
     );
     fs::read(path).unwrap()
 }

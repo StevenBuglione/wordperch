@@ -81,6 +81,8 @@ Model-backed features depend on the permissions and models available to each rea
 
 ## Build and contribute
 
+Build an extension with the [plugin SDK](docs/v2.0/platform/plugin-kit.md) or explore [WordPerch Plugins](https://github.com/StevenBuglione/wordperch-plugins). The server includes a [reviewed offline collection](docs/v2.0/platform/plugin-collection.md) and supports private catalogs.
+
 The [Rust server](crates) manages accounts, combines authorized libraries and serves the browser reader at `/reader/`. The browser, phone, tablet and TV clients use [Flutter](apps/flutter). They share [reader screens](apps/flutter/lib/reader) and [controls](apps/flutter/lib/kit.dart). The [client verification guide](docs/contributing/flutter-client.md) covers browser, device and upgrade checks.
 
 Choose a [task ready to start](https://github.com/users/StevenBuglione/projects/1/views/2), [propose an improvement](https://github.com/StevenBuglione/wordperch/issues/new/choose) or see the [release plan](https://github.com/users/StevenBuglione/projects/1/views/4). Our [planning guide](docs/contributing/planning.md) explains how we track progress and review changes.

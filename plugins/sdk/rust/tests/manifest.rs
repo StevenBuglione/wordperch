@@ -204,7 +204,7 @@ fn a_plugin_says_which_contract_service_and_data_it_uses() {
 
 #[test]
 fn a_picked_voice_in_a_terminals_files_needs_a_newer_host() {
-    let shipped = include_str!("../../../harnesses/antigravity/plugin.json");
+    let shipped = include_str!("../../../contract-fixtures/wordperch-antigravity.json");
     assert_eq!(problems(shipped), Vec::<String>::new());
     let changed = |change: fn(&mut serde_json::Value)| {
         let mut json: serde_json::Value = serde_json::from_str(shipped).unwrap();
@@ -225,7 +225,7 @@ fn a_picked_voice_in_a_terminals_files_needs_a_newer_host() {
 #[test]
 fn a_limit_for_tool_results_needs_a_newer_host_and_a_sensible_size() {
     let limited = |minor: i32, bytes: u32| {
-        let shipped = include_str!("../../../harnesses/antigravity/plugin.json");
+        let shipped = include_str!("../../../contract-fixtures/wordperch-antigravity.json");
         let mut json: serde_json::Value = serde_json::from_str(shipped).unwrap();
         json["apiMinor"] = serde_json::json!(minor);
         json["harness"]["toolResultBytes"] = serde_json::json!(bytes);
@@ -242,7 +242,7 @@ fn a_limit_for_tool_results_needs_a_newer_host_and_a_sensible_size() {
 #[test]
 fn a_voice_that_speaks_first_needs_a_newer_host_and_takes_typed_words() {
     let shipped = |minor: i32, change: fn(&mut serde_json::Value)| {
-        let shipped = include_str!("../../../voice-agents/realtime/plugin.json");
+        let shipped = include_str!("../../../contract-fixtures/wordperch-realtime.json");
         let mut json: serde_json::Value = serde_json::from_str(shipped).unwrap();
         json["apiMinor"] = serde_json::json!(minor);
         change(&mut json);

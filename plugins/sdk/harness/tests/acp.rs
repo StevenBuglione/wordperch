@@ -11,7 +11,7 @@ const PROMPT: &str = "Explain why Mara left the key.";
 const MODEL: &str = "wordperch/synthetic/small";
 
 fn spec() -> HarnessSpec {
-    let manifest = Manifest::parse(include_str!("../../../harnesses/opencode/plugin.json")).unwrap();
+    let manifest = Manifest::parse(include_str!("../../../contract-fixtures/wordperch-opencode.json")).unwrap();
     let spec = manifest.harness.unwrap();
     assert_eq!(spec.problems(), Vec::<String>::new());
     spec
@@ -213,4 +213,8 @@ impl StandIn for Program {
     }
 }
 
-wordperch_harness::agent_harness_contract!(Acp, Program, include_str!("../../../harnesses/opencode/plugin.json"));
+wordperch_harness::agent_harness_contract!(
+    Acp,
+    Program,
+    include_str!("../../../contract-fixtures/wordperch-opencode.json")
+);

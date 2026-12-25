@@ -22,8 +22,7 @@ if [[ $kind == source ]]; then
   files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates tools/board xtask plugins/wit
     # The digests of the packages this repository builds, which run without the developer setting (#309).
     plugins/fixtures/SHA256SUMS
-    # The plugin shelf (#316): its catalog plugins/shelf/shelf.json, plugins/shelf/blocked.json and links to packages, which are added below.
-    plugins/shelf
+    plugins/shelf/shelf.json plugins/shelf/blocked.json
     # What a plugin declares, which the host and the SDK read from one file.
     plugins/sdk/rust/src/manifest/backup.rs
     plugins/sdk/rust/src/manifest/declared.rs
@@ -41,22 +40,22 @@ if [[ $kind == source ]]; then
     plugins/sdk/cli/src/release.rs
     plugins/sdk/cli/src/release/evidence.rs
     plugins/sdk/harness/src/checks.rs
-    plugins/voice-agents/realtime/src/service.rs
+    plugins/contract-fixtures/realtime.rs
     # The agent runtime's Go helpers, which the server package carries (#268).
     tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools,bridge,terminal}
     # The secure address's program (#345), which bundles carry.
     programs/address
     # The notices of everything in a bundle (#347), which read the plugins' crates too.
     LICENSE tools/licences plugins/Cargo.toml plugins/Cargo.lock plugins/sdk plugins/fixtures plugins/samples
-    plugins/open-library/{Cargo.toml,plugin.json,src})
-  while read -r package; do
-    files+=("$(realpath --relative-to="$repo" "$package")")
-  done < <(find "$repo/plugins/shelf" -type l -name '*.wasm')
+    plugins/shelf.lock tools/plugin-kit/check-shelf)
+  for package in "$repo"/plugins/shelf/*.wasm; do
+    files+=("plugins/shelf/${package##*/}")
+  done
 elif [[ $kind == letters ]]; then
   files+=(tools/letters/{cut.py,table.py,table.txt,OFL.txt})
 elif [[ $kind == plugins ]]; then
   files+=(VERSION plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
-    plugins/samples plugins/open-library/{Cargo.toml,plugin.json,src}
+    plugins/samples
     # The lints and format that `#plugin-kit-templates` holds scaffolded plugins to.
     clippy.toml rustfmt.toml LICENSE crates/plugins/src/manifest.rs
     tools/plugin-kit/{export-sdk,revision,plugin.schema.json,view.schema.json})
@@ -64,7 +63,7 @@ fi
 if [[ $kind == plugins || $kind == source ]]; then
   # Plugins tools/plugin-kit/new added to the guests' workspace: members that aren't globs or the fixed entries above.
   while read -r member; do
-    [[ -z $member || $member == *'*'* || $member == open-library || $member == sdk/* ]] || files+=("plugins/$member")
+    [[ -z $member || $member == *'*'* || $member == sdk/* ]] || files+=("plugins/$member")
   done < <(sed -n 's/^members = \[\(.*\)\]$/\1/p' "$repo/plugins/Cargo.toml" | tr -d '" ' | tr ',' '\n')
 fi
 (cd "$repo" && rsync -a --delete-excluded --relative --exclude target/ "${files[@]}" "$stage/")

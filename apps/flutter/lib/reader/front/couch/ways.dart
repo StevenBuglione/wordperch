@@ -85,7 +85,13 @@ class CouchWays extends StatelessWidget {
                 value: here?.time,
                 face: here == null
                     ? null
-                    : HereLine(here, size: 29, bar: const Size(54, 7), gap: 16),
+                    : HereLine(
+                        here,
+                        size: 29,
+                        bar: const Size(54, 7),
+                        gap: 16,
+                        timeless: words.settingsListen,
+                      ),
                 hold: () => unawaited(_choose(button)),
                 first: true,
               ),

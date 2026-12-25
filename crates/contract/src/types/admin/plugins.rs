@@ -270,6 +270,29 @@ pub struct PluginRegistryInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub access: Option<PluginPullAccess>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub channel: Option<PluginChannel>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PluginChannel {
+    pub namespace: String,
+    pub name: String,
+    #[wire(description = "Plugin identifiers resolved from this channel on this server")]
+    pub plugins: Vec<String>,
+    pub curators: Vec<String>,
+    pub verifiers: Vec<String>,
+    #[wire(description = "Maximum validity of a channel and its qualification, in seconds")]
+    pub maximum_age: i64,
+    pub host: String,
+    pub sdk: String,
+    pub runner: String,
+    pub policy: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "Local helper bundle digest when checking a native channel")]
+    pub helpers: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]

@@ -18111,6 +18111,7 @@
         "additionalProperties": false,
         "required": ["version", "permissions", "allow"],
         "properties": {
+          "receipt": {"type": "string"},
           "version": {"type": "string", "description": "The version the owner saw", "maxLength": 60},
           "permissions": {
             "type": "array",
@@ -18147,6 +18148,7 @@
           "asks"
         ],
         "properties": {
+          "release": {"$ref": "#/components/schemas/MarketplaceRelease"},
           "id": {"type": "string"},
           "name": {"type": "string"},
           "icon": {
@@ -18245,6 +18247,23 @@
             "format": "int64"
           },
           "problem": {"type": "string", "description": "Why it stopped, in plain words"}
+        }
+      },
+      "MarketplaceRelease": {
+        "type": "object",
+        "required": ["source", "signer", "digest", "channel", "receipt"],
+        "properties": {
+          "source": {"type": "string", "description": "The name the owner gave this source"},
+          "signer": {"type": "string", "description": "The key ID which signed the listing"},
+          "digest": {
+            "type": "string",
+            "description": "OCI manifest digest, or the packaged component digest on the offline shelf"
+          },
+          "channel": {"type": "string"},
+          "receipt": {
+            "type": "string",
+            "description": "Opaque approval binding for precisely this listing and its permissions"
+          }
         }
       },
       "MarketplaceState": {
@@ -19748,6 +19767,42 @@
         }
       },
       "PluginChangeHow": {"type": "string", "enum": ["OWNER", "AUTOMATIC", "WENT_BACK"]},
+      "PluginChannel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "name",
+          "plugins",
+          "curators",
+          "verifiers",
+          "maximumAge",
+          "host",
+          "sdk",
+          "runner",
+          "policy"
+        ],
+        "properties": {
+          "namespace": {"type": "string"},
+          "name": {"type": "string"},
+          "plugins": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Plugin identifiers resolved from this channel on this server"
+          },
+          "curators": {"type": "array", "items": {"type": "string"}},
+          "verifiers": {"type": "array", "items": {"type": "string"}},
+          "maximumAge": {
+            "type": "integer",
+            "description": "Maximum validity of a channel and its qualification, in seconds"
+          },
+          "host": {"type": "string"},
+          "sdk": {"type": "string"},
+          "runner": {"type": "string"},
+          "policy": {"type": "string"},
+          "helpers": {"type": "string", "description": "Local helper bundle digest when checking a native channel"}
+        }
+      },
       "PluginContract": {
         "type": "object",
         "required": ["contract", "version"],
@@ -20007,7 +20062,8 @@
             "maxItems": 5,
             "items": {"type": "string", "description": "A cosign public key: P-256, in PEM"}
           },
-          "access": {"$ref": "#/components/schemas/PluginPullAccess"}
+          "access": {"$ref": "#/components/schemas/PluginPullAccess"},
+          "channel": {"$ref": "#/components/schemas/PluginChannel"}
         }
       },
       "PluginRegistryInstall": {
@@ -20069,6 +20125,7 @@
           "later"
         ],
         "properties": {
+          "release": {"$ref": "#/components/schemas/MarketplaceRelease"},
           "kind": {"$ref": "#/components/schemas/PluginUpdateKind"},
           "id": {"type": "string", "description": "The plugin, or the AI program"},
           "name": {"type": "string"},
