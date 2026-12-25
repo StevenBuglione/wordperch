@@ -7,7 +7,6 @@ import '../../kit.dart';
 import '../chapter_name.dart';
 import '../device_style.dart';
 import '../focus/canvas.dart';
-import '../focus/chapter_turn.dart';
 import '../focus/palette.dart';
 import '../focus/profile.dart';
 import '../focus/word.dart';
@@ -17,15 +16,12 @@ import '../library_session.dart';
 import '../reading_session.dart';
 import 'foot.dart';
 import 'one_word.dart';
-import 'scale.dart';
 
 class TvWord extends StatelessWidget {
   const TvWord(this.session, this.book, this.r, {super.key});
   final LibrarySession session;
   final CatalogBook book;
   final ReadingSession r;
-
-  static const _size = 2.0;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -44,18 +40,7 @@ class TvWord extends StatelessWidget {
           return Stack(
             fit: StackFit.expand,
             children: [
-              TvScale(
-                _size,
-                child: ChapterTurn(
-                  r,
-                  ink: ink,
-                  far: true,
-                  child: TvScale(
-                    1 / _size,
-                    child: _Word(r, session.focusProfile),
-                  ),
-                ),
-              ),
+              _Word(r, session.focusProfile),
               if (!r.turns.active)
                 TvFoot(
                   share: r.fraction,

@@ -7691,6 +7691,10 @@
     "en": "Ends at %1$s",
     "es": "Termina a las %1$s"
   },
+  "tvTurnNext": {
+    "en": "Next chapter in %1$d",
+    "es": "Siguiente capítulo en %1$d"
+  },
   "tvListenPaused": {
     "en": "Paused",
     "es": "En pausa"

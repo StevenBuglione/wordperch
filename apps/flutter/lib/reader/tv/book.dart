@@ -9,6 +9,7 @@ import '../tv_controls.dart';
 import '../tv_page.dart';
 import 'desk.dart';
 import 'foot.dart';
+import 'turn.dart';
 import 'word.dart';
 
 class TvBook extends StatelessWidget {
@@ -62,10 +63,26 @@ class TvBook extends StatelessWidget {
   );
 
   Widget _stage() => switch (tv.way) {
-    ReadingWay.page => TvPage(book, r, covered: shown, child: page()),
-    ReadingWay.focus => TvWord(session, book, r),
+    ReadingWay.page => _turns(TvPage(book, r, covered: shown, child: page())),
+    ReadingWay.focus => _turns(TvWord(session, book, r)),
     ReadingWay.listen => listen(),
   };
+
+  Widget _turns(Widget stage) => Stack(
+    fit: StackFit.expand,
+    children: [
+      stage,
+      ListenableBuilder(
+        listenable: r.turns,
+        builder: (context, _) => AnimatedSwitcher(
+          duration: motion(context, 420),
+          child: r.turns.active
+              ? TvTurnPage(session, book, r)
+              : const SizedBox.shrink(),
+        ),
+      ),
+    ],
+  );
 }
 
 class _Wait extends StatelessWidget {

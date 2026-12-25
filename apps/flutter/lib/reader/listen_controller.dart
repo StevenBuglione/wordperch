@@ -57,13 +57,18 @@ class ListenController extends ChangeNotifier implements Speaks {
   int _turn = 0, sleep = 0, remaining = 0;
   bool _closed = false, playing = false, ended = false, _reciting = false;
   String? error;
+  bool Function({required bool stops})? atEnd;
   bool get canPause => playing || remaining > 0;
   @override
   bool get sounding => canPause || _reciting;
   @override
   bool get canCarryOn => !_closed && !canPause;
   @override
-  void giveWay() => pause();
+  void giveWay() {
+    pause();
+    r.turns.hold?.call();
+  }
+
   @override
   void carryOn() {
     if (canCarryOn) toggle();
@@ -173,6 +178,7 @@ class ListenController extends ChangeNotifier implements Speaks {
       _timer = Timer(Duration(minutes: choice), () {
         sleep = 0;
         pause();
+        r.turns.hold?.call();
       });
     }
     _notify();
@@ -336,12 +342,17 @@ class ListenController extends ChangeNotifier implements Speaks {
       playing = false;
       highlight = null;
       r.spoken(r.text.length);
-      if (r.section + 1 >= r.edition.chapters.length) {
+      final stops = sleep == -1;
+      if (atEnd?.call(stops: stops) ?? false) {
+        if (stops) setTimer(0);
+      } else if (r.section + 1 >= r.edition.chapters.length) {
         ended = true;
         setTimer(0);
         await _complete();
-      } else if (sleep == -1) {
+      } else if (stops) {
         setTimer(0);
+      } else if (atEnd != null) {
+        unawaited(advance());
       } else {
         remaining = 10;
         _countdown = Timer.periodic(const Duration(seconds: 1), (timer) {

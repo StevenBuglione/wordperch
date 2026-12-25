@@ -22,11 +22,9 @@ class ChapterTurn extends StatefulWidget {
     this.r, {
     required this.ink,
     required this.child,
-    this.far = false,
     super.key,
   });
   final ReadingSession r;
-  final bool far;
   final Color ink;
   final Widget child;
 
@@ -110,10 +108,7 @@ class _ChapterTurnState extends State<ChapterTurn>
 
   void changed() {
     final next = stage.turn;
-    if (next == turn) {
-      if (widget.far && mounted) setState(() {});
-      return;
-    }
+    if (next == turn) return;
     setState(() {
       turn = next;
       line = next == null ? null : BookLine(next.lengths);
@@ -205,7 +200,7 @@ class _ChapterTurnState extends State<ChapterTurn>
   Widget settle(double arrived, double left, Widget child, {double rise = 16}) {
     final shown = arrived * (1 - left);
     if (shown <= 0) return Opacity(opacity: 0, child: child);
-    final haze = still || widget.far ? 0.0 : (1 - arrived) * 9 + left * 7;
+    final haze = still ? 0.0 : (1 - arrived) * 9 + left * 7;
     final moved = Transform.translate(
       offset: Offset(0, still ? 0 : (1 - arrived) * rise),
       child: Transform.scale(
@@ -436,18 +431,6 @@ class _ChapterTurnState extends State<ChapterTurn>
     );
   }
 
-  bool _pointed(TurnChoice choice) => !widget.far || stage.pointed == choice;
-
-  Widget _option(Widget child, {required bool lit}) => lit
-      ? DecoratedBox(
-          decoration: const ShapeDecoration(
-            shape: StadiumBorder(),
-            color: Colors.white,
-          ),
-          child: child,
-        )
-      : GlassSurface(overArtwork: true, child: child);
-
   Widget _controls(
     FocusTurn turn,
     double width,
@@ -473,9 +456,7 @@ class _ChapterTurnState extends State<ChapterTurn>
           Expanded(
             child: SweepButton(
               turn.ending ? w.focusTurnFinish : w.readerChapterContinue,
-              sweep: _pointed(TurnChoice.proceed)
-                  ? sweep
-                  : const AlwaysStoppedAnimation(0),
+              sweep: sweep,
               glyph: !turn.ending,
               run: proceed,
             ),
@@ -545,9 +526,9 @@ class _ChapterTurnState extends State<ChapterTurn>
                                   child: Press(
                                     label,
                                     () => choose(choice),
-                                    _option(
-                                      lit: widget.far && _pointed(choice),
-                                      SizedBox(
+                                    GlassSurface(
+                                      overArtwork: true,
+                                      child: SizedBox(
                                         height: 54,
                                         child: Center(
                                           child: text(
@@ -556,10 +537,7 @@ class _ChapterTurnState extends State<ChapterTurn>
                                             weight: FontWeight.w600,
                                             tracking: -.25,
                                             lines: 1,
-                                            color:
-                                                widget.far && _pointed(choice)
-                                                ? Colors.black
-                                                : widget.ink,
+                                            color: widget.ink,
                                           ),
                                         ),
                                       ),

@@ -6933,6 +6933,7 @@ class ReaderStrings {
   String get tvSearchVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
   String tvSearchYourNoteIn(Object? v1) => _language == 'es' ? "Tu nota en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţé îñ $v1 ŏñé⟧" : "Your note in $v1";
   String get tvTopResults => _language == 'es' ? "Mejores resultados" : kDebugMode && _language == 'en-XA' ? "⟦Ţöþ Ŕéšûļţš ŏñé⟧" : "Top Results";
+  String tvTurnNext(Object? v1) => _language == 'es' ? "Siguiente capítulo en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ çĥåþţéŕ îñ $v1 ŏñé ţ⟧" : "Next chapter in $v1";
   String get tvTypeOnPhone => _language == 'es' ? "Escribe en tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé öñ ýöûŕ þĥöñé ŏñé ţ⟧" : "Type on your phone";
   String get tvTypeOrTalkOnPhone => _language == 'es' ? "Escribe o habla en tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé öŕ ţåļķ öñ ýöûŕ þĥöñé ŏñé ţŵŏ⟧" : "Type or talk on your phone";
   String tvWhereEndOfIssue(Object? v1) => _language == 'es' ? "$v1, fin del número" : kDebugMode && _language == 'en-XA' ? "⟦$v1, éñđ öƒ îššûé ŏñé⟧" : "$v1, end of issue";

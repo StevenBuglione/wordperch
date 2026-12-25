@@ -12,6 +12,7 @@ import 'package:wordperch_playground/reader/tv/said.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
 import 'support/phone_tour.dart';
+import 'support/reads_aloud.dart';
 import 'support/return_page.dart';
 import 'support/tv_sofa.dart';
 
@@ -19,41 +20,6 @@ const ok = LogicalKeyboardKey.select;
 const right = LogicalKeyboardKey.arrowRight;
 const back = LogicalKeyboardKey.escape;
 const _stop = 'In the kitchen the kettle was still warm.';
-
-class Voice {
-  Voice(this.tester) {
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-      call,
-    ) async {
-      if (call.method != 'speak') return null;
-      final asked = call.arguments as Map;
-      said.add(asked['text'] as String);
-      _turn = asked['turn'] as int;
-      if (!works) await done(ok: false);
-      return null;
-    });
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        null,
-      ),
-    );
-  }
-  static const channel = MethodChannel('wordperch/speech');
-  final WidgetTester tester;
-  final said = <String>[];
-  bool works = true;
-  int _turn = 0;
-
-  Future<void> done({bool ok = true}) =>
-      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-        channel.name,
-        channel.codec.encodeMethodCall(
-          MethodCall('done', {'turn': _turn, 'ok': ok}),
-        ),
-        (_) {},
-      );
-}
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
