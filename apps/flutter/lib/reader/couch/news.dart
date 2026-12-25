@@ -88,7 +88,7 @@ class _CouchNewsState extends State<CouchNews> {
     final day = MaterialLocalizations.of(
       context,
     ).formatMediumDate(DateTime.fromMillisecondsSinceEpoch(item.at * 1000));
-    final detail = [if (item.body.isNotEmpty) item.body, day].join('  ·  ');
+    final detail = [day, if (item.body.isNotEmpty) item.body].join('  ·  ');
     if (item.book case final id?) {
       return CouchRow(
         item.title,
