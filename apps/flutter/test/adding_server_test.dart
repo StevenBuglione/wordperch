@@ -8,6 +8,7 @@ import 'package:wordperch_playground/data/adding/server.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/domain/arrival.dart';
 import 'package:wordperch_playground/domain/book_facts.dart';
+import 'package:wordperch_playground/domain/record_search.dart';
 
 typedef _Json = Map<String, Object?>;
 
@@ -99,6 +100,7 @@ void main() {
           'formats': ['epub'],
         },
         'mayAdd': true,
+        'mayLookUp': true,
         'startsAs': 'private',
         'items': [
           _item(more: {'book': _book}),
@@ -112,6 +114,7 @@ void main() {
     final shelf = await server.door().list();
     expect(server.asked, ['GET added-books']);
     expect(shelf.mayAdd, isTrue);
+    expect(shelf.mayLookUp, isTrue);
     expect(shelf.limits.part, 7);
     expect(shelf.limits.refuses('a.pdf', 5), ArrivalProblem.unsupported);
     final [added, failed] = shelf.items;
@@ -226,6 +229,98 @@ void main() {
       'PUT added-books/a1/answer',
       'POST added-books/a1/undo',
     ]);
+  });
+
+  test('a book being looked up says so and asks which one it is', () async {
+    final server = _Server(
+      (request) => request.url.path.endsWith('/search')
+          ? {
+              'question': 's1',
+              'candidates': [
+                {
+                  'id': 'r1',
+                  'name': 'Poems',
+                  'authors': ['Wilfred Owen'],
+                  'source': 'Made-up Library',
+                  'published': '1920-12-01',
+                  'why': ['name'],
+                },
+              ],
+              'silent': ['County Shelf'],
+            }
+          : _item(
+              more: {
+                'book': _book,
+                'lookup': {'identity': 'asking', 'filling': false},
+                'question': {
+                  'id': 'q1',
+                  'about': 'record',
+                  'subject': 'Poems',
+                  'candidates': [
+                    {
+                      'id': 'r1',
+                      'name': 'Poems',
+                      'authors': ['W. B. Yeats'],
+                      'source': 'Made-up Library',
+                      'published': '1895',
+                      'why': <String>[],
+                    },
+                  ],
+                },
+              },
+            ),
+    );
+    final door = server.door();
+    final item = await door.lookAgain('a1');
+    expect(item.lookup, const BookLookup(BookIdentity.asking));
+    expect(item.looking, isFalse);
+    expect(item.question!.about, QuestionAbout.record);
+    expect(item.question!.choices.single.source, 'Made-up Library');
+    expect(item.question!.choices.single.year, '1895');
+    await door.backToFile('a1');
+    final found = await door.search('a1', RecordSearch.of('Poems', 'Owen')!);
+    expect(server.body, {'title': 'Poems', 'author': 'Owen'});
+    expect(found.question, 's1');
+    expect(found.choices.single.year, '1920');
+    expect(found.silent, ['County Shelf']);
+    await door.search('a1', RecordSearch.of('0-306-40615-2', 'Owen')!);
+    expect(server.body, {'isbn': '0306406152'});
+    expect(server.asked, [
+      'POST added-books/a1/lookup',
+      'DELETE added-books/a1/lookup',
+      'POST added-books/a1/search',
+      'POST added-books/a1/search',
+    ]);
+  });
+
+  test('a detail from a source has its name and its page', () async {
+    Object? detail(String field, String link) => {
+      'field': field,
+      'value': 'A northern harbour',
+      'editable': false,
+      'source': {
+        'kind': 'source',
+        'id': 'made-up',
+        'name': 'Made-up Library',
+        'link': link,
+      },
+    };
+    final server = _Server(
+      (_) => {
+        'identifiers': <Object?>[],
+        'fields': [
+          detail('Set in', 'https://books.example/1'),
+          detail('Read next', 'javascript:alert(1)'),
+        ],
+      },
+    );
+    final facts = await server.door().facts('a1');
+    expect(facts.found, isTrue);
+    expect(facts.fields.first.source, 'Made-up Library');
+    expect(facts.fields.last.link, isNull);
+    expect(facts.pages, {
+      'Made-up Library': Uri.parse('https://books.example/1'),
+    });
   });
 
   test('a chapter that is too long has its own reason', () async {
