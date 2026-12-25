@@ -1,11 +1,11 @@
 mod resolve;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::Value;
 use wordperch_core::names::shown;
-use wordperch_folders_api::adding::{Details, Edit, Source};
+use wordperch_folders_api::adding::{Details, Edit, LookedUp, Sought, Source};
 use wordperch_folders_api::{Correction, Identifier, Metadata, NATIVE};
 use wordperch_store::{Error, Result};
 
@@ -27,6 +27,7 @@ fn names(authors: &[String]) -> Option<Value> {
 fn file_fields(read: &Read) -> BTreeMap<String, Value> {
     let Read {
         metadata: read,
+        named_after_file,
         filed_as,
     } = read;
     let people = read
@@ -47,9 +48,10 @@ fn file_fields(read: &Read) -> BTreeMap<String, Value> {
         .into_iter()
         .filter_map(|person| Some((person.name, Value::from(person.sort?))))
         .collect::<serde_json::Map<_, _>>();
+    let title = if *named_after_file { resolve::NAME } else { "title" };
     let text = |value: &Option<String>| value.clone().map(Value::from);
     [
-        ("title", Some(Value::from(read.title.clone()))),
+        (title, Some(Value::from(read.title.clone()))),
         ("authors", names(&authors)),
         (SORTS, (!sorts.is_empty()).then_some(Value::Object(sorts))),
         ("series", text(&read.series)),
@@ -89,21 +91,22 @@ pub(super) fn keep_file(db: &Connection, entry: &str, digest: &str, read: &Read,
 fn records(db: &Connection, entry: &str) -> Result<Vec<Record>> {
     let rows = db
         .prepare_cached(
-            "SELECT id,source,fields FROM book_record WHERE connection_id=? AND book=? ORDER BY source<>'library',source<>'file',source",
+            "SELECT id,source,fields,link FROM book_record WHERE connection_id=? AND book=? ORDER BY source<>'library',source<>'file',position,source",
         )?
         .query_map([NATIVE, entry], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+            let (id, source, fields): (String, String, String) = (r.get(0)?, r.get(1)?, r.get(2)?);
+            Ok((id, source, fields, r.get(3)?))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut named =
-        db.prepare_cached("SELECT kind,value FROM book_identifier WHERE record_id=? ORDER BY kind,value")?;
+        db.prepare_cached("SELECT DISTINCT kind,value FROM book_identifier WHERE record_id=? ORDER BY kind,value")?;
     rows.into_iter()
-        .map(|(id, source, fields)| {
+        .map(|(id, source, fields, link)| {
             Ok(Record {
                 source: match source.as_str() {
                     FILE => Source::File,
                     LIBRARY => Source::Library,
-                    _ => Source::Plugin(source),
+                    _ => Source::Plugin { id: source, link },
                 },
                 fields: serde_json::from_str(&fields).map_err(|_| UNREADABLE)?,
                 identifiers: named
@@ -180,6 +183,82 @@ pub(super) fn fitted(db: &Connection, entry: &str, fields: &[(&str, Value)], now
              VALUES(?,?,?,?,'',?,?,?)",
             params![wordperch_store::uuid()?, NATIVE, entry, LIBRARY, SHAPE, now, fields],
         )?;
+    }
+    settle(db, entry, now)?;
+    Ok(true)
+}
+
+pub(super) fn sought(db: &Connection, entry: &str) -> Result<Option<Sought>> {
+    if metadata(db, entry)?.is_none() {
+        return Ok(None);
+    }
+    let mut records = records(db, entry)?;
+    records.retain(|record| record.source == Source::File);
+    let edits = edits(db, entry)?;
+    let named = records.iter().any(|record| record.fields.contains_key("title"));
+    Ok(Some(Sought {
+        named_after_file: !named && !edits.contains_key("title"),
+        metadata: resolve(&records, &edits).metadata,
+    }))
+}
+
+pub(super) fn drop_found(db: &Connection, entry: &str) -> Result<()> {
+    db.prepare_cached("DELETE FROM book_record WHERE connection_id=? AND book=? AND source NOT IN (?,?)")?
+        .execute(params![NATIVE, entry, FILE, LIBRARY])?;
+    Ok(())
+}
+
+pub(super) fn looked_up(db: &Connection, entry: &str, found: &[LookedUp], now: i64) -> Result<bool> {
+    let written = |fields: &BTreeMap<String, Value>| serde_json::to_string(fields).map_err(|_| UNREADABLE);
+    let before = records(db, entry)?
+        .into_iter()
+        .filter_map(|record| match record.source {
+            Source::Plugin { id, link } => Some((id, link, record.fields, record.identifiers)),
+            Source::File | Source::Library | Source::Person(_) => None,
+        })
+        .collect::<Vec<_>>();
+    let wanted = found
+        .iter()
+        .map(|one| {
+            let identifiers = one
+                .identifiers
+                .iter()
+                .chain(&one.works)
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            let identifiers = identifiers.into_iter().collect::<Vec<_>>();
+            (one.source.clone(), one.link.clone(), one.fields.clone(), identifiers)
+        })
+        .collect::<Vec<_>>();
+    if before == wanted {
+        return Ok(false);
+    }
+    drop_found(db, entry)?;
+    for (position, one) in (1_i64..).zip(found) {
+        let id = wordperch_store::uuid()?;
+        db.prepare_cached(
+            "INSERT INTO book_record(id,connection_id,book,source,source_version,reference,shape,fetched_at,fields,position,link)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        )?
+        .execute(params![
+            id,
+            NATIVE,
+            entry,
+            one.source,
+            one.version,
+            one.reference,
+            SHAPE,
+            now,
+            written(&one.fields)?,
+            position,
+            one.link
+        ])?;
+        for (level, identifiers) in [("edition", &one.identifiers), ("work", &one.works)] {
+            for Identifier { kind, value } in identifiers {
+                db.prepare_cached("INSERT OR IGNORE INTO book_identifier(record_id,level,kind,value) VALUES(?,?,?,?)")?
+                    .execute(params![id, level, kind, value])?;
+            }
+        }
     }
     settle(db, entry, now)?;
     Ok(true)

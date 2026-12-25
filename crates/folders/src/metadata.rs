@@ -150,6 +150,7 @@ fn digital(path: &Path, ext: &str) -> Inspected<(epub::Metadata, epub::CatalogFi
 
 pub(crate) struct Read {
     pub(crate) metadata: Metadata,
+    pub(crate) named_after_file: bool,
     pub(crate) filed_as: Vec<(String, String)>,
 }
 
@@ -169,11 +170,10 @@ pub(crate) fn read(file: &File, name: &str) -> Inspected<Read> {
         .collect::<Vec<_>>();
     identifiers.sort();
     identifiers.dedup();
+    let title = info.title.filter(|title| !title.trim().is_empty());
+    let named_after_file = title.is_none();
     let metadata = Metadata {
-        title: info
-            .title
-            .filter(|title| !title.trim().is_empty())
-            .unwrap_or_else(|| base.rsplit('/').next().unwrap_or(base).to_owned()),
+        title: title.unwrap_or_else(|| base.rsplit('/').next().unwrap_or(base).to_owned()),
         authors: info.creators,
         language: info.languages.into_iter().next(),
         publisher: info.publisher,
@@ -188,6 +188,7 @@ pub(crate) fn read(file: &File, name: &str) -> Inspected<Read> {
     };
     Ok(Read {
         metadata,
+        named_after_file,
         filed_as: fields.filed_as,
     })
 }

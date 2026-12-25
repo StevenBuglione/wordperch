@@ -214,6 +214,7 @@ fitting::trait Placing< D : Db >::fn placed (db : & D :: Conn , copy : & str) ->
 fitting::trait Placing< D : Db >::fn refused (db : & D :: Conn , copy : & str) -> Result < Refused , D :: Failure >
 fitting::trait Placing< D : Db >::fn shelf (db : & D :: Conn , view : & View , private : bool) -> Result < Shelf , D :: Failure >
 fitting::trait Placing< D : Db >::fn undo (db : & D :: Conn , copy : Copy < '_ >) -> Result < Placement , D :: Failure >
+fitting::trait Placing< D : Db >::fn wait (db : & D :: Conn , copy : & str) -> Result < () , D :: Failure >
 fonts::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Font { pub id : String , pub family : String , pub style : String , pub weight : i32 , pub italic : bool , pub variable : bool , pub format : String , pub file_name : String , pub scripts : Vec < String > , pub size : i64 , pub sha256 : String , pub created_at : i64 , }
 fonts::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Fonts { pub fonts : Vec < Font > , pub max_file_bytes : i64 , pub max_fonts : i32 , pub max_total_bytes : i64 , }
 fonts::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields)] pub struct Rename { pub family : String , }

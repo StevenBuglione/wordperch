@@ -87,6 +87,7 @@ pub(super) async fn reorder<S: Services>(
     }
     api.db(move |store| store.write(|tx| Ok(S::Sources::set_order(tx, subject, &order)?)))
         .await?;
+    api.adding.sources_changed();
     said::again(api).await?;
     Ok(())
 }

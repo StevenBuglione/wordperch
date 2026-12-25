@@ -1299,6 +1299,61 @@
         }
       }
     },
+    "/api/v2/me/added-books/{id}/search": {
+      "post": {
+        "operationId": "searchAddedBook",
+        "description": "Asks the outside sources that are on which book this could be. Answer with one of the candidates to take it. Nothing changes before that.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookSearch"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "What they found, in the admin's order of sources",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookSearched"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/added-books/{id}/lookup": {
+      "post": {
+        "operationId": "lookUpAddedBook",
+        "description": "Looks the book up again in every source that is on. What a person changed stays, and no question comes back.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The book, being looked up",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBook"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "leaveAddedBookAsItIs",
+        "description": "Goes back to what the file says: everything people changed and sources found is taken off, and the book is not looked up again by itself.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The book as its file has it",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBook"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/shared-books/{id}": {
       "get": {
         "operationId": "sharedBook",
@@ -12563,10 +12618,14 @@
           "question": {
             "$ref": "#/components/schemas/AddedBookQuestion",
             "description": "What WordPerch was not sure about. The book can be read all the same, and the question may stay open."
+          },
+          "lookup": {
+            "$ref": "#/components/schemas/AddedBookLookup",
+            "description": "How far looking the book up has come. Left out when no source is asked about it."
           }
         }
       },
-      "AddedBookAbout": {"type": "string", "enum": ["book", "series", "author"]},
+      "AddedBookAbout": {"type": "string", "enum": ["book", "series", "author", "record"]},
       "AddedBookAnswer": {
         "type": "object",
         "additionalProperties": false,
@@ -12605,6 +12664,11 @@
           "number": {"type": "number"},
           "cover": {"type": "string", "description": "The id of a book whose cover can stand for it."},
           "library": {"type": "string", "description": "The connected library it is in. Left out for WordPerch's own."},
+          "source": {
+            "type": "string",
+            "description": "The outside source that has it, as people know it. Only when the question is about a record."
+          },
+          "published": {"type": "string", "description": "When it came out: a year or a date. Only with a source."},
           "why": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookWhy"}}
         }
       },
@@ -12670,7 +12734,9 @@
             "type": "boolean",
             "description": "True when the person is the one asking. Only with the kind person."
           },
-          "id": {"type": "string", "description": "The plugin that found it. Only with the kind source."}
+          "id": {"type": "string", "description": "The plugin that found it. Only with the kind source."},
+          "name": {"type": "string", "description": "The source as people know it. Only with the kind source."},
+          "link": {"type": "string", "description": "Its page about the book. Only with the kind source."}
         }
       },
       "AddedBookDetailSourceKind": {"type": "string", "enum": ["file", "person", "library", "source", "connection"]},
@@ -12743,6 +12809,7 @@
           "source": {"$ref": "#/components/schemas/AddedBookDetailSource"}
         }
       },
+      "AddedBookIdentity": {"type": "string", "enum": ["looking", "certain", "asking", "unknown"]},
       "AddedBookInput": {
         "type": "object",
         "additionalProperties": false,
@@ -12769,6 +12836,21 @@
           "formats": {"type": "array", "items": {"type": "string"}}
         }
       },
+      "AddedBookLookup": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["identity", "filling"],
+        "properties": {
+          "identity": {
+            "$ref": "#/components/schemas/AddedBookIdentity",
+            "description": "Whether the outside sources know which book this is."
+          },
+          "filling": {
+            "type": "boolean",
+            "description": "Whether sources are still being asked for more about a book that is known."
+          }
+        }
+      },
       "AddedBookOf": {
         "type": "object",
         "additionalProperties": false,
@@ -12791,7 +12873,10 @@
         "properties": {
           "id": {"type": "string"},
           "about": {"$ref": "#/components/schemas/AddedBookAbout"},
-          "subject": {"type": "string", "description": "What the file says: its title, its series or its author."},
+          "subject": {
+            "type": "string",
+            "description": "What the file says: its title, its series or its author. With record, its title."
+          },
           "candidates": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/AddedBookCandidate"},
@@ -12802,6 +12887,32 @@
       "AddedBookReason": {
         "type": "string",
         "enum": ["unsupported", "protected", "damaged", "chapter_too_long", "empty", "changed", "no_space", "server"]
+      },
+      "AddedBookSearch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {"type": "string"},
+          "author": {"type": "string"},
+          "isbn": {"type": "string", "description": "With it, only the number is looked for."}
+        }
+      },
+      "AddedBookSearched": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question", "candidates", "silent"],
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "What to answer with, together with a candidate. Another search takes its place."
+          },
+          "candidates": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookCandidate"}},
+          "silent": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The sources that could not answer now, as people know them."
+          }
+        }
       },
       "AddedBookSeries": {
         "type": "object",
@@ -12821,12 +12932,16 @@
       "AddedBooks": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["limits", "mayAdd", "startsAs", "items"],
+        "required": ["limits", "mayAdd", "mayLookUp", "startsAs", "items"],
         "properties": {
           "limits": {"$ref": "#/components/schemas/AddedBookLimits"},
           "mayAdd": {
             "type": "boolean",
             "description": "Whether this person may add books. Without it they still see and remove what they added."
+          },
+          "mayLookUp": {
+            "type": ["boolean", "null"],
+            "description": "True when at least one outside source for books is on, so a book can be looked up and searched for. Otherwise it is left out."
           },
           "startsAs": {"$ref": "#/components/schemas/AddedBookAudience"},
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBook"}}

@@ -93,6 +93,10 @@ fn split(template: &str, positional: &[Piece], named: &[(String, Piece)]) -> Opt
                 } else {
                     return None;
                 };
+                if text.ends_with("LIMIT ") && matches!(piece, Piece::Local(_)) {
+                    text.push('1');
+                    continue;
+                }
                 pieces.push(Piece::Text(std::mem::take(&mut text)));
                 pieces.push(piece);
             }
@@ -138,6 +142,14 @@ mod tests {
                 text("y"),
                 text(" {}"),
             ])
+        );
+    }
+
+    #[test]
+    fn a_limit_written_into_a_statement_is_a_number() {
+        assert_eq!(
+            read(r#"format!("SELECT 1 FROM t LIMIT {most} OFFSET ?")"#),
+            Some(vec![text("SELECT 1 FROM t LIMIT 1 OFFSET ?")])
         );
     }
 

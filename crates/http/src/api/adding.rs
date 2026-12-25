@@ -2,6 +2,7 @@ pub(super) mod book;
 mod checking;
 mod details;
 mod fitting;
+mod looking;
 mod placed;
 pub(super) mod shared;
 mod shown;
@@ -54,6 +55,9 @@ pub(super) enum Route {
     Restore(String, String),
     Answer(String),
     Undo(String),
+    Search(String),
+    LookUp(String),
+    LeaveAsItIs(String),
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
@@ -78,6 +82,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::PUT, [id, "audience"]) => Route::Share((*id).to_owned()),
         (&Method::PUT, [id, "answer"]) => Route::Answer((*id).to_owned()),
         (&Method::POST, [id, "undo"]) => Route::Undo((*id).to_owned()),
+        (&Method::POST, [id, "search"]) => Route::Search((*id).to_owned()),
+        (&Method::POST, [id, "lookup"]) => Route::LookUp((*id).to_owned()),
+        (&Method::DELETE, [id, "lookup"]) => Route::LeaveAsItIs((*id).to_owned()),
         (&Method::GET, [id, "details"]) => Route::Details((*id).to_owned()),
         (&Method::PUT, [id, "details", field]) => Route::Edit((*id).to_owned(), (*field).to_owned()),
         (&Method::DELETE, [id, "details", field]) => Route::Restore((*id).to_owned(), (*field).to_owned()),
@@ -108,6 +115,9 @@ async fn answer<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -
         Route::Restore(id, field) => details::restore(api, &call.parts, id, field).await,
         Route::Answer(id) => fitting::answer(api, call, id).await,
         Route::Undo(id) => fitting::undo(api, &call.parts, id).await,
+        Route::Search(id) => looking::search(api, call, id).await,
+        Route::LookUp(id) => looking::again(api, &call.parts, id).await,
+        Route::LeaveAsItIs(id) => looking::leave(api, &call.parts, id).await,
     }
 }
 
@@ -183,6 +193,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
             formats: FORMATS.map(str::to_owned).to_vec(),
         },
         may_add: who.may::<S>(Permission::Upload),
+        may_look_up: api.adding.looking.on().then_some(true),
         starts_as: wire_audience(starts_as(&who, may_share)),
         items: items.items,
     }))
@@ -344,6 +355,7 @@ pub(super) fn forget<S: Services>(db: &Connection, reader: &str, now: i64) -> wo
         return Ok(Vec::new());
     };
     S::LibraryMembers::drop_private(db, &gone.library)?;
+    looking::keep_listed::<S>(db)?;
     Ok(gone.books)
 }
 

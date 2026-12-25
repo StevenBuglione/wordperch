@@ -7545,6 +7545,7 @@ name = "wordperch-sources"
 version = "0.0.0"
 dependencies = [
  "rusqlite",
+ "serde",
  "serde_json",
  "wordperch-content",
  "wordperch-sources-api",
