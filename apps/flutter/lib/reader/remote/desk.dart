@@ -91,7 +91,23 @@ class RemoteDesk extends ChangeNotifier {
 
   ReadingWay? get way => wayNamed(now?.mode);
 
+  bool _hushed = false;
+
+  void hush() {
+    if (_hushed || !(now?.playing ?? false)) return;
+    _hushed = true;
+    unawaited(send('pause', expect: {'playing': false}));
+  }
+
+  void goOn() {
+    if (!_hushed) return;
+    _hushed = false;
+    if (now?.playing ?? true) return;
+    unawaited(send('play', expect: {'playing': true}));
+  }
+
   void playPause() {
+    _hushed = false;
     final playing = now?.playing ?? false;
     unawaited(send(playing ? 'pause' : 'play', expect: {'playing': !playing}));
   }
