@@ -115,7 +115,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   ListeningItem? get reading => listening.item;
   @override
-  void listen(CatalogBook book) => unawaited(read(book, null, null, true));
+  void listen(CatalogBook book) => unawaited(hear(book));
   @override
   void stopListening() => unawaited(listening.finish());
   @override
@@ -800,7 +800,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             book,
             open: open,
             read: (book, {href, citation, listen = false}) =>
-                unawaited(read(book, href, citation, listen)),
+                unawaited(listen ? hear(book) : read(book, href, citation)),
           )
         : ListenableBuilder(
             listenable: shelfChanges,
@@ -813,8 +813,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                   book,
                   open,
                   read,
-                  listen: (book) =>
-                      read(book, null, null, true, null, localDock),
+                  listen: (book) => hear(book, localDock),
                   dock: shelfPlayer(context, key: localDock),
                   navigation: nestedNavigation,
                 ),
@@ -853,11 +852,27 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (parked != null) {
       return parked.player.canPause
           ? parked.player.toggle()
-          : unawaited(read(parked.book));
+          : unawaited(speak(parked.book));
     }
     final book = (await session.home).featured;
-    if (book != null && mounted && !atBook) unawaited(read(book));
+    if (book != null && mounted && !atBook) unawaited(speak(book));
   }
+
+  Future<void> speak(CatalogBook book) =>
+      read(book, null, null, false, null, null, null, null, null, true);
+
+  Future<void> hear(CatalogBook book, [GlobalKey? dock]) => read(
+    book,
+    null,
+    null,
+    true,
+    null,
+    dock,
+    null,
+    null,
+    null,
+    displayOf(context).couch,
+  );
 
   Future<void> read(
     CatalogBook book, [
@@ -869,6 +884,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Rect? lifted,
     ReadingLaunch? launch,
     HeldMove? move,
+    bool speaks = false,
   ]) async {
     if (listening.saving) return;
     final parked = listening.item;
@@ -941,6 +957,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
               if (session.api.isDisplay) controlDocked(player);
             },
             startListening: listen,
+            speaks: speaks,
             move: move,
             onReturn: session.rememberReading,
             person: person,
@@ -956,6 +973,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       href = null;
       citation = null;
       listen = false;
+      speaks = false;
       move = null;
       person = null;
       if (!mounted) return;
@@ -1147,7 +1165,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ? homeScroll
           : null,
       resume: displayOf(context).couch ? resume : null,
-      listen: (book) => read(book, null, null, true),
+      listen: hear,
       passage: (mark) => unawaited(openMark(mark)),
       talk: session.reader.canAsk && newChatOn(context) ? hub : null,
       listeningBook: listening.visibleItem?.book.id,
