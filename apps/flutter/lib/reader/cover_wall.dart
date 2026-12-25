@@ -64,14 +64,18 @@ const _bindings = [
 
 class CoverWall extends StatefulWidget {
   const CoverWall(this.api, this.child, {super.key});
-  final Api api;
+  final Api? api;
   final Widget child;
   @override
   State<CoverWall> createState() => _Wall();
 }
 
 class _Wall extends State<CoverWall> {
-  late final loaded = showcase(widget.api);
+  late final loaded = switch (widget.api) {
+    final api? => showcase(api),
+    null => Future.value(const <Uint8List>[]),
+  };
+  bool get _couch => widget.api?.isDisplay ?? true;
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
@@ -81,8 +85,7 @@ class _Wall extends State<CoverWall> {
           child: RepaintBoundary(
             child: LayoutBuilder(
               builder: (c, b) {
-                final tv = widget.api.isDisplay,
-                    phone = !tv && b.maxWidth < 600;
+                final tv = _couch, phone = !tv && b.maxWidth < 600;
                 final canvas = phone ? Tones.of(c).canvas : base;
                 final fade = math.min(186.0, b.maxHeight);
                 if (!tv && b.maxHeight < 540) {
@@ -202,7 +205,7 @@ class _Wall extends State<CoverWall> {
     }
     return Image.memory(
       covers[id % covers.length],
-      cacheWidth: widget.api.isDisplay ? 520 : 300,
+      cacheWidth: _couch ? 520 : 300,
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => placeholder,
     );

@@ -394,7 +394,7 @@ class LibrarySession extends ChangeNotifier {
 
   Future<MemoryImage?> cover(String id) {
     final found = _covers.remove(id);
-    if (_covers.length >= (api.isDisplay ? 36 : 120)) {
+    if (_covers.length >= (api.isDisplay ? 96 : 120)) {
       final oldest = _covers.keys.first;
       final _ = _visibleCovers.remove(oldest);
       final _ = _covers.remove(oldest);

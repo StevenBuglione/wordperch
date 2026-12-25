@@ -21,8 +21,8 @@ class CouchFrame extends StatefulWidget {
   final List<CouchTab> tabs;
   final int chosen;
   final ValueChanged<int> choose;
-  final Widget Function(FocusNode node) account;
-  final Widget light;
+  final Widget account;
+  final Widget Function(bool atTop) light;
   final Widget? dock;
   final bool Function()? step;
 
@@ -53,7 +53,6 @@ class CouchFrameState extends State<CouchFrame> {
     canRequestFocus: false,
     skipTraversal: true,
   );
-  final _account = FocusNode(debugLabel: 'Account');
   final _nodes = <Object, FocusNode>{};
   final _scopes = <Object, FocusScopeNode>{};
   final _down = <Object, bool>{};
@@ -87,7 +86,7 @@ class CouchFrameState extends State<CouchFrame> {
   void dispose() {
     _resting?.cancel();
     _entering?.cancel();
-    for (final node in [_keys, _bar, _dock, _gate, _account]) {
+    for (final node in [_keys, _bar, _dock, _gate]) {
       node.dispose();
     }
     for (final node in _nodes.values) {
@@ -248,7 +247,11 @@ class CouchFrameState extends State<CouchFrame> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Positioned.fill(child: IgnorePointer(child: widget.light)),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: widget.light(!(_down[_here] ?? false)),
+              ),
+            ),
             Positioned.fill(
               child: Focus(
                 focusNode: _gate,
@@ -292,7 +295,7 @@ class CouchFrameState extends State<CouchFrame> {
                     chosen: widget.chosen,
                     nodes: [for (final tab in widget.tabs) _node(tab.id)],
                     open: _openTab,
-                    account: widget.account(_account),
+                    account: widget.account,
                   ),
                 ),
               ),

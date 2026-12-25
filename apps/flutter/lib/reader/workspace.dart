@@ -33,6 +33,9 @@ import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
 import 'device_style.dart';
+import 'front/couch/library.dart';
+import 'front/couch/search.dart';
+import 'front/couch/shell.dart';
 import 'held_book.dart';
 import 'held_place.dart';
 import 'highlights/view.dart';
@@ -603,6 +606,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void dispose() {
     if (!session.api.isDisplay) const SystemShelf().stop();
     homeScroll.dispose();
+    search.dispose();
     resume.dispose();
     homeTab.dispose();
     notebookTab.dispose();
@@ -1049,6 +1053,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       talk: session.reader.canAsk && newChatOn(context) ? hub : null,
       listeningBook: listening.visibleItem?.book.id,
     ),
+    Destination.library when displayOf(context).couch => CouchLibrary(
+      session,
+      open,
+    ),
     Destination.library => LibraryTab(
       session,
       search,
@@ -1056,12 +1064,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       read: read,
       back: leaveSearch,
       close: () => selectLink(const ReaderLocation(['library'])),
-      change: (term) {
-        search.edit(term);
-        if (selected == Destination.library) {
-          routes?.root(address(selected));
-        }
-      },
+      change: searched,
       last: lastBook,
       ask: (book, question) => openChat(
         null,
@@ -1282,6 +1285,42 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ),
       ],
     );
+    if (d.couch) {
+      return CouchShell(
+        session,
+        doors: [
+          for (final item in CouchShell.tabs(prefs, chats: chats))
+            (
+              item: item,
+              page: used.contains(item) ? page(item) : const SizedBox.shrink(),
+            ),
+        ],
+        search: search.query == null
+            ? const SizedBox.shrink()
+            : CouchSearch(
+                session,
+                search,
+                open: open,
+                visit: visitPassage,
+                person: (book, name) =>
+                    unawaited(read(book, null, null, false, name)),
+                ask: (question) =>
+                    unawaited(openChat(null, question: question, askNow: true)),
+                change: searched,
+              ),
+        selected: selected,
+        searching: selected == Destination.library && search.searching,
+        select: selectTab,
+        find: findBooks,
+        step: couchStep,
+        account: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 20,
+          children: [activity, account],
+        ),
+        player: player,
+      );
+    }
     final aside = player == null
         ? null
         : PlayerAside(
@@ -1334,6 +1373,32 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           : null,
       child: frame,
     );
+  }
+
+  bool couchStep() {
+    if (selected == Destination.ask && showingHistory) {
+      showHistory(false);
+      return true;
+    }
+    if (selected != Destination.notebook) return false;
+    if (highlights) {
+      if (highlightView.currentState?.clear() != true) setHighlights(false);
+      return true;
+    }
+    return notebookKey.currentState?.back() == true;
+  }
+
+  @override
+  void searchFor(String words) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (!search.searching) searchOrigin = selected;
+    search.ask(words);
+    tab(Destination.library, reopen: true);
+  }
+
+  void searched(String term) {
+    search.edit(term);
+    if (selected == Destination.library) routes?.root(address(selected));
   }
 
   void back() {

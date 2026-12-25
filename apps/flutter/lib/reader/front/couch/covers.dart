@@ -57,7 +57,7 @@ class CoverCell extends StatelessWidget {
             height: height,
             child: Align(
               alignment: AlignmentDirectional.bottomStart,
-              child: Lifted(radius: 8, child: cover),
+              child: cover,
             ),
           ),
           AnimatedContainer(
@@ -137,7 +137,6 @@ class BookLane extends StatelessWidget {
             start: start,
             count: books.length + (all == null ? 0 : 1),
             width: cover.width,
-            space: CouchSize.space,
             height: CoverCell.extent(
               context,
               cover.height,
@@ -192,20 +191,21 @@ Widget bookCell(
 );
 
 class AllCell extends StatelessWidget {
-  const AllCell(this.name, {super.key});
+  const AllCell(this.name, {this.size = CouchSize.cover, super.key});
   final String name;
+  final Size size;
 
   @override
   Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
+    alignment: AlignmentDirectional.topStart,
     child: Lifted(
       radius: 14,
       child: LitInk(
         Standing.of(context),
         child: Builder(
           builder: (context) => Container(
-            width: CouchSize.cover.width,
-            height: CouchSize.cover.height,
+            width: size.width,
+            height: size.height,
             alignment: Alignment.center,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(

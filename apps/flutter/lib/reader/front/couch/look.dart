@@ -26,13 +26,19 @@ abstract final class CouchSize {
 }
 
 class CouchHeading extends StatelessWidget {
-  const CouchHeading(this.title, {this.why, super.key});
+  const CouchHeading(
+    this.title, {
+    this.why,
+    this.edge = CouchSize.edge,
+    super.key,
+  });
   final String title;
   final String? why;
+  final double edge;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(CouchSize.edge, 0, CouchSize.edge, 24),
+    padding: EdgeInsets.fromLTRB(edge, 0, edge, 24),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -105,10 +111,23 @@ class CouchPage extends StatelessWidget {
 }
 
 class CouchTop extends StatelessWidget {
-  const CouchTop(this.title, {this.note, this.trailing, super.key});
+  const CouchTop(this.title, {this.note, this.more, this.trailing, super.key});
   final String title;
-  final String? note;
+  final String? note, more;
   final Widget? trailing;
+
+  static Widget sliver(
+    BuildContext context,
+    String title, {
+    String? note,
+    String? more,
+    Widget? trailing,
+  }) => SliverToBoxAdapter(
+    child: Padding(
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 24),
+      child: CouchTop(title, note: note, more: more, trailing: trailing),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -134,7 +153,11 @@ class CouchTop extends StatelessWidget {
               ),
               if (note case final line?) ...[
                 gap(6),
-                text(line, CouchSize.body, color: quiet(context), lines: 1),
+                text(line, CouchSize.body, color: quiet(context), lines: 2),
+              ],
+              if (more case final line?) ...[
+                gap(12),
+                text(line, CouchSize.title, lines: 3, height: 1.4),
               ],
             ],
           ),

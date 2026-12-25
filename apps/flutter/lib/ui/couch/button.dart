@@ -48,11 +48,12 @@ class CouchButton extends StatelessWidget {
               color: Standing.of(context) ? null : ink.withValues(alpha: .16),
               borderRadius: BorderRadius.circular(height),
             ),
-            alignment: Alignment.center,
+            alignment: round ? Alignment.center : null,
             child: round
                 ? WpGlyph(icon, size: 32, color: ink)
                 : Row(
                     mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 14,
                     children: [
                       if (icon case final mark?)

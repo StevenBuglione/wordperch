@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../access_scope.dart';
+import '../adaptive.dart';
 import '../tokens.dart';
 import '../tones.dart';
 
@@ -95,10 +96,11 @@ class Lifted extends StatelessWidget {
     required this.child,
     this.radius = UiCorner.small,
     this.focused,
+    this.by = CouchLook.lift,
     super.key,
   });
   final Widget child;
-  final double radius;
+  final double radius, by;
   final bool? focused;
 
   @override
@@ -111,7 +113,7 @@ class Lifted extends StatelessWidget {
       curve: Curves.easeOutCubic,
       child: RepaintBoundary(child: child),
       builder: (context, amount, child) => Transform.scale(
-        scale: 1 + (CouchLook.lift - 1) * amount,
+        scale: 1 + (by - 1) * amount,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -124,6 +126,17 @@ class Lifted extends StatelessWidget {
       ),
     );
   }
+}
+
+class CoverStanding extends StatelessWidget {
+  const CoverStanding({required this.radius, required this.child, super.key});
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => televisionOf(context)
+      ? Lifted(radius: radius, child: child)
+      : RepaintBoundary(child: child);
 }
 
 class _Shade extends StatelessWidget {

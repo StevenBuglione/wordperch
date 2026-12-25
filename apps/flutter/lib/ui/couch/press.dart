@@ -110,6 +110,8 @@ class _CouchPressState extends State<CouchPress> {
       button: true,
       label: widget.name,
       excludeSemantics: true,
+      focusable: true,
+      focused: _focused,
       onTap: widget.run,
       onLongPress: widget.hold,
       child: Actions(
