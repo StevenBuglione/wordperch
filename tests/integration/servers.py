@@ -3,10 +3,13 @@
 WORDPERCH_TEST_SERVER names it: `rust`, the default and only kind, is the `wordperch` binary at WORDPERCH_RUST_SERVER
 (default target/release/wordperch), which prepares and migrates an install with its own commands and serves it.
 """
+from contextlib import closing
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 KINDS = ("rust",)
@@ -26,6 +29,22 @@ def rust_server():
     if not rust.is_file():
         sys.exit("Set WORDPERCH_RUST_SERVER to the Rust server, or build it (docs/contributing/rust.md).")
     return rust.resolve()
+
+
+def jobs_done(database, patience=600):
+    """Waits until the server at [database] has no job left to run, so a measurement counts none of its own work. A
+    sync queues the check of its covers before it ends, so there is no moment between the two without a job. The jobs
+    serve.py seeds never run."""
+    begun = time.monotonic()
+    while True:
+        with closing(sqlite3.connect(f"file:{database}?mode=ro", uri=True)) as db:
+            waiting = db.execute("SELECT kind, state, done, total FROM server_job WHERE kind<>'seeded'"
+                                 " AND state IN ('queued', 'running')").fetchall()
+        if not waiting:
+            return
+        if time.monotonic() - begun > patience:
+            raise TimeoutError(f"The server's own jobs never ended: {waiting}")
+        time.sleep(.2)
 
 
 def installed_server(env):

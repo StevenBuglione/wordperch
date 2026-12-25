@@ -39,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from conformance import ROOT, conformance  # noqa: E402
 from intelligence_demo import stop, wait_for_server  # noqa: E402
 from kavita_contract import WordPerch  # noqa: E402
-from servers import rust_server  # noqa: E402
+from servers import jobs_done, rust_server  # noqa: E402
 
 BOOKS = 20_000
 # Each path's most instructions and Kavita calls per request.
@@ -152,7 +152,10 @@ class Install:
         time.sleep(max(0, self.signed_in + HOME_CHOSEN_AFTER + 2 - time.monotonic()))
 
     def settle(self, still=1.0, patience=120):
-        """Waits until the server does nothing by itself: a finished sync still builds Home's snapshot, for one."""
+        """Waits until the server does nothing by itself: its jobs have ended, the check of every cover after the first
+        sync among them, and it has come to rest, as a finished sync still builds Home's snapshot, for one. A busy
+        machine can leave the server without a turn for a second, so rest alone doesn't tell that a job has ended."""
+        jobs_done(self.folder / "db/wordperch.sqlite3")
         begun, last, since = time.monotonic(), None, time.monotonic()
         while time.monotonic() - since < still:
             fields = Path(f"/proc/{self.process.pid}/stat").read_text().rpartition(")")[2].split()
@@ -215,10 +218,11 @@ def count(install, passes):
                                 if "instructions" in line and line.split(",")[0].isdigit())
             calls = install.calls()
             compared = max(compared, *(calls.get(route, 0) for route in CHECKED_BY))
+            routes = {route: count for route, count in sorted(calls.items()) if route not in CHECKED_BY}
             spent.append((requests, instructions, sum(calls.values()) - sum(calls.get(route, 0) for route in CHECKED_BY)))
         (_, idle, idle_calls), (requests, instructions, calls) = spent
         found[path] = {"requests": requests, "instructions": round((instructions - idle) / requests),
-                       "kavita_calls": round((calls - idle_calls) / requests, 2), "copies_compared": compared,
+                       "kavita_calls": round((calls - idle_calls) / requests, 2), "copies_compared": compared, "routes": routes,
                        "seconds": round(time.monotonic() - begun, 1)}
     return found
 
@@ -269,6 +273,7 @@ def main():
             for line in (slow := over(paths)):
                 print(f"large-library: {line}", file=sys.stderr)
             return 1 if slow else 0
+        install.settle()
         report["paths"], kept = measured(install, arg.passes)
         if arg.changed:
             install.refresh(arg.changed)

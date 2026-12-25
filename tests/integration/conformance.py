@@ -22,6 +22,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from servers import jobs_done  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 KINDS = ("rust",)
 REPLAYED = ("me", "home", "library", "book", "search", "bookmarks", "highlights", "release", "manifest", "block",
@@ -111,9 +114,11 @@ def count(command, descriptor, passes, only=None):
 
 
 def warm(command, descriptor):
-    """perf counts only the threads that exist when it attaches: a short pass first starts the ones the requests use."""
+    """perf counts only the threads that exist when it attaches: a short pass first starts the ones the requests use.
+    What the server then still does by itself, such as checking the library's covers, is waited for."""
     subprocess.run([*command, "--descriptor", str(descriptor), "replay", "--passes", "5"], cwd=ROOT, check=True,
                    stdout=subprocess.DEVNULL)
+    jobs_done(json.loads(descriptor.read_text())["servers"][0]["database"])
 
 
 def replay(command, descriptor, passes):
