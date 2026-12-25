@@ -1,3 +1,5 @@
+#[path = "../../../../plugins/sdk/rust/src/speech/places.rs"]
+mod places;
 mod sound;
 mod times;
 

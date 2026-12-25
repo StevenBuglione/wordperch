@@ -5,7 +5,7 @@ use wordperch_plugin::service::{self, Incoming, Message, ServiceError, Session};
 use wordperch_plugin::test_host::{ServiceAnswer, ServiceSession, TestHost};
 use wordperch_plugin::{
     Audio, Contributions, Destination, Passage, Plugin, Question, Reading, SpeechFailure, SpeechRequest, Summary,
-    Voice, log, storage,
+    Voice, Word, WordPlaces, log, storage,
 };
 
 const SPEAKS: &str = r#"{"id":"voice","name":"Voice","version":"1.0.0","api":2,"apiMinor":1,
@@ -418,4 +418,101 @@ fn every_way_to_break_an_assistant_is_explained() {
     explained(study(assists::<4>), "written to the log", "every log call");
     explained(study(assists::<5>), "quotes 'a key under the bridge'", "Copy the quote");
     explained(study(assists::<6>), "the chapter summary is empty", "Return an error");
+}
+
+struct TellsWords<const CASE: usize>;
+
+impl<const CASE: usize> Default for TellsWords<CASE> {
+    fn default() -> Self {
+        Self
+    }
+}
+
+struct Timed {
+    parts: Vec<Vec<u8>>,
+    words: Vec<Word>,
+}
+
+impl Reading for Timed {
+    fn audio(&self) -> Audio {
+        Audio::Mp3
+    }
+
+    fn next(&mut self) -> Result<Option<Vec<u8>>, SpeechFailure> {
+        Ok(self.parts.pop())
+    }
+
+    fn tells_words(&self) -> bool {
+        true
+    }
+
+    fn words(&mut self) -> Vec<Word> {
+        std::mem::take(&mut self.words)
+    }
+}
+
+const fn word(start: u32, end: u32, from_ms: u32, to_ms: u32) -> Word {
+    Word {
+        start,
+        end,
+        from_ms,
+        to_ms,
+    }
+}
+
+const TOLD: [&[Word]; 7] = [
+    &[word(0, 4, 0, 90), word(5, 9, 90, 200), word(29, 34, 200, 400)],
+    &[],
+    &[word(0, 3, 0, 90)],
+    &[word(5, 9, 0, 90), word(0, 4, 90, 200)],
+    &[word(0, 4, 50, 90), word(5, 9, 40, 200)],
+    &[word(0, 4, 90, 50)],
+    &[word(29, 40, 0, 90)],
+];
+
+impl<const CASE: usize> Plugin for TellsWords<CASE> {
+    fn start(&self) -> Result<Contributions, String> {
+        Ok(Contributions::default())
+    }
+
+    fn voices(&self) -> Result<Vec<Voice>, SpeechFailure> {
+        Ok(vec![voice("alto", "Alto")])
+    }
+
+    fn speak(&self, _: SpeechRequest) -> Result<Box<dyn Reading>, SpeechFailure> {
+        Ok(Box::new(Timed {
+            parts: vec![b"one".to_vec()],
+            words: TOLD[CASE].to_vec(),
+        }))
+    }
+}
+
+fn tells<const CASE: usize>() -> Option<Finding> {
+    let host: Host<TellsWords<CASE>> = || TestHost::new(SPEAKS);
+    run("reading-aloud", || reading_aloud::words_are_where_they_say(host)).err()
+}
+
+#[test]
+fn every_way_to_misplace_a_word_is_explained() {
+    assert_eq!(tells::<0>(), None);
+    explained(tells::<1>(), "told no word", "Reading::words");
+    for found in [tells::<2>(), tells::<3>(), tells::<4>(), tells::<5>(), tells::<6>()] {
+        explained(found, "that word is never marked", "WordPlaces");
+    }
+}
+
+#[test]
+fn a_services_words_are_found_in_the_text() {
+    let mut places = WordPlaces::new("Zoë 🐦 sang the anthem. The well-nigh last don't.");
+    assert_eq!(places.find("zoë,"), Some((0, 3)));
+    assert_eq!(places.find("the"), Some((11, 14)));
+    assert_eq!(places.find("The"), Some((23, 26)));
+    assert_eq!(places.find("elsewhere"), None);
+    assert_eq!(places.find("well-nigh"), Some((27, 36)));
+    assert_eq!(places.find("..."), None);
+    assert_eq!(places.find("don't"), Some((42, 47)));
+    assert_eq!(places.find("sang"), None);
+    let mut far = WordPlaces::new("one two three four five six");
+    assert_eq!(far.find("six"), None);
+    assert_eq!(far.find("four"), Some((14, 18)));
 }

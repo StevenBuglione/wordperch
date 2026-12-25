@@ -243,7 +243,10 @@ fn check_interfaces(engine: &Engine, component: &Component, testing: bool) -> Re
 
 pub(super) fn exports(engine: &Engine, component: &Component, interface: &str) -> bool {
     let export = format!("wordperch:plugin/{interface}{VERSION}");
-    component.component_type().exports(engine).any(|(name, _)| name == export)
+    component
+        .component_type()
+        .exports(engine)
+        .any(|(name, _)| name == export)
 }
 
 fn check_provided(engine: &Engine, component: &Component, manifest: &Manifest) -> Result<(), InvalidPlugin> {

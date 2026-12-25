@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 
 use wordperch_speech_api::{Audio, Word as Heard};
 
+use super::places::{Place, can_follow, index};
 use super::sound::Sound;
 use crate::bindings::speech_times::exports::wordperch::plugin::speech_times::Word;
 
@@ -12,30 +13,8 @@ pub(super) struct Times {
     text: Vec<char>,
     sound: Sound,
     waiting: VecDeque<Word>,
-    after: (u32, u32),
+    last: Option<Place>,
     left_out: usize,
-}
-
-const fn is_written_without_spaces(letter: char) -> bool {
-    matches!(
-        letter,
-        '\u{0E00}'..='\u{0EFF}'
-            | '\u{1000}'..='\u{109F}'
-            | '\u{1780}'..='\u{17FF}'
-            | '\u{2E80}'..='\u{31FF}'
-            | '\u{3400}'..='\u{9FFF}'
-            | '\u{F900}'..='\u{FAFF}'
-            | '\u{20000}'..='\u{3FFFF}'
-    )
-}
-
-fn is_one_word(before: Option<&char>, after: Option<&char>) -> bool {
-    let joins = |letter: &char| letter.is_alphanumeric() && !is_written_without_spaces(*letter);
-    before.is_some_and(joins) && after.is_some_and(joins)
-}
-
-fn place(at: u32) -> usize {
-    usize::try_from(at).unwrap_or(usize::MAX)
 }
 
 impl Times {
@@ -45,28 +24,21 @@ impl Times {
             text: text.chars().collect(),
             sound,
             waiting: VecDeque::new(),
-            after: (0, 0),
+            last: None,
             left_out: 0,
         })
     }
 
-    fn is_sound(&self, word: Word) -> bool {
-        let (end, from) = self.after;
-        let (starts, ends) = (place(word.start), place(word.end));
-        let ordered = word.start >= end && word.end > word.start && word.from_ms >= from && word.to_ms >= word.from_ms;
-        ordered
-            && self
-                .text
-                .get(starts..ends)
-                .is_some_and(|word| word.iter().any(|letter| letter.is_alphanumeric()))
-            && !is_one_word(starts.checked_sub(1).and_then(|at| self.text.get(at)), self.text.get(starts))
-            && !is_one_word(ends.checked_sub(1).and_then(|at| self.text.get(at)), self.text.get(ends))
-    }
-
     pub(super) fn tell(&mut self, words: Vec<Word>) {
         for word in words {
-            if self.is_sound(word) {
-                self.after = (word.end, word.from_ms);
+            let place = Place {
+                start: word.start,
+                end: word.end,
+                from_ms: word.from_ms,
+                to_ms: word.to_ms,
+            };
+            if can_follow(&self.text, self.last, place) {
+                self.last = Some(place);
                 self.waiting.push_back(word);
             } else {
                 self.left_out += 1;
@@ -79,7 +51,7 @@ impl Times {
     }
 
     fn units(&self, at: u32) -> u32 {
-        let before = self.text.iter().take(place(at));
+        let before = self.text.iter().take(index(at));
         u32::try_from(before.map(|letter| letter.len_utf16()).sum::<usize>()).unwrap_or(u32::MAX)
     }
 
@@ -145,7 +117,7 @@ mod tests {
         out.extend(times.end());
         let units: Vec<u16> = text.encode_utf16().collect();
         let shown = out.iter().map(|word| {
-            let range = place(word.start)..place(word.end);
+            let range = index(word.start)..index(word.end);
             (String::from_utf16(&units[range]).unwrap(), word.from_ms, word.to_ms)
         });
         (shown.collect(), times.left_out())
@@ -159,7 +131,10 @@ mod tests {
     fn a_word_is_named_in_the_units_a_reader_counts_in() {
         let words = [word(0, 3, 0, 200), word(6, 10, 200, 480), word(12, 16, 500, 700)];
         assert_eq!(kept(TEXT, &words), ["Zoë", "sang", "Then"]);
-        assert_eq!(kept(TEXT, &[word(21, 25, 0, 90), word(26, 30, 90, 200)]), ["well", "nigh"]);
+        assert_eq!(
+            kept(TEXT, &[word(21, 25, 0, 90), word(26, 30, 90, 200)]),
+            ["well", "nigh"]
+        );
     }
 
     #[test]
@@ -179,7 +154,11 @@ mod tests {
             word(12, 16, 700, 600),
             word(u32::MAX - 1, u32::MAX, 700, 800),
         ] {
-            assert_eq!(told(TEXT, &[good, bad]), (vec![("sang".to_owned(), 200, 480)], 1), "{bad:?}");
+            assert_eq!(
+                told(TEXT, &[good, bad]),
+                (vec![("sang".to_owned(), 200, 480)], 1),
+                "{bad:?}"
+            );
             let after = word(17, 20, 720, 800);
             assert_eq!(kept(TEXT, &[good, bad, after]), ["sang", "she"], "{bad:?}");
         }

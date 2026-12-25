@@ -803,6 +803,7 @@ dependencies = [
 name = "wordperch-sample-hello-voice"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "serde",
  "serde_json",
  "wordperch-plugin",

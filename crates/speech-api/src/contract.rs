@@ -9,7 +9,8 @@ use std::time::Duration;
 use crate::{Audio, Failure, MOST_TEXT, Reading, Request, Speaker};
 
 pub use times::{
-    WORDS, a_voice_without_times_says_so, a_word_past_the_sound_is_never_told, silence, word_times_arrive_with_the_audio,
+    WORDS, a_voice_without_times_says_so, a_word_past_the_sound_is_never_told, silence,
+    word_times_arrive_with_the_audio,
 };
 
 pub use choices::{a_changed_destination_needs_a_new_yes, the_service_keeps_its_key_until_it_is_replaced};

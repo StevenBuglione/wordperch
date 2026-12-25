@@ -283,7 +283,13 @@ mod tests {
         let odd = b"LIST\x03\0\0\0abc\0";
         let open = [start.as_slice(), odd, b"data\xff\xff\xff\xff", &[0; 8000]].concat();
         each_way(Audio::Wav, &open, 500);
-        let closed = [start.as_slice(), b"data\x80\x3e\0\0", &[0; 16_000], b"LIST\x04\0\0\0abcd"].concat();
+        let closed = [
+            start.as_slice(),
+            b"data\x80\x3e\0\0",
+            &[0; 16_000],
+            b"LIST\x04\0\0\0abcd",
+        ]
+        .concat();
         each_way(Audio::Wav, &closed, 1000);
     }
 

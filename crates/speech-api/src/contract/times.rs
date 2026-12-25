@@ -21,7 +21,11 @@ pub fn silence(frames: usize) -> Vec<u8> {
 fn spoken(words: &[Word]) -> Vec<(String, u32, u32)> {
     let units: Vec<u16> = TEXT.encode_utf16().collect();
     let place = |at: u32| usize::try_from(at).unwrap_or(usize::MAX);
-    let word = |word: &Word| units.get(place(word.start)..place(word.end)).map(String::from_utf16_lossy);
+    let word = |word: &Word| {
+        units
+            .get(place(word.start)..place(word.end))
+            .map(String::from_utf16_lossy)
+    };
     words
         .iter()
         .map(|one| (word(one).unwrap_or_default(), one.from_ms, one.to_ms))
@@ -29,7 +33,10 @@ fn spoken(words: &[Word]) -> Vec<(String, u32, u32)> {
 }
 
 fn expected(words: &[(&str, u32, u32)]) -> Vec<(String, u32, u32)> {
-    words.iter().map(|(word, from, to)| ((*word).to_owned(), *from, *to)).collect()
+    words
+        .iter()
+        .map(|(word, from, to)| ((*word).to_owned(), *from, *to))
+        .collect()
 }
 
 async fn rest(reading: &mut dyn Reading) -> Vec<Word> {
@@ -49,7 +56,11 @@ pub async fn word_times_arrive_with_the_audio(bench: Bench) {
     let first = reading.next().await.expect("audio").expect("a first part");
     assert_eq!(first, silence(40));
     let (early, late) = WORDS.split_at(4);
-    assert_eq!(spoken(&reading.words()), expected(early), "before the service has finished");
+    assert_eq!(
+        spoken(&reading.words()),
+        expected(early),
+        "before the service has finished"
+    );
     assert_eq!(reading.words(), Vec::new(), "each word is told once");
     bench.service.finishes();
     assert_eq!(spoken(&rest(&mut *reading).await), expected(late));

@@ -120,8 +120,12 @@ pub(crate) fn voices(entered: Option<&str>) -> Result<Vec<Voice>, SpeechFailure>
 }
 
 pub(crate) fn speak(model: &str, request: &SpeechRequest) -> Result<Spoken, SpeechFailure> {
+    played(asked(SPEECH, model, request)?)
+}
+
+pub(crate) fn asked(path: &str, model: &str, request: &SpeechRequest) -> Result<Incoming, SpeechFailure> {
     let mut incoming = service::post_json(
-        SPEECH,
+        path,
         &Ask {
             model,
             input: &request.text,
@@ -130,9 +134,13 @@ pub(crate) fn speak(model: &str, request: &SpeechRequest) -> Result<Spoken, Spee
             speed: f64::from(request.speed_percent) / 100.0,
         },
     )?;
-    if let Some(failure) = refusal(&mut incoming) {
-        return Err(failure);
+    match refusal(&mut incoming) {
+        Some(failure) => Err(failure),
+        None => Ok(incoming),
     }
+}
+
+pub(crate) fn played(incoming: Incoming) -> Result<Spoken, SpeechFailure> {
     let kind = incoming.answer().content_type;
     let audio = audio(kind.as_deref())
         .ok_or_else(|| SpeechFailure::Failed("The speech service's answer isn't audio.".to_owned()))?;

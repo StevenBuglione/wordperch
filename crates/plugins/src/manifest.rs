@@ -278,8 +278,11 @@ mod tests {
                 "setting keys repeat",
             ]
         );
-        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":9}"#);
-        assert_eq!(minor.problems(), ["built for plugin API 2.9; this server provides 2.8"]);
+        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":10}"#);
+        assert_eq!(
+            minor.problems(),
+            ["built for plugin API 2.10; this server provides 2.9"]
+        );
     }
 
     #[test]

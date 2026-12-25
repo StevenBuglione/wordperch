@@ -11,7 +11,7 @@
     "label": "Speech service",
     "help": "The address of the service, such as https://speech.example.com. Leave out v1.",
     "key": "OPTIONAL",
-    "paths": ["v1/audio/speech", "v1/audio/voices"]
+    "paths": ["v1/audio/speech", "v1/audio/speech/timed", "v1/audio/voices"]
   },
   "data": {
     "sends": "The text being read aloud",
@@ -22,6 +22,7 @@
   },
   "settings": [
     { "key": "model", "label": "Model", "help": "The service's name for the model. Leave it empty for tts-1." },
-    { "key": "voices", "label": "Voices", "help": "Names separated by commas, for a service that can't list its voices." }
+    { "key": "voices", "label": "Voices", "help": "Names separated by commas, for a service that can't list its voices." },
+    { "key": "timed", "label": "Word times", "help": "Turn this on if the service offers v1/audio/speech/timed.", "type": "BOOLEAN" }
   ]
 }

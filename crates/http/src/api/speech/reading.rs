@@ -11,7 +11,7 @@ use wordperch_reading_api::position::Position as _;
 use wordperch_speech_api::{MOST_TEXT, Reading, Request};
 use wordperch_store::Error;
 
-use super::{Found, allowed, one, refused};
+use super::{allowed, one, refused};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, trusted, untrusted};
@@ -39,12 +39,27 @@ fn passage(text: &str, start: u32, end: u32) -> Option<String> {
     (whole && taken.chars().count() <= MOST_TEXT && !taken.trim().is_empty()).then_some(taken)
 }
 
+pub(super) struct Begun {
+    pub(super) speaker: String,
+    pub(super) reading: Box<dyn Reading>,
+    pub(super) start: u32,
+}
+
 pub(super) async fn read<S: Services>(
     api: &Arc<Api<S>>,
     call: &mut Call,
     display: bool,
     speaker: String,
 ) -> Result<Response, Stop> {
+    Ok(streamed(begin(api, call, display, speaker).await?))
+}
+
+pub(super) async fn begin<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+    speaker: String,
+) -> Result<Begun, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -61,6 +76,7 @@ pub(super) async fn read<S: Services>(
     checked_edition(api, &reader, &asked.edition, false).await?;
     let voice = asked.voice.clone();
     let speed_percent = asked.speed_percent;
+    let start = asked.start;
     let text = in_edition(api, &reader, move |db, user, _| {
         let book = S::ReadingPosition::book_of(db, &asked.edition)?.ok_or(Error::Failure("book_not_found"))?;
         if S::LibraryEvents::private_book(db, user, &book)? {
@@ -81,12 +97,16 @@ pub(super) async fn read<S: Services>(
         .speak(request)
         .await
         .map_err(|failure| refused(&failure))?;
-    Ok(streamed(&found, reading))
+    Ok(Begun {
+        speaker: found.id,
+        reading,
+        start,
+    })
 }
 
-fn streamed(found: &Found, reading: Box<dyn Reading>) -> Response {
+fn streamed(begun: Begun) -> Response {
+    let Begun { speaker, reading, .. } = begun;
     let audio = reading.audio().mime();
-    let speaker = found.id.clone();
     let parts = stream::unfold(Some((reading, speaker)), |held| async move {
         let (mut reading, speaker) = held?;
         match reading.next().await {
