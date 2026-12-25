@@ -87,6 +87,12 @@ class BookTale {
     caseSensitive: false,
   );
 
+  static String heading(ReaderStrings words, String? name) => name == null
+      ? words.librarySeries
+      : _saysSeries.hasMatch(name)
+      ? name
+      : words.couchSeriesNamed(name);
+
   String? place(ReaderStrings words, {bool short = false}) {
     final name = series, at = number;
     if (name == null) return null;

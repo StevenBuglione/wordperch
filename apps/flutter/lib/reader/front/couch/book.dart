@@ -2,32 +2,31 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/api.dart';
 import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/button.dart';
-import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/panel.dart';
-import '../../../ui/couch/standing.dart';
-import '../../../ui/wp_glyph.dart';
 import '../../book_overview.dart';
-import '../../chapter_name.dart';
 import '../../components.dart';
-import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../plugins/views.dart';
 import '../../reading_spot.dart';
 import '../../shelves.dart';
+import '../parts.dart';
+import 'chapter_place.dart';
+import 'chapters.dart';
 import 'covers.dart';
-import 'facts.dart';
+import 'here_time.dart';
+import 'hero.dart';
 import 'look.dart';
-import 'opening.dart';
+import 'nearing.dart';
+import 'tales.dart';
 import 'ways.dart';
 
-class CouchBook extends StatelessWidget {
+class CouchBook extends StatefulWidget {
   const CouchBook(
     this.session,
     this.book,
@@ -53,87 +52,196 @@ class CouchBook extends StatelessWidget {
   final VoidCallback? Function(Details details)? series;
 
   @override
+  State<CouchBook> createState() => _CouchBookState();
+}
+
+class _CouchBookState extends State<CouchBook> {
+  static const _chapters = 233.0, _tabbed = 133.0, _titleTop = 44.0;
+
+  final _scroll = ScrollController();
+  final _band = GlobalKey<CouchBandState>();
+  final _near = Nearing();
+  double _room = _chapters;
+
+  LibrarySession get session => widget.session;
+  CatalogBook get book => widget.book;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_moved);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _near.dispose();
+    super.dispose();
+  }
+
+  void _moved() {
+    final at = _band.currentState?.place;
+    if (at == null) return;
+    final goal = at - _room;
+    _near.set(goal <= 0 ? 0 : _scroll.offset / goal, _scroll.offset - goal);
+  }
+
+  @override
   Widget build(BuildContext context) => CouchPage(
     session,
     book,
     FutureBuilder<Details>(
-      future: view,
-      builder: (context, found) {
-        final details = found.data;
-        return CouchScroll([
-          SliverToBoxAdapter(
-            child: ValueListenableBuilder(
-              valueListenable: session.readingSpot,
-              builder: (context, spot, _) => _scene(
-                context,
-                details,
-                spot?.book.id == book.id ? spot : null,
-              ),
+      future: widget.view,
+      builder: (context, found) => ValueListenableBuilder(
+        valueListenable: session.readingSpot,
+        builder: (context, spot, _) => _page(
+          context,
+          found.data,
+          spot?.book.id == book.id ? spot : null,
+          found.hasError && !found.hasData ? found.error : null,
+        ),
+      ),
+    ),
+  );
+
+  Widget _page(
+    BuildContext context,
+    Details? details,
+    ReadingSpot? saved,
+    Object? failed,
+  ) => Stack(
+    fit: StackFit.expand,
+    children: [
+      NearFade(_near, child: const _Dusk()),
+      CouchScroll(controller: _scroll, [
+        SliverToBoxAdapter(
+          child: NearFade(
+            _near,
+            leaves: true,
+            child: _scene(context, details, saved),
+          ),
+        ),
+        if (failed != null)
+          SliverToBoxAdapter(child: CouchNote(humanError(failed)))
+        else if (details != null)
+          SliverToBoxAdapter(child: _below(context, details, saved)),
+      ]),
+      Positioned(
+        top: _titleTop,
+        left: CouchSize.edge,
+        right: CouchSize.edge,
+        child: IgnorePointer(
+          child: ExcludeSemantics(
+            child: NearFade(
+              _near,
+              passes: true,
+              child: _title(details?.book ?? book),
             ),
           ),
-          if (found.hasError && details == null)
-            SliverToBoxAdapter(child: CouchNote(humanError(found.error!)))
-          else if (details != null)
-            SliverToBoxAdapter(child: _below(context, details)),
-        ]);
-      },
+        ),
+      ),
+    ],
+  );
+
+  Widget _title(CatalogBook shown) => SizedBox(
+    height: 118,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: text(
+        shown.title,
+        96,
+        weight: FontWeight.w800,
+        tracking: -3,
+        height: 1.2,
+        lines: 1,
+      ),
     ),
   );
 
   Widget _scene(BuildContext context, Details? details, ReadingSpot? saved) {
     final words = context.words;
     final shown = details?.book ?? book;
-    final author = shown.author ?? details?.writers.firstOrNull;
-    final about = details?.about['summary'];
-    final facts = details?.facts(context) ?? '';
-    final fresh = shown.percent <= 0 && saved == null;
-    return CouchOpening(
-      session,
-      shown,
-      over: details?.seriesLine(words, short: true) ?? (fresh ? null : author),
-      title: shown.title,
-      facts: fresh
-          ? [?author, if (facts.isNotEmpty) facts].join('  ·  ')
-          : factsOf(context, shown, saved),
-      said: about is String && about.trim().isNotEmpty
-          ? _Synopsis(about.trim(), details!)
-          : null,
-      ways: CouchWays(
+    final said = details?.about['summary'];
+    return CouchBand(
+      child: CouchHeroPage(
         session,
         shown,
-        read: details != null && !details.canRead ? null : read,
-        listen: listen,
-        more: more,
+        height: 1010,
+        floor: 877,
+        coverTop: 92,
+        cover: 720,
+        most: 5,
+        tale: details == null ? null : BookTale.whole(shown, details),
+        badge: (context, tale) => [?tale.place(words)],
+        first: (_, tale) => [
+          ?shown.author ?? details?.writers.firstOrNull,
+          ...tale.genres,
+        ],
+        second: (context, tale) => [
+          if (tale.year case final year?) '$year',
+          if (tale.words case final count?)
+            words.composerPastedWords(grouped(context, count)),
+          ?tale.aloud(words),
+        ],
+        ways: CouchWays(
+          session,
+          shown,
+          read: details != null && !details.canRead ? null : widget.read,
+          listen: widget.listen,
+          more: widget.more,
+          here: HereTime.of(context, shown, percent: saved?.percent),
+          about: details != null && said is String && said.trim().isNotEmpty
+              ? () => unawaited(
+                  showCouchPanel<void>(
+                    context,
+                    dismiss: words.commonClose,
+                    builder: (_) => _About(said.trim(), details),
+                  ),
+                )
+              : null,
+        ),
       ),
     );
   }
 
-  Widget _below(BuildContext context, Details details) {
+  Widget _below(BuildContext context, Details details, ReadingSpot? saved) {
     final words = context.words;
     final series = booksIn(details.series, 'books');
-    final all = series.isEmpty ? null : this.series?.call(details);
+    final all = series.isEmpty ? null : widget.series?.call(details);
     final author = details.book.author ?? details.writers.firstOrNull;
-    const between = SizedBox(height: CouchSize.between);
+    final parts = partsOf(details);
+    const between = SizedBox(height: 78);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (details.chapters.isNotEmpty && details.canRead) ...[
-          ChapterLane(details, section),
+          CouchBand(
+            key: _band,
+            room: _room = parts.isEmpty ? _chapters : _tabbed,
+            child: ChapterCards(
+              session,
+              details,
+              widget.section,
+              parts: parts,
+              near: _near,
+              place: ChapterPlace.of(details, saved),
+            ),
+          ),
           between,
         ],
         if (series.length > 1) ...[
           BookLane(
             session,
-            details.series['name'] as String? ?? words.librarySeries,
+            BookTale.heading(words, details.series['name'] as String?),
             series,
-            open,
+            widget.open,
             start: series.indexWhere((one) => one.id == book.id) + 1,
             memory: 'book-series',
             all: all == null ? null : (name: words.libraryHomeSeeAll, run: all),
           ),
           between,
         ],
-        if (writer case final visit? when author != null) ...[
+        if (widget.writer case final visit? when author != null) ...[
           CouchBand(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: CouchSize.edge),
@@ -163,56 +271,20 @@ class CouchBook extends StatelessWidget {
   }
 }
 
-class _Synopsis extends StatelessWidget {
-  const _Synopsis(this.words, this.details);
-  final String words;
-  final Details details;
-
-  static const _room = EdgeInsets.symmetric(horizontal: 24, vertical: 16);
+class _Dusk extends StatelessWidget {
+  const _Dusk();
 
   @override
-  Widget build(BuildContext context) => Transform.translate(
-    offset: Offset(-_room.left, 0),
-    child: Builder(
-      builder: (context) => Press(
-        '${context.words.readerAboutBook}, $words',
-        () => unawaited(
-          showCouchPanel<void>(
-            context,
-            dismiss: context.words.commonClose,
-            builder: (_) => _About(words, details),
-          ),
-        ),
-        Builder(
-          builder: (context) {
-            final up = Standing.of(context);
-            return AnimatedContainer(
-              duration: motion(context, CouchLook.change.inMilliseconds),
-              padding: _room,
-              decoration: BoxDecoration(
-                color: Tones.of(context).ink.withValues(alpha: up ? .17 : 0),
-                borderRadius: BorderRadius.circular(UiCorner.group),
-                border: Border.all(
-                  width: 2,
-                  color: Tones.of(context).ink.withValues(alpha: up ? .55 : 0),
-                ),
-              ),
-              child: text(
-                words.replaceAll(RegExp(r'\s+'), ' '),
-                27,
-                height: 1.38,
-                tracking: -.2,
-                lines: 3,
-                color: up
-                    ? Tones.of(context).ink
-                    : Tones.of(context).coverCaption,
-              ),
-            );
-          },
-        ),
-        look: FocusLook.own,
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.bottomCenter,
+        end: Alignment.topCenter,
+        colors: [Color(0xeb090403), Color(0x73000000), Color(0x73000000)],
+        stops: [0, .6, 1],
       ),
     ),
+    child: SizedBox.expand(),
   );
 }
 
@@ -242,109 +314,4 @@ class _About extends StatelessWidget {
       ],
     ),
   );
-}
-
-class ChapterLane extends StatelessWidget {
-  const ChapterLane(this.details, this.open, {super.key});
-  final Details details;
-  final ValueChanged<String> open;
-
-  static const _size = Size(396, 206);
-
-  @override
-  Widget build(BuildContext context) {
-    final words = context.words;
-    final chapters = details.chapters;
-    final book = details.book;
-    final at = chapters.indexWhere((one) => one['chapter'] == book.chapter);
-    String name(Json one) =>
-        namedChapter(words, one['chapter'] as int?, one['title'] as String?) ??
-        words.libraryBookChapters;
-    return CouchBand(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CouchHeading(words.libraryBookChapters),
-          CouchShelf(
-            memory: 'chapters',
-            count: chapters.length,
-            start: at < 0 ? 0 : at,
-            width: _size.width,
-            height:
-                _size.height +
-                CouchSize.lines(context, CouchSize.name, 2) -
-                CouchSize.name * 1.26 * 2,
-            space: 28,
-            name: (i) => name(chapters[i]),
-            open: (i) => open(chapters[i]['href'] as String),
-            cell: (context, i) => _Chapter(
-              chapters[i],
-              read: book.percent >= 100 || at > i,
-              here: at == i && book.percent > 0 && book.percent < 100,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Chapter extends StatelessWidget {
-  const _Chapter(this.chapter, {required this.read, required this.here});
-  final Json chapter;
-  final bool read, here;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = context.words;
-    final number = chapter['chapter'] as int?;
-    final title = namedChapter(words, null, chapter['title'] as String?);
-    final minutes = StyleScope.pace(context).section(chapter);
-    final caption = Tones.of(context).coverCaption;
-    final plain = number == null ? null : words.libraryChapter(number);
-    return CouchCard(
-      radius: UiCorner.group,
-      padding: const EdgeInsets.fromLTRB(28, 24, 28, 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (plain != null && title != null)
-            text(plain, CouchSize.note, color: caption, lines: 1),
-          Expanded(
-            child: text(
-              title ?? plain ?? '',
-              CouchSize.name,
-              weight: FontWeight.w600,
-              tracking: -.6,
-              height: 1.18,
-              lines: 2,
-            ),
-          ),
-          Row(
-            children: [
-              if (here)
-                Container(
-                  width: 12,
-                  height: 12,
-                  margin: const EdgeInsets.only(right: 12),
-                  decoration: const BoxDecoration(
-                    color: gold,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              Expanded(
-                child: text(
-                  minutes == null ? '' : words.libraryMinutesShort(minutes),
-                  CouchSize.note,
-                  color: caption,
-                  lines: 1,
-                ),
-              ),
-              if (read) WpGlyph(Icons.check, size: 26, color: caption),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }

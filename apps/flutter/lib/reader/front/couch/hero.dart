@@ -26,6 +26,7 @@ class CouchHeroPage extends StatelessWidget {
     this.coverTop = 118,
     this.cover = 640,
     this.most = 4,
+    this.tale,
     super.key,
   });
   final LibrarySession session;
@@ -34,6 +35,7 @@ class CouchHeroPage extends StatelessWidget {
   final HeroFacts badge, first, second;
   final double height, floor, coverTop, cover;
   final int most;
+  final BookTale? tale;
 
   static const _gap = 24.0;
 
@@ -74,6 +76,7 @@ class CouchHeroPage extends StatelessWidget {
                 first: first,
                 second: second,
                 most: most,
+                tale: tale,
                 key: ValueKey(book.id),
               ),
               AlignmentDirectional.bottomStart,
@@ -136,29 +139,33 @@ class _Told extends StatefulWidget {
     required this.first,
     required this.second,
     required this.most,
+    this.tale,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final HeroFacts badge, first, second;
   final int most;
+  final BookTale? tale;
 
   @override
   State<_Told> createState() => _ToldState();
 }
 
 class _ToldState extends State<_Told> {
-  late BookTale _tale = BookTales.of(widget.session).now(widget.book);
+  late BookTale _found = BookTales.of(widget.session).now(widget.book);
+
+  BookTale get _tale => widget.tale ?? _found;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_ask());
+    if (widget.tale == null) unawaited(_ask());
   }
 
   Future<void> _ask() async {
     final tale = await BookTales.of(widget.session).read(widget.book);
-    if (mounted && tale != _tale) setState(() => _tale = tale);
+    if (mounted && tale != _found) setState(() => _found = tale);
   }
 
   static const _wide = 860.0, _aboutWide = 780.0;
