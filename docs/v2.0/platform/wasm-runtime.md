@@ -32,7 +32,7 @@ The limits live in `wordperch_plugins::running`. `crates/plugins/tests/limits.rs
 
 ## Samples and fixtures
 
-- `plugins/open-library`: the production metadata plugin.
+- [`wordperch-plugins/plugins/openlibrary`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/openlibrary): the production metadata plugin.
 - `plugins/samples`: Hello Assistant, Hello Library and Hello Provider, with the contract components the library and
   provider contract kits run against (`hello-library-contract`, `hello-provider-contract`).
 - `plugins/fixtures`: plugins that try to break the host's rules, such as `boundary-lab`, `host-foreign` and `view-lab`.

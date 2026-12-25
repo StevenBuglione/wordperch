@@ -3,14 +3,17 @@ use wordperch_plugins_api::host::{KAVITA, S3_STORAGE, VOICE_SERVICE};
 use super::*;
 
 const PARTS: [(&str, &str); 3] = [
-    (KAVITA, include_str!("../../../../../../../plugins/kavita/plugin.json")),
+    (
+        KAVITA,
+        include_str!("../../../../../../../plugins/contract-fixtures/wordperch-kavita.json"),
+    ),
     (
         S3_STORAGE,
-        include_str!("../../../../../../../plugins/s3-storage/plugin.json"),
+        include_str!("../../../../../../../plugins/contract-fixtures/s3-storage.json"),
     ),
     (
         VOICE_SERVICE,
-        include_str!("../../../../../../../plugins/voice-agents/realtime/plugin.json"),
+        include_str!("../../../../../../../plugins/contract-fixtures/wordperch-realtime.json"),
     ),
 ];
 

@@ -80,6 +80,7 @@ const PATHS: &[&[PathItem]] = &[
     display::study::PATHS,
     display::ai::PATHS,
     display::me::PATHS,
+    display::music::PATHS,
     display::xray::PATHS,
     display::lists::PATHS,
     display::book_actions::PATHS,

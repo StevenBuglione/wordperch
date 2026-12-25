@@ -95,6 +95,7 @@ mod tidying;
 mod tv;
 mod updates;
 mod upkeep;
+pub use tv::live::Closing;
 pub use upkeep::{Restart, Upkeep};
 mod voice;
 mod writer;
@@ -223,6 +224,7 @@ pub struct Api<S: Services> {
     activity: activity::Activity,
     home: home::State,
     people: people::State,
+    live: tv::live::Live,
     diagnostics: diagnostics::State<S::TelemetryRecords>,
     started: std::time::Instant,
     services: std::marker::PhantomData<fn() -> S>,
@@ -289,6 +291,7 @@ impl<S: Services> Api<S> {
             activity: activity::Activity::default(),
             home: home::State::default(),
             people: people::State::default(),
+            live: tv::live::Live::default(),
             started: std::time::Instant::now(),
             services: std::marker::PhantomData,
         }

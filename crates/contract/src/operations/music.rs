@@ -21,9 +21,9 @@ macro_rules! body {
     };
 }
 
-const BINARY: Schema = Schema::Json(r#"{"type": "string", "format": "binary"}"#);
+pub(super) const BINARY: Schema = Schema::Json(r#"{"type": "string", "format": "binary"}"#);
 
-const SOURCE: Parameter = Parameter {
+pub(super) const SOURCE: Parameter = Parameter {
     name: "source",
     location: Location::Path,
     required: Some(true),
@@ -32,7 +32,7 @@ const SOURCE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 64}"#),
 };
 
-const ITEM: Parameter = Parameter {
+pub(super) const ITEM: Parameter = Parameter {
     name: "item",
     location: Location::Path,
     required: Some(true),
@@ -41,7 +41,7 @@ const ITEM: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 500}"#),
 };
 
-const BOOK: Parameter = Parameter {
+pub(super) const BOOK: Parameter = Parameter {
     name: "book",
     location: Location::Path,
     required: Some(true),
@@ -50,7 +50,7 @@ const BOOK: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 64}"#),
 };
 
-const VIEW: Parameter = Parameter {
+pub(super) const VIEW: Parameter = Parameter {
     name: "view",
     location: Location::Query,
     required: Some(true),
@@ -59,7 +59,7 @@ const VIEW: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "enum": ["albums", "playlists", "tracks", "search", "inside"]}"#),
 };
 
-const QUERY: Parameter = Parameter {
+pub(super) const QUERY: Parameter = Parameter {
     name: "q",
     location: Location::Query,
     required: Some(false),
@@ -68,7 +68,7 @@ const QUERY: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 200}"#),
 };
 
-const INSIDE: Parameter = Parameter {
+pub(super) const INSIDE: Parameter = Parameter {
     name: "inside",
     location: Location::Query,
     required: Some(false),
@@ -77,7 +77,7 @@ const INSIDE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 500}"#),
 };
 
-const CURSOR: Parameter = Parameter {
+pub(super) const CURSOR: Parameter = Parameter {
     name: "cursor",
     location: Location::Query,
     required: Some(false),
@@ -86,7 +86,7 @@ const CURSOR: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 500}"#),
 };
 
-const LIMIT: Parameter = Parameter {
+pub(super) const LIMIT: Parameter = Parameter {
     name: "limit",
     location: Location::Query,
     required: Some(false),
@@ -95,7 +95,7 @@ const LIMIT: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 100, "default": 50}"#),
 };
 
-const SIZE: Parameter = Parameter {
+pub(super) const SIZE: Parameter = Parameter {
     name: "size",
     location: Location::Query,
     required: Some(false),
@@ -104,7 +104,7 @@ const SIZE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "integer", "minimum": 64, "maximum": 1024, "default": 320}"#),
 };
 
-const RANGE: Parameter = Parameter {
+pub(super) const RANGE: Parameter = Parameter {
     name: "Range",
     location: Location::Header,
     required: Some(false),
@@ -113,7 +113,7 @@ const RANGE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string"}"#),
 };
 
-const EDITION: Parameter = Parameter {
+pub(super) const EDITION: Parameter = Parameter {
     name: "edition",
     location: Location::Query,
     required: Some(false),
@@ -177,7 +177,7 @@ pub(super) const PATHS: &[PathItem] = &[
             parameters: &[],
             body: None,
             responses: &[reply("200", "The sources", json!(t::MusicSources)), error("401")],
-            display: Display::No,
+            display: Display::Twin("displayMusic"),
         }],
     },
     PathItem {
@@ -201,7 +201,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("502"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Twin("displayMusicItems"),
         }],
     },
     PathItem {
@@ -224,7 +224,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("502"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Twin("displayMusicItem"),
         }],
     },
     PathItem {
@@ -256,7 +256,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("502"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Twin("displayMusicArtwork"),
         }],
     },
     PathItem {
@@ -297,7 +297,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("502"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Twin("displayMusicAudio"),
         }],
     },
     PathItem {
@@ -323,7 +323,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("502"),
                     error("503"),
                 ],
-                display: Display::No,
+                display: Display::Twin("displayMusicPlayer"),
             },
             Operation {
                 method: Method::Post,
@@ -346,7 +346,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("502"),
                     error("503"),
                 ],
-                display: Display::No,
+                display: Display::Twin("displayCommandMusicPlayer"),
             },
         ],
     },
@@ -371,7 +371,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("502"),
                     error("503"),
                 ],
-                display: Display::No,
+                display: Display::Twin("displayMusicDestinations"),
             },
             Operation {
                 method: Method::Put,
@@ -435,7 +435,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("401"),
                     error("404"),
                 ],
-                display: Display::No,
+                display: Display::Twin("displayBookMusic"),
             },
             Operation {
                 method: Method::Put,
@@ -459,7 +459,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("502"),
                     error("503"),
                 ],
-                display: Display::No,
+                display: Display::Twin("displaySetBookMusic"),
             },
         ],
     },
@@ -487,7 +487,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("502"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Twin("displayFollowBookMusic"),
         }],
     },
 ];

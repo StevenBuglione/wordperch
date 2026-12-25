@@ -29,7 +29,7 @@ struct Connected {
 impl Connected {
     async fn new() -> Self {
         let lab = Lab::new(|_| {});
-        lab.stock("kavita/wordperch-kavita.wasm").await;
+        lab.stock("shelf/wordperch-kavita.wasm").await;
         let kavita = FakeKavita::start().unwrap();
         let open = lab.host.open_provider(KAVITA, &kavita.base(), None).await.unwrap();
         let connected = Self { lab, kavita, open };

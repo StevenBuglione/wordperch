@@ -414,3 +414,20 @@ fn an_install_cancelled_before_it_starts_never_starts() {
     installs.queue("claude");
     assert!(installs.start_queued("claude").is_some());
 }
+
+#[test]
+fn a_changed_build_input_or_withdrawn_approval_stops_before_downloading() {
+    let state = tempfile::tempdir().unwrap();
+    let recipes = approved(state.path());
+    let (chosen, placed) = recipes.choose("claude", AMD64, None).unwrap();
+    let program = placed.unwrap();
+    let recipe = chosen.document.harness(AMD64).unwrap();
+    let mut wrong = recipe.clone();
+    wrong.base_image = Some("vendor/prebuilt:latest".to_owned());
+    assert!(recipes.build(&chosen, wrong, AMD64, program.clone(), None).is_none());
+    let mut wrong = recipe.clone();
+    wrong.egress.push("unrelated.invalid".to_owned());
+    assert!(recipes.build(&chosen, wrong, AMD64, program.clone(), None).is_none());
+    recipes.withdraw("claude").unwrap();
+    assert!(recipes.build(&chosen, recipe, AMD64, program, None).is_none());
+}

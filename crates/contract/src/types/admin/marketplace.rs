@@ -19,9 +19,26 @@ pub struct MarketplaceUnread {
     pub problem: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct MarketplaceRelease {
+    #[wire(description = "The name the owner gave this source")]
+    pub source: String,
+    #[wire(description = "The key ID which signed the listing")]
+    pub signer: String,
+    #[wire(description = "OCI manifest digest, or the packaged component digest on the offline shelf")]
+    pub digest: String,
+    pub channel: String,
+    #[wire(description = "Opaque approval binding for precisely this listing and its permissions")]
+    pub receipt: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct MarketplaceItem {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub release: Option<MarketplaceRelease>,
     pub id: String,
     pub name: String,
     #[wire(description = "Names a picture the app carries. An app without it shows the category's.")]
@@ -209,6 +226,9 @@ pub enum MarketplaceStepState {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MarketplaceGet {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub receipt: Option<String>,
     #[wire(description = "The version the owner saw")]
     #[wire(max_length = 60)]
     pub version: String,
@@ -243,6 +263,9 @@ pub struct PluginUpdates {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginUpdate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub release: Option<MarketplaceRelease>,
     pub kind: PluginUpdateKind,
     #[wire(description = "The plugin, or the AI program")]
     pub id: String,

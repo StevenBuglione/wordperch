@@ -417,7 +417,7 @@ class _ReaderApplication extends State<ReaderApplication>
     );
     return Scaffold(
       body: inside(
-        kept: !phone,
+        kept: !phone && !widget.api.isDisplay,
         Pending(
           start,
           (s) => _arriving(s, (context) {

@@ -114,7 +114,10 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     let books = Arc::new(library::Books::new::<S>(Arc::clone(&store)));
     let library: Arc<dyn Library> = Arc::<library::Books>::clone(&books);
     let services = S::PluginHost::services(Arc::clone(&store), Some(library), lent(&api.config))?;
-    let registries = S::PluginRegistries::new(Arc::clone(&store)).map_err(|failure| failure.detail)?;
+    let weak = Arc::downgrade(api);
+    let registries = S::PluginRegistries::new(Arc::clone(&store))
+        .map_err(|failure| failure.detail)?
+        .with_owner_key(Arc::new(move || weak.upgrade().and_then(|api| api.aead())));
     let folder = api.config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
         .await
@@ -233,6 +236,7 @@ pub(super) enum Route {
     Folders(String, folders::Ask),
     Registries,
     AddRegistry,
+    RegistryAccess(String),
     RemoveRegistry(String),
     Listing(String),
     InstallFrom(String),
@@ -317,6 +321,7 @@ fn registry_route(method: &Method, rest: &str) -> Option<Route> {
     let id = super::segment(id)?;
     Some(match (method, action) {
         (&Method::DELETE, "") => Route::RemoveRegistry(id),
+        (&Method::PUT | &Method::DELETE, "access") => Route::RegistryAccess(id),
         (&Method::GET, "listing") => Route::Listing(id),
         (&Method::POST, "install") => Route::InstallFrom(id),
         _ => return None,
@@ -367,6 +372,7 @@ async fn dispatch<S: Services>(
         Route::Folders(id, ask) => folders::serve(api, plugins, call, id, ask).await,
         Route::Registries => registries::list(plugins).await,
         Route::AddRegistry => registries::add(api, plugins, call).await,
+        Route::RegistryAccess(id) => registries::access(api, plugins, call, id).await,
         Route::RemoveRegistry(id) => registries::remove(api, plugins, &call.parts, id).await,
         Route::Listing(id) => registries::listing(plugins, id).await,
         Route::InstallFrom(id) => registries::install(api, plugins, call, id).await,
@@ -401,6 +407,7 @@ async fn extension<S: Services>(
         | Route::Folders(..)
         | Route::Registries
         | Route::AddRegistry
+        | Route::RegistryAccess(_)
         | Route::RemoveRegistry(_)
         | Route::Listing(_)
         | Route::InstallFrom(_)
@@ -538,6 +545,16 @@ mod tests {
             (Method::PUT, "admin/plugin-developer", "Developer"),
             (Method::GET, "admin/plugin-registries", "Registries"),
             (Method::DELETE, "admin/plugin-registries/r", r#"RemoveRegistry("r")"#),
+            (
+                Method::PUT,
+                "admin/plugin-registries/r/access",
+                r#"RegistryAccess("r")"#,
+            ),
+            (
+                Method::DELETE,
+                "admin/plugin-registries/r/access",
+                r#"RegistryAccess("r")"#,
+            ),
             (Method::GET, "admin/plugin-registries/r/listing", r#"Listing("r")"#),
             (Method::POST, "admin/plugin-registries/r/install", r#"InstallFrom("r")"#),
             (Method::GET, "me/plugins", "Mine"),

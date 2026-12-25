@@ -94,8 +94,13 @@ async fn described(source: &dyn Source, items: Vec<Item>) -> Vec<MusicItem> {
         .collect()
 }
 
-pub(super) async fn items<S: Services>(api: &Arc<Api<S>>, parts: &Parts, source: &str) -> Result<Response, Stop> {
-    let (_, found) = asked(api, parts, source).await?;
+pub(super) async fn items<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    source: &str,
+) -> Result<Response, Stop> {
+    let (_, found) = asked(api, parts, display, source).await?;
     let view = view(parts)?;
     let limit = number(parts, "limit", PAGE, 1..=MOST_ITEMS)?;
     let cursor = param(parts, "cursor").filter(|cursor| !cursor.is_empty());
@@ -116,10 +121,11 @@ pub(super) async fn items<S: Services>(api: &Arc<Api<S>>, parts: &Parts, source:
 pub(super) async fn item<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
+    display: bool,
     source: &str,
     item: &str,
 ) -> Result<Response, Stop> {
-    let (_, found) = asked(api, parts, source).await?;
+    let (_, found) = asked(api, parts, display, source).await?;
     let item = found.source.find(item).await.map_err(|failure| refused(&failure))?;
     let mut items = described(found.source.as_ref(), vec![item]).await;
     let item = items.pop().ok_or_else(|| refused(&Failure::NotFound))?;
@@ -129,10 +135,11 @@ pub(super) async fn item<S: Services>(
 pub(super) async fn artwork<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
+    display: bool,
     source: &str,
     item: &str,
 ) -> Result<Response, Stop> {
-    let (_, found) = asked(api, parts, source).await?;
+    let (_, found) = asked(api, parts, display, source).await?;
     let size = number(parts, "size", COVER, SMALLEST_SIZE..=LARGEST_SIZE)?;
     if !found.can().has(Extra::Artwork) {
         return Err(refused(&Failure::NotSupported));

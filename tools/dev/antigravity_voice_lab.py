@@ -31,7 +31,7 @@ sys.path.insert(0, str(HERE))
 import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
 from antigravity_explain_lab import Lab, Stop, need, private_profile, redact  # noqa: E402
 
-MANIFEST = HERE.parents[1] / "plugins/harnesses/antigravity/plugin.json"
+MANIFEST = HERE.parents[1] / "plugins/contract-fixtures/wordperch-antigravity.json"
 PORT = 7333
 TOKEN = "synthetic-lab-token"
 RATE = 24000

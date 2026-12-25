@@ -1,0 +1,227 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../data/browse.dart';
+import '../../../ui/couch/bands.dart';
+import '../../../ui/couch/big_letter.dart';
+import '../../../ui/couch/grid.dart';
+import '../../../ui/couch/side_list.dart';
+import '../../collection_page.dart' show showGroup;
+import '../../components.dart';
+import '../../library_session.dart';
+import '../../looks_again.dart';
+import '../../search/results_model.dart';
+import '../../shelves.dart';
+import '../covers_once_still.dart';
+import '../empty_shelf.dart';
+import 'book_feed.dart';
+import 'filed_groups.dart';
+import 'find_entry.dart';
+import 'library_views.dart';
+import 'look.dart';
+import 'shelved_grid.dart';
+
+class CouchLibrary extends StatefulWidget {
+  const CouchLibrary(this.session, this.open, {required this.find, super.key});
+  final LibrarySession session;
+  final BookAction open;
+  final ValueChanged<Scope> find;
+
+  @override
+  State<CouchLibrary> createState() => _CouchLibraryState();
+}
+
+class _CouchLibraryState extends State<CouchLibrary> {
+  static const _list = 360.0, _pill = 50.0;
+
+  final _feeds = <LibraryView, BookFeed>{};
+  final _filed = <GroupType, FiledGroups>{};
+  final _side = GlobalKey<CouchSideListState>();
+  final _handle = CouchGridHandle();
+  final _scrolls = <LibraryView, ScrollController>{};
+  LibraryContents? _contents;
+  Object? _problem;
+  LibraryView _view = const PartView(LibraryPart.added);
+  int _request = 0;
+
+  LibrarySession get session => widget.session;
+
+  @override
+  void initState() {
+    super.initState();
+    session.addListener(_load);
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    session.removeListener(_load);
+    _handle.dispose();
+    for (final feed in _feeds.values) {
+      feed.dispose();
+    }
+    for (final scroll in _scrolls.values) {
+      scroll.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final now = ++_request;
+    try {
+      final found = await LibraryContents.load(session);
+      if (!mounted || now != _request) return;
+      setState(() {
+        _contents = found;
+        _problem = null;
+        _filed.clear();
+        if (!found.has(_view)) _view = const PartView(LibraryPart.added);
+      });
+    } on Object catch (error) {
+      if (mounted && now == _request) setState(() => _problem = error);
+    }
+  }
+
+  void _choose(Object view) {
+    setState(() => _view = view as LibraryView);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final scroll = _scrolls[_view];
+      if (mounted && (scroll?.hasClients ?? false)) {
+        scroll!.position.didUpdateScrollPositionBy(0);
+      }
+    });
+  }
+
+  FiledGroups _rows(GroupType type) =>
+      _filed[type] ??= FiledGroups(_contents!.groups(type));
+
+  Scope? get _finds => switch (_view) {
+    PartView(part: LibraryPart.all) => Scope.books,
+    PartView(part: LibraryPart.series) => Scope.series,
+    PartView(part: LibraryPart.authors) => Scope.authors,
+    _ => null,
+  };
+
+  void _group(CollectionRef one) =>
+      unawaited(showGroup(context, session, widget.open, one.type, one.id));
+
+  KeyEventResult _across(FocusNode _, KeyEvent event) {
+    final key = event.logicalKey;
+    if (!CouchKeys.moves(event) || !CouchKeys.sideways(key)) {
+      return KeyEventResult.ignored;
+    }
+    if (_side.currentState?.here ?? false) return KeyEventResult.ignored;
+    if (event is KeyRepeatEvent) return KeyEventResult.handled;
+    final outward = Directionality.of(context) == TextDirection.rtl
+        ? LogicalKeyboardKey.arrowRight
+        : LogicalKeyboardKey.arrowLeft;
+    if (key == outward) _side.currentState?.enter();
+    return KeyEventResult.handled;
+  }
+
+  Widget _grid(LibraryContents contents) => switch (_view) {
+    PartView(part: LibraryPart.series) => _groups(GroupType.series),
+    PartView(part: LibraryPart.authors) => _groups(GroupType.author),
+    PartView(part: LibraryPart.collections) => CollectionShelf(
+      session,
+      contents.shelf.collections,
+      widget.open,
+      handle: _handle,
+    ),
+    _ => FeedShelf(
+      session,
+      _feeds[_view] ??= LibraryContents.feed(session, _view),
+      widget.open,
+      memory: _view,
+      handle: _handle,
+    ),
+  };
+
+  Widget _groups(GroupType type) => GroupShelf(
+    session,
+    _rows(type).items,
+    _group,
+    letters: _rows(type).letters,
+    memory: _view,
+    handle: _handle,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final contents = _contents;
+    if (contents == null) {
+      return _problem == null
+          ? const CouchWaiting()
+          : Center(child: Notice(humanError(_problem!), retry: _load));
+    }
+    final shelf = contents.shelf;
+    return LooksAgain(
+      arriving: session.offline ? null : shelf.arriving,
+      shown: shelf.total,
+      look: _load,
+      child: shelf.total == 0
+          ? EmptyShelf(session, arriving: shelf.arriving)
+          : Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              includeSemantics: false,
+              onKeyEvent: _across,
+              child: _page(context, contents),
+            ),
+    );
+  }
+
+  static double _down(LibraryView view) =>
+      view == const PartView(LibraryPart.authors) ? 34 : 24;
+
+  Widget _page(BuildContext context, LibraryContents contents) {
+    final room = MediaQuery.paddingOf(context);
+    final finds = _finds;
+    return Stack(
+      children: [
+        Positioned.fill(
+          left: _list,
+          child: CouchEdge(
+            LogicalKeyboardKey.arrowLeft,
+            also: LogicalKeyboardKey.arrowRight,
+            child: CouchScroll(
+              key: ValueKey(_view),
+              controller: _scrolls[_view] ??= ScrollController(),
+              memory: ('tv-library', _view),
+              [
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: room.top + _down(_view),
+                    child: finds == null ? null : FindEntry(finds, widget.find),
+                  ),
+                ),
+                PassingRow(held: _handle.run.passing, _grid(contents)),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: _pill,
+          top: 0,
+          bottom: 0,
+          width: CouchSideList.wide,
+          child: CouchBands(
+            child: CouchSideList(
+              key: _side,
+              items: contents.items(context),
+              chosen: _view,
+              choose: _choose,
+              into: _handle.enter,
+              top: room.top + 23,
+              bottom: room.bottom + 40,
+              first: true,
+            ),
+          ),
+        ),
+        Positioned.fill(child: CouchBigLetter(_handle.run.letter)),
+      ],
+    );
+  }
+}

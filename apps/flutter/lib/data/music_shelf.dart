@@ -51,7 +51,6 @@ class MusicShelf {
   final _known = <(String, String), Future<MusicItem?>>{};
 
   Future<List<MusicSource>> sources() async {
-    if (api.isDisplay) return const [];
     try {
       return (await _calls.getMeMusic()).sources;
     } on ApiFailure catch (failure) {

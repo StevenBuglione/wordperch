@@ -219,6 +219,8 @@ fn conflicts(code: &str) -> Option<u16> {
         | "study_note_changed"
         | "display_not_reading"
         | "display_not_on"
+        | "display_cannot"
+        | "display_field_closed"
         | "note_changed"
         | "reading_place_required"
         | "source_changed_reselect"

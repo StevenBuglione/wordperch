@@ -54,20 +54,20 @@ pub use admin::{
     GroupPermission, HarnessCheck, HarnessCheckOutcome, HarnessInstall, HarnessInstallPhase, HarnessReadiness,
     HarnessReadinessState, IdentitySetup, IdentitySetupChange, LibraryChange, LibraryConfiguration, LibraryConfigured,
     LibraryKind, LibraryOrder, LocalProviderGrant, LocalProviderGrantUpdate, Marketplace, MarketplaceCategory,
-    MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep,
-    MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PersonRole,
-    PluginChange, PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper,
-    PluginDeveloperChange, PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginNeed,
-    PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction,
-    PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing,
-    PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
-    PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
-    ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState,
-    SavedBackup, SentCopy, ServerAddress, ServerAlert, ServerAlerts, ServerBack, ServerBackups, ServerChange,
-    ServerChangeKind, ServerChangeState, ServerFault, ServerGlance, ServerGlanceBackups, ServerGlanceClock,
-    ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
-    ServerSettingsReaderOpenCode, ServerUpdate, ServerVersionChoice, SettingInfo, SettingSpec, SettingType,
-    SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
+    MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress, MarketplaceRelease, MarketplaceState,
+    MarketplaceStep, MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary,
+    PersonRole, PluginChange, PluginChangeHow, PluginChannel, PluginContract, PluginData, PluginDeclaration,
+    PluginDeveloper, PluginDeveloperChange, PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList,
+    PluginNeed, PluginPayer, PluginProblem, PluginProgram, PluginPullAccess, PluginRegistry, PluginRegistryEntry,
+    PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
+    PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind,
+    PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation,
+    ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation,
+    RestoreStatus, RestoreStatusState, SavedBackup, SentCopy, ServerAddress, ServerAlert, ServerAlerts, ServerBack,
+    ServerBackups, ServerChange, ServerChangeKind, ServerChangeState, ServerFault, ServerGlance, ServerGlanceBackups,
+    ServerGlanceClock, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs,
+    ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, ServerVersionChoice, SettingInfo, SettingSpec,
+    SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
     SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice,
     TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
     WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
@@ -101,7 +101,7 @@ pub use books::{
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
-pub use devices::{DisplayDevices, RemoteCommandInput, RemoteNow};
+pub use devices::{DisplayDevices, RemoteCommandInput, RemoteField, RemoteNow, RemoteScreen, RemoteScreens};
 pub use diagnostics::{
     DevelopmentMode, DeviceActionKind, DeviceReport, DeviceReportApp, DeviceReportKind, DeviceReports,
     DeviceReportsTaken, ProblemCode, ProblemStep, ReaderDiagnostics, ServerDiagnostics, ServerProblem,
@@ -109,7 +109,8 @@ pub use diagnostics::{
 };
 pub use display::{
     DisplayBookOpen, DisplayNowInput, DisplayNowReply, DisplayProgressSave, DisplayReading, DisplaySaveReply,
-    DisplaySectionContent, DisplaySectionInfo, NoteDraft, RemoteCommand, StudyOperation,
+    DisplaySectionContent, DisplaySectionInfo, DisplayStateInput, DisplayWaiting, NoteDraft, RemoteCommand,
+    StudyOperation,
 };
 pub use editions::{
     BlockDescriptor, ChapterCompleteInput, ChapterCompleteInputMode, ChapterMarkup, Checkpoint, CheckpointRecoveryCode,
@@ -352,6 +353,8 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplaySaveReply>();
     registry.include::<DisplaySectionContent>();
     registry.include::<DisplaySectionInfo>();
+    registry.include::<DisplayStateInput>();
+    registry.include::<DisplayWaiting>();
     registry.include::<EgressRefusalView>();
     registry.include::<EgressView>();
     registry.include::<Error>();
@@ -432,6 +435,7 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginProblem>();
     registry.include::<PluginRegistry>();
     registry.include::<PluginRegistryEntry>();
+    registry.include::<PluginPullAccess>();
     registry.include::<PluginRegistryInput>();
     registry.include::<PluginRegistryInstall>();
     registry.include::<PluginRegistryKey>();
@@ -496,7 +500,10 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<ReceiptResolution>();
     registry.include::<RemoteCommand>();
     registry.include::<RemoteCommandInput>();
+    registry.include::<RemoteField>();
     registry.include::<RemoteNow>();
+    registry.include::<RemoteScreen>();
+    registry.include::<RemoteScreens>();
     registry.include::<SavedParagraph>();
 }
 

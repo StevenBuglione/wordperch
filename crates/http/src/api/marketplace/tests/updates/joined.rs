@@ -6,13 +6,13 @@ const PLUGIN_PATH: &str = "admin/plugin-updates/plugin/wordperch-claude";
 const OLDER: &str = "1.0.0";
 
 fn newest() -> Value {
-    let manifest = include_str!("../../../../../../../plugins/harnesses/claude/plugin.json");
+    let manifest = include_str!("../../../../../../../plugins/contract-fixtures/wordperch-claude.json");
     serde_json::from_str::<Value>(manifest).unwrap()["version"].clone()
 }
 
 fn older_plugin(home: &Home) {
     let bytes = std::fs::read(shelf().join("wordperch-claude.wasm")).unwrap();
-    let manifest = include_str!("../../../../../../../plugins/harnesses/claude/plugin.json");
+    let manifest = include_str!("../../../../../../../plugins/contract-fixtures/wordperch-claude.json");
     let mut manifest: Value = serde_json::from_str(manifest).unwrap();
     manifest["version"] = json!(OLDER);
     manifest["name"] = json!("Claude from long ago");

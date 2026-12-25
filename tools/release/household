@@ -964,7 +964,7 @@ def ready():
 # The committed WebAssembly plugins each build carries and installs with its own server, as tools/release/preview
 # does. This install never approved their permissions, so each is installed without grants: it waits for the owner's
 # approval in Admin → Plugins and runs nothing until then.
-PLUGINS = ("plugins/open-library/openlibrary.wasm",)
+PLUGINS = ("plugins/shelf/openlibrary.wasm",)
 
 
 def install_plugins(build):

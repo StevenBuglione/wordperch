@@ -32,8 +32,8 @@ const LARGEST: usize = 512;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
-    Show(String),
-    Ask(String),
+    Show { book: String, display: bool },
+    Ask { book: String, display: bool },
 }
 
 #[derive(Debug, Deserialize)]
@@ -137,11 +137,15 @@ struct Look {
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    let (display, local) = match local.strip_prefix("display/") {
+        Some(rest) => (true, rest),
+        None => (false, local),
+    };
     let book = local.strip_prefix("books/")?.strip_suffix("/catch-up")?;
     let book = super::segment(book)?;
     match *method {
-        Method::GET => Some(Route::Show(book)),
-        Method::POST => Some(Route::Ask(book)),
+        Method::GET => Some(Route::Show { book, display }),
+        Method::POST => Some(Route::Ask { book, display }),
         _ => None,
     }
 }
@@ -150,8 +154,8 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
-        Route::Show(book) => show(api, &call.parts, book).await,
-        Route::Ask(book) => ask(api, &mut call, book).await,
+        Route::Show { book, display } => show(api, &call.parts, book, display).await,
+        Route::Ask { book, display } => ask(api, &mut call, book, display).await,
     };
     Ok(finish(Private::Before, result))
 }
@@ -185,13 +189,13 @@ fn look<S: Services>(store: &Store, reader: &str, book: &str) -> wordperch_store
     Ok(look)
 }
 
-async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Reader, Stop> {
-    let token = token(api, parts, false).await?;
-    reader(api, token, false).await
+async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
+    let token = token(api, parts, display).await?;
+    reader(api, token, display).await
 }
 
-async fn show<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
-    let reader = signed_in(api, parts).await?;
+async fn show<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
+    let reader = signed_in(api, parts, display).await?;
     super::book::with_book(api, &reader, &book).await?;
     let look = api.db(move |store| look::<S>(store, &reader.grant.id, &book)).await?;
     let mut reply = json(StatusCode::OK, &look.page);
@@ -199,13 +203,13 @@ async fn show<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Re
     Ok(reply)
 }
 
-async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
+async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     super::ai::trust(api, &call.parts)?;
     let asked: Asked = call.json(LARGEST, "invalid_question").await.map_err(super::ai::again)?;
     if !is_uuid(&asked.operation_id) {
         return Err(Stop::Fail(Error::Failure("invalid_question")));
     }
-    let reader = signed_in(api, &call.parts).await?;
+    let reader = signed_in(api, &call.parts, display).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let id = reader.grant.id;
     let Look { page, owned } = {

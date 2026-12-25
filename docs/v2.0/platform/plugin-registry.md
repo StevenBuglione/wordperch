@@ -4,15 +4,15 @@ Decision record for [#95](https://github.com/StevenBuglione/wordperch/issues/95)
 
 [#307](https://github.com/StevenBuglione/wordperch/issues/307) replaced this record's first format, a JSON index over HTTPS (`wordperch-registry-1`) with ed25519 signatures of WordPerch's own, with an ordinary OCI registry and cosign signatures. The approval flow, permission checks, per-reader switches, downgrade refusal, size limits and direct upload are unchanged. The old format is gone: a registry added before this stays listed, and browsing it asks the owner to remove it and add its new address. Plugins already installed keep running. To move one to the new address, uninstall it, which keeps its data, and install it again from there.
 
-WordPerch ships its own reviewed plugins on a [shelf](plugin-marketplace.md#the-shelf), never inside the server ([the rule](plugin-kit.md#every-plugin-is-on-the-plugins-page)), and no third-party ones ([#88](https://github.com/StevenBuglione/wordperch/issues/88)). An owner who turns on [developer plugins](wasm-runtime.md#developer-plugins) can install them from a registry they trust. This record covers the trust chain and the approval flow of the WebAssembly plugin host. A package is one WebAssembly component (`.wasm`). An entry's plugin API range must start at 2; entries for 1.x are listed as unavailable ("…this server has 2.0.").
+WordPerch ships its own reviewed plugins on a [shelf](plugin-marketplace.md#the-shelf), never inside the server ([the rule](plugin-kit.md#every-plugin-is-on-the-plugins-page)), and no third-party ones ([#88](https://github.com/StevenBuglione/wordperch/issues/88)). An owner who turns on [developer plugins](wasm-runtime.md#developer-plugins) can install them from a registry they trust. This record covers the trust chain and the approval flow of the WebAssembly plugin host. A package is one WebAssembly component (`.wasm`). An entry's plugin API range must start at 2; entries for 1.x are listed as unavailable ("…this server has 2.8.").
 
 ## Decision
 
-- **The registry is an OCI registry.** Any that serves public repositories over HTTPS works. The owner adds the address of a catalog, such as `ghcr.io/example/plugins` (tag `latest` unless given). The catalog is an OCI artifact with one layer of type `application/vnd.wordperch.plugin.catalog.v1+json`. Each entry gives a plugin's id, name, version, description, publisher, plugin API range, the permissions it asks for, and its package's repository on the same registry, manifest digest and size. The catalog's media type and the `wordperch-plugin` manifest section are the only formats of WordPerch's own.
+- **The registry is an OCI registry.** Use HTTPS with public repositories or a scoped private pull account. The owner adds the address of a catalog, such as `ghcr.io/example/plugins` (tag `latest` unless given). The catalog is an OCI artifact with one layer of type `application/vnd.wordperch.plugin.catalog.v1+json`. Each entry gives a plugin's id, name, version, description, publisher, plugin API range, the permissions it asks for, and its package's repository on the same registry, manifest digest and size. The catalog's media type and the `wordperch-plugin` manifest section are the only formats of WordPerch's own.
 - **A package uses the CNCF Wasm layout**: a config of type `application/vnd.wasm.config.v0+json` and one `application/wasm` layer, as `wkg oci push` writes it. OCI is how plugins are shipped. They still run as WebAssembly components in the plugin host, never as containers.
 - **The signatures are cosign's.** The publisher signs the manifest digest of the catalog and of every package with a P-256 key. Cosign 3 stores each signature as a Sigstore bundle that refers to that digest. The server finds it through the registry's referrers API, or the fallback tag when the registry has none (GitHub's answers 404), and checks it with the owner's copy of the public key only.
 - **Trust.** The server trusts a registry only through keys the owner added for it in Admin → Plugins → Registries. A registry has one to five keys. WordPerch's own key list (`DEFAULT_REGISTRY_KEYS`) is shipped, applies to every registry, and is empty for now. There's no trust on first use: adding a registry means pasting its publisher's public key. A key's id is the first 16 hex characters of the SHA-256 of its DER form.
-- **Fetching.** The server reads registries only over HTTPS and without an account. It takes an anonymous token when a registry hands one out. It follows a redirect only to another HTTPS address, because registries keep blobs in separate stores, and checks every byte against its digest. A catalog is capped at 1 MB and 500 entries. A package is capped at the size its entry states and at the plugin host's 64 MiB.
+- **Fetching.** The server uses HTTPS. An anonymous request is the default. A private source uses its own encrypted pull grant. It takes an anonymous token when a registry hands one out. It follows a redirect only to another HTTPS address, because registries keep blobs in separate stores, and checks every byte against its digest. A catalog is capped at 1 MB and 500 entries. A package is capped at the size its entry states and at the plugin host's 64 MiB.
 - **Listing.** Browsing a registry checks the catalog's signature against the owner's keys and refuses the whole catalog without one (`registry_unsigned`). It then checks every entry against this server's plugin API version (major and minor) and what is installed. Each entry is marked with one of:
   - **Install**;
   - **Update**: a newer version of a plugin installed from the same registry;
@@ -73,7 +73,7 @@ Migration V63 adds four tables, and V89 changes two of them for OCI registries:
 
 **Shared code.** The OCI client, the cosign verifier and their limits are in [`crates/artifacts`](../../../crates/artifacts), which [recipes for AI programs](agent-recipes.md) use too.
 
-**The standard tools, end to end.** `tests/integration/plugin_registry.py` starts a disposable registry on this machine. It publishes the Open Library package and a newer copy with `wkg`, the catalog with `oras` and every signature with `cosign`, then browses, installs and updates through the server's plugin host. It also checks that an unsigned catalog, another publisher's key and a downgrade are refused. It passed on NixOS (x86-64) on 2026-12-21 with cosign 3.1.3, oras 1.3.5, wkg 0.15.1 and distribution 3.1.2. No hosted registry has been tried: nothing has been published.
+**The standard tools, end to end.** `tests/integration/plugin_registry.py` starts a disposable registry on this machine. It publishes two synthetic Greeter releases and each shelf package with `wkg`, generates separate catalogs with the SDK, pushes them with `oras` and signs with `cosign`. Greeter exercises upgrades independently of shipped plugin versions. The shelf check browses and installs every packaged plugin in an isolated test host without starting any native programs. It also checks that an unsigned catalog, another publisher's key and a downgrade are refused. The original Open Library test passed on NixOS (x86-64) on 2026-12-21 with cosign 3.1.3, oras 1.3.5, wkg 0.15.1 and distribution 3.1.2. No hosted registry has been tried: nothing has been published.
 
 The host's registries (`wordperch_plugins::registry`) are tested against the loopback stand-in `wordperch_testkit::registry` in `crates/plugins/tests/registry.rs` and `tests/registry_host.rs`, with synthetic greeter packages and a key made in the test. They never fetch a real registry. They cover:
 
@@ -89,8 +89,25 @@ The host's registries (`wordperch_plugins::registry`) are tested against the loo
 
 The upgrade walk checks the tables.
 
+
+## Pinning a qualified channel
+
+The owner can include a `channel` object in the registry creation request. The source URL points at the signed selection tag. The usual `publicKeys` are publisher keys. The optional `access` grant applies to all objects under the allowed path. Access rotation and revocation keep the separate trust policy. Without a channel, existing v1 catalogs keep working.
+
+| Field | Operator input |
+| --- | --- |
+| namespace, name | Repository prefix and signed channel name |
+| plugins | One to 32 distinct plugin IDs to show from this source |
+| curators, verifiers | One to five cosign public keys per role, disjoint from each other and the publisher |
+| maximumAge | Maximum lifetime of both statement and selection in seconds, at most 90 days |
+| host, sdk, runner, policy | SHA-256 hex pins for the approved build and evaluation inputs |
+| helpers | Omit on a portable Wasm source. For native adapters, pin the local helper bundle for the supported Linux architecture. |
+
+A source resolves one coherent publisher, curator and channel revision for its chosen IDs. Use separate selections for a portable catalog and native platform policy. An invalid selection is unavailable. The server does not retry it as v1. The approval receipt binds the verified channel digest and signer as well as the listing. Channel installs require the marketplace review flow. Automatic activation is refused. Removing the source forgets the policy and grant and retains the channel high-water mark. For rollover, authorize both key generations during a bounded overlap. The integration check removes and re-adds a disposable source to verify the new trust set.
+
+The [collection procedure](https://github.com/StevenBuglione/wordperch-plugins/blob/main/docs/promotion.md) exercises a local Distribution mirror. The independent publisher, verifier and curator are temporary test principals. The runner requires the complete platform set, replays declared scenarios and checks the exact component, descriptor, evidence and recipe. It copies each object under a digest retention tag before its referrers. This also repairs a deleted subject whose signature still exists. A durable checkpoint blocks older or conflicting promotions. The mirror must verify before the visible tag changes. Signed block lists and local runtime policy still apply to installation. Production authority stays unset. Hosted qualification is tracked separately in [#406](https://github.com/StevenBuglione/wordperch/issues/406).
+
 ## Later
 
-- An expiry for catalogs. Today a registry could keep serving an older signed catalog; it can hide an update, but a downgrade is refused.
-- Registries that need an account.
+- Expiry for legacy v1 catalogs. Use a channel when freshness is required.
 - A per-reader allowlist for children.

@@ -145,7 +145,7 @@ pub(super) async fn antigravity() -> Antigravity {
         )
         .unwrap();
     }
-    let wasm = package("harnesses/antigravity/wordperch-antigravity.wasm");
+    let wasm = package("shelf/wordperch-antigravity.wasm");
     let info = Box::pin(lab.host.install(wasm)).await.unwrap();
     let runs = info.runs.unwrap();
     assert_eq!(runs.hosts.len(), 4, "{:?}", runs.hosts);

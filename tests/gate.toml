@@ -20,6 +20,7 @@ server = [
   "tests/integration/flutter_music.py",
   "tests/integration/library_place.py",
   "tests/integration/slow_library.py",
+  "tests/integration/tv_and_phone.py",
   "tests/integration/unified_library.py",
   "tests/integration/wasm_library.py",
 ]

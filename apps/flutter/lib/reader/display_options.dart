@@ -52,7 +52,7 @@ class PageTone {
   ({Color background, Color ink}) palette(BuildContext context) {
     if (this == night) {
       final d = displayOf(context);
-      if (d.readerChrome && !d.short) {
+      if (d.couch || d.readerChrome && !d.short) {
         if (Tones.of(context) == Tones.contrast ||
             MediaQuery.highContrastOf(context)) {
           return (background: Colors.black, ink: Colors.white);

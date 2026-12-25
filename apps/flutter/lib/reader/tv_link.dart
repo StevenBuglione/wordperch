@@ -1,32 +1,88 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../data/api.dart';
+import '../data/api/calls.g.dart';
+import '../data/api/models.g.dart' as wire;
+import '../data/decode.dart';
+import '../data/reading_settings.dart';
+import '../data/remote.dart';
+import '../domain/focus_pace.dart';
+import '../domain/narration.dart';
 import 'reading_session.dart';
+import 'tv_controls.dart';
+import 'tv_typing.dart';
+
+const _ways = {
+  'pages': ReadingWay.page,
+  'focus': ReadingWay.focus,
+  'listen': ReadingWay.listen,
+};
+
+ReadingWay? wayNamed(String? name) => _ways[name];
+String wayWord(ReadingWay way) =>
+    _ways.entries.firstWhere((entry) => entry.value == way).key;
+
+extension OnceOnTv on ValueListenable<TvControls?> {
+  void once(String book, void Function(TvControls tv) then) {
+    late final Timer patience;
+    void heard() {
+      final tv = value;
+      if (tv == null || tv.r.bookId != book) return;
+      patience.cancel();
+      removeListener(heard);
+      then(tv);
+    }
+
+    patience = Timer(const Duration(seconds: 20), () => removeListener(heard));
+    addListener(heard);
+  }
+}
+
+typedef OpenOnTv = Future<void> Function(String id, ReadingWay? way);
 
 class TvLink {
-  TvLink(this.api, this.open);
+  TvLink(this.api, this.controls, this.open, {TvTyping? typing})
+    : typing = typing ?? TvTyping();
+
+  static const _wait = Duration(seconds: 15);
+  static const _gather = Duration(milliseconds: 120);
+  static const _drift = Duration(seconds: 5);
+
   final Api api;
-  final Future<void> Function(String id) open;
-  final clock = Stopwatch()..start();
-  Duration? _sent;
-  Json? _last;
-  bool _disposed = false, _busy = false;
-  Timer? _timer;
+  final ValueListenable<TvControls?> controls;
+  final OpenOnTv open;
+  final TvTyping typing;
+  final phone = ValueNotifier(false);
+  final _clock = Stopwatch()..start();
+  final _done = <String>{};
   ReadingSession? current;
   bool Function()? visible;
-  void start() {
-    if (!api.isDisplay || _timer != null) return;
-    unawaited(report());
-    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => report());
-  }
 
-  void dispose() {
-    _disposed = true;
-    _timer?.cancel();
-    current = null;
-    visible = null;
+  AppLifecycleListener? _life;
+  TvControls? _heard;
+  Timer? _soon, _later;
+  Completer<void>? _held;
+  wire.DisplayStateInput? _told;
+  Duration _toldAt = Duration.zero;
+  String? _after, _server;
+  bool _started = false, _closed = false, _away = false, _older = false;
+  bool _telling = false, _again = false;
+  int _turn = 0, _failed = 0;
+
+  void start() {
+    if (!api.isDisplay || _started) return;
+    _started = true;
+    controls.addListener(_opened);
+    typing
+      ..start()
+      ..addListener(_changed);
+    _life = AppLifecycleListener(onHide: _leave, onShow: _return);
+    _opened();
+    unawaited(_listen(++_turn));
   }
 
   void attach(ReadingSession next, bool Function() active) {
@@ -40,74 +96,342 @@ class TvLink {
     visible = null;
   }
 
-  Json snapshot() {
-    final r = current;
-    if (r == null || r.book == null) return {'mode': 'home'};
-    final mode = r.focus
-        ? 'focus'
-        : r.listening
-        ? 'listen'
-        : 'pages';
-    return {
-      'mode': mode,
-      'bookId': r.book!.id,
-      'editionId': r.edition.id,
-      'title': r.book!.title,
-      'chapter': 'Chapter ${r.section + 1}',
-      'href': r.href,
-      'offset': r.offset,
-      if (mode != 'pages')
-        'playing': r.focus ? r.playing : r.narrating?.call() ?? false,
-    };
+  void dispose() {
+    _closed = true;
+    _turn++;
+    _soon?.cancel();
+    _later?.cancel();
+    _heard?.removeListener(_changed);
+    if (_started) {
+      controls.removeListener(_opened);
+      typing.removeListener(_changed);
+    }
+    typing.dispose();
+    phone.dispose();
+    _life?.dispose();
+    _letGo();
+    current = null;
+    visible = null;
   }
 
-  Future<void> report() async {
-    if (!api.isDisplay || _disposed || _busy) return;
-    final state = snapshot();
-    final every = Duration(seconds: state['mode'] == 'home' ? 10 : 2);
-    if (_sent != null &&
-        clock.elapsed - _sent! < every &&
-        mapEquals(_last, state)) {
+  void _letGo() {
+    final held = _held;
+    _held = null;
+    if (held != null && !held.isCompleted) held.complete();
+  }
+
+  void _leave() {
+    if (_away || _closed) return;
+    _away = true;
+    _turn++;
+    _told = null;
+    phone.value = false;
+    _letGo();
+    if (!_older) unawaited(_left());
+  }
+
+  Future<void> _left() async {
+    try {
+      await ApiCalls(api).deleteDisplayState();
+    } on ApiFailure catch (_) {}
+  }
+
+  void _return() {
+    if (!_away || _closed) return;
+    _away = false;
+    _failed = 0;
+    _changed();
+    unawaited(_listen(++_turn));
+  }
+
+  void _opened() {
+    _heard?.removeListener(_changed);
+    _heard = controls.value?..addListener(_changed);
+    _changed();
+  }
+
+  void _changed() {
+    if (_closed || _away) return;
+    _soon ??= Timer(_gather, () {
+      _soon = null;
+      unawaited(tell());
+    });
+  }
+
+  wire.DisplayStateInput snapshot() {
+    final field = typing.value;
+    final can = ['open', if (field != null) 'text'];
+    final typed = field == null
+        ? null
+        : wire.RemoteField(id: field.id, label: field.label, text: field.text);
+    final now = controls.value?.now;
+    if (now == null) {
+      return wire.DisplayStateInput(mode: 'home', can: can, field: typed);
+    }
+    final able = now.able;
+    final listens = now.way == ReadingWay.listen;
+    int? pace(num? speed) => speed == null
+        ? null
+        : listens
+        ? (speed * 100).round()
+        : speed.round();
+    return wire.DisplayStateInput(
+      mode: wayWord(now.way),
+      bookId: now.book,
+      editionId: now.edition,
+      title: now.title,
+      chapter: now.chapter,
+      section: now.section,
+      href: now.href,
+      offset: now.offset,
+      percent: _percent,
+      playing: now.way == ReadingWay.page ? null : now.playing,
+      speed: pace(now.speed),
+      slowest: listens
+          ? pace(listenRates.first)
+          : now.speed == null
+          ? null
+          : FocusPace.minimum,
+      fastest: listens
+          ? pace(listenRates.last)
+          : now.speed == null
+          ? null
+          : _fastest,
+      saved: now.kept == PlaceKept.here,
+      bookmarked: now.bookmarked,
+      can: [
+        ...can,
+        'settle',
+        if (able.step) ...['back', 'forward'],
+        if (able.speed) 'speed',
+        if (able.mode) 'mode',
+        if (able.goTo) ...['chapter', 'place'],
+        if (able.textSize) 'size',
+        if (able.bookmark) 'bookmark',
+      ],
+      field: typed,
+    );
+  }
+
+  int? get _percent {
+    final r = controls.value?.r;
+    if (r == null) return null;
+    final part = r.fractionAt(r.href, r.offset);
+    return part == null ? null : (part * 100).floor().clamp(0, 100);
+  }
+
+  int? get _fastest => switch (controls.value?.r) {
+    final r? => r.playback.mobilePace ? r.look.phoneTop : r.look.top,
+    null => null,
+  };
+
+  Future<void> _catchUp(ReadingSession r) async {
+    final there = await r.journal.elsewhere();
+    if (there == null || r.closed) return;
+    r.journal.take(there);
+    await r.useRemote();
+  }
+
+  static bool _onlyDrifted(Json before, Json now) {
+    if (now['playing'] != true) return false;
+    const drifts = {'offset', 'percent', 'saved', 'bookmarked'};
+    return now.keys
+        .followedBy(before.keys)
+        .where((key) => !drifts.contains(key))
+        .every((key) => '${before[key]}' == '${now[key]}');
+  }
+
+  Duration _due(wire.DisplayStateInput next) {
+    final told = _told?.toJson();
+    if (told == null) return Duration.zero;
+    if (!_onlyDrifted(told, next.toJson())) return Duration.zero;
+    final rest = _toldAt + _drift - _clock.elapsed;
+    return rest.isNegative ? Duration.zero : rest;
+  }
+
+  Future<void> tell({bool anyway = false}) async {
+    if (_closed || _away || _older || !api.isDisplay) return;
+    if (_telling) {
+      _again = true;
       return;
     }
-    _busy = true;
-    final target = current;
+    final state = snapshot();
+    if (!anyway) {
+      if ('${_told?.toJson()}' == '${state.toJson()}') return;
+      final rest = _due(state);
+      if (rest > Duration.zero) {
+        if (_later?.isActive != true) _later = Timer(rest, _changed);
+        return;
+      }
+    }
+    _telling = true;
     try {
-      final reply = await api.get(Operation.putDisplayNow, body: state);
-      for (final cmd in (reply['commands'] as List? ?? []).cast<Json>()) {
-        if (_disposed || current != target) break;
-        final action = cmd['action'] as String;
-        if (action.startsWith('open:')) {
-          final id = action.substring(5);
-          if (id.isNotEmpty && target?.book?.id != id) await open(id);
-          break;
-        }
-        if (target == null ||
-            visible?.call() != true ||
-            target.href != state['href']) {
+      await ApiCalls(api).putDisplayState(body: state);
+      _told = state;
+      _toldAt = _clock.elapsed;
+    } on ApiFailure catch (e) {
+      if (olderServer(e)) {
+        _older = true;
+      } else if (!e.signedOut) {
+        _later?.cancel();
+        _later = Timer(const Duration(seconds: 2), _changed);
+      }
+    } finally {
+      _telling = false;
+      if (_again) {
+        _again = false;
+        _changed();
+      }
+    }
+  }
+
+  Future<void> _listen(int turn) async {
+    while (turn == _turn && !_closed && !_away) {
+      final took = Stopwatch()..start();
+      try {
+        if (_older) {
+          await _report();
+          await Future<void>.delayed(
+            Duration(seconds: controls.value == null ? 10 : 2),
+          );
           continue;
         }
-        if (state['mode'] == 'pages' && !target.focus && !target.listening) {
-          if (action == 'next' || action == 'previous') {
-            target.turnPage?.call(action == 'next');
-          }
-        } else if (action == 'play' || action == 'pause') {
-          final play = action == 'play';
-          if (state['mode'] == 'focus' &&
-              target.focus &&
-              target.playing != play) {
-            target.toggle();
-          }
-          if (state['mode'] == 'listen' && target.listening) {
-            target.setNarration?.call(play);
-          }
+        final held = _held = Completer<void>();
+        final reply = await api.call(
+          Operation.getDisplayCommands,
+          query: {'after': ?_after, 'wait': '${_wait.inSeconds}'},
+          cancellation: held,
+          requestTimeout: _wait + const Duration(seconds: 10),
+        );
+        if (turn != _turn) return;
+        final waiting = reply.decode(wire.DisplayWaiting.fromJson);
+        _failed = 0;
+        if (_server != waiting.server) {
+          final again = _server != null;
+          _server = waiting.server;
+          if (again) unawaited(tell(anyway: true));
         }
+        if (waiting.commands.isNotEmpty) phone.value = true;
+        for (final command in waiting.commands) {
+          _after = command.id;
+          if (_done.add(command.id)) await _carryOut(command.action);
+          if (turn != _turn) return;
+        }
+        if (_done.length > 200) _done.removeAll(_done.take(100).toList());
+        if (waiting.commands.isEmpty && took.elapsed.inSeconds < 1) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+      } on ApiFailure catch (e) {
+        if (turn != _turn || e.signedOut) return;
+        if (!_older && olderServer(e)) {
+          _older = true;
+          continue;
+        }
+        _failed++;
+        await Future<void>.delayed(
+          Duration(seconds: math.min(10, 1 << math.min(_failed - 1, 4))),
+        );
       }
-    } on ApiFailure catch (_) {
-    } finally {
-      _last = state;
-      _sent = clock.elapsed;
-      _busy = false;
+    }
+  }
+
+  Future<void> _report() async {
+    final now = controls.value?.now;
+    final reply = await api.get(
+      Operation.putDisplayNow,
+      body: {
+        'mode': now == null ? 'home' : wayWord(now.way),
+        if (now != null) ...{
+          'bookId': now.book,
+          'editionId': now.edition,
+          'title': now.title,
+          'chapter': 'Chapter ${now.section + 1}',
+          'href': now.href,
+          'offset': now.offset,
+          if (now.way != ReadingWay.page) 'playing': now.playing,
+        },
+      },
+    );
+    for (final command in (reply['commands'] as List? ?? []).cast<Json>()) {
+      await _carryOut(command['action'] as String);
+    }
+  }
+
+  bool get _covered => current != null && visible?.call() != true;
+
+  Future<void> _carryOut(String action) async {
+    final at = action.indexOf(':');
+    final word = at < 0 ? action : action.substring(0, at);
+    final rest = at < 0 ? '' : action.substring(at + 1);
+    try {
+      switch (word) {
+        case 'open':
+          final split = rest.indexOf(':');
+          final id = split < 0 ? rest : rest.substring(0, split);
+          await _open(id, split < 0 ? null : _ways[rest.substring(split + 1)]);
+        case 'text':
+          final split = rest.indexOf(':');
+          typing.write(rest.substring(0, split), rest.substring(split + 1));
+        case 'submit':
+          typing.submit(rest);
+        case 'settle':
+          unawaited(_settle());
+        default:
+          await _control(word, rest);
+      }
+    } on Object catch (_) {}
+  }
+
+  Future<void> _open(String id, ReadingWay? way) async {
+    final here = controls.value;
+    if (here == null || here.now.book != id) return open(id, way);
+    await _catchUp(here.r);
+    if (way != null) here.setMode(way);
+  }
+
+  Future<void> _settle() async {
+    final here = controls.value;
+    if (here == null) return;
+    here.pause();
+    try {
+      await here.keepPlace();
+    } on ApiFailure catch (_) {}
+    await tell(anyway: true);
+  }
+
+  Future<void> _control(String word, String rest) async {
+    final here = controls.value;
+    if (here == null || _covered) return;
+    switch (word) {
+      case 'next':
+        here.nextPage();
+      case 'previous':
+        here.previousPage();
+      case 'play':
+        here.play();
+      case 'pause':
+        here.pause();
+      case 'back':
+        here.back();
+      case 'forward':
+        here.forward();
+      case 'speed':
+        final speed = int.parse(rest);
+        here.setSpeed(here.way == ReadingWay.listen ? speed / 100 : speed);
+      case 'mode':
+        if (_ways[rest] case final way?) here.setMode(way);
+      case 'chapter':
+        await here.goToChapter(int.parse(rest));
+      case 'place':
+        final split = rest.indexOf(':');
+        await here.goTo(
+          rest.substring(split + 1),
+          int.parse(rest.substring(0, split)),
+        );
+      case 'size':
+        rest == 'up' ? here.largerText() : here.smallerText();
+      case 'bookmark':
+        await here.bookmark(on: rest == 'on');
     }
   }
 }

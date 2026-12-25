@@ -8,6 +8,9 @@ import '../library_session.dart';
 import '../page_top.dart';
 import '../shelves.dart';
 import 'author_page.dart';
+import 'couch/author.dart';
+import 'couch/look.dart';
+import 'couch/series.dart';
 import 'group_parts.dart';
 import 'parts.dart';
 import 'pushed_page.dart';
@@ -71,7 +74,23 @@ class _FrontGroupState extends State<FrontGroup> {
   }
 
   @override
-  Widget build(BuildContext context) => PushedPage(switch (group) {
+  Widget build(BuildContext context) =>
+      displayOf(context).couch ? _couch(context) : _phone(context);
+
+  Widget _couch(BuildContext context) => switch (group) {
+    final found? when widget.type == GroupType.series => CouchSeries(
+      widget.session,
+      found,
+      widget.open,
+    ),
+    final found? => CouchAuthor(widget.session, found, widget.open),
+    null => CouchPage(widget.session, null, switch (problem) {
+      final error? => Notice(humanError(error), retry: _load),
+      null => const CouchWaiting(),
+    }),
+  };
+
+  Widget _phone(BuildContext context) => PushedPage(switch (group) {
     final found? when widget.type == GroupType.series => SeriesFace(
       widget.session,
       found,

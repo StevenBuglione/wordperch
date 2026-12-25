@@ -22,6 +22,15 @@ enum Tones {
     glass,
     Color(0xff1c1c1f),
   ),
+  couch(Color(0xff2c2c2e), white, muted, phoneTint, glass, Color(0xff3a3a3c)),
+  focused(
+    Color(0xfffafafa),
+    Color(0xff121214),
+    Color(0xff4d4d52),
+    Color(0xff0057a8),
+    Color(0x14000000),
+    Color(0xffffffff),
+  ),
   paper(
     Color(0xfff4f1ea),
     Color(0xff1d1b18),
@@ -50,7 +59,8 @@ enum Tones {
   final Color canvas, ink, secondary, accent, control, raised;
   Color get navigationCanvas => canvas;
   Color get barInk => this == paper ? Colors.black : ink;
-  Color get notice => this == phoneDark ? const Color(0xffffbf66) : accent;
+  Color get notice =>
+      this == phoneDark || this == couch ? const Color(0xffffbf66) : accent;
   Color get coverCaption =>
       this == phoneDark ? const Color(0xffc8c8ce) : secondary;
   Color get phoneHint => switch (this) {
@@ -59,11 +69,11 @@ enum Tones {
     _ => secondary,
   };
   Color get danger => switch (this) {
-    paper => const Color(0xffba1a1a),
+    paper || focused => const Color(0xffba1a1a),
     contrast => ink,
     _ => const Color(0xffff6961),
   };
-  bool get isDark => this == dark || this == phoneDark;
+  bool get isDark => this == dark || this == phoneDark || this == couch;
 
   Tones forPhone({required bool increasedContrast}) {
     if (!isDark) return this;

@@ -29,6 +29,8 @@ class BookTurner extends StatefulWidget {
     required this.margins,
     required this.enabled,
     required this.started,
+    this.columns = 1,
+    this.gutter = 0,
     super.key,
   });
   final ReadingSession r;
@@ -36,6 +38,8 @@ class BookTurner extends StatefulWidget {
   final PageWriting writing;
   final Widget? Function(int section) endOf;
   final EdgeInsets margins;
+  final int columns;
+  final double gutter;
   final bool enabled;
   final VoidCallback started;
 
@@ -92,6 +96,9 @@ class BookTurnerState extends State<BookTurner> {
     return null;
   }
 
+  ({int start, int end, int previous}) _page(PageLayout layout, int at) =>
+      layout.page(at, columns: widget.columns);
+
   bool _ends(int section) => widget.endOf(section) != null;
 
   _Leaf get _here {
@@ -99,7 +106,7 @@ class BookTurnerState extends State<BookTurner> {
     final length = layout.source.length;
     return (
       section: r.section,
-      start: layout.page(r.offset).start,
+      start: _page(layout, r.offset).start,
       end: length > 0 && r.offset >= length && _ends(r.section),
     );
   }
@@ -107,7 +114,7 @@ class BookTurnerState extends State<BookTurner> {
   _Leaf? _after(_Leaf leaf) {
     final layout = _layoutOf(leaf.section);
     if (layout == null) return null;
-    final end = layout.page(leaf.start).end;
+    final end = _page(layout, leaf.start).end;
     if (!leaf.end && end < layout.source.length) {
       return (section: leaf.section, start: end, end: false);
     }
@@ -129,7 +136,7 @@ class BookTurnerState extends State<BookTurner> {
     if (leaf.start > 0) {
       return (
         section: leaf.section,
-        start: layout.page(leaf.start).previous,
+        start: _page(layout, leaf.start).previous,
         end: false,
       );
     }
@@ -137,7 +144,7 @@ class BookTurnerState extends State<BookTurner> {
     if (before == null) return null;
     return (
       section: leaf.section - 1,
-      start: before.page(before.source.length).start,
+      start: _page(before, before.source.length).start,
       end: false,
     );
   }
@@ -195,7 +202,7 @@ class BookTurnerState extends State<BookTurner> {
     if (layout == null) {
       await r.load(to, next ? 0 : -1);
     } else {
-      final at = next ? 0 : layout.page(layout.source.length).start;
+      final at = next ? 0 : _page(layout, layout.source.length).start;
       await r.load(to, at, ready: layout);
     }
     return true;
@@ -219,18 +226,36 @@ class BookTurnerState extends State<BookTurner> {
         child: SingleChildScrollView(primary: false, child: OwnTap(ending)),
       );
     }
-    final here = leaf == _here, end = layout.page(leaf.start).end;
+    final end = _page(layout, leaf.start).end;
+    if (widget.columns == 1) return _side(leaf, layout, leaf.start, end);
+    final cut = layout.page(leaf.start).end;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _side(leaf, layout, leaf.start, cut)),
+        SizedBox(width: widget.gutter),
+        Expanded(
+          child: cut < end
+              ? _side(leaf, layout, cut, end)
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  Widget _side(_Leaf leaf, PageLayout layout, int start, int end) {
+    final here = leaf == _here;
     final text = ReaderPullRegion(
       enabled: here && !widget.writing.selecting,
       child: PageText(
         r,
         layout,
-        start: leaf.start,
+        start: start,
         end: end,
         base: leaf.start,
         href: r.edition.chapters[leaf.section],
         writing: here ? widget.writing : null,
-        named: here
+        named: here && start == leaf.start
             ? {
                 CustomSemanticsAction(
                   label: context.words.readerPageNext,

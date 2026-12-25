@@ -32,6 +32,7 @@ import 'desktop_escape.dart';
 import 'dock_scroll.dart';
 import 'download_controls.dart';
 import 'finished_book.dart';
+import 'front/couch/book.dart';
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'library_session.dart';
@@ -202,19 +203,24 @@ class _BookDetails extends State<BookDetails> {
     }
   }
 
-  Future<void> menu([BuildContext? trigger]) async {
-    final chosen = trigger != null && displayOf(context).mobile
+  Future<void> menu([
+    BuildContext? trigger,
+    List<BookMenuDoor> doors = const [],
+  ]) async {
+    final d = displayOf(context);
+    final chosen = trigger != null && (d.mobile || d.couch)
         ? await showGlassPopover<Object>(
             trigger,
             dismiss: context.words.commonClose,
             origin: AlignmentDirectional.topEnd,
-            width: MenuLook.widthOf(context),
+            width: d.couch ? 560 : MenuLook.widthOf(context),
             builder: (_) => BookActions(
               widget.session,
               widget.book,
               compact: true,
               answers: answers,
               shared: shared,
+              doors: doors,
             ),
           )
         : await showPanel<Object>(
@@ -260,6 +266,21 @@ class _BookDetails extends State<BookDetails> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
+    if (d.couch) {
+      return CouchBook(
+        widget.session,
+        widget.book,
+        view,
+        read: (book) => widget.read(book, null),
+        listen: widget.listen,
+        section: (href) => widget.read(widget.book, href),
+        more: (button, doors) => unawaited(menu(button, doors)),
+        open: widget.open,
+        retry: refresh,
+        writer: widget.session.offline ? null : author,
+        series: widget.session.offline ? null : showSeries,
+      );
+    }
     final phone = d.mobile;
     final portrait = phone && !d.short;
     final status = portrait ? MediaQuery.paddingOf(context).top : 0.0;

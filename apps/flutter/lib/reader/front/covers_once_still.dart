@@ -1,14 +1,22 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 class PassingRow extends InheritedWidget {
-  const PassingRow(Widget child, {super.key}) : super(child: child);
+  const PassingRow(Widget child, {this.held, super.key}) : super(child: child);
+  final ValueListenable<bool>? held;
 
   static const wait = Duration(milliseconds: 110);
 
   static bool of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<PassingRow>() != null;
+      switch (context.getInheritedWidgetOfExactType<PassingRow>()) {
+        final row? => row.held?.value ?? true,
+        null => false,
+      };
+
+  static bool heldAt(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<PassingRow>()?.held?.value ?? false;
 
   @override
   bool updateShouldNotify(PassingRow old) => false;
@@ -39,7 +47,10 @@ class _CoversOnceStillState extends State<CoversOnceStill> {
   }
 
   void _wait() => _timer = Timer(PassingRow.wait, () {
-    if (Scrollable.recommendDeferredLoadingForContext(context)) return _wait();
+    if (PassingRow.heldAt(context) ||
+        Scrollable.recommendDeferredLoadingForContext(context)) {
+      return _wait();
+    }
     setState(() => _shown = true);
   });
 

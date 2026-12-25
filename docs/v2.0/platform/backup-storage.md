@@ -70,7 +70,7 @@ As a last guard, the plugin host lets the storage plugin touch only the one file
 
 ## The storage contract
 
-Storage is a plugin contract, `backup-storage`, new in plugin API 2.3. S3 is its first plugin, [`plugins/s3-storage`](../../../plugins/s3-storage). It comes with the server on the [shelf](plugin-marketplace.md#the-shelf) and is an ordinary plugin: installed, turned off, updated and removed under Plugins ([#349](https://github.com/StevenBuglione/wordperch/issues/349)). WordPerch keeps everything that matters for safety: the schedule, the encryption, the checks, which copies to keep, and the restore.
+Storage is a plugin contract, `backup-storage`, new in plugin API 2.3. S3 is its first plugin, [`wordperch-plugins/plugins/s3-storage`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/s3-storage). It comes with the server on the [shelf](plugin-marketplace.md#the-shelf) and is an ordinary plugin: installed, turned off, updated and removed under Plugins ([#349](https://github.com/StevenBuglione/wordperch/issues/349)). WordPerch keeps everything that matters for safety: the schedule, the encryption, the checks, which copies to keep, and the restore.
 
 | A storage plugin does | WordPerch does |
 |---|---|

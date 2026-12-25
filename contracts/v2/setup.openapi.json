@@ -5052,6 +5052,46 @@
         }
       }
     },
+    "/api/v2/display/books/{id}/catch-up": {
+      "get": {
+        "operationId": "displayCatchUp",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "For the paired TV's reader: where they stopped, their last lines and highlights, and the written catch-up if one that fits is kept. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookCatchUp"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "displayAskCatchUp",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CatchUpAsk"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "One or two BookCatchUp lines. The first comes at once. When its state is making, a second one follows with the written catch-up, or with failed.",
+            "content": {"application/x-ndjson": {"schema": {"$ref": "#/components/schemas/BookCatchUp"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books/{id}/study": {
       "post": {
         "operationId": "displayStudy",
@@ -5755,6 +5795,322 @@
         }
       }
     },
+    "/api/v2/display/me/music": {
+      "get": {
+        "operationId": "displayMusic",
+        "responses": {
+          "200": {
+            "description": "The sources",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicSources"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/items": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "displayMusicItems",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "description": "What to list. Only what the source says it can do is answered.",
+            "schema": {"type": "string", "enum": ["albums", "playlists", "tracks", "search", "inside"]}
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "With search",
+            "schema": {"type": "string", "maxLength": 200}
+          },
+          {
+            "name": "inside",
+            "in": "query",
+            "required": false,
+            "description": "With inside: the album or playlist",
+            "schema": {"type": "string", "maxLength": 500}
+          },
+          {"name": "cursor", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 500}},
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/items/{item}": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {"name": "item", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 500}}
+      ],
+      "get": {
+        "operationId": "displayMusicItem",
+        "responses": {
+          "200": {
+            "description": "The album, playlist or track",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicItem"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/items/{item}/artwork": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {"name": "item", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 500}}
+      ],
+      "get": {
+        "operationId": "displayMusicArtwork",
+        "parameters": [
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "The longest side in pixels. The source may answer with another size.",
+            "schema": {"type": "integer", "minimum": 64, "maximum": 1024, "default": 320}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cover, as JPEG, PNG or WebP",
+            "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "204": {"description": "It has no cover"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/items/{item}/audio": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {"name": "item", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 500}}
+      ],
+      "get": {
+        "operationId": "displayMusicAudio",
+        "parameters": [
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "Bytes, as in RFC 9110",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole track",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "206": {
+            "description": "The part asked for",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "416": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/player": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "displayMusicPlayer",
+        "responses": {
+          "200": {
+            "description": "What is playing",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicPlaying"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "displayCommandMusicPlayer",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicCommand"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "What is playing now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicPlaying"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/music/{source}/destinations": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "displayMusicDestinations",
+        "description": "Where a controlled player can play, and which place the reader chose. Choosing one is left to their phone.",
+        "responses": {
+          "200": {
+            "description": "The places it can play",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicDestinations"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/books/{book}/music": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "get": {
+        "operationId": "displayBookMusic",
+        "parameters": [
+          {
+            "name": "edition",
+            "in": "query",
+            "required": false,
+            "description": "The edition being read; chapter choices come back for it",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reader's music for the book",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMusic"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "displaySetBookMusic",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMusicChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The reader's music for the book",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMusic"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/books/{book}/music/chapter": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "post": {
+        "operationId": "displayFollowBookMusic",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicChapterChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The music for the chapter",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicFollowed"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books/{id}/xray": {
       "get": {
         "operationId": "displayXray",
@@ -6202,6 +6558,69 @@
         }
       }
     },
+    "/api/v2/display/state": {
+      "put": {
+        "operationId": "putDisplayState",
+        "description": "What the TV shows now, for the reader's phone. A TV sends it when something changes.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayStateInput"}}}
+        },
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteDisplayState",
+        "description": "The TV app is closing or the screen went off.",
+        "responses": {
+          "204": {"description": "Done"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/commands": {
+      "get": {
+        "operationId": "getDisplayCommands",
+        "description": "What the reader's phone asked this TV to do. The answer waits until there is something.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "The last request this TV carried out. It and the ones before it are not sent again.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "description": "Seconds to wait for a request, 0 without it.",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 15}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayWaiting"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/editions/{edition}/chapters": {
       "get": {
         "operationId": "getDisplayCompletedChapters",
@@ -6415,6 +6834,38 @@
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/devices/now": {
+      "get": {
+        "operationId": "getDevicesNow",
+        "description": "What every TV of this reader shows. The answer waits until something changes.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "The version this phone knows.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "description": "Seconds to wait for a change, 0 without it.",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 25}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RemoteScreens"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -7549,7 +8000,8 @@
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayCatchUp"
       },
       "post": {
         "operationId": "readerAskCatchUp",
@@ -7572,7 +8024,8 @@
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayAskCatchUp"
       }
     },
     "/api/v2/books/{id}/intelligence/prepare": {
@@ -9867,6 +10320,39 @@
         }
       }
     },
+    "/api/v2/admin/plugin-registries/{registry}/access": {
+      "parameters": [
+        {"name": "registry", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}
+      ],
+      "put": {
+        "operationId": "pluginRegistryAccess",
+        "description": "Sets or replaces pull access for this source. No stored secret is returned.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginPullAccess"}}}
+        },
+        "responses": {
+          "204": {"description": "Changed"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "pluginRegistryRevoke",
+        "description": "Forgets the pull credential and suspends new pulls until access is set again.",
+        "responses": {
+          "204": {"description": "Revoked"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/plugin-registries/{registry}/listing": {
       "parameters": [
         {"name": "registry", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}
@@ -10717,7 +11203,8 @@
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicSources"}}}
           },
           "401": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusic"
       }
     },
     "/api/v2/me/music/{source}/items": {
@@ -10773,7 +11260,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicItems"
       }
     },
     "/api/v2/me/music/{source}/items/{item}": {
@@ -10799,7 +11287,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicItem"
       }
     },
     "/api/v2/me/music/{source}/items/{item}/artwork": {
@@ -10836,7 +11325,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicArtwork"
       }
     },
     "/api/v2/me/music/{source}/items/{item}/audio": {
@@ -10877,7 +11367,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicAudio"
       }
     },
     "/api/v2/me/music/{source}/player": {
@@ -10903,7 +11394,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicPlayer"
       },
       "post": {
         "operationId": "commandMeMusicPlayer",
@@ -10925,7 +11417,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayCommandMusicPlayer"
       }
     },
     "/api/v2/me/music/{source}/destinations": {
@@ -10950,7 +11443,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicDestinations"
       },
       "put": {
         "operationId": "chooseMeMusicDestination",
@@ -11015,7 +11509,8 @@
           },
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayBookMusic"
       },
       "put": {
         "operationId": "setMeBookMusic",
@@ -11038,7 +11533,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displaySetBookMusic"
       }
     },
     "/api/v2/me/books/{book}/music/chapter": {
@@ -11065,7 +11561,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayFollowBookMusic"
       }
     },
     "/api/v2/admin/voice": {
@@ -13061,13 +13558,13 @@
       "AdminApprovalStatus": {"type": "string", "enum": ["waiting", "approved", "refused"]},
       "AdminAuthor": {
         "type": "object",
-        "required": ["id", "choices", "found"],
+        "required": ["id", "choices"],
         "properties": {
           "id": {"type": "string"},
           "choices": {"$ref": "#/components/schemas/AuthorChoices"},
           "found": {
             "$ref": "#/components/schemas/AuthorFound",
-            "description": "What the library and the sources have, also while an admin shows something else or nothing."
+            "description": "What the library and the sources have, also while an admin shows something else or nothing. An older server leaves it out."
           },
           "biography": {
             "$ref": "#/components/schemas/AuthorBiography",
@@ -16474,6 +16971,51 @@
           }
         }
       },
+      "DisplayStateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mode"],
+        "properties": {
+          "mode": {"type": "string", "description": "home, pages, focus or listen."},
+          "bookId": {"type": ["string", "null"]},
+          "editionId": {"type": ["string", "null"]},
+          "title": {"type": ["string", "null"]},
+          "chapter": {"type": ["string", "null"], "description": "The chapter's name."},
+          "section": {"type": ["integer", "null"], "description": "The section on screen, from 0."},
+          "href": {"type": ["string", "null"]},
+          "offset": {"type": ["integer", "null"]},
+          "percent": {"type": ["integer", "null"]},
+          "playing": {"type": ["boolean", "null"]},
+          "speed": {
+            "type": ["integer", "null"],
+            "description": "Words a minute in Focus, percent of the voice's own speed while listening."
+          },
+          "slowest": {"type": ["integer", "null"]},
+          "fastest": {"type": ["integer", "null"]},
+          "saved": {"type": ["boolean", "null"], "description": "Whether the place on screen is the saved one."},
+          "bookmarked": {"type": ["boolean", "null"], "description": "Whether the place on screen is bookmarked."},
+          "can": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The skills this TV takes requests for, as RemoteCommandInput names them."
+          },
+          "field": {
+            "oneOf": [{"$ref": "#/components/schemas/RemoteField"}, {"type": "null"}],
+            "description": "The text field on screen. Never a password."
+          }
+        }
+      },
+      "DisplayWaiting": {
+        "type": "object",
+        "required": ["commands", "server"],
+        "properties": {
+          "commands": {"type": "array", "items": {"$ref": "#/components/schemas/RemoteCommand"}},
+          "server": {
+            "type": "string",
+            "description": "Changes when the server starts again. The TV then sends its state again."
+          }
+        }
+      },
       "EgressRefusalView": {
         "type": "object",
         "additionalProperties": false,
@@ -17516,6 +18058,7 @@
         "additionalProperties": false,
         "required": ["version", "permissions", "allow"],
         "properties": {
+          "receipt": {"type": "string"},
           "version": {"type": "string", "description": "The version the owner saw", "maxLength": 60},
           "permissions": {
             "type": "array",
@@ -17552,6 +18095,7 @@
           "asks"
         ],
         "properties": {
+          "release": {"$ref": "#/components/schemas/MarketplaceRelease"},
           "id": {"type": "string"},
           "name": {"type": "string"},
           "icon": {
@@ -17650,6 +18194,23 @@
             "format": "int64"
           },
           "problem": {"type": "string", "description": "Why it stopped, in plain words"}
+        }
+      },
+      "MarketplaceRelease": {
+        "type": "object",
+        "required": ["source", "signer", "digest", "channel", "receipt"],
+        "properties": {
+          "source": {"type": "string", "description": "The name the owner gave this source"},
+          "signer": {"type": "string", "description": "The key ID which signed the listing"},
+          "digest": {
+            "type": "string",
+            "description": "OCI manifest digest, or the packaged component digest on the offline shelf"
+          },
+          "channel": {"type": "string"},
+          "receipt": {
+            "type": "string",
+            "description": "Opaque approval binding for precisely this listing and its permissions"
+          }
         }
       },
       "MarketplaceState": {
@@ -19153,6 +19714,42 @@
         }
       },
       "PluginChangeHow": {"type": "string", "enum": ["OWNER", "AUTOMATIC", "WENT_BACK"]},
+      "PluginChannel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "name",
+          "plugins",
+          "curators",
+          "verifiers",
+          "maximumAge",
+          "host",
+          "sdk",
+          "runner",
+          "policy"
+        ],
+        "properties": {
+          "namespace": {"type": "string"},
+          "name": {"type": "string"},
+          "plugins": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Plugin identifiers resolved from this channel on this server"
+          },
+          "curators": {"type": "array", "items": {"type": "string"}},
+          "verifiers": {"type": "array", "items": {"type": "string"}},
+          "maximumAge": {
+            "type": "integer",
+            "description": "Maximum validity of a channel and its qualification, in seconds"
+          },
+          "host": {"type": "string"},
+          "sdk": {"type": "string"},
+          "runner": {"type": "string"},
+          "policy": {"type": "string"},
+          "helpers": {"type": "string", "description": "Local helper bundle digest when checking a native channel"}
+        }
+      },
       "PluginContract": {
         "type": "object",
         "required": ["contract", "version"],
@@ -19330,6 +19927,26 @@
           }
         }
       },
+      "PluginPullAccess": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "secret"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Authorized repository path on this registry, including its children"
+          },
+          "username": {"type": "string"},
+          "secret": {
+            "type": "string",
+            "description": "Pull-only password or bearer token, write only",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "ca": {"type": "string"},
+          "expiresAt": {"type": "integer"}
+        }
+      },
       "PluginRegistry": {
         "type": "object",
         "required": ["id", "label", "url", "keys", "addedAt"],
@@ -19391,7 +20008,9 @@
             "minItems": 1,
             "maxItems": 5,
             "items": {"type": "string", "description": "A cosign public key: P-256, in PEM"}
-          }
+          },
+          "access": {"$ref": "#/components/schemas/PluginPullAccess"},
+          "channel": {"$ref": "#/components/schemas/PluginChannel"}
         }
       },
       "PluginRegistryInstall": {
@@ -19453,6 +20072,7 @@
           "later"
         ],
         "properties": {
+          "release": {"$ref": "#/components/schemas/MarketplaceRelease"},
           "kind": {"$ref": "#/components/schemas/PluginUpdateKind"},
           "id": {"type": "string", "description": "The plugin, or the AI program"},
           "name": {"type": "string"},
@@ -20294,8 +20914,21 @@
         "properties": {
           "action": {
             "type": "string",
-            "description": "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off)."
+            "description": "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off). A TV that lists the skill in its state also takes open:<book id>:<pages, focus or listen>, back, forward, bookmark:<on or off>, settle (save the place now and pause), speed:<number>, mode:<pages, focus or listen>, chapter:<section, from 0>, place:<offset>:<href>, size:<up or down>, and text:<field id>:<all its text> or submit:<field id> for the text field it shows (409 display_cannot or display_field_closed otherwise). A page turn waits 3 seconds at most, a book 30 and the rest 10."
           }
+        }
+      },
+      "RemoteField": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "text"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the field while it is open: letters, digits and hyphens, 40 at most."
+          },
+          "label": {"type": "string"},
+          "text": {"type": "string", "description": "What the field holds now."}
         }
       },
       "RemoteNow": {
@@ -20316,6 +20949,54 @@
           "passageStart": {"type": ["integer", "null"]},
           "passageEnd": {"type": ["integer", "null"]},
           "updatedAt": {"type": ["integer", "null"]}
+        }
+      },
+      "RemoteScreen": {
+        "type": "object",
+        "required": ["deviceId", "device", "live", "can"],
+        "properties": {
+          "deviceId": {"type": "string"},
+          "device": {"type": "string"},
+          "live": {"type": "boolean"},
+          "mode": {"type": ["string", "null"]},
+          "bookId": {"type": ["string", "null"]},
+          "editionId": {"type": ["string", "null"]},
+          "title": {"type": ["string", "null"]},
+          "chapter": {"type": ["string", "null"], "description": "The chapter's name."},
+          "section": {"type": ["integer", "null"], "description": "The section on screen, from 0."},
+          "href": {"type": ["string", "null"]},
+          "offset": {"type": ["integer", "null"]},
+          "percent": {"type": ["integer", "null"]},
+          "playing": {"type": ["boolean", "null"]},
+          "speed": {
+            "type": ["integer", "null"],
+            "description": "Words a minute in Focus, percent of the voice's own speed while listening."
+          },
+          "slowest": {"type": ["integer", "null"]},
+          "fastest": {"type": ["integer", "null"]},
+          "saved": {"type": ["boolean", "null"], "description": "Whether the place on screen is the saved one."},
+          "bookmarked": {"type": ["boolean", "null"], "description": "Whether the place on screen is bookmarked."},
+          "can": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The skills this TV takes requests for. Empty for a TV app from before them."
+          },
+          "field": {
+            "oneOf": [{"$ref": "#/components/schemas/RemoteField"}, {"type": "null"}],
+            "description": "The text field the TV shows, which the phone can type in."
+          },
+          "passage": {"type": ["string", "null"]},
+          "passageStart": {"type": ["integer", "null"]},
+          "passageEnd": {"type": ["integer", "null"]},
+          "updatedAt": {"type": ["integer", "null"]}
+        }
+      },
+      "RemoteScreens": {
+        "type": "object",
+        "required": ["version", "devices"],
+        "properties": {
+          "version": {"type": "string", "description": "Send it back as after to wait for the next change."},
+          "devices": {"type": "array", "items": {"$ref": "#/components/schemas/RemoteScreen"}}
         }
       },
       "RestoreStatus": {

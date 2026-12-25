@@ -44,6 +44,9 @@ impl People {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(in crate::api) struct Waited(pub(in crate::api) Duration);
+
 struct Session {
     token: String,
     display: bool,
@@ -113,12 +116,16 @@ pub(crate) async fn watched<S: Services, F: Future<Output = Response>>(
         None => None,
     };
     let reply = trace.clone().scope(answer(request)).await;
+    let waited = reply
+        .extensions()
+        .get::<Waited>()
+        .map_or(Duration::ZERO, |waited| waited.0);
     let served = Served {
         trace: &trace,
         method,
         route: route.name(),
         status: reply.status().as_u16(),
-        took: started.elapsed(),
+        took: started.elapsed().saturating_sub(waited),
     };
     route.answered(served.status, served.took);
     if served.troubled() || hub::exporting() {

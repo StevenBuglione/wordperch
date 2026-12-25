@@ -1,5 +1,5 @@
 {
-  "about": "Where the WebAssembly Open Library plugin (plugins/open-library, #269) answers cases.json, the recorded vectors, differently by design. Each entry names a case and replaces those of its fields; every other case and field must match cases.json exactly.",
+  "about": "Where the WebAssembly Open Library plugin (plugins/shelf/openlibrary.wasm, #269) answers cases.json, the recorded vectors, differently by design. Each entry names a case and replaces those of its fields; every other case and field must match cases.json exactly.",
   "differences": [
     {
       "case": "not JSON",

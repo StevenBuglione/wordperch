@@ -94,6 +94,8 @@ The catalog is a small signed file that lists your packages. `wordperch-plugin c
 wordperch-plugin catalog "Example plugins" catalog.json example/plugins/word-lookup@sha256:<digest>=word-lookup-2.0.0.wasm
 ```
 
+For existing components with no author field, pass `--publisher "Example Press"` to `catalog`. This fills only missing author names. The trusted signing key identifies who signed the release.
+
 It writes:
 
 ```json
@@ -160,3 +162,111 @@ The owner adds your registry under Admin → Plugins → Custom plugins. Your pl
 [`tests/integration/plugin_registry.py`](../../../tests/integration/plugin_registry.py) runs these steps with the real tools against a registry on your own machine, then installs and updates the result.
 
 An owner can also upload a package directly in Admin → Plugins → Install a plugin, unsigned. Any plugin WordPerch hasn't reviewed, uploaded or from your registry, needs [developer plugins](wasm-runtime.md#developer-plugins) turned on first. Java plugins are not supported. A `.jar` is refused there with a reason, and one left in the plugins folder is listed as failed: "Built for the Java plugin system. Install its WebAssembly version."
+
+## Independent repository rehearsal
+
+Use a [verified offline SDK](../../../tools/plugin-kit/README.md#offline-sdk). Run the CLI inside the extracted folder.
+The repository it creates can be checked out under another extraction of that exact SDK. The tool reads the
+SDK identity and inventory digest from the parent folder. Verify the whole archive against your trusted
+digest and check SHA256SUMS before use. A repository's own lock alone cannot establish trust.
+
+```bash
+wordperch-plugin repo init school-tools
+cd school-tools
+wordperch-plugin new library school-reference
+wordperch-plugin repo validate
+wordperch-plugin test --offline plugins/school-reference
+```
+
+The last command runs code from the plugin. Use a clean, disposable builder with synthetic data and no
+publishing credentials. The configuration connects the plugin to the SDK through relative paths.
+The repository starts with empty channels. Review the publisher and plugin author before listing anything.
+
+### Bind a release to its inputs
+
+After pushing the component to a staging registry, record its **OCI manifest** digest in `inputs.json`.
+The repeated digits here stand for that digest. Keep registry host names out of artifact paths.
+
+```json
+{
+  "namespace": "school/tools",
+  "revision": 1,
+  "minimumHost": "0.1.0",
+  "package": {
+    "repository": "school/tools/packages/school-reference",
+    "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "platforms": ["wasm"]
+}
+```
+
+```bash
+wordperch-plugin release prepare inputs.json plugins/school-reference/target/wordperch/school-reference.wasm release.json
+wordperch-plugin release check release.json plugins/school-reference/target/wordperch/school-reference.wasm
+```
+
+The descriptor is a new file. The command inspects the actual component and records its raw digest,
+size, requested permissions and contracts. A harness requires native platforms in order
+(`linux-amd64`, `linux-arm64`) and exactly one source of program instructions. Use an immutable `recipe`
+reference for a separate program or retain the manifest's embedded supply. An optional `suite` reference
+adds checks. Both references follow the same path and digest rules as the package. The CLI checks the
+descriptor against the local bytes. It cannot certify that an external registry or test runner is trustworthy.
+
+### Verify an isolated channel
+
+The [channel reader](../../../crates/plugins/src/registry/channel.rs) checks a signed v2 channel, its
+publisher-signed descriptor, the publisher-signed Wasm package and an independently signed qualification
+statement. Each role has separate keys. The statement's in-toto subject digest covers the exact descriptor
+bytes. The qualification policy binds the runner, host, SDK, platform, helper hashes for native runs and a bounded
+validity period. All mandatory cases must pass. A caller supplies the last accepted channel serial and digest
+to detect rollback and replacement. Use the returned bytes only after the normal owner, block and program
+activation checks. The rehearsal API does not install anything.
+
+Run `python3 tests/integration/plugin_registry.py` to exercise the legacy catalog and the channel reader.
+This local rehearsal uses disposable keys and synthetic evidence. It checks the transport and trust decisions.
+It makes no statement about vendor behavior. A v1 catalog cannot be used as evidence for a v2 release.
+
+## Private pulls
+
+A server administrator can provide an optional `access` object when adding a source. Use the HTTPS admin API on a trusted connection. Set `path` to the narrowest repository prefix covering the index and all of its artifacts. Supply a dedicated pull-only `username` and `secret`, or omit the username for a bearer token. An optional `ca` is a PEM trust root for this source alone. The optional Unix timestamp `expiresAt` stops new pulls at expiry.
+
+For example, a catalog at `registry.example.org/school/science/catalog:beta` may use the prefix `school/science`. It cannot use a credential for `school/music`. A Basic challenge can use an HTTPS token endpoint on the same origin at `/token` or `/oauth2/token`. Private pulls refuse redirects. Registry users must have read permission for signature referrers as well as manifests and blobs. An administrator must enforce read-only privileges at the registry.
+
+Use `PUT /api/v2/admin/plugin-registries/{registry}/access` to rotate the entire object. Use `DELETE` on the same endpoint to erase the local credential and suspend new pulls. Removing the source also removes the encrypted record. Revoke the credential with its issuer separately. No operation removes installed files. An in-flight request may already have authenticated. Do not place passwords in catalog addresses, command lines or review logs.
+
+The server binds the encrypted record to both source ID and URL using the installation key. Keep the existing installation key with the recovery material. A restored database without that key cannot use private sources. Listings only disclose public keys by ID. Owner credentials never form part of a shelf snapshot.
+
+Run `python3 tests/integration/plugin_private.py` with Zot, OpenSSL, mkpasswd, ORAS and cosign on PATH. The rehearsal uses an ephemeral loopback port, a temporary CA, synthetic bcrypt accounts, local signing keys and a new database. It checks signed pulls, rejects other paths, verifies account and certificate failures, restarts, rotates, expires and revokes a grant and checks the installation survives. The separate `plugin_registry.py` rehearsal exercises plain loopback Distribution and the qualification channel.
+
+## Offline shelf snapshots
+
+Start with the reviewed folder containing `shelf.json`, `blocked.json` and each listed component named by plugin ID. Take the source commit and SDK archive digest from the independently reviewed build inputs.
+
+```sh
+wordperch-plugin shelf snapshot shelf "$source_commit" "$sdk_sha256" snapshot
+wordperch-plugin shelf restore snapshot "$approved_lock_sha256" restored
+```
+
+The first command returns the SHA-256 of the lock. Review and pin it separately in the consumer. The restore must use that approved value. A checksum supplied by an untrusted mirror cannot confer publisher trust. Both operations require a fresh destination. Restore verifies the lock, all object hashes, package contracts, plugin identifiers and catalog membership before exposing the directory. A partial download or a changed object leaves the previous shelf alone. These commands never connect to a registry, run a vendor program, approve new permissions or touch reader data.
+
+## Native program qualification
+
+Discovery uses `wordperch_agents::recipes::candidate` with operator-supplied policy. A pinned policy proposes nothing. Revisions, patches and newer versions are progressively broader. The recipe book only considers a trusted document that offers the requested native architecture. A candidate includes the exact plugin, normalized recipe, platform, origin, helper and builder identities. The host independently reconstructs the allowed plan before downloading and refuses a changed executable source, a prebuilt image, additional network access or a withdrawn download approval. The same path handles a program supplied in a manifest and an external recipe. WebAssembly-only releases never enter the native build path.
+
+Publish an optional transcript as a signed OCI artifact with media type `application/vnd.wordperch.plugin.scenarios.v1+json`. The channel verifier pulls it by digest and requires the same publisher as the component. It runs the transcript against the actual WebAssembly translator inside the restricted host. The server uses an independent mandatory evidence policy for the release. A translator cannot produce its own evidence or select the keys. Verify external recipe bytes with the same identity and pass them through the program document validator before a build. Never use a publisher-provided Containerfile.
+
+The [independent worker instructions](https://github.com/StevenBuglione/wordperch-plugins/blob/main/docs/qualification.md) describe synthetic scenarios. Test the host with `tools/dev/cargo nextest run --locked -p wordperch-plugins --test qualification`. Rehearse the native runtime with `python3 tests/integration/agent_engine.py --busybox /path/to/static/busybox /path/to/podman`. It builds locally in a disposable store. Running a vendor binary or proving entitlement is a separate operator-approved lab step. Neither test suffices for a production release.
+
+## Rehearse the Wikipedia cutover
+
+The independent collection builds Wikipedia with the pinned SDK. Set `WORDPERCH_TEST_WIKIPEDIA` to the absolute path of the independent `wikipedia.wasm` when running `tests/integration/plugin_registry.py`. The script compares the complete component with the reviewed shelf, creates an isolated patch candidate and exercises the standard OCI tools on loopback. Test keys exist only for the rehearsal.
+
+Bundled IDs remain reserved even before a plugin has been installed. A registry's own trusted key alone cannot take over a bundled ID. A curated update needs a recognized catalog signature and a separately checked package signature. The marketplace selects a newer reviewed component with the same ID, shows one entry and checks permissions again at install time. Programs with native dependencies use a separate qualification path. The existing registry binding of an installed plugin still limits which source may update it.
+
+The rehearsal checks the untrusted-publisher refusal, a cold install, a reviewed update, retained plugin storage and permissions, return to the previous component and refusal to apply the rejected version automatically. Do not add disposable publishers to the production trust store.
+
+## Offline handoff
+
+The [collection](https://github.com/StevenBuglione/wordperch-plugins) provides `tools/offline snapshot /new/archive --revision COMMIT`. It resolves a local commit, builds the CLI and shelf from that exact revision with Nix offline and records the matching SDK digest. Store the resulting lock digest with the operator's approved release selection. Use `tools/offline restore /archive LOCK_DIGEST /new/recovery` on an already provisioned builder or the standalone CLI on a disconnected host. Keep the previous verified directory and database until the new copy has been verified. The shelf never contains a sign-in profile, private pull grant or native program.
+
+The TLS rehearsal uses separate read and publish credentials. It checks the scope, signed catalog, component, blocked list, recipe and evidence objects, rejects invalid credentials for each, and checks test output for either credential. The recipe and evidence in that transport test are inert JSON fixtures. The independent channel rehearsal verifies the actual signed formats, platform and qualification policy.

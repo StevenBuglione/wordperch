@@ -5,11 +5,22 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../presets.dart';
+import '../ui/couch/glow.dart';
+import '../ui/couch/keeper.dart';
+import '../ui/couch/press.dart';
+import '../ui/couch/resume_key.dart';
+import '../ui/couch/theme.dart';
 import 'components.dart';
 
 class Television extends StatelessWidget {
   const Television({required this.child, super.key});
   final Widget child;
+
+  static KeyEventResult _once(FocusNode _, KeyEvent event) =>
+      event is KeyRepeatEvent && OkKey.keys.contains(event.logicalKey)
+      ? KeyEventResult.handled
+      : ResumeKey.handle(event);
+
   @override
   Widget build(BuildContext context) {
     final data = MediaQuery.of(context);
@@ -37,24 +48,40 @@ class Television extends StatelessWidget {
               viewInsets: data.viewInsets * scale,
               systemGestureInsets: data.systemGestureInsets * scale,
             ),
-            child: kIsWeb
-                ? Shortcuts(
-                    shortcuts: const {
-                      SingleActivator(LogicalKeyboardKey.arrowLeft):
-                          DirectionalFocusIntent(TraversalDirection.left),
-                      SingleActivator(LogicalKeyboardKey.arrowRight):
-                          DirectionalFocusIntent(TraversalDirection.right),
-                      SingleActivator(LogicalKeyboardKey.arrowUp):
-                          DirectionalFocusIntent(TraversalDirection.up),
-                      SingleActivator(LogicalKeyboardKey.arrowDown):
-                          DirectionalFocusIntent(TraversalDirection.down),
-                    },
-                    child: child,
-                  )
-                : child,
+            child: _remote(
+              kIsWeb
+                  ? Shortcuts(
+                      shortcuts: const {
+                        SingleActivator(LogicalKeyboardKey.arrowLeft):
+                            DirectionalFocusIntent(TraversalDirection.left),
+                        SingleActivator(LogicalKeyboardKey.arrowRight):
+                            DirectionalFocusIntent(TraversalDirection.right),
+                        SingleActivator(LogicalKeyboardKey.arrowUp):
+                            DirectionalFocusIntent(TraversalDirection.up),
+                        SingleActivator(LogicalKeyboardKey.arrowDown):
+                            DirectionalFocusIntent(TraversalDirection.down),
+                      },
+                      child: child,
+                    )
+                  : child,
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _remote(Widget child) => FocusKeeper(
+    child: Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _once,
+      child: Builder(
+        builder: (context) => Theme(
+          data: couchTheme(Theme.of(context)),
+          child: CouchStage(child: child),
+        ),
+      ),
+    ),
+  );
 }

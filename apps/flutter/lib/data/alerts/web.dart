@@ -17,6 +17,8 @@ extension type _Alerts(JSObject _) implements JSObject {
   external JSPromise<JSAny?> unsubscribe();
 }
 
+Future<String?> givenName() async => null;
+
 Future<AlertDevice?> device() async {
   final service = _web;
   return service != null && service.supported ? _Browser(service) : null;

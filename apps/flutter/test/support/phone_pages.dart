@@ -891,9 +891,17 @@ final phonePages = <PhonePage>[
 ];
 
 const _wide = 'Only tablets, computers and TVs show it';
+const _tv = 'Only a TV shows it. The couch tests open it';
 const _device = 'Needs storage or accounts that only a real device has';
 
 const unopened = <String, String>{
+  'CouchActivity': _tv,
+  'CouchNotePage': _tv,
+  'CouchPage': _tv,
+  'CouchSettings': _tv,
+  'CouchTalkPage': _tv,
+  'GroupPage': _tv,
+  'LongText': _tv,
   'AccessibilityPage': _wide,
   'ConnectedAccounts': _wide,
   'CustomPluginsPage': _wide,

@@ -1,10 +1,10 @@
 # Connect Stump
 
-WordPerch supports the [Stump 0.1.16 release](https://github.com/stumpapp/stump/releases/tag/v0.1.16) using its [public API](https://www.stumpapp.dev/docs/developer/api). The [component](../../../plugins/stump) implements the same first-party library contract as [Kavita](kavita-component.md). Stump keeps its own users, database and files. No server fork is needed.
+WordPerch supports the [Stump 0.1.16 release](https://github.com/stumpapp/stump/releases/tag/v0.1.16) using its [public API](https://www.stumpapp.dev/docs/developer/api). The [component](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wordperch-stump) implements the same first-party library contract as [Kavita](kavita-component.md). Stump keeps its own users, database and files. No server fork is needed.
 
 ## Connect a library
 
-1. Use a separate WordPerch owner session to install `plugins/stump/wordperch-stump.wasm` under Plugins. Review its digest and approve only `library:provide`. Installation alone leaves it inactive.
+1. Use a separate WordPerch owner session to install `plugins/shelf/wordperch-stump.wasm` under Plugins. Review its digest and approve only `library:provide`. Installation alone leaves it inactive.
 2. In Libraries choose Stump. Enter the server base address without the API suffix. Use HTTPS. Supply an API key for the Stump server owner to verify the connection. Readers link their own accounts. Keep this key private. WordPerch checks the owner and version before accepting the installation.
 3. Each reader signs into WordPerch and connects their own Stump key in Linked libraries. Stump must allow the user to create API keys and download the desired books. The reader credential governs that reader's access. Grant only the library access they need in WordPerch as well.
 4. When a key expires or is revoked, issue another key for the same Stump user and reconnect. After an outage retry at the original address. Verify the server owner before replacing an installation. A restored server with the same owner identifier at the same address cannot be distinguished from the original using this API.
