@@ -95,4 +95,19 @@ void main() {
     expect(run.turn.settled, isTrue);
     expect(run.again, isEmpty);
   });
+
+  test('Chapters are known by their number, whatever the list leaves out', () {
+    TestRound? listing(List<int> numbers) => roundFrom({
+      ...round([novelVoice, novelPlace]),
+      'chapters': [
+        for (final number in numbers) {'number': number},
+      ],
+    });
+    final gaps = listing([7, 8, 12, 20, 22]);
+    final place = gaps!.questions.last;
+    expect(place.kind, TestKind.place);
+    expect(const TestAnswer.place(20).rightFor(place), isTrue);
+    expect(const TestAnswer.place(4).rightFor(place), isFalse);
+    expect(listing([7, 8, 12, 22]), isNull);
+  });
 }
