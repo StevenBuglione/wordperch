@@ -1,8 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import 'bump.dart';
 import 'follow.dart';
 
 abstract interface class CouchLane {
@@ -17,6 +18,9 @@ class CouchBands extends StatefulWidget {
 
   static CouchBandsState? of(BuildContext context) =>
       context.getInheritedWidgetOfExactType<_BandsScope>()?.state;
+
+  static double lineOf(RenderBox box) =>
+      box.localToGlobal(Offset(math.min(box.size.width / 2, 100), 0)).dx;
 
   @override
   State<CouchBands> createState() => CouchBandsState();
@@ -62,7 +66,6 @@ class CouchBandsState extends State<CouchBands> {
     if (CouchKeys.moves(event) &&
         CouchKeys.upright(event.logicalKey) &&
         !CouchOutside.of(context)) {
-      if (event is KeyDownEvent) CouchBump.ring(event.logicalKey);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -218,7 +221,11 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
   @override
   double? get across {
     final node = _open.where((node) => node.hasPrimaryFocus).firstOrNull;
-    return _rows[node]?.across ?? node?.rect.center.dx;
+    return _rows[node]?.across ??
+        switch (node?.context?.findRenderObject()) {
+          final RenderBox box when box.hasSize => CouchBands.lineOf(box),
+          _ => null,
+        };
   }
 
   @override
@@ -254,7 +261,6 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
       if (next < 0 || next >= open.length) {
         _last = open[at];
         if (CouchEdge.of(context) == key) return KeyEventResult.ignored;
-        CouchBump.ring(key);
         return KeyEventResult.handled;
       }
       _bands?.turned();
@@ -268,7 +274,7 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
     if (here != null) {
       final row = _nextRow(here, all, down: down);
       if (row.isNotEmpty) {
-        final next = _under(here.rect.center.dx, row);
+        final next = _under(across ?? here.rect.center.dx, row);
         if (_rows[next] case final lane?) {
           lane.enter(across: across, down: down);
         } else {
