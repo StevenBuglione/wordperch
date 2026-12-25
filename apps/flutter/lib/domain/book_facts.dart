@@ -8,6 +8,7 @@ class BookFact {
     this.value, {
     this.origin = FactOrigin.file,
     this.source,
+    this.link,
     this.yours = false,
     this.editable = false,
   });
@@ -15,6 +16,7 @@ class BookFact {
   final Object? value;
   final FactOrigin origin;
   final String? source;
+  final Uri? link;
   final bool yours, editable;
 
   String get words => factWords(value);
@@ -33,6 +35,20 @@ class BookFacts {
       (fact) => fact.origin == FactOrigin.person && fact.editable,
     ),
   ];
+  Map<String, Uri> get pages {
+    final all = <String, Uri>{};
+    for (final fact in [...fields, ...identifiers]) {
+      if ((fact.source, fact.link) case (final name?, final link?)) {
+        all.putIfAbsent(name, () => link);
+      }
+    }
+    return all;
+  }
+
+  bool get found => [
+    ...fields,
+    ...identifiers,
+  ].any((fact) => fact.origin == FactOrigin.source);
   bool get editable => fields.any((fact) => fact.editable);
 }
 

@@ -304,6 +304,21 @@ final class ApiCalls {
     return _decode(() => AddedBook.fromJson(_json(reply) as Json));
   }
 
+  Future<AddedBookSearched> searchAddedBook({required String id, required AddedBookSearch body, String? reader}) async {
+    final reply = await api.call(Operation.searchAddedBook, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => AddedBookSearched.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBook> lookUpAddedBook({required String id, String? reader}) async {
+    final reply = await api.call(Operation.lookUpAddedBook, path: {'id': id}, reader: reader);
+    return _decode(() => AddedBook.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBook> leaveAddedBookAsItIs({required String id, String? reader}) async {
+    final reply = await api.call(Operation.leaveAddedBookAsItIs, path: {'id': id}, reader: reader);
+    return _decode(() => AddedBook.fromJson(_json(reply) as Json));
+  }
+
   Future<SharedBook> sharedBook({required String id, String? reader}) async {
     final reply = await api.call(Operation.sharedBook, path: {'id': id}, reader: reader);
     return _decode(() => SharedBook.fromJson(_json(reply) as Json));
@@ -2935,6 +2950,9 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.restoreAddedBookDetail, 200) => AddedBookDetails.fromJson(json as Json),
     (Operation.answerAddedBook, 200) => AddedBook.fromJson(json as Json),
     (Operation.undoAddedBook, 200) => AddedBook.fromJson(json as Json),
+    (Operation.searchAddedBook, 200) => AddedBookSearched.fromJson(json as Json),
+    (Operation.lookUpAddedBook, 200) => AddedBook.fromJson(json as Json),
+    (Operation.leaveAddedBookAsItIs, 200) => AddedBook.fromJson(json as Json),
     (Operation.sharedBook, 200) => SharedBook.fromJson(json as Json),
     (Operation.readerFonts, 200) => ReaderFonts.fromJson(json as Json),
     (Operation.addReaderFont, 200) => ReaderFont.fromJson(json as Json),

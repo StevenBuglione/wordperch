@@ -564,6 +564,11 @@ health
               (method:PUT) *
             undo
               (method:POST) *
+            search
+              (method:POST) *
+            lookup
+              (method:POST) *
+              (method:DELETE) *
             details
               (method:GET) *
               {field}

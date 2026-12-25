@@ -1,9 +1,9 @@
 use wordperch_content::naming::{isbn13, title_key};
 use wordperch_sources_api::records::{Identifier, KnownWork, PersonRecord};
 
-const ISBN: &str = "isbn";
+pub(crate) const ISBN: &str = "isbn";
 const YEARS_APART: i64 = 5;
-const SAY_LITTLE: [&str; 14] = [
+pub(crate) const SAY_LITTLE: [&str; 14] = [
     "autobiography",
     "collected poems",
     "collected stories",

@@ -5,8 +5,8 @@ use rusqlite::Connection;
 use serde_json::Value;
 use wordperch_folders_api::Metadata;
 use wordperch_folders_api::adding::{
-    Added, Adding, Announcement, At, Audience, Check, Clear, Details, Edit, Forgotten, Library, Part, Places, Reason,
-    Shared, There,
+    Added, Adding, Announcement, At, Audience, Check, Clear, Details, Edit, Forgotten, Library, Listed, LookedUp, Part,
+    Places, Reason, Shared, Sought, There,
 };
 use wordperch_library_provider_api::LibrarySection;
 use wordperch_store::{Result, Sqlite, Store};
@@ -104,6 +104,18 @@ impl Adding<Sqlite> for Folders {
     #[inline]
     fn fitted(db: &Connection, entry: &str, fields: &[(&str, Value)], now: i64) -> Result<bool> {
         details::fitted(db, entry, fields, now)
+    }
+    #[inline]
+    fn sought(db: &Connection, entry: &str) -> Result<Option<Sought>> {
+        details::sought(db, entry)
+    }
+    #[inline]
+    fn looked_up(db: &Connection, entry: &str, found: &[LookedUp], now: i64) -> Result<bool> {
+        details::looked_up(db, entry, found, now)
+    }
+    #[inline]
+    fn listed(db: &Connection) -> Result<Vec<Listed>> {
+        library::listed(db)
     }
     #[inline]
     fn shared(db: &Connection, entry: &str) -> Result<Option<Shared>> {

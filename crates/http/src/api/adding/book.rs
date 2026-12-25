@@ -10,13 +10,14 @@ use wordperch_folders_api::adding::{self as added, Adding as _, Audience};
 use wordperch_library_api::own_covers::Seen;
 use wordperch_library_api::own_details::{Details, EDITABLE, Edit, OwnDetails as _, Place, Source};
 use wordperch_permissions_api::Permission;
+use wordperch_sources_api::books::Books as _;
 use wordperch_store::Error;
 
 use super::super::access::{self, Admitted};
 use super::super::account::{Call, Stop, ok, personal};
 use super::super::own_cover::{self, Place as Shown};
 use super::super::{Api, catalog, segment};
-use super::{details, fitting};
+use super::{details, fitting, looking};
 use crate::Services;
 
 const HIDDEN: Error = Error::Failure("book_not_found");
@@ -33,7 +34,13 @@ fn source(source: &Source, asking: &str) -> t::AddedBookDetailSource {
             (t::AddedBookDetailSourceKind::Person, you.then_some(true))
         }
     };
-    t::AddedBookDetailSource { kind, you, id: None }
+    t::AddedBookDetailSource {
+        kind,
+        you,
+        id: None,
+        name: None,
+        link: None,
+    }
 }
 
 fn wire(found: Details, editable: bool, asking: &str) -> t::AddedBookDetails {
@@ -76,7 +83,13 @@ async fn read<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Re
                 let place = places.first().ok_or(HIDDEN)?;
                 let editable = may::<S>(who.as_ref(), place, &shown);
                 if let Some(entry) = &place.entry {
-                    return Ok(details::wire(S::Adding::details(db, entry)?, editable, &principal));
+                    let names = S::SourceBooks::names(db)?;
+                    return Ok(details::wire(
+                        S::Adding::details(db, entry)?,
+                        editable,
+                        &principal,
+                        &names,
+                    ));
                 }
                 let found = S::LibraryOwnDetails::details(db, &place.copy)?;
                 Ok(wire(found, editable, &principal))
@@ -120,6 +133,7 @@ fn change_added<S: Services>(
             Audience::Everyone
         };
         fitting::lift::<S>(db, entry, audience, fitting::edited(field), now)?;
+        looking::edited::<S>(db, entry, field)?;
     }
     Ok(())
 }
@@ -181,6 +195,7 @@ async fn change<S: Services>(
     .await?;
     if added {
         api.added_changed();
+        api.adding.looking.nudge();
         catalog::native::list(api, &principal).await?;
     }
     api.home.catalog_changed();
