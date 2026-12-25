@@ -7,6 +7,12 @@ import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'support/couch.dart';
 
+Future<void> _toBook(Couch couch) async {
+  await couch.along(Remote.arrowRight, 'About this book', most: 3);
+  await couch.press(Remote.select);
+  await couch.settle(40);
+}
+
 http.Response? _place(http.BaseRequest asked) =>
     asked.method == 'GET' && asked.url.path.endsWith('/progress')
     ? http.Response(
@@ -21,6 +27,7 @@ void main() {
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
+      await _toBook(couch);
       await couch.along(Remote.arrowRight, 'Where you stopped', most: 4);
       await couch.press(Remote.select);
       expect(find.byType(StoppedPage), findsOneWidget);
@@ -41,6 +48,7 @@ void main() {
 
   testWidgets('a book without a saved place goes straight on', (tester) async {
     await Couch.app(tester, (couch) async {
+      await _toBook(couch);
       await couch.along(Remote.arrowRight, 'Where you stopped', most: 4);
       await couch.press(Remote.select);
       await couch.settle(20);
