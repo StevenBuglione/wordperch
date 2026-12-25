@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/reader/book_actions.dart';
+import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/front/couch/add_to.dart';
 
 import 'support/couch.dart';
@@ -149,6 +151,13 @@ void main() {
       await couch.press(Remote.select);
       await couch.settle();
       expect(sent, hasLength(1));
+      expect(
+        find.descendant(
+          of: find.byType(AddTo),
+          matching: find.text(humanError(const ApiFailure(422, 'shelf_full'))),
+        ),
+        findsOneWidget,
+      );
       expect(
         tester.getSemantics(find.bySemanticsLabel('Evenings').first),
         isNot(isSemantics(isSelected: true)),

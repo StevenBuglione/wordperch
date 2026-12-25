@@ -43,9 +43,9 @@ class _AddToState extends State<AddTo> {
   late Future<bool> _asked = _load();
   List<_Holder> _own = const [];
   final _busy = <String>{};
+  String? _trouble;
 
   bool _older(Object error) =>
-      widget.phone &&
       error is ApiFailure &&
       const {404, 405}.contains(error.status) &&
       !const {'shelf_not_found', 'book_not_found'}.contains(error.code);
@@ -57,7 +57,7 @@ class _AddToState extends State<AddTo> {
     try {
       data = await widget.session.shelves.shelves(book: widget.book);
     } on ApiFailure catch (error) {
-      if (!mounted || !_older(error)) rethrow;
+      if (!mounted || !widget.phone || !_older(error)) rethrow;
       _overToPhone();
       return false;
     }
@@ -81,15 +81,21 @@ class _AddToState extends State<AddTo> {
   Future<void> _turn(_Holder one) async {
     if (!_busy.add(one.id)) return;
     final session = widget.session;
-    setState(() => _mark(one.id, holds: !one.holds));
+    setState(() {
+      _trouble = null;
+      _mark(one.id, holds: !one.holds);
+    });
     try {
       await session.shelves.change(one.id, widget.book, remove: one.holds);
       session.refresh();
     } on Object catch (error) {
       if (mounted) {
-        setState(() => _mark(one.id, holds: one.holds));
-        if (_older(error)) return _overToPhone();
-        toast(context, humanError(error));
+        final older = _older(error);
+        setState(() {
+          _mark(one.id, holds: one.holds);
+          _trouble = older ? context.words.tvHandTitle : humanError(error);
+        });
+        if (older && widget.phone) _overToPhone();
       }
     } finally {
       _busy.remove(one.id);
@@ -132,6 +138,19 @@ class _AddToState extends State<AddTo> {
             padding: const EdgeInsets.fromLTRB(56, 52, 56, 24),
             child: _title(words.libraryMenuAddToCollection),
           ),
+          if (_trouble case final said?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(56, 0, 56, 24),
+              child: Semantics(
+                liveRegion: true,
+                child: text(
+                  said,
+                  CouchText.body,
+                  color: Tones.of(context).secondary,
+                  lines: 3,
+                ),
+              ),
+            ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(30, 0, 30, 48),
