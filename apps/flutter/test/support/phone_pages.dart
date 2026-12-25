@@ -895,7 +895,10 @@ const _tv = 'Only a TV shows it. The couch tests open it';
 const _device = 'Needs storage or accounts that only a real device has';
 
 const unopened = <String, String>{
+  'CouchActivity': _tv,
   'CouchPage': _tv,
+  'CouchSettings': _tv,
+  'CouchTalkPage': _tv,
   'LongText': _tv,
   'AccessibilityPage': _wide,
   'ConnectedAccounts': _wide,
