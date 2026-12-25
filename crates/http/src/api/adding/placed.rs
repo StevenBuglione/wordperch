@@ -18,6 +18,7 @@ pub(super) struct Landed {
     pub(super) series: Option<t::AddedBookSeries>,
     pub(super) lookup: Option<t::AddedBookLookup>,
     pub(super) record: Option<t::AddedBookQuestion>,
+    pub(super) closed: Option<t::AddedBookNotLookedUp>,
 }
 
 pub(super) struct Asked<'a> {
