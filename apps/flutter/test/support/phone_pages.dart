@@ -53,6 +53,7 @@ import 'music.dart';
 import 'page_measure.dart';
 import 'phone_tour.dart';
 import 'plugin_pages.dart';
+import 'server_libraries.dart';
 import 'update_pages.dart';
 
 class PhonePage {
@@ -802,6 +803,24 @@ final phonePages = <PhonePage>[
   _server('Server details', 'settings'),
   _server('Add a library', 'libraries', ['Your own files']),
   _server('One library', 'libraries', ['Family stories']),
+  _server('Books of a library', 'libraries', [
+    longLibrary,
+    'Correct a book’s details',
+  ], libraryPageReplies),
+  _server('Books of an empty library', 'libraries', [
+    'Attic',
+    'Correct a book’s details',
+  ], libraryPageReplies),
+  _server('Files waiting', 'libraries', [
+    'Files waiting to be added',
+  ], libraryPageReplies),
+  _server('A library for a waiting file', 'libraries', [
+    'Files waiting to be added',
+    'quay-0.epub',
+  ], libraryPageReplies),
+  _server('No files waiting', 'libraries', [
+    'Files waiting to be added',
+  ], nothingWaiting),
   for (final one in authorScenarios)
     _server(one.name, 'libraries', one.inside, one.replies),
   _server('Invite someone', 'readers', ['Invite someone']),
