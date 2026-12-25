@@ -275,7 +275,7 @@ pub(super) async fn book_cover<S: Services>(
     let cover = match upstream.kavita.cover(&upstream.key, &series.id, chapter).await {
         Ok(cover) => {
             super::cover_checks::served(api, copy, cover.clone());
-            Ok(cover)
+            Ok(super::prepare::covers::whole_cover(api, book, cover).await)
         }
         Err(Failure("upstream_not_found")) => Err(hidden()),
         Err(Failure(code)) => {
