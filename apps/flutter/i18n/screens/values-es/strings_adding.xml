@@ -12,6 +12,7 @@
     <string name="adding_looking">En tu estante. Buscando sus detalles.</string>
     <string name="adding_filled">Ya están sus detalles.</string>
     <string name="adding_unknown">En tu estante. No se encontró nada más sobre él.</string>
+    <string name="adding_unreached">En tu estante. No se pudo buscar en ningún sitio.</string>
     <string name="adding_ask_record">¿Qué libro es este?</string>
     <string name="adding_file_only_says">El archivo solo dice «%1$s».</string>
     <string name="adding_find_record_where">Escribe el título y el autor, o el ISBN.</string>
@@ -25,6 +26,9 @@
     <string name="adding_record_from">%1$s, de %2$s</string>
     <string name="adding_nothing_found">No se encontró nada más</string>
     <string name="adding_nothing_found_note">Tiene lo que dice el archivo. Puedes escribir lo que sepas.</string>
+    <string name="adding_lookup_unreached">No se pudo buscar en ningún sitio</string>
+    <string name="adding_lookup_unreached_note">Sin respuesta de %1$s. Tu servidor volverá a intentarlo más tarde, o puedes probar ahora.</string>
+    <string name="adding_try_again">Probar otra vez</string>
     <string name="adding_look_yourself">Buscarlo a mano</string>
     <string name="adding_another_place">Añadir otro sitio donde buscar</string>
     <string name="adding_look_again">Buscarlo otra vez</string>

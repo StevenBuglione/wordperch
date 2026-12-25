@@ -48,7 +48,7 @@ class BookPause extends StatefulWidget {
 }
 
 class _BookPauseState extends State<BookPause> implements PauseTrack {
-  late final _people = ChapterPeople(widget.session.chapterPeople(widget.book));
+  late final _people = PeopleSoFar(widget.session.peopleIn(widget.book));
   late PausePlace _place = source.place;
   late PausedWord? _word = widget.word;
   List<CatalogBook> _reading = const [];

@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/narration.dart';
@@ -38,6 +41,7 @@ void main() {
     Future<void> Function(TvSofa sofa) body, {
     double textScale = 1,
     String? language,
+    Map<String, Object> replies = const {},
     bool still = false,
   }) => testWidgets(name, (tester) async {
     if (still) {
@@ -61,6 +65,7 @@ void main() {
         await body(sofa);
       },
       textScale: textScale,
+      replies: replies,
       novel: SampleNovel(place: SampleNovel.near(4, 'current,')),
     );
   });
@@ -380,6 +385,73 @@ void main() {
         expect(sofa.tester.takeException(), isNull);
       },
     );
+  }
+
+  var asked = 0;
+  Map<String, Object> people(String state, [List<Object> people = const []]) =>
+      {
+        '*': (http.BaseRequest request) {
+          if (!request.url.path.endsWith('/chapter-people')) return null;
+          asked++;
+          return http.Response(
+            jsonEncode({'state': state, 'people': people}),
+            200,
+            headers: const {'content-type': 'application/json'},
+          );
+        },
+      };
+  Map<String, Object> person(String name, int start, {bool here = true}) => {
+    'name': name,
+    'quote': 'Mara put a finger on the stripe of stone.',
+    'href': SampleNovel.near(4, 'current,')['href']! as String,
+    'start': start,
+    'end': start + 40,
+    'here': here,
+  };
+
+  sofa(
+    'people come from the book and never from further on',
+    replies: people('known', [
+      person('Mara', 20),
+      person('Jory', 90000),
+      person('The pilot', 700, here: false),
+    ]),
+    (sofa) async {
+      final at = sofa.controls.r.offset;
+      await sofa.press(down);
+      await sofa.press(right);
+      expect(lit(sofa), [w.tvPauseInChapter]);
+      final cards = sofa.tester.widgetList<PausePersonCard>(
+        find.byType(PausePersonCard),
+      );
+      expect(
+        [for (final card in cards) (card.person.name, card.person.earlier)],
+        [('Mara', null), ('The pilot', w.tvPauseEarlier)],
+      );
+      final before = sentence(sofa);
+      await sofa.press(down);
+      await sofa.press(right);
+      await sofa.press(ok);
+      expect(sentence(sofa), before);
+      await sofa.press(left);
+      await sofa.press(ok);
+      expect(sentence(sofa), isNot(before));
+      expect(gold(sofa), isNull);
+      expect(sofa.controls.r.offset, at);
+    },
+  );
+
+  setUp(() => asked = 0);
+
+  for (final state in ['nobody', 'unsure']) {
+    sofa('no people pill when the names are $state', replies: people(state), (
+      sofa,
+    ) async {
+      await sofa.press(down);
+      expect(asked, greaterThan(0));
+      expect(find.text(w.tvPauseInfo), findsOneWidget);
+      expect(find.text(w.tvPauseInChapter), findsNothing);
+    });
   }
 
   test('a word broken over two lines stays gold in its sentence', () {

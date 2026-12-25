@@ -1,18 +1,28 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../data/api/calls.g.dart';
+import '../../../data/api/models.g.dart' show ChapterPeopleState;
 import '../../../data/catalog.dart';
 import '../../library_session.dart';
 
-typedef PersonMet = ({String name, String quote, String href, int start});
+typedef PersonMet = ({String name, String quote, int start, bool here});
 typedef FindsPeople = Future<List<PersonMet>> Function(String href, int at);
 
 extension PeopleInBook on LibrarySession {
-  FindsPeople chapterPeople(CatalogBook book) =>
-      (href, at) async => const [];
+  FindsPeople peopleIn(CatalogBook book) => (href, at) async {
+    final reply = await ApiCalls(
+      api,
+    ).readerChapterPeople(id: book.id, href: href, at: at);
+    return [
+      if (reply.state == ChapterPeopleState.known)
+        for (final one in reply.people)
+          (name: one.name_, quote: one.quote, start: one.start, here: one.here),
+    ];
+  };
 }
 
-class ChapterPeople extends ChangeNotifier {
-  ChapterPeople(this._find);
+class PeopleSoFar extends ChangeNotifier {
+  PeopleSoFar(this._find);
   final FindsPeople _find;
 
   static const _moved = 1200;
@@ -41,7 +51,7 @@ class ChapterPeople extends ChangeNotifier {
     if (_closed || _asked != asked) return;
     _met = [
       for (final one in found)
-        if (one.href == href && one.start <= at) one,
+        if (!one.here || one.start <= at) one,
     ];
     notifyListeners();
   }

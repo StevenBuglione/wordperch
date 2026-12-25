@@ -17,7 +17,7 @@ typedef PauseChapter = ({
   bool read,
 });
 
-typedef PausePerson = ({String name, String quote});
+typedef PausePerson = ({String name, String quote, String? earlier});
 
 class PauseStrip extends StatelessWidget {
   const PauseStrip({
@@ -180,12 +180,28 @@ class PausePersonCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              text(
-                person.name,
-                34,
-                weight: FontWeight.w600,
-                tracking: -.5,
-                lines: 1,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                spacing: 16,
+                children: [
+                  Flexible(
+                    child: text(
+                      person.name,
+                      34,
+                      weight: FontWeight.w600,
+                      tracking: -.5,
+                      lines: 1,
+                    ),
+                  ),
+                  if (person.earlier case final earlier?)
+                    text(
+                      earlier,
+                      25,
+                      color: white.withValues(alpha: .84),
+                      lines: 1,
+                    ),
+                ],
               ),
               gap(6),
               Flexible(

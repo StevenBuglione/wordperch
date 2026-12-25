@@ -35,6 +35,7 @@ import 'composer/switch.dart';
 import 'couch/account.dart';
 import 'couch/activity.dart';
 import 'couch/chats.dart';
+import 'couch/news.dart';
 import 'couch/notes.dart';
 import 'couch/settings.dart';
 import 'couch/talk_page.dart';
@@ -1175,6 +1176,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (item == AccountAction.notes) {
       Navigator.of(context).popUntil((route) => route.isFirst);
       tab(Destination.notebook, reopen: true);
+    } else if (item == AccountAction.inbox && couch) {
+      await showPage<void>(context, CouchNews(session, open));
     } else if (item == AccountAction.inbox) {
       await openPreference<void>(
         context,

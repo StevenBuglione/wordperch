@@ -133,10 +133,19 @@ class BookPanels {
     cards: [
       for (final one in people)
         (
-          name: '${one.name}. ${one.quote}',
-          run: () => desk.look(source.track.sentence(one.start)),
-          face: (_, lit) =>
-              PausePersonCard((name: one.name, quote: one.quote), lit: lit),
+          name: [
+            one.name,
+            if (!one.here) words.tvPauseEarlier,
+            one.quote,
+          ].join('. '),
+          run: () {
+            if (one.here) desk.look(source.track.sentence(one.start));
+          },
+          face: (_, lit) => PausePersonCard((
+            name: one.name,
+            quote: one.quote,
+            earlier: one.here ? null : words.tvPauseEarlier,
+          ), lit: lit),
         ),
     ],
   );

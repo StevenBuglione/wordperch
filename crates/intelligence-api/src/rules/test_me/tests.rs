@@ -1,10 +1,8 @@
-use std::collections::HashMap;
-
 use super::voice::spoken;
 use super::*;
 use crate::rules::ahead::Ahead;
 use crate::rules::numbers::Numbers;
-use crate::rules::numbers::tests::by_openings;
+use crate::rules::numbers::tests::{blocks, by_openings};
 use crate::rules::returning::until;
 use crate::rules::scope::ask_scope;
 use serde_json::json;
@@ -56,7 +54,7 @@ fn story() -> Vec<(String, String)> {
 }
 
 fn read(sections: &[(String, String)], place: (&str, i32)) -> Scope {
-    let scope = ask_scope(sections, &HashMap::new(), Some(place), &[]).unwrap();
+    let scope = ask_scope(sections, &blocks(sections), Some(place), &[]).unwrap();
     let last = scope.passages.len().checked_sub(1);
     until(&scope, last, place)
 }

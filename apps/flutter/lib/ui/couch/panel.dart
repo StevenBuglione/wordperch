@@ -10,51 +10,57 @@ Future<T?> showCouchPanel<T>(
   required String dismiss,
   required WidgetBuilder builder,
   double width = 860,
-}) => showGeneralDialog<T>(
-  context: context,
-  barrierDismissible: true,
-  barrierLabel: dismiss,
-  barrierColor: const Color(0x59000000),
-  transitionDuration: MediaQuery.disableAnimationsOf(context)
-      ? Duration.zero
-      : const Duration(milliseconds: 360),
-  pageBuilder: (context, _, _) => Align(
-    alignment: AlignmentDirectional.topEnd,
-    child: Padding(
-      padding: const EdgeInsets.all(36),
-      child: SizedBox(
-        width: width,
-        child: CouchGlass(
-          radius: 44,
-          child: Material(
-            type: MaterialType.transparency,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(44),
-              child: Builder(builder: builder),
+}) {
+  final flat = FlatGlass.at(context);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: dismiss,
+    barrierColor: const Color(0x59000000),
+    transitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 360),
+    pageBuilder: (context, _, _) => Align(
+      alignment: AlignmentDirectional.topEnd,
+      child: Padding(
+        padding: const EdgeInsets.all(36),
+        child: SizedBox(
+          width: width,
+          child: FlatGlass(
+            flat,
+            child: CouchGlass(
+              radius: 44,
+              child: Material(
+                type: MaterialType.transparency,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(44),
+                  child: Builder(builder: builder),
+                ),
+              ),
             ),
           ),
         ),
       ),
     ),
-  ),
-  transitionBuilder: (context, animation, _, child) {
-    final eased = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    return FadeTransition(
-      opacity: eased,
-      child: SlideTransition(
-        position: Tween(
-          begin: const Offset(.09, 0),
-          end: Offset.zero,
-        ).animate(eased),
-        child: child,
-      ),
-    );
-  },
-);
+    transitionBuilder: (context, animation, _, child) {
+      final eased = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: eased,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(.09, 0),
+            end: Offset.zero,
+          ).animate(eased),
+          child: child,
+        ),
+      );
+    },
+  );
+}
 
 class CouchPages extends StatefulWidget {
   const CouchPages({

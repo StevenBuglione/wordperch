@@ -12,6 +12,7 @@
     <string name="adding_looking">On your shelf. Looking for its details.</string>
     <string name="adding_filled">Its details are in.</string>
     <string name="adding_unknown">On your shelf. Nothing more was found about it.</string>
+    <string name="adding_unreached">On your shelf. The lookup couldn’t be reached.</string>
     <string name="adding_ask_record">Which book is this?</string>
     <string name="adding_file_only_says">The file only says “%1$s”.</string>
     <string name="adding_find_record_where">Type its title and author, or its ISBN.</string>
@@ -25,6 +26,9 @@
     <string name="adding_record_from">%1$s, from %2$s</string>
     <string name="adding_nothing_found">Nothing more was found</string>
     <string name="adding_nothing_found_note">It has what the file says. You can type in what you know.</string>
+    <string name="adding_lookup_unreached">The lookup couldn’t be reached</string>
+    <string name="adding_lookup_unreached_note">No answer from %1$s. Your server asks again later, or you can try now.</string>
+    <string name="adding_try_again">Try again</string>
     <string name="adding_look_yourself">Look for it yourself</string>
     <string name="adding_another_place">Add another place to look</string>
     <string name="adding_look_again">Look it up again</string>

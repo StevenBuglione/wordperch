@@ -8015,6 +8015,30 @@
     "en": "%1$s series",
     "es": "Serie %1$s"
   },
+  "couchNews": {
+    "en": "What’s new",
+    "es": "Novedades"
+  },
+  "couchNewsNote": {
+    "en": "New books and finished X-Rays. Messages about your account stay on your phone.",
+    "es": "Libros nuevos y X-Rays terminados. Los mensajes sobre tu cuenta se quedan en tu teléfono."
+  },
+  "couchNewsNone": {
+    "en": "New books and finished X-Rays appear here.",
+    "es": "Los libros nuevos y los X-Rays terminados aparecen aquí."
+  },
+  "couchNewsUnread": {
+    "en": "New",
+    "es": "Nuevo"
+  },
+  "couchGoalMinutes": {
+    "en": "Your goal is %1$d minutes",
+    "es": "Tu objetivo es %1$d minutos"
+  },
+  "couchNoCollections": {
+    "en": "You have no collections yet. Make one on your phone, then add books to it here.",
+    "es": "Aún no tienes colecciones. Crea una en tu teléfono y luego añade libros aquí."
+  },
   "withTvTitle": {
     "en": "With your TV",
     "es": "Con tu TV"
@@ -8474,5 +8498,9 @@
   "tvPauseRest": {
     "en": "Everything else",
     "es": "Todo lo demás"
+  },
+  "tvPauseEarlier": {
+    "en": "Earlier",
+    "es": "Antes"
   }
 }

@@ -198,7 +198,9 @@ class AuthorFace extends StatelessWidget {
 
   Widget _face(BuildContext context) => switch (author.portrait) {
     final version? => ValueListenableBuilder(
-      valueListenable: Portraits.of(session).watch(author.id, version),
+      valueListenable: Portraits.of(
+        session,
+      ).watch(author.id, version, small: true),
       builder: (context, picture, _) => picture.settled && picture.image == null
           ? _known
           : RoundPortrait(switch (picture.image) {
@@ -238,8 +240,11 @@ class _OnItsColour extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: CoverFaces.of(session).watch(book),
+    valueListenable: CoverFaces.of(session).watchShape(book),
     builder: (context, face, _) {
+      if (face == null && !book.drawn) {
+        return ColoredBox(color: Tones.of(context).raised);
+      }
       final shape = face?.shape ?? 2 / 3;
       final tall = shape > 1 ? size * .7 / shape : size * .7;
       final wide = tall * shape;
@@ -249,11 +254,12 @@ class _OnItsColour extends StatelessWidget {
         author: book.author,
       );
       return ColoredBox(
-        color: face?.tint(context, book.title) ?? Tones.of(context).raised,
+        color: Tones.of(context).raised,
         child: Stack(
           alignment: Alignment.center,
           children: [
-            if (!book.drawn) Positioned.fill(child: SoftCover(session, book)),
+            if (!book.drawn && face?.missing != true)
+              Positioned.fill(child: SoftCover(session, book)),
             DecoratedBox(
               decoration: const BoxDecoration(
                 boxShadow: [
@@ -276,6 +282,7 @@ class _OnItsColour extends StatelessWidget {
                           book.id,
                           width: wide,
                           height: tall,
+                          pending: const SizedBox.expand(),
                           fallback: plain,
                         ),
                 ),
