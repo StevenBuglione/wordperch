@@ -8,10 +8,7 @@
     <string name="tidy_only_spelling">Only the spelling differs</string>
     <string name="tidy_also_written">Also written %1$s</string>
     <string name="tidy_listed_twice">Listed more than once</string>
-    <plurals name="tidy_join_all">
-        <item quantity="one">Join %1$s</item>
-        <item quantity="other">Join all %1$s</item>
-    </plurals>
+    <string name="tidy_join_all">Join all %1$s</string>
     <string name="tidy_join_all_ask">Join all %1$s?</string>
     <string name="tidy_join_all_note">Each gets the name shown in the list. You can undo each one.</string>
     <string name="tidy_same_author">Same author?</string>
@@ -19,9 +16,9 @@
     <string name="tidy_two_names">%1$s and %2$s</string>
     <string name="tidy_why_source">%1$s has them as one author.</string>
     <string name="tidy_why_turned">First and last name are the other way around.</string>
-    <string name="tidy_why_shortened">One of them is shortened.</string>
-    <string name="tidy_why_missing">Same author, and book %1$s is missing from one of them.</string>
-    <string name="tidy_why_missing_only">Book %1$s is missing from one of them.</string>
+    <string name="tidy_why_shortened">One is shortened.</string>
+    <string name="tidy_why_missing">Same author, and one has book %1$s, which the other lacks.</string>
+    <string name="tidy_why_missing_only">One has book %1$s, which the other lacks.</string>
     <string name="tidy_why_author">The author is the same.</string>
     <string name="tidy_why_name">The names are nearly the same.</string>
     <string name="tidy_guess">This is a guess.</string>

@@ -8,10 +8,7 @@
     <string name="tidy_only_spelling">⟦Öñļý ţĥé šþéļļîñĝ đîƒƒéŕš ŏñé ţŵŏ⟧</string>
     <string name="tidy_also_written">⟦Åļšö ŵŕîţţéñ %1$s ŏñé⟧</string>
     <string name="tidy_listed_twice">⟦Ļîšţéđ ɱöŕé ţĥåñ öñçé ŏñé ţŵ⟧</string>
-    <plurals name="tidy_join_all">
-        <item quantity="one">⟦Ĵöîñ %1$s ŏñ⟧</item>
-        <item quantity="other">⟦Ĵöîñ åļļ %1$s ŏñé⟧</item>
-    </plurals>
+    <string name="tidy_join_all">⟦Ĵöîñ åļļ %1$s ŏñé⟧</string>
     <string name="tidy_join_all_ask">⟦Ĵöîñ åļļ %1$s? ŏñé⟧</string>
     <string name="tidy_join_all_note">⟦Éåçĥ ĝéţš ţĥé ñåɱé šĥöŵñ îñ ţĥé ļîšţ. Ýöû çåñ ûñđö éåçĥ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="tidy_same_author">⟦Šåɱé åûţĥöŕ? ŏñé⟧</string>
@@ -19,9 +16,9 @@
     <string name="tidy_two_names">⟦%1$s åñđ %2$s ŏñ⟧</string>
     <string name="tidy_why_source">⟦%1$s ĥåš ţĥéɱ åš öñé åûţĥöŕ. ŏñé ţŵŏ⟧</string>
     <string name="tidy_why_turned">⟦Ƒîŕšţ åñđ ļåšţ ñåɱé åŕé ţĥé öţĥéŕ ŵåý åŕöûñđ. ŏñé ţŵŏ ţĥŕéé⟧</string>
-    <string name="tidy_why_shortened">⟦Öñé öƒ ţĥéɱ îš šĥöŕţéñéđ. ŏñé ţŵŏ⟧</string>
-    <string name="tidy_why_missing">⟦Šåɱé åûţĥöŕ, åñđ ƀööķ %1$s îš ɱîššîñĝ ƒŕöɱ öñé öƒ ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
-    <string name="tidy_why_missing_only">⟦Ɓööķ %1$s îš ɱîššîñĝ ƒŕöɱ öñé öƒ ţĥéɱ. ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="tidy_why_shortened">⟦Öñé îš šĥöŕţéñéđ. ŏñé ţ⟧</string>
+    <string name="tidy_why_missing">⟦Šåɱé åûţĥöŕ, åñđ öñé ĥåš ƀööķ %1$s, ŵĥîçĥ ţĥé öţĥéŕ ļåçķš. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
+    <string name="tidy_why_missing_only">⟦Öñé ĥåš ƀööķ %1$s, ŵĥîçĥ ţĥé öţĥéŕ ļåçķš. ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="tidy_why_author">⟦Ţĥé åûţĥöŕ îš ţĥé šåɱé. ŏñé ţŵŏ⟧</string>
     <string name="tidy_why_name">⟦Ţĥé ñåɱéš åŕé ñéåŕļý ţĥé šåɱé. ŏñé ţŵŏ ţ⟧</string>
     <string name="tidy_guess">⟦Ţĥîš îš å ĝûéšš. ŏñé ţ⟧</string>

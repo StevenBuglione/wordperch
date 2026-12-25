@@ -6759,7 +6759,7 @@ class ReaderStrings {
   String get tidyGuess => _language == 'es' ? "Es una suposición." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš îš å ĝûéšš. ŏñé ţ⟧" : "This is a guess.";
   String get tidyIntro => _language == 'es' ? "Puede que estos nombres vayan juntos. Nada cambia hasta que tú lo digas, y puedes deshacer cada paso." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéšé ñåɱéš ɱåý ƀéļöñĝ ţöĝéţĥéŕ. Ñöţĥîñĝ çĥåñĝéš ûñţîļ ýöû šåý šö, åñđ ýöû çåñ ûñđö éåçĥ šţéþ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "These names may belong together. Nothing changes until you say so, and you can undo each step.";
   String get tidyJoin => _language == 'es' ? "Unir" : kDebugMode && _language == 'en-XA' ? "⟦Ĵöîñ ŏ⟧" : "Join";
-  String tidyJoinAll(int count, Object? v1) => _language == 'es' ? (count == 1 ? "Unir $v1" : "Unir los $v1") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦Ĵöîñ $v1 ŏñ⟧" : "⟦Ĵöîñ åļļ $v1 ŏñé⟧") : (count == 1 ? "Join $v1" : "Join all $v1");
+  String tidyJoinAll(Object? v1) => _language == 'es' ? "Unir los $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ĵöîñ åļļ $v1 ŏñé⟧" : "Join all $v1";
   String tidyJoinAllAsk(Object? v1) => _language == 'es' ? "¿Unir los $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ĵöîñ åļļ $v1? ŏñé⟧" : "Join all $v1?";
   String get tidyJoinAllNote => _language == 'es' ? "Cada uno recibe el nombre que se ve en la lista. Puedes deshacerlos uno a uno." : kDebugMode && _language == 'en-XA' ? "⟦Éåçĥ ĝéţš ţĥé ñåɱé šĥöŵñ îñ ţĥé ļîšţ. Ýöû çåñ ûñđö éåçĥ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Each gets the name shown in the list. You can undo each one.";
   String tidyJoinAs(Object? v1) => _language == 'es' ? "Unir como $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ĵöîñ åš $v1 ŏñ⟧" : "Join as $v1";
@@ -6782,10 +6782,10 @@ class ReaderStrings {
   String tidyTwoNames(Object? v1, Object? v2) => _language == 'es' ? "$v1 y $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 åñđ $v2 ŏñ⟧" : "$v1 and $v2";
   String get tidyUndo => _language == 'es' ? "Deshacer" : kDebugMode && _language == 'en-XA' ? "⟦Ûñđö ŏ⟧" : "Undo";
   String get tidyWhyAuthor => _language == 'es' ? "El autor es el mismo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé åûţĥöŕ îš ţĥé šåɱé. ŏñé ţŵŏ⟧" : "The author is the same.";
-  String tidyWhyMissing(Object? v1) => _language == 'es' ? "Mismo autor, y a uno de los dos le falta el libro $v1." : kDebugMode && _language == 'en-XA' ? "⟦Šåɱé åûţĥöŕ, åñđ ƀööķ $v1 îš ɱîššîñĝ ƒŕöɱ öñé öƒ ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Same author, and book $v1 is missing from one of them.";
-  String tidyWhyMissingOnly(Object? v1) => _language == 'es' ? "A uno de los dos le falta el libro $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1 îš ɱîššîñĝ ƒŕöɱ öñé öƒ ţĥéɱ. ŏñé ţŵŏ ţĥ⟧" : "Book $v1 is missing from one of them.";
+  String tidyWhyMissing(Object? v1) => _language == 'es' ? "Mismo autor, y uno tiene el libro $v1, que al otro le falta." : kDebugMode && _language == 'en-XA' ? "⟦Šåɱé åûţĥöŕ, åñđ öñé ĥåš ƀööķ $v1, ŵĥîçĥ ţĥé öţĥéŕ ļåçķš. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Same author, and one has book $v1, which the other lacks.";
+  String tidyWhyMissingOnly(Object? v1) => _language == 'es' ? "Uno tiene el libro $v1, que al otro le falta." : kDebugMode && _language == 'en-XA' ? "⟦Öñé ĥåš ƀööķ $v1, ŵĥîçĥ ţĥé öţĥéŕ ļåçķš. ŏñé ţŵŏ ţĥŕ⟧" : "One has book $v1, which the other lacks.";
   String get tidyWhyName => _language == 'es' ? "Los nombres son casi iguales." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ñåɱéš åŕé ñéåŕļý ţĥé šåɱé. ŏñé ţŵŏ ţ⟧" : "The names are nearly the same.";
-  String get tidyWhyShortened => _language == 'es' ? "Uno de los dos está abreviado." : kDebugMode && _language == 'en-XA' ? "⟦Öñé öƒ ţĥéɱ îš šĥöŕţéñéđ. ŏñé ţŵŏ⟧" : "One of them is shortened.";
+  String get tidyWhyShortened => _language == 'es' ? "Uno está abreviado." : kDebugMode && _language == 'en-XA' ? "⟦Öñé îš šĥöŕţéñéđ. ŏñé ţ⟧" : "One is shortened.";
   String tidyWhySource(Object? v1) => _language == 'es' ? "$v1 los tiene como un solo autor." : kDebugMode && _language == 'en-XA' ? "⟦$v1 ĥåš ţĥéɱ åš öñé åûţĥöŕ. ŏñé ţŵŏ⟧" : "$v1 has them as one author.";
   String get tidyWhyTurned => _language == 'es' ? "El nombre y el apellido están al revés." : kDebugMode && _language == 'en-XA' ? "⟦Ƒîŕšţ åñđ ļåšţ ñåɱé åŕé ţĥé öţĥéŕ ŵåý åŕöûñđ. ŏñé ţŵŏ ţĥŕéé⟧" : "First and last name are the other way around.";
   String get tvAllBooks => _language == 'es' ? "Todos los libros" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ Ɓööķš ŏñé⟧" : "All Books";

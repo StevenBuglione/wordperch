@@ -101,7 +101,7 @@ void main() {
     await _open(tester, _Server(everySuggestion), (_) async {
       expect(
         _detail(tester, 'Émile Zola'),
-        'Also written Emile Zola, ZOLA, EMILE',
+        'Also written Emile Zola · ZOLA, EMILE',
       );
       expect(
         _detail(tester, 'Mae Linden and M. Linden'),
@@ -109,11 +109,11 @@ void main() {
       );
       expect(
         _detail(tester, 'Jo Park and J. Park'),
-        'One of them is shortened. This is a guess.',
+        'One is shortened. This is a guess.',
       );
       expect(
         _detail(tester, 'The Harbour Novels and Harbour Novels (Linden)'),
-        'Same author, and book 4 is missing from one of them.',
+        'Same author, and one has book 4, which the other lacks.',
       );
     });
   });
@@ -181,6 +181,14 @@ void main() {
       );
       expect(find.text('Only the spelling differs'), findsNothing);
       expect(find.text('Undo'), findsExactly(2));
+    });
+  });
+
+  testWidgets('a single spelling is joined from its own page', (tester) async {
+    await _open(tester, _Server([zola, park]), (tour) async {
+      expect(find.textContaining('Join all'), findsNothing);
+      await tour.tap('Émile Zola');
+      expect(_line('Join as Émile Zola'), findsOne);
     });
   });
 

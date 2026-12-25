@@ -114,13 +114,12 @@ class _Found extends StatelessWidget {
 
   Future<void> _joinAll(BuildContext context, List<TidySuggestion> all) async {
     final w = context.words;
-    if (all.length > 1 &&
-        !await confirm(
-          context,
-          w.tidyJoinAllAsk(shownNumber(context, all.length)),
-          w.tidyJoinAllNote,
-          w.tidyJoin,
-        )) {
+    if (!await confirm(
+      context,
+      w.tidyJoinAllAsk(shownNumber(context, all.length)),
+      w.tidyJoinAllNote,
+      w.tidyJoin,
+    )) {
       return;
     }
     if (context.mounted) _change(context, () => desk.joinAll(all));
@@ -143,18 +142,15 @@ class _Found extends StatelessWidget {
           _Some(
             title: w.tidyOnlySpelling,
             [for (final one in spelled) _line(context, one)],
-            action: ListAction(
-              w.tidyJoinAll(
-                spelled.length,
-                spelled.length == 1
-                    ? spelled.single.kept.name_
-                    : shownNumber(context, spelled.length),
-              ),
-              Icons.check,
-              live.changing
-                  ? null
-                  : () => unawaited(_joinAll(context, spelled)),
-            ),
+            action: spelled.length < 2
+                ? null
+                : ListAction(
+                    w.tidyJoinAll(shownNumber(context, spelled.length)),
+                    Icons.check,
+                    live.changing
+                        ? null
+                        : () => unawaited(_joinAll(context, spelled)),
+                  ),
           ),
         for (final about in TidyAbout.values)
           if (found.toLookAt(about) case final some when some.isNotEmpty)

@@ -18,11 +18,11 @@ String tidyAsk(ReaderStrings w, TidyAbout about) => switch (about) {
 
 String tidyNames(ReaderStrings w, TidySuggestion one) => one.otherNames.isEmpty
     ? one.kept.name_
-    : w.tidyTwoNames(one.kept.name_, one.otherNames.join(', '));
+    : w.tidyTwoNames(one.kept.name_, one.otherNames.join(' · '));
 
 String tidyAlso(ReaderStrings w, TidySuggestion one) => one.otherNames.isEmpty
     ? w.tidyListedTwice
-    : w.tidyAlsoWritten(one.otherNames.join(', '));
+    : w.tidyAlsoWritten(one.otherNames.join(' · '));
 
 String tidyWhy(ReaderStrings w, TidySuggestion one) {
   final why = _reason(w, one);
@@ -53,7 +53,7 @@ String tidyBooks(ReaderStrings w, String count, TidySide side) =>
     : side.titles.join(', ');
 
 String tidyStep(ReaderStrings w, TidyStep step) {
-  final others = step.otherNames.join(', ');
+  final others = step.otherNames.join(' · ');
   return switch (step.outcome) {
     TidyOutcome.joined =>
       others.isEmpty ? w.tidyJoinedSame : w.tidyJoined(others),

@@ -43,6 +43,12 @@ extension TidyNames on TidySuggestion {
   TidySide get kept =>
       sides.where((side) => side.id == stays).firstOrNull ?? sides.first;
 
+  List<TidySide> get keptFirst => [
+    kept,
+    for (final side in sides)
+      if (side.id != kept.id) side,
+  ];
+
   Set<String> get otherNames => {
     for (final side in sides)
       if (side.name_ != kept.name_) side.name_,

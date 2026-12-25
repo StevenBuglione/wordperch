@@ -34,7 +34,7 @@ class _TidyChoicePageState extends State<TidyChoicePage> {
       child: PhoneSettingsPage(tidyAsk(w, one.about), [
         TidyAside(tidyWhy(w, one)),
         SettingsGroup(title: w.tidyNameToKeep, footer: w.tidyStays, [
-          for (final side in one.sides) _side(context, side),
+          for (final side in one.keptFirst) _side(context, side),
         ]),
         SettingsGroup([
           ListAction(w.tidyJoinAs(name), Icons.check, () => _decide(_stays)),
