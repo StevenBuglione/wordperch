@@ -7898,5 +7898,17 @@
   "couchBackForMenu": {
     "en": "Press Back for Menu",
     "es": "Pulsa Atrás para el menú"
+  },
+  "couchSeriesRow": {
+    "en": "The %1$s Series",
+    "es": "Serie %1$s"
+  },
+  "couchMoreBooks": {
+    "en": "More Books",
+    "es": "Más libros"
+  },
+  "couchMore": {
+    "en": "MORE",
+    "es": "MÁS"
   }
 }
