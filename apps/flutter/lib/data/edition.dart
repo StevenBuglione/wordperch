@@ -158,6 +158,27 @@ class Editions {
     return text;
   }
 
+  Future<String> textAt(String edition, String href) async {
+    if (api.isDisplay) {
+      return _verified(
+        await api.get(
+          Operation.getDisplayEditionsEditionSection,
+          path: {'edition': edition},
+          query: {'href': href},
+        ),
+        href,
+      );
+    }
+    final manifest = await api.get(
+      Operation.readingManifest,
+      path: {'edition': edition},
+    );
+    return chapter(
+      Edition.fromJson({'title': '', ...manifest}, manifest),
+      href,
+    );
+  }
+
   Future<String> chapter(Edition edition, String href) async {
     if (api.isDisplay) {
       final saved = edition.opening;

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../data/api.dart' show ApiFailure;
 import '../data/server_speech.dart';
@@ -64,6 +64,7 @@ class ListenController extends ChangeNotifier implements Speaks {
 
   bool _steady = false, _heard = false, _known = false, preparing = false;
   Timer? _slow, _silent;
+  AppLifecycleListener? _life;
   static const _soon = Duration(milliseconds: 600);
   static const _longestWait = Duration(seconds: 45);
   static const _wordless = Duration(milliseconds: 1200);
@@ -74,12 +75,28 @@ class ListenController extends ChangeNotifier implements Speaks {
   void settle() {
     if (_steady) return;
     _steady = true;
+    _life = AppLifecycleListener(onResume: _wake);
     _warm();
+  }
+
+  void _wake() {
+    if (!canPause) _warm();
   }
 
   void _warm() {
     _known = false;
-    if (_steady && serverVoice == null) unawaited(warmVoice(voice));
+    if (!_steady || serverVoice != null) return;
+    unawaited(warmVoice(voice));
+    if (!playing) _readyHere();
+  }
+
+  void _readyHere() {
+    if (!_steady || serverVoice != null) return;
+    final rest = track.rest(r.offset);
+    if (rest == null || rest.end <= rest.start) return;
+    unawaited(
+      readyVoice(track.text.substring(rest.start, rest.end), rate, voice),
+    );
   }
 
   void _await({required bool carriesOn}) {
@@ -128,7 +145,7 @@ class ListenController extends ChangeNotifier implements Speaks {
   void showOutside(NowPlaying Function() surface) =>
       _surface ??= NowPlaying.supported ? surface() : null;
 
-  double get rate => listenRates.contains(r.look.rate) ? r.look.rate! : 1;
+  double get rate => listenRate(r.look.rate);
   String? get voice => r.look.voice;
   ServerVoice? get serverVoice => ServerVoice.parse(voice);
   bool get marksWords =>
@@ -196,6 +213,7 @@ class ListenController extends ChangeNotifier implements Speaks {
   void toggle() {
     if (canPause) {
       pause();
+      _readyHere();
       return;
     }
     if (r.offset >= r.text.length) {
@@ -510,6 +528,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     pause();
     r.speaking.value = false;
     _surface?.dispose();
+    _life?.dispose();
     _timer?.cancel();
     speaker.dispose();
     _passages?.dispose();

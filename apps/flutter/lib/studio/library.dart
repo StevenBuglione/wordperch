@@ -158,6 +158,7 @@ class StudioLibrary {
       if (b.series case final name?) 'seriesId': SampleCatalogue.seriesId(name),
       'library': 'Stories',
       'coverPath': 'books/${id(i)}/cover',
+      'editionId': id(i),
       'sectionHref': 'a',
       'chapter': 1,
       'chapters': 3,
