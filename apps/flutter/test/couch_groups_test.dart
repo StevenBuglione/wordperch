@@ -41,8 +41,7 @@ Future<void> _open(
   replies: {'*': (http.BaseRequest asked) => _display(server, asked)},
   textScale: textScale,
   (couch) async {
-    await couch.back();
-    await couch.along(Remote.arrowRight, 'Library');
+    await couch.menu('Library');
     final shelf = tester.widget<CouchLibrary>(find.byType(CouchLibrary));
     showGroup(
       tester.element(find.byType(CouchLibrary)),

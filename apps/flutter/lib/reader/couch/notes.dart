@@ -121,26 +121,15 @@ class CouchNotesState extends State<CouchNotes> {
   Widget build(BuildContext context) {
     final words = context.words;
     if (index.catalog.entries.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: CouchRow.inset),
-            child: couchTitle(words.appTabNotes),
-          ),
-          Expanded(
-            child: index.loading
-                ? const Center(child: CircularProgressIndicator())
-                : index.error != null
-                ? CouchRetry(humanError(index.error!), _refresh)
-                : CouchNote(
-                    words.couchNoNotes,
-                    words.couchNoNotesHow,
-                    icon: Icons.bookmark_outline,
-                  ),
-          ),
-        ],
-      );
+      return index.loading
+          ? const Center(child: CircularProgressIndicator())
+          : index.error != null
+          ? CouchRetry(humanError(index.error!), _refresh)
+          : CouchNote(
+              words.couchNoNotes,
+              words.couchNoNotesHow,
+              icon: Icons.bookmark_outline,
+            );
     }
     return CouchPanes(
       key: _panes,
@@ -159,10 +148,6 @@ class CouchNotesState extends State<CouchNotes> {
         bottom: CouchScroll.foot(context),
       ),
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: CouchRow.inset, bottom: 18),
-          child: couchTitle(words.appTabNotes),
-        ),
         CouchRow(
           words.couchAllNotes,
           () => _enter(null),
@@ -289,9 +274,9 @@ class CouchEntry extends StatelessWidget {
       Builder(
         builder: (context) => DecoratedBox(
           decoration: BoxDecoration(
-            color: Tones.of(
-              context,
-            ).ink.withValues(alpha: Standing.of(context) ? .2 : .07),
+            color: Standing.of(context)
+                ? null
+                : Tones.of(context).ink.withValues(alpha: .07),
             borderRadius: BorderRadius.circular(UiCorner.group),
           ),
           child: _words(),
@@ -299,7 +284,6 @@ class CouchEntry extends StatelessWidget {
       ),
       focusNode: focusNode,
       radius: UiCorner.group,
-      look: FocusLook.lift,
       grow: false,
     ),
   );

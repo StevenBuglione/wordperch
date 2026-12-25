@@ -22,13 +22,13 @@ void main() {
 
     await Couch.app(tester, (couch) async {
       await couch.settle(40);
-      await couch.along(Remote.arrowRight, 'More', most: 4);
+      await couch.along(Remote.arrowRight, 'About this book', most: 4);
       await couch.press(Remote.select);
       await couch.settle(40);
       expect(find.byType(CouchBook), findsOneWidget);
       await couch.back();
       await couch.settle();
-      await couch.press(Remote.arrowDown);
+      await couch.press(Remote.arrowDown, 2);
       await couch.press(Remote.arrowRight, 2);
       await couch.settle();
       await couch.press(Remote.select);

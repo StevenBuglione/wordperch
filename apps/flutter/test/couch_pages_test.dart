@@ -7,10 +7,10 @@ import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'support/couch.dart';
 
-Future<void> _to(Couch couch, String tab) async {
-  await couch.press(Remote.arrowUp);
-  await couch.along(Remote.arrowRight, tab);
-  await couch.settle();
+Future<void> _toBook(Couch couch) async {
+  await couch.along(Remote.arrowRight, 'About this book', most: 3);
+  await couch.press(Remote.select);
+  await couch.settle(40);
 }
 
 http.Response? _place(http.BaseRequest asked) =>
@@ -27,6 +27,7 @@ void main() {
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
+      await _toBook(couch);
       await couch.along(Remote.arrowRight, 'Where you stopped', most: 4);
       await couch.press(Remote.select);
       expect(find.byType(StoppedPage), findsOneWidget);
@@ -47,6 +48,7 @@ void main() {
 
   testWidgets('a book without a saved place goes straight on', (tester) async {
     await Couch.app(tester, (couch) async {
+      await _toBook(couch);
       await couch.along(Remote.arrowRight, 'Where you stopped', most: 4);
       await couch.press(Remote.select);
       await couch.settle(20);
@@ -59,9 +61,13 @@ void main() {
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
-      await _to(couch, 'Chats');
+      await couch.menu('Chats');
       expect(find.text('Reading a map'), findsWidgets);
-      await couch.press(Remote.arrowDown, 2);
+      await couch.along(
+        Remote.arrowDown,
+        'The missing bridge, The River Gate',
+        most: 3,
+      );
       final chat = couch.focused;
       expect(chat, startsWith('The missing bridge'));
       await couch.press(Remote.arrowRight);
@@ -73,8 +79,10 @@ void main() {
         to: chat,
       );
       await couch.press(Remote.arrowRight);
+      await couch.press(Remote.arrowUp, 6);
+      expect(couch.focused, isNot(endsWith('Chats')));
       await couch.walk('Back key', [Remote.goBack], most: 1, to: chat);
-      await couch.walk('To the tabs', [Remote.goBack], most: 1, to: 'Chats');
+      await couch.walk('To the menu', [Remote.goBack], most: 1, to: 'Chats');
     });
   });
 
@@ -84,7 +92,7 @@ void main() {
     await Couch.app(
       tester,
       (couch) async {
-        await _to(couch, 'Chats');
+        await couch.menu('Chats');
         expect(find.textContaining('No chats yet.'), findsOneWidget);
         await couch.press(Remote.arrowDown);
         expect(couch.focused, 'New question');
@@ -99,8 +107,8 @@ void main() {
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
-      await _to(couch, 'Notebook');
-      await couch.press(Remote.arrowDown, 2);
+      await couch.menu('Notebook');
+      await couch.press(Remote.arrowDown);
       final book = couch.focused;
       await couch.press(Remote.arrowRight);
       final note = couch.focused;
@@ -116,11 +124,11 @@ void main() {
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
-      await _to(couch, 'Account');
+      await couch.menu('Account');
       await couch.walk(
         'To Settings',
-        [Remote.select, Remote.arrowDown, Remote.select],
-        most: 3,
+        [Remote.arrowDown, Remote.select],
+        most: 2,
         to: 'Page color, Perch',
       );
       final seen = {couch.focused};
@@ -142,8 +150,7 @@ void main() {
 
   testWidgets('disconnecting asks first and stays by default', (tester) async {
     await Couch.app(tester, (couch) async {
-      await _to(couch, 'Account');
-      await couch.press(Remote.select);
+      await couch.menu('Account');
       await couch.press(Remote.arrowDown, 2);
       expect(couch.focused, 'Disconnect TV');
       await couch.press(Remote.select);
