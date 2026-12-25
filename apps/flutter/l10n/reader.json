@@ -8214,5 +8214,13 @@
   "withTvGone": {
     "en": "That’s no longer waiting on the TV.",
     "es": "Eso ya no está esperando en la TV."
+  },
+  "couchWriteOnPhone": {
+    "en": "Write on your phone",
+    "es": "Escribir en el teléfono"
+  },
+  "couchNewOnPhone": {
+    "en": "Ask something new on your phone",
+    "es": "Preguntar algo nuevo en el teléfono"
   }
 }

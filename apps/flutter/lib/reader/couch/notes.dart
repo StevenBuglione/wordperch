@@ -257,6 +257,9 @@ class CouchNotesState extends State<CouchNotes> {
         open: _open,
         read: _read,
         node: (id) => _node(_entries, id),
+        write: id == null
+            ? null
+            : writeAbout(context, widget.session, id, book.title),
       ),
     };
     return ListView(

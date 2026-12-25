@@ -2123,6 +2123,7 @@ class ReaderStrings {
   String get couchMusicCannotPlay => _language == 'es' ? "Esta tele no puede reproducir esta música." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŢṼ çåñ’ţ þļåý ţĥîš ɱûšîç. ŏñé ţŵŏ ţ⟧" : "This TV can’t play this music.";
   String get couchMusicNone => _language == 'es' ? "Todavía no hay música en tu servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéŕé îš ñö ɱûšîç öñ ýöûŕ šéŕʋéŕ ýéţ. ŏñé ţŵŏ ţĥŕ⟧" : "There is no music on your server yet.";
   String get couchMusicPlace => _language == 'es' ? "Elige en tu teléfono dónde suena esta música." : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé öñ ýöûŕ þĥöñé ŵĥéŕé ţĥîš ɱûšîç þļåýš. ŏñé ţŵŏ ţĥŕéé⟧" : "Choose on your phone where this music plays.";
+  String get couchNewOnPhone => _language == 'es' ? "Preguntar algo nuevo en el teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ šöɱéţĥîñĝ ñéŵ öñ ýöûŕ þĥöñé ŏñé ţŵŏ ţ⟧" : "Ask something new on your phone";
   String get couchNewQuestion => _language == 'es' ? "Nueva pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ ǫûéšţîöñ ŏñé⟧" : "New question";
   String get couchNoChats => _language == 'es' ? "Aún no hay chats. Pregunta por un libro en tu teléfono y el chat aparecerá aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ñö çĥåţš ýéţ. Åšķ åƀöûţ å ƀööķ öñ ýöûŕ þĥöñé, åñđ ţĥé çĥåţ šĥöŵš ûþ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "No chats yet. Ask about a book on your phone, and the chat shows up here.";
   String get couchNoNotes => _language == 'es' ? "Aún no hay nada guardado" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ķéþţ ýéţ ŏñé ţ⟧" : "Nothing kept yet";
@@ -2162,6 +2163,7 @@ class ReaderStrings {
   String get couchWhatChanged => _language == 'es' ? "Qué cambió" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ çĥåñĝéđ ŏñé⟧" : "What changed";
   String get couchWhatToAsk => _language == 'es' ? "¿Qué te gustaría saber?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ŵöûļđ ýöû ļîķé ţö ķñöŵ? ŏñé ţŵŏ⟧" : "What would you like to know?";
   String get couchWhereStopped => _language == 'es' ? "Donde te quedaste" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé ýöû šţöþþéđ ŏñé ţ⟧" : "Where you stopped";
+  String get couchWriteOnPhone => _language == 'es' ? "Escribir en el teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţé öñ ýöûŕ þĥöñé ŏñé ţŵ⟧" : "Write on your phone";
   String get couchWriting => _language == 'es' ? "Escribiendo una respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţîñĝ åñ åñšŵéŕ ŏñé ţ⟧" : "Writing an answer";
   String get couchXrayNobodyHere => _language == 'es' ? "Nadie que conozcas aparece en esta página." : kDebugMode && _language == 'en-XA' ? "⟦Ñöƀöđý ýöû ķñöŵ îš öñ ţĥîš þåĝé. ŏñé ţŵŏ ţĥ⟧" : "Nobody you know is on this page.";
   String get couchXrayPassages => _language == 'es' ? "Pasajes" : kDebugMode && _language == 'en-XA' ? "⟦Þåššåĝéš ŏñ⟧" : "Passages";

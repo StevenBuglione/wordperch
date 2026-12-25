@@ -15,6 +15,7 @@ import '../notebook/doors.dart';
 import '../notebook/search.dart' show pageIcon;
 import '../notebook/titles.dart';
 import 'notes.dart' show CouchRetry;
+import 'on_phone.dart';
 import 'page_changes.dart';
 import 'page_lines.dart';
 import 'panes.dart';
@@ -213,16 +214,37 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
             color: muted,
           ),
           gap(30),
-          CouchButton(
-            words.couchWhatChanged,
-            Icons.history,
-            () => unawaited(
-              showPage<void>(
-                context,
-                CouchPageChanges(doors.session, page.card),
+          Wrap(
+            runSpacing: 20,
+            children: [
+              OnPhone(
+                doors.session,
+                HandKind.note,
+                book: page.card.book,
+                target: page.id,
+                title: pageTitle(words, page.card),
+                offer: (go) => Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 24),
+                  child: CouchButton(
+                    words.couchWriteOnPhone,
+                    Icons.phone_iphone,
+                    go,
+                    first: true,
+                  ),
+                ),
               ),
-            ),
-            first: true,
+              CouchButton(
+                words.couchWhatChanged,
+                Icons.history,
+                () => unawaited(
+                  showPage<void>(
+                    context,
+                    CouchPageChanges(doors.session, page.card),
+                  ),
+                ),
+                first: true,
+              ),
+            ],
           ),
         ],
       ),
