@@ -107,6 +107,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the catalogue query builder: the page's order keys chosen per request",
     ),
     allow(
+        "crates/library/src/catalog/query/lettered.rs",
+        "lettered",
+        "the catalogue query builder: filters chosen per request",
+    ),
+    allow(
         "crates/library/src/catalog/query.rs",
         "view_series",
         "the catalogue query builder: filters chosen per request",

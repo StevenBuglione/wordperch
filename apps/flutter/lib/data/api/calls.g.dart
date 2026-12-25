@@ -1064,8 +1064,8 @@ final class ApiCalls {
     return _decode(() => ShelfBook.fromJson(_json(reply) as Json));
   }
 
-  Future<Shelf> displayShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? genre, int? minMinutes, int? maxMinutes, String? reader}) async {
-    final reply = await api.call(Operation.displayShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString(), 'genre': ?genre, 'minMinutes': ?minMinutes?.toString(), 'maxMinutes': ?maxMinutes?.toString()}, reader: reader);
+  Future<Shelf> displayShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? genre, int? minMinutes, int? maxMinutes, String? letters, int? at, String? reader}) async {
+    final reply = await api.call(Operation.displayShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString(), 'genre': ?genre, 'minMinutes': ?minMinutes?.toString(), 'maxMinutes': ?maxMinutes?.toString(), 'letters': ?letters, 'at': ?at?.toString()}, reader: reader);
     return _decode(() => Shelf.fromJson(_json(reply) as Json));
   }
 
@@ -1741,8 +1741,8 @@ final class ApiCalls {
     return _decode(() => ReaderCapabilities.fromJson(_json(reply) as Json));
   }
 
-  Future<Shelf> readerShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? genre, int? minMinutes, int? maxMinutes, String? reader}) async {
-    final reply = await api.call(Operation.readerShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString(), 'genre': ?genre, 'minMinutes': ?minMinutes?.toString(), 'maxMinutes': ?maxMinutes?.toString()}, reader: reader);
+  Future<Shelf> readerShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? genre, int? minMinutes, int? maxMinutes, String? letters, int? at, String? reader}) async {
+    final reply = await api.call(Operation.readerShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString(), 'genre': ?genre, 'minMinutes': ?minMinutes?.toString(), 'maxMinutes': ?maxMinutes?.toString(), 'letters': ?letters, 'at': ?at?.toString()}, reader: reader);
     return _decode(() => Shelf.fromJson(_json(reply) as Json));
   }
 
