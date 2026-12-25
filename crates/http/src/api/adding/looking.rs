@@ -116,7 +116,8 @@ pub(super) async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<Duration> {
             store.write(|tx| {
                 let books = keep_listed::<S>(tx)?;
                 let ids: Vec<String> = books.iter().map(|book| book.entry.clone()).collect();
-                let wanted = S::SourceBooks::waiting(tx, NATIVE, &ids, &introductions(&asking), now())?;
+                let mut wanted = S::SourceBooks::waiting(tx, NATIVE, &ids, &introductions(&asking), now())?;
+                keep_open::<S>(tx, &mut wanted)?;
                 let known = if changed {
                     S::SourceBooks::answered_books(tx, NATIVE)?
                 } else {
@@ -173,7 +174,23 @@ fn said(sought: Sought) -> Said {
     }
 }
 
+fn may_leave<S: Services>(db: &Connection, entry: &str) -> Result<bool> {
+    Ok(S::LibraryCopies::open_to_sources(db, NATIVE, entry)?)
+}
+
+fn keep_open<S: Services>(db: &Connection, entries: &mut Vec<String>) -> Result<()> {
+    for entry in std::mem::take(entries) {
+        if may_leave::<S>(db, &entry)? {
+            entries.push(entry);
+        }
+    }
+    Ok(())
+}
+
 fn ask_next<S: Services>(db: &Connection, entry: &str, sources: &[&Introduction]) -> Result<Option<(Said, Ask)>> {
+    if !may_leave::<S>(db, entry)? {
+        return Ok(None);
+    }
     let Some(sought) = S::Adding::sought(db, entry)? else {
         return Ok(None);
     };
@@ -272,6 +289,7 @@ fn settle<S: Services>(db: &Connection, listed: &Listed, sources: &[&Introductio
 }
 
 pub(super) fn holds<S: Services>(db: &Connection, entry: &str, looks_up: bool) -> Result<bool> {
+    let looks_up = looks_up && may_leave::<S>(db, entry)?;
     let lookup = S::SourceBooks::lookup(db, named(entry))?;
     Ok(lookup.map_or(looks_up, |lookup| {
         lookup.asked || (looks_up && lookup.known == Known::Looking)
@@ -291,6 +309,7 @@ pub(super) fn shown<S: Services>(
     title: &str,
     looks_up: bool,
 ) -> Result<(Option<t::AddedBookLookup>, Option<t::AddedBookQuestion>)> {
+    let looks_up = looks_up && may_leave::<S>(db, asked.entry)?;
     let Some(lookup) = S::SourceBooks::lookup(db, named(asked.entry))? else {
         let starting = t::AddedBookLookup {
             identity: t::AddedBookIdentity::Looking,

@@ -923,7 +923,7 @@ final class AddedBooks {
   const AddedBooks({
     required this.limits,
     required this.mayAdd,
-    required this.mayLookUp,
+    this.mayLookUp,
     required this.startsAs,
     required this.items,
   });
@@ -945,7 +945,7 @@ final class AddedBooks {
   Json toJson() => {
     'limits': limits.toJson(),
     'mayAdd': mayAdd,
-    'mayLookUp': mayLookUp == null ? null : mayLookUp!,
+    if (mayLookUp != null) 'mayLookUp': mayLookUp!,
     'startsAs': startsAs.toJson(),
     'items': [for (final e in items) e.toJson()],
   };

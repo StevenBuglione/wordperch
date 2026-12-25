@@ -118,11 +118,11 @@ async fn check<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>, 
 
 async fn settle<S: Services>(api: &Arc<Api<S>>, person: &str, seen: Option<View>, item: Added) {
     api.added_changed();
-    api.adding.looking.nudge();
     if catalog::native::list(api, person).await.is_err() {
         tracing::warn!("An added book is not listed yet");
         return;
     }
+    api.adding.looking.nudge();
     if let Some(view) = seen
         && fitting::fit_in(api, person, view, vec![item]).await.is_err()
     {
