@@ -433,8 +433,12 @@ void main() {
     expect(screen.on, isFalse);
   });
 
-  testWidgets('a television is left as it was', (tester) async {
+  testWidgets('a television rests ten minutes after the last key', (
+    tester,
+  ) async {
     final screen = TestScreen();
+    final need = ValueNotifier(ScreenNeed.whileTouched);
+    addTearDown(need.dispose);
     await tester.pumpWidget(
       AwakeScope(
         screen: screen,
@@ -442,16 +446,29 @@ void main() {
           true,
           child: MaterialApp(
             home: StaysAwake(
-              watch: null,
-              need: () => ScreenNeed.throughout,
+              watch: need,
+              need: () => need.value,
               child: const Text('Chapter One'),
             ),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('Chapter One'), warnIfMissed: false);
-    expect(screen.told, [false]);
+    expect(screen.on, isTrue);
+    await tester.pump(almost);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump(almost);
+    expect(screen.on, isTrue);
+    await tester.pump(moment);
+    expect(screen.on, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(screen.on, isTrue);
+    need.value = ScreenNeed.throughout;
+    await tester.pump(evening);
+    expect(screen.on, isTrue);
+    need.value = ScreenNeed.whileTouched;
+    await tester.pump(almost + moment);
+    expect(screen.on, isFalse);
   });
 
   testWidgets('the phone is told, and one that cannot listen is fine', (
