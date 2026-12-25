@@ -73,16 +73,22 @@ class SearchResults {
 }
 
 class ResultsModel extends ChangeNotifier {
-  ResultsModel(this.browse, this.index, this.canAsk, this.recent) {
+  ResultsModel(
+    this.browse,
+    this.index,
+    this.canAsk,
+    this.recent, {
+    this.keeps = false,
+  }) {
     index.addListener(_project);
     unawaited(index.load(all: true));
     if (recent != null) unawaited(_history(recent!.load()));
   }
   final Browse browse;
   final NotebookIndex index;
-  final bool canAsk;
+  final bool canAsk, keeps;
   final RecentSearches? recent;
-  String query = '';
+  String query = '', shown = '';
   SearchResults? result;
   Object? error;
   Matches? _hits;
@@ -101,6 +107,7 @@ class ResultsModel extends ChangeNotifier {
     if (hits == null || _closed) return;
     final found = SearchResults(hits, index.visible, canAsk);
     result = found;
+    shown = query;
     if (!_saved && !found.empty && recent != null && query.length >= 2) {
       _saved = true;
       unawaited(_history(recent!.add(query)));
@@ -116,7 +123,7 @@ class ResultsModel extends ChangeNotifier {
     _saved = false;
     _hits = null;
     error = null;
-    if (!same) result = null;
+    if (!same && (!keeps || term.isEmpty)) result = null;
     index.query(query);
     if (refresh) index.reset();
     notifyListeners();
@@ -132,6 +139,7 @@ class ResultsModel extends ChangeNotifier {
     } on Object catch (e) {
       if (_closed || run != _version) return;
       error = e;
+      if (keeps) result = null;
       notifyListeners();
     }
   }

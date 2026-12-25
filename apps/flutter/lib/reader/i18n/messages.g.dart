@@ -6883,6 +6883,7 @@ class ReaderStrings {
   String get tvSearchVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
   String tvSearchYourNoteIn(Object? v1) => _language == 'es' ? "Tu nota en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţé îñ $v1 ŏñé⟧" : "Your note in $v1";
   String get tvTypeOnPhone => _language == 'es' ? "Escribe en tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé öñ ýöûŕ þĥöñé ŏñé ţ⟧" : "Type on your phone";
+  String get tvTypeOrTalkOnPhone => _language == 'es' ? "Escribe o habla en tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé öŕ ţåļķ öñ ýöûŕ þĥöñé ŏñé ţŵŏ⟧" : "Type or talk on your phone";
   String tvWhereEndOfIssue(Object? v1) => _language == 'es' ? "$v1, fin del número" : kDebugMode && _language == 'en-XA' ? "⟦$v1, éñđ öƒ îššûé ŏñé⟧" : "$v1, end of issue";
   String tvWherePage(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v1, página $v2 de $v3" : kDebugMode && _language == 'en-XA' ? "⟦$v1, þåĝé $v2 öƒ $v3 ŏñé⟧" : "$v1, page $v2 of $v3";
   String tvWherePages(Object? v1, Object? v2, Object? v3, Object? v4) => _language == 'es' ? "$v1, páginas $v2–$v3 de $v4" : kDebugMode && _language == 'en-XA' ? "⟦$v1, þåĝéš $v2–$v3 öƒ $v4 ŏñé⟧" : "$v1, pages $v2–$v3 of $v4";

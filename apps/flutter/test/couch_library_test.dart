@@ -29,8 +29,10 @@ Future<void> _library(
   FrontServer? server,
   http.Response? Function(http.BaseRequest asked)? replies,
   Map<String, String> settings = const {},
+  double textScale = 1,
 }) => Couch.app(
   tester,
+  textScale: textScale,
   replies: {
     '*': ?replies,
     if (server != null)
@@ -63,6 +65,24 @@ FrontServer _wide() => FrontServer(
 );
 
 void main() {
+  testWidgets('every part of Library fits at the largest text', (tester) async {
+    await _library(tester, textScale: 1.5, (couch) async {
+      for (final part in ['Recently added', 'Series', 'Authors']) {
+        await couch.along(Remote.arrowDown, part);
+        await couch.press(Remote.arrowRight);
+        expect(couch.lit, hasLength(1));
+        await couch.press(Remote.arrowDown, 2);
+        expect(couch.lit, hasLength(1));
+        await couch.back();
+        await couch.press(Remote.arrowRight);
+        for (var i = 0; i < 6 && couch.focused != part; i++) {
+          await couch.press(Remote.arrowLeft);
+        }
+        expect(couch.lit, [part]);
+      }
+    });
+  });
+
   testWidgets('the list changes the books after a short rest', (tester) async {
     final server = _wide();
     await _library(tester, server: server, (couch) async {
