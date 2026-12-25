@@ -238,6 +238,16 @@ class TvControls extends ChangeNotifier {
     next == ReadingWay.listen ? r.listen() : r.mode(next == ReadingWay.focus);
   }
 
+  void swap({required bool goesOn}) {
+    if (r.original) return;
+    if (way == ReadingWay.listen) {
+      setMode(ReadingWay.focus);
+      if (goesOn) play();
+    } else {
+      goesOn ? startListening() : setMode(ReadingWay.listen);
+    }
+  }
+
   Future<void> goToChapter(int section) {
     final chapters = r.edition.chapters;
     if (section < 0 || section >= chapters.length) {

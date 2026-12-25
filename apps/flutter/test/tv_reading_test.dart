@@ -6,6 +6,7 @@ import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/book_turner.dart';
 import 'package:wordperch_playground/reader/chapter_scroll.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/listen_tv.dart';
 import 'package:wordperch_playground/reader/page_text.dart';
 import 'package:wordperch_playground/reader/tv/contents.dart';
 import 'package:wordperch_playground/reader/tv/row.dart';
@@ -254,5 +255,80 @@ void main() {
     expect(find.text(w.readerListenVoice), findsOneWidget);
     expect(find.text(w.readerListenSleepTimer), findsOneWidget);
     expect(find.text(w.tvReaderSpeakNote), findsNothing);
+  });
+
+  sofa('holding OK goes on in Listen at the same word, and back', (sofa) async {
+    final tv = sofa.controls..setMode(ReadingWay.focus);
+    await tv.goTo(tv.r.href, 300);
+    await sofa.tour.settle();
+    await sofa.press(ok);
+    expect(tv.playing, isTrue);
+
+    Future<int> holdOk() async {
+      await sofa.tester.sendKeyDownEvent(ok);
+      final at = tv.r.offset;
+      expect(tv.playing, isFalse);
+      await sofa.tester.pump(const Duration(milliseconds: 520));
+      await sofa.tester.sendKeyUpEvent(ok);
+      return at;
+    }
+
+    final word = await holdOk();
+    expect(tv.way, ReadingWay.listen);
+    expect(tv.voice!.track.word(tv.r.offset), tv.voice!.track.word(word));
+    await sofa.tour.settle(2);
+    expect(tv.playing, isTrue);
+    final spoken = await holdOk();
+    expect(tv.way, ReadingWay.focus);
+    expect(tv.r.playback.position, spoken);
+    expect(tv.playing, isTrue);
+    await sofa.press(ok);
+  });
+
+  sofa('a held OK while paused changes the mode and stays paused', (
+    sofa,
+  ) async {
+    final tv = sofa.controls..setMode(ReadingWay.focus);
+    await sofa.tour.settle();
+    await sofa.tester.sendKeyDownEvent(ok);
+    await sofa.tester.pump(const Duration(milliseconds: 520));
+    await sofa.tester.sendKeyUpEvent(ok);
+    await sofa.tour.settle();
+    expect(tv.way, ReadingWay.listen);
+    expect(tv.playing, isFalse);
+  });
+
+  sofa('the controls open on the other of Listen and Focus', (sofa) async {
+    final tv = sofa.controls..setMode(ReadingWay.focus);
+    await sofa.tour.settle();
+    await sofa.press(ok);
+    final tests = Couch(sofa.tester);
+    await tests.walk(
+      'Focus to Listen',
+      [menu, ok],
+      most: 2,
+      sees: find.byType(TvListen),
+    );
+    expect(tv.playing, isTrue);
+    await tests.walk('Listen to Focus', [down, ok], most: 2);
+    expect(tv.way, ReadingWay.focus);
+    expect(tv.playing, isTrue);
+    await sofa.press(ok);
+  });
+
+  sofa('the remote plays and pauses the small player on Home', (sofa) async {
+    await sofa.press(play);
+    await sofa.tour.settle();
+    final player = sofa.controls.voice!;
+    expect(player.canPause, isTrue);
+    await sofa.press(back);
+    if (find.byType(TvListen).evaluate().isNotEmpty) await sofa.press(back);
+    expect(find.byType(TvListen), findsNothing);
+    expect(sofa.controls.voice, player);
+    await sofa.press(play);
+    expect(player.canPause, isFalse);
+    await sofa.press(play);
+    expect(player.canPause, isTrue);
+    await sofa.press(play);
   });
 }

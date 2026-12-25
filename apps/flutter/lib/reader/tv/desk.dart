@@ -55,14 +55,15 @@ class _TvDeskState extends State<TvDesk> {
   final _node = FocusNode(debugLabel: 'the book');
   final _held = HeldKey();
   final _pressed = <LogicalKeyboardKey>{};
-  Timer? _idle, _pace;
+  Timer? _idle, _pace, _swap;
   int _at = 0;
-  bool _carriesOn = false;
+  bool _carriesOn = false, _went = false;
   num? _speed;
 
   static const _patience = Duration(seconds: 6);
   static const _page = Duration(milliseconds: 420);
   static const _step = Duration(milliseconds: 240);
+  static const _long = Duration(milliseconds: 500);
 
   TvControls get tv => widget.tv;
   ReadingSession get r => tv.r;
@@ -82,10 +83,17 @@ class _TvDeskState extends State<TvDesk> {
       tv.addListener(_changed);
     }
     if (widget.shown && !old.shown) {
-      _at = CornerView.order.indexOf(tv.way);
+      _at = CornerView.order.indexOf(switch (tv.way) {
+        ReadingWay.focus => ReadingWay.listen,
+        ReadingWay.listen => ReadingWay.focus,
+        ReadingWay.page => ReadingWay.page,
+      });
       _wait();
     }
-    if (!widget.shown) _idle?.cancel();
+    if (!widget.shown) {
+      _idle?.cancel();
+      if (old.shown) _went = false;
+    }
   }
 
   void _changed() {
@@ -121,6 +129,7 @@ class _TvDeskState extends State<TvDesk> {
     tv.removeListener(_changed);
     _idle?.cancel();
     _pace?.cancel();
+    _swap?.cancel();
     _held.dispose();
     _node.dispose();
     super.dispose();
@@ -180,8 +189,12 @@ class _TvDeskState extends State<TvDesk> {
   }
 
   void _choose(ReadingWay way) {
+    final goesOn = tv.playing || _went;
     widget.hide();
-    tv.setMode(way);
+    if (way == tv.way) return;
+    way == ReadingWay.page || tv.way == ReadingWay.page
+        ? tv.setMode(way)
+        : tv.swap(goesOn: goesOn);
   }
 
   static final _confirm = {
@@ -198,6 +211,7 @@ class _TvDeskState extends State<TvDesk> {
     }
     if (event is KeyUpEvent) {
       _pressed.remove(event.logicalKey);
+      if (_confirm.contains(event.logicalKey)) _swap?.cancel();
       if (!_carriesOn) return KeyEventResult.ignored;
       _carriesOn = false;
       tv.play();
@@ -354,6 +368,7 @@ class _TvDeskState extends State<TvDesk> {
       case LogicalKeyboardKey.arrowLeft:
         _along(event, -1);
       case LogicalKeyboardKey.contextMenu:
+        _went = tv.playing;
         tv.pause();
         _reveal(event);
       case LogicalKeyboardKey.arrowUp when tv.playing:
@@ -393,9 +408,14 @@ class _TvDeskState extends State<TvDesk> {
   }
 
   void _toggle(KeyEvent event) {
-    if (event is KeyDownEvent) return tv.playPause();
-    tv.pause();
-    widget.reveal();
+    if (event is! KeyDownEvent) return;
+    final way = tv.way, goesOn = tv.playing;
+    tv.playPause();
+    _swap?.cancel();
+    if (event.logicalKey == LogicalKeyboardKey.space) return;
+    _swap = Timer(_long, () {
+      if (mounted && tv.way == way) tv.swap(goesOn: goesOn);
+    });
   }
 
   @override
