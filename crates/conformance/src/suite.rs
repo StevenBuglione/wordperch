@@ -452,6 +452,7 @@ fn catalog(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client.wait_for(cx.reader(), "/api/v2/books", 30, |reply| {
         reply.status == 200 && reply.json().is_ok_and(|shelf| !shelf.at("counts").is_null())
     })?;
+    catalog_sync::settled(cx, "reader")?;
     let shelf = cx.client.get(cx.reader(), "/api/v2/books")?.expect(200)?;
     ensure!(
         shelf.json()?.at("books").as_array().is_some_and(|b| !b.is_empty()),
