@@ -109,13 +109,14 @@ class Details {
   Details.fromJson(Json data)
     : book = CatalogBook.fromJson(data['book'] as Json),
       canRead = data['canRead'] == true,
+      shared = data['shared'] == true,
       sections = items(data, 'sections'),
       notes = items(data, 'notes'),
       enrichments = items(data, 'enrichments'),
       about = data['about'] as Json? ?? {},
       series = data['series'] as Json? ?? {};
   final CatalogBook book;
-  final bool canRead;
+  final bool canRead, shared;
   final List<Json> sections, notes, enrichments;
   final Json about, series;
 }
