@@ -2,22 +2,39 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
+class TypesInto extends InheritedWidget {
+  const TypesInto(
+    this.field, {
+    required this.label,
+    required super.child,
+    super.key,
+  });
+  final GlobalKey<EditableTextState> field;
+  final String label;
+
+  @override
+  bool updateShouldNotify(TypesInto old) => false;
+}
+
 typedef TvField = ({String id, String label, String text});
 
 class TvTyping extends ChangeNotifier {
   EditableTextState? _field;
   int _count = 0;
   bool _started = false;
+  String? _lent;
 
   TvField? get value {
     final field = _field;
     if (field == null || !field.mounted) return null;
     final text = field.textEditingValue.text;
     if (text.length > longest) return null;
-    return (id: 'field-$_count', label: _label(field), text: text);
+    return (id: 'field-$_count', label: _lent ?? _label(field), text: text);
   }
 
   static const longest = 2000;
+
+  bool get lent => _lent != null;
 
   EditableTextState? get shown => _field?.mounted == true ? _field : null;
 
@@ -47,7 +64,12 @@ class TvTyping extends ChangeNotifier {
     final found = context == null || !context.mounted
         ? null
         : context.findAncestorStateOfType<EditableTextState>();
-    final next = found != null && _safe(found.widget) ? found : null;
+    final page = found == null && context != null && context.mounted
+        ? context.getInheritedWidgetOfExactType<TypesInto>()
+        : null;
+    final asked = found ?? page?.field.currentState;
+    final next = asked != null && _safe(asked.widget) ? asked : null;
+    _lent = next == null ? null : page?.label;
     if (next == _field) return;
     _field?.widget.controller.removeListener(notifyListeners);
     _field = next;

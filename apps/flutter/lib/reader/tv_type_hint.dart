@@ -15,7 +15,7 @@ class TvTypeHint {
   EditableTextState? _field;
 
   void _look() {
-    final next = typing.shown;
+    final next = typing.lent ? null : typing.shown;
     if (next == _field) return;
     _field = next;
     WidgetsBinding.instance.addPostFrameCallback((_) => _place());

@@ -12,6 +12,8 @@ class ResumeKey extends StatefulWidget {
     LogicalKeyboardKey.mediaPlayPause,
   };
 
+  static bool plays(LogicalKeyboardKey key) => _play.contains(key);
+
   static KeyEventResult handle(KeyEvent event) {
     final now = _now;
     if (now == null || !_play.contains(event.logicalKey)) {
