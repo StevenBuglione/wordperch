@@ -37,7 +37,8 @@ class TvListen extends StatelessWidget {
       ),
     ),
     immersive: true,
-    dim: .6,
+    dim: .25,
+    ceiling: TvPages.lightBehindWords,
   );
 
   Widget _side(BuildContext context) {

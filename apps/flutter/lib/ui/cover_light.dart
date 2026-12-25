@@ -5,7 +5,77 @@ import 'package:material_ui/material_ui.dart';
 
 import 'cover_colors.dart';
 import 'cover_wash.dart';
+import 'light_ceiling.dart';
 import 'tones.dart';
+
+const _spot = <double>[
+  2.02,
+  -.54,
+  -.05,
+  0,
+  2,
+  -.17,
+  1.69,
+  -.05,
+  0,
+  2,
+  -.17,
+  -.54,
+  2.18,
+  0,
+  2,
+  0,
+  0,
+  0,
+  1,
+  0,
+];
+
+const _vivid = <double>[
+  1.51,
+  -.38,
+  -.04,
+  0,
+  4,
+  -.12,
+  1.25,
+  -.04,
+  0,
+  4,
+  -.12,
+  -.38,
+  1.59,
+  0,
+  4,
+  0,
+  0,
+  0,
+  1,
+  0,
+];
+
+const _plain = [
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  1.0,
+  0.0,
+];
 
 class CoverLight extends StatefulWidget {
   const CoverLight.fromImage(
@@ -21,6 +91,7 @@ class CoverLight extends StatefulWidget {
     this.spotlight = false,
     this.immediate = false,
     this.ground = base,
+    this.ceiling,
   }) : art = null;
   const CoverLight.fromArt(this.art, this.size, this.dim, {super.key})
     : colorSource = null,
@@ -31,6 +102,7 @@ class CoverLight extends StatefulWidget {
       immediate = false,
       tile = null,
       ground = base,
+      ceiling = null,
       image = null;
   final ImageProvider? image;
   final CustomPainter? art;
@@ -41,6 +113,7 @@ class CoverLight extends StatefulWidget {
   final bool immersive, spotlight, immediate;
   final Size size;
   final double dim;
+  final double? ceiling;
   final Color ground;
 
   @override
@@ -69,6 +142,7 @@ class _CoverLight extends State<CoverLight> {
         old.spotlight != widget.spotlight ||
         old.tile != widget.tile ||
         old.dim != widget.dim ||
+        old.ceiling != widget.ceiling ||
         old.ground != widget.ground ||
         old.art != widget.art ||
         old.size != widget.size) {
@@ -164,6 +238,20 @@ class _CoverLight extends State<CoverLight> {
       final composed = ui.PictureRecorder();
       final layer = Canvas(composed);
       final spot = widget.spotlight;
+      var matrix = spot
+          ? _spot
+          : widget.immersive || widget.dim < .2
+          ? _vivid
+          : null;
+      if (widget.ceiling case final ceiling?) {
+        final pixels = await blur.toByteData();
+        if (pixels == null || !mounted || generation != _generation) {
+          blur.dispose();
+          return;
+        }
+        matrix ??= _plain;
+        matrix = scaled(matrix, scaleUnder(ceiling, pixels, matrix));
+      }
       final ground = spot ? phoneCanvas : widget.ground;
       layer.drawColor(ground, BlendMode.src);
       layer.drawImageRect(
@@ -178,53 +266,7 @@ class _CoverLight extends State<CoverLight> {
         ),
         Paint()
           ..filterQuality = FilterQuality.low
-          ..colorFilter = spot
-              ? const ColorFilter.matrix([
-                  2.02,
-                  -.54,
-                  -.05,
-                  0,
-                  2,
-                  -.17,
-                  1.69,
-                  -.05,
-                  0,
-                  2,
-                  -.17,
-                  -.54,
-                  2.18,
-                  0,
-                  2,
-                  0,
-                  0,
-                  0,
-                  1,
-                  0,
-                ])
-              : widget.immersive || widget.dim < .2
-              ? const ColorFilter.matrix([
-                  1.51,
-                  -.38,
-                  -.04,
-                  0,
-                  4,
-                  -.12,
-                  1.25,
-                  -.04,
-                  0,
-                  4,
-                  -.12,
-                  -.38,
-                  1.59,
-                  0,
-                  4,
-                  0,
-                  0,
-                  0,
-                  1,
-                  0,
-                ])
-              : null,
+          ..colorFilter = matrix == null ? null : ColorFilter.matrix(matrix),
       );
       for (final gradient
           in spot
