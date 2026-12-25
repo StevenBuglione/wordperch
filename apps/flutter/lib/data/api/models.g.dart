@@ -11852,6 +11852,26 @@ final class LentLoan {
   };
 }
 
+final class LetterAt {
+  const LetterAt({
+    required this.letter,
+    required this.at,
+  });
+
+  factory LetterAt.fromJson(Json json) => LetterAt(
+    letter: switch (json['letter']) { final v? => v as String, _ => throw const FormatException('letter') },
+    at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
+  );
+
+  final String letter;
+  final int at;
+
+  Json toJson() => {
+    'letter': letter,
+    'at': at,
+  };
+}
+
 enum LibraryAccountState {
   linked('linked'),
   needsRelink('needs_relink'),
@@ -21102,6 +21122,7 @@ final class Shelf {
     this.syncing,
     this.arriving,
     this.arrivingFrom,
+    this.letters,
   });
 
   factory Shelf.fromJson(Json json) => Shelf(
@@ -21113,6 +21134,7 @@ final class Shelf {
     syncing: switch (json['syncing']) { null => null, final v => CatalogProgress.fromJson(v as Json) },
     arriving: switch (json['arriving']) { null => null, final v => Arriving.fromJson(v) },
     arrivingFrom: switch (json['arrivingFrom']) { null => null, final v => [for (final e in v as List) e as String] },
+    letters: switch (json['letters']) { null => null, final v => [for (final e in v as List) LetterAt.fromJson(e as Json)] },
   );
 
   final List<String> libraries;
@@ -21123,6 +21145,7 @@ final class Shelf {
   final CatalogProgress? syncing;
   final Arriving? arriving;
   final List<String>? arrivingFrom;
+  final List<LetterAt>? letters;
 
   Json toJson() => {
     'libraries': libraries,
@@ -21133,6 +21156,7 @@ final class Shelf {
     if (syncing != null) 'syncing': syncing!.toJson(),
     if (arriving != null) 'arriving': arriving!.toJson(),
     if (arrivingFrom != null) 'arrivingFrom': arrivingFrom!,
+    if (letters != null) 'letters': [for (final e in letters!) e.toJson()],
   };
 }
 

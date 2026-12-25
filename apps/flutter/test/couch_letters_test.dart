@@ -147,6 +147,30 @@ void main() {
     });
   });
 
+  for (final (list, names) in [
+    ('rows', [for (var i = 0; i < 900; i++) 'A${'$i'.padLeft(3, '0')}den']),
+    ('letters', _names('ABCDEFGHJKLMNOPR')),
+  ]) {
+    testWidgets('one item stays lit and in sight while $list pass', (
+      tester,
+    ) async {
+      await _list(tester, names: names, (couch) async {
+        for (final key in [Remote.arrowDown, Remote.arrowUp]) {
+          await _down(tester, key);
+          for (var i = 1; i <= 300; i++) {
+            await tester.pump(const Duration(milliseconds: 10));
+            expect(couch.lit, hasLength(1), reason: '${key.keyLabel} $i');
+            if (i % 5 == 0) {
+              await tester.sendKeyRepeatEvent(key, platform: 'android');
+            }
+          }
+          await _up(tester, key);
+          await couch.settle();
+        }
+      });
+    });
+  }
+
   testWidgets('no letter is passed before the last one was drawn', (
     tester,
   ) async {

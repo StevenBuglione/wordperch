@@ -4558,6 +4558,18 @@
             "in": "query",
             "description": "Only books that take at most this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
             "schema": {"type": "integer", "minimum": 1, "maximum": 600000}
+          },
+          {
+            "name": "letters",
+            "in": "query",
+            "description": "Only with sort=title. The list then goes by letter as /series does, with accents and quotation marks ignored and digits and signs last, and its first page says in letters where each letter begins. status=reading goes by letter too, not by when each book was last read.",
+            "schema": {"type": "boolean", "default": false}
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "description": "Only with sort=title and without cursor: the page starts at this place in the list that letters describes, counted from 0, and nextCursor goes on from there.",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 2147483647}
           }
         ],
         "responses": {
@@ -7597,6 +7609,18 @@
             "in": "query",
             "description": "Only books that take at most this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
             "schema": {"type": "integer", "minimum": 1, "maximum": 600000}
+          },
+          {
+            "name": "letters",
+            "in": "query",
+            "description": "Only with sort=title. The list then goes by letter as /series does, with accents and quotation marks ignored and digits and signs last, and its first page says in letters where each letter begins. status=reading goes by letter too, not by when each book was last read.",
+            "schema": {"type": "boolean", "default": false}
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "description": "Only with sort=title and without cursor: the page starts at this place in the list that letters describes, counted from 0, and nextCursor goes on from there.",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 2147483647}
           }
         ],
         "responses": {
@@ -17950,6 +17974,18 @@
           "dueAt": {"type": "integer", "format": "int64"}
         }
       },
+      "LetterAt": {
+        "type": "object",
+        "required": ["letter", "at"],
+        "properties": {
+          "letter": {"type": "string", "description": "A to Z, or # for digits, signs and other alphabets."},
+          "at": {
+            "type": "integer",
+            "description": "The place of the letter's first book in this list, counted from 0.",
+            "minimum": 0
+          }
+        }
+      },
       "LibraryAccount": {
         "type": "object",
         "additionalProperties": false,
@@ -21969,6 +22005,11 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "The libraries `arriving` is about, by name. Left out when the reader has only one library."
+          },
+          "letters": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/LetterAt"},
+            "description": "Where each letter begins, in the list's order. Only on the first page and only when letters is asked for. Left out while the library's list isn't ready."
           }
         }
       },

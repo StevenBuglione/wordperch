@@ -101,6 +101,7 @@ pub(super) async fn shelf<S: Services>(
             syncing: first.syncing,
             arriving: first.arriving,
             arriving_from: first.from,
+            letters: None,
         });
     }
     kavita_shelf(api, reader, ask, cursor, bound).await
@@ -151,6 +152,7 @@ pub(super) async fn kavita_shelf<S: Services>(
         syncing: first.syncing,
         arriving: first.arriving,
         arriving_from: first.from,
+        letters: None,
     })
 }
 
@@ -409,14 +411,7 @@ pub(super) async fn search<S: Services>(
 ) -> Result<Vec<ShelfBook>, Stop> {
     let ask = Ask {
         query,
-        author: None,
-        series: None,
-        status: "all".into(),
-        sort: "added".into(),
-        shelf: None,
-        wpm: None,
-        genre: None,
-        minutes: super::Minutes::default(),
+        ..Ask::of_state("all")
     };
     Ok(kavita_shelf(api, reader, &ask, None, "").await?.books)
 }
