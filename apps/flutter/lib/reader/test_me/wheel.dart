@@ -275,7 +275,7 @@ class _WheelAnswerState extends State<WheelAnswer> {
         style: LineFlight.nameStyle(
           size,
           ink,
-        ).copyWith(letterSpacing: size * -.07, height: 1),
+        ).copyWith(letterSpacing: size * -.015, height: 1),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

@@ -152,7 +152,7 @@ class CouchTellingState extends State<CouchTelling> {
               ),
             ),
           ),
-          const SizedBox(height: 56),
+          SizedBox(height: writing ? 104 : 56),
           if (writing) ..._writing(words) else _ways(words),
           if (note != null)
             Padding(
