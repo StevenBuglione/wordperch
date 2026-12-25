@@ -59,7 +59,7 @@ pub(in crate::rules) fn read(sections: &[(String, String)], (href, end): (&str, 
 
 fn chapters(numbers: &Numbers<'_>, sections: &[(String, String)], place: (&str, usize)) -> Vec<(i32, Option<String>)> {
     let here = (place.0, i32::try_from(place.1).unwrap());
-    let read = numbers.read(&numbers.scope(&read(sections, place), Some(here)));
+    let read = numbers.read(&numbers.scope(&read(sections, place), Some(here)), Some(here));
     read.into_iter().map(|one| (one.number, one.title)).collect()
 }
 
@@ -124,6 +124,30 @@ fn a_prologue_and_an_epilogue_have_no_number() {
     assert_eq!(told(&numbers, &sections, "Epilogue"), 0);
     let ended = numbers.scope(&read(&sections, ("after", 900)), Some(("after", 900)));
     assert_eq!(ended.up_to, Some(3), "both chapters are behind the reader");
+}
+
+#[test]
+fn a_part_between_two_chapters_never_names_the_next_one() {
+    let sections = files(&[
+        ("first", &["Alder"]),
+        ("second", &["Birch"]),
+        ("between", &["Interlude"]),
+        ("third", &["Cedar"]),
+    ]);
+    let rows = [
+        ("Chapter 1", None, "first", 0),
+        ("Chapter 2", None, "second", 0),
+        ("Interlude", None, "between", 0),
+        ("Chapter 3: The Wedding", None, "third", 0),
+    ];
+    let contents = contents(&rows, &sections);
+    let numbers = Numbers::of(Some(&contents));
+    let read = [(1, None), (2, None)];
+    for offset in [0, 900] {
+        assert_eq!(chapters(&numbers, &sections, ("between", offset)), read);
+    }
+    let begun = chapters(&numbers, &sections, ("third", 0));
+    assert_eq!(begun.last(), Some(&(3, Some("The Wedding".to_owned()))));
 }
 
 #[test]

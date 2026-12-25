@@ -914,6 +914,8 @@ const unopened = <String, String>{
   'CouchSettings': _tv,
   'CouchTalkPage': _tv,
   'GroupPage': _tv,
+  'GuestStage': _tv,
+  'PreviouslyPage': _tv,
   'LongText': _tv,
   'AccessibilityPage': _wide,
   'ConnectedAccounts': _wide,

@@ -224,7 +224,7 @@ fn chapters(limit: &Scope, numbers: &Numbers<'_>) -> String {
         let every = 1..=limit.up_to.unwrap_or(0);
         every.map(|own| (own, chapter_title(limit, own))).collect()
     } else {
-        let every = numbers.read(&numbered).into_iter();
+        let every = numbers.read(&numbered, None).into_iter();
         every.map(|own| (own.number, own.title)).collect()
     };
     let named = people(if numbers.is_empty() { limit } else { &numbered });
