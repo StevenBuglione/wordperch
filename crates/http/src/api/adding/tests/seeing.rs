@@ -11,7 +11,7 @@ const LISTS: [&str; 7] = [
 ];
 
 impl Home {
-    async fn sees(&self, who: &str, more: &[String]) -> Vec<(String, u16, Value)> {
+    pub(super) async fn sees(&self, who: &str, more: &[String]) -> Vec<(String, u16, Value)> {
         let mut seen = Vec::new();
         for path in LISTS.iter().map(|path| (*path).to_owned()).chain(more.iter().cloned()) {
             let reply = self.ask(who, "GET", &path, Value::Null).await;
@@ -20,7 +20,7 @@ impl Home {
         seen
     }
 
-    async fn reads(&self, book: &str) {
+    pub(super) async fn reads(&self, book: &str) {
         let path = format!("books/{book}/prepare");
         let mut edition = Value::Null;
         for _ in 0..200 {
@@ -60,7 +60,7 @@ impl Home {
         ]
     }
 
-    async fn hides(&self, who: &str, item: &Value) {
+    pub(super) async fn hides(&self, who: &str, item: &Value) {
         let (id, book) = (text(item, "id"), text(&item["book"], "id"));
         let asked = ["", "/detail", "/cover", "/notes"].map(|path| format!("books/{book}{path}"));
         let own = ["", "/details"].map(|path| format!("{PATH}/{id}{path}"));
@@ -96,28 +96,24 @@ async fn a_private_book_changes_nothing_for_anyone_else() {
     ];
     let (carl, ada) = (home.sees(&home.carl, &more).await, home.sees(&home.ada, &more).await);
 
-    let hers = volume(
-        "The Lantern Road, annotated",
-        "Mara Ellison",
-        Some(("The River Gate", "3")),
-        isbn,
-    );
+    let hers = volume("The Lantern Road", "Ellison, Mara", Some(("The River Gate", "3")), isbn);
     let two = volume("The Lantern Bridge", "Mara Ellison", Some(("The River Gate", "2")), "");
     let private = [
         home.add(&home.bea, "annotated.epub", &hers).await,
         home.add(&home.bea, "two.epub", &two).await,
     ];
-    assert_eq!(home.titles(&home.bea).await.len(), 4);
-    assert_ne!(
+    assert_eq!(home.titles(&home.bea).await.len(), 3);
+    assert_eq!(
         private[0]["book"]["id"], shared["book"]["id"],
-        "the same ISBN joins nothing"
+        "for its owner it is another file of the same book"
     );
     assert_eq!(home.sees(&home.carl, &more).await, carl);
     assert_eq!(home.sees(&home.ada, &more).await, ada);
 
-    for item in &private {
-        home.hides(&home.carl, item).await;
-        home.hides(&home.ada, item).await;
+    for who in [&home.carl, &home.ada] {
+        home.hides(who, &private[1]).await;
+        let own = format!("{PATH}/{}", text(&private[0], "id"));
+        assert_eq!(home.ask(who, "GET", &own, Value::Null).await.status, 404);
     }
 
     let known = json!({ "key": "carl-00001", "name": "b.epub", "bytes": two.len(), "sha256": digest(&two) });

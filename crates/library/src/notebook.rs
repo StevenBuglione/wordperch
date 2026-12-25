@@ -255,7 +255,8 @@ fn collect(db: &Connection, principal: &str, page: (i64, i64, &str), full: Optio
         if !titles.contains_key(&n.book_id) {
             let title: Option<String> = db
                 .query_row_cached(
-                    "SELECT title FROM catalog_book WHERE book_id=? LIMIT 1",
+                    "SELECT title FROM catalog_book WHERE book_id=?
+                     ORDER BY EXISTS(SELECT 1 FROM private_copy own WHERE own.id=copy_id) LIMIT 1",
                     [&n.book_id],
                     |r| r.get(0),
                 )

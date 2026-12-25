@@ -154,7 +154,13 @@ fn missing(code: &str) -> Option<u16> {
 fn adding_conflicts(code: &str) -> Option<u16> {
     matches!(
         code,
-        "added_library_fixed" | "book_already_shared" | "book_joined" | "too_many_uploads" | "upload_moved"
+        "added_library_fixed"
+            | "book_already_shared"
+            | "book_joined"
+            | "nothing_to_undo"
+            | "question_changed"
+            | "too_many_uploads"
+            | "upload_moved"
     )
     .then_some(409)
 }
@@ -296,6 +302,7 @@ fn refused_input(code: &str) -> Option<u16> {
         | "invalid_enrichment_import"
         | "unsupported_metadata_bundle"
         | "invalid_metadata"
+        | "invalid_answer"
         | "invalid_book_file"
         | "invalid_metadata_batch"
         | "invalid_metadata_schedule"

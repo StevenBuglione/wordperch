@@ -1257,6 +1257,77 @@
         }
       }
     },
+    "/api/v2/me/added-books/{id}/answer": {
+      "put": {
+        "operationId": "answerAddedBook",
+        "description": "Answers the one question a book can have. No answer ever leads to another question. The book is not asked about or placed by itself again after none of them.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookAnswer"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The book where it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBook"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/added-books/{id}/undo": {
+      "post": {
+        "operationId": "undoAddedBook",
+        "description": "Takes back everything in fitted as one step. The book stays, with its file's own details, and is not placed there again by itself.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The book as it was added",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBook"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/shared-books/{id}": {
+      "get": {
+        "operationId": "sharedBook",
+        "description": "Whether a book is one that somebody added and shared, and who. Not found for any other book, private ones included.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The shared book",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SharedBook"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "removeSharedBook",
+        "description": "Removes a book somebody shared, for everyone. Progress and notes stay, and the same file added again brings them back.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Removed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/fonts": {
       "get": {
         "operationId": "readerFonts",
@@ -12297,6 +12368,31 @@
           "book": {
             "$ref": "#/components/schemas/AddedBookFound",
             "description": "The book, once it can be opened: the new one, or the one that was already there."
+          },
+          "fitted": {
+            "$ref": "#/components/schemas/AddedBookFitted",
+            "description": "Where WordPerch placed the book by itself, or after an answer. Left out when it had nothing to join."
+          },
+          "question": {
+            "$ref": "#/components/schemas/AddedBookQuestion",
+            "description": "What WordPerch was not sure about. The book can be read all the same, and the question may stay open."
+          }
+        }
+      },
+      "AddedBookAbout": {"type": "string", "enum": ["book", "series", "author"]},
+      "AddedBookAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question"],
+        "properties": {
+          "question": {"type": "string"},
+          "candidate": {
+            "type": "string",
+            "description": "One of the candidates. Without it and without chosen, none of them: the question is closed for good."
+          },
+          "chosen": {
+            "type": "string",
+            "description": "Something the person found by searching: the ordinary id of a book, a series or an author, whichever the question is about."
           }
         }
       },
@@ -12307,6 +12403,51 @@
         "required": ["audience"],
         "properties": {"audience": {"$ref": "#/components/schemas/AddedBookAudience"}}
       },
+      "AddedBookCandidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "authors", "why"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string", "description": "A title, a series or a person, after what the question is about."},
+          "authors": {"type": "array", "items": {"type": "string"}},
+          "books": {
+            "type": "integer",
+            "description": "How many books it has. Left out when the question is about a book."
+          },
+          "number": {"type": "number"},
+          "cover": {"type": "string", "description": "The id of a book whose cover can stand for it."},
+          "library": {"type": "string", "description": "The connected library it is in. Left out for WordPerch's own."},
+          "why": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookWhy"}}
+        }
+      },
+      "AddedBookChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AddedBookChangeKind",
+            "description": "What was changed. Only an author can come more than once."
+          },
+          "from": {"type": "string", "description": "The name as the file has it. Only with the kind author."},
+          "to": {"type": "string", "description": "The name as the library writes it. Only with the kind author."},
+          "series": {
+            "$ref": "#/components/schemas/AddedBookPlace",
+            "description": "The series it was added to. Only with the kind series."
+          },
+          "number": {"type": "number", "description": "The book's place in the series. Only with the kind series."},
+          "of": {
+            "$ref": "#/components/schemas/AddedBookOf",
+            "description": "The book this is another file of. Only with the kind edition."
+          },
+          "library": {
+            "type": "string",
+            "description": "The connected library it was found in. Left out for WordPerch's own."
+          }
+        }
+      },
+      "AddedBookChangeKind": {"type": "string", "enum": ["author", "series", "edition"]},
       "AddedBookDetail": {
         "type": "object",
         "additionalProperties": false,
@@ -12345,7 +12486,7 @@
           "id": {"type": "string", "description": "The plugin that found it. Only with the kind source."}
         }
       },
-      "AddedBookDetailSourceKind": {"type": "string", "enum": ["file", "person", "source"]},
+      "AddedBookDetailSourceKind": {"type": "string", "enum": ["file", "person", "library", "source"]},
       "AddedBookDetails": {
         "type": "object",
         "additionalProperties": false,
@@ -12353,6 +12494,29 @@
         "properties": {
           "identifiers": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookIdentifier"}},
           "fields": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookDetail"}}
+        }
+      },
+      "AddedBookFitted": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["changes", "missing", "double", "undo"],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AddedBookChange"},
+            "description": "Exactly what undo takes back."
+          },
+          "missing": {
+            "type": "array",
+            "items": {"type": "integer"},
+            "description": "Whole numbers the series lacks between its first and its last book, as this person sees it."
+          },
+          "double": {
+            "type": "array",
+            "items": {"type": "number"},
+            "description": "Numbers that two different books of the series have."
+          },
+          "undo": {"type": "boolean", "description": "Whether it can be taken back."}
         }
       },
       "AddedBookFound": {
@@ -12408,9 +12572,39 @@
           "formats": {"type": "array", "items": {"type": "string"}}
         }
       },
+      "AddedBookOf": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": {
+          "id": {"type": "string", "description": "The book to open. The added one has this id now too."},
+          "title": {"type": "string"}
+        }
+      },
+      "AddedBookPlace": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {"id": {"type": "string", "description": "The series to open."}, "name": {"type": "string"}}
+      },
+      "AddedBookQuestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "about", "subject", "candidates"],
+        "properties": {
+          "id": {"type": "string"},
+          "about": {"$ref": "#/components/schemas/AddedBookAbout"},
+          "subject": {"type": "string", "description": "What the file says: its title, its series or its author."},
+          "candidates": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AddedBookCandidate"},
+            "description": "One to four, the best first. None of them is always a possible answer too."
+          }
+        }
+      },
       "AddedBookReason": {
         "type": "string",
-        "enum": ["unsupported", "protected", "damaged", "empty", "changed", "no_space", "server"]
+        "enum": ["unsupported", "protected", "damaged", "chapter_too_long", "empty", "changed", "no_space", "server"]
       },
       "AddedBookSeries": {
         "type": "object",
@@ -12426,6 +12620,7 @@
         }
       },
       "AddedBookState": {"type": "string", "enum": ["uploading", "checking", "added", "already_there", "failed"]},
+      "AddedBookWhy": {"type": "string", "enum": ["identifier", "name", "author", "number"]},
       "AddedBooks": {
         "type": "object",
         "additionalProperties": false,
@@ -14857,6 +15052,10 @@
           "series": {
             "oneOf": [{"$ref": "#/components/schemas/BookSeries"}, {"type": "null"}],
             "description": "The series the book is part of, when it holds several books, with each of them."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Someone added this book and shared it, so an admin can remove it from the library. Only an admin is told."
           }
         }
       },
@@ -20384,6 +20583,20 @@
         "properties": {
           "id": {"enum": ["owner", "library", "preview", "invite", "read"]},
           "state": {"enum": ["done", "skipped", "todo"]}
+        }
+      },
+      "SharedBook": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "addedAt", "stays"],
+        "properties": {
+          "title": {"type": "string", "description": "The title that goes away for everyone when the book is removed."},
+          "by": {"type": "string", "description": "Who added and shared it. Left out when their profile is gone."},
+          "addedAt": {"type": "integer"},
+          "stays": {
+            "type": "boolean",
+            "description": "Whether the book stays in WordPerch because another library has it too."
+          }
         }
       },
       "SharedCommand": {

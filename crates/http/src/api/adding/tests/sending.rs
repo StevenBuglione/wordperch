@@ -136,9 +136,11 @@ async fn the_first_added_book_makes_the_library_a_server_did_not_have() {
 async fn a_file_that_cannot_be_read_says_why_and_leaves_nothing() {
     let home = Home::new().await;
     let whole = lantern();
-    let cases: [(&str, &[u8], &str, bool); 3] = [
+    let long = book::epub("<dc:title>Long</dc:title>", &"The lamp is lit. ".repeat(80_000));
+    let cases: [(&str, &[u8], &str, bool); 4] = [
         ("cut.epub", &whole[..whole.len() / 2], "damaged", false),
         ("words.fb2", b"these are only words", "damaged", false),
+        ("long.epub", &long, "chapter_too_long", false),
         ("locked.epub", &book::protected(), "protected", false),
     ];
     for (name, bytes, reason, retry) in cases {

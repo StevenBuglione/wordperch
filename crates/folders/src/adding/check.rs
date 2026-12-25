@@ -14,6 +14,7 @@ fn reason(refusal: Refusal) -> Reason {
         Refusal::Unsupported => Reason::Unsupported,
         Refusal::Protected => Reason::Protected,
         Refusal::Damaged => Reason::Damaged,
+        Refusal::ChapterTooLong => Reason::ChapterTooLong,
         Refusal::Server => Reason::Server,
     }
 }

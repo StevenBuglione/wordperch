@@ -1,5 +1,5 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
-use wordperch_folders_api::adding::{At, Audience, Library, State};
+use wordperch_folders_api::adding::{At, Audience, Library, Shared, State};
 use wordperch_library_provider_api::LibrarySection;
 use wordperch_store::{Error, Result, Sqlite};
 
@@ -62,6 +62,23 @@ pub(super) fn there(db: &Connection, sections: &[String], digest: &str) -> Resul
         }
     }
     Ok(None)
+}
+
+pub(super) fn shared(db: &Connection, entry: &str) -> Result<Option<Shared>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT (SELECT b.reader_id FROM added_book b WHERE b.entry_id=f.id AND b.state='added'
+                    ORDER BY b.created_at LIMIT 1),f.added_at
+             FROM folder_entry f JOIN added_library a USING(connection_id)
+             WHERE f.id=? AND a.shared=1 AND f.missing_since IS NULL",
+        )?
+        .query_row([entry], |r| {
+            Ok(Shared {
+                by: r.get(0)?,
+                added_at: r.get(1)?,
+            })
+        })
+        .optional()?)
 }
 
 pub(super) fn show_to(

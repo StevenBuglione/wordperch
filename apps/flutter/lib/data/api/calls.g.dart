@@ -294,6 +294,25 @@ final class ApiCalls {
     return _decode(() => AddedBookDetails.fromJson(_json(reply) as Json));
   }
 
+  Future<AddedBook> answerAddedBook({required String id, required AddedBookAnswer body, String? reader}) async {
+    final reply = await api.call(Operation.answerAddedBook, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => AddedBook.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBook> undoAddedBook({required String id, String? reader}) async {
+    final reply = await api.call(Operation.undoAddedBook, path: {'id': id}, reader: reader);
+    return _decode(() => AddedBook.fromJson(_json(reply) as Json));
+  }
+
+  Future<SharedBook> sharedBook({required String id, String? reader}) async {
+    final reply = await api.call(Operation.sharedBook, path: {'id': id}, reader: reader);
+    return _decode(() => SharedBook.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> removeSharedBook({required String id, String? reader}) async {
+    await api.call(Operation.removeSharedBook, path: {'id': id}, reader: reader);
+  }
+
   Future<ReaderFonts> readerFonts({String? reader}) async {
     final reply = await api.call(Operation.readerFonts, reader: reader);
     return _decode(() => ReaderFonts.fromJson(_json(reply) as Json));
@@ -2848,6 +2867,9 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.addedBookDetails, 200) => AddedBookDetails.fromJson(json as Json),
     (Operation.editAddedBookDetail, 200) => AddedBookDetails.fromJson(json as Json),
     (Operation.restoreAddedBookDetail, 200) => AddedBookDetails.fromJson(json as Json),
+    (Operation.answerAddedBook, 200) => AddedBook.fromJson(json as Json),
+    (Operation.undoAddedBook, 200) => AddedBook.fromJson(json as Json),
+    (Operation.sharedBook, 200) => SharedBook.fromJson(json as Json),
     (Operation.readerFonts, 200) => ReaderFonts.fromJson(json as Json),
     (Operation.addReaderFont, 200) => ReaderFont.fromJson(json as Json),
     (Operation.renameReaderFont, 200) => ReaderFonts.fromJson(json as Json),

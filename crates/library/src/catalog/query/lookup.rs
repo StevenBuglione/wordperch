@@ -5,12 +5,16 @@ use rusqlite::Connection;
 
 use super::{BOOK_COLUMNS, Book, JOINED, marks, read_book, scoped};
 
+const PRIVATE: &str =
+    "(b.connection_id='native-folders' AND EXISTS(SELECT 1 FROM private_copy own WHERE own.id=b.copy_id))";
+
 pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<Vec<(String, String)>> {
     if books.is_empty() {
         return Ok(Vec::new());
     }
     let sql = format!(
-        "SELECT book_id, upstream_series, connection_id FROM catalog_book WHERE book_id IN ({}) ORDER BY connection_id=?",
+        "SELECT b.book_id, b.upstream_series, b.connection_id FROM catalog_book b WHERE b.book_id IN ({})
+         ORDER BY {PRIVATE} DESC, b.connection_id=?",
         marks(books.len())
     );
     let args: Vec<&str> = books.iter().map(String::as_str).chain([connection]).collect();
@@ -37,7 +41,8 @@ pub fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap
     let sql = format!(
         "SELECT b.book_id, w.person_id, b.connection_id FROM catalog_book b
             JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
-            WHERE b.book_id IN ({})",
+            WHERE b.book_id IN ({}) AND (NOT {PRIVATE} OR NOT EXISTS (SELECT 1 FROM catalog_book o
+                WHERE o.book_id=b.book_id AND o.copy_id NOT IN (SELECT id FROM private_copy)))",
         marks(books.len())
     );
     let mut out: HashMap<String, Vec<String>> = HashMap::new();
@@ -55,7 +60,7 @@ pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Opt
     use rusqlite::OptionalExtension as _;
     db.query_row_cached(
         &format!(
-            "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND +b.connection_id=? ORDER BY b.copy_id LIMIT 1"
+            "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND +b.connection_id=? ORDER BY {PRIVATE}, b.copy_id LIMIT 1"
         ),
         [id, connection],
         |r| read_book(r, 21),

@@ -151,6 +151,7 @@ impl<S: Services> Api<S> {
         match route {
             Library::Readers(route) => built(|| readers::serve(self, request, route)).await,
             Library::Adding(route) => Ok(built(|| adding::serve(self, request, route)).await),
+            Library::SharedBooks(route) => Ok(built(|| adding::shared::serve(self, request, route)).await),
             Library::Account(route) => built(|| account::serve(self, request, route)).await,
             Library::Catalog(route) => built(|| catalog::serve(self, request, route)).await,
             Library::Annotation(route) => built(|| annotations::serve(self, request, route)).await,

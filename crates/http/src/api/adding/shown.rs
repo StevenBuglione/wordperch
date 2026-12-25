@@ -4,14 +4,17 @@ use axum::http::request::Parts;
 use rusqlite::Connection;
 use wordperch_contract::types as t;
 use wordperch_folders_api::NATIVE;
-use wordperch_folders_api::adding::{Added, Adding as _, At, Places, Reason, State, There};
-use wordperch_library_api::catalog::query::{Book, QueryCalls as _};
+use wordperch_folders_api::adding::{Added, Adding as _, At, Audience, Places, Reason, State, There};
+use wordperch_library_api::catalog::query::{Book, QueryCalls as _, View};
 use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::members::Members as _;
+use wordperch_permissions_api::Permission;
 
 use super::super::access::{self, Admitted};
 use super::super::account::{Stop, personal};
 use super::super::{Api, catalog};
-use super::{count, may_share, place, wire_audience};
+use super::placed::{self, Asked, Landed};
+use super::{count, fitting, may_share, place, wire_audience};
 use crate::Services;
 
 pub(super) struct Shown {
@@ -21,7 +24,10 @@ pub(super) struct Shown {
 
 struct Found {
     shown: Shown,
-    unlisted: Option<String>,
+    reader: String,
+    unlisted: bool,
+    placed: bool,
+    waiting: Vec<Added>,
 }
 
 pub(super) async fn all<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Shown, Stop> {
@@ -37,15 +43,29 @@ pub(super) async fn one<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: Strin
 }
 
 async fn settled<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: Option<String>) -> Result<Shown, Stop> {
-    let found = look(api, parts, id.clone()).await?;
-    let Some(reader) = found.unlisted else {
+    let mut found = look(api, parts, id.clone(), None).await?;
+    if found.unlisted || !found.waiting.is_empty() {
+        catalog::native::list(api, &found.reader).await?;
+        found = look(api, parts, id.clone(), None).await?;
+    }
+    if found.waiting.is_empty() && !found.placed {
+        return Ok(found.shown);
+    }
+    let Some(view) = fitting::view(api, parts, &found.reader).await else {
         return Ok(found.shown);
     };
-    catalog::native::list(api, &reader).await?;
-    Ok(look(api, parts, id).await?.shown)
+    if !found.waiting.is_empty() {
+        fitting::fit_in(api, &found.reader, view.clone(), found.waiting).await?;
+    }
+    Ok(look(api, parts, id, Some(view)).await?.shown)
 }
 
-async fn look<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: Option<String>) -> Result<Found, Stop> {
+async fn look<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    id: Option<String>,
+    view: Option<View>,
+) -> Result<Found, Stop> {
     let who = access::of(parts)?.clone();
     let places = api.places();
     personal(api, parts, false, false, move |db, grant, now| {
@@ -54,32 +74,60 @@ async fn look<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: Option<String>)
             reader: &grant.id,
             now,
         };
-        found::<S>(db, at, &who, id.as_deref())
+        found::<S>(db, at, &who, id.as_deref(), view.as_ref())
     })
     .await
 }
 
-fn found<S: Services>(db: &Connection, at: At<'_>, who: &Admitted, id: Option<&str>) -> wordperch_store::Result<Found> {
+fn found<S: Services>(
+    db: &Connection,
+    at: At<'_>,
+    who: &Admitted,
+    id: Option<&str>,
+    view: Option<&View>,
+) -> wordperch_store::Result<Found> {
     let may_share = may_share::<S>(db, who)?;
     let added = match id {
         Some(id) => vec![S::Adding::item(db, at, id)?],
         None => S::Adding::items(db, at)?,
     };
-    let mut unlisted = None;
+    let names = S::LibraryMembers::names(db)?;
+    let edits = who.may::<S>(Permission::EditDetails);
+    let (mut unlisted, mut placed, mut waiting) = (false, false, Vec::new());
     let mut items = Vec::with_capacity(added.len());
     for item in added {
-        let book = book::<S>(db, &item)?;
+        let mut book = book::<S>(db, &item)?;
         if book.is_none() && item.book.is_some() {
             continue;
         }
         if book.is_none() && matches!(item.state, State::Added | State::AlreadyThere) {
-            unlisted = Some(at.reader.to_owned());
+            unlisted = true;
         }
-        items.push(wire(item, book, may_share));
+        if waiting.len() < fitting::AT_ONCE && fitting::waits::<S>(db, &item)? {
+            waiting.push(item.clone());
+        }
+        let landed = match (&item.entry, &mut book) {
+            (Some(entry), Some(book)) if item.state == State::Added => {
+                let asked = Asked {
+                    entry,
+                    audience: item.audience,
+                    editable: item.audience == Audience::Private || edits,
+                };
+                let mut landed = placed::landed::<S>(db, &asked, view, &names)?;
+                placed |= landed.fitted.is_some();
+                book.series = landed.series.take().or(book.series.take());
+                landed
+            }
+            _ => Landed::default(),
+        };
+        items.push(wire(item, book, landed, may_share));
     }
     Ok(Found {
         shown: Shown { may_share, items },
+        reader: at.reader.to_owned(),
         unlisted,
+        placed,
+        waiting,
     })
 }
 
@@ -144,6 +192,7 @@ const fn reason(reason: Reason) -> t::AddedBookReason {
         Reason::Unsupported => t::AddedBookReason::Unsupported,
         Reason::Protected => t::AddedBookReason::Protected,
         Reason::Damaged => t::AddedBookReason::Damaged,
+        Reason::ChapterTooLong => t::AddedBookReason::ChapterTooLong,
         Reason::Empty => t::AddedBookReason::Empty,
         Reason::Changed => t::AddedBookReason::Changed,
         Reason::NoSpace => t::AddedBookReason::NoSpace,
@@ -151,7 +200,7 @@ const fn reason(reason: Reason) -> t::AddedBookReason {
     }
 }
 
-fn wire(item: Added, book: Option<t::AddedBookFound>, may_share: bool) -> t::AddedBook {
+fn wire(item: Added, book: Option<t::AddedBookFound>, landed: Landed, may_share: bool) -> t::AddedBook {
     let state = match item.state {
         State::Uploading => t::AddedBookState::Uploading,
         State::Added if book.is_some() => t::AddedBookState::Added,
@@ -172,6 +221,8 @@ fn wire(item: Added, book: Option<t::AddedBookFound>, may_share: bool) -> t::Add
         may_share: may_share && item.state != State::AlreadyThere && item.state != State::Failed,
         added_at: item.created_at,
         book,
+        fitted: landed.fitted,
+        question: landed.question,
     }
 }
 

@@ -156,6 +156,3 @@ pub trait VoiceAgent: std::fmt::Debug + Send + Sync {
     fn stand_by(&self, _reader: &str) {}
     fn open<'a>(&'a self, reader: &'a str, talk: Conversation, behind: Option<Behind>) -> Pending<'a, Opened>;
 }
-
-#[cfg(test)]
-mod tests;

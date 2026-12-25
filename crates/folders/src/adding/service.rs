@@ -2,10 +2,11 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use rusqlite::Connection;
+use serde_json::Value;
 use wordperch_folders_api::Metadata;
 use wordperch_folders_api::adding::{
     Added, Adding, Announcement, At, Audience, Check, Clear, Details, Edit, Forgotten, Library, Part, Places, Reason,
-    There,
+    Shared, There,
 };
 use wordperch_library_provider_api::LibrarySection;
 use wordperch_store::{Result, Sqlite, Store};
@@ -95,6 +96,22 @@ impl Adding<Sqlite> for Folders {
     #[inline]
     fn edit(db: &Connection, edit: Edit<'_>) -> Result<()> {
         details::edit(db, edit)
+    }
+    #[inline]
+    fn unfitted(db: &Connection, entry: &str) -> Result<Option<Metadata>> {
+        details::unfitted(db, entry)
+    }
+    #[inline]
+    fn fitted(db: &Connection, entry: &str, fields: &[(&str, Value)], now: i64) -> Result<bool> {
+        details::fitted(db, entry, fields, now)
+    }
+    #[inline]
+    fn shared(db: &Connection, entry: &str) -> Result<Option<Shared>> {
+        library::shared(db, entry)
+    }
+    #[inline]
+    fn take_down(db: &Connection, entry: &str, now: i64) -> Result<()> {
+        tidy::take_down(db, entry, now)
     }
     #[inline]
     fn take_back(db: &Connection, entry: &str, field: &str, now: i64) -> Result<()> {

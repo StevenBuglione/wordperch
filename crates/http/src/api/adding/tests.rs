@@ -10,7 +10,9 @@ use wordperch_testkit::book;
 use crate::api::served::tests::api;
 use crate::api::signed_in::tests::{From, House, ORIGIN, Reply};
 
+mod fitting;
 mod keeping;
+mod later;
 mod seeing;
 mod sending;
 mod syncing;

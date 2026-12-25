@@ -82,6 +82,7 @@ const fn shown(route: &Library) -> bool {
         ),
         Library::Adding(route) => matches!(route, adding::Route::List),
         Library::Readers(_)
+        | Library::SharedBooks(_)
         | Library::Cover(_)
         | Library::Owner(_)
         | Library::Setup(_)

@@ -573,7 +573,8 @@ fn goodreads_rows(db: &Connection, rows: &[(String, Shelved)]) -> rusqlite::Resu
     let mut statement = db.prepare_cached(
         "SELECT b.title, COALESCE(b.isbn,''), COALESCE((SELECT w.name FROM catalog_writer w WHERE w.connection_id=b.connection_id
            AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1), '')
-         FROM catalog_book b WHERE b.book_id=?",
+         FROM catalog_book b WHERE b.book_id=?
+         ORDER BY EXISTS(SELECT 1 FROM private_copy own WHERE own.id=b.copy_id)",
     )?;
     for (book, row) in rows {
         let found = statement
