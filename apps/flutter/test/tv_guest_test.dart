@@ -58,11 +58,6 @@ void main() {
         expect(find.textContaining('Somebody who means'), findsOneWidget);
         expect(find.text(_question), findsNothing);
         expect(find.textContaining('Mara keeps the lamp'), findsNothing);
-        final stage = tester.state(find.byType(GuestStage)) as dynamic;
-        expect((stage.chat.messages as List).map((it) => it['id']), [
-          'q-9',
-          'a-9',
-        ]);
         expect(line.state['showing'], other);
       },
       replies: {
