@@ -4,8 +4,6 @@ import '../../domain/text_anchor.dart';
 
 class StudyPlace {
   int cursor = 0;
-  int? question;
-  List<int> picks = [];
   int wordOffset = 0;
   ReadRange? word;
   double? rate;
