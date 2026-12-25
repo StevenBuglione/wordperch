@@ -302,12 +302,7 @@ fn a_paragraph_cut_in_two_by_a_block_is_one_again() {
     let cut = ask_scope(&sections, &blocks, end, &[]).unwrap();
     let whole = ask_scope(&sections, &HashMap::new(), end, &[]).unwrap();
     let joined = in_paragraphs(&cut).passages;
-    let split = whole
-        .passages
-        .iter()
-        .filter(|passage| !joined.contains(passage))
-        .count();
-    assert!(split < blocks["one"].len(), "only a space at a cut is lost: {split}");
+    assert_eq!(joined, whole.passages);
     assert_eq!(in_paragraphs(&whole).passages, whole.passages);
 }
 

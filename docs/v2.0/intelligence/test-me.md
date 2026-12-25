@@ -38,6 +38,7 @@ The older quiz picks its choices from every capital word, so "Scotland" or "Proj
 - The line is a whole one. "With three younger sisters grown up," said Elizabeth, "your Ladyship ..." is passed over.
 - The two others speak at least twice, and at least once close to the right one. They share no name with the right one or with each other, and the book never writes their names together. All three have a title, or none has: before the book says "Charlotte Lucas", nobody can know that Charlotte and Miss Lucas are one person.
 - The passage shown names the right one and neither of the others.
+- A line is never shown from the middle of a sentence. Stored text is cut every 8,192 characters, so its pieces are joined again first.
 
 Measured on 25 December without AI, by reading what came out. In *Pride and Prejudice* 138 of 147 places had a question, 45 different ones, and all 45 named the right speaker and two other people. *On the Origin of Species* has no named speakers and got none. The speech verbs it looks for are English, so a book in another language gets a second `place`.
 
@@ -52,6 +53,8 @@ A chapter's number is always the one the book prints. `rules/numbers.rs` reads i
 The server stores a book's text in pieces of 8,192 UTF-16 units that run across headings and sentences. Test me joins them, cuts them into paragraphs again, and cuts a paragraph where a chapter begins. `chapters` holds every numbered chapter that begins at or before the reader's place, also one without any text.
 
 `from.chapter` is 0 where no number is known, and a choice in `order` leaves it out.
+
+For a whole chapter, the passage shown is its last whole paragraphs, 300 to 600 characters together. When the paragraph before a short ending is too long for that, its last sentences are used.
 
 ### Chapters without a number
 
