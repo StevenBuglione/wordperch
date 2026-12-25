@@ -200,17 +200,7 @@ class CouchChatsState extends State<CouchChats> {
     final words = context.words;
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              CouchRow.inset,
-              CouchScroll.lead,
-              0,
-              18,
-            ),
-            child: couchTitle(words.appTabChats),
-          ),
-        ),
+        const SliverPadding(padding: EdgeInsets.only(top: CouchScroll.lead)),
         SliverToBoxAdapter(
           child: CouchRow(
             words.couchNewQuestion,
