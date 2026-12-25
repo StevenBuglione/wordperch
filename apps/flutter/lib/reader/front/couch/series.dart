@@ -140,7 +140,6 @@ class CouchSeries extends StatelessWidget {
           ),
         ]),
       ),
-      dim: .08,
     );
   }
 }
