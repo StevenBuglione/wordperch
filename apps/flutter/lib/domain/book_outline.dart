@@ -67,6 +67,21 @@ int _roman(String numeral) {
   return sum;
 }
 
+final _led = RegExp(
+  r'^(?:(?:chapter|cap[ií]tulo)\s+)?(?:(\d+)|([ivxlc]+))\s*[.:—–-]\s*(\S.*)$',
+  caseSensitive: false,
+);
+
+String withoutItsNumber(String name, int number) {
+  final found = _led.firstMatch(name.trim());
+  if (found == null) return name;
+  final said = switch (found[1]) {
+    final digits? => int.tryParse(digits),
+    null => _roman(found[2]!),
+  };
+  return said == number ? found[3]! : name;
+}
+
 bool onlyItsNumber(String name, int number) {
   final found = _bare.firstMatch(name.trim());
   if (found == null) return false;

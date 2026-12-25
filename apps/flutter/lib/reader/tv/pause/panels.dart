@@ -166,9 +166,15 @@ class BookPanels {
     PauseChapter chapter(int i) {
       final row = rows[i], facts = names.facts(row.section);
       final minutes = shared.contains(row.section) ? null : pace.section(facts);
+      final number = row.offset > 0 ? null : facts?['chapter'] as int?;
+      final name = namedChapter(words, null, row.title);
       return (
-        number: row.offset > 0 ? null : facts?['chapter'] as int?,
-        name: namedChapter(words, null, row.title),
+        number: number,
+        name: number == null || name == null
+            ? name
+            : onlyItsNumber(name, number)
+            ? null
+            : withoutItsNumber(name, number),
         time: minutes == null ? null : shortTime(words, minutes),
         here: i == here,
         read: i < here || facts?['completed'] == true && i != here,
