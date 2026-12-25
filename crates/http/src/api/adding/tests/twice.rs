@@ -101,15 +101,19 @@ impl Home {
         self.ask(&self.house.owner, "DELETE", &path, Value::Null).await
     }
 
+    async fn never_shows(&self, who: &str, name: &str) {
+        for path in ["home", "books", "series", "search?query=Quill", "search?query=Marsh"] {
+            let page = self.get(who, path).await.to_string();
+            assert!(!page.contains(name), "{path}: {page}");
+        }
+    }
+
     async fn everything(&self) -> Vec<Value> {
         let mut all = Vec::new();
         for who in [&self.ada, &self.bea] {
             for path in ["authors", "series", "books", "home"] {
-                let mut seen = self.get(who, path).await;
-                if let Some(home) = seen.as_object_mut().filter(|_| path == "home") {
-                    home.retain(|name, _| name == "shelves");
-                }
-                all.push(seen);
+                let seen = self.get(who, path).await;
+                all.push(if path == "home" { seen["shelves"].clone() } else { seen });
             }
         }
         all
@@ -192,6 +196,7 @@ async fn joining_shows_one_to_everybody_outlives_a_sync_and_is_undone_completely
             let marsh = home.book_named(who, "Marsh Notes").await;
             let marsh = home.get(who, &format!("books/{marsh}/detail")).await;
             assert_eq!(marsh["book"]["author"], "Mara Quill", "{marsh}");
+            home.never_shows(who, "QUILL, MARA").await;
         }
         home.syncs().await;
     }
@@ -291,4 +296,30 @@ async fn a_private_book_is_never_part_of_a_suggestion_and_only_admins_see_them()
         (unknown.status, &unknown.body["code"]),
         (409, &json!("suggestion_changed"))
     );
+}
+
+#[tokio::test]
+async fn a_join_tells_nothing_to_someone_who_does_not_see_the_other_library() {
+    let (home, _kavita) = Home::of_two_readers().await;
+    home.add(&home.ada, "boat.epub", &volume("The Paper Boat", "M. Quill", None, ""))
+        .await;
+    let paths = ["authors", "books", "series", "home", "search?query=Quill"];
+    let mut before = Vec::new();
+    for path in paths {
+        before.push(home.get(&home.carl, path).await);
+    }
+    assert!(before[0].to_string().contains("M. Quill"), "{}", before[0]);
+    for stays in ["Mara Quill", "M. Quill"] {
+        let tidy = home.tidy().await;
+        let [one] = about(&tidy, "author").try_into().unwrap();
+        let sides = one["sides"].as_array().unwrap();
+        let side = sides.iter().find(|side| side["name"] == stays).unwrap();
+        let joined = home.joins(json!([{ "id": one["id"], "stays": side["id"] }])).await;
+        assert_eq!(joined.status, 200, "{}", joined.body);
+        assert_eq!(details::names(&home.writers(&home.bea).await), ["Jory Fenn", stays]);
+        for (path, before) in paths.into_iter().zip(&before) {
+            assert_eq!(home.get(&home.carl, path).await, *before, "{path}, {stays} stays");
+        }
+        assert_eq!(home.undoes(&joined.body["done"][0]).await.status, 200);
+    }
 }

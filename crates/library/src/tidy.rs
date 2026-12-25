@@ -59,10 +59,8 @@ fn suggestion(
     }
     let id = told
         .finalize()
-        .iter()
-        .take(16)
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+        .first_chunk()
+        .map_or_else(String::new, |start| format!("{:032x}", u128::from_be_bytes(*start)));
     let mut best = 0;
     for (at, side) in sides.iter().enumerate() {
         if sides.get(best).is_some_and(|known| stays(side) > stays(known)) {

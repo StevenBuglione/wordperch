@@ -113,11 +113,10 @@ fn pair(a: &Row, b: &Row, same_core: bool) -> Option<Suggestion> {
     let authors = agreement(&a.writers, &b.writers);
     let collide = collide(a, b);
     let certainty = match (same_core, authors) {
-        (_, Agreement::Different) => return None,
         (true, Agreement::Same) if !collide => Certainty::Likely,
         (true, Agreement::Same | Agreement::Perhaps | Agreement::Unknown) => Certainty::Guess,
         (false, Agreement::Same) if !collide => Certainty::Guess,
-        (false, Agreement::Same | Agreement::Perhaps | Agreement::Unknown) => return None,
+        (false, Agreement::Same | Agreement::Perhaps | Agreement::Unknown) | (_, Agreement::Different) => return None,
     };
     let mut why = vec![Reason::Name];
     if matches!(authors, Agreement::Same | Agreement::Perhaps) {
