@@ -1,9 +1,10 @@
 use serde::Serialize;
 use wordperch_content::contents::{Contents, Entry};
+use wordperch_core::reading::at;
 
 use super::returning::Spot;
-use super::scope::{Passage, Scope};
-use super::text::int;
+use super::scope::{Passage, Scope, paragraphs};
+use super::text::{int, trimmed};
 
 mod printed;
 
@@ -11,6 +12,7 @@ use printed::printed;
 
 const DEEPEST: u8 = 2;
 const FEWEST: usize = 2;
+const SHORTEST: usize = 2;
 
 type At = (usize, usize);
 
@@ -123,37 +125,88 @@ impl<'a> Numbers<'a> {
     }
 
     pub fn newest(&self, limit: &Scope) -> Option<i32> {
-        let own = |passage: &Passage| self.holding(&passage.href, passage.start, passage.end);
-        limit.passages.iter().map(own).max().filter(|newest| *newest > 0)
+        self.read(limit, None).last().map(|chapter| chapter.number)
+    }
+
+    fn cut(&self, passage: &Passage) -> Vec<Passage> {
+        let section = self.contents.and_then(|contents| contents.section(&passage.href));
+        let begins = self.divisions.iter().filter(|division| Some(division.at.0) == section);
+        let begins = begins.filter_map(|division| int(division.at.1).checked_sub(passage.start));
+        let inside = begins.filter_map(|at| usize::try_from(at).ok().filter(|at| *at > 0));
+        let mut cuts: Vec<usize> = inside.filter(|at| *at < passage.text.len()).collect();
+        cuts.dedup();
+        let mut pieces = Vec::new();
+        for (from, to) in [0].iter().chain(&cuts).zip(cuts.iter().chain([&passage.text.len()])) {
+            pieces.extend(piece(passage, *from, *to));
+        }
+        for piece in &mut pieces {
+            piece.chapter = self.holding(&piece.href, piece.start, piece.end);
+        }
+        pieces
     }
 
     pub fn scope(&self, limit: &Scope, place: Option<(&str, i32)>) -> Scope {
-        let own = |passage: &Passage| Passage {
-            chapter: self.holding(&passage.href, passage.start, passage.end),
-            ..passage.clone()
-        };
-        let passages: Vec<Passage> = limit.passages.iter().map(own).collect();
         let now = place.and_then(|(href, offset)| self.at(href, offset));
         let ended = place.map_or(0, |_| 1);
         let after = || self.newest(limit).map(|newest| newest + ended);
         Scope {
             up_to: now.map(|now| now.number).or_else(after),
-            passages,
+            passages: limit.passages.iter().flat_map(|passage| self.cut(passage)).collect(),
             notes: limit.notes.clone(),
         }
     }
 
-    pub fn read(&self, numbered: &Scope, place: Option<(&str, i32)>) -> Vec<Chapter> {
-        let now = place.and_then(|(href, offset)| self.at(href, offset));
-        let every = self.divisions.iter().filter_map(|division| division.chapter.as_ref());
-        let begun = |chapter: &&Chapter| {
-            now == Some(*chapter)
-                || numbered
-                    .passages
-                    .iter()
-                    .any(|passage| passage.chapter == chapter.number)
+    pub fn read(&self, limit: &Scope, place: Option<(&str, i32)>) -> Vec<Chapter> {
+        let last = limit.passages.last();
+        let last = last.map(|passage| (passage.href.as_str(), (passage.end - 1).max(passage.start)));
+        let reached = place.or(last).and_then(|(href, offset)| {
+            let section = self.contents?.section(href)?;
+            Some((section, usize::try_from(offset).ok()?))
+        });
+        let begun = |division: &&Division| reached.is_some_and(|reached| division.at <= reached);
+        let begun = self.divisions.iter().take_while(begun);
+        begun.filter_map(|division| division.chapter.clone()).collect()
+    }
+}
+
+fn piece(passage: &Passage, from: usize, to: usize) -> Option<Passage> {
+    let raw = passage.text.get(from..to)?;
+    let (lead, tail) = trimmed(raw);
+    let text = raw.get(lead..tail).filter(|text| text.len() >= SHORTEST)?;
+    let start = passage.start + int(from + lead);
+    Some(Passage {
+        chapter: passage.chapter,
+        href: passage.href.clone(),
+        start,
+        end: start + int(text.len()),
+        text: text.to_vec(),
+    })
+}
+
+pub(super) fn in_paragraphs(limit: &Scope) -> Scope {
+    let mut whole: Vec<Passage> = Vec::new();
+    for passage in &limit.passages {
+        let gap = |last: &Passage| {
+            let end = last.start + int(last.text.len());
+            usize::try_from(passage.start - end).ok()
         };
-        every.filter(begun).cloned().collect()
+        let last = whole.last_mut().filter(|last| last.href == passage.href);
+        if let Some((last, gap)) = last.and_then(|last| gap(last).map(|gap| (last, gap))) {
+            last.text.extend(std::iter::repeat_n(0x0A, gap));
+            last.text.extend(&passage.text);
+        } else {
+            whole.push(passage.clone());
+        }
+    }
+    let cut = |passage: &Passage| {
+        let spans = paragraphs(&passage.text).into_iter();
+        let pieces = spans.filter_map(|(from, to)| piece(passage, at(from), at(to)));
+        pieces.collect::<Vec<_>>()
+    };
+    Scope {
+        up_to: limit.up_to,
+        passages: whole.iter().flat_map(cut).collect(),
+        notes: limit.notes.clone(),
     }
 }
 
