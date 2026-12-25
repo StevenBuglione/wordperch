@@ -260,6 +260,10 @@ impl ShelfBook {
             self.author = book.author().map(str::to_owned);
             self.words = Some(book.word_count).filter(|words| *words > 0);
             self.authors = book_authors(&book.writers);
+            self.series.clone_from(&book.series_name);
+            self.series_id = (book.series_books > 1).then(|| book.upstream_series.clone());
+            self.number = book.number.map(JavaDouble);
+            self.year = book.year;
         }
         if let Some(state) = state {
             self.progress_percent = state.percent;
@@ -312,13 +316,7 @@ pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Opt
         .iter()
         .find(|(id, _)| *id == book.library_id)
         .map_or_else(String::new, |(_, name)| name.clone());
-    ShelfBook {
-        series: book.series_name.clone(),
-        series_id: (book.series_books > 1).then(|| book.upstream_series.clone()),
-        number: book.number.map(JavaDouble),
-        year: book.year,
-        ..ShelfBook::named(book.id.clone(), book.title.clone(), library).known(Some(book), state)
-    }
+    ShelfBook::named(book.id.clone(), book.title.clone(), library).known(Some(book), state)
 }
 
 async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader, age: Option<AgeLimit>) -> Result<bool, Stop> {

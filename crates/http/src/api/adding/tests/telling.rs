@@ -112,6 +112,28 @@ async fn a_book_says_what_it_is_about_to_readers_and_tvs() {
 }
 
 #[tokio::test]
+async fn a_book_keeps_its_year_and_its_place_in_a_series() {
+    let (home, _kavita) = Home::of_two_readers().await;
+    home.has_a_tv("bea");
+    let dated = "UPDATE catalog_book SET release_year=1987 WHERE title='The Iron Key'";
+    home.house.db.execute(dated, []).unwrap();
+    let key = home.book_named(&home.bea, "The Iron Key").await;
+    let list = home.get(&home.bea, "books").await;
+    let mut listed = list["books"].as_array().unwrap().iter();
+    let listed = listed.find(|book| book["id"] == key.as_str()).unwrap();
+    assert_eq!(
+        (&listed["series"], &listed["number"], &listed["year"]),
+        (&json!("The Lantern"), &json!(2.0), &json!(1987))
+    );
+    let mine = home.get(&home.bea, &format!("books/{key}")).await;
+    let tv = home.on_the_tv(&key).await.body;
+    for (fact, value) in listed.as_object().unwrap() {
+        assert_eq!(&mine[fact], value, "{fact}");
+        assert_eq!(&tv[fact], value, "{fact}");
+    }
+}
+
+#[tokio::test]
 async fn looking_at_a_book_prepares_and_records_nothing() {
     let (home, _kavita) = Home::of_two_readers().await;
     home.has_a_tv("bea");

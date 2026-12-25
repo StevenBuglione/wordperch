@@ -107,9 +107,9 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, boo
             store.read(|db| {
                 let found = S::LibraryCatalogQuery::book(db, &c, &b)?;
                 let state = S::LibraryCatalogStates::reading_states(db, &p)?.remove(&b);
-                let mut known = book.known(found.as_ref(), state.as_ref());
-                add_own_facts::<S>(db, &p, std::slice::from_mut(&mut known))?;
                 let about = listed.or(found);
+                let mut known = book.known(about.as_ref(), state.as_ref());
+                add_own_facts::<S>(db, &p, std::slice::from_mut(&mut known))?;
                 Ok(Told {
                     book: known,
                     genres: about
