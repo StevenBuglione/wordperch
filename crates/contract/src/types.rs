@@ -95,6 +95,7 @@ pub use books::{
     ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo,
     Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord,
     StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions,
+    TestChapter, TestChoice, TestJudge, TestJudged, TestJudging, TestKind, TestQuestion, TestRound, TestSpan,
     TrialChoice, WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind,
     XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
 };
@@ -234,6 +235,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_re_to_sa(registry);
     register_se_to_sp(registry);
     books::catch_up::register(registry);
+    books::test_me::register(registry);
     books::register_words(registry);
     editions::register(registry);
     folders::register(registry);

@@ -9,5 +9,6 @@ abstract interface class CatchUpWords {
   String get noted;
   String get behind;
   String get talk;
+  String get test;
   String get leaf;
 }
