@@ -242,4 +242,15 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         "a day's Home edition, what it featured and the model's tags, made again from the catalog and the calendar",
         &["home_edition", "home_featured", "home_book_tags"],
     ),
+    (
+        "what was read in the audio files of a folder library and the books they make, read again from the folder; a place saved twice is told apart only while a device repeats it",
+        &[
+            "audiobook",
+            "audiobook_chapter",
+            "audiobook_file",
+            "audiobook_part",
+            "audiobook_place_receipt",
+            "audiobook_recording",
+        ],
+    ),
 ];

@@ -1,0 +1,56 @@
+use workspace_hack as _;
+
+mod grouping;
+mod places;
+mod scan;
+mod settle;
+mod shelf;
+
+use std::path::PathBuf;
+
+use rusqlite::{Connection, Transaction};
+use wordperch_audiobooks_api::{Asked, Audiobook, Listed, NewPlace, Page, Report, Saved, Stored, StoredPart, Told};
+use wordperch_folders_api::Job;
+use wordperch_folders_api::audio::Audio;
+use wordperch_store::{Result, Sqlite, Store};
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Audiobooks;
+
+impl wordperch_audiobooks_api::Audiobooks<Sqlite> for Audiobooks {
+    #[inline]
+    fn scan<F: Audio<Sqlite>>(
+        store: &Store,
+        job: Job<'_>,
+        read: impl Fn(Vec<PathBuf>) -> Told,
+        budget: usize,
+        now: i64,
+    ) -> Result<Report> {
+        scan::run::<F>(store, job, &read, budget, now)
+    }
+
+    #[inline]
+    fn list(db: &Connection, asked: Asked<'_>, page: Page) -> Result<(Vec<Listed>, u32)> {
+        shelf::list(db, asked, page)
+    }
+
+    #[inline]
+    fn audiobook(db: &Connection, asked: Asked<'_>, id: &str) -> Result<Option<Audiobook>> {
+        shelf::audiobook(db, asked, id)
+    }
+
+    #[inline]
+    fn part(db: &Connection, asked: Asked<'_>, id: &str, part: u32) -> Result<Option<StoredPart>> {
+        shelf::part(db, asked, id, part)
+    }
+
+    #[inline]
+    fn cover(db: &Connection, asked: Asked<'_>, id: &str) -> Result<Option<Stored>> {
+        shelf::cover(db, asked, id)
+    }
+
+    #[inline]
+    fn save(tx: &Transaction<'_>, asked: Asked<'_>, id: &str, place: NewPlace<'_>, now: i64) -> Result<Saved> {
+        places::save(tx, asked, id, place, now)
+    }
+}

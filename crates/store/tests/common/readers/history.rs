@@ -536,4 +536,13 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             r#"INSERT INTO reader_catch_up VALUES('alice','harbor-e','harbor','c1.xhtml',18,1,'small',1700005200,'{"now":{"text":"The gulls are back.","from":[{"chapter":1,"href":"c1.xhtml","start":11,"end":18}]},"open":[],"present":[],"ideas":false,"path":[]}')"#,
         ],
     ),
+    (
+        super::AUDIOBOOKS,
+        &[
+            r#"INSERT INTO audiobook(id,connection_id,title,authors,added_at) VALUES('tide-aloud','own-alice','The Tide, Read Aloud','["A. Writer"]',1700007000)"#,
+            "INSERT INTO audiobook_recording(id,audiobook_id,narrator,state,length_ms,version) VALUES('tide-recording','tide-aloud','N. Reader','ready',60000,'v1')",
+            "INSERT INTO audiobook_part VALUES('tide-recording',0,'Tide/1.mp3','s','m','mp3',1000,60000)",
+            "INSERT INTO audiobook_place VALUES('alice','tide-recording',0,42000,3,1700007100,'Kitchen phone')",
+        ],
+    ),
 ];

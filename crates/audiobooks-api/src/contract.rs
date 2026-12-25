@@ -1,0 +1,68 @@
+use std::fmt::Debug;
+
+use wordperch_core::db::Db;
+
+use crate::{Asked, Audiobooks, Guard, NewPlace, Page, Saved};
+
+const NOBODY: Asked<'_> = Asked {
+    reader: "someone",
+    libraries: &[],
+};
+
+fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> Result<T, String> {
+    result.map_err(|error| format!("{step}: {error:?}"))
+}
+
+pub fn a_fresh_database_has_no_audiobooks<D: Db, T: Audiobooks<D>>(db: &D::Conn) -> Result<(), String>
+where
+    D::Failure: Debug,
+{
+    let page = Page { offset: 0, limit: 50 };
+    assert_eq!(held("list", T::list(db, NOBODY, page))?, (Vec::new(), 0));
+    assert!(held("one", T::audiobook(db, NOBODY, "unknown"))?.is_none());
+    assert!(held("part", T::part(db, NOBODY, "unknown", 0))?.is_none());
+    assert!(held("cover", T::cover(db, NOBODY, "unknown"))?.is_none());
+    Ok(())
+}
+
+pub fn an_unknown_audiobook_keeps_no_place<D: Db, T: Audiobooks<D>>(tx: &D::Tx<'_>) -> Result<(), String>
+where
+    D::Failure: Debug,
+{
+    let guards = [
+        Guard::Shown { expected: None },
+        Guard::Revision {
+            expected: 0,
+            operation: "0123456789abcdef",
+        },
+    ];
+    for guard in guards {
+        let place = NewPlace {
+            version: "",
+            part: 0,
+            at_ms: 0,
+            device: None,
+            guard,
+        };
+        assert_eq!(held("save", T::save(tx, NOBODY, "unknown", place, 1))?, Saved::NotFound);
+    }
+    Ok(())
+}
+
+#[macro_export]
+macro_rules! audiobooks_contract {
+    ($db:ty, $audiobooks:ty, $fresh:expr) => {
+        #[test]
+        fn a_fresh_database_has_no_audiobooks() {
+            let db = $fresh;
+            $crate::contract::a_fresh_database_has_no_audiobooks::<$db, $audiobooks>(&db).unwrap();
+        }
+
+        #[test]
+        fn an_unknown_audiobook_keeps_no_place() {
+            let mut db = $fresh;
+            let tx = db.transaction().unwrap();
+            $crate::contract::an_unknown_audiobook_keeps_no_place::<$db, $audiobooks>(&tx).unwrap();
+        }
+    };
+}

@@ -11,6 +11,11 @@ use zeroize::Zeroizing;
 
 use super::{Api, Reader, Services, Stop, Upstream};
 use crate::api::access::{Asking, granted};
+use crate::api::audiobooks::scanning;
+
+const EVERY: Duration = Duration::from_secs(60);
+const SOON: Duration = Duration::from_secs(2);
+const AUDIOBOOK_RESTS: u32 = 4;
 
 #[derive(Debug)]
 struct Cached<P> {
@@ -91,6 +96,14 @@ fn allowed<S: Services>(
     sections.retain(|s| allowed.contains(&s.id));
     sections.extend(S::Adding::own_sections(db, principal)?);
     Ok((sections, granted.download))
+}
+
+pub(in crate::api) fn open_to<S: Services>(
+    db: &rusqlite::Connection,
+    principal: &str,
+    asking: Option<&Asking>,
+) -> Result<Vec<LibrarySection>> {
+    Ok(allowed::<S>(db, principal, asking)?.0)
 }
 
 pub(in crate::api) fn sections<S: Services>(db: &rusqlite::Connection, principal: &str) -> Result<Vec<LibrarySection>> {
@@ -194,18 +207,45 @@ pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
     let current = Arc::downgrade(api);
     tokio::spawn(async move {
         let mut delay = Duration::from_secs(3);
+        let mut audiobooks = Audiobooks::default();
         loop {
             tokio::time::sleep(delay).await;
             let Some(api) = current.upgrade() else {
                 return;
             };
-            delay = scan(&api).await;
+            delay = scan(&api).await.min(audiobooks.look(&api).await);
         }
     });
 }
 
+#[derive(Default)]
+struct Audiobooks {
+    rests: u32,
+}
+
+impl Audiobooks {
+    async fn look<S: Services>(&mut self, api: &Arc<Api<S>>) -> Duration {
+        if let Some(rests) = self.rests.checked_sub(1) {
+            self.rests = rests;
+            return EVERY;
+        }
+        let Ok(sections) = api.db(|store| store.read(S::Folders::sections)).await else {
+            return EVERY;
+        };
+        let mut more = false;
+        for section in sections {
+            more |= scanning::look(api, section.id).await;
+        }
+        if more {
+            return SOON;
+        }
+        self.rests = AUDIOBOOK_RESTS;
+        EVERY
+    }
+}
+
 async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {
-    let mut delay = Duration::from_secs(60);
+    let mut delay = EVERY;
     let Ok(sections) = api.db(|store| store.read(S::Folders::sections)).await else {
         return delay;
     };
@@ -216,7 +256,7 @@ async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {
             .await;
         if let Ok(report) = result {
             if report.remaining > 0 {
-                delay = Duration::from_secs(2);
+                delay = SOON;
             }
             if report.indexed > 0 || report.removed > 0 || report.refused > 0 {
                 api.folders.clear();

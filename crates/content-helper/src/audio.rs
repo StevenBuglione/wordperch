@@ -16,21 +16,25 @@ use symphonia::core::formats::well_known::{
 };
 use symphonia::core::formats::{FormatId, FormatOptions, FormatReader, Track, TrackType};
 use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions};
-use symphonia::core::meta::{MetadataOptions, StandardTag, StandardVisualKey, Visual};
+use symphonia::core::meta::{MetadataOptions, StandardTag, StandardVisualKey, Tag, Visual};
 use wordperch_content::audio::{Answer, AudioFormat, CoverIn, LONGEST_TEXT, MOST_FILES, Tags};
 use wordperch_content::helper::{JobResult, Reply};
 
 const DAY_AND_MONTH: &str = "TDAT";
 const LARGEST_TEXT: usize = 64 << 10;
-const LARGEST_COVER: u64 = 32 << 20;
+pub(crate) const LARGEST_COVER: u64 = 32 << 20;
 const LARGEST_SIDE: u32 = 16_384;
-const LONGEST_SECONDS: u64 = 7 * 24 * 3600;
+pub(crate) const LONGEST_SECONDS: u64 = 7 * 24 * 3600;
 
-fn text(value: &str) -> Option<String> {
+pub(crate) fn text(value: &str) -> Option<String> {
+    clean(value, LONGEST_TEXT)
+}
+
+pub(crate) fn clean(value: &str, longest: usize) -> Option<String> {
     let clean: String = value
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
-        .take(LONGEST_TEXT)
+        .take(longest)
         .collect();
     let clean = clean.trim();
     (!clean.is_empty()).then(|| clean.to_owned())
@@ -43,7 +47,7 @@ const FORMATS: [(FormatId, AudioFormat); 4] = [
     (FORMAT_ID_WAVE, AudioFormat::Wav),
 ];
 
-fn open(path: &Path, largest_cover: usize) -> Option<Box<dyn FormatReader>> {
+pub(crate) fn open(path: &Path, largest_cover: usize) -> Option<Box<dyn FormatReader>> {
     let file = File::open(path).ok()?;
     let stream = MediaSourceStream::new(Box::new(file), MediaSourceStreamOptions::default());
     let limits = MetadataOptions::default()
@@ -53,7 +57,7 @@ fn open(path: &Path, largest_cover: usize) -> Option<Box<dyn FormatReader>> {
     probe.probe(&Hint::new(), stream, FormatOptions::default(), limits).ok()
 }
 
-fn format(container: FormatId, song: &Track) -> Option<AudioFormat> {
+pub(crate) fn format(container: FormatId, song: &Track) -> Option<AudioFormat> {
     if container != FORMAT_ID_OGG {
         let known = FORMATS.iter().find(|(known, _)| *known == container);
         return known.map(|(_, format)| *format);
@@ -74,11 +78,11 @@ fn seconds(song: &Track) -> Option<u32> {
     u32::try_from(length).ok()
 }
 
-fn positive(number: u64) -> Option<u32> {
+pub(crate) fn positive(number: u64) -> Option<u32> {
     u32::try_from(number).ok().filter(|number| (1..=9999).contains(number))
 }
 
-fn year(written: &str) -> Option<u32> {
+pub(crate) fn year(written: &str) -> Option<u32> {
     positive(written.trim().get(..4)?.parse().ok()?)
 }
 
@@ -103,18 +107,15 @@ fn note(tags: &mut Tags, tag: &StandardTag) {
     }
 }
 
-fn each_revision(file: &mut dyn FormatReader, mut found: impl FnMut(Vec<StandardTag>, Vec<Visual>)) {
+pub(crate) fn each_revision(file: &mut dyn FormatReader, mut found: impl FnMut(Vec<Tag>, Vec<Visual>)) {
     let mut log = file.metadata();
     loop {
         let last = log.is_latest();
         let revision = if last { log.current().cloned() } else { log.pop() };
         if let Some(revision) = revision {
-            let tags = revision
-                .media
-                .tags
-                .into_iter()
-                .filter(|tag| tag.raw.key != DAY_AND_MONTH);
-            found(tags.filter_map(|tag| tag.std).collect(), revision.media.visuals);
+            let mut tags = revision.media.tags;
+            tags.retain(|tag| tag.raw.key != DAY_AND_MONTH);
+            found(tags, revision.media.visuals);
         }
         if last {
             return;
@@ -139,7 +140,7 @@ fn read(path: &Path) -> Option<Tags> {
         genre: None,
     };
     each_revision(file.as_mut(), |found, _| {
-        for tag in found {
+        for tag in found.into_iter().filter_map(|tag| tag.std) {
             note(&mut tags, &tag);
         }
     });

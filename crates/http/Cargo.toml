@@ -60,6 +60,7 @@ wordperch-net = { path = "../net" }
 zeroize = "1.9"
 wordperch-music-api = { path = "../music-api" }
 wordperch-notebook-api = { path = "../notebook-api" }
+wordperch-audiobooks-api = { path = "../audiobooks-api" }
 wordperch-speech-api = { path = "../speech-api" }
 wordperch-voice-api = { path = "../voice-api" }
 wordperch-telemetry-api = { path = "../telemetry-api" }
@@ -104,4 +105,5 @@ wordperch-testkit = { path = "../testkit", features = ["clock"] }
 wordperch-accounts = { path = "../accounts" }
 wordperch-music = { path = "../music" }
 wordperch-notebook = { path = "../notebook" }
+wordperch-audiobooks = { path = "../audiobooks" }
 wordperch-speech = { path = "../speech" }

@@ -76,6 +76,16 @@ adding::trait Adding< D : Db >::fn tidy (store : & D :: Store , places : & Place
 adding::trait Adding< D : Db >::fn unfitted (db : & D :: Conn , entry : & str) -> Result < Option < Metadata > , D :: Failure >
 adding::trait Adding< D : Db >::fn waiting (db : & D :: Conn) -> Result < Vec < (String , String) > , D :: Failure >
 adding::trait Adding< D : Db >::fn writer (name : & str) -> String
+audio::# [derive (Debug , Clone , PartialEq , Eq)] pub struct AudioFile { pub path : String , pub stamp : String , }
+audio::const PLAYABLE: [& str ; 8]
+audio::const PROTECTED: [& str ; 3]
+audio::fn is_audio (name : & str) -> bool
+audio::fn is_cover (name : & str) -> bool
+audio::fn is_protected (name : & str) -> bool
+audio::trait Audio< D : Db >
+audio::trait Audio< D : Db >::fn audio_file (folder : & File , path : & str) -> Result < (File , String) , D :: Failure >
+audio::trait Audio< D : Db >::fn audio_files (folder : & File) -> Result < Vec < AudioFile > , D :: Failure >
+audio::trait Audio< D : Db >::fn audio_folder (db : & D :: Conn , job : Job < '_ >) -> Result < File , D :: Failure >
 const NATIVE: & str
 const UPLOAD_LIMIT: usize
 contract::fn a_fresh_database_is_ready < D : Db , T : Folders < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,

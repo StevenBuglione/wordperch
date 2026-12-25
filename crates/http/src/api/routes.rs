@@ -4,9 +4,9 @@ use super::access::Manner;
 use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, adding, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts,
-    annotations, ask, assistant, automations, backups, books, catalog, catch_up, copies, covers, detail, diagnostics,
-    glance, home, jobs, library_setup, limit, marketplace, mcp, metadata, music, note_pages, opds, owner, plugins,
-    push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
+    annotations, ask, assistant, audiobooks, automations, backups, books, catalog, catch_up, copies, covers, detail,
+    diagnostics, glance, home, jobs, library_setup, limit, marketplace, mcp, metadata, music, note_pages, opds, owner,
+    plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -107,6 +107,7 @@ pub(super) enum Linked {
     Agents(agents::Route),
     Speech(speech::Route),
     Music(music::Route),
+    Audiobooks(audiobooks::Route),
     NotePages(note_pages::Route),
     Backups(backups::Route),
     Copies(copies::Route),
@@ -475,6 +476,9 @@ fn served(method: &Method, local: &str) -> Option<Route> {
     }
     if let Some(route) = music::route(method, local) {
         return Some(Route::Linked(Linked::Music(route)));
+    }
+    if let Some(route) = audiobooks::route(method, local) {
+        return Some(Route::Linked(Linked::Audiobooks(route)));
     }
     if let Some(route) = speech::route(method, local) {
         return Some(Route::Linked(Linked::Speech(route)));

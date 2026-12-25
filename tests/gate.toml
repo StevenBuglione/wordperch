@@ -15,6 +15,7 @@ clone = [
 
 # Scripts that check the gate's own server and web reader once both are built.
 server = [
+  "tests/integration/audiobooks.py",
   "tests/integration/database_backup.py",
   "tests/integration/flutter_contract.py",
   "tests/integration/flutter_music.py",

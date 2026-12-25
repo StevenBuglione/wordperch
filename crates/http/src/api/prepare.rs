@@ -4,7 +4,7 @@ pub(in crate::api) mod contents;
 mod copies;
 pub(in crate::api) mod covers;
 mod eviction;
-mod files;
+pub(in crate::api) mod files;
 mod format;
 mod pages;
 mod purpose;

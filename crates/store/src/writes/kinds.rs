@@ -31,11 +31,17 @@ const fn kind(name: &'static str, table: &'static str, key: &'static [&'static s
     }
 }
 
-pub(super) const KINDS: [Kind; 18] = [
+pub(super) const KINDS: [Kind; 19] = [
     Kind {
         columns: &["href", "utf16_offset", "revision", "saved_at", "saved_by"],
         newer: &["saved_at", "revision"],
         ..kind("places", "reading_checkpoint", &["principal_id", "edition_id"])
+    },
+    Kind {
+        columns: &["part", "at_ms", "revision", "saved_at", "saved_by"],
+        newer: &["saved_at", "revision"],
+        requires: &[("recording_id", "audiobook_recording")],
+        ..kind("audiobook places", "audiobook_place", &["principal_id", "recording_id"])
     },
     Kind {
         columns: &["end_utf16"],
@@ -208,6 +214,7 @@ pub(super) fn thing(table: &str) -> &'static str {
         "library_series" => "book",
         "reading_edition" => "edition",
         "reader_note" => "note",
+        "audiobook_recording" => "audiobook",
         _ => "study note",
     }
 }

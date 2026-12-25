@@ -36,6 +36,7 @@ const AFTER_SNAPSHOT: &[&str] = &[
     "UPDATE reader_music SET item='a-2', title='Fog', updated_at=1700005000 WHERE principal_id='alice' AND href=''",
     "DELETE FROM reader_music WHERE principal_id='alice' AND href='c1.xhtml'",
     "UPDATE reader_music_book SET switched_on=0, updated_at=1700005000 WHERE principal_id='alice'",
+    "UPDATE audiobook_place SET at_ms=55000, revision=4, saved_at=1700009000, saved_by='TV' WHERE principal_id='alice'",
     "INSERT INTO library_series VALUES('storm')",
     "INSERT INTO library_copy VALUES('storm', 'storm', 'kavita', '3', '0', 'origin', 1700002007, NULL)",
     "INSERT INTO reading_edition VALUES('storm-e', 'storm', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'epub-text-v1')",

@@ -1,4 +1,5 @@
 pub(super) mod ai;
+pub(super) mod audiobooks;
 pub(super) mod book_actions;
 pub(super) mod bookmarks;
 pub(super) mod browse;

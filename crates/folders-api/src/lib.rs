@@ -4,6 +4,7 @@ use workspace_hack as _;
 pub mod contract;
 
 pub mod adding;
+pub mod audio;
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;

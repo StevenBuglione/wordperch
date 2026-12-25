@@ -1,6 +1,7 @@
 mod admin;
 mod agent_requests;
 mod assistant;
+mod audiobooks;
 mod auth;
 mod authors;
 mod books;
@@ -75,6 +76,10 @@ pub use admin::{
 pub use agent_requests::{AgentApproval, AgentAsk, AgentCode, AgentExchange, AgentOffer, AgentRequest};
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
+};
+pub use audiobooks::{
+    Audiobook, AudiobookChapter, AudiobookDetails, AudiobookList, AudiobookPart, AudiobookPlace, AudiobookPlaceSave,
+    AudiobookState, DisplayAudiobookPlaceSave, DisplayAudiobookPlaceSaved, StaleAudiobookPlace,
 };
 pub use auth::{
     AccountEnrollment, AccountFinish, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
@@ -244,6 +249,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     notebook::register(registry);
     speech::register(registry);
     music::register(registry);
+    audiobooks::register(registry);
     setup::register(registry);
     signed_in::register(registry);
     admin::register_access(registry);

@@ -67,6 +67,9 @@ pub enum Job {
         size: u32,
         output: PathBuf,
     },
+    Audiobook {
+        files: Vec<PathBuf>,
+    },
     CoverCheck {
         path: PathBuf,
     },
@@ -105,6 +108,9 @@ pub enum JobResult {
     Comic(crate::comic::ComicBook),
     ComicPage(crate::pdf::DrawnPage),
     Audio(crate::audio::Answer),
+    Audiobook {
+        recordings: Vec<Option<crate::audiobook::Recording>>,
+    },
     Cover(crate::cover::Checked),
     Portrait {
         width: u32,

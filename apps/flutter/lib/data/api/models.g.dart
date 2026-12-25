@@ -5523,6 +5523,258 @@ final class AssistantTurnResponse {
   };
 }
 
+final class Audiobook {
+  const Audiobook({
+    required this.id,
+    required this.library,
+    required this.title,
+    required this.authors,
+    this.series,
+    this.narrator,
+    required this.state,
+    this.lengthMs,
+    required this.cover,
+    required this.addedAt,
+    this.place,
+  });
+
+  factory Audiobook.fromJson(Json json) => Audiobook(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    library: switch (json['library']) { final v? => v as String, _ => throw const FormatException('library') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    authors: switch (json['authors']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('authors') },
+    series: switch (json['series']) { null => null, final v => v as String },
+    narrator: switch (json['narrator']) { null => null, final v => v as String },
+    state: switch (json['state']) { final v? => AudiobookState.fromJson(v), _ => throw const FormatException('state') },
+    lengthMs: switch (json['lengthMs']) { null => null, final v => (v as num).toInt() },
+    cover: switch (json['cover']) { final v? => v as bool, _ => throw const FormatException('cover') },
+    addedAt: switch (json['addedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('addedAt') },
+    place: switch (json['place']) { null => null, final v => AudiobookPlace.fromJson(v as Json) },
+  );
+
+  final String id;
+  final String library;
+  final String title;
+  final List<String> authors;
+  final String? series;
+  final String? narrator;
+  final AudiobookState state;
+  final int? lengthMs;
+  final bool cover;
+  final int addedAt;
+  final AudiobookPlace? place;
+
+  Json toJson() => {
+    'id': id,
+    'library': library,
+    'title': title,
+    'authors': authors,
+    if (series != null) 'series': series!,
+    if (narrator != null) 'narrator': narrator!,
+    'state': state.toJson(),
+    if (lengthMs != null) 'lengthMs': lengthMs!,
+    'cover': cover,
+    'addedAt': addedAt,
+    if (place != null) 'place': place!.toJson(),
+  };
+}
+
+final class AudiobookChapter {
+  const AudiobookChapter({
+    this.title,
+    required this.part,
+    required this.startMs,
+    this.endMs,
+  });
+
+  factory AudiobookChapter.fromJson(Json json) => AudiobookChapter(
+    title: switch (json['title']) { null => null, final v => v as String },
+    part: switch (json['part']) { final v? => (v as num).toInt(), _ => throw const FormatException('part') },
+    startMs: switch (json['startMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('startMs') },
+    endMs: switch (json['endMs']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String? title;
+  final int part;
+  final int startMs;
+  final int? endMs;
+
+  Json toJson() => {
+    if (title != null) 'title': title!,
+    'part': part,
+    'startMs': startMs,
+    if (endMs != null) 'endMs': endMs!,
+  };
+}
+
+final class AudiobookDetails {
+  const AudiobookDetails({
+    required this.audiobook,
+    this.about,
+    this.language,
+    this.year,
+    required this.leftOut,
+    required this.version,
+    required this.parts,
+    required this.chapters,
+  });
+
+  factory AudiobookDetails.fromJson(Json json) => AudiobookDetails(
+    audiobook: switch (json['audiobook']) { final v? => Audiobook.fromJson(v as Json), _ => throw const FormatException('audiobook') },
+    about: switch (json['about']) { null => null, final v => v as String },
+    language: switch (json['language']) { null => null, final v => v as String },
+    year: switch (json['year']) { null => null, final v => (v as num).toInt() },
+    leftOut: switch (json['leftOut']) { final v? => (v as num).toInt(), _ => throw const FormatException('leftOut') },
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    parts: switch (json['parts']) { final v? => [for (final e in v as List) AudiobookPart.fromJson(e as Json)], _ => throw const FormatException('parts') },
+    chapters: switch (json['chapters']) { final v? => [for (final e in v as List) AudiobookChapter.fromJson(e as Json)], _ => throw const FormatException('chapters') },
+  );
+
+  final Audiobook audiobook;
+  final String? about;
+  final String? language;
+  final int? year;
+  final int leftOut;
+  final String version;
+  final List<AudiobookPart> parts;
+  final List<AudiobookChapter> chapters;
+
+  Json toJson() => {
+    'audiobook': audiobook.toJson(),
+    if (about != null) 'about': about!,
+    if (language != null) 'language': language!,
+    if (year != null) 'year': year!,
+    'leftOut': leftOut,
+    'version': version,
+    'parts': [for (final e in parts) e.toJson()],
+    'chapters': [for (final e in chapters) e.toJson()],
+  };
+}
+
+final class AudiobookList {
+  const AudiobookList({
+    required this.audiobooks,
+    required this.total,
+  });
+
+  factory AudiobookList.fromJson(Json json) => AudiobookList(
+    audiobooks: switch (json['audiobooks']) { final v? => [for (final e in v as List) Audiobook.fromJson(e as Json)], _ => throw const FormatException('audiobooks') },
+    total: switch (json['total']) { final v? => (v as num).toInt(), _ => throw const FormatException('total') },
+  );
+
+  final List<Audiobook> audiobooks;
+  final int total;
+
+  Json toJson() => {
+    'audiobooks': [for (final e in audiobooks) e.toJson()],
+    'total': total,
+  };
+}
+
+final class AudiobookPart {
+  const AudiobookPart({
+    required this.mediaType,
+    required this.bytes,
+    this.lengthMs,
+  });
+
+  factory AudiobookPart.fromJson(Json json) => AudiobookPart(
+    mediaType: switch (json['mediaType']) { final v? => v as String, _ => throw const FormatException('mediaType') },
+    bytes: switch (json['bytes']) { final v? => (v as num).toInt(), _ => throw const FormatException('bytes') },
+    lengthMs: switch (json['lengthMs']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String mediaType;
+  final int bytes;
+  final int? lengthMs;
+
+  Json toJson() => {
+    'mediaType': mediaType,
+    'bytes': bytes,
+    if (lengthMs != null) 'lengthMs': lengthMs!,
+  };
+}
+
+final class AudiobookPlace {
+  const AudiobookPlace({
+    required this.part,
+    required this.atMs,
+    this.heardMs,
+    required this.revision,
+    required this.savedAt,
+    this.savedBy,
+  });
+
+  factory AudiobookPlace.fromJson(Json json) => AudiobookPlace(
+    part: switch (json['part']) { final v? => (v as num).toInt(), _ => throw const FormatException('part') },
+    atMs: switch (json['atMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('atMs') },
+    heardMs: switch (json['heardMs']) { null => null, final v => (v as num).toInt() },
+    revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
+    savedAt: switch (json['savedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('savedAt') },
+    savedBy: switch (json['savedBy']) { null => null, final v => v as String },
+  );
+
+  final int part;
+  final int atMs;
+  final int? heardMs;
+  final int revision;
+  final int savedAt;
+  final String? savedBy;
+
+  Json toJson() => {
+    'part': part,
+    'atMs': atMs,
+    if (heardMs != null) 'heardMs': heardMs!,
+    'revision': revision,
+    'savedAt': savedAt,
+    if (savedBy != null) 'savedBy': savedBy!,
+  };
+}
+
+final class AudiobookPlaceSave {
+  const AudiobookPlaceSave({
+    required this.version,
+    required this.part,
+    required this.atMs,
+    this.device,
+  });
+
+  factory AudiobookPlaceSave.fromJson(Json json) => AudiobookPlaceSave(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    part: switch (json['part']) { final v? => (v as num).toInt(), _ => throw const FormatException('part') },
+    atMs: switch (json['atMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('atMs') },
+    device: switch (json['device']) { null => null, final v => v as String },
+  );
+
+  final String version;
+  final int part;
+  final int atMs;
+  final String? device;
+
+  Json toJson() => {
+    'version': version,
+    'part': part,
+    'atMs': atMs,
+    if (device != null) 'device': device!,
+  };
+}
+
+enum AudiobookState {
+  ready('ready'),
+  protected('protected'),
+  unreadable('unreadable');
+
+  const AudiobookState(this.wire);
+  final String wire;
+
+  static AudiobookState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AudiobookState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class Author {
   const Author({
     required this.id,
@@ -8916,6 +9168,54 @@ final class DisplayApproval {
 
   Json toJson() => {
     'code': code,
+  };
+}
+
+final class DisplayAudiobookPlaceSave {
+  const DisplayAudiobookPlaceSave({
+    required this.version,
+    required this.part,
+    required this.atMs,
+    this.expectedRevision,
+  });
+
+  factory DisplayAudiobookPlaceSave.fromJson(Json json) => DisplayAudiobookPlaceSave(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    part: switch (json['part']) { final v? => (v as num).toInt(), _ => throw const FormatException('part') },
+    atMs: switch (json['atMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('atMs') },
+    expectedRevision: switch (json['expectedRevision']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String version;
+  final int part;
+  final int atMs;
+  final int? expectedRevision;
+
+  Json toJson() => {
+    'version': version,
+    'part': part,
+    'atMs': atMs,
+    if (expectedRevision != null) 'expectedRevision': expectedRevision!,
+  };
+}
+
+final class DisplayAudiobookPlaceSaved {
+  const DisplayAudiobookPlaceSaved({
+    required this.saved,
+    this.place,
+  });
+
+  factory DisplayAudiobookPlaceSaved.fromJson(Json json) => DisplayAudiobookPlaceSaved(
+    saved: switch (json['saved']) { final v? => v as bool, _ => throw const FormatException('saved') },
+    place: switch (json['place']) { null => null, final v => AudiobookPlace.fromJson(v as Json) },
+  );
+
+  final bool saved;
+  final AudiobookPlace? place;
+
+  Json toJson() => {
+    'saved': saved,
+    if (place != null) 'place': place!.toJson(),
   };
 }
 
@@ -22136,6 +22436,26 @@ final class SpendConsent {
     if (currency != null) 'currency': currency!,
     'acceptedAt': acceptedAt,
     'revision': revision,
+  };
+}
+
+final class StaleAudiobookPlace {
+  const StaleAudiobookPlace({
+    required this.code,
+    this.current,
+  });
+
+  factory StaleAudiobookPlace.fromJson(Json json) => StaleAudiobookPlace(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    current: switch (json['current']) { null => null, final v => AudiobookPlace.fromJson(v as Json) },
+  );
+
+  final String code;
+  final AudiobookPlace? current;
+
+  Json toJson() => {
+    'code': code,
+    if (current != null) 'current': current!.toJson(),
   };
 }
 

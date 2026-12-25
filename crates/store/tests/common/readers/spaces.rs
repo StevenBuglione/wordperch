@@ -138,4 +138,9 @@ pub(crate) const FACTS: &[Fact] = &[
         since: super::CAUGHT_UP,
         sql: Sql::Same("SELECT * FROM reader_catch_up ORDER BY principal_id, edition_id"),
     },
+    Fact {
+        name: "where a reader is in an audiobook",
+        since: super::AUDIOBOOKS,
+        sql: Sql::Same("SELECT * FROM audiobook_place ORDER BY principal_id, recording_id"),
+    },
 ];
