@@ -1,3 +1,4 @@
+use super::author::compare;
 use super::*;
 
 fn owned(texts: &[&str]) -> Vec<String> {

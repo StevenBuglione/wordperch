@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rusqlite::Connection;
-use wordperch_core::names::{filed, fold, parts};
+use wordperch_core::names::filed;
 use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::tidy::{About, Certainty, MOST_COVERS, Place, Reason, Recorded, Side, Suggestion};
 use wordperch_store::Result;
@@ -9,7 +9,7 @@ use wordperch_store::Result;
 use super::decisions::credited;
 use super::{Apart, are_apart, suggestion};
 use crate::catalog::query::JOINED;
-use crate::fitting::{INITIAL, MIDDLE_LEFT_OUT, TURNED_AROUND, compare, seen};
+use crate::fitting::{INITIAL, MIDDLE_LEFT_OUT, Spelled, TURNED_AROUND, seen};
 
 struct Written {
     copy: String,
@@ -94,13 +94,6 @@ fn accents(name: &str) -> usize {
     name.chars().filter(|c| c.is_alphabetic() && !c.is_ascii()).count()
 }
 
-fn words(name: &str) -> String {
-    let folded = fold(name);
-    let mut words: Vec<&str> = folded.split(' ').collect();
-    words.sort_unstable();
-    words.join(" ")
-}
-
 struct Shelf<'a> {
     sides: &'a [Side],
     records: Records<'a>,
@@ -165,12 +158,15 @@ impl<'a> Shelf<'a> {
     }
 
     fn pairs(&self, sides: &[&'a Side]) -> Vec<(&'a Side, &'a Side, u32)> {
+        let spelled: Vec<Spelled> = sides.iter().map(|side| Spelled::new(&side.name)).collect();
         let mut near: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-        for (at, side) in sides.iter().enumerate() {
-            near.entry(format!("surname {}", parts(&side.name).surname))
+        for (at, (side, spelled)) in sides.iter().zip(&spelled).enumerate() {
+            near.entry(format!("surname {}", spelled.parts.surname))
                 .or_default()
                 .push(at);
-            near.entry(format!("words {}", words(&side.name))).or_default().push(at);
+            near.entry(format!("words {}", spelled.words.join(" ")))
+                .or_default()
+                .push(at);
             for (source, record) in self.records.0.get(&side.place).into_iter().flatten() {
                 near.entry(format!("record {source} {record}")).or_default().push(at);
             }
@@ -191,10 +187,12 @@ impl<'a> Shelf<'a> {
         together
             .into_iter()
             .filter(|(a, b)| a != b)
-            .filter_map(|(a, b)| Some((*sides.get(a)?, *sides.get(b)?)))
-            .filter(|(a, b)| self.may_be_one(a, b))
-            .map(|(a, b)| (a, b, compare(&a.name, &b.name)))
+            .filter_map(|(a, b)| {
+                let score = spelled.get(a)?.compare(spelled.get(b)?);
+                Some((*sides.get(a)?, *sides.get(b)?, score))
+            })
             .filter(|(a, b, score)| *score >= INITIAL || !self.records.compare(&a.place, &b.place).0.is_empty())
+            .filter(|(a, b, _)| self.may_be_one(a, b))
             .collect()
     }
 }

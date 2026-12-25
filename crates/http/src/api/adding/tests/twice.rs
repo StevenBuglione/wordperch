@@ -111,9 +111,9 @@ impl Home {
     async fn everything(&self) -> Vec<Value> {
         let mut all = Vec::new();
         for who in [&self.ada, &self.bea] {
-            for path in ["authors", "series", "books", "home"] {
-                let seen = self.get(who, path).await;
-                all.push(if path == "home" { seen["shelves"].clone() } else { seen });
+            all.push(self.get(who, "home").await["shelves"].take());
+            for path in ["authors", "series", "books"] {
+                all.push(self.get(who, path).await);
             }
         }
         all
@@ -190,9 +190,9 @@ async fn joining_shows_one_to_everybody_outlives_a_sync_and_is_undone_completely
             let series = home
                 .get(who, &format!("series/{}", in_a_path(text(&lantern, "stays"))))
                 .await;
-            for title in ["The Lantern", "The Second Lamp", "The Iron Key", "The Last Lamp"] {
-                assert!(series.to_string().contains(title), "{title}: {series}");
-            }
+            let series = series.to_string();
+            let titles = ["The Lantern", "The Second Lamp", "The Iron Key", "The Last Lamp"];
+            assert!(titles.iter().all(|title| series.contains(title)), "{series}");
             let marsh = home.book_named(who, "Marsh Notes").await;
             let marsh = home.get(who, &format!("books/{marsh}/detail")).await;
             assert_eq!(marsh["book"]["author"], "Mara Quill", "{marsh}");
