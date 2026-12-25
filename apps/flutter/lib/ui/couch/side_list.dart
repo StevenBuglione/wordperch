@@ -7,6 +7,7 @@ import '../tones.dart';
 import '../typography.dart';
 import 'bands.dart';
 import 'keeper.dart';
+import 'key_pace.dart';
 import 'standing.dart';
 
 typedef SideItem = ({Object id, String name, bool small, String? heading});
@@ -44,7 +45,7 @@ class CouchSideListState extends State<CouchSideList> {
       _pace = 90;
   final _node = FocusNode(debugLabel: 'Side list');
   final _scroll = ScrollController();
-  final _steps = Stopwatch()..start();
+  final _steps = KeyPace();
   Timer? _rest;
   late Object _at = widget.chosen;
 
@@ -69,6 +70,7 @@ class CouchSideListState extends State<CouchSideList> {
   @override
   void dispose() {
     _rest?.cancel();
+    _steps.dispose();
     FocusKeeper.forget(_node);
     _node.dispose();
     _scroll.dispose();
@@ -160,10 +162,8 @@ class CouchSideListState extends State<CouchSideList> {
           : KeyEventResult.ignored;
     }
     if (!CouchKeys.upright(key)) return KeyEventResult.ignored;
-    if (again && _steps.elapsedMilliseconds < _pace) {
-      return KeyEventResult.handled;
-    }
-    _steps.reset();
+    if (!again) _steps.begin(_pace);
+    if (again && !_steps.step(_pace)) return KeyEventResult.handled;
     final next = _index + (key == LogicalKeyboardKey.arrowDown ? 1 : -1);
     if (next < 0) {
       return again ? KeyEventResult.handled : KeyEventResult.ignored;
