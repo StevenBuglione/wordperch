@@ -60,14 +60,28 @@ class _CouchActivityState extends State<CouchActivity> {
               couchTitle(words.clientReadingActivity),
               gap(34),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 64,
                 children: [
-                  _Number('${stats.minutes}', words.couchToday),
-                  _Number('${stats.streak}', words.couchStreak),
+                  Flexible(
+                    child: _Number(
+                      '${stats.minutes}',
+                      words.couchToday,
+                      goal: switch (stats.goals['minutesPerDay']) {
+                        final int goal when goal > 0 => words.couchGoalMinutes(
+                          goal,
+                        ),
+                        _ => null,
+                      },
+                    ),
+                  ),
+                  Flexible(
+                    child: _Number('${stats.streak}', words.couchStreak),
+                  ),
                 ],
               ),
               gap(34),
-              SizedBox(height: 190, child: _Days(stats)),
+              Flexible(child: SizedBox(height: 190, child: _Days(stats))),
               gap(40),
               Row(
                 children: [
@@ -92,10 +106,11 @@ class _CouchActivityState extends State<CouchActivity> {
                         Expanded(child: text(value, CouchText.body, lines: 1)),
                         for (final (what, _) in facts)
                           Expanded(
-                            child: text(
-                              '${stats.periods[key]![what] ?? 0}',
-                              CouchText.name,
-                              bold: true,
+                            child: _Count(
+                              stats.periods[key]![what] as int? ?? 0,
+                              goal: (key, what) == ('year', 'booksFinished')
+                                  ? stats.goals['booksPerYear'] as int?
+                                  : null,
                             ),
                           ),
                       ],
@@ -147,8 +162,9 @@ class _CouchActivityState extends State<CouchActivity> {
 }
 
 class _Number extends StatelessWidget {
-  const _Number(this.value, this.name);
+  const _Number(this.value, this.name, {this.goal});
   final String value, name;
+  final String? goal;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
@@ -157,8 +173,35 @@ class _Number extends StatelessWidget {
       children: [
         text(value, 76, bold: true, tracking: -2, height: 1.05),
         text(name, CouchText.small, color: muted, lines: 1),
+        if (goal case final line?)
+          text(line, CouchText.small, color: muted, lines: 1),
       ],
     ),
+  );
+}
+
+class _Count extends StatelessWidget {
+  const _Count(this.count, {this.goal});
+  final int count;
+  final int? goal;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    spacing: 10,
+    children: [
+      text('$count', CouchText.name, bold: true),
+      if (goal case final most? when most > 0)
+        Flexible(
+          child: text(
+            context.words.optionsGoalOf(most),
+            CouchText.small,
+            color: muted,
+            lines: 1,
+          ),
+        ),
+    ],
   );
 }
 

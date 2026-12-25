@@ -211,17 +211,7 @@ class CouchFoundState extends State<CouchFound> {
 
   Widget _tabs(BuildContext context, List<Scope> scopes) => Row(
     children: [
-      Expanded(
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 420),
-            height: 2,
-            color: const Color(0x40000000),
-          ),
-        ),
-      ),
-      const SizedBox(width: 40),
+      const Spacer(),
       ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1190),
         child: FittedBox(

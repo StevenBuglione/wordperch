@@ -147,6 +147,53 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/display/me/shelves/{id}/books",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "displayChangeShelfBooks",
+            summary: None,
+            description: Some(
+                "Adds books to the end of one of the paired reader's collections and takes others out. A TV can't make, rename or remove a collection.",
+            ),
+            needs: Needs::Permission(Permission::ChangeOwn),
+            parameters: &[Parameter {
+                name: "id",
+                location: Location::Path,
+                required: Some(true),
+                description: None,
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string", "minLength": 8, "maxLength": 64}"#),
+            }],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::ShelfBooksChange>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "Shelf",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ReaderShelf>(),
+                    }],
+                ),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                error("413"),
+                error("415"),
+                error("422"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/display/me/fonts",
         parameters: &[],
         operations: &[Operation {

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,6 +44,7 @@ class CoverFaces {
   static const _most = 4000;
   final LibrarySession _session;
   final _known = <String, ValueNotifier<CoverFace?>>{};
+  final _shapes = <String, ValueNotifier<CoverFace?>>{};
 
   static final _plain = ValueNotifier<CoverFace?>(
     const CoverFace(missing: true),
@@ -51,7 +53,37 @@ class CoverFaces {
   static double? shapeOf(LibrarySession session, CatalogBook book) =>
       CoverFaces.of(session).watch(CoverRef.of(book)).value?.shape;
 
-  bool knows(CoverRef book) => _known.containsKey(book.id);
+  bool knows(CoverRef book) =>
+      _known.containsKey(book.id) || _shapes.containsKey(book.id);
+
+  ValueListenable<CoverFace?> watchShape(CoverRef book) {
+    if (book.drawn) return _plain;
+    final id = book.id;
+    if (_shapes[id] case final found?) return found;
+    if (_known[id] case final found? when found.value != null) return found;
+    if (_shapes.length >= _most) _shapes.remove(_shapes.keys.first);
+    final face = _shapes[id] = ValueNotifier(null);
+    unawaited(_measure(id, face));
+    return face;
+  }
+
+  Future<void> _measure(String id, ValueNotifier<CoverFace?> face) async {
+    final cover = await _session.cover(id);
+    if (cover == null) {
+      face.value = const CoverFace(missing: true);
+      return;
+    }
+    try {
+      final buffer = await ui.ImmutableBuffer.fromUint8List(cover.bytes);
+      final picture = await ui.ImageDescriptor.encoded(buffer);
+      final shape = picture.width / picture.height;
+      picture.dispose();
+      buffer.dispose();
+      face.value = CoverFace(shape: shape.clamp(.2, 5));
+    } on Object catch (_) {
+      face.value = const CoverFace(missing: true);
+    }
+  }
 
   ValueListenable<CoverFace?> watch(CoverRef book) {
     if (book.drawn) return _plain;
@@ -66,6 +98,7 @@ class CoverFaces {
 
   void again(String id) {
     if (_known[id] case final face?) unawaited(_read(id, face));
+    if (_shapes[id] case final face?) unawaited(_measure(id, face));
   }
 
   Future<void> _read(String id, ValueNotifier<CoverFace?> face) async {
