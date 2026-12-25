@@ -35,7 +35,7 @@ class FeedGrid extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: feed,
     builder: (context, _) {
-      if (feed.problem case final problem? when feed.books.isEmpty) {
+      if (feed.problem case final problem? when feed.empty) {
         return SliverToBoxAdapter(
           child: CouchBand(
             child: Notice(humanError(problem), retry: feed.retry),
