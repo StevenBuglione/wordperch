@@ -50,7 +50,7 @@ class _Hint extends StatelessWidget {
   final EditableTextState field;
   final BuildContext within;
 
-  static const _height = 56.0, _apart = 22.0;
+  static const _height = 56.0, _apart = 22.0, _edge = 62.0;
 
   Offset? _spot() {
     if (!field.mounted || !within.mounted) return null;
@@ -58,9 +58,11 @@ class _Hint extends StatelessWidget {
     final page = within.findRenderObject();
     if (box is! RenderBox || !box.attached || page is! RenderBox) return null;
     final at = box.localToGlobal(Offset.zero, ancestor: page) & box.size;
-    final below = at.bottom + _apart;
-    final fits = below + _height < page.size.height / 2;
-    return Offset(at.left, fits ? below : at.top - _apart - _height);
+    final high = at.bottom < page.size.height / 2;
+    return Offset(
+      at.left,
+      high ? page.size.height - _edge - _height : at.top - _apart - _height,
+    );
   }
 
   @override
