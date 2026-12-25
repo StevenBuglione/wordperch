@@ -76,6 +76,7 @@ import 'tv/contents.dart';
 import 'tv/desk.dart';
 import 'tv/ends.dart';
 import 'tv/more.dart';
+import 'tv/print.dart';
 import 'tv/themes.dart';
 import 'tv_controls.dart';
 import 'tv_places.dart';
@@ -1239,12 +1240,23 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         about: widget.about == null
             ? null
             : () => close(destination: widget.about),
+        printed: r.edition.layout == 'pdf'
+            ? () => unawaited(_printed(r))
+            : null,
         music: music == null || !music.offered
             ? null
             : () => unawaited(openCouchMusic(context, music)),
       ),
     );
     carryOn();
+  }
+
+  Future<void> _printed(ReadingSession r) async {
+    try {
+      await r.showPrinted(true);
+    } on Object catch (e) {
+      if (mounted) toast(context, humanError(e));
+    }
   }
 
   Future<void> _mark(TvControls tv) async {
@@ -1357,6 +1369,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     );
     if (r.listening && !d.couch) return mode(listens());
     if (!r.listening) returning = null;
+    if (r.original && d.couch) {
+      return TvPrint(r, widget.session, widget.book, places, close, back: back);
+    }
     if (r.original) {
       final underGlass = d.mobile && !d.short && d.w >= 350;
       return pullToClose(
