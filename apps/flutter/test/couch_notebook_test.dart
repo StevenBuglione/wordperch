@@ -4,12 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/couch/book_notes.dart';
 import 'package:wordperch_playground/reader/couch/cards.dart';
+import 'package:wordperch_playground/reader/couch/jacket.dart';
 import 'package:wordperch_playground/reader/couch/notebook_page.dart';
 import 'package:wordperch_playground/reader/couch/notes.dart';
 import 'package:wordperch_playground/reader/couch/page_changes.dart';
+import 'package:wordperch_playground/reader/front/couch/lit.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/studio/sample_pages.dart';
@@ -47,7 +50,12 @@ Future<void> _open(Couch couch, String page) async {
 
 void _legible(WidgetTester tester, Finder within) {
   final all = find.descendant(of: within, matching: find.byType(RichText));
+  final drawn = find
+      .descendant(of: find.byType(PlainCover), matching: find.byType(RichText))
+      .evaluate()
+      .toSet();
   for (final element in all.evaluate()) {
+    if (drawn.contains(element)) continue;
     final span = (element.widget as RichText).text;
     final style = span.style;
     final words = span.toPlainText();
@@ -265,6 +273,15 @@ void main() {
       expect(find.byType(CouchBookNotes), findsOneWidget);
       expect(couch.focused, startsWith('The ferryman'));
       _legible(tester, find.byType(CouchBookNotes));
+      for (final part in [BookSky, CouchJacket]) {
+        expect(
+          find.descendant(
+            of: find.byType(CouchBookNotes),
+            matching: find.byType(part),
+          ),
+          findsOneWidget,
+        );
+      }
       await couch.back();
       expect(find.byType(CouchBookNotes), findsNothing);
     }, replies: {'*': _watch});

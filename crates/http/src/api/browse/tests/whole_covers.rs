@@ -91,7 +91,11 @@ impl Shelf {
     }
 
     async fn cover(&self) -> (String, Vec<u8>) {
-        let asked = Request::get(format!("/api/v2/books/{}/cover", self.book))
+        self.asked("").await
+    }
+
+    async fn asked(&self, size: &str) -> (String, Vec<u8>) {
+        let asked = Request::get(format!("/api/v2/books/{}/cover{size}", self.book))
             .header(header::COOKIE, &self.ada.cookie)
             .body(Body::empty())
             .unwrap();
@@ -191,4 +195,16 @@ async fn a_missing_helper_leaves_the_librarys_cover() {
     fs::remove_file(&shelf.helper).unwrap();
     assert!(shelf.of_library().await);
     assert!(!shelf.kept().exists(), "nothing is decided without it");
+}
+
+#[tokio::test]
+async fn a_size_follows_the_whole_cover_and_goes_back_with_the_file() {
+    let shelf = Shelf::new().await;
+    let small = || shelf.asked("?size=small");
+    let library = shelf.cover().await;
+    assert_eq!(small().await, library);
+    shelf.prepared();
+    assert_eq!(small().await, ("image/jpeg".to_owned(), b"the whole cover".to_vec()));
+    fs::remove_file(shelf.original()).unwrap();
+    assert_eq!(small().await, library);
 }

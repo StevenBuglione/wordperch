@@ -10,11 +10,19 @@ import '../../ui/couch/button.dart';
 import '../chat/answer_text.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../library_session.dart';
+import 'jacket.dart';
 import 'panes.dart';
 import 'rows.dart';
 
 class CouchNotePage extends StatefulWidget {
-  const CouchNotePage(this.note, {required this.visit, super.key});
+  const CouchNotePage(
+    this.session,
+    this.note, {
+    required this.visit,
+    super.key,
+  });
+  final LibrarySession session;
   final NoteFacts note;
   final Future<bool> Function() visit;
 
@@ -47,9 +55,11 @@ class _CouchNotePageState extends State<CouchNotePage> {
   Widget build(BuildContext context) {
     final words = context.words;
     final body = noteText(note.body).trim();
-    return Scaffold(
-      backgroundColor: Tones.of(context).canvas,
-      body: SafeArea(
+    return CouchSheet(
+      widget.session,
+      book: note.note['bookId'] as String?,
+      title: note.book,
+      child: SafeArea(
         child: Center(
           child: SizedBox(
             width: 1300,

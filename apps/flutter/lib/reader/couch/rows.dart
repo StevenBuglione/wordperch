@@ -7,6 +7,7 @@ import '../../ui/wp_glyph.dart';
 abstract final class CouchText {
   static const page = 57.0;
   static const head = 40.0;
+  static const quote = 36.0;
   static const name = 31.0;
   static const body = 29.0;
   static const small = 24.0;
@@ -37,8 +38,10 @@ class CouchRow extends StatelessWidget {
     this.run, {
     this.detail,
     this.icon,
+    this.picture,
     this.value,
     this.trailing,
+    this.filled = false,
     this.chosen = false,
     this.here = false,
     this.first = false,
@@ -52,9 +55,10 @@ class CouchRow extends StatelessWidget {
   final String title;
   final String? detail, value;
   final IconData? icon, trailing;
+  final Widget? picture;
   final VoidCallback run;
   final VoidCallback? hold;
-  final bool chosen, here, first, serif;
+  final bool chosen, filled, here, first, serif;
   final int lines;
   final FocusNode? focusNode;
   final ValueChanged<bool>? focusChanged;
@@ -71,9 +75,9 @@ class CouchRow extends StatelessWidget {
         return Semantics(
           selected: chosen || here,
           child: Container(
-            decoration: here && !Standing.of(context)
+            decoration: (here || filled) && !Standing.of(context)
                 ? BoxDecoration(
-                    color: tone.ink.withValues(alpha: .1),
+                    color: tone.ink.withValues(alpha: here ? .1 : .08),
                     borderRadius: BorderRadius.circular(UiCorner.group),
                   )
                 : null,
@@ -84,6 +88,7 @@ class CouchRow extends StatelessWidget {
             child: Row(
               spacing: 20,
               children: [
+                ?picture,
                 if (icon case final glyph?)
                   WpGlyph(glyph, size: 32, color: tone.ink),
                 Expanded(
@@ -129,13 +134,23 @@ class CouchRow extends StatelessWidget {
 }
 
 class CouchNote extends StatelessWidget {
-  const CouchNote(this.title, this.line, {this.icon, super.key});
+  const CouchNote(
+    this.title,
+    this.line, {
+    this.icon,
+    this.alone = false,
+    super.key,
+  });
+  final bool alone;
   final String title;
   final String? line;
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) =>
+      alone ? Focus(debugLabel: 'Only words', child: _words()) : _words();
+
+  Widget _words() => Center(
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 860),
       child: Column(

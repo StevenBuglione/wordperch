@@ -38,6 +38,10 @@ impl Dirs {
         self.staging.join("whole-covers").join(sha)
     }
 
+    pub(in crate::api) fn sized_covers(&self) -> PathBuf {
+        self.staging.join("sized-covers")
+    }
+
     pub(in crate::api) fn extracted(&self, sha: &str) -> PathBuf {
         self.pages(sha).join("src")
     }

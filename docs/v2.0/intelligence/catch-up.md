@@ -35,7 +35,7 @@ The limit is the earlier of two places: the saved place, and what the reader is 
 
 ## Without AI
 
-`plain` is always there, from the book and the reader's own notes: the last whole sentences, the two nearest highlights, the newest note, and the last five chapters that have a name.
+`plain` is always there, from the book and the reader's own notes: the last whole sentences, the two nearest highlights, the newest note, and the last five numbered chapters that have a name. Chapter numbers are the printed ones, or 0 and left out: see [Which chapter](test-me.md#which-chapter).
 
 ## What the model gets
 
