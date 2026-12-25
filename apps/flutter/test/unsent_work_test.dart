@@ -1,68 +1,16 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/chat_drafts.dart';
 import 'package:wordperch_playground/data/notebook/page_desk.dart';
 import 'package:wordperch_playground/data/notebook/page_store.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
-import 'package:wordperch_playground/domain/app_lock.dart';
 import 'package:wordperch_playground/domain/chat_draft.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
 import 'package:wordperch_playground/domain/notebook/note_page.dart';
 
-import 'queue_fixture.dart';
 import 'support/fake_pages.dart';
-
-RegExp _rule(String path, String line) => RegExp(
-  RegExp(line)
-      .firstMatch(File(path).readAsStringSync())![1]!
-      .replaceAll(r'\\', r'\')
-      .replaceFirst('^wordperch[.]', '^'),
-);
-
-class _Phone extends MemoryStore {
-  _Phone(this.keeps, this.warns, this.erases);
-  final RegExp keeps, warns, erases;
-
-  @override
-  Future<void> access(List<String> wanted, Mutation change) {
-    if (!wanted.every(keeps.hasMatch)) throw const StorageFailure();
-    return super.access(wanted, change);
-  }
-
-  UnsentWork get warned => UnsentWork.count({
-    for (final MapEntry(:key, :value) in data.entries)
-      if (value != null && warns.stringMatch(key) == key) key: value,
-  });
-
-  Iterable<String> get left => data.entries
-      .where((kept) => kept.value != null && !erases.hasMatch(kept.key))
-      .map((kept) => kept.key);
-}
+import 'support/phone_store.dart';
 
 void main() {
-  const swift = 'ios/Runner', kotlin = 'android/app/src/main';
-  final phones = {
-    'iPhone': () => _Phone(
-      _rule('$swift/AppDelegate.swift', r'func displayKey[^"]*"([^"]+)"'),
-      _rule('$swift/LockBridge.swift', r'let unsent = "([^"]+)"'),
-      _rule('$swift/LockBridge.swift', r'let personal = "([^"]+)"'),
-    ),
-    'Android': () => _Phone(
-      _rule(
-        '$kotlin/java/com/wordperch/app/MainActivity.java',
-        r'boolean displayKey[^"]*"([^"]+)"',
-      ),
-      _rule(
-        '$kotlin/kotlin/com/wordperch/app/LockBridge.kt',
-        r'val UNSENT = Regex\("([^"]+)"',
-      ),
-      _rule(
-        '$kotlin/kotlin/com/wordperch/app/LockBridge.kt',
-        r'val PERSONAL = Regex\("([^"]+)"',
-      ),
-    ),
-  };
   final owner = ownerKey(
     Uri.parse('https://books.example'),
     'reader-1',
@@ -71,7 +19,7 @@ void main() {
   Future<void> settle() =>
       Future<void>.delayed(const Duration(milliseconds: 8));
 
-  for (final MapEntry(key: name, value: phone) in phones.entries) {
+  for (final MapEntry(key: name, value: phone) in PhoneStore.kinds.entries) {
     test(
       '$name keeps a page typed offline and warns before erasing it',
       () async {

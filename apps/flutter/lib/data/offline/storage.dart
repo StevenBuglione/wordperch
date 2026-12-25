@@ -72,11 +72,13 @@ class StoredQueue {
 
 const searchKeys = ['search.recent', 'search.found'];
 
-void forgetSearches(Map<String, String?> bucket) {
-  for (final key in searchKeys) {
+void forget(Bucket bucket, List<String> keys) {
+  for (final key in keys) {
     bucket[key] = null;
   }
 }
+
+void forgetSearches(Bucket bucket) => forget(bucket, searchKeys);
 
 Future<void> rememberOwner(QueueStore store, String? owner) async {
   try {

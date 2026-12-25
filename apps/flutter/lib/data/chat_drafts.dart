@@ -19,7 +19,8 @@ class ChatDrafts {
 
   final QueueStore? store;
   final String owner;
-  static const _key = 'chat.drafts', _place = 'chat.place';
+  static const unnamed = ['chat.drafts', 'chat.place'];
+  late final _key = 'chat.drafts.$owner', _place = 'chat.place.$owner';
   Map<String, ChatDraft> _drafts = const {};
   String? _last, _next;
   final _waiting = <String, ChatDraft>{}, _held = <String, ChatDraft>{};
@@ -88,8 +89,8 @@ class ChatDrafts {
         for (final MapEntry(:key, :value) in batch.entries) {
           _drafts = keepDraft(_drafts, key, value);
         }
-        bucket?[_key] = encode(_drafts);
-        if (place != null) bucket?[_place] = _last = place;
+        bucket[_key] = encode(_drafts);
+        if (place != null) bucket[_place] = _last = place;
       });
       _waiting.removeWhere((key, value) => identical(batch[key], value));
       _held.clear();
@@ -101,21 +102,20 @@ class ChatDrafts {
     }
   }
 
-  Future<bool> _access(void Function(Map<String, String?>? bucket) use) async {
+  Future<bool> _access(void Function(Bucket bucket) use) async {
     final storage = store;
     if (storage == null) {
-      use(null);
+      use({});
       return true;
     }
-    var mine = false;
     try {
-      await storage.access(['notes.lastReader', _key, _place], (bucket) {
-        mine = bucket['notes.lastReader'] == owner;
-        _drafts = mine ? decode(bucket[_key]) : const {};
-        _last = mine ? bucket[_place] : null;
-        use(mine ? bucket : null);
+      await storage.access([_key, _place, ...unnamed], (bucket) {
+        forget(bucket, unnamed);
+        _drafts = decode(bucket[_key]);
+        _last = bucket[_place];
+        use(bucket);
       });
-      return mine;
+      return true;
     } on Object catch (_) {
       return false;
     }
