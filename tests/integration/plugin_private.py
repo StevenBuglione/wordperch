@@ -47,12 +47,23 @@ def publish(work, env, host, users):
     execute("cosign", "generate-key-pair", "--output-key-prefix", "publisher")
     execute("cosign", "signing-config", "create", "--out", "offline.json")
 
-    def push(path, *args):
-        output = execute("oras", "push", "--ca-file", "ca.pem", "--format", "json", f"{host}/{path}:latest", *args)
+    def push(path, *args, tag="latest"):
+        output = execute("oras", "push", "--ca-file", "ca.pem", "--format", "json", f"{host}/{path}:{tag}", *args)
         digest = json.loads(output)["digest"]
         execute("cosign", "sign", "--yes", "--key", "publisher.key", "--signing-config", "offline.json",
                 "--registry-cacert", "ca.pem", f"{host}/{path}@{digest}")
         return digest
+
+    for name, media in (
+        ("instructions", "application/vnd.wordperch.agent.recipe.v1+json"),
+        ("evidence", "application/vnd.in-toto+json"),
+        ("blocked", "application/vnd.wordperch.plugin.blocked.v1+json"),
+    ):
+        body = work / f"{name}.json"
+        body.write_bytes((SHELF / "blocked.json").read_bytes() if name == "blocked"
+                         else json.dumps({"fixture": name}).encode())
+        digest = push("school/tools", "--artifact-type", media, f"{body.name}:{media}", tag=name)
+        (work / f"{name}.digest").write_text(digest)
 
     wasm = work / "wikipedia.wasm"
     wasm.write_bytes((SHELF / wasm.name).read_bytes())
@@ -71,8 +82,17 @@ def verify(work, host, users):
         "WP_TEST_SOURCE": host + "/school/tools",
         "WP_TEST_PASSWORD": users["reader"],
     }
-    subprocess.run([ROOT / "tools/dev/cargo", "nextest", "run", "--locked", "-p", "wordperch-plugins",
-                    "--test", "oci_private", "--run-ignored", "only"], cwd=ROOT, env=lab, check=True)
+    for name in ("instructions", "evidence", "blocked"):
+        lab[f"WP_TEST_{name.upper()}"] = (work / f"{name}.digest").read_text()
+    done = subprocess.run([ROOT / "tools/dev/cargo", "nextest", "run", "--locked", "-p", "wordperch-plugins",
+                           "--test", "oci_private", "--run-ignored", "only"], cwd=ROOT, env=lab,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    for username, password in users.items():
+        encoded = base64.b64encode(f"{username}:{password}".encode())
+        if password.encode() in done.stdout or encoded in done.stdout:
+            raise RuntimeError("A private test credential appeared in diagnostic output")
+    print(done.stdout.decode(errors="replace"), end="")
+    done.check_returncode()
 
 
 def probe():
@@ -118,7 +138,7 @@ def probe():
             try:
                 for _ in range(100):
                     if server.poll() is not None:
-                        raise RuntimeError(server.stdout.read().decode()[-680:])
+                        raise RuntimeError("The private registry exited before startup")
                     try:
                         if call("GET", "", "reader") == 200:
                             break
