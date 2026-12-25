@@ -43,6 +43,14 @@ void main() {
     expect(atChapterStart(null), isFalse);
   });
 
+  test('a chapter can start in the middle of a file', () {
+    const place = (href: 'part', offset: 1762, chapter: 24);
+    expect(atChapterStart(place), isFalse);
+    expect(atChapterStart(place, last: const BookLine('…', 23)), isTrue);
+    expect(atChapterStart(place, last: const BookLine('…', 24)), isFalse);
+    expect(atChapterStart(place, last: const BookLine('…', null)), isFalse);
+  });
+
   test('last lines read as one line and show a cut beginning', () {
     expect(linesRead('  The sea was\n\ncalm. '), 'The sea was calm.');
     expect(linesRead('was calm that night.'), '… was calm that night.');

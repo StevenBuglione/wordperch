@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -145,8 +147,8 @@ class _CouchTestPageState extends State<CouchTestPage> {
     final words = context.words, safe = MediaQuery.paddingOf(context);
     final count = widget.round.questions.length;
     return Positioned(
-      left: LineSizes.couch.edge,
-      right: LineSizes.couch.edge,
+      left: math.max(LineSizes.couch.edge, safe.left),
+      right: math.max(LineSizes.couch.edge, safe.right),
       bottom: safe.bottom,
       height: CouchButton.heightIn(context),
       child: Stack(
