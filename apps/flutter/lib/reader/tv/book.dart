@@ -1,0 +1,82 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/catalog.dart';
+import '../../data/reading_settings.dart' show ReadingWay;
+import '../../ui/motion.dart';
+import '../library_session.dart';
+import '../reading_session.dart';
+import '../tv_controls.dart';
+import '../tv_page.dart';
+import 'desk.dart';
+import 'foot.dart';
+import 'word.dart';
+
+class TvBook extends StatelessWidget {
+  const TvBook(
+    this.session,
+    this.book,
+    this.r,
+    this.tv, {
+    required this.shown,
+    required this.reveal,
+    required this.hide,
+    required this.busy,
+    required this.acts,
+    required this.page,
+    required this.listen,
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final ReadingSession r;
+  final TvControls tv;
+  final bool shown, busy;
+  final VoidCallback reveal, hide;
+  final TvActs acts;
+  final Widget Function() page, listen;
+
+  @override
+  Widget build(BuildContext context) => TvDesk(
+    tv,
+    shown: shown,
+    reveal: reveal,
+    hide: hide,
+    acts: acts,
+    child: TvShown(
+      shown,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          TweenAnimationBuilder<double>(
+            key: ValueKey(tv.way),
+            tween: Tween(begin: 0, end: 1),
+            duration: motion(context, 260),
+            curve: curve,
+            builder: (_, value, child) => Opacity(opacity: value, child: child),
+            child: RepaintBoundary(child: _stage()),
+          ),
+          if (busy) const _Wait(),
+        ],
+      ),
+    ),
+  );
+
+  Widget _stage() => switch (tv.way) {
+    ReadingWay.page => TvPage(book, r, covered: shown, child: page()),
+    ReadingWay.focus => TvWord(session, book, r),
+    ReadingWay.listen => listen(),
+  };
+}
+
+class _Wait extends StatelessWidget {
+  const _Wait();
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 1000),
+    curve: const Interval(.7, 1),
+    builder: (_, value, child) => Opacity(opacity: value, child: child),
+    child: const Center(child: CircularProgressIndicator.adaptive()),
+  );
+}

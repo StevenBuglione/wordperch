@@ -402,6 +402,7 @@ fn running_release() -> Release {
 
 async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Instant) -> anyhow::Result<Ended> {
     let restart = settings.api.upkeep.restart.clone();
+    let closing = settings.api.upkeep.closing.clone();
     wordperch_http::api::permissions_ready::<wordperch_server::Wired>().map_err(anyhow::Error::msg)?;
     let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
     let listener = listening::listen(settings.bind)
@@ -432,6 +433,7 @@ async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Ins
         () = restart.asked() => Ended::Restarting,
     };
     tracing::info!("stopping");
+    closing.begin();
     doors.close().await;
     closer.close().await;
     Ok(ended)

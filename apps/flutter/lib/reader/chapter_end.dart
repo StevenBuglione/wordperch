@@ -13,6 +13,7 @@ import 'i18n/language.dart';
 import 'kept_place.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
+import 'tv/go.dart';
 
 class ChapterEnd extends StatefulWidget {
   const ChapterEnd(
@@ -69,12 +70,6 @@ class _ChapterEnd extends State<ChapterEnd> {
       if (last && ModalRoute.of(context)?.isCurrent == true) {
         await finishBook(context, widget.session, widget.book);
       }
-      if (mounted &&
-          displayOf(context).couch &&
-          ModalRoute.of(context) is DialogRoute<void> &&
-          ModalRoute.of(context)?.isCurrent == true) {
-        Navigator.pop(context);
-      }
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
@@ -85,13 +80,8 @@ class _ChapterEnd extends State<ChapterEnd> {
   Future<void> _finishBook() async {
     if (busy) return;
     setState(() => busy = true);
-    final r = widget.reader;
-    unawaited(r.complete('page', automatic: true));
-    await keepPlace(context, r);
-    if (!mounted) return;
-    setState(() => busy = false);
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    await finishBook(context, widget.session, widget.book);
+    await finishReading(context, widget.session, widget.book, widget.reader);
+    if (mounted) setState(() => busy = false);
   }
 
   Widget _theEnd(BuildContext context) => Padding(
@@ -103,13 +93,13 @@ class _ChapterEnd extends State<ChapterEnd> {
           header: true,
           child: text(
             context.words.focusTurnEnd,
-            20,
+            displayOf(context).couch ? 57 : 20,
             color: pageInk(context, widget.reader),
             book: true,
             align: TextAlign.center,
           ),
         ),
-        gap(16),
+        gap(displayOf(context).couch ? 40 : 16),
         _finishButton(context),
       ],
     ),
@@ -117,6 +107,7 @@ class _ChapterEnd extends State<ChapterEnd> {
 
   Widget _finishButton(BuildContext context) {
     final name = context.words.readerFinishBook;
+    if (displayOf(context).couch) return TvGo(name, run: _finishBook);
     final (:background, :ink) = PageTone.of(
       context,
       widget.reader,
@@ -152,7 +143,7 @@ class _ChapterEnd extends State<ChapterEnd> {
 
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch, r = widget.reader;
+    final r = widget.reader;
     if (widget.closing) return _theEnd(context);
     final href = r.edition.chapters[r.section], number = r.chapter(href);
     final done = r.completed.contains(href),
@@ -164,7 +155,7 @@ class _ChapterEnd extends State<ChapterEnd> {
         : 'Complete chapter';
     final ink = pageInk(context, r);
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: tv ? 38 : 26),
+      padding: const EdgeInsets.symmetric(vertical: 26),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -174,7 +165,7 @@ class _ChapterEnd extends State<ChapterEnd> {
               number == null
                   ? context.words.readerChapterEndOfSection
                   : 'End of Chapter $number',
-              tv ? 40 : 20,
+              20,
               color: ink,
               book: true,
               align: TextAlign.center,
@@ -185,7 +176,7 @@ class _ChapterEnd extends State<ChapterEnd> {
             gap(10),
             text(
               context.words.readerChapterCompleted,
-              tv ? 25 : 15,
+              15,
               color: ink,
               lines: 2,
             ),
@@ -204,8 +195,6 @@ class _ChapterEnd extends State<ChapterEnd> {
                   done || number == null ? null : Icons.check,
                   finish,
                   primary: true,
-                  first: tv,
-                  tv: tv,
                 ),
                 if (number != null && widget.session.reader.canAsk)
                   action(
@@ -218,7 +207,6 @@ class _ChapterEnd extends State<ChapterEnd> {
                       r,
                       number,
                     ),
-                    tv: tv,
                     tint: ink,
                   ),
               ],
@@ -227,6 +215,18 @@ class _ChapterEnd extends State<ChapterEnd> {
       ),
     );
   }
+}
+
+Future<void> finishReading(
+  BuildContext context,
+  LibrarySession session,
+  CatalogBook book,
+  ReadingSession r,
+) async {
+  unawaited(r.complete('page', automatic: true));
+  await keepPlace(context, r);
+  if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+  await finishBook(context, session, book);
 }
 
 typedef ReviewEnd = ({(String, int)? passage});

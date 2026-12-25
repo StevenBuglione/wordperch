@@ -20,3 +20,12 @@ Future<Map<String, String>> thisDevice({required bool tv}) async {
   } on Object catch (_) {}
   return deviceHeaders('phone');
 }
+
+Future<String?> thisDeviceName() async {
+  try {
+    final name = (await platform.givenName())?.trim() ?? '';
+    return name.isEmpty ? null : name;
+  } on Object catch (_) {
+    return null;
+  }
+}

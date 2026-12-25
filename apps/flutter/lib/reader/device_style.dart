@@ -140,7 +140,8 @@ Tones interfaceTones(
 }) {
   final base = style?.tones ?? Tones.dark;
   final d = displayOf(context);
-  if (tv || !d.readerChrome) return base;
+  if (tv) return base == Tones.dark ? Tones.couch : base;
+  if (!d.readerChrome) return base;
   return base.forPhone(increasedContrast: MediaQuery.highContrastOf(context));
 }
 

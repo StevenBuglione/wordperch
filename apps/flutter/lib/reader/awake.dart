@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/device_screen.dart';
@@ -141,7 +142,7 @@ class StaysAwake extends StatefulWidget {
 class _StaysAwakeState extends State<StaysAwake> {
   ScreenAwake? awake;
   Object? turn;
-  bool shown = false;
+  bool shown = false, _remote = false;
 
   @override
   void initState() {
@@ -156,7 +157,14 @@ class _StaysAwakeState extends State<StaysAwake> {
     final found = AwakeScope.of(context);
     if (found != awake) awake?.need(this, null);
     awake = found;
-    shown = TickerMode.valuesOf(context).enabled && !displayOf(context).couch;
+    shown = TickerMode.valuesOf(context).enabled;
+    final remote = displayOf(context).couch;
+    if (remote != _remote) {
+      _remote = remote;
+      remote
+          ? HardwareKeyboard.instance.addHandler(_keyed)
+          : HardwareKeyboard.instance.removeHandler(_keyed);
+    }
     _follow();
   }
 
@@ -170,6 +178,11 @@ class _StaysAwakeState extends State<StaysAwake> {
     _follow();
   }
 
+  bool _keyed(KeyEvent event) {
+    if (shown && event is KeyDownEvent) awake?.touched();
+    return false;
+  }
+
   void _follow() {
     awake?.need(this, shown ? widget.need() : null);
     final now = widget.turn?.call();
@@ -180,6 +193,7 @@ class _StaysAwakeState extends State<StaysAwake> {
 
   @override
   void dispose() {
+    if (_remote) HardwareKeyboard.instance.removeHandler(_keyed);
     widget.watch?.removeListener(_follow);
     awake?.need(this, null);
     super.dispose();

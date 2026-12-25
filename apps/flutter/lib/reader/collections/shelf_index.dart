@@ -10,6 +10,7 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../collection_chrome.dart';
 import '../components.dart';
+import '../front/couch/shelf_page.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
@@ -25,6 +26,9 @@ void openShelf(
   String title, {
   bool list = false,
 }) {
+  if (displayOf(context).couch) {
+    return openCouchShelf(context, session, open, id, title, list: list);
+  }
   unawaited(
     showPage<void>(
       context,

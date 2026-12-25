@@ -5,10 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/pairing.dart';
 import '../data/reader_link.dart';
+import '../data/this_device.dart';
 import '../kit.dart';
+import '../ui/couch/button.dart';
 import '../ui/scan_code.dart';
 import 'components.dart';
 import 'cover_wall.dart';
+import 'front/couch/connect.dart';
 import 'i18n/language.dart';
 
 class PairScreen extends StatefulWidget {
@@ -21,11 +24,13 @@ class PairScreen extends StatefulWidget {
 }
 
 class _PairScreen extends State<PairScreen> {
+  static const _look = Duration(milliseconds: 1500);
   late final pairing = Pairing(widget.api);
+  late final Future<String?> _name = thisDeviceName();
   Json? offer;
   Timer? timer;
   String? error;
-  bool requesting = false, exchanging = false, renew = false;
+  bool requesting = false, exchanging = false, renew = false, ended = false;
   @override
   void initState() {
     super.initState();
@@ -55,7 +60,7 @@ class _PairScreen extends State<PairScreen> {
     try {
       if (old != null) await discard(old);
       if (!mounted) return;
-      final value = await pairing.request('WordPerch TV');
+      final value = await pairing.request(await _name ?? 'WordPerch TV');
       if (!mounted) {
         await discard(value);
         return;
@@ -70,7 +75,7 @@ class _PairScreen extends State<PairScreen> {
   }
 
   void schedule() {
-    timer = Timer(const Duration(seconds: 3), poll);
+    timer = Timer(_look, poll);
   }
 
   Future<void> poll() async {
@@ -87,7 +92,7 @@ class _PairScreen extends State<PairScreen> {
       }
     } on Object catch (e) {
       if (e is ApiFailure && e.status == 404) {
-        renew = true;
+        renew = ended = true;
       } else if (mounted) {
         setState(() => error = humanError(e));
       }
@@ -107,174 +112,148 @@ class _PairScreen extends State<PairScreen> {
   @override
   Widget build(BuildContext context) {
     final code = offer?['code'] as String?;
+    final words = context.words;
     return CoverWall(
       widget.api,
-      FittedBox(
-        child: SizedBox(
-          width: 1920,
-          height: 1080,
-          child: Stack(
-            children: [
-              const Positioned(
-                left: 90,
-                top: 250,
-                width: 820,
-                child: _Instructions(),
-              ),
-              Positioned(
-                left: 1270,
-                top: 220,
-                width: 560,
-                child: Column(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(28),
-                      child: ColoredBox(
-                        color: Colors.white,
-                        child: SizedBox.square(
-                          dimension: 480,
-                          child: code == null
-                              ? null
-                              : ScanCode(
-                                  readerLink(
-                                    widget.api,
-                                    query: {'pair': code},
-                                  ).toString(),
-                                  'Code to scan with your phone’s camera',
-                                  side: 480,
-                                ),
-                        ),
-                      ),
-                    ),
-                    gap(28),
-                    Text(
-                      'Or enter this code at ${widget.api.server.authority}',
-                      style: type(24, color: muted),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    gap(28),
-                    Semantics(
-                      liveRegion: true,
-                      label: code,
-                      excludeSemantics: code != null,
-                      child: text(
-                        code == null
-                            ? '···· ····'
-                            : code.replaceFirstMapped(
-                                RegExp(r'^(.{4})(.+)$'),
-                                (m) => '${m[1]} ${m[2]}',
-                              ),
-                        44,
-                        bold: true,
-                        phone: PhoneText.page,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Positioned(
-                left: 90,
-                top: 900,
-                width: 1040,
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: error == null ? white : Colors.redAccent,
-                      radius: 7,
-                    ),
-                    gap(14),
-                    Expanded(
-                      child: Semantics(
-                        liveRegion: true,
-                        child: text(
-                          error ??
-                              'Waiting for your phone. The code refreshes every few minutes.',
-                          24,
-                          color: muted,
-                          phone: PhoneText.heading,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Positioned(
-                right: 90,
-                bottom: 60,
-                child: Row(
-                  children: [
-                    action(
-                      context.words.setupPairNewCode,
+      SafeArea(
+        child: Row(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                child: _Instructions(
+                  error,
+                  ended: ended,
+                  buttons: [
+                    CouchButton(
+                      words.setupPairNewCode,
                       Icons.refresh,
                       start,
                       first: true,
-                      tv: true,
                     ),
-                    if (widget.changeServer != null) ...[
-                      gap(16),
-                      action(
-                        context.words.settingsUseOtherServer,
-                        null,
-                        widget.changeServer!,
-                        tv: true,
-                      ),
-                    ],
+                    if (widget.changeServer case final change?)
+                      CouchButton(words.settingsUseOtherServer, null, change),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+            gap(90),
+            SizedBox(width: 520, child: _code(words, code)),
+          ],
         ),
       ),
     );
   }
+
+  Widget _code(ReaderStrings words, String? code) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: ColoredBox(
+          color: Colors.white,
+          child: SizedBox.square(
+            dimension: 480,
+            child: code == null
+                ? null
+                : ScanCode(
+                    readerLink(widget.api, query: {'pair': code}).toString(),
+                    words.setupPairQr,
+                    side: 480,
+                  ),
+          ),
+        ),
+      ),
+      gap(30),
+      text(
+        words.tvPairType,
+        27,
+        color: Tones.of(context).secondary,
+        align: TextAlign.center,
+        lines: 2,
+      ),
+      gap(16),
+      Semantics(
+        liveRegion: true,
+        label: code,
+        excludeSemantics: code != null,
+        child: text(
+          code == null
+              ? '···· ····'
+              : code.replaceFirstMapped(
+                  RegExp(r'^(.{4})(.+)$'),
+                  (m) => '${m[1]} ${m[2]}',
+                ),
+          57,
+          weight: FontWeight.w700,
+          lines: 1,
+        ),
+      ),
+    ],
+  );
 }
 
 class _Instructions extends StatelessWidget {
-  const _Instructions();
+  const _Instructions(this.error, {required this.ended, required this.buttons});
+  final String? error;
+  final bool ended;
+  final List<Widget> buttons;
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      text('WordPerch', 30, bold: true, phone: PhoneText.title),
-      gap(28),
-      Semantics(
-        header: true,
-        child: text(context.words.settingsScanToSignIn, 56, bold: true),
-      ),
-      gap(28),
-      text(
-        context.words.clientUseYourPhoneSCamera,
-        30,
-        color: muted,
-        phone: PhoneText.title,
-      ),
-      gap(40),
-      for (final step in [
-        context.words.setupPairStepPoint,
-        context.words.accessPairStep,
-        context.words.setupPairStepApprove,
-      ].indexed)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 18),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: glass,
-                child: text(
-                  '${step.$1 + 1}',
-                  24,
-                  bold: true,
-                  phone: PhoneText.heading,
-                ),
-              ),
-              gap(18),
-              Expanded(child: text(step.$2, 26, phone: PhoneText.heading)),
-            ],
+  Widget build(BuildContext context) {
+    final words = context.words;
+    final tones = Tones.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const CouchBrand(),
+        gap(26),
+        Semantics(
+          header: true,
+          child: text(
+            words.setupPairTitle,
+            72,
+            weight: FontWeight.w700,
+            tracking: -1.4,
+            height: 1.1,
           ),
         ),
-    ],
-  );
+        gap(16),
+        text(words.setupPairCamera, 31, color: tones.secondary),
+        gap(40),
+        for (final (i, step) in [
+          words.setupPairStepPoint,
+          words.accessPairStep,
+          words.setupPairStepApprove,
+        ].indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 22),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: tones.ink.withValues(alpha: .12),
+                  child: text('${i + 1}', 27, weight: FontWeight.w600),
+                ),
+                gap(22),
+                Expanded(child: text(step, 29)),
+              ],
+            ),
+          ),
+        gap(26),
+        if (error case final problem?)
+          CouchProblem(problem)
+        else
+          Semantics(
+            liveRegion: true,
+            child: text(
+              ended ? words.tvPairNew : words.setupPairWaiting,
+              27,
+              color: tones.secondary,
+            ),
+          ),
+        gap(34),
+        Wrap(spacing: 20, runSpacing: 16, children: buttons),
+      ],
+    );
+  }
 }

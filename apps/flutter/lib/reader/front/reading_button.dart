@@ -10,7 +10,7 @@ import '../library_session.dart';
 import '../shelves.dart';
 import 'parts.dart';
 
-const _marks = {
+const readingMarks = {
   ReadingWay.focus: Icons.center_focus_strong_outlined,
   ReadingWay.listen: Icons.headphones,
   ReadingWay.page: Icons.menu_book,
@@ -64,7 +64,7 @@ class ReadingButton extends StatelessWidget {
       origin: AlignmentDirectional.topCenter,
       width: 220,
       items: [
-        for (final MapEntry(:key, :value) in _marks.entries)
+        for (final MapEntry(:key, :value) in readingMarks.entries)
           GlassMenuItem(key, names[key]!, value, checked: key == now),
       ],
     );
@@ -93,7 +93,7 @@ class ReadingButton extends StatelessWidget {
                   _ => words.libraryStartReading,
                 },
             _read,
-            icon: _marks[way],
+            icon: readingMarks[way],
             width: width,
             room: room,
             height: height,

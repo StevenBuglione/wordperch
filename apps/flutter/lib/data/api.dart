@@ -264,7 +264,11 @@ class Api {
         trace,
         took.elapsed,
         status: status,
-        waits: onChunk != null || archive != null || fontFile != null,
+        waits:
+            onChunk != null ||
+            archive != null ||
+            fontFile != null ||
+            query.containsKey('wait'),
       );
     }
 

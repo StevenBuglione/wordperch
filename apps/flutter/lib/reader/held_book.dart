@@ -23,6 +23,9 @@ enum HeldMove {
 
   const HeldMove(this.way);
   final ReadingWay? way;
+
+  static HeldMove? of(ReadingWay? way) =>
+      way == null ? null : values.where((move) => move.way == way).firstOrNull;
 }
 
 class HeldBook {

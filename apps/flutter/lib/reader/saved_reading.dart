@@ -36,17 +36,19 @@ class SavedReading {
     if (!r.changed || r.stopped.lookingBack) return true;
     final journal = r.journal, storage = r.downloads;
     final place = (href: r.href, offset: r.offset);
+    final waiting = r.waiting;
+    await waiting?.keep(
+      r.bookId,
+      edition: r.edition.id,
+      href: place.href,
+      offset: place.offset,
+      revision: journal.revision,
+    );
     bool ok;
     try {
       ok = await journal.save(place);
-      if (!ok &&
-          r.editions.api.isDisplay &&
-          journal.remote != null &&
-          !r.ahead(journal.remote!)) {
-        journal.acceptRevision();
-        ok = await journal.save(place);
-      }
     } on ApiFailure catch (e) {
+      if (waiting != null && e.unavailable) return true;
       if (storage == null || !e.unavailable) rethrow;
       final local = (
         href: place.href,
@@ -65,6 +67,10 @@ class SavedReading {
       }
       if (place == (href: r.href, offset: r.offset)) r.changed = false;
       return true;
+    }
+    if (ok) {
+      waiting?.serverTime(journal.saved?.at);
+      await waiting?.sent(r.bookId, href: place.href, offset: place.offset);
     }
     if (ok && storage != null && journal.saved != null) {
       final checkpoint = journal.saved!;

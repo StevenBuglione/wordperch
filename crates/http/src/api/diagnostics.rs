@@ -26,6 +26,7 @@ use super::support::private;
 use super::{Api, limit};
 use crate::Services;
 pub(super) use keep::spawn;
+pub(in crate::api) use watch::Waited;
 pub(crate) use watch::watched;
 pub(super) use work::{job, round};
 

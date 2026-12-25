@@ -143,6 +143,7 @@ copies::trait Copies< D : Db >::fn first_of (db : & D :: Conn , connection : & s
 copies::trait Copies< D : Db >::fn listed (db : & D :: Conn , connection : & str , chapter : & str) -> Result < Option < (String , String) > , D :: Error >
 copies::trait Copies< D : Db >::fn of (db : & D :: Conn , connection : & str , work : & str) -> Result < Option < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn open_to_all (db : & D :: Conn , book : & str) -> Result < Option < String > , D :: Error >
+copies::trait Copies< D : Db >::fn open_to_sources (db : & D :: Conn , connection : & str , chapter : & str) -> Result < bool , D :: Error >
 copies::trait Copies< D : Db >::fn private (db : & D :: Conn , work : & str) -> Result < bool , D :: Error >
 cover_checks::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum CoverState { None , Replaced , Original , }
 cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Due { pub copy : String , pub series : String , pub chapter : String , pub changed : String , }
@@ -214,6 +215,7 @@ fitting::trait Placing< D : Db >::fn placed (db : & D :: Conn , copy : & str) ->
 fitting::trait Placing< D : Db >::fn refused (db : & D :: Conn , copy : & str) -> Result < Refused , D :: Failure >
 fitting::trait Placing< D : Db >::fn shelf (db : & D :: Conn , view : & View , private : bool) -> Result < Shelf , D :: Failure >
 fitting::trait Placing< D : Db >::fn undo (db : & D :: Conn , copy : Copy < '_ >) -> Result < Placement , D :: Failure >
+fitting::trait Placing< D : Db >::fn wait (db : & D :: Conn , copy : & str) -> Result < () , D :: Failure >
 fonts::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Font { pub id : String , pub family : String , pub style : String , pub weight : i32 , pub italic : bool , pub variable : bool , pub format : String , pub file_name : String , pub scripts : Vec < String > , pub size : i64 , pub sha256 : String , pub created_at : i64 , }
 fonts::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Fonts { pub fonts : Vec < Font > , pub max_file_bytes : i64 , pub max_fonts : i32 , pub max_total_bytes : i64 , }
 fonts::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields)] pub struct Rename { pub family : String , }

@@ -334,6 +334,101 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/display/state",
+        parameters: &[],
+        operations: &[
+            Operation {
+                method: Method::Put,
+                id: "putDisplayState",
+                summary: None,
+                description: Some(
+                    "What the TV shows now, for the reader's phone. A TV sends it when something changes.",
+                ),
+                needs: Needs::Permission(Permission::ChangeOwn),
+                parameters: &[],
+                body: Some(Body {
+                    required: true,
+                    content: &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::DisplayStateInput>(),
+                    }],
+                }),
+                responses: &[
+                    reply("204", "Done", &[]),
+                    error("400"),
+                    error("401"),
+                    error("403"),
+                    error("404"),
+                    error("413"),
+                    error("415"),
+                    error("422"),
+                    error("503"),
+                ],
+                display: Display::No,
+            },
+            Operation {
+                method: Method::Delete,
+                id: "deleteDisplayState",
+                summary: None,
+                description: Some("The TV app is closing or the screen went off."),
+                needs: Needs::Permission(Permission::ChangeOwn),
+                parameters: &[],
+                body: None,
+                responses: &[reply("204", "Done", &[]), error("401"), error("403"), error("503")],
+                display: Display::No,
+            },
+        ],
+    },
+    PathItem {
+        path: "/api/v2/display/commands",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "getDisplayCommands",
+            summary: None,
+            description: Some(
+                "What the reader's phone asked this TV to do. The answer waits until there is something.",
+            ),
+            needs: Needs::Permission(Permission::ReadOwn),
+            parameters: &[
+                Parameter {
+                    name: "after",
+                    location: Location::Query,
+                    required: Some(false),
+                    description: Some(
+                        "The last request this TV carried out. It and the ones before it are not sent again.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+                },
+                Parameter {
+                    name: "wait",
+                    location: Location::Query,
+                    required: Some(false),
+                    description: Some("Seconds to wait for a request, 0 without it."),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer", "minimum": 0, "maximum": 15}"#),
+                },
+            ],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "OK",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::DisplayWaiting>(),
+                    }],
+                ),
+                error("400"),
+                error("401"),
+                error("422"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/display/editions/{edition}/chapters",
         parameters: &[],
         operations: &[Operation {

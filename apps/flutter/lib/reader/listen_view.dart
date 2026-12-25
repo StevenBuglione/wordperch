@@ -144,15 +144,7 @@ class _ListenView extends State<ListenView>
       builder: (c, _) {
         final p = player;
         if (displayOf(c).couch) {
-          return p.remaining > 0
-              ? SafeArea(child: _UpNext(p))
-              : TvListen(
-                  widget.session,
-                  widget.book,
-                  p,
-                  dock: widget.dock,
-                  minimize: widget.minimize == null ? null : minimize,
-                );
+          return TvListen(widget.session, widget.book, p);
         }
         return CallbackShortcuts(
           bindings: {
@@ -249,13 +241,18 @@ class _UpNext extends StatelessWidget {
       child: Column(
         children: [
           text(
-            'Chapter ${player.r.section + 2}',
+            chapterLine(context.words, player.r, (player.r.section + 1, 0)) ??
+                context.words.readerChapterNext,
             27,
             bold: true,
             phone: PhoneText.title,
           ),
           gap(12),
-          text('Starting in ${player.remaining}', 17, color: muted),
+          text(
+            context.words.tvListenStartsIn(player.remaining),
+            17,
+            color: muted,
+          ),
           gap(16),
           Wrap(
             spacing: 14,

@@ -8,6 +8,7 @@ use wordperch_store::migrations;
 
 use crate::Sources;
 
+mod books;
 mod languages;
 
 const NOW: i64 = 1_800_000_000;

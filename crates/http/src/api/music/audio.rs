@@ -123,11 +123,12 @@ async fn opened(found: &Found, track: &str, headers: &HeaderMap) -> Result<(Box<
 pub(super) async fn track<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
+    display: bool,
     source: &str,
     track: &str,
 ) -> Result<Response, Stop> {
     let access = api.music.access.subscribe();
-    let (reader, found) = asked(api, parts, source).await?;
+    let (reader, found) = asked(api, parts, display, source).await?;
     if !found.can().streams() {
         return Err(refused(&Failure::NotSupported));
     }

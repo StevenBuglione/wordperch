@@ -10,10 +10,8 @@ import 'display_options.dart';
 import 'focus/canvas.dart';
 import 'focus/frame.dart';
 import 'focus/menu.dart';
-import 'focus/remote.dart';
 import 'library_session.dart';
 import 'page_room.dart';
-import 'reading_dock.dart';
 import 'reading_session.dart';
 
 class ReadingFrame extends StatelessWidget {
@@ -28,7 +26,6 @@ class ReadingFrame extends StatelessWidget {
     required this.busy,
     required this.page,
     required this.dock,
-    this.remoteDock,
     this.extras,
     super.key,
   });
@@ -39,7 +36,6 @@ class ReadingFrame extends StatelessWidget {
   final VoidCallback close, escape, find;
   final bool controls, busy;
   final Widget? page;
-  final ReadingDock? remoteDock;
   final List<PlayerAction> Function(BuildContext trigger)? extras;
   final Widget Function({ValueChanged<BuildContext>? display}) dock;
 
@@ -51,9 +47,7 @@ class ReadingFrame extends StatelessWidget {
     final content = SafeArea(
       top: !edges,
       bottom: !edges,
-      child: r.focus && d.couch
-          ? RemotePlayer(session, book, r, dock: remoteDock)
-          : r.focus
+      child: r.focus
           ? FocusFrame(
               session,
               book,
@@ -68,7 +62,7 @@ class ReadingFrame extends StatelessWidget {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): escape,
-        if (pageMode && !d.couch) ...{
+        if (pageMode) ...{
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): find,
           const SingleActivator(LogicalKeyboardKey.keyF, meta: true): find,
           if (!controls) ...{
@@ -91,10 +85,6 @@ class ReadingFrame extends StatelessWidget {
             },
           },
         },
-        if (d.couch && r.playing) ...{
-          const SingleActivator(LogicalKeyboardKey.select): r.pause,
-          const SingleActivator(LogicalKeyboardKey.enter): r.pause,
-        },
         if (r.focus)
           const SingleActivator(LogicalKeyboardKey.mediaPlayPause): r.toggle,
         if (r.focus) ...{
@@ -103,16 +93,14 @@ class ReadingFrame extends StatelessWidget {
               r.sentence(-1),
           const SingleActivator(LogicalKeyboardKey.mediaFastForward): () =>
               r.sentence(1),
-          if (!d.couch) ...{
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-                r.sentence(-1),
-            const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-                r.sentence(1),
-          },
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+              r.sentence(-1),
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+              r.sentence(1),
         },
       },
       child: Focus(
-        autofocus: !d.couch || r.focus,
+        autofocus: true,
         child: r.focus && d.mobile
             ? ListenableBuilder(
                 listenable: r.turns,

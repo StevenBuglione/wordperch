@@ -14,6 +14,7 @@ import '../ask.dart';
 import '../ask_controller.dart';
 import '../components.dart';
 import '../composer/switch.dart';
+import '../couch/talk_page.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import 'pane_motion.dart';
@@ -37,6 +38,15 @@ Future<void> askFromReading(
   if (!session.api.isDisplay && !displayOf(context).couch && host != null) {
     host.open(ReadingQuestion(prompt: prompt, chapter: chapter));
     return;
+  }
+  if (displayOf(context).couch) {
+    return openCouchTalk(
+      context,
+      session,
+      book: book,
+      question: prompt,
+      chapter: chapter,
+    );
   }
   await showPage<void>(
     context,

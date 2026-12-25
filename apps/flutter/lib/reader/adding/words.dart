@@ -79,7 +79,12 @@ Said? said(BuildContext context, Arrival arrival, AddingLimits limits) {
     ArrivalStage.failed => Said(_problem(words, arrival.problem, limits.bytes)),
     ArrivalStage.added => switch (arrival.fit?.told) {
       final change? => _fitted(words, arrival, change),
-      null => Said(words.addingOnShelf),
+      null => Said(switch (arrival.lookup?.identity) {
+        BookIdentity.looking => words.addingLooking,
+        BookIdentity.certain => words.addingFilled,
+        BookIdentity.unknown => words.addingUnknown,
+        BookIdentity.asking || null => words.addingOnShelf,
+      }),
     },
   };
 }
@@ -97,6 +102,12 @@ Asked asked(ReaderStrings words, Arrival arrival, BookQuestion question) {
       ask: question.single ? words.addingAskOneBook : words.addingAskBook,
       clue: whose,
     ),
+    QuestionAbout.record => (
+      ask: question.single ? words.addingAskOneBook : words.addingAskRecord,
+      clue: book.author.isEmpty
+          ? words.addingFileOnlySays(arrival.subject)
+          : whose,
+    ),
     QuestionAbout.series => (ask: words.addingAskSeries, clue: whose),
     QuestionAbout.author when question.single => (
       ask: words.addingAskOneAuthor(arrival.subject),
@@ -112,17 +123,65 @@ Asked asked(ReaderStrings words, Arrival arrival, BookQuestion question) {
 }
 
 Asked wanted(ReaderStrings words, Arrival arrival, BookQuestion question) =>
-    question.about == QuestionAbout.author
-    ? (
+    switch (question.about) {
+      QuestionAbout.author => (
         ask: words.addingFindAuthor(arrival.subject),
         clue: words.addingFindAuthorWhere,
-      )
-    : (ask: words.addingFindBook, clue: words.addingFindBookWhere);
+      ),
+      QuestionAbout.record => (
+        ask: words.addingAskRecord,
+        clue: words.addingFindRecordWhere,
+      ),
+      _ => (ask: words.addingFindBook, clue: words.addingFindBookWhere),
+    };
+
+typedef RecordLine = ({String name, String note});
+
+RecordLine recordLine(
+  ReaderStrings words,
+  BookChoice choice,
+  List<BookChoice> among, {
+  bool from = false,
+}) {
+  bool same(BookChoice one, String Function(BookChoice) said) =>
+      said(one).toLowerCase() == said(choice).toLowerCase();
+  final others = among.where((one) => one.id != choice.id);
+  final oneTitle =
+      among.length > 1 &&
+      choice.author.isNotEmpty &&
+      others.every((one) => same(one, (it) => it.name)) &&
+      others.any((one) => !same(one, (it) => it.author));
+  final volumes = others.any(
+    (one) => same(one, (it) => it.name) && one.number != choice.number,
+  );
+  final number = choice.number;
+  final title = volumes && number != null
+      ? words.addingFactSeriesBook(choice.name, volume(number))
+      : choice.name;
+  final unclear = others.any(
+    (one) => same(one, (it) => '${it.name}\n${it.author}\n${it.year}'),
+  );
+  final leads = oneTitle && !volumes;
+  final note = [
+    if (!leads && choice.author.isNotEmpty) choice.author,
+    if (choice.year.isNotEmpty) choice.year,
+  ].join(', ');
+  final source = from || unclear ? choice.source : null;
+  return (
+    name: leads ? choice.author : title,
+    note: switch (source) {
+      null => note,
+      final name when note.isEmpty => words.addingFromSource(name),
+      final name => words.addingRecordFrom(note, name),
+    },
+  );
+}
 
 String noneOf(ReaderStrings words, BookQuestion question) =>
     switch (question.about) {
-      QuestionAbout.book when question.single => words.addingAnotherBook,
-      QuestionAbout.book => words.addingNoneOfThese,
+      QuestionAbout.book ||
+      QuestionAbout.record when question.single => words.addingAnotherBook,
+      QuestionAbout.book || QuestionAbout.record => words.addingNoneOfThese,
       QuestionAbout.series => words.addingOnItsOwn,
       QuestionAbout.author => words.addingSomeoneElse,
     };

@@ -259,8 +259,8 @@ fn answered(now: Now) -> Response {
 }
 
 macro_rules! player {
-    ($api:expr, $parts:expr, $source:expr => $player:ident, $does:expr) => {{
-        let (reader, found) = asked($api, $parts, $source).await?;
+    ($api:expr, $parts:expr, $display:expr, $source:expr => $player:ident, $does:expr) => {{
+        let (reader, found) = asked($api, $parts, $display, $source).await?;
         let $player = Player {
             api: $api,
             reader: &reader,
@@ -270,17 +270,27 @@ macro_rules! player {
     }};
 }
 
-pub(super) async fn playing<S: Services>(api: &Arc<Api<S>>, parts: &Parts, source: &str) -> Result<Response, Stop> {
-    player!(api, parts, source => player, Ok(answered(player.now().await?)))
+pub(super) async fn playing<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    source: &str,
+) -> Result<Response, Stop> {
+    player!(api, parts, display, source => player, Ok(answered(player.now().await?)))
 }
 
-pub(super) async fn command<S: Services>(api: &Arc<Api<S>>, call: &mut Call, source: &str) -> Result<Response, Stop> {
+pub(super) async fn command<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+    source: &str,
+) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
     let command: MusicCommand = call.json(4096, "invalid_music_request").await?;
     let command = command_of(command).ok_or_else(invalid)?;
-    player!(api, &call.parts, source => player, {
+    player!(api, &call.parts, display, source => player, {
         player.tell(&command).await?;
         Ok(answered(player.now().await?))
     })
@@ -289,9 +299,10 @@ pub(super) async fn command<S: Services>(api: &Arc<Api<S>>, call: &mut Call, sou
 pub(super) async fn destinations<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
+    display: bool,
     source: &str,
 ) -> Result<Response, Stop> {
-    player!(api, parts, source => player, player.listed().await)
+    player!(api, parts, display, source => player, player.listed().await)
 }
 
 pub(super) async fn choose<S: Services>(api: &Arc<Api<S>>, call: &mut Call, source: &str) -> Result<Response, Stop> {
@@ -299,7 +310,7 @@ pub(super) async fn choose<S: Services>(api: &Arc<Api<S>>, call: &mut Call, sour
         return Err(untrusted());
     }
     let choice: MusicDestinationChoice = call.json(4096, "invalid_music_request").await?;
-    player!(api, &call.parts, source => player, {
+    player!(api, &call.parts, false, source => player, {
         if !player.has_places() {
             return Err(refused(&Failure::NotSupported));
         }
@@ -312,7 +323,7 @@ pub(super) async fn leave<S: Services>(api: &Arc<Api<S>>, parts: &Parts, source:
     if !trusted(api, parts) {
         return Err(untrusted());
     }
-    player!(api, parts, source => player, {
+    player!(api, parts, false, source => player, {
         if !player.has_places() {
             return Err(refused(&Failure::NotSupported));
         }
