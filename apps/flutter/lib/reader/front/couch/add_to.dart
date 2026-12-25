@@ -1,0 +1,134 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../data/discovery.dart';
+import '../../../kit.dart';
+import '../../../ui/couch/panel.dart';
+import '../../components.dart';
+import '../../couch/rows.dart';
+import '../../i18n/language.dart';
+import '../../library_session.dart';
+
+Future<T?> showAddTo<T>(
+  BuildContext context,
+  LibrarySession session,
+  String book,
+) => showCouchPanel<T>(
+  context,
+  dismiss: context.words.commonClose,
+  builder: (_) => AddTo(session, book),
+);
+
+typedef _Holder = ({String id, String name, bool holds});
+
+class AddTo extends StatefulWidget {
+  const AddTo(this.session, this.book, {super.key});
+  final LibrarySession session;
+  final String book;
+
+  @override
+  State<AddTo> createState() => _AddToState();
+}
+
+class _AddToState extends State<AddTo> {
+  late Future<bool> _asked = _load();
+  List<_Holder> _own = const [];
+  final _busy = <String>{};
+
+  Future<bool> _load() async {
+    final data = await widget.session.shelves.shelves(book: widget.book);
+    _own = [
+      for (final one in items(data, 'mine'))
+        if (one['kind'] == 'collection')
+          (
+            id: one['id'] as String,
+            name: one['name'] as String,
+            holds: one['holds'] == true,
+          ),
+    ];
+    return true;
+  }
+
+  void _mark(String id, {required bool holds}) => _own = [
+    for (final one in _own)
+      one.id == id ? (id: id, name: one.name, holds: holds) : one,
+  ];
+
+  Future<void> _turn(_Holder one) async {
+    if (!_busy.add(one.id)) return;
+    final session = widget.session;
+    setState(() => _mark(one.id, holds: !one.holds));
+    try {
+      await session.shelves.change(one.id, widget.book, remove: one.holds);
+      session.refresh();
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _mark(one.id, holds: one.holds));
+        toast(context, humanError(error));
+      }
+    } finally {
+      _busy.remove(one.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Pending(
+    _asked,
+    (_) => _page(context),
+    retry: () => setState(() => _asked = _load()),
+  );
+
+  Widget _page(BuildContext context) {
+    final words = context.words;
+    if (_own.isEmpty) {
+      return CouchPages(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 24,
+          children: [
+            _title(words.libraryMenuAddToCollection),
+            text(
+              words.couchNoCollections,
+              CouchText.body,
+              color: Tones.of(context).secondary,
+              height: 1.4,
+            ),
+          ],
+        ),
+      );
+    }
+    return FocusTraversalGroup(
+      policy: ReadingOrderTraversalPolicy(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(56, 52, 56, 24),
+            child: _title(words.libraryMenuAddToCollection),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(30, 0, 30, 48),
+              children: [
+                for (final (i, one) in _own.indexed)
+                  CouchRow(
+                    one.name,
+                    () => unawaited(_turn(one)),
+                    chosen: one.holds,
+                    first: i == 0,
+                    key: ValueKey(one.id),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _title(String words) => Semantics(
+    header: true,
+    child: text(words, 46, weight: FontWeight.w700, tracking: -1.2, lines: 2),
+  );
+}

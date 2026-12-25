@@ -1,0 +1,167 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/reader/book_actions.dart';
+import 'package:wordperch_playground/reader/front/couch/add_to.dart';
+
+import 'support/couch.dart';
+import 'support/front_library.dart';
+
+http.Response _json(Object body, [int status = 200]) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json'},
+);
+
+Map<String, Object> _shelf(String id, String name, Set<String> held) => {
+  'id': id,
+  'name': name,
+  'kind': 'collection',
+  'count': 1,
+  'shared': false,
+  'home': false,
+  'holds': held.contains(id),
+};
+
+Future<void> _held(
+  WidgetTester tester,
+  Future<void> Function(Couch couch, List<String> sent) body, {
+  Set<String>? held,
+  int refused = 200,
+}) {
+  final server = FrontServer(FrontServer.shelf(20));
+  final sent = <String>[];
+  return Couch.app(
+    tester,
+    replies: {
+      '*': (http.BaseRequest asked) {
+        final path = asked.url.path.split('/display/').last;
+        if (path == 'me/shelves' && held != null) {
+          return _json({
+            'mine': [
+              _shelf('shelf-evening', 'Evenings', held),
+              _shelf('shelf-summer', 'Summer', held),
+            ],
+            'shared': <Object>[],
+          });
+        }
+        if (path.endsWith('/marks') && asked.method == 'GET') {
+          return _json({'finished': false, 'next': false, 'hidden': false});
+        }
+        if (asked.method != 'GET') {
+          final said = asked is http.Request ? asked.body : '';
+          if (path.startsWith('me/books/') || path.endsWith('/books')) {
+            sent.add('${asked.method} $path $said');
+          }
+          if (path.startsWith('me/books/')) {
+            return _json(jsonDecode(said) as Object);
+          }
+          if (path.endsWith('/books')) {
+            if (refused != 200) return _json({'code': 'shelf_full'}, refused);
+            final id = path.split('/')[2];
+            said.contains('add') ? held?.add(id) : held?.remove(id);
+            return _json(_shelf(id, 'Evenings', held ?? {}));
+          }
+          return null;
+        }
+        return server.call(
+          http.Request(
+            asked.method,
+            Uri.parse('${asked.url}'.replaceFirst('/display/', '/')),
+          ),
+        );
+      },
+    },
+    (couch) async {
+      await couch.menu('Library');
+      await couch.along(Remote.arrowDown, 'All Books');
+      await couch.settle();
+      await couch.press(Remote.arrowRight);
+      await couch.holdOk();
+      await body(couch, sent);
+    },
+  );
+}
+
+void main() {
+  testWidgets('a held book is marked finished without leaving the shelf', (
+    tester,
+  ) async {
+    await _held(tester, (couch, sent) async {
+      await couch.along(Remote.arrowDown, 'Your rating', most: 5);
+      await couch.along(Remote.arrowDown, 'Mark as finished', most: 2);
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(sent.single, endsWith('{"finished":true}'));
+      expect(find.byType(BookActions), findsNothing);
+      expect(couch.focused, startsWith('Tide '));
+    });
+  });
+
+  testWidgets('a held book is rated from its menu', (tester) async {
+    await _held(tester, (couch, sent) async {
+      await couch.along(Remote.arrowDown, 'Your rating', most: 5);
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(couch.lit, hasLength(1));
+      await couch.along(Remote.arrowDown, 'Loved it', most: 3);
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(sent.single, endsWith('{"rating":"loved"}'));
+      expect(couch.focused, startsWith('Tide '));
+    });
+  });
+
+  testWidgets('a held book goes into a collection and out again', (
+    tester,
+  ) async {
+    final held = <String>{'shelf-summer'};
+    await _held(tester, held: held, (couch, sent) async {
+      await couch.along(Remote.arrowDown, 'Add to collection', most: 4);
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(find.byType(AddTo), findsOneWidget);
+      expect(couch.lit, ['Evenings']);
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(held, {'shelf-evening', 'shelf-summer'});
+      expect(couch.lit, ['Evenings']);
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(held, {'shelf-summer'});
+      expect(sent, hasLength(2));
+      await couch.back();
+      expect(find.byType(AddTo), findsNothing);
+      expect(couch.lit, hasLength(1));
+    });
+  });
+
+  testWidgets('a refused change is taken back and said', (tester) async {
+    await _held(tester, held: {}, refused: 422, (couch, sent) async {
+      await couch.along(Remote.arrowDown, 'Add to collection', most: 4);
+      await couch.press(Remote.select);
+      await couch.settle();
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(sent, hasLength(1));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Evenings').first),
+        isNot(isSemantics(isSelected: true)),
+      );
+    });
+  });
+
+  testWidgets('without collections the panel says where to make one', (
+    tester,
+  ) async {
+    await _held(tester, (couch, sent) async {
+      await couch.along(Remote.arrowDown, 'Add to collection', most: 4);
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(find.textContaining('no collections yet'), findsOneWidget);
+      await couch.back();
+      expect(find.byType(AddTo), findsNothing);
+    });
+  });
+}

@@ -8,6 +8,7 @@ import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/reader/front/couch/book.dart';
 import 'package:wordperch_playground/reader/front/couch/chapters.dart';
+import 'package:wordperch_playground/reader/front/couch/details.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 
 import 'support/couch.dart';
@@ -156,6 +157,34 @@ void main() {
     expect(card('10m'), findsWidgets);
   });
 
+  testWidgets('Details lists only what is known about the book', (
+    tester,
+  ) async {
+    final json = _book()
+      ..['about'] = {
+        'year': 1999,
+        'language': 'en',
+        'pages': 1204,
+        'genres': ['Sea', 'Letters'],
+      };
+    final couch = await Couch.page(
+      tester,
+      CouchDetails(Details.fromJson(json)),
+    );
+    await couch.settle();
+    for (final line in [
+      'A. Writer',
+      '1999',
+      'English',
+      '1,204',
+      'Sea, Letters',
+    ]) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
+    expect(find.text('ISBN'), findsNothing);
+    expect(find.text('Series'), findsNothing);
+  });
+
   testWidgets('More leads to the author and the series when there is one', (
     tester,
   ) async {
@@ -171,8 +200,12 @@ void main() {
       ..._book(),
       'series': {'id': 4, 'name': 'Shores', 'books': <Json>[]},
     };
-    expect(await told(series), ['By A. Writer', 'Shores series']);
-    expect(await told(_book()), ['By A. Writer']);
-    expect(await told(series, doors: false), isEmpty);
+    expect(await told(series), [
+      'By A. Writer',
+      'Shores series',
+      'Book details',
+    ]);
+    expect(await told(_book()), ['By A. Writer', 'Book details']);
+    expect(await told(series, doors: false), ['Book details']);
   });
 }

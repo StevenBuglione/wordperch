@@ -8026,5 +8026,9 @@
   "couchGoalMinutes": {
     "en": "Your goal is %1$d minutes",
     "es": "Tu objetivo es %1$d minutos"
+  },
+  "couchNoCollections": {
+    "en": "You have no collections yet. Make one on your phone, then add books to it here.",
+    "es": "Aún no tienes colecciones. Crea una en tu teléfono y luego añade libros aquí."
   }
 }
