@@ -8454,5 +8454,25 @@
   "couchMarkedMany": {
     "en": "%1$d highlights",
     "es": "%1$d subrayados"
+  },
+  "tvPauseFocusHere": {
+    "en": "Focus from here",
+    "es": "Focus desde aquí"
+  },
+  "tvPauseFromStart": {
+    "en": "From the start of the chapter",
+    "es": "Desde el principio del capítulo"
+  },
+  "tvPauseBookPage": {
+    "en": "Book page",
+    "es": "Página del libro"
+  },
+  "tvPauseReadPage": {
+    "en": "Read as a page",
+    "es": "Leer como página"
+  },
+  "tvPauseRest": {
+    "en": "Everything else",
+    "es": "Todo lo demás"
   }
 }

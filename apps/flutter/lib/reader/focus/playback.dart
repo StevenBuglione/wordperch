@@ -29,6 +29,7 @@ class FocusPlayback {
   bool sentences = false;
   bool mobilePace = false, easesIn = false;
   int _shown = 0;
+  Duration lead = Duration.zero;
   int get speed => mobilePace ? settings.phoneSpeed : settings.speed;
   int? previewPace;
   bool get playing => _timer != null || _speaker != null;
@@ -119,7 +120,9 @@ class FocusPlayback {
       previewPace ?? speed,
       linger: settings.linger,
     );
-    _timer = Timer(easesIn ? delay * focusEase(_shown++) : delay, () {
+    final waits = lead;
+    lead = Duration.zero;
+    _timer = Timer(waits + (easesIn ? delay * focusEase(_shown++) : delay), () {
       if (_advance(end)) {
         _schedule();
         changed();

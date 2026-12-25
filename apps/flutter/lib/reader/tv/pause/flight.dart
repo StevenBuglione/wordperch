@@ -36,6 +36,7 @@ class PauseScene {
 
   late final TextPainter _now;
   TextPainter? _before, _after, _gold;
+  bool _broken = false;
   late final double _top;
   Offset _goldAt = Offset.zero;
   Rect _box = Rect.zero;
@@ -89,7 +90,7 @@ class PauseScene {
           TextSpan(text: said.substring(0, mark.start)),
           TextSpan(
             text: said.substring(mark.start, mark.end),
-            style: const TextStyle(color: Color(0x00000000)),
+            style: TextStyle(color: _broken ? golden : const Color(0x00000000)),
           ),
           TextSpan(text: said.substring(mark.end)),
         ],
@@ -100,6 +101,14 @@ class PauseScene {
       points -= 4;
       now.dispose();
       now = _lay(sentence());
+    }
+    if (mark != null) {
+      final boxes = _boxes(now, mark);
+      _broken = boxes.any((box) => (box.top - boxes.first.top).abs() > 1);
+      if (_broken) {
+        now.dispose();
+        now = _lay(sentence());
+      }
     }
     _now = now;
     _top = area.top + math.max(0, (area.height - _now.height) / 2);
@@ -112,12 +121,9 @@ class PauseScene {
       _after = _beside(_said(sentences[index + 1]), below, fromEnd: false);
     }
     if (mark == null) return;
-    final box = _now
-        .getBoxesForSelection(
-          TextSelection(baseOffset: mark.start, extentOffset: mark.end),
-        )
-        .first
-        .toRect();
+    final box = _boxes(now, mark).first;
+    _box = box.shift(Offset(area.left, _top));
+    if (_broken) return;
     final one = _lay(
       TextSpan(
         text: said.substring(mark.start, mark.end),
@@ -132,8 +138,14 @@ class PauseScene {
       orElse: () => lines.last,
     );
     _goldAt = Offset(box.left, line.baseline - _line);
-    _box = box.shift(Offset(area.left, _top));
   }
+
+  static List<Rect> _boxes(TextPainter painter, ReadRange mark) => [
+    for (final box in painter.getBoxesForSelection(
+      TextSelection(baseOffset: mark.start, extentOffset: mark.end),
+    ))
+      box.toRect(),
+  ];
 
   TextPainter? _beside(String said, double room, {required bool fromEnd}) {
     final style = type(
@@ -163,7 +175,10 @@ class PauseScene {
     return null;
   }
 
-  Offset get heart => _gold == null ? area.center : _box.center;
+  Offset get heart => _box.isEmpty ? area.center : _box.center;
+
+  double get top => _top;
+  double get height => _now.height;
 
   void paintWords(Canvas canvas) {
     _before?.paint(
@@ -183,6 +198,8 @@ class PauseScene {
     }
   }
 }
+
+typedef _Mark = ({TextPainter sign, Offset start, Offset end, double scale});
 
 typedef _Letter = ({
   TextPainter from,
@@ -217,7 +234,7 @@ class PausedFlight {
   final PauseScene scene;
   late final TextPainter _from;
   late final Offset _start;
-  final _letters = <_Letter>[], _marks = <(TextPainter, Offset)>[];
+  final _letters = <_Letter>[], _marks = <_Mark>[];
 
   static const _waist = .84;
   static final _joined = RegExp(
@@ -241,19 +258,6 @@ class PausedFlight {
     TextStyle worn(int at) => span.style!.merge(
       span.getSpanForPosition(TextPosition(offset: at))?.style,
     );
-    for (var i = 0; i < said.length; i++) {
-      if (i >= skipped && i < skipped + kept.length) continue;
-      final box = _from
-          .getBoxesForSelection(
-            TextSelection(baseOffset: i, extentOffset: i + 1),
-          )
-          .firstOrNull;
-      if (box == null) continue;
-      _marks.add((
-        _one(TextSpan(text: said[i], style: worn(i)), scaler),
-        _start + Offset(box.left, 0),
-      ));
-    }
     var at = 0;
     for (final sign in kept.characters) {
       Rect? box(TextPainter painter, int from) => painter
@@ -282,6 +286,39 @@ class PausedFlight {
       ));
       at += sign.length;
     }
+    _follow(said, skipped, kept.length, worn, scaler);
+  }
+
+  static double _shrinks(_Letter one) =>
+      one.to.text!.style!.fontSize! / one.from.text!.style!.fontSize! * _waist;
+
+  void _follow(
+    String said,
+    int from,
+    int length,
+    TextStyle Function(int at) worn,
+    TextScaler scaler,
+  ) {
+    final line = _from.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    for (var i = 0; i < said.length; i++) {
+      if (i >= from && i < from + length) continue;
+      final box = _from
+          .getBoxesForSelection(
+            TextSelection(baseOffset: i, extentOffset: i + 1),
+          )
+          .firstOrNull
+          ?.toRect();
+      if (box == null) continue;
+      final beside = i < from ? _letters.first : _letters.last;
+      final scale = _shrinks(beside);
+      final start = _start + Offset(box.center.dx, line);
+      _marks.add((
+        sign: _one(TextSpan(text: said[i], style: worn(i)), scaler),
+        start: start,
+        end: beside.end + (start - beside.start) * scale,
+        scale: scale,
+      ));
+    }
   }
 
   static double _part(double t, double from, double to) =>
@@ -298,43 +335,38 @@ class PausedFlight {
       });
     }
     final moved = Curves.easeInOutCubicEmphasized.transform(t);
-    void every(bool landing, double strength) => _faded(
-      canvas,
-      screen,
-      strength,
-      () {
-        for (final one in _letters) {
-          final painter = landing ? one.to : one.from;
-          final whole =
-              one.to.text!.style!.fontSize! /
-              one.from.text!.style!.fontSize! *
-              _waist;
-          final scale = landing
-              ? 1 / whole + (1 - 1 / whole) * moved
-              : 1 + (whole - 1) * moved;
-          final spot = Offset.lerp(one.start, one.end, moved)!;
-          canvas
-            ..save()
-            ..translate(spot.dx, spot.dy)
-            ..scale(scale);
-          painter.paint(
-            canvas,
-            Offset(
-              -painter.width / 2,
-              -painter.computeDistanceToActualBaseline(TextBaseline.alphabetic),
-            ),
-          );
-          canvas.restore();
-        }
-      },
-    );
-    _faded(canvas, screen, 1 - _part(t, 0, .16), () {
-      for (final (mark, spot) in _marks) {
-        mark.paint(canvas, spot);
+    void set(TextPainter sign, Offset from, Offset to, double scale) {
+      final spot = Offset.lerp(from, to, moved)!;
+      canvas
+        ..save()
+        ..translate(spot.dx, spot.dy)
+        ..scale(scale);
+      sign.paint(
+        canvas,
+        Offset(
+          -sign.width / 2,
+          -sign.computeDistanceToActualBaseline(TextBaseline.alphabetic),
+        ),
+      );
+      canvas.restore();
+    }
+
+    _faded(canvas, screen, 1 - _part(t, 0, .2), () {
+      for (final mark in _marks) {
+        set(mark.sign, mark.start, mark.end, 1 + (mark.scale - 1) * moved);
       }
     });
-    every(false, 1 - _part(t, .2, .36));
-    every(true, _part(t, .12, .28));
+    _faded(canvas, screen, 1 - _part(t, .2, .36), () {
+      for (final one in _letters) {
+        set(one.from, one.start, one.end, 1 + (_shrinks(one) - 1) * moved);
+      }
+    });
+    _faded(canvas, screen, _part(t, .12, .28), () {
+      for (final one in _letters) {
+        final whole = 1 / _shrinks(one);
+        set(one.to, one.start, one.end, whole + (1 - whole) * moved);
+      }
+    });
   }
 
   static void _faded(
@@ -352,8 +384,8 @@ class PausedFlight {
 
   void dispose() {
     _from.dispose();
-    for (final (mark, _) in _marks) {
-      mark.dispose();
+    for (final mark in _marks) {
+      mark.sign.dispose();
     }
     for (final one in _letters) {
       one.from.dispose();
@@ -363,7 +395,9 @@ class PausedFlight {
 }
 
 class PausePainter extends CustomPainter {
-  PausePainter(this.scene, this.flight, this.open) : super(repaint: open);
+  PausePainter(this.scene, this.flight, this.open, {this.slides})
+    : super(repaint: open);
+  final double? slides;
   final PauseScene scene;
   final PausedFlight? flight;
   final Animation<double> open;
@@ -377,6 +411,7 @@ class PausePainter extends CustomPainter {
         ..paintGold(canvas);
       return;
     }
+    if (slides case final from?) return _slid(canvas, size, t, from);
     final spread = Curves.easeOutCubic.transform(
       ((t - .4) / .6).clamp(0.0, 1.0),
     );
@@ -404,7 +439,26 @@ class PausePainter extends CustomPainter {
     flight?.paint(canvas, size, t);
   }
 
+  void _slid(Canvas canvas, Size size, double t, double from) {
+    final box = Offset.zero & size;
+    PausedFlight._faded(canvas, box, PausedFlight._part(t, 0, .25), () {
+      canvas
+        ..save()
+        ..translate(
+          0,
+          from * (1 - Curves.easeInOutCubicEmphasized.transform(t)),
+        );
+      scene
+        ..paintWords(canvas)
+        ..paintGold(canvas);
+      canvas.restore();
+    });
+  }
+
   @override
   bool shouldRepaint(PausePainter old) =>
-      old.scene != scene || old.flight != flight || old.open != open;
+      old.slides != slides ||
+      old.scene != scene ||
+      old.flight != flight ||
+      old.open != open;
 }

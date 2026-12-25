@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../kit.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../corners/icons.dart';
-import '../../i18n/language.dart';
 
 String pauseClock(Duration time) {
   final seconds = time.inSeconds;
@@ -26,7 +25,7 @@ class PauseLine extends StatelessWidget {
     super.key,
   });
   final double place, at;
-  final Duration gone, left;
+  final String gone, left;
   final bool lit;
 
   static const tall = 78.0;
@@ -62,11 +61,7 @@ class PauseLine extends StatelessWidget {
                 Positioned(
                   right: 0,
                   top: 40,
-                  child: text(
-                    context.words.tvPauseTimeLeft(pauseClock(left)),
-                    26,
-                    weight: FontWeight.w600,
-                  ),
+                  child: text(left, 26, weight: FontWeight.w600),
                 ),
               ],
             ),
@@ -87,16 +82,14 @@ class PauseLine extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment(((x - half) / half).clamp(-1, 0), 0),
-            child: text(
-              pauseClock(gone),
-              26,
-              weight: FontWeight.w600,
-              lines: 1,
-            ),
+            child: text(gone, 26, weight: FontWeight.w600, lines: 1),
           ),
           if (!stepping)
             Positioned(
-              left: x < half ? half + 14 : 2 * half - 24,
+              left:
+                  (x < half ? half + 14 : 2 * half - 24) +
+                  MediaQuery.textScalerOf(context).scale(26) -
+                  26,
               top: 1,
               child: const _Paused(),
             ),

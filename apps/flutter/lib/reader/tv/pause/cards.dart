@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../kit.dart';
 import '../../../ui/couch/glass.dart';
 import '../../../ui/couch/standing.dart';
+import '../../../ui/symbol_view.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../i18n/language.dart';
 
@@ -14,45 +17,52 @@ typedef PauseChapter = ({
   bool read,
 });
 
-typedef PausePerson = ({String name, String line, String? quote});
+typedef PausePerson = ({String name, String quote});
 
 class PauseStrip extends StatelessWidget {
   const PauseStrip({
     required this.width,
     required this.from,
-    required this.children,
+    required this.count,
+    required this.card,
     super.key,
   });
   final double width;
-  final int from;
-  final List<Widget> children;
+  final int from, count;
+  final Widget Function(BuildContext context, int at) card;
 
-  static const tall = 226.0, _space = 28.0;
+  static const tall = 228.0, space = 28.0;
+  static const _screen = 1920.0;
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(end: from.toDouble()),
-    duration: motion(context, 320),
-    curve: Curves.easeOutCubic,
-    builder: (context, at, child) => Transform.translate(
-      offset: Offset(-at * (width + _space), 0),
-      child: child,
-    ),
-    child: SizedBox(
-      height: tall,
-      child: OverflowBox(
-        maxWidth: double.infinity,
-        alignment: Alignment.centerLeft,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: _space,
-          children: [
-            for (final one in children)
-              SizedBox(width: width, height: tall, child: one),
-          ],
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final step = width + space;
+      final most = math.max(0.0, count * step - space - box.maxWidth);
+      return TweenAnimationBuilder<double>(
+        tween: Tween(end: math.min(from * step, most)),
+        duration: motion(context, 320),
+        curve: Curves.easeOutCubic,
+        builder: (context, gone, _) {
+          final first = ((gone - _screen) / step).floor().clamp(0, count);
+          final last = ((gone + _screen) / step).ceil().clamp(0, count);
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (var i = first; i < last; i++)
+                Positioned(
+                  key: ValueKey(i),
+                  left: i * step - gone,
+                  top: 0,
+                  width: width,
+                  height: tall,
+                  child: card(context, i),
+                ),
+            ],
+          );
+        },
+      );
+    },
   );
 }
 
@@ -71,7 +81,7 @@ class PauseChapterCard extends StatelessWidget {
       if (chapter.here) words.couchChapterNow,
       ?chapter.time,
     ].join(' · ');
-    return _Pane(
+    return PausePane(
       lit: lit,
       padding: const EdgeInsets.fromLTRB(30, 16, 28, 26),
       child: Column(
@@ -80,12 +90,14 @@ class PauseChapterCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: text(
-                  number == null ? '' : '$number',
-                  66,
-                  weight: FontWeight.w700,
-                  tracking: -2,
-                  height: 1.15,
+                child: MediaQuery.withNoTextScaling(
+                  child: text(
+                    number == null ? '' : '$number',
+                    66,
+                    weight: FontWeight.w700,
+                    tracking: -2,
+                    height: 1.15,
+                  ),
                 ),
               ),
               if (chapter.read)
@@ -93,15 +105,16 @@ class PauseChapterCard extends StatelessWidget {
             ],
           ),
           const Spacer(),
-          text(
+          FittedWords(
             chapter.name ??
                 (number == null
                     ? words.libraryBookChapters
                     : words.libraryChapter(number)),
             29,
             weight: FontWeight.w600,
-            tracking: -.3,
+            height: 1.25,
             lines: 1,
+            book: false,
           ),
           gap(4),
           text(notes, 24, color: white.withValues(alpha: .84), lines: 1),
@@ -111,8 +124,13 @@ class PauseChapterCard extends StatelessWidget {
   }
 }
 
-class _Pane extends StatelessWidget {
-  const _Pane({required this.lit, required this.padding, required this.child});
+class PausePane extends StatelessWidget {
+  const PausePane({
+    required this.lit,
+    required this.padding,
+    required this.child,
+    super.key,
+  });
   final bool lit;
   final EdgeInsets padding;
   final Widget child;
@@ -147,21 +165,21 @@ class PausePersonCard extends StatelessWidget {
   final PausePerson person;
   final bool lit;
 
-  static const width = 620.0;
+  static const width = 720.0;
 
   @override
-  Widget build(BuildContext context) => _Pane(
+  Widget build(BuildContext context) => PausePane(
     lit: lit,
-    padding: const EdgeInsets.fromLTRB(32, 0, 36, 0),
+    padding: const EdgeInsets.fromLTRB(32, 28, 32, 20),
     child: Row(
-      spacing: 30,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 28,
       children: [
         _Initial(person.name),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              gap(36),
               text(
                 person.name,
                 34,
@@ -169,17 +187,10 @@ class PausePersonCard extends StatelessWidget {
                 tracking: -.5,
                 lines: 1,
               ),
-              gap(2),
-              text(
-                person.line,
-                24,
-                color: white.withValues(alpha: .84),
-                lines: 1,
+              gap(6),
+              Flexible(
+                child: FittedWords(person.quote, 28, height: 1.24, lines: 3),
               ),
-              if (person.quote case final quote?) ...[
-                gap(10),
-                text(quote, 28, book: true, height: 1.24, lines: 2),
-              ],
             ],
           ),
         ),
@@ -194,14 +205,111 @@ class _Initial extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 120,
-    height: 120,
+    width: 104,
+    height: 104,
     alignment: Alignment.center,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: Colors.white.withValues(alpha: .16),
       border: Border.all(color: Colors.white.withValues(alpha: .2), width: 1.5),
     ),
-    child: text(name.characters.first, 46, weight: FontWeight.w600),
+    child: text(name.characters.first, 42, weight: FontWeight.w600),
+  );
+}
+
+class PauseToolCard extends StatelessWidget {
+  const PauseToolCard(
+    this.name, {
+    required this.lit,
+    this.icon,
+    this.symbol,
+    super.key,
+  });
+  final String name;
+  final IconData? icon;
+  final WpSymbol? symbol;
+  final bool lit;
+
+  static const width = 222.0;
+
+  @override
+  Widget build(BuildContext context) => PausePane(
+    lit: lit,
+    padding: const EdgeInsets.fromLTRB(24, 26, 16, 22),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (symbol case final own?)
+          SymbolView(own, size: 44, color: Tones.of(context).ink)
+        else
+          WpGlyph(icon, size: 44, color: Tones.of(context).ink),
+        gap(12),
+        Expanded(
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: FittedWords(
+              name,
+              26,
+              height: 1.16,
+              lines: 3,
+              book: false,
+              weight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class FittedWords extends StatelessWidget {
+  const FittedWords(
+    this.words,
+    this.size, {
+    required this.height,
+    required this.lines,
+    this.book = true,
+    this.weight,
+    super.key,
+  });
+  final String words;
+  final double size, height;
+  final int lines;
+  final bool book;
+  final FontWeight? weight;
+
+  static const _least = 24.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scaler = MediaQuery.textScalerOf(context);
+      var points = scaler.scale(size);
+      while (points > _least) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: words,
+            style: type(points, book: book, height: height, weight: weight),
+          ),
+          textDirection: TextDirection.ltr,
+          maxLines: lines,
+        )..layout(maxWidth: box.maxWidth);
+        final fits =
+            !painter.didExceedMaxLines && painter.height <= box.maxHeight;
+        painter.dispose();
+        if (fits) break;
+        points -= 1;
+      }
+      return MediaQuery.withNoTextScaling(
+        child: text(
+          words,
+          points,
+          book: book,
+          height: height,
+          weight: weight,
+          lines: lines,
+        ),
+      );
+    },
   );
 }

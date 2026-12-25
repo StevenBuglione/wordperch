@@ -10,6 +10,9 @@ import 'library_session.dart';
 import 'listen_controller.dart';
 import 'tv/foot.dart';
 import 'tv/pages.dart';
+import 'tv/pause/book_pause.dart';
+import 'tv/pause/host.dart';
+import 'tv/pause/source.dart';
 import 'tv/side.dart';
 import 'tv/spoken.dart';
 import 'tv/turn.dart';
@@ -20,6 +23,8 @@ class TvListen extends StatelessWidget {
   final CatalogBook book;
   final ListenController player;
 
+  static final _sources = Expando<ListenSource>();
+
   @override
   Widget build(BuildContext context) => ToneScope(
     Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
@@ -29,21 +34,39 @@ class TvListen extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           BookSky(session, book),
-          Positioned(
-            left: TvSide.edge,
-            top: 0,
-            bottom: TvPages.rowClear,
-            width: TvSide.words,
-            child: AnimatedSwitcher(
-              duration: motion(context, 420),
-              child: player.r.turns.active ? TvTurn(player.r) : _words(context),
-            ),
-          ),
-          TvSide(session, book, player.r),
-          if (!player.r.turns.active) _foot(context),
+          if (PauseHost.of(context) case final host?)
+            BookPause(
+              session,
+              book,
+              host,
+              key: ObjectKey(player),
+              source: _sources[player] ??= ListenSource(player),
+              standing: true,
+              playing: (context, {required covered}) => _playing(context),
+            )
+          else
+            _playing(context),
         ],
       ),
     ),
+  );
+
+  Widget _playing(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Positioned(
+        left: TvSide.edge,
+        top: 0,
+        bottom: TvPages.rowClear,
+        width: TvSide.words,
+        child: AnimatedSwitcher(
+          duration: motion(context, 420),
+          child: player.r.turns.active ? TvTurn(player.r) : _words(context),
+        ),
+      ),
+      TvSide(session, book, player.r),
+      if (!player.r.turns.active) _foot(context),
+    ],
   );
 
   Widget _foot(BuildContext context) {

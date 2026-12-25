@@ -69,6 +69,7 @@ class TvControls extends ChangeNotifier {
   final Places? places;
   ListenController? _voice;
   bool Function({bool stops})? onEnd;
+  VoidCallback? settle;
   int _keeping = 0;
   bool _closed = false;
 
@@ -95,6 +96,7 @@ class TvControls extends ChangeNotifier {
 
   void startListening() {
     if (r.original) return;
+    settle?.call();
     if (_voice != null && way == ReadingWay.listen) return play();
     _speaks = true;
     if (way != ReadingWay.listen) r.listen();
@@ -186,6 +188,7 @@ class TvControls extends ChangeNotifier {
 
   void playPause() {
     if (r.turns.active) return r.turns.go?.call();
+    if (!playing) settle?.call();
     switch (way) {
       case ReadingWay.focus:
         r.toggle();
@@ -201,6 +204,7 @@ class TvControls extends ChangeNotifier {
   void back() => _step(-1);
   void _step(int sign) {
     if (r.turns.active) return;
+    settle?.call();
     switch (way) {
       case ReadingWay.focus:
         r.sentence(sign);
@@ -345,6 +349,7 @@ class TvControls extends ChangeNotifier {
   void dispose() {
     _closed = true;
     onEnd = null;
+    settle = null;
     r.removeListener(_changed);
     places?.removeListener(_changed);
     _voice?.removeListener(_changed);

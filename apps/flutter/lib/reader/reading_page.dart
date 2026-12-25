@@ -1469,6 +1469,16 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           bookmark: () => unawaited(_mark(tv)),
           ask: canAsk ? () => paused(ask) : null,
           xray: canAsk ? () => paused(() => tools.xray(c)) : null,
+          music: switch (r.music) {
+            final music? when music.offered => () => unawaited(
+              openCouchMusic(c, music),
+            ),
+            _ => null,
+          },
+          about: widget.about == null
+              ? null
+              : () => close(destination: widget.about),
+          read: (next) => unawaited(close(next: next)),
           themes: () {
             hide();
             if (!r.listening) quieten(r);
