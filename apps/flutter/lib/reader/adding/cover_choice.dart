@@ -287,47 +287,49 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    final face = SizedBox(
-      width: 110,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: _height,
-            child: Align(
-              alignment: AlignmentDirectional.bottomStart,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  cover,
-                  if (on)
-                    PositionedDirectional(
-                      end: -7,
-                      bottom: -7,
-                      child: Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: tones.ink,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: tones.canvas, width: 1.5),
-                        ),
-                        child: WpGlyph(
-                          Icons.check,
-                          size: 14,
-                          color: tones.canvas,
-                        ),
-                      ),
-                    ),
-                ],
+    final picture = SizedBox(
+      height: _height,
+      child: Align(
+        alignment: AlignmentDirectional.bottomStart,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            cover,
+            if (on)
+              PositionedDirectional(
+                end: -7,
+                bottom: -7,
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: tones.ink,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: tones.canvas, width: 1.5),
+                  ),
+                  child: WpGlyph(Icons.check, size: 14, color: tones.canvas),
+                ),
               ),
-            ),
-          ),
-          gap(8),
-          text(from, PhoneText.note.size, color: quiet(context), lines: 3),
-        ],
+          ],
+        ),
       ),
     );
+    final label = text(from, PhoneText.note.size, color: quiet(context));
+    final face = largeText(context)
+        ? Row(
+            spacing: 20,
+            children: [
+              picture,
+              Expanded(child: label),
+            ],
+          )
+        : SizedBox(
+            width: 110,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [picture, gap(8), label],
+            ),
+          );
     return switch (take) {
       final run? => Press(from, run, face, radius: 8, grow: false),
       null => Semantics(

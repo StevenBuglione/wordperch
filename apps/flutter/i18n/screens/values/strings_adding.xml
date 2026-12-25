@@ -105,6 +105,7 @@
     <string name="adding_back_to_library">Go back to the library’s own details</string>
     <string name="adding_stays_here">Your changes stay in WordPerch, not in %1$s.</string>
     <string name="adding_not_saved">Not saved. %1$s</string>
+    <string name="adding_stays_over">What you type stays, even when %1$s changes.</string>
     <string name="adding_stays">What you type stays, even when the book is looked up again.</string>
     <string name="adding_authors_lines">Several authors? One on each line.</string>
     <string name="adding_question_waits">A question is waiting</string>

@@ -119,7 +119,11 @@ class _EditFactState extends State<_EditFact> {
         gap(12),
         if (problem case final said?) ...[SheetProblem(said), gap(10)],
         text(
-          field == 'authors' ? words.addingAuthorsLines : words.addingStays,
+          switch (widget.all.library) {
+            _ when field == 'authors' => words.addingAuthorsLines,
+            final library? => words.addingStaysOver(library),
+            null => words.addingStays,
+          },
           PhoneText.note.size,
           color: quiet(context),
         ),

@@ -79,6 +79,7 @@ class _BookDetails extends State<BookDetails> {
   static const _chapterWaits = [3, 5, 10, 20, 40, 60];
   Timer? chapterTimer;
   int chapterTries = 0;
+  late CatalogBook now = widget.book;
   late Future<Details> view = load();
   Future<Details> load() async {
     await widget.saved;
@@ -86,6 +87,7 @@ class _BookDetails extends State<BookDetails> {
       await widget.session.catalog.details(widget.book.id),
     );
     shared = details.shared;
+    if (mounted) setState(() => now = details.book);
     awaitChapters(details);
     return details;
   }
@@ -273,7 +275,7 @@ class _BookDetails extends State<BookDetails> {
     final page = Scaffold(
       body: BookLight(
         widget.session,
-        widget.book,
+        now,
         dim: .08,
         navigation: phoneBar,
         detailsScroll: portrait ? scroll : null,
@@ -376,7 +378,7 @@ class _BookDetails extends State<BookDetails> {
                           BesideGlass(
                             ArrivingTitle(
                               under: ClearTop.status(context) + kToolbarHeight,
-                              SmallTitle(widget.book.title),
+                              SmallTitle(now.title),
                             ),
                           ),
                         ),

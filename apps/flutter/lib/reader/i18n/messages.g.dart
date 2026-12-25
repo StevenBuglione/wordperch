@@ -123,6 +123,7 @@ class ReaderStrings {
   String get addingSomeoneElse => _language == 'es' ? "Otra persona" : kDebugMode && _language == 'en-XA' ? "⟦Šöɱéöñé éļšé ŏñé⟧" : "Someone else";
   String get addingStays => _language == 'es' ? "Lo que escribas se queda, aunque se vuelva a buscar el libro." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû ţýþé šţåýš, éʋéñ ŵĥéñ ţĥé ƀööķ îš ļööķéđ ûþ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "What you type stays, even when the book is looked up again.";
   String addingStaysHere(Object? v1) => _language == 'es' ? "Tus cambios se quedan en WordPerch, no en $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ çĥåñĝéš šţåý îñ ŴöŕđÞéŕçĥ, ñöţ îñ $v1. ŏñé ţŵŏ ţĥŕé⟧" : "Your changes stay in WordPerch, not in $v1.";
+  String addingStaysOver(Object? v1) => _language == 'es' ? "Lo que escribas se queda, aunque $v1 cambie." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû ţýþé šţåýš, éʋéñ ŵĥéñ $v1 çĥåñĝéš. ŏñé ţŵŏ ţĥŕé⟧" : "What you type stays, even when $v1 changes.";
   String get addingStop => _language == 'es' ? "Dejar de añadir" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ åđđîñĝ ŏñé⟧" : "Stop adding";
   String get addingStopRest => _language == 'es' ? "Dejar de añadir el resto" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ åđđîñĝ ţĥé ŕéšţ ŏñé ţŵ⟧" : "Stop adding the rest";
   String addingToAuthor(Object? v1) => _language == 'es' ? "Añadido a tus libros de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åđđéđ ţö ýöûŕ ƀööķš ƀý $v1 ŏñé ţŵŏ⟧" : "Added to your books by $v1";

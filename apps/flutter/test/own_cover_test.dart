@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -259,6 +260,27 @@ void main() {
       await page.press('Use this cover');
       expect(server.said.last, 'DELETE');
       expect(find.text('From Kavita'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the largest text names each cover without breaking a word', (
+    tester,
+  ) async {
+    final server = _CoverServer(found: _kavita);
+    await _visit(tester, server, textScale: 3.1, (page) async {
+      await page.press('Change cover');
+      for (final name in ['From Kavita', 'Drawn by WordPerch']) {
+        final label = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byType(CoverChoice),
+            matching: find.text(name),
+          ),
+        );
+        expect(
+          label.size.width,
+          greaterThanOrEqualTo(label.getMinIntrinsicWidth(double.infinity)),
+        );
+      }
     });
   });
 

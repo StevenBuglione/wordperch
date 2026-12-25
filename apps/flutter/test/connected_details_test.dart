@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -155,6 +156,23 @@ void main() {
       await tour.tap('Save');
       expect(library.edits, {'title': 'A Blue Room'});
       expect(find.byType(TextField), findsNothing);
+    });
+  });
+
+  testWidgets('the largest text keeps the series number and the hint', (
+    tester,
+  ) async {
+    await _open(tester, _Library(), textScale: 3.1, (tour) async {
+      final series = find.text('The Quiet Coast, book 2');
+      expect(
+        tester.renderObject<RenderParagraph>(series).didExceedMaxLines,
+        false,
+      );
+      await tour.tap('The Blue Room');
+      expect(
+        find.text('What you type stays, even when Kavita changes.'),
+        findsOneWidget,
+      );
     });
   });
 

@@ -412,7 +412,10 @@ class _FactRow extends StatelessWidget {
               long ? 16 : PhoneText.body.size,
               tracking: -.32,
               height: long ? 1.34 : 1.24,
-              lines: long ? 4 : 2,
+              lines: switch (largeText(context)) {
+                true => long ? 8 : null,
+                false => long ? 4 : 2,
+              },
             ),
           ),
         ],
