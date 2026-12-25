@@ -7,6 +7,7 @@ class Voice {
       call,
     ) async {
       calls.add(call.method);
+      if (call.method == 'ready') prepared.add((call.arguments as Map)['text']);
       if (call.method != 'speak' && call.method != 'follow') return null;
       final asked = call.arguments as Map;
       said.add(asked['text'] as String);
@@ -26,6 +27,7 @@ class Voice {
   final WidgetTester tester;
   final said = <String>[];
   final calls = <String>[];
+  final prepared = <Object?>[];
   bool works = true, queues = false;
   Map<Object?, Object?>? next;
   int _turn = 0;

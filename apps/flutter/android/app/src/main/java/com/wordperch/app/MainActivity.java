@@ -60,7 +60,14 @@ public class MainActivity extends FlutterActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        if (speech != null) speech.away(false);
+    }
+
+    @Override
     protected void onStop() {
+        if (speech != null) speech.away(true);
         if (voice != null) voice.stop();
         if (lock != null) lock.stopped();
         super.onStop();

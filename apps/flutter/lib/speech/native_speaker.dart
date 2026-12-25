@@ -12,6 +12,16 @@ Future<void> warmVoice(String? voice) async {
   } on Exception catch (_) {}
 }
 
+Future<void> readyVoice(String text, double rate, String? voice) async {
+  try {
+    await NativeSpeaker._channel.invokeMethod<void>('ready', {
+      'text': text,
+      'rate': rate,
+      'voice': voice,
+    });
+  } on Exception catch (_) {}
+}
+
 typedef _Ahead = ({
   int turn,
   String text,
