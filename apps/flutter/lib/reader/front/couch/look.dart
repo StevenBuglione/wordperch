@@ -30,15 +30,16 @@ class CouchHeading extends StatelessWidget {
     this.title, {
     this.why,
     this.edge = CouchSize.edge,
+    this.under = 24,
     super.key,
   });
   final String title;
   final String? why;
-  final double edge;
+  final double edge, under;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(edge, 0, edge, 24),
+    padding: EdgeInsets.fromLTRB(edge, 0, edge, under),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

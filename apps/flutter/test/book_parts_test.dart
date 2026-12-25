@@ -41,10 +41,7 @@ void main() {
   });
 
   test('a flat book, one part and no outline have no parts', () {
-    expect(
-      bookParts([_entry('1', 0, 0), _entry('2', 0, 1)], [0, 1]),
-      isEmpty,
-    );
+    expect(bookParts([_entry('1', 0, 0), _entry('2', 0, 1)], [0, 1]), isEmpty);
     expect(
       bookParts(
         [_entry('Only part', 0, 0), _entry('1', 1, 1), _entry('2', 1, 2)],

@@ -25,11 +25,12 @@ Json _book({List<Json> contents = const [], int percent = 40}) => {
   'canRead': true,
   'book': {
     'id': 'b',
+    'library': 'Books',
     'title': 'The Long Shore',
     'author': 'A. Writer',
     'chapter': 7,
     'chapters': 12,
-    'percent': percent,
+    'progressPercent': percent,
     'words': 30000,
     'chapterWordsLeft': 1250,
   },
@@ -72,16 +73,16 @@ void main() {
     return (couch, did);
   }
 
-  Finder card(String words) => find.descendant(
-    of: find.byType(ChapterCard),
-    matching: find.text(words),
-  );
+  Finder card(String words) =>
+      find.descendant(of: find.byType(ChapterCard), matching: find.text(words));
 
   testWidgets('the book page starts on Listen, then the chapter being read', (
     tester,
   ) async {
     final (couch, did) = await open(tester, _book());
     expect(couch.focused, startsWith('Listen'));
+    expect(find.text('A shore, and who lives on it.'), findsOneWidget);
+    expect(find.textContaining('30,000 words'), findsOneWidget);
     await couch.press(Remote.select);
     expect(did, ['listen']);
     await couch.press(Remote.arrowDown);

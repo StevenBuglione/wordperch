@@ -11,6 +11,7 @@ import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
 import '../reading_button.dart';
+import 'here_time.dart';
 import 'lit.dart';
 
 class CouchWays extends StatelessWidget {
@@ -21,13 +22,18 @@ class CouchWays extends StatelessWidget {
     required this.listen,
     required this.more,
     this.centred = false,
+    this.here,
+    this.about,
+    this.stopped = true,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final BookAction? read, listen;
   final void Function(BuildContext button) more;
-  final bool centred;
+  final bool centred, stopped;
+  final HereTime? here;
+  final VoidCallback? about;
 
   void _go(ReadingWay way) =>
       unawaited(readIn(session, book, way, () => read!(book)));
@@ -68,7 +74,7 @@ class CouchWays extends StatelessWidget {
         mainAxisAlignment: centred
             ? MainAxisAlignment.center
             : MainAxisAlignment.start,
-        spacing: 20,
+        spacing: 18,
         children: [
           if (run != null && aloud != null)
             Builder(
@@ -76,6 +82,10 @@ class CouchWays extends StatelessWidget {
                 words.settingsListen,
                 Icons.play_arrow_rounded,
                 () => aloud(book),
+                value: here?.time,
+                face: here == null
+                    ? null
+                    : HereLine(here, size: 29, bar: const Size(54, 7), gap: 16),
                 hold: () => unawaited(_choose(button)),
                 first: true,
               ),
@@ -90,7 +100,7 @@ class CouchWays extends StatelessWidget {
                 first: aloud == null,
               ),
             ),
-          if (run != null && hasWhereStopped(session, book))
+          if (stopped && run != null && hasWhereStopped(session, book))
             CouchButton(
               words.couchWhereStopped,
               Icons.history,
@@ -103,6 +113,13 @@ class CouchWays extends StatelessWidget {
                   listen: aloud,
                 ),
               ),
+              round: true,
+            ),
+          if (about case final open?)
+            CouchButton(
+              words.couchAboutBook,
+              Icons.info_outline,
+              open,
               round: true,
             ),
           Builder(

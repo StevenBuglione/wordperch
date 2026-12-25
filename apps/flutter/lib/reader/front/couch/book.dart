@@ -167,10 +167,11 @@ class _CouchBookState extends State<CouchBook> {
         session,
         shown,
         height: 1010,
-        floor: 852,
+        floor: 877,
         coverTop: 92,
         cover: 720,
         most: 5,
+        tale: details == null ? null : BookTale.whole(shown, details),
         badge: (context, tale) => [?tale.place(words)],
         first: (_, tale) => [
           ?shown.author ?? details?.writers.firstOrNull,
