@@ -11,6 +11,7 @@ import '../../shelves.dart';
 import '../parts.dart';
 import '../reading_length.dart';
 import '../seated_cover.dart';
+import 'hold_hint.dart';
 import 'hold_menu.dart';
 import 'lit.dart';
 import 'look.dart';
@@ -173,10 +174,12 @@ Widget bookCell(
   CatalogBook book,
   CoverWords says,
   Size cover,
-) => LightsPage(
-  session,
-  CoverRef.of(book),
-  _coverCell(context, session, book, says, cover),
+) => HoldHint(
+  child: LightsPage(
+    session,
+    CoverRef.of(book),
+    _coverCell(context, session, book, says, cover),
+  ),
 );
 
 Widget _coverCell(

@@ -14,6 +14,7 @@ import '../parts.dart';
 import '../portrait.dart';
 import '../seated_cover.dart';
 import 'covers.dart';
+import 'lit.dart';
 import 'look.dart';
 
 abstract final class PileSize {
@@ -44,7 +45,11 @@ class PileCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final up = Standing.of(context);
+    final cell = _cell(context, Standing.of(context));
+    return books.isEmpty ? cell : LightsPage(session, books.first, cell);
+  }
+
+  Widget _cell(BuildContext context, bool up) {
     return OverflowBox(
       alignment: AlignmentDirectional.topStart,
       maxHeight: double.infinity,
@@ -205,7 +210,13 @@ class AuthorCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final up = Standing.of(context);
+    final cell = _cell(context, Standing.of(context));
+    return author.covers.isEmpty
+        ? cell
+        : LightsPage(session, author.covers.first, cell);
+  }
+
+  Widget _cell(BuildContext context, bool up) {
     return OverflowBox(
       alignment: AlignmentDirectional.topStart,
       maxHeight: double.infinity,
@@ -220,10 +231,7 @@ class AuthorCell extends StatelessWidget {
               height: AuthorSize.tall,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: Color.alphaBlend(
-                  Tones.of(context).ink.withValues(alpha: .1),
-                  Tones.of(context).canvas,
-                ),
+                color: Tones.of(context).ink.withValues(alpha: up ? .24 : .1),
                 borderRadius: BorderRadius.circular(UiCorner.sheet),
               ),
               child: switch (author.portrait) {

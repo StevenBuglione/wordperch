@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'bands.dart';
-import 'bump.dart';
 import 'follow.dart';
 import 'lane.dart';
 
@@ -164,11 +163,7 @@ class _CouchGridState extends LaneState<CouchGrid> {
     if (!down && !_pageUp.contains(key)) return KeyEventResult.ignored;
     final screen = MediaQuery.sizeOf(context).height;
     final rows = math.max(1, (screen - widget.roomAbove) ~/ _pitch);
-    if (!_rows(down ? rows : -rows, quick: true)) {
-      CouchBump.ring(
-        down ? LogicalKeyboardKey.arrowDown : LogicalKeyboardKey.arrowUp,
-      );
-    }
+    _rows(down ? rows : -rows, quick: true);
     return KeyEventResult.handled;
   }
 

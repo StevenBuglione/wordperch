@@ -20,6 +20,7 @@ import '../series_order.dart';
 import 'covers.dart';
 import 'group_head.dart';
 import 'hold_menu.dart';
+import 'lit.dart';
 import 'look.dart';
 
 class CouchSeries extends StatelessWidget {
@@ -217,13 +218,22 @@ class VolumeLane extends StatelessWidget {
       null => null,
     };
     return switch (volume.book) {
-      final book? => CoverCell(
-        cover: SeatedCover(session, CoverRef.of(book), size.height, seat: size),
-        height: size.height,
-        title: book.title,
-        over: over,
-        note: stepStanding(context, book),
-        share: book.status == 'reading' ? book.share : null,
+      final book? => LightsPage(
+        session,
+        CoverRef.of(book),
+        CoverCell(
+          cover: SeatedCover(
+            session,
+            CoverRef.of(book),
+            size.height,
+            seat: size,
+          ),
+          height: size.height,
+          title: book.title,
+          over: over,
+          note: stepStanding(context, book),
+          share: book.status == 'reading' ? book.share : null,
+        ),
       ),
       null => CoverCell(
         cover: _Missing(volume.spoken ?? '', size),
