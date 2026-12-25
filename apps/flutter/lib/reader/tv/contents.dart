@@ -26,18 +26,26 @@ Future<TvPlace?> showTvContents(
   ReadingSession r,
   Places places, {
   HasReview? reviewed,
+  bool ways = true,
 }) {
   unawaited(places.refresh());
   return showTvPanel<TvPlace>(
     context,
-    (_) => TvContents(r, places, reviewed: reviewed),
+    (_) => TvContents(r, places, reviewed: reviewed, ways: ways),
   );
 }
 
 enum _Held { read, listen, review }
 
 class TvContents extends StatefulWidget {
-  const TvContents(this.r, this.places, {this.reviewed, super.key});
+  const TvContents(
+    this.r,
+    this.places, {
+    this.reviewed,
+    this.ways = true,
+    super.key,
+  });
+  final bool ways;
   final HasReview? reviewed;
   final ReadingSession r;
   final Places places;
@@ -250,7 +258,7 @@ class _TvContentsState extends State<TvContents> {
           node: kept ? _rows[ContentsTab.contents] : null,
           inset: 28.0 * row.depth,
           run: () => _go(row.section, row.offset),
-          held: () => unawaited(_hold(row)),
+          held: widget.ways ? () => unawaited(_hold(row)) : null,
         );
       });
     },

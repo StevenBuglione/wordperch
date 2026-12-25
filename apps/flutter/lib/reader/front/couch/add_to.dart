@@ -132,6 +132,7 @@ class _AddToState extends State<AddTo> {
     return FocusTraversalGroup(
       policy: ReadingOrderTraversalPolicy(),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
@@ -151,8 +152,9 @@ class _AddToState extends State<AddTo> {
                 ),
               ),
             ),
-          Expanded(
+          Flexible(
             child: ListView(
+              shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(30, 0, 30, 48),
               children: [
                 for (final (i, one) in _own.indexed)
