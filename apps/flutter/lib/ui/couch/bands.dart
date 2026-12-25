@@ -264,7 +264,7 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
       final next = at + (key == LogicalKeyboardKey.arrowRight ? 1 : -1);
       if (next < 0 || next >= open.length) {
         _last = open[at];
-        if (CouchEdge.of(context) == key) return KeyEventResult.ignored;
+        if (CouchEdge.opens(context, key)) return KeyEventResult.ignored;
         return KeyEventResult.handled;
       }
       _bands?.turned();
@@ -334,12 +334,17 @@ class _BandScope extends InheritedWidget {
 }
 
 class CouchEdge extends InheritedWidget {
-  const CouchEdge(this.open, {required super.child, super.key});
+  const CouchEdge(this.open, {required super.child, this.also, super.key});
   final LogicalKeyboardKey open;
+  final LogicalKeyboardKey? also;
 
-  static LogicalKeyboardKey? of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<CouchEdge>()?.open;
+  static bool opens(BuildContext context, LogicalKeyboardKey key) =>
+      switch (context.getInheritedWidgetOfExactType<CouchEdge>()) {
+        final edge? => edge.open == key || edge.also == key,
+        null => false,
+      };
 
   @override
-  bool updateShouldNotify(CouchEdge old) => old.open != open;
+  bool updateShouldNotify(CouchEdge old) =>
+      old.open != open || old.also != also;
 }

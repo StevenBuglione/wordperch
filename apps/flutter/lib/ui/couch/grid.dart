@@ -7,6 +7,15 @@ import 'bands.dart';
 import 'follow.dart';
 import 'lane.dart';
 
+class CouchGridHandle {
+  _CouchGridState? _grid;
+
+  int get at => _grid?.at ?? 0;
+  bool enter() => _grid?.enter() ?? false;
+  bool get focused => _grid?.node.hasPrimaryFocus ?? false;
+  void bring(int index) => _grid?._bring(index);
+}
+
 class CouchGrid extends StatefulWidget {
   const CouchGrid({
     required this.memory,
@@ -18,6 +27,7 @@ class CouchGrid extends StatefulWidget {
     required this.open,
     this.hold,
     this.reached,
+    this.handle,
     this.space = 44,
     this.between = 48,
     this.edge = 80,
@@ -34,6 +44,7 @@ class CouchGrid extends StatefulWidget {
   final ValueChanged<int> open;
   final CouchHold? hold;
   final ValueChanged<int>? reached;
+  final CouchGridHandle? handle;
   final bool first;
 
   static double cellWidth(
@@ -69,6 +80,44 @@ class _CouchGridState extends LaneState<CouchGrid> {
   void hold(BuildContext cell, int index) => widget.hold!(cell, index);
 
   double get _pitch => widget.height + widget.between;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.handle?._grid = this;
+  }
+
+  @override
+  void didUpdateWidget(CouchGrid old) {
+    super.didUpdateWidget(old);
+    if (old.handle != widget.handle) old.handle?._grid = null;
+    widget.handle?._grid = this;
+  }
+
+  @override
+  void dispose() {
+    if (widget.handle?._grid == this) widget.handle?._grid = null;
+    super.dispose();
+  }
+
+  void _bring(int index) {
+    if (count == 0) return;
+    final next = index.clamp(0, count - 1);
+    _column = null;
+    bands?.turned();
+    setState(() => at = next);
+    bands?.remember(memory, next);
+    widget.reached?.call(next);
+    final position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    final start = _start;
+    if (position == null || start == null) return;
+    position.jumpTo(
+      (start + next ~/ widget.columns * _pitch - widget.roomAbove).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
+    );
+  }
 
   @override
   void didChangeDependencies() {

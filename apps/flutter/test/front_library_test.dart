@@ -40,6 +40,7 @@ class _Away extends Fake implements Catalog {
     String? series,
     String? author,
     String? shelf,
+    String? genre,
     String query = '',
     String status = 'all',
     String sort = 'added',

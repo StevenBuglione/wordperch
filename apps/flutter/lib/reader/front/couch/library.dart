@@ -1,12 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/browse.dart';
-import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
-import '../../../ui/couch/lane.dart';
-import '../../../ui/couch/standing.dart';
+import '../../../ui/couch/grid.dart';
+import '../../../ui/couch/side_list.dart';
+import '../../../ui/couch/strip.dart';
 import '../../collection_page.dart' show showGroup;
 import '../../components.dart';
 import '../../i18n/language.dart';
@@ -14,14 +15,12 @@ import '../../library_session.dart';
 import '../../looks_again.dart';
 import '../../shelves.dart';
 import '../empty_shelf.dart';
-import '../library_shelf.dart';
-import '../parts.dart';
-import '../seated_cover.dart';
+import '../groups_page.dart' show GroupSort, fileGroups;
+import '../lettered_list.dart';
 import 'book_feed.dart';
-import 'feed_grid.dart';
-import 'group_cells.dart';
-import 'groups.dart';
+import 'library_views.dart';
 import 'look.dart';
+import 'shelved_grid.dart';
 
 class CouchLibrary extends StatefulWidget {
   const CouchLibrary(this.session, this.open, {super.key});
@@ -33,9 +32,17 @@ class CouchLibrary extends StatefulWidget {
 }
 
 class _CouchLibraryState extends State<CouchLibrary> {
-  late final _feed = BookFeed(widget.session);
-  LibraryShelf? _shelf;
+  static const _list = 360.0, _pill = 50.0, _stripUp = 56.0;
+
+  final _feeds = <LibraryView, BookFeed>{};
+  final _filed = <GroupType, List<LetteredRow<CollectionRef>>>{};
+  final _side = GlobalKey<CouchSideListState>();
+  final _strip = GlobalKey<CouchStripState>();
+  final _handle = CouchGridHandle();
+  final _scrolls = <LibraryView, ScrollController>{};
+  LibraryContents? _contents;
   Object? _problem;
+  LibraryView _view = const PartView(LibraryPart.added);
   int _request = 0;
 
   LibrarySession get session => widget.session;
@@ -50,238 +57,203 @@ class _CouchLibraryState extends State<CouchLibrary> {
   @override
   void dispose() {
     session.removeListener(_load);
-    _feed.dispose();
+    for (final feed in _feeds.values) {
+      feed.dispose();
+    }
+    for (final scroll in _scrolls.values) {
+      scroll.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _load() async {
     final now = ++_request;
     try {
-      final found = await LibraryShelf.load(session, 'added', rows: 12);
+      final found = await LibraryContents.load(session);
       if (!mounted || now != _request) return;
       setState(() {
-        _shelf = found;
+        _contents = found;
         _problem = null;
+        _filed.clear();
+        if (!found.has(_view)) _view = const PartView(LibraryPart.added);
       });
     } on Object catch (error) {
       if (mounted && now == _request) setState(() => _problem = error);
     }
   }
 
+  void _choose(Object view) {
+    setState(() => _view = view as LibraryView);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final scroll = _scrolls[_view];
+      if (mounted && (scroll?.hasClients ?? false)) {
+        scroll!.position.didUpdateScrollPositionBy(0);
+      }
+    });
+  }
+
+  List<LetteredRow<CollectionRef>> _rows(GroupType type) =>
+      _filed[type] ??= fileGroups(_contents!.groups(type), GroupSort.filed);
+
   void _group(CollectionRef one) =>
       unawaited(showGroup(context, session, widget.open, one.type, one.id));
 
-  ({String name, VoidCallback run}) _all(Widget page, List<String> address) => (
-    name: context.words.libraryHomeSeeAll,
-    run: () => unawaited(
-      showPage<void>(context, page, location: ReaderLocation(address)),
-    ),
-  );
-
-  List<Widget> _lanes(BuildContext context, LibraryShelf shelf) {
-    final words = context.words;
-    Widget groups(GroupType type) => CouchGroups(session, widget.open, type);
-    return [
-      _States(session, shelf.tiles, _state),
-      if (shelf.series.isNotEmpty)
-        PileLane(session, words.librarySeries, [
-          for (final one in shelf.series) groupPile(context, one, _group),
-        ], all: _all(groups(GroupType.series), const ['series'])),
-      if (shelf.collections.isNotEmpty)
-        PileLane(
-          session,
-          words.libraryCollections,
-          shelfPiles(context, session, widget.open, shelf.collections),
-          all: _all(CouchCollections(session, widget.open), const [
-            'library',
-            'shelves',
-          ]),
-        ),
-      if (shelf.authors.isNotEmpty)
-        AuthorLane(
-          session,
-          words.libraryAuthors,
-          shelf.authors,
-          _group,
-          all: _all(groups(GroupType.author), const ['authors']),
-        ),
-    ];
+  KeyEventResult _across(FocusNode _, KeyEvent event) {
+    final key = event.logicalKey;
+    if (!CouchKeys.moves(event) || !CouchKeys.sideways(key)) {
+      return KeyEventResult.ignored;
+    }
+    if (_side.currentState?.here ?? false) return KeyEventResult.ignored;
+    if (!_handle.focused || event is KeyRepeatEvent) {
+      return KeyEventResult.handled;
+    }
+    final outward = Directionality.of(context) == TextDirection.rtl
+        ? LogicalKeyboardKey.arrowRight
+        : LogicalKeyboardKey.arrowLeft;
+    if (key == outward) {
+      _side.currentState?.enter();
+    } else if (_lettered case final type?) {
+      _strip.currentState?.enter(_letterAt(type, _handle.at));
+    }
+    return KeyEventResult.handled;
   }
 
-  void _state(String status, String title) => unawaited(
-    showPage<void>(
-      context,
-      CouchStatus(session, widget.open, status, title),
-      location: ReaderLocation(['library', status], title),
-    ),
-  );
+  GroupType? get _lettered => switch (_view) {
+    PartView(part: LibraryPart.series) => _worth(GroupType.series),
+    PartView(part: LibraryPart.authors) => _worth(GroupType.author),
+    _ => null,
+  };
 
-  Widget _books(BuildContext context, LibraryShelf shelf) => SliverToBoxAdapter(
-    child: CouchBand(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: CouchHeading(
-              context.words.libraryAllBooksCount(
-                shelf.total,
-                grouped(context, shelf.total),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: CouchSize.edge, bottom: 28),
-            child: ListenableBuilder(
-              listenable: _feed,
-              builder: (context, _) => CouchSort<String>(
-                bookSorts(context),
-                _feed.sort,
-                _feed.arrange,
-              ),
-            ),
-          ),
-        ],
-      ),
+  GroupType? _worth(GroupType type) {
+    final rows = _rows(type);
+    return rows.length >= 24 &&
+            rows.every((row) => row.letter != null) &&
+            _letters(type).length > 3
+        ? type
+        : null;
+  }
+
+  List<String> _letters(GroupType type) =>
+      {for (final row in _rows(type)) row.letter!}.toList();
+
+  int _letterAt(GroupType type, int index) =>
+      _letters(type).indexOf(_rows(type)[index].letter!);
+
+  void _toLetter(GroupType type, int index) {
+    final letter = _letters(type)[index];
+    _handle.bring(_rows(type).indexWhere((row) => row.letter == letter));
+  }
+
+  Widget _grid(LibraryContents contents) => switch (_view) {
+    PartView(part: LibraryPart.series) => _groups(GroupType.series),
+    PartView(part: LibraryPart.authors) => _groups(GroupType.author),
+    PartView(part: LibraryPart.collections) => CollectionShelf(
+      session,
+      contents.shelf.collections,
+      widget.open,
+      handle: _handle,
     ),
+    _ => FeedShelf(
+      session,
+      _feeds[_view] ??= LibraryContents.feed(session, _view),
+      widget.open,
+      memory: _view,
+      handle: _handle,
+    ),
+  };
+
+  Widget _groups(GroupType type) => GroupShelf(
+    session,
+    [for (final row in _rows(type)) row.item],
+    _group,
+    memory: _view,
+    handle: _handle,
   );
 
   @override
   Widget build(BuildContext context) {
-    final shelf = _shelf;
-    if (shelf == null) {
+    final contents = _contents;
+    if (contents == null) {
       return _problem == null
           ? const CouchWaiting()
           : Center(child: Notice(humanError(_problem!), retry: _load));
     }
+    final shelf = contents.shelf;
     return LooksAgain(
       arriving: session.offline ? null : shelf.arriving,
       shown: shelf.total,
       look: _load,
       child: shelf.total == 0
           ? EmptyShelf(session, arriving: shelf.arriving)
-          : CouchScroll(memory: 'tv-library', [
-              SliverToBoxAdapter(
-                child: SizedBox(height: MediaQuery.paddingOf(context).top + 6),
-              ),
-              if (!shelf.isSmall)
-                SliverList.list(
-                  children: [
-                    for (final lane in _lanes(context, shelf))
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: CouchSize.between,
-                        ),
-                        child: lane,
-                      ),
-                  ],
+          : Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              includeSemantics: false,
+              onKeyEvent: _across,
+              child: _page(context, contents),
+            ),
+    );
+  }
+
+  static double _down(LibraryView view) =>
+      view == const PartView(LibraryPart.authors) ? 34 : 24;
+
+  Widget _page(BuildContext context, LibraryContents contents) {
+    final room = MediaQuery.paddingOf(context);
+    final lettered = _lettered;
+    return Stack(
+      children: [
+        Positioned.fill(
+          left: _list,
+          child: CouchEdge(
+            LogicalKeyboardKey.arrowLeft,
+            also: LogicalKeyboardKey.arrowRight,
+            child: CouchScroll(
+              key: ValueKey(_view),
+              controller: _scrolls[_view] ??= ScrollController(),
+              memory: ('tv-library', _view),
+              [
+                SliverToBoxAdapter(
+                  child: SizedBox(height: room.top + _down(_view)),
                 ),
-              _books(context, shelf),
-              FeedGrid(session, _feed, widget.open),
-            ]),
-    );
-  }
-}
-
-class _States extends StatelessWidget {
-  const _States(this.session, this.tiles, this.open);
-  final LibrarySession session;
-  final Map<String, ShelfTile> tiles;
-  final void Function(String status, String title) open;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = context.words;
-    final shown = [
-      for (final (status, name) in [
-        ('reading', words.libraryFilterReading),
-        ('unread', words.libraryUnreadShort),
-        ('finished', words.libraryFilterFinished),
-      ])
-        if (tiles[status] case final tile?) (status, name, tile),
-    ];
-    if (shown.isEmpty) return const SizedBox.shrink();
-    final room = MediaQuery.sizeOf(context).width - CouchSize.edge * 2;
-    return CouchShelf(
-      memory: 'states',
-      first: true,
-      count: shown.length,
-      width: (room - CouchSize.space * 2) / 3,
-      height: 212,
-      name: (i) => '${shown[i].$2}, ${bookCount(context, shown[i].$3.count)}',
-      open: (i) => open(shown[i].$1, shown[i].$2),
-      cell: (context, i) => _tile(context, shown[i].$2, shown[i].$3),
-    );
-  }
-
-  Widget _tile(BuildContext context, String name, ShelfTile tile) {
-    final card = CouchCard(
-      padding: const EdgeInsets.fromLTRB(34, 28, 30, 28),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                text(name, 37, weight: FontWeight.w700, tracking: -.8),
-                text(grouped(context, tile.count), 33, color: quiet(context)),
+                _grid(contents),
               ],
             ),
           ),
-          CoverPile(session, tile.books, 150, step: 26),
-        ],
-      ),
-    );
-    return card;
-  }
-}
-
-class CouchStatus extends StatefulWidget {
-  const CouchStatus(
-    this.session,
-    this.open,
-    this.status,
-    this.title, {
-    super.key,
-  });
-  final LibrarySession session;
-  final BookAction open;
-  final String status, title;
-
-  @override
-  State<CouchStatus> createState() => _CouchStatusState();
-}
-
-class _CouchStatusState extends State<CouchStatus> {
-  late final _feed = BookFeed(widget.session, status: widget.status);
-
-  @override
-  void dispose() {
-    _feed.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _feed,
-    builder: (context, _) => CouchPage(
-      widget.session,
-      _feed.at(0),
-      Builder(
-        builder: (context) => CouchScroll([
-          CouchTop.sliver(
-            context,
-            widget.title,
-            note: _feed.waiting ? null : bookCount(context, _feed.count),
-            trailing: CouchSort<String>(
-              bookSorts(context),
-              _feed.sort,
-              _feed.arrange,
+        ),
+        Positioned(
+          left: _pill,
+          top: 0,
+          bottom: 0,
+          width: CouchSideList.wide,
+          child: CouchBands(
+            child: CouchSideList(
+              key: _side,
+              items: contents.items(context),
+              chosen: _view,
+              choose: _choose,
+              into: _handle.enter,
+              top: room.top + 23,
+              bottom: room.bottom + 40,
+              first: true,
             ),
           ),
-          FeedGrid(widget.session, _feed, widget.open, first: true),
-        ]),
-      ),
-    ),
-  );
+        ),
+        if (lettered != null)
+          Positioned(
+            right: 24,
+            top: room.top + 24,
+            bottom: _stripUp,
+            width: CouchStrip.wide,
+            child: CouchStrip(
+              _letters(lettered),
+              go: (index) => _toLetter(lettered, index),
+              leave: _handle.enter,
+              name: context.words.libraryLetters,
+              key: _strip,
+            ),
+          ),
+      ],
+    );
+  }
 }
