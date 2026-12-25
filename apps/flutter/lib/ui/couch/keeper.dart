@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -24,6 +25,40 @@ class FocusKeeper extends StatefulWidget {
   static void forget(FocusNode node) {
     _wanted.remove(node);
     if (_placed == node) _placed = null;
+  }
+
+  static bool get standing =>
+      _placed != null && FocusManager.instance.primaryFocus == _placed;
+
+  static bool place(FocusScopeNode scope) {
+    final node = _best(scope);
+    node?.requestFocus();
+    return node != null;
+  }
+
+  static FocusNode? _best(FocusScopeNode scope) {
+    final open = scope.traversalDescendants.where(_open).toList();
+    if (open.isEmpty) return null;
+    open.sort((a, b) {
+      final (first, second) = (a.rect.topLeft, b.rect.topLeft);
+      final down = first.dy.compareTo(second.dy);
+      return down != 0 ? down : first.dx.compareTo(second.dx);
+    });
+    return open.where(_wanted.contains).firstOrNull ?? open.first;
+  }
+
+  static bool _open(FocusNode node) {
+    final context = node.context;
+    if (context == null || !context.mounted) return false;
+    return node.canRequestFocus &&
+        !node.skipTraversal &&
+        switch (context.findRenderObject()) {
+          RenderBox(attached: true, hasSize: true, :final size) =>
+            !size.isEmpty,
+          RenderSliver(attached: true, :final geometry?) =>
+            geometry.scrollExtent > 0,
+          _ => false,
+        };
   }
 
   static bool _beside(FocusNode a, FocusNode b) =>
@@ -70,36 +105,17 @@ class _FocusKeeperState extends State<FocusKeeper> {
       ..ensureVisualUpdate();
   }
 
-  bool _open(FocusNode node) {
-    final context = node.context;
-    if (context == null || !context.mounted) return false;
-    final box = context.findRenderObject();
-    return node.canRequestFocus &&
-        !node.skipTraversal &&
-        box is RenderBox &&
-        box.attached &&
-        box.hasSize &&
-        !box.size.isEmpty;
-  }
-
   void _place() {
     final now = FocusManager.instance.primaryFocus;
     if (now is! FocusScopeNode || now.context == null) return;
-    final open = now.traversalDescendants.where(_open).toList();
-    if (open.isEmpty) {
+    final node = FocusKeeper._best(now);
+    if (node == null) {
       _again ??= Timer(const Duration(milliseconds: 250), () {
         _again = null;
         if (mounted) _changed();
       });
       return;
     }
-    open.sort((a, b) {
-      final (first, second) = (a.rect.topLeft, b.rect.topLeft);
-      final down = first.dy.compareTo(second.dy);
-      return down != 0 ? down : first.dx.compareTo(second.dx);
-    });
-    final node =
-        open.where(FocusKeeper._wanted.contains).firstOrNull ?? open.first;
     FocusKeeper._placed = node;
     node.requestFocus();
   }

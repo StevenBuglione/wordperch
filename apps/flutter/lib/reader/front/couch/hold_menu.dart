@@ -1,0 +1,25 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../data/catalog.dart';
+import '../../../ui/glass_menu.dart';
+import '../../book_actions.dart';
+import '../../i18n/language.dart';
+import '../../library_session.dart';
+import '../../shelves.dart';
+
+Future<void> showHoldMenu(
+  BuildContext cell,
+  LibrarySession session,
+  CatalogBook book,
+  BookAction open,
+) async {
+  if (session.offline) return open(book);
+  final outcome = await showGlassPopover<BookMenuResult>(
+    cell,
+    dismiss: cell.words.commonClose,
+    origin: AlignmentDirectional.topStart,
+    width: 560,
+    builder: (_) => BookActions(session, book, compact: true, preview: true),
+  );
+  if (outcome == BookMenuResult.about) open(book);
+}

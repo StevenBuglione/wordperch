@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'bands.dart';
 import 'follow.dart';
 import 'keeper.dart';
 import 'standing.dart';
@@ -86,7 +87,9 @@ class _CouchPressState extends State<CouchPress> {
     if (!now) return;
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
-        if (mounted && _focused) Follow.reveal(context);
+        if (mounted && _focused) {
+          Follow.reveal(context, upright: !CouchBand.holds(context));
+        }
       })
       ..ensureVisualUpdate();
   }
