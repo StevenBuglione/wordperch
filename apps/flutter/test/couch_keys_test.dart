@@ -1,8 +1,8 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/couch/chats.dart';
 import 'package:wordperch_playground/reader/front/couch/hero.dart';
-import 'package:wordperch_playground/reader/front/couch/library.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/ui/couch/menu.dart';
 
@@ -97,9 +97,10 @@ void main() {
           'Notebook',
           'Settings',
         ]);
-        await couch.along(Remote.arrowUp, 'Library');
+        expect(tester.takeException(), isNull);
+        await couch.along(Remote.arrowUp, 'Chats');
         await couch.press(Remote.select);
-        expect(find.byType(CouchLibrary), findsOneWidget);
+        expect(find.byType(CouchChats), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
