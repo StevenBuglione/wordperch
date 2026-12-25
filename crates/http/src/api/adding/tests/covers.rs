@@ -15,12 +15,12 @@ case $asked in *\"portrait\"*) ;; *) exit 1 ;; esac
 from=${asked##*\"from\":\"}; from=${from%%\"*}
 small=${asked##*\"small\":\"}; small=${small%%\"*}
 large=${asked##*\"large\":\"}; large=${large%%\"*}
-if grep -q broken "$from"; then
-  printf '{"status":"failed","code":"unreadable"}'
-  exit
-fi
+IFS= read -r picture < "$from" || test -n "$picture" || exit 1
+case $picture in
+  *broken*) printf '{"status":"failed","code":"unreadable"}'; exit ;;
+esac
 printf 'small' > "$small"
-{ printf 'drawn from '; cat "$from"; } > "$large"
+printf 'drawn from %s' "$picture" > "$large"
 printf '{"status":"done","result":{"kind":"portrait","width":640,"height":960}}'
 "#;
 

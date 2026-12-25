@@ -7934,5 +7934,33 @@
   "couchContinueReading": {
     "en": "Continue Reading",
     "es": "Seguir leyendo"
+  },
+  "couchSeriesRow": {
+    "en": "The %1$s Series",
+    "es": "Serie %1$s"
+  },
+  "couchMoreBooks": {
+    "en": "More Books",
+    "es": "Más libros"
+  },
+  "couchMore": {
+    "en": "MORE",
+    "es": "MÁS"
+  },
+  "couchChapterNow": {
+    "en": "Reading now",
+    "es": "Leyendo ahora"
+  },
+  "couchChapterNext": {
+    "en": "Next",
+    "es": "Siguiente"
+  },
+  "couchChapterRead": {
+    "en": "Read",
+    "es": "Leído"
+  },
+  "couchSeriesNamed": {
+    "en": "%1$s series",
+    "es": "Serie %1$s"
   }
 }

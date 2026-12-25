@@ -20,6 +20,9 @@ abstract final class GlowPicture {
     final bright = _record((canvas) => _paint(canvas, source.colors, soft));
     final (left, right) = await _lightest(bright);
     final share = _share(right, _show), veil = 1 - _share(left * share, _read);
+    final green = _gold(source.colors.primary) || _gold(source.colors.accent)
+        ? math.pow(share, 1.7).toDouble()
+        : share;
     final picture = _record((canvas) {
       canvas
         ..saveLayer(
@@ -27,7 +30,7 @@ abstract final class GlowPicture {
           Paint()
             ..colorFilter = ColorFilter.matrix([
               ...[share, 0, 0, 0, 0],
-              ...[0, share, 0, 0, 0],
+              ...[0, green, 0, 0, 0],
               ...[0, 0, share, 0, 0],
               ...[0, 0, 0, 1, 0],
             ]),
@@ -62,6 +65,9 @@ abstract final class GlowPicture {
     paint(Canvas(recorder));
     return recorder.endRecording();
   }
+
+  static bool _gold(HSLColor color) =>
+      color.hue > 40 && color.hue < 72 && color.saturation > .4;
 
   static double _share(double light, double most) =>
       light <= most ? 1 : math.pow(most / light, 1 / 2.2).toDouble();

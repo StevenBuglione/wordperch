@@ -116,11 +116,12 @@ class Details {
       shared = data['shared'] == true,
       sections = items(data, 'sections'),
       notes = items(data, 'notes'),
+      contents = items(data, 'contents'),
       enrichments = items(data, 'enrichments'),
       about = data['about'] as Json? ?? {},
       series = data['series'] as Json? ?? {};
   final CatalogBook book;
   final bool canRead, shared;
-  final List<Json> sections, notes, enrichments;
+  final List<Json> sections, notes, contents, enrichments;
   final Json about, series;
 }

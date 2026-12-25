@@ -122,7 +122,7 @@ pub(super) fn compatible(range: &ApiRange) -> bool {
     min.0 == API.0 && min <= API && max.is_none_or(|max| API <= max)
 }
 
-fn parse_api(text: &str) -> Option<(u32, u32)> {
+fn parse_api(text: &str) -> Option<(i32, i32)> {
     let (major, minor) = text.split_once('.')?;
     let number = |part: &str| {
         ((1..=4).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit()))
@@ -164,10 +164,11 @@ mod tests {
     #[test]
     fn the_api_range_must_include_this_servers_api() {
         assert!(compatible(&range("2.0", None)));
-        assert!(compatible(&range("2.0", Some("2.0"))));
+        assert!(compatible(&range("2.8", Some("2.8"))));
+        assert!(!compatible(&range("2.0", Some("2.7"))));
         assert!(compatible(&range("2.0", Some("3.5"))));
         assert!(!compatible(&range("1.0", None)), "another major");
-        assert!(!compatible(&range("2.1", None)), "a newer minor");
+        assert!(!compatible(&range("2.9", None)), "a newer minor");
         assert!(!compatible(&range("2.0", Some("x"))), "an unreadable max");
         assert!(!compatible(&range("2", None)));
         assert!(!compatible(&range("2.00000", None)), "five digits");
@@ -179,11 +180,11 @@ mod tests {
     fn the_mismatch_sentence_names_the_range() {
         assert_eq!(
             mismatch(&range("1.0", None)),
-            "Made for plugin API 1.0 and later; this server has 2.0."
+            "Made for plugin API 1.0 and later; this server has 2.8."
         );
         assert_eq!(
             mismatch(&range("1.0", Some("1.9"))),
-            "Made for plugin API 1.0 to 1.9; this server has 2.0."
+            "Made for plugin API 1.0 to 1.9; this server has 2.8."
         );
     }
 }
