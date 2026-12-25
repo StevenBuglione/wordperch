@@ -159,32 +159,40 @@ class _TellingSceneState extends State<TellingScene> {
       children: [
         Expanded(
           child: RunsOn(
-            child: SingleChildScrollView(
-              reverse: _way == _Way.writing && _field.hasFocus,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      TestWords(words).ask(turn.question),
-                      textScaler: LinePlan.headingScale(context),
-                      style: type(
-                        28,
-                        weight: FontWeight.w700,
-                        color: ink,
-                        tracking: -.8,
-                        height: 1.16,
-                        optical: true,
-                      ),
-                    ),
+            child: LayoutBuilder(
+              builder: (context, room) => SingleChildScrollView(
+                reverse: _way == _Way.writing && _field.hasFocus,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: room.maxHeight,
+                    minWidth: room.maxWidth,
                   ),
-                  const SizedBox(height: 24),
-                  if (reads)
-                    ReadingWords(turn.said)
-                  else if (_way == _Way.writing)
-                    _written(context, ink),
-                ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          TestWords(words).ask(turn.question),
+                          textScaler: LinePlan.headingScale(context),
+                          style: type(
+                            28,
+                            weight: FontWeight.w700,
+                            color: ink,
+                            tracking: -.8,
+                            height: 1.16,
+                            optical: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      if (reads)
+                        ReadingWords(turn.said)
+                      else if (_way == _Way.writing)
+                        _written(context, ink),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -205,6 +213,9 @@ class _TellingSceneState extends State<TellingScene> {
     maxLength: TestRun.longest,
     textCapitalization: TextCapitalization.sentences,
     cursorColor: ink,
+    keyboardAppearance: Tones.of(context).isDark
+        ? Brightness.dark
+        : Brightness.light,
     style: LineFlight.large(28, ink),
     buildCounter:
         (_, {required currentLength, required isFocused, maxLength}) => null,
