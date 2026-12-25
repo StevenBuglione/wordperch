@@ -4997,6 +4997,46 @@
         }
       }
     },
+    "/api/v2/display/books/{id}/catch-up": {
+      "get": {
+        "operationId": "displayCatchUp",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "For the paired TV's reader: where they stopped, their last lines and highlights, and the written catch-up if one that fits is kept. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookCatchUp"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "displayAskCatchUp",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CatchUpAsk"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "One or two BookCatchUp lines. The first comes at once. When its state is making, a second one follows with the written catch-up, or with failed.",
+            "content": {"application/x-ndjson": {"schema": {"$ref": "#/components/schemas/BookCatchUp"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books/{id}/study": {
       "post": {
         "operationId": "displayStudy",
@@ -7589,7 +7629,8 @@
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayCatchUp"
       },
       "post": {
         "operationId": "readerAskCatchUp",
@@ -7612,7 +7653,8 @@
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayAskCatchUp"
       }
     },
     "/api/v2/books/{id}/intelligence/prepare": {

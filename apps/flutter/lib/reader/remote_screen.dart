@@ -22,6 +22,7 @@ import 'remote/contents.dart';
 import 'remote/desk.dart';
 import 'remote/note.dart';
 import 'remote/parts.dart';
+import 'remote/start_here.dart';
 import 'remote/typing.dart';
 
 void showRemote(
@@ -367,10 +368,10 @@ class _RemoteScreenState extends State<RemoteScreen> {
       final now when now.live => (w.remoteHomeTitle, w.remoteHomeNote),
       _ => (w.remoteOffTitle, w.remoteOffNote),
     };
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
+    final words = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 380),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           children: [
             WpGlyph(Icons.tv, size: 54, color: tones.secondary),
@@ -390,6 +391,18 @@ class _RemoteScreenState extends State<RemoteScreen> {
             ],
           ],
         ),
+      ),
+    );
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          words,
+          if (now != null && now.live) ...[
+            gap(28),
+            StartOnTv(session, desk, key: ValueKey(desk.id)),
+          ],
+        ],
       ),
     );
   }
@@ -460,6 +473,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
     () => setState(() => _follows = true),
     SizedBox(
       width: double.infinity,
+      height: MediaQuery.textScalerOf(context).scale(18) * 1.45 * 3,
       child: Text(
         words,
         maxLines: 3,
@@ -483,7 +497,8 @@ class _RemoteScreenState extends State<RemoteScreen> {
       ?now.chapter,
       if (now.percent case final percent?) w.remotePercent(percent),
     ].join(' · ');
-    return SizedBox(
+    final chooses = now.can('place');
+    final said = SizedBox(
       width: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -495,14 +510,35 @@ class _RemoteScreenState extends State<RemoteScreen> {
             style: type(20, weight: FontWeight.w600, color: tones.ink),
           ),
           if (under.isNotEmpty)
-            Text(
-              under,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: type(18, color: tones.ink.withValues(alpha: .77)),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    under,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type(18, color: tones.ink.withValues(alpha: .77)),
+                  ),
+                ),
+                if (chooses)
+                  WpGlyph(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: tones.ink.withValues(alpha: .77),
+                  ),
+              ],
             ),
         ],
       ),
+    );
+    if (!chooses) return said;
+    return Press(
+      '${now.book.title}. $under. ${w.readerContents}',
+      () => unawaited(_contents(now)),
+      said,
+      grow: false,
+      radius: 8,
+      feel: true,
     );
   }
 }

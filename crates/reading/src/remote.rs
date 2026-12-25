@@ -301,6 +301,27 @@ fn utf16_text(units: &[u16]) -> String {
         .collect()
 }
 
+fn sentence_from(text: &[u16], at: usize) -> usize {
+    const FURTHEST: usize = 240;
+    let ends = |unit: &u16| char::from_u32(u32::from(*unit)).is_some_and(|c| ".!?…".contains(c));
+    let closes = |unit: &u16| char::from_u32(u32::from(*unit)).is_some_and(|c| "”’\"')".contains(c));
+    let low = at.saturating_sub(FURTHEST);
+    let mut begun = at;
+    while begun > low {
+        let before = text.get(..begun).unwrap_or_default();
+        if before.last() == Some(&u16::from(b'\n')) {
+            return begun;
+        }
+        let spaces = before.iter().rev().take_while(|&&unit| whitespace(unit)).count();
+        let said = before.get(..before.len() - spaces).unwrap_or_default();
+        if spaces > 0 && said.iter().rev().find(|unit| !closes(unit)).is_some_and(ends) {
+            return begun;
+        }
+        begun -= 1;
+    }
+    at
+}
+
 fn passage_in(text: &[u16], offset: i32) -> Option<(String, i32, i32)> {
     let length = text.len();
     let mut start = usize::try_from(offset.clamp(0, length.wrap())).unwrap_or(0);
@@ -310,6 +331,7 @@ fn passage_in(text: &[u16], offset: i32) -> Option<(String, i32, i32)> {
     if start >= length {
         return None;
     }
+    start = sentence_from(text, start);
     let mut end = length.min(start + 400);
     if end < length
         && let Some(space) = text
@@ -369,6 +391,21 @@ mod tests {
         let text = format!("{}\n\n{}", "a".repeat(50), "b".repeat(500));
         let (shown, _, end) = passage_in(&units(&text), 0).unwrap();
         assert_eq!((shown.len(), end), (50, 50));
+    }
+
+    #[test]
+    fn a_passage_starts_with_its_sentence() {
+        let text = "“Why?” The lamps came on. The water held each light, let it all go.\n\nThey walked on";
+        let from = |offset| passage_in(&units(text), offset).unwrap();
+        assert_eq!(
+            from(36),
+            ("The water held each light, let it all go.".to_owned(), 26, 67)
+        );
+        assert_eq!(from(26).1, 26);
+        assert_eq!(from(12).1, 7);
+        assert!(from(70).0.starts_with("They walked"));
+        let endless = "word ".repeat(120);
+        assert_eq!(passage_in(&units(&endless), 500).unwrap().1, 500, "no sentence is near");
     }
 
     #[test]

@@ -46,12 +46,22 @@ class _OnTvState extends State<OnTv> {
 
   static String _facts(List<RemoteNow> tvs) => [
     for (final tv in tvs)
-      '${tv.id}|${tv.name}|${tv.data['bookId']}|${tv.book.title}|${tv.chapter}',
+      [
+        tv.id,
+        tv.name,
+        tv.data['bookId'],
+        tv.book.title,
+        tv.chapter,
+        tv.field?.id,
+      ].join('|'),
   ].join('\n');
 
   void _look() {
     if (!mounted || !_active) return;
-    final next = widget.session.tvs.reading.toList();
+    final next = [
+      for (final tv in widget.session.tvs.on)
+        if (tv.reading || tv.field != null) tv,
+    ];
     if (_facts(next) != _facts(_shown)) setState(() => _shown = next);
   }
 
@@ -81,7 +91,9 @@ class _TvRow extends StatelessWidget {
     final w = context.words, tones = Tones.of(context);
     final on = w.remoteOnNamed(tv.name);
     final chapter = tv.chapter?.trim() ?? '';
-    final line = [tv.book.title, if (chapter.isNotEmpty) chapter].join(' · ');
+    final line = tv.field != null
+        ? w.remoteTypeOnTv
+        : [tv.book.title, if (chapter.isNotEmpty) chapter].join(' · ');
     final d = displayOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -99,8 +111,11 @@ class _TvRow extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
             child: Row(
               children: [
-                BookCover(session, tv.book, _cover, cut: CoverCut.seated),
-                const SizedBox(width: 13),
+                if (tv.reading) ...[
+                  BookCover(session, tv.book, _cover, cut: CoverCut.seated),
+                  const SizedBox(width: 13),
+                ] else
+                  const SizedBox(width: 4, height: _cover),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

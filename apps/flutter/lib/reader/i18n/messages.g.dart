@@ -4798,7 +4798,7 @@ class ReaderStrings {
   String get remoteConnected => _language == 'es' ? "Conectada. Tu TV abre tu biblioteca." : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţéđ. Ýöûŕ ŢṼ öþéñš ýöûŕ ļîƀŕåŕý. ŏñé ţŵŏ ţĥŕ⟧" : "Connected. Your TV opens your library.";
   String get remoteContinue => _language == 'es' ? "Continuar en este teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé öñ ţĥîš þĥöñé ŏñé ţŵŏ⟧" : "Continue on this phone";
   String get remoteFaster => _language == 'es' ? "Más rápido" : kDebugMode && _language == 'en-XA' ? "⟦Ƒåšţéŕ ŏñ⟧" : "Faster";
-  String get remoteHomeNote => _language == 'es' ? "Abre un libro en la TV, o mantén pulsado un libro en este teléfono y elige leerlo allí." : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ å ƀööķ öñ ţĥé ŢṼ, öŕ ĥöļđ å ƀööķ öñ ţĥîš þĥöñé åñđ çĥööšé ţö ŕéåđ îţ ţĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "Open a book on the TV, or hold a book on this phone and choose to read it there.";
+  String get remoteHomeNote => _language == 'es' ? "Elige un libro para leerlo en la TV, o mantén pulsado cualquier libro de tu biblioteca." : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé å ƀööķ ţö ŕéåđ öñ ţĥé ŢṼ, öŕ ĥöļđ åñý ƀööķ îñ ýöûŕ ļîƀŕåŕý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Choose a book to read on the TV, or hold any book in your library.";
   String get remoteHomeTitle => _language == 'es' ? "En Inicio" : kDebugMode && _language == 'en-XA' ? "⟦Öñ Ĥöɱé ŏñ⟧" : "On Home";
   String get remoteLargerText => _language == 'es' ? "Texto más grande" : kDebugMode && _language == 'en-XA' ? "⟦Ļåŕĝéŕ ţéхţ ŏñé⟧" : "Larger text";
   String remoteLeft(Object? v1) => _language == 'es' ? "$v1 ya no está conectada." : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš ñö ļöñĝéŕ çöññéçţéđ. ŏñé ţŵŏ⟧" : "$v1 is no longer connected.";
@@ -5995,7 +5995,7 @@ class ReaderStrings {
   String get setupPairNewCode => _language == 'es' ? "Nuevo código" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ çöđé ŏñ⟧" : "New code";
   String get setupPairOtherServer => _language == 'es' ? "Usar otro servidor" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé å đîƒƒéŕéñţ šéŕʋéŕ ŏñé ţŵŏ⟧" : "Use a different server";
   String get setupPairQr => _language == 'es' ? "Código para escanear con la cámara de tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Çöđé ţö šçåñ ŵîţĥ ýöûŕ þĥöñé'š çåɱéŕå ŏñé ţŵŏ ţĥŕ⟧" : "Code to scan with your phone's camera";
-  String get setupPairStepApprove => _language == 'es' ? "Toca Aprobar. Esta TV abrirá tu estante" : kDebugMode && _language == 'en-XA' ? "⟦Ţåþ Åþþŕöʋé. Ţĥîš ŢṼ öþéñš ýöûŕ šĥéļƒ ŏñé ţŵŏ ţĥŕ⟧" : "Tap Approve. This TV opens your shelf";
+  String get setupPairStepApprove => _language == 'es' ? "Permite esta TV allí. Abrirá tu biblioteca sola" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥîš ŢṼ ţĥéŕé. Îţ öþéñš ýöûŕ ļîƀŕåŕý ƀý îţšéļƒ ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Allow this TV there. It opens your library by itself";
   String get setupPairStepPoint => _language == 'es' ? "Apunta la cámara al código" : kDebugMode && _language == 'en-XA' ? "⟦Þöîñţ ýöûŕ çåɱéŕå åţ ţĥé çöđé ŏñé ţŵŏ ţ⟧" : "Point your camera at the code";
   String get setupPairTitle => _language == 'es' ? "Escanea para iniciar sesión" : kDebugMode && _language == 'en-XA' ? "⟦Šçåñ ţö šîĝñ îñ ŏñé⟧" : "Scan to sign in";
   String get setupPairWaiting => _language == 'es' ? "Esperando a tu teléfono. El código se renueva cada pocos minutos." : kDebugMode && _language == 'en-XA' ? "⟦Ŵåîţîñĝ ƒöŕ ýöûŕ þĥöñé. Ţĥé çöđé ŕéƒŕéšĥéš éʋéŕý ƒéŵ ɱîñûţéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Waiting for your phone. The code refreshes every few minutes.";

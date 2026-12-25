@@ -730,6 +730,9 @@ health
                 (method:POST) *
             recap-scopes
               (method:GET) *
+            catch-up
+              (method:GET) *
+              (method:POST) *
         series
           {id}
             (method:GET) *
