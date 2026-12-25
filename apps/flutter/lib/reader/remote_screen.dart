@@ -10,9 +10,9 @@ import '../ui/glass_menu.dart';
 import '../ui/haptics.dart';
 import '../ui/symbol_view.dart';
 import '../ui/wp_glyph.dart';
-import 'artwork.dart';
 import 'asking_page.dart';
 import 'components.dart';
+import 'composer/switch.dart';
 import 'corners/icons.dart';
 import 'corners/room.dart';
 import 'corners/view_button.dart';
@@ -23,6 +23,7 @@ import 'remote/desk.dart';
 import 'remote/note.dart';
 import 'remote/parts.dart';
 import 'remote/start_here.dart';
+import 'remote/talk.dart';
 import 'remote/typing.dart';
 
 void showRemote(
@@ -108,7 +109,6 @@ class _RemoteScreenState extends State<RemoteScreen> {
     final chosen = await showGlassMenu<VoidCallback>(
       anchor,
       dismiss: w.commonClose,
-      origin: AlignmentDirectional.bottomEnd,
       items: [
         if (now.can('place'))
           GlassMenuItem(
@@ -134,7 +134,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
             w.tvRemoteSaveNote,
             CornerIcons.notebook,
           ),
-        if (session.reader.canAsk)
+        if (session.reader.canAsk && !newChatOn(context))
           GlassMenuItem(() => _ask(now), w.tvRemoteAsk, CornerIcons.ask),
       ],
     );
@@ -172,11 +172,10 @@ class _RemoteScreenState extends State<RemoteScreen> {
       return Scaffold(
         backgroundColor: Tones.of(context).canvas,
         resizeToAvoidBottomInset: false,
-        body: BookLight(
+        body: RemoteLight(
           session,
           reading ? now.book : null,
           Builder(builder: (context) => _page(context, now)),
-          dim: .16,
         ),
       );
     },
@@ -187,6 +186,16 @@ class _RemoteScreenState extends State<RemoteScreen> {
     final reading = now != null && now.reading;
     final field = now?.field, way = desk.way;
     final keys = MediaQuery.viewInsetsOf(context).bottom;
+    final asks =
+        session.reader.canAsk &&
+        !session.offline &&
+        newChatOn(context) &&
+        now != null &&
+        now.live &&
+        field == null;
+    final lift = asks
+        ? RemoteTalk.foot(context) + RemoteTalk.room - room.foot
+        : 0.0;
     return GlassGroup(
       child: Stack(
         fit: StackFit.expand,
@@ -195,7 +204,10 @@ class _RemoteScreenState extends State<RemoteScreen> {
             left: 0,
             right: 0,
             top: room.top,
-            bottom: math.max(room.bottom, keys + 12),
+            bottom: math.max(
+              reading ? room.bottom + lift : room.foot + lift,
+              keys + 12,
+            ),
             child: Center(
               child: field != null
                   ? _typing(field)
@@ -222,9 +234,9 @@ class _RemoteScreenState extends State<RemoteScreen> {
             height: CornerRoom.size,
             child: Center(child: _named(context)),
           ),
-          if (reading && now.can('bookmark'))
+          if (reading && now.can('bookmark') && field == null)
             Positioned.fromRect(
-              rect: room.bookmark,
+              rect: room.more.shift(Offset(0, -lift)),
               child: GlassSurface(
                 child: Press(
                   now.bookmarked ? w.readerRemoveBookmark : w.clientAddBookmark,
@@ -238,7 +250,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
             ),
           if (reading && field == null) ...[
             Positioned.fromRect(
-              rect: room.more,
+              rect: room.bookmark,
               child: Builder(
                 builder: (anchor) => GlassSurface(
                   child: Press(
@@ -254,13 +266,27 @@ class _RemoteScreenState extends State<RemoteScreen> {
             Positioned(
               left: (room.screen.width - room.middleWidth) / 2,
               width: room.middleWidth,
-              top: room.more.top,
+              top: room.more.top - lift,
               height: CornerRoom.size,
               child: Center(child: _bring(context)),
             ),
             if (now.can('mode') && way != null)
-              ViewButton(way: way, home: room.view.center, choose: desk.choose),
+              ViewButton(
+                way: way,
+                home: room.view.center - Offset(0, lift),
+                choose: desk.choose,
+              ),
           ],
+          if (asks)
+            Positioned.fill(
+              child: RemoteTalk(
+                session,
+                reading ? now.book : null,
+                key: ValueKey((desk.id, reading ? now.book.id : null)),
+                quiet: desk.hush,
+                goOn: desk.goOn,
+              ),
+            ),
         ],
       ),
     );

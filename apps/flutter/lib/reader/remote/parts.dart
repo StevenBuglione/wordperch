@@ -72,7 +72,7 @@ class RemoteTransport extends StatelessWidget {
             Haptics.press();
             desk.playPause();
           },
-          size: 50,
+          size: 64,
         ),
         if (steps) ...[
           space(),
@@ -278,4 +278,28 @@ class RemoteStage extends StatelessWidget {
             ),
     );
   }
+}
+
+class RemoteLight extends StatelessWidget {
+  const RemoteLight(this.session, this.book, this.child, {super.key});
+  final LibrarySession session;
+  final CatalogBook? book;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (book) {
+    final book? when Tones.of(context).isDark => FutureBuilder(
+      key: ValueKey(book.id),
+      initialData: session.lastCover(book.id)?.imageProvider,
+      future: session.cover(book.id),
+      builder: (context, cover) => BookLight(
+        session,
+        book,
+        child,
+        immersive: cover.data != null,
+        dim: cover.data == null ? .16 : .09,
+      ),
+    ),
+    final book => BookLight(session, book, child, dim: .16),
+  };
 }
