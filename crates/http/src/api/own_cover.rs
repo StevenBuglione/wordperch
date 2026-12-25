@@ -10,6 +10,7 @@ use wordperch_contract::types::{BookFoundCover, BookFoundCoverKind, BookOwnCover
 use wordperch_kavita_api::cover::Cover;
 use wordperch_library_api::own_covers::{OwnCovers as _, Picture, Seen, Target};
 use wordperch_library_api::showcase::Covers as _;
+use wordperch_library_api::works::Works as _;
 use wordperch_permissions_api::Permission;
 use wordperch_store::{Error, now};
 
@@ -138,7 +139,7 @@ async fn change<S: Services>(
     wanted: Wanted,
 ) -> Result<Response, Stop> {
     let who = access::of(parts)?.clone();
-    let assets = api.config.assets.clone();
+    let (assets, state) = (api.config.assets.clone(), Arc::clone(api));
     let told = personal(api, parts, false, true, move |db, grant, _| {
         let seen = Seen {
             principal: &grant.id,
@@ -161,8 +162,10 @@ async fn change<S: Services>(
             }
             Wanted::Found => S::LibraryOwnCovers::take_back(db, &target)?,
         }
+        let work = S::LibraryWorks::canonical(db, &book)?;
         S::LibraryShowcase::forget(&assets, &book)
-            .map_err(|_| Error::Internal("the cover before could not be taken off the sign-in page"))?;
+            .and_then(|()| state.prepare.sized.forget(&work))
+            .map_err(|_| Error::Internal("the cover before could not be taken away"))?;
         told::<S>(db, seen, Some(&who), &place)
     })
     .await?;

@@ -6,7 +6,6 @@ import '../../data/api.dart' show ApiFailure;
 import '../../data/catalog.dart';
 import '../../data/notebook/page_desk.dart';
 import '../../domain/notebook/journal.dart';
-import '../../kit.dart';
 import '../components.dart';
 import '../front/couch/search.dart' show VisitPassage;
 import '../i18n/language.dart';
@@ -14,6 +13,7 @@ import '../library_session.dart';
 import '../notebook/shelf.dart';
 import 'book_entries.dart';
 import 'cards.dart';
+import 'jacket.dart';
 import 'notebook_page.dart';
 import 'notes.dart';
 import 'reading.dart';
@@ -127,50 +127,39 @@ class _CouchBookNotesState extends State<CouchBookNotes> {
           id,
           () => FocusNode(debugLabel: 'Notes of a book'),
         ),
+        write: writeAbout(context, widget.session, id, widget.book.title),
       ),
     ];
+    final empty = rows.length == 1;
     final waiting =
         journal == null && !shelf.lost.contains(id) || !shelf.settled;
-    return Scaffold(
-      backgroundColor: Tones.of(context).canvas,
-      body: rows.isEmpty && waiting
+    return CouchSheet(
+      widget.session,
+      book: id,
+      title: widget.book.title,
+      child: waiting
           ? const Center(child: CircularProgressIndicator())
-          : rows.isEmpty && shelf.lost.contains(id)
+          : empty && shelf.lost.contains(id)
           ? CouchRetry(
               words.pagesUnread,
               () => unawaited(shelf.openJournal(id)),
             )
-          : rows.isEmpty
+          : empty
           ? CouchNote(
               words.couchNoNotes,
               words.couchNoNotesHow,
               icon: Icons.bookmark_outline,
             )
-          : CouchReading([
-              (
-                key: const ValueKey('head'),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    CouchRow.inset,
-                    0,
-                    CouchRow.inset,
-                    24,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 10,
-                    children: [
-                      couchTitle(widget.book.title),
-                      if (shelved?.count(words) case final count?
-                          when count.isNotEmpty)
-                        text(count, CouchText.body, color: muted),
-                    ],
-                  ),
-                ),
-              ),
-              for (final (i, row) in rows.indexed)
-                (key: ValueKey(row.key ?? 'row-$i'), child: row),
-            ]),
+          : CouchBeside(
+              widget.session,
+              id,
+              widget.book.title,
+              shelved?.count(words) ?? '',
+              child: CouchReading([
+                for (final (i, row) in rows.indexed)
+                  (key: ValueKey(row.key ?? 'row-$i'), child: row),
+              ]),
+            ),
     );
   }
 }

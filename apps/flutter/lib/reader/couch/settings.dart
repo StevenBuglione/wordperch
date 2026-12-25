@@ -8,7 +8,6 @@ import '../../data/release.dart' show appLabel;
 import '../../domain/narration.dart';
 import '../../domain/page_theme.dart';
 import '../../kit.dart';
-import '../../presets.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
 import '../../speech/speaker.dart';
@@ -217,7 +216,6 @@ class _CouchSettingsState extends State<CouchSettings> {
       },
       child: Scaffold(
         body: SafeArea(
-          bottom: false,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -231,9 +229,11 @@ class _CouchSettingsState extends State<CouchSettings> {
               const SizedBox(width: 110),
               SizedBox(
                 width: 820,
-                child: picking == null
-                    ? _all(context, style.settings, picks)
-                    : _choices(picking),
+                child: CouchScroll(
+                  child: picking == null
+                      ? _all(context, style.settings, picks)
+                      : _choices(picking),
+                ),
               ),
             ],
           ),
@@ -247,7 +247,7 @@ class _CouchSettingsState extends State<CouchSettings> {
     padding: EdgeInsets.only(top: 78, bottom: CouchScroll.foot(context)),
     children: [
       for (final MapEntry(:key, :value) in pick.choices.entries)
-        CouchRow(
+        _Pill(
           value,
           () => pick.choose(key),
           chosen: key == pick.now,
@@ -262,9 +262,9 @@ class _CouchSettingsState extends State<CouchSettings> {
     Map<String, _Pick> picks,
   ) {
     final words = context.words;
-    CouchRow pick(String key) {
+    Widget pick(String key) {
       final it = picks[key]!;
-      return CouchRow(
+      return _Pill(
         it.title,
         () => _pick(key),
         value: it.choices[it.now] ?? '',
@@ -275,13 +275,13 @@ class _CouchSettingsState extends State<CouchSettings> {
       );
     }
 
-    CouchRow turn(
+    Widget turn(
       String key,
       String title,
       String note, {
       required bool on,
       required void Function(ReadingSettings s, bool on) change,
-    }) => CouchRow(
+    }) => _Pill(
       title,
       () => _change((s) => change(s, !on)),
       value: on ? words.commonOn : words.commonOff,
@@ -342,7 +342,7 @@ class _CouchSettingsState extends State<CouchSettings> {
             ],
           ),
         ),
-        CouchRow(
+        _Pill(
           words.clientDisconnectTV,
           () => unawaited(signOutReader(context, widget.session, widget.leave)),
           focusNode: _node('leave'),
@@ -350,7 +350,7 @@ class _CouchSettingsState extends State<CouchSettings> {
         ),
         couchLabel(words.settingsSectionAbout),
         _Fact(words.couchVersion, appLabel),
-        CouchRow(
+        _Pill(
           words.clientOpenSourceLicenses,
           () => showLicences(context),
           trailing: Icons.chevron_right,
@@ -360,6 +360,42 @@ class _CouchSettingsState extends State<CouchSettings> {
       ],
     );
   }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill(
+    this.title,
+    this.run, {
+    this.value,
+    this.trailing,
+    this.chosen = false,
+    this.first = false,
+    this.focusNode,
+    this.focusChanged,
+  });
+  final String title;
+  final VoidCallback run;
+  final String? value;
+  final IconData? trailing;
+  final bool chosen, first;
+  final FocusNode? focusNode;
+  final ValueChanged<bool>? focusChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: CouchRow(
+      title,
+      run,
+      value: value,
+      trailing: trailing,
+      chosen: chosen,
+      first: first,
+      filled: true,
+      focusNode: focusNode,
+      focusChanged: focusChanged,
+    ),
+  );
 }
 
 class _Fact extends StatelessWidget {
@@ -432,7 +468,6 @@ class _Beside extends StatelessWidget {
           color: muted,
           height: 1.4,
         ),
-        SizedBox(height: Display.tv.bottom),
       ],
     );
   }

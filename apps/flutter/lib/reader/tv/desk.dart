@@ -22,12 +22,11 @@ class TvActs {
     required this.bookmark,
     required this.themes,
     required this.more,
-    required this.finish,
     required this.back,
     this.ask,
     this.xray,
   });
-  final VoidCallback contents, bookmark, themes, more, finish, back;
+  final VoidCallback contents, bookmark, themes, more, back;
   final VoidCallback? ask, xray;
 }
 
@@ -192,7 +191,7 @@ class _TvDeskState extends State<TvDesk> {
       if (event is KeyDownEvent) widget.acts.back();
       return KeyEventResult.handled;
     }
-    if (r.turns.active && tv.way == ReadingWay.focus) {
+    if (r.turns.active) {
       return _onTurn(key, event)
           ? KeyEventResult.handled
           : KeyEventResult.ignored;
@@ -209,39 +208,30 @@ class _TvDeskState extends State<TvDesk> {
   }
 
   bool _onTurn(LogicalKeyboardKey key, KeyEvent event) {
+    if (key == LogicalKeyboardKey.goBack) return false;
+    if (event is! KeyDownEvent) return true;
     final stage = r.turns, choices = stage.choices;
-    final confirmed =
-        _confirm.contains(key) ||
+    final chosen = stage.pointed ?? TurnChoice.proceed;
+    final plays =
         key == LogicalKeyboardKey.mediaPlay ||
         key == LogicalKeyboardKey.mediaPlayPause;
-    if (confirmed) {
-      if (event is! KeyDownEvent) return true;
-      switch (stage.pointed) {
-        case null || TurnChoice.proceed:
-          stage.go?.call();
-        case final choice:
-          stage.acts?.leave(choice);
-      }
+    if (plays || _confirm.contains(key) && chosen == TurnChoice.proceed) {
+      stage.go?.call();
       return true;
     }
-    if (!stage.waiting) {
-      stage.hold?.call();
+    if (_confirm.contains(key)) {
+      stage.acts?.leave(chosen);
       return true;
     }
-    final at = choices.indexOf(stage.pointed ?? TurnChoice.proceed);
-    switch (key) {
-      case LogicalKeyboardKey.arrowUp:
-        stage.point(TurnChoice.proceed);
-      case LogicalKeyboardKey.arrowDown when at == 0:
-        stage.point(choices[1]);
-      case LogicalKeyboardKey.arrowLeft when at > 1:
-        stage.point(choices[at - 1]);
-      case LogicalKeyboardKey.arrowRight when at > 0:
-        stage.point(choices[(at + 1).clamp(1, choices.length - 1)]);
-      default:
-        return key != LogicalKeyboardKey.escape &&
-            key != LogicalKeyboardKey.goBack;
-    }
+    stage.hold?.call();
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final by = switch (key) {
+      LogicalKeyboardKey.arrowRight => rtl ? -1 : 1,
+      LogicalKeyboardKey.arrowLeft => rtl ? 1 : -1,
+      _ => 0,
+    };
+    final to = choices.indexOf(chosen) + by;
+    stage.point(choices[to.clamp(0, choices.length - 1)]);
     return true;
   }
 
@@ -320,7 +310,7 @@ class _TvDeskState extends State<TvDesk> {
         _reveal(event);
       case _ when _confirm.contains(key):
         if (event is! KeyDownEvent) break;
-        tv.finished ? widget.acts.finish() : widget.reveal();
+        widget.reveal();
       default:
         return key == LogicalKeyboardKey.arrowUp;
     }
@@ -366,11 +356,7 @@ class _TvDeskState extends State<TvDesk> {
           LogicalKeyboardKey.contextMenu:
         _reveal(event);
       case _ when _confirm.contains(key) || key == LogicalKeyboardKey.space:
-        if (tv.finished) {
-          if (event is KeyDownEvent) widget.acts.finish();
-        } else {
-          _toggle(event);
-        }
+        _toggle(event);
       default:
         return false;
     }

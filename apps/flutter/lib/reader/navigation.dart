@@ -17,6 +17,8 @@ class ReaderNavigation extends NavigatorObserver {
   ValueChanged<ReaderLocation>? shown;
   final _open = <Route<dynamic>>[];
   final frontPage = ValueNotifier<Route<dynamic>?>(null);
+  final covered = ValueNotifier(false);
+  final _lids = <Route<dynamic>>{};
   void close() {
     _closed = true;
     visit = null;
@@ -78,6 +80,7 @@ class ReaderNavigation extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute) frontPage.value = (_open..add(route)).last;
+    if (route is PopupRoute) covered.value = (_lids..add(route)).isNotEmpty;
     if (route.settings.arguments case final ReaderLocation location) {
       _pages[route] = location;
       _sync();
@@ -87,6 +90,7 @@ class ReaderNavigation extends NavigatorObserver {
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _pops++;
+    if (_lids.remove(route)) covered.value = _lids.isNotEmpty;
     _open.remove(route);
     frontPage.value = _open.lastOrNull;
     if (_pages.remove(route) != null) _sync();

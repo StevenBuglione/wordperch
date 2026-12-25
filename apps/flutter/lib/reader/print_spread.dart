@@ -12,11 +12,10 @@ class PrintSpread extends StatefulWidget {
     required this.zoom,
     required this.onZoom,
     required this.builder,
-    required this.couch,
   });
   final List<int> pages;
   final int? singlePageCount;
-  final bool rtl, couch;
+  final bool rtl;
   final ValueChanged<int> turn;
   final VoidCallback toggleBars;
   final double zoom;

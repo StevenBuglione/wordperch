@@ -9,6 +9,7 @@ import 'package:wordperch_playground/reader/listen_tv.dart';
 import 'package:wordperch_playground/reader/page_text.dart';
 import 'package:wordperch_playground/reader/tv/contents.dart';
 import 'package:wordperch_playground/reader/tv/foot.dart';
+import 'package:wordperch_playground/reader/tv/pages.dart';
 import 'package:wordperch_playground/reader/tv/row.dart';
 
 import 'support/couch.dart';
@@ -63,7 +64,7 @@ void main() {
       final at = box.localToGlobal(Offset.zero) & box.size;
       if (at.left < 0 || at.left > tvScreen.width) continue;
       expect(at.top, greaterThanOrEqualTo(142));
-      expect(at.bottom, lessThanOrEqualTo(tvScreen.height - 154 + 1));
+      expect(at.bottom, lessThanOrEqualTo(tvScreen.height - TvPages.foot + 1));
       expect(at.left, greaterThanOrEqualTo(96));
       expect(at.right, lessThanOrEqualTo(tvScreen.width - 96 + 1));
     }
@@ -272,7 +273,7 @@ void main() {
     expect(name, findsOneWidget);
     final place = sofa.tester.getRect(name);
     expect(place.bottom, lessThanOrEqualTo(at(3).top));
-    expect(place.top, greaterThanOrEqualTo(tvScreen.height - 154));
+    expect(place.top, greaterThanOrEqualTo(tvScreen.height - TvPages.foot));
     expect(place.center.dx, closeTo(at(3).center.dx, 1));
     expect([for (var i = 0; i < 8; i++) at(i)], before);
   });

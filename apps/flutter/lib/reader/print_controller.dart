@@ -61,12 +61,17 @@ class PrintController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void to(int index, {double at = 0, bool scrolling = false}) {
+  void to(
+    int index, {
+    double at = 0,
+    bool scrolling = false,
+    bool keepsZoom = false,
+  }) {
     if (_disposed || index < 0 || index >= layout.pages.length) return;
     depth = at;
     if (!scrolling) {
       jump++;
-      zoom = 1;
+      if (!keepsZoom) zoom = 1;
     }
     if (page == index && !end && scrolling) return;
     end = false;

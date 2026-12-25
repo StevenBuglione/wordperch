@@ -6,6 +6,7 @@ import '../../data/api.dart' show Json;
 import '../../data/notebook.dart';
 import '../../kit.dart';
 import '../../ui/couch/button.dart';
+import '../../ui/couch/glass.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../review_round.dart';
@@ -52,11 +53,14 @@ class _CouchCardsState extends State<CouchCards> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Tones.of(context).canvas,
-    body: SafeArea(
-      child: Center(
-        child: SizedBox(
-          width: 1240,
-          child: round.over ? _over(context) : _card(context),
+    body: FlatGlass(
+      true,
+      child: SafeArea(
+        child: Center(
+          child: SizedBox(
+            width: 1240,
+            child: round.over ? _over(context) : _card(context),
+          ),
         ),
       ),
     ),

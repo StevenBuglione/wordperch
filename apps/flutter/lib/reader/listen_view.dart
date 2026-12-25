@@ -96,6 +96,7 @@ class _ListenView extends State<ListenView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (displayOf(context).couch) player.settle();
     final words = context.words;
     player.showOutside(
       () => NowPlaying(

@@ -56,6 +56,7 @@ import 'phone_tour.dart';
 import 'plugin_pages.dart';
 import 'server_libraries.dart';
 import 'test_rounds.dart';
+import 'tidy_up.dart';
 import 'update_pages.dart';
 
 class PhonePage {
@@ -829,7 +830,7 @@ final phonePages = <PhonePage>[
   _server('No files waiting', 'libraries', [
     'Files waiting to be added',
   ], nothingWaiting),
-  for (final one in authorScenarios)
+  for (final one in [...authorScenarios, ...tidyScenarios])
     _server(one.name, 'libraries', one.inside, one.replies),
   _server('Invite someone', 'readers', ['Invite someone']),
   _server('One person', 'readers', ['Sam']),

@@ -4,16 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
-import 'chapter_name.dart';
 import 'front/couch/lit.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'tv/foot.dart';
-import 'tv/go.dart';
 import 'tv/pages.dart';
 import 'tv/side.dart';
 import 'tv/spoken.dart';
+import 'tv/turn.dart';
 
 class TvListen extends StatelessWidget {
   const TvListen(this.session, this.book, this.player, {super.key});
@@ -24,20 +23,24 @@ class TvListen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ToneScope(
     Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
-    child: Builder(
-      builder: (context) => Stack(
+    child: ListenableBuilder(
+      listenable: player.r.turns,
+      builder: (context, _) => Stack(
         fit: StackFit.expand,
         children: [
           BookSky(session, book),
           Positioned(
             left: TvSide.edge,
             top: 0,
-            bottom: TvPages.foot + 20,
+            bottom: TvPages.rowClear,
             width: TvSide.words,
-            child: _words(context),
+            child: AnimatedSwitcher(
+              duration: motion(context, 420),
+              child: player.r.turns.active ? TvTurn(player.r) : _words(context),
+            ),
           ),
           TvSide(session, book, player.r),
-          _foot(context),
+          if (!player.r.turns.active) _foot(context),
         ],
       ),
     ),
@@ -50,7 +53,9 @@ class TvListen extends StatelessWidget {
     return TvFoot(
       share: player.position,
       left: words.readerMinutesLeftInChapter(minutes),
-      right: player.canPause
+      right: player.preparing
+          ? words.tvListenGettingReady
+          : player.canPause
           ? words.tvListenEndsAt(
               MaterialLocalizations.of(
                 context,
@@ -61,17 +66,7 @@ class TvListen extends StatelessWidget {
   }
 
   Widget _words(BuildContext context) {
-    final words = context.words, r = player.r;
-    if (player.remaining > 0) {
-      return _notice(
-        words.tvListenStartsIn(player.remaining),
-        chapterLine(words, r, (r.section + 1, 0)) ?? words.readerChapterNext,
-        words.readerChapterContinue,
-      );
-    }
-    if (player.ended) {
-      return _notice(book.title, words.focusTurnEnd, words.readerFinishBook);
-    }
+    final words = context.words;
     if (player.error != null) {
       return Center(
         child: text(words.readerListenTvNoVoice, 40, align: TextAlign.center),
@@ -79,16 +74,4 @@ class TvListen extends StatelessWidget {
     }
     return RepaintBoundary(child: TvSpoken(player));
   }
-
-  Widget _notice(String above, String title, String doing) => Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      text(above, 31, color: white.withValues(alpha: .84), lines: 1),
-      gap(14),
-      text(title, 88, book: true, weight: FontWeight.w500, lines: 3),
-      gap(38),
-      TvGo(doing),
-    ],
-  );
 }

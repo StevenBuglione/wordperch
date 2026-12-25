@@ -89,6 +89,7 @@ import 'shelves.dart';
 import 'step_aside.dart';
 import 'tablet_sidebar.dart';
 import 'tv/dock.dart';
+import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
 import 'workspace_control.dart';
@@ -681,6 +682,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _hub?.dispose();
     calling.dispose();
     _tvDock?.dispose();
+    dropTvSign();
     listening.dispose();
     typeHint?.dispose();
     guests?.dispose();
@@ -1012,7 +1014,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             minimize: (player) {
               setState(() => listening.park((book: reading, player: player)));
               if (session.api.isDisplay) {
-                controlDocked(player);
+                controlDocked(reading, player);
                 unawaited(player.r.save().catchError((Object _) => false));
               }
             },
@@ -1088,17 +1090,30 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   TvDock? _tvDock;
+  OverlayEntry? _tvSign;
 
-  void controlDocked(ListenController player) {
+  void dropTvSign() {
+    if (_tvSign?.mounted ?? false) _tvSign!.remove();
+    _tvSign?.dispose();
+    _tvSign = null;
+  }
+
+  void controlDocked(CatalogBook book, ListenController player) {
     final docked = _tvDock = TvDock(
       session,
       player,
       () => context.words,
       AwakeScope.of(context),
     );
+    dropTvSign();
+    final sign = _tvSign = OverlayEntry(
+      builder: (_) => TvPlaying(session, book, player),
+    );
+    if (displayOf(context).couch) Navigator.of(context).overlay?.insert(sign);
     void left() {
       if (listening.item?.player == player) return;
       listening.removeListener(left);
+      if (_tvSign == sign) dropTvSign();
       if (_tvDock != docked) return;
       _tvDock = null;
       docked.dispose();

@@ -13,14 +13,26 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             summary: None,
             description: None,
             needs: Needs::Permission(Permission::ReadLibrary),
-            parameters: &[Parameter {
-                name: "id",
-                location: Location::Path,
-                required: Some(true),
-                description: None,
-                deprecated: false,
-                schema: Schema::Json(r#"{"type": "string"}"#),
-            }],
+            parameters: &[
+                Parameter {
+                    name: "id",
+                    location: Location::Path,
+                    required: Some(true),
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string"}"#),
+                },
+                Parameter {
+                    name: "size",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "`small` is at most 240 pixels wide, for lists and circles. `medium` is at most 540, for posters and cards. Neither is ever enlarged. Without it the full picture is sent.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "enum": ["small", "medium"]}"#),
+                },
+            ],
             body: None,
             responses: &[
                 reply(
@@ -45,11 +57,13 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                         },
                     ],
                 ),
+                reply("304", "The screen already has this cover at this size", &[]),
                 error("400"),
                 error("401"),
                 error("403"),
                 error("404"),
                 error("409"),
+                error("422"),
                 error("503"),
             ],
             display: Display::No,
