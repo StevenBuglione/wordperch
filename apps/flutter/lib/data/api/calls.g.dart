@@ -1459,8 +1459,8 @@ final class ApiCalls {
     return _decode(() => CredentialList.fromJson(_json(reply) as Json));
   }
 
-  Future<Reply> getDisplayCoversId({required String id, String? reader}) async {
-    return api.call(Operation.getDisplayCoversId, path: {'id': id}, reader: reader);
+  Future<Reply> getDisplayCoversId({required String id, String? size, String? reader}) async {
+    return api.call(Operation.getDisplayCoversId, path: {'id': id}, query: {'size': ?size}, reader: reader);
   }
 
   Future<NextIssue> displayNextIssue({required String id, String? reader}) async {
@@ -1820,8 +1820,8 @@ final class ApiCalls {
     return _decode(() => BookLoans.fromJson(_json(reply) as Json));
   }
 
-  Future<Reply> bookCover({required String id, String? of, String? reader}) async {
-    return api.call(Operation.bookCover, path: {'id': id}, query: {'of': ?of}, reader: reader);
+  Future<Reply> bookCover({required String id, String? of, String? size, String? reader}) async {
+    return api.call(Operation.bookCover, path: {'id': id}, query: {'of': ?of, 'size': ?size}, reader: reader);
   }
 
   Future<BookOwnCover> chooseOwnCover({required String id, required Uint8List bytes, String? reader}) async {

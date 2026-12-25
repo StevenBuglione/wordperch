@@ -6450,7 +6450,15 @@
     "/api/v2/display/covers/{id}": {
       "get": {
         "operationId": "getDisplayCoversId",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "size",
+            "in": "query",
+            "description": "`small` is at most 240 pixels wide, for lists and circles. `medium` is at most 540, for posters and cards. Neither is ever enlarged. Without it the full picture is sent.",
+            "schema": {"type": "string", "enum": ["small", "medium"]}
+          }
+        ],
         "responses": {
           "200": {
             "description": "The book's cover, as the library serves it",
@@ -6461,11 +6469,13 @@
               "image/gif": {"schema": {"type": "string", "format": "binary"}}
             }
           },
+          "304": {"description": "The screen already has this cover at this size"},
           "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -8003,6 +8013,12 @@
             "in": "query",
             "description": "`found` asks for the cover beneath a chosen one.",
             "schema": {"type": "string", "enum": ["found"]}
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "`small` is at most 240 pixels wide, for lists and circles. `medium` is at most 540, for posters and cards. Neither is ever enlarged. Without it the full picture is sent.",
+            "schema": {"type": "string", "enum": ["small", "medium"]}
           }
         ],
         "responses": {
@@ -8015,10 +8031,12 @@
               "image/gif": {"schema": {"type": "string", "format": "binary"}}
             }
           },
+          "304": {"description": "The reader already has this cover at this size"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "getDisplayCoversId"
