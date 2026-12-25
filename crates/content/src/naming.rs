@@ -1,8 +1,14 @@
+use sha2::{Digest as _, Sha256};
 use std::sync::LazyLock;
 
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 use unicode_normalization::UnicodeNormalization as _;
 use wordperch_core::utf16;
+
+#[must_use]
+pub fn person_id(name: &str) -> String {
+    crate::blocks::hex(&Sha256::digest(name.as_bytes()))
+}
 
 #[must_use]
 pub fn isbn13(raw: Option<&str>) -> Option<String> {

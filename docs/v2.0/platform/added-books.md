@@ -53,7 +53,7 @@ After a book is added, fixed rules compare it with the books its reader may see:
 - A clear match is placed: with the book it is another file of, in a series, or under the author's name as the library writes it. `copy_fit` keeps what was changed, and undo takes back exactly that. An undone placement isn't made again.
 - If it isn't clear, the book gets one question with up to four candidates. It never gets a second one, and it can be read meanwhile.
 - A series that belongs to a library stays as that library has it. `copy_series` only says that a copy is shown there.
-- When a book joins another file of the same book, it takes the id of the one that was there first. Its own id keeps working, and undo gives it back.
+- When a book joins another file of the same book, it takes the id of the one that was there first. Its own id keeps working, and undo gives it back. Changing its title or authors afterwards leaves it joined; only undo or sharing takes it apart.
 - Several people's copies can hang on the same book. When one of them leaves, by undo or because it is removed, the others stay where they are, and the ids they were saved under keep working.
 - Placing also writes where the book is shown: `copy_series` names the library's series and `copy_writer` the library's author. The lists, the series and author pages, search and Home put both on top of the library's own rows for each reader, and only when that reader sees another book there. The library's rows, and the counts, covers and next book of everyone else, stay as they were. `copy_writer` is filled only when exactly one visible author has the same name.
 - A private book is placed for its owner alone. Sharing it takes the placement off and places it again against what everyone may see.
@@ -71,6 +71,18 @@ An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-book
 - The picture goes when its book is removed, or when the owner of a private book erases their records. Adding the same file again doesn't bring it back.
 - `ownCover` in `GET /api/v2/books/{id}/detail` says whether this reader may change the cover, whether they chose the picture themselves, and where the cover beneath it comes from. Its `version` changes with the picture. `GET /api/v2/books/{id}/cover?of=found` serves the cover beneath.
 - While a book has a private copy, no cover of it is kept for the sign-in page.
+
+## Changing the details of any book
+
+`GET /api/v2/books/{id}/details` says for every field where its value comes from and whether this reader may change it. `PUT` and `DELETE` on `/details/{field}` change a field and take the change back. For an added book they do the same as the addresses under `/me/added-books`. For a book from a connected library the answer also names that `library`, and what the library said has the source `connection`.
+
+- Nothing is written to the connected library. The change is kept in `own_detail`, for one copy of the book, and lies on top of every later sync.
+- The title, authors, description, year and language can be changed. The series and the number are shown but can't be, because the library's grouping decides on which page a book is ([#394](https://github.com/StevenBuglione/wordperch/issues/394)).
+- Everyone who has the book sees the change, so it needs the permission to edit details. The owner of a private copy may always change that copy, and only they see it. A borrowed book can't be changed.
+- If several libraries have the same book, the change is made to every copy of it except other people's private ones.
+- `found_detail` holds what the library itself says about a changed copy, and each sync renews it. Taking a change back shows that, not what stood there when the change was made.
+- The lists, series and author pages, search and Home read the changed rows of the catalog, which are written with the change itself. An author's name that the library also has keeps the library's author. A book that is alone in its series gives that series its name, too.
+- When the person who made a change erases their records, it stays, without their name.
 
 ## Backups
 

@@ -18,8 +18,8 @@ mod sign_in;
 
 pub use adding::{
     AddedBook, AddedBookAudience, AddedBookAudienceInput, AddedBookDetail, AddedBookDetailInput, AddedBookDetailSource,
-    AddedBookDetailSourceKind, AddedBookDetails, AddedBookFound, AddedBookIdentifier, AddedBookInput, AddedBookLimits,
-    AddedBookReason, AddedBookSeries, AddedBookState, AddedBooks,
+    AddedBookDetailSourceKind, AddedBookDetails, AddedBookDetailsLibrary, AddedBookFound, AddedBookIdentifier,
+    AddedBookInput, AddedBookLimits, AddedBookReason, AddedBookSeries, AddedBookState, AddedBooks,
 };
 pub use agent_tokens::{
     AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated, AgentTokenInput, AgentTokenList,

@@ -5,8 +5,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use wordperch_library_api::catalog::query::{View, resolve, scoped};
 use wordperch_library_api::fitting::{
-    About, Candidate, Copy, Fit, Joined, Known, Numbers, Placed, Placement, Placing, Question, Refused, Renamed, Shelf,
-    ShelfBook, ShelfSeries,
+    About, Candidate, Copy, Fit, Joined, Known, Lifted, Numbers, Placed, Placement, Placing, Question, Refused,
+    Renamed, Shelf, ShelfBook, ShelfSeries,
 };
 use wordperch_store::{Error, Result, Sqlite};
 
@@ -39,8 +39,8 @@ impl Placing<Sqlite> for Library {
         place(db, copy, fit, ask)
     }
     #[inline]
-    fn lift(db: &Connection, copy: Copy<'_>, forget: Option<About>) -> Result<()> {
-        lift(db, copy, forget)
+    fn lift(db: &Connection, copy: Copy<'_>, why: Lifted) -> Result<()> {
+        lift(db, copy, why)
     }
     #[inline]
     fn leave(db: &Connection, copy: &str) -> Result<()> {
@@ -285,15 +285,16 @@ fn others_see(db: &Connection, copy: Copy<'_>, series: &str) -> Result<bool> {
     )?)
 }
 
-fn lift(db: &Connection, copy: Copy<'_>, forget: Option<About>) -> Result<()> {
+fn lift(db: &Connection, copy: Copy<'_>, why: Lifted) -> Result<()> {
     let Some(known) = placed(db, copy.id)?.filter(|known| !known.undone) else {
         return Ok(());
     };
     let mut placement = known.placement.unwrap_or_default();
     let chosen = placement.by_person.clone();
-    let stays = |about: About| chosen.contains(&about) && forget != Some(about);
+    let stays = |about: About| chosen.contains(&about) && why != Lifted::Edited(Some(about));
+    let same_book = matches!(why, Lifted::Edited(_)) || stays(About::Book);
     if let Some(edition) = placement.edition.take() {
-        if stays(About::Book) && (copy.private || others_have(db, copy, &edition.id)?) {
+        if same_book && (copy.private || others_have(db, copy, &edition.id)?) {
             placement.edition = Some(edition);
         } else {
             works::take_apart(db, &work(db, copy.id)?)?;

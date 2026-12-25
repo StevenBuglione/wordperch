@@ -459,7 +459,8 @@ enum AddedBookDetailSourceKind {
   file('file'),
   person('person'),
   library('library'),
-  source('source');
+  source('source'),
+  connection('connection');
 
   const AddedBookDetailSourceKind(this.wire);
   final String wire;
@@ -474,21 +475,41 @@ enum AddedBookDetailSourceKind {
 
 final class AddedBookDetails {
   const AddedBookDetails({
+    this.library,
     required this.identifiers,
     required this.fields,
   });
 
   factory AddedBookDetails.fromJson(Json json) => AddedBookDetails(
+    library: switch (json['library']) { null => null, final v => AddedBookDetailsLibrary.fromJson(v as Json) },
     identifiers: switch (json['identifiers']) { final v? => [for (final e in v as List) AddedBookIdentifier.fromJson(e as Json)], _ => throw const FormatException('identifiers') },
     fields: switch (json['fields']) { final v? => [for (final e in v as List) AddedBookDetail.fromJson(e as Json)], _ => throw const FormatException('fields') },
   );
 
+  final AddedBookDetailsLibrary? library;
   final List<AddedBookIdentifier> identifiers;
   final List<AddedBookDetail> fields;
 
   Json toJson() => {
+    if (library != null) 'library': library!.toJson(),
     'identifiers': [for (final e in identifiers) e.toJson()],
     'fields': [for (final e in fields) e.toJson()],
+  };
+}
+
+final class AddedBookDetailsLibrary {
+  const AddedBookDetailsLibrary({
+    required this.name_,
+  });
+
+  factory AddedBookDetailsLibrary.fromJson(Json json) => AddedBookDetailsLibrary(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+  );
+
+  final String name_;
+
+  Json toJson() => {
+    'name': name_,
   };
 }
 
