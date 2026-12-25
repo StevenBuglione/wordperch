@@ -203,7 +203,10 @@ class _BookDetails extends State<BookDetails> {
     }
   }
 
-  Future<void> menu([BuildContext? trigger]) async {
+  Future<void> menu([
+    BuildContext? trigger,
+    List<BookMenuDoor> doors = const [],
+  ]) async {
     final d = displayOf(context);
     final chosen = trigger != null && (d.mobile || d.couch)
         ? await showGlassPopover<Object>(
@@ -217,6 +220,7 @@ class _BookDetails extends State<BookDetails> {
               compact: true,
               answers: answers,
               shared: shared,
+              doors: doors,
             ),
           )
         : await showPanel<Object>(
@@ -270,7 +274,7 @@ class _BookDetails extends State<BookDetails> {
         read: (book) => widget.read(book, null),
         listen: widget.listen,
         section: (href) => widget.read(widget.book, href),
-        more: (button) => unawaited(menu(button)),
+        more: (button, doors) => unawaited(menu(button, doors)),
         open: widget.open,
         retry: refresh,
         writer: widget.session.offline ? null : author,

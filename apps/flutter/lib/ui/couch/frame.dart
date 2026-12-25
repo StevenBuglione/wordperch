@@ -68,7 +68,7 @@ class CouchFrameState extends State<CouchFrame> {
   );
   final _nodes = <Object, FocusNode>{};
   final _scopes = <Object, FocusScopeNode>{};
-  final _down = <Object, bool>{};
+  final _down = <Object, bool>{}, _far = <Object, bool>{};
   Timer? _entering;
   bool _inBar = false, _opened = false;
 
@@ -244,8 +244,12 @@ class CouchFrameState extends State<CouchFrame> {
   bool _scrolled(ScrollNotification note) {
     if (note.metrics.axis != Axis.vertical || note.depth > 0) return false;
     final down = note.metrics.pixels > 24;
-    if ((_down[_here] ?? false) != down) {
-      setState(() => _down[_here] = down);
+    final far = note.metrics.pixels > 420;
+    if ((_down[_here] ?? false) != down || (_far[_here] ?? false) != far) {
+      setState(() {
+        _down[_here] = down;
+        _far[_here] = far;
+      });
     }
     return false;
   }
@@ -255,7 +259,8 @@ class CouchFrameState extends State<CouchFrame> {
     final tab = widget.tabs[widget.chosen];
     final atTop = !(_down[_here] ?? false);
     final shown = !_inBar && (!tab.floats || atTop);
-    final light = widget.light(_here, atTop);
+    final near = !(_far[_here] ?? false);
+    final light = widget.light(_here, near);
     final still = MediaQuery.disableAnimationsOf(context);
     final time = still ? Duration.zero : const Duration(milliseconds: 260);
     return PopScope(
@@ -311,7 +316,7 @@ class CouchFrameState extends State<CouchFrame> {
                     duration: time,
                     curve: Curves.easeOutCubic,
                     child: FlatGlass(
-                      light == null || !atTop,
+                      light == null || !near,
                       child: CouchLabel(
                         tab.title,
                         tab.icon,
@@ -334,7 +339,7 @@ class CouchFrameState extends State<CouchFrame> {
                 child: MenuDoor(
                   open: _inBar,
                   child: FlatGlass(
-                    light == null || !atTop,
+                    light == null || !near,
                     child: _menu(context),
                   ),
                 ),

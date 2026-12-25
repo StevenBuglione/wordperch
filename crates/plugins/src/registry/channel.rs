@@ -72,6 +72,7 @@ pub struct Verified {
     pub verifier: String,
     pub curator: String,
     pub bytes: Vec<u8>,
+    pub recipe: Option<Vec<u8>>,
 }
 
 fn reject(detail: &'static str) -> Failure {
@@ -194,6 +195,47 @@ fn listed(release: &Descriptor, request: &Request<'_>) -> Result<CatalogEntry, F
     })
 }
 
+struct Companion<'a> {
+    registry: &'a Registry,
+    source: &'a Reference,
+    namespace: &'a str,
+    publishers: &'a Keys,
+    publisher: &'a str,
+}
+
+impl Companion<'_> {
+    async fn fetch(&self, asset: &Artifact, media: &str) -> Result<Vec<u8>, Failure> {
+        let address = reference(self.source, self.namespace, asset)?;
+        let file = document(self.registry, &address, self.publishers, media).await?;
+        if file.signer != self.publisher {
+            return Err(reject("The program inputs have a different publisher."));
+        }
+        Ok(file.body)
+    }
+
+    async fn check(&self, release: &Descriptor, bytes: &[u8]) -> Result<Option<Vec<u8>>, Failure> {
+        if let Some(suite) = &release.inputs.suite {
+            if release.program.is_none() {
+                return Err(reject("Only harnesses can declare program transcripts."));
+            }
+            let scenarios = self.fetch(suite, crate::qualification::MEDIA_TYPE).await?;
+            crate::qualification::replay(bytes.to_vec(), &scenarios)
+                .await
+                .map_err(reject)?;
+        }
+        let Some(recipe) = &release.inputs.recipe else {
+            return Ok(None);
+        };
+        let body = self
+            .fetch(recipe, "application/vnd.wordperch.agent.recipe.v1+json")
+            .await?;
+        if body.len() > 64 * 1024 {
+            return Err(reject("The program recipe is too large."));
+        }
+        Ok(Some(body))
+    }
+}
+
 impl super::Registries {
     pub async fn verify_channel(&self, request: &Request<'_>, keys: &Authorities<'_>) -> Result<Verified, Failure> {
         if !keys.distinct() {
@@ -235,6 +277,15 @@ impl super::Registries {
         let manifest =
             package::manifest(&downloaded.package).map_err(|_| reject("The package has no usable manifest."))?;
         descriptor.check(&manifest, &downloaded.package).map_err(reject)?;
+        let recipe = Companion {
+            registry,
+            source: &at,
+            namespace: request.namespace,
+            publishers: keys.publishers,
+            publisher: &release.signer,
+        }
+        .check(&descriptor, &downloaded.package)
+        .await?;
         self.observe(request, channel.serial, current.digest.clone()).await?;
         Ok(Verified {
             serial: channel.serial,
@@ -246,6 +297,7 @@ impl super::Registries {
             verifier: proof.signer,
             curator: current.signer,
             bytes: downloaded.package,
+            recipe,
         })
     }
 }

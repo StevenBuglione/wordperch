@@ -6722,6 +6722,7 @@ class ReaderStrings {
   String get thinkingStoppedEarly => _language == 'es' ? "Se detuvo" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþþéđ ŏñ⟧" : "Stopped";
   String get thinkingSummary => _language == 'es' ? "Resumen de lo que pensó el modelo" : kDebugMode && _language == 'en-XA' ? "⟦Šûɱɱåŕý öƒ ţĥé ɱöđéļ’š ţĥîñķîñĝ ŏñé ţŵŏ ţ⟧" : "Summary of the model’s thinking";
   String get thinkingUnfinished => _language == 'es' ? "Sin terminar" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ƒîñîšĥéđ ŏñé⟧" : "Not finished";
+  String get tvAllBooks => _language == 'es' ? "Todos los libros" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ Ɓööķš ŏñé⟧" : "All Books";
   String get tvComicEnd => _language == 'es' ? "Fin del número" : kDebugMode && _language == 'en-XA' ? "⟦Éñđ öƒ îššûé ŏñé⟧" : "End of issue";
   String get tvComicLast => _language == 'es' ? "Es el último número de tu biblioteca por ahora. Selecciona para volver." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ'š ţĥé ļåšţ îššûé îñ ýöûŕ ļîƀŕåŕý ƒöŕ ñöŵ. Šéļéçţ ţö ĝö ƀåçķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "That's the last issue in your library for now. Select to go back.";
   String get tvComicNext => _language == 'es' ? "Siguiente número" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îššûé ŏñé⟧" : "Next issue";
@@ -6886,6 +6887,7 @@ class ReaderStrings {
   String get tvSearchTryShorter => _language == 'es' ? "Prueba con una palabra más corta o con el apellido del autor." : kDebugMode && _language == 'en-XA' ? "⟦Ţŕý å šĥöŕţéŕ ŵöŕđ, öŕ ţĥé åûţĥöŕ'š ļåšţ ñåɱé. ŏñé ţŵŏ ţĥŕéé⟧" : "Try a shorter word, or the author's last name.";
   String get tvSearchVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
   String tvSearchYourNoteIn(Object? v1) => _language == 'es' ? "Tu nota en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţé îñ $v1 ŏñé⟧" : "Your note in $v1";
+  String get tvTopResults => _language == 'es' ? "Mejores resultados" : kDebugMode && _language == 'en-XA' ? "⟦Ţöþ Ŕéšûļţš ŏñé⟧" : "Top Results";
   String get tvTypeOnPhone => _language == 'es' ? "Escribe en tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé öñ ýöûŕ þĥöñé ŏñé ţ⟧" : "Type on your phone";
   String get tvTypeOrTalkOnPhone => _language == 'es' ? "Escribe o habla en tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé öŕ ţåļķ öñ ýöûŕ þĥöñé ŏñé ţŵŏ⟧" : "Type or talk on your phone";
   String tvWhereEndOfIssue(Object? v1) => _language == 'es' ? "$v1, fin del número" : kDebugMode && _language == 'en-XA' ? "⟦$v1, éñđ öƒ îššûé ŏñé⟧" : "$v1, end of issue";

@@ -121,7 +121,7 @@ class _ReadingCard extends StatelessWidget {
                             ? 2
                             : 3,
                       ),
-                      HereLine(HereTime.of(context, book)),
+                      HereLine(HereTime.of(context, book, brief: true)),
                     ],
                   ),
                 ),
