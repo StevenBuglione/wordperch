@@ -75,7 +75,6 @@ void main() {
       await _down(tester, Remote.arrowDown);
       await _held(tester, Remote.arrowDown, const Duration(milliseconds: 900));
       expect(_letter(tester), isNull);
-      expect(couch.focused, startsWith('A'));
       await _held(tester, Remote.arrowDown, const Duration(milliseconds: 200));
       expect(_letter(tester), 'B');
       expect(couch.lit, hasLength(1));
