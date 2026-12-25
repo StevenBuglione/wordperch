@@ -101,45 +101,46 @@ class _CouchDoorsState extends State<CouchDoors> {
   Widget build(BuildContext context) {
     final words = context.words;
     final said = _said;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final more = widget.more, stopped = widget.stopped;
-        final asides = [
-          if (stopped != null)
-            (words.couchWhereStopped, Icons.history, (_) => stopped()),
-          if (more != null) (words.libraryMore, Icons.more_horiz, more),
-        ];
-        final room =
-            box.maxWidth - _space - asides.length * (CouchButton.tall + _space);
-        double wide(int i) => room * (i == _lit ? .61 : .39);
+    final more = widget.more, stopped = widget.stopped;
+    final listen = _door(
+      0,
+      words.settingsListen,
+      words.libraryCouchListen,
+      () => widget.listen(book),
+      _Said(said, widget.chapter, broad: _lit == 0),
+    );
+    final focus = _door(
+      1,
+      words.settingsFocus,
+      words.libraryCouchFocus,
+      () => _go(ReadingWay.focus),
+      _OneWord(said?.line ?? book.title),
+    );
+    return TweenAnimationBuilder(
+      tween: Tween(end: _lit == 0 ? .61 : .39),
+      duration: motion(context, 260),
+      curve: Curves.easeOutCubic,
+      builder: (context, share, _) {
+        final broad = (share * 10000).round();
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           spacing: _space,
           children: [
-            _door(
-              0,
-              wide(0),
-              words.settingsListen,
-              words.libraryCouchListen,
-              () => widget.listen(book),
-              _Said(said, widget.chapter, broad: _lit == 0),
-            ),
-            _door(
-              1,
-              wide(1),
-              words.settingsFocus,
-              words.libraryCouchFocus,
-              () => _go(ReadingWay.focus),
-              _OneWord(said?.line ?? book.title),
-            ),
-            for (final (name, mark, run) in asides)
-              Padding(
-                padding: EdgeInsets.only(
-                  top: (widget.height - CouchButton.tall) / 2,
-                ),
-                child: Builder(
-                  builder: (button) =>
-                      CouchButton(name, mark, () => run(button), round: true),
+            Expanded(flex: broad, child: listen),
+            Expanded(flex: 10000 - broad, child: focus),
+            if (stopped != null)
+              CouchButton(
+                words.couchWhereStopped,
+                Icons.history,
+                stopped,
+                round: true,
+              ),
+            if (more != null)
+              Builder(
+                builder: (button) => CouchButton(
+                  words.libraryMore,
+                  Icons.more_horiz,
+                  () => more(button),
+                  round: true,
                 ),
               ),
           ],
@@ -150,7 +151,6 @@ class _CouchDoorsState extends State<CouchDoors> {
 
   Widget _door(
     int index,
-    double width,
     String name,
     String note,
     VoidCallback run,
@@ -162,69 +162,61 @@ class _CouchDoorsState extends State<CouchDoors> {
       Builder(
         builder: (context) {
           final up = Standing.of(context);
-          return AnimatedContainer(
-            duration: motion(context, 260),
-            curve: Curves.easeOutCubic,
-            width: width,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Lifted(
-                  radius: 30,
-                  by: 1.035,
-                  tilt: .5,
-                  child: SizedBox(
-                    height: widget.height,
-                    width: double.infinity,
-                    child: CouchGlass(
-                      radius: 30,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(30),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: index == 0
-                                  ? const [Color(0x4d000000), Color(0x73000000)]
-                                  : const [
-                                      Color(0xe60d1011),
-                                      Color(0xf2050707),
-                                    ],
-                            ),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Lifted(
+                radius: 30,
+                by: 1.035,
+                tilt: .5,
+                child: SizedBox(
+                  height: widget.height,
+                  width: double.infinity,
+                  child: CouchGlass(
+                    radius: 30,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(30),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: index == 0
+                                ? const [Color(0x4d000000), Color(0x73000000)]
+                                : const [Color(0xe60d1011), Color(0xf2050707)],
                           ),
-                          child: face,
                         ),
+                        child: face,
                       ),
                     ),
                   ),
                 ),
-                gap(20),
-                Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      text(
-                        name,
-                        35,
-                        weight: FontWeight.w600,
-                        tracking: -.7,
-                        lines: 1,
-                        color: up ? Tones.of(context).ink : onLight(context),
-                      ),
-                      text(
-                        note,
-                        26,
-                        tracking: -.2,
-                        lines: 1,
-                        color: onLight(context),
-                      ),
-                    ],
-                  ),
+              ),
+              gap(20),
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    text(
+                      name,
+                      35,
+                      weight: FontWeight.w600,
+                      tracking: -.7,
+                      lines: 1,
+                      color: up ? Tones.of(context).ink : onLight(context),
+                    ),
+                    text(
+                      note,
+                      26,
+                      tracking: -.2,
+                      lines: 1,
+                      color: onLight(context),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           );
         },
       ),
