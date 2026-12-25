@@ -25,8 +25,12 @@ Widget pageRow(
     pageTitle(words, card),
     () => open(card.id),
     detail: [
-      ?place,
-      if (card.chapter case final chapter?) words.liveChapter(chapter),
+      if (card.kind == PageKind.book)
+        words.pagesWhole
+      else ...[
+        ?place,
+        if (card.chapter case final chapter?) words.liveChapter(chapter),
+      ],
       sayDay(context, card.changed),
     ].join('  ·  '),
     icon: pageIcon(card.kind),

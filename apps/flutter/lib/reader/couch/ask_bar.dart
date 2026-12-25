@@ -6,6 +6,7 @@ import '../../kit.dart';
 import '../../speech/dictation.dart';
 import '../../ui/couch/field.dart';
 import '../i18n/language.dart';
+import 'phone_input.dart';
 import 'rows.dart';
 
 class CouchAsk extends StatefulWidget {
@@ -15,6 +16,7 @@ class CouchAsk extends StatefulWidget {
     this.answering,
     this.first,
     this.speech,
+    this.phone = PhoneHelp.away,
     super.key,
   });
   final ValueChanged<String> ask;
@@ -22,6 +24,7 @@ class CouchAsk extends StatefulWidget {
   final VoidCallback? answering;
   final FocusNode? first;
   final Dictation? speech;
+  final PhoneHelp phone;
 
   @override
   State<CouchAsk> createState() => CouchAskState();
@@ -121,9 +124,11 @@ class CouchAskState extends State<CouchAsk> {
         ? words.couchNotHeard
         : null;
     if (_typing) return _writing(words);
+    final phone = widget.phone != PhoneHelp.away;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (phone) ...[PhoneLine(widget.phone), gap(26)],
         for (final (i, idea) in widget.ideas.indexed)
           CouchRow(
             idea,
@@ -144,24 +149,26 @@ class CouchAskState extends State<CouchAsk> {
                 focusNode: widget.ideas.isEmpty ? widget.first : null,
               ),
             action(
-              words.couchTypeOnPhone,
-              Icons.smartphone,
-              _write,
+              phone ? words.couchTypeOnTv : words.couchTypeOnPhone,
+              phone ? Icons.keyboard_outlined : Icons.smartphone,
+              () => _write(board: phone),
               tv: true,
               focusNode: _button,
             ),
           ],
         ),
-        gap(18),
-        Semantics(
-          liveRegion: true,
-          child: text(
-            line ?? words.couchTalkOnPhone,
-            CouchText.small,
-            color: muted,
-            height: 1.4,
+        if (line != null || !phone) ...[
+          gap(18),
+          Semantics(
+            liveRegion: true,
+            child: text(
+              line ?? words.couchTalkOnPhone,
+              CouchText.small,
+              color: muted,
+              height: 1.4,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
