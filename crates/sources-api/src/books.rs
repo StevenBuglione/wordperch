@@ -85,6 +85,8 @@ pub struct Lookup {
     pub filling: bool,
     pub asked: bool,
     pub question: Option<Offer>,
+    pub silent: Vec<String>,
+    pub nobody_answered: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
