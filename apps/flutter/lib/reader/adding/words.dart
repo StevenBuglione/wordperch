@@ -151,6 +151,7 @@ String coverUnder(ReaderStrings words, OwnCover own) => switch (own.origin) {
 };
 
 String coverFrom(ReaderStrings words, OwnCover own) => switch (own) {
+  OwnCover(drawn: true) => words.addingCoverDrawn,
   OwnCover(chosen: true, yours: true) => words.addingCoverYours,
   OwnCover(chosen: true) => words.addingFromSomeone,
   _ => coverUnder(words, own),

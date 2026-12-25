@@ -71,7 +71,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       title: facts?.of('title')?.words ?? widget.book.title,
       author: facts?.of('authors')?.words ?? widget.book.author,
       drawn: switch (cover) {
-        final own? => !own.chosen && own.origin == CoverOrigin.none,
+        final own? => own.drawn || !own.chosen && !own.hasFound,
         null => widget.book.drawn,
       },
     ),

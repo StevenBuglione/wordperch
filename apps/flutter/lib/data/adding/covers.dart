@@ -18,6 +18,9 @@ class BookCovers {
   Future<OwnCover> choose(String book, Uint8List picture) async =>
       ownCoverOf(await _calls.chooseOwnCover(id: book, bytes: picture));
 
+  Future<OwnCover> chooseDrawn(String book) async =>
+      ownCoverOf(await _calls.chooseDrawnCover(id: book));
+
   Future<OwnCover> takeBack(String book) async =>
       ownCoverOf(await _calls.takeBackOwnCover(id: book));
 
@@ -34,6 +37,7 @@ class BookCovers {
 
 OwnCover ownCoverOf(BookOwnCover own) => OwnCover(
   version: own.version,
+  drawn: own.drawn ?? false,
   yours: own.you ?? false,
   editable: own.editable,
   origin: switch (own.found.kind) {

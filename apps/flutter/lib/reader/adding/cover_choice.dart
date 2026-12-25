@@ -62,7 +62,7 @@ class CoverChoice extends StatefulWidget {
 
 const _height = 153.0, _widest = _height * 2 / 3;
 
-enum _Pick { picture, back }
+enum _Pick { picture, drawn, back }
 
 typedef _Trial = ({CoverPicture? picture, _Pick way});
 
@@ -79,7 +79,7 @@ class _CoverChoiceState extends State<CoverChoice> {
   CoverRef get book => widget.book;
 
   Future<CoverPicture?> _before() async {
-    if (own.origin == CoverOrigin.none) return null;
+    if (!own.hasFound) return null;
     try {
       final bytes = await covers.found(book.id);
       return bytes == null ? null : await CoverPicture.read(bytes);
@@ -113,6 +113,11 @@ class _CoverChoiceState extends State<CoverChoice> {
     if (mounted) setState(() => trial = (picture: picture, way: _Pick.back));
   }
 
+  void _draw() {
+    if (busy) return;
+    setState(() => trial = (picture: null, way: _Pick.drawn));
+  }
+
   Future<void> _keep(_Trial tried) async {
     if (busy) return;
     setState(() {
@@ -123,6 +128,7 @@ class _CoverChoiceState extends State<CoverChoice> {
     final wrong = await problemIn(context, () async {
       after = await switch (tried.way) {
         _Pick.picture => covers.choose(book.id, tried.picture!.bytes),
+        _Pick.drawn => covers.chooseDrawn(book.id),
         _Pick.back => covers.takeBack(book.id),
       };
     });
@@ -243,6 +249,12 @@ class _CoverChoiceState extends State<CoverChoice> {
                       take: () => unawaited(_goBack()),
                     )
                   : const SizedBox(width: _widest, height: _height),
+            ),
+          if (own.hasFound && !own.drawn)
+            _Tile(
+              words.addingCoverDrawn,
+              _face(null, _height, widest: _widest),
+              take: _draw,
             ),
         ],
       ),

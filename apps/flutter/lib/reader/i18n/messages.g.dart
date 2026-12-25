@@ -2522,11 +2522,11 @@ class ReaderStrings {
   String libraryNextInSeries(Object? v1) => _language == 'es' ? "Siguiente de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îñ $v1 ŏñ⟧" : "Next in $v1";
   String get libraryNextInYourSeries => _language == 'es' ? "Lo siguiente en tu serie" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îñ ýöûŕ šéŕîéš ŏñé ţŵ⟧" : "Next in your series";
   String libraryNextThis(Object? v1) => _language == 'es' ? "Siguiente: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ, $v1 ŏñ⟧" : "Next, $v1";
-  String get libraryNoBiographyFound => _language == 'es' ? "No encontramos ninguna biografía de este autor." : kDebugMode && _language == 'en-XA' ? "⟦Ŵé ƒöûñđ ñö ƀîöĝŕåþĥý öƒ ţĥîš åûţĥöŕ. ŏñé ţŵŏ ţĥŕ⟧" : "We found no biography of this author.";
+  String get libraryNoBiographyFound => _language == 'es' ? "No se encontró ninguna biografía de este autor." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƀîöĝŕåþĥý öƒ ţĥîš åûţĥöŕ ŵåš ƒöûñđ. ŏñé ţŵŏ ţĥŕ⟧" : "No biography of this author was found.";
   String get libraryNoBooks => _language == 'es' ? "Aún no hay libros" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƀööķš ýéţ ŏñé⟧" : "No books yet";
   String get libraryNoBooksNote => _language == 'es' ? "Los libros de tu biblioteca aparecen aquí. Si esperabas ver alguno, pide al propietario que revise qué bibliotecas puedes ver." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš îñ ýöûŕ ļîƀŕåŕý åþþéåŕ ĥéŕé. Îƒ ýöû éхþéçţ šöɱé, åšķ ţĥé öŵñéŕ ţö çĥéçķ ŵĥîçĥ ļîƀŕåŕîéš ýöû çåñ šéé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧" : "Books in your library appear here. If you expect some, ask the owner to check which libraries you can see.";
   String get libraryNoMatches => _language == 'es' ? "Sin resultados" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ɱåţçĥéš ŏñé⟧" : "No matches";
-  String get libraryNoPictureFound => _language == 'es' ? "No encontramos ninguna imagen de este autor." : kDebugMode && _language == 'en-XA' ? "⟦Ŵé ƒöûñđ ñö þîçţûŕé öƒ ţĥîš åûţĥöŕ. ŏñé ţŵŏ ţĥ⟧" : "We found no picture of this author.";
+  String get libraryNoPictureFound => _language == 'es' ? "No se encontró ninguna imagen de este autor." : kDebugMode && _language == 'en-XA' ? "⟦Ñö þîçţûŕé öƒ ţĥîš åûţĥöŕ ŵåš ƒöûñđ. ŏñé ţŵŏ ţĥŕ⟧" : "No picture of this author was found.";
   String libraryNoneFinishedYet(Object? v1) => _language == 'es' ? "$v1, ninguno terminado aún" : kDebugMode && _language == 'en-XA' ? "⟦$v1, ñöñé ƒîñîšĥéđ ýéţ ŏñé ţŵ⟧" : "$v1, none finished yet";
   String get libraryNotInSeries => _language == 'es' ? "Fuera de una serie" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ îñ å šéŕîéš ŏñé⟧" : "Not in a series";
   String get libraryNotOnShelf => _language == 'es' ? "No está en tu estantería" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ öñ ýöûŕ šĥéļƒ ŏñé ţ⟧" : "Not on your shelf";
@@ -2771,8 +2771,10 @@ class ReaderStrings {
   String get libraryUpNextNoneNote => _language == 'es' ? "Elige Añadir a A continuación en el menú de un libro." : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé Åđđ ţö Ûþ ñéхţ ƒŕöɱ å ƀööķ’š ɱéñû. ŏñé ţŵŏ ţĥŕé⟧" : "Choose Add to Up next from a book’s menu.";
   String get libraryUpNextNote => _language == 'es' ? "El orden que muestra Inicio, en todos los dispositivos. El primer libro es el que se te ofrece cuando terminas otro." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé öŕđéŕ Ĥöɱé šĥöŵš, öñ éʋéŕý đéʋîçé. Ţĥé ƒîŕšţ ƀööķ îš ţĥé öñé öƒƒéŕéđ ŵĥéñ ýöû ƒîñîšĥ åñöţĥéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧" : "The order Home shows, on every device. The first book is the one offered when you finish another.";
   String libraryUpNextTakeOff(Object? v1) => _language == 'es' ? "Quitar $v1 de A continuación" : kDebugMode && _language == 'en-XA' ? "⟦Ţåķé $v1 öƒƒ Ûþ ñéхţ ŏñé ţ⟧" : "Take $v1 off Up next";
-  String get libraryUseFoundBiography => _language == 'es' ? "Usar la biografía que encontramos" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé ƀîöĝŕåþĥý ŵé ƒöûñđ ŏñé ţŵŏ⟧" : "Use the biography we found";
-  String get libraryUseFoundPicture => _language == 'es' ? "Usar la imagen que encontramos" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé þîçţûŕé ŵé ƒöûñđ ŏñé ţŵŏ⟧" : "Use the picture we found";
+  String libraryUseBiographyFrom(Object? v1) => _language == 'es' ? "Usar la biografía de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé ƀîöĝŕåþĥý ƒŕöɱ $v1 ŏñé ţŵŏ⟧" : "Use the biography from $v1";
+  String get libraryUseFoundBiography => _language == 'es' ? "Usar la biografía encontrada" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé ƒöûñđ ƀîöĝŕåþĥý ŏñé ţŵŏ⟧" : "Use the found biography";
+  String get libraryUseFoundPicture => _language == 'es' ? "Usar la imagen encontrada" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé ƒöûñđ þîçţûŕé ŏñé ţŵ⟧" : "Use the found picture";
+  String libraryUsePictureFrom(Object? v1) => _language == 'es' ? "Usar la imagen de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé þîçţûŕé ƒŕöɱ $v1 ŏñé ţŵ⟧" : "Use the picture from $v1";
   String get libraryViewCovers => _language == 'es' ? "Portadas" : kDebugMode && _language == 'en-XA' ? "⟦Çöʋéŕš ŏñ⟧" : "Covers";
   String get libraryViewList => _language == 'es' ? "Lista" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţ ŏ⟧" : "List";
   String libraryVolume(Object? v1) => _language == 'es' ? "Libro $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1 ŏñ⟧" : "Book $v1";

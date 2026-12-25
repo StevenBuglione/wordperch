@@ -137,6 +137,9 @@ class _Desk {
           'biography': _choice(biography),
           'portrait': _choice(portrait),
         },
+        'found': finds
+            ? {'portrait': _found, 'biography': _found}
+            : <String, Object?>{},
         ...shown,
       });
     }
@@ -196,13 +199,13 @@ void main() {
       await _hold(tester, tour, find.byType(RoundPortrait));
       expect(find.text('Choose a picture'), findsOneWidget);
       expect(find.text('Write a biography'), findsOneWidget);
-      expect(find.text('Use the picture we found'), findsNothing);
+      expect(find.text('Use the picture from Wikipedia'), findsNothing);
       await tour.tap('Remove picture');
       expect(desk.sent, ['DELETE portrait']);
       expect(find.byType(RoundPortrait), findsNothing);
       await _hold(tester, tour, find.text('Mae Linden').hitTestable());
       expect(find.text('Remove picture'), findsNothing);
-      await tour.tap('Use the picture we found');
+      await tour.tap('Use the picture from Wikipedia');
       expect(desk.sent.last, 'POST portrait/found');
       expect(find.byType(RoundPortrait), findsOneWidget);
     });
@@ -310,16 +313,16 @@ void main() {
     await _open(tester, desk, (tour) async {
       await _hold(tester, tour, find.byType(RoundPortrait));
       expect(find.text('Edit biography'), findsOneWidget);
-      await tour.tap('Use the biography we found');
+      await tour.tap('Use the found biography');
       expect(find.text('Your text will be deleted.'), findsOneWidget);
       await tour.tap('Cancel');
       expect(desk.sent, isEmpty);
       await _hold(tester, tour, find.byType(RoundPortrait));
-      await tour.tap('Use the biography we found');
+      await tour.tap('Use the found biography');
       await tour.tap('Delete');
       expect(desk.sent, ['POST biography/found']);
       expect(
-        find.text('We found no biography of this author.'),
+        find.text('No biography of this author was found.'),
         findsOneWidget,
       );
     });

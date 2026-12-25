@@ -42,6 +42,7 @@ class _CoverServer {
   final front = FrontServer(FrontServer.shelf(6));
   final said = <String>[];
   String? version;
+  bool drawn = false;
   int? refuse;
   late Uint8List earlier;
   Uint8List? own;
@@ -54,13 +55,20 @@ class _CoverServer {
 
   Map<String, Object?> get _own => {
     'version': ?version,
-    if (version != null && you) 'you': true,
+    if (drawn) 'drawn': true,
+    if ((version != null || drawn) && you) 'you': true,
     'editable': editable,
     'found': found,
   };
 
   http.Response? call(http.BaseRequest request) {
     final path = request.url.path.split('/api/v2/').last;
+    if (path == 'books/3/drawn-cover') {
+      said.add('DRAWN');
+      own = version = null;
+      drawn = true;
+      return _json(_own);
+    }
     if (path == 'books/3/own-cover') {
       said.add(request.method);
       if (refuse case final status?) {
@@ -72,6 +80,7 @@ class _CoverServer {
       } else {
         own = version = null;
       }
+      drawn = false;
       return _json(_own);
     }
     if (path == 'books/3/cover') {
@@ -232,6 +241,24 @@ void main() {
       await page.press('Use this cover');
       expect(server.said, ['DELETE']);
       expect(find.text('Drawn by WordPerch'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the drawn cover can be chosen over a found one', (tester) async {
+    final server = _CoverServer(found: _kavita);
+    await _visit(tester, server, (page) async {
+      await page.press('Change cover');
+      await page.press('Drawn by WordPerch');
+      expect(server.said, isEmpty);
+      expect(find.textContaining('will be deleted'), findsNothing);
+      await page.press('Use this cover');
+      expect(server.said, ['DRAWN']);
+      expect(find.text('Drawn by WordPerch'), findsOneWidget);
+      await page.press('Change cover');
+      await page.press('Use the cover from Kavita');
+      await page.press('Use this cover');
+      expect(server.said.last, 'DELETE');
+      expect(find.text('From Kavita'), findsOneWidget);
     });
   });
 
