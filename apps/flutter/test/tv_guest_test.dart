@@ -40,6 +40,56 @@ void main() {
     }, replies: line.replies(_talk));
   });
 
+  testWidgets('a second chat replaces the first and never mixes with it', (
+    tester,
+  ) async {
+    final line = TvLine();
+    const other = '0a1b2c3d-0000-4000-8000-0000000000bb';
+    await Couch.app(
+      tester,
+      (couch) async {
+        line.say('show:${TvLine.thread}');
+        await couch.settle(24);
+        expect(find.textContaining('Mara keeps the lamp'), findsOneWidget);
+        line.say('show:$other');
+        await couch.settle(24);
+        expect(find.byType(GuestStage), findsOneWidget);
+        expect(find.text('Who oiled the gate?'), findsOneWidget);
+        expect(find.textContaining('Somebody who means'), findsOneWidget);
+        expect(find.text(_question), findsNothing);
+        expect(find.textContaining('Mara keeps the lamp'), findsNothing);
+        final stage = tester.state(find.byType(GuestStage)) as dynamic;
+        expect((stage.chat.messages as List).map((it) => it['id']), [
+          'q-9',
+          'a-9',
+        ]);
+        expect(line.state['showing'], other);
+      },
+      replies: {
+        ...line.replies(_talk),
+        'GET display/me/ai/threads/$other': {
+          'thread': {'id': other, 'title': 'The gate', 'mode': 'ask'},
+          'messages': [
+            {
+              'id': 'q-9',
+              'role': 'reader',
+              'parts': [
+                {'type': 'text', 'text': 'Who oiled the gate?'},
+              ],
+            },
+            {
+              'id': 'a-9',
+              'role': 'assistant',
+              'parts': [
+                {'type': 'text', 'text': 'Somebody who means to come back.'},
+              ],
+            },
+          ],
+        },
+      },
+    );
+  });
+
   testWidgets('the phone takes its answer off the TV again', (tester) async {
     final line = TvLine();
     await Couch.app(tester, (couch) async {
