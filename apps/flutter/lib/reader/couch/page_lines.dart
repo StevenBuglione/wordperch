@@ -285,8 +285,6 @@ class CouchLine extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 16,
       children: [
-        if (block.text.trim().isNotEmpty)
-          text(block.text.trim(), CouchText.name, weight: FontWeight.w700),
         Table(
           border: TableBorder(horizontalInside: BorderSide(color: edge)),
           children: [

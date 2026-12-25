@@ -49,6 +49,7 @@ class CouchChatsState extends State<CouchChats> {
   List<Json>? _history;
   String? _error, _open;
   bool _chosen = false, _knowsAccount = false, _account = true;
+  bool _writing = false;
 
   @override
   void initState() {
@@ -103,19 +104,29 @@ class CouchChatsState extends State<CouchChats> {
 
   void _said() {
     final id = _chat.thread?['id'] as String?;
-    if (id == null || id == _open) return;
+    if (id == null) return;
+    final writing = _chat.responding;
+    if (writing != _writing) {
+      setState(() => _writing = writing);
+      _soon();
+    }
+    if (id == _open) return;
     _open = id;
     widget.onThread?.call(id);
     _soon();
   }
 
-  void _soon() {
+  static const _unanswered = Duration(seconds: 5);
+
+  bool _writes(ChatSummary chat) =>
+      chat.id == _open && _chat.thread?['id'] == chat.id
+      ? _chat.responding
+      : chat.live != null;
+
+  void _soon([Duration after = const Duration(milliseconds: 150)]) {
     _refresh?.cancel();
     if (!widget.active) return;
-    _refresh = Timer(
-      const Duration(milliseconds: 150),
-      () => unawaited(_load()),
-    );
+    _refresh = Timer(after, () => unawaited(_load()));
   }
 
   Future<void> _load() async {
@@ -128,6 +139,7 @@ class CouchChatsState extends State<CouchChats> {
       });
       final newest = _groups.values.firstOrNull?.firstOrNull;
       if (!_chosen && newest != null) _show(newest.id);
+      if (rows.any((row) => row['liveTask'] != null)) _soon(_unanswered);
     } on Object catch (e) {
       if (mounted) setState(() => _error = humanError(e));
     }
@@ -276,7 +288,7 @@ class CouchChatsState extends State<CouchChats> {
               return CouchRow(
                 chat.title,
                 () => _enter(chat.id),
-                detail: chat.live != null ? words.couchWriting : chat.book,
+                detail: _writes(chat) ? words.couchWriting : chat.book,
                 here: chat.id == _open,
                 focusNode: _node(chat.id),
                 focusChanged: (on) => _look(chat.id, on),

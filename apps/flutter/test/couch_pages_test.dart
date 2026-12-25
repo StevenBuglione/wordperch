@@ -110,6 +110,50 @@ void main() {
     );
   });
 
+  testWidgets('the list stops saying it writes when the answer is there', (
+    tester,
+  ) async {
+    final chats = SampleChats();
+    var writing = true;
+    Map<String, Object?> told(Map<String, Object?> thread) => {
+      ...thread,
+      if (thread['id'] == 'maps') 'liveTask': writing ? 'task' : null,
+    };
+    Map<String, Object?> asked(String path) =>
+        chats.reply('GET', path, {}, [])! as Map<String, Object?>;
+    http.Response sent(Object? body) => http.Response(
+      jsonEncode(body),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+    await Couch.app(
+      tester,
+      (couch) async {
+        await couch.menu('Chats');
+        expect(couch.focused, 'Reading a map, Writing an answer');
+        writing = false;
+        await couch.settle(30);
+        expect(couch.focused, 'Reading a map');
+        expect(find.text('Writing an answer'), findsNothing);
+      },
+      replies: {
+        'display/me/ai/threads': () => sent({
+          'threads': [
+            for (final one in asked('me/ai/threads')['threads']! as List)
+              told(one as Map<String, Object?>),
+          ],
+        }),
+        'GET display/me/ai/threads/maps': () {
+          final page = asked('me/ai/threads/maps');
+          return sent({
+            ...page,
+            'thread': told(page['thread']! as Map<String, Object?>),
+          });
+        },
+      },
+    );
+  });
+
   testWidgets('without an AI account Chats says one thing and offers none', (
     tester,
   ) async {
