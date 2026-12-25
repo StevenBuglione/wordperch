@@ -3,13 +3,22 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 abstract final class Follow {
-  static final _spring = SpringDescription.withDampingRatio(
+  static final _calm = SpringDescription.withDampingRatio(
     mass: 1,
     stiffness: 260,
   );
+  static final _firm = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 900,
+  );
   static final _going = Expando<BallisticScrollActivity>('Follow');
 
-  static void to(BuildContext context, ScrollPosition position, double goal) {
+  static void to(
+    BuildContext context,
+    ScrollPosition position,
+    double goal, {
+    bool firm = false,
+  }) {
     if (!position.hasContentDimensions) return;
     final end = goal.clamp(position.minScrollExtent, position.maxScrollExtent);
     if (position is! ScrollPositionWithSingleContext ||
@@ -24,7 +33,13 @@ abstract final class Follow {
     if (speed == 0 && (position.pixels - end).abs() < .5) return;
     final activity = BallisticScrollActivity(
       position,
-      SpringSimulation(_spring, position.pixels, end, speed, snapToEnd: true),
+      SpringSimulation(
+        firm ? _firm : _calm,
+        position.pixels,
+        end,
+        speed,
+        snapToEnd: true,
+      ),
       position.context.vsync,
       false,
     );
@@ -35,17 +50,19 @@ abstract final class Follow {
   static void reveal(
     BuildContext context, {
     EdgeInsets room = const EdgeInsets.fromLTRB(108, 132, 108, 108),
+    bool upright = true,
   }) {
     final target = context.findRenderObject();
     if (target is! RenderBox || !target.attached || !target.hasSize) return;
     var scroll = Scrollable.maybeOf(context);
     while (scroll != null) {
       final position = scroll.position;
+      if (position.axis == Axis.vertical && !upright) return;
       final viewport = RenderAbstractViewport.maybeOf(target);
       if (viewport == null || !position.hasContentDimensions) return;
-      final upright = position.axis == Axis.vertical;
-      final before = upright ? room.top : room.left;
-      final after = upright ? room.bottom : room.right;
+      final vertical = position.axis == Axis.vertical;
+      final before = vertical ? room.top : room.left;
+      final after = vertical ? room.bottom : room.right;
       final leading = viewport.getOffsetToReveal(target, 0).offset - before;
       final trailing = viewport.getOffsetToReveal(target, 1).offset + after;
       final now = position.pixels;

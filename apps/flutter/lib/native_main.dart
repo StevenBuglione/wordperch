@@ -28,6 +28,7 @@ import 'native/server_field.dart';
 import 'native/start_over.dart';
 import 'reader/application.dart';
 import 'reader/awake.dart';
+import 'reader/cover_wall.dart';
 import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
 import 'reader/i18n/language.dart';
@@ -415,7 +416,7 @@ class _NativeReader extends State<NativeReader> {
         },
       );
     }
-    return SafeArea(child: plain(w));
+    return tv ? CoverWall(null, plain(w)) : SafeArea(child: plain(w));
   }
 
   Widget plain(ReaderStrings w) {
@@ -441,6 +442,7 @@ class _NativeReader extends State<NativeReader> {
       tv: tv,
       title: w.setupConnectTitle,
       body: w.setupConnectBody,
+      typed: locked ? null : server,
       content: ServerField(server, tv: tv, go: busy || locked ? null : connect),
       problem: error?.call(w),
       button: locked
