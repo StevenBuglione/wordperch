@@ -71,7 +71,10 @@ class Standee extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                SeatedCover(session, book, height, widest: widest),
+                Standing(
+                  false,
+                  child: SeatedCover(session, book, height, widest: widest),
+                ),
                 const Positioned.fill(child: _Spine()),
               ],
             ),
