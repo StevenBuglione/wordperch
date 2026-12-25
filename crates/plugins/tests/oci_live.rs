@@ -49,6 +49,7 @@ async fn what_the_standard_tools_publish_installs_and_updates() {
     let host = setting("WORDPERCH_LIVE_REGISTRY");
     let add = |catalog: &str, key: &str| {
         let input = RegistryInput {
+            channel: None,
             access: None,
             label: "Live".into(),
             url: format!("{host}/{catalog}"),
@@ -122,13 +123,14 @@ async fn a_channel_cannot_replace_the_release_its_verifier_tested() {
         .unwrap()
         .allowing_loopback_http_for_tests();
     let stamp = "1".repeat(64);
+    let clock: i64 = setting("WORDPERCH_LIVE_CLOCK").parse().unwrap();
     let mut keys = Authorities {
         curators: &trust("WORDPERCH_LIVE_OTHER_KEY"),
         publishers: &trust("WORDPERCH_LIVE_KEY"),
         verifiers: &trust("WORDPERCH_LIVE_VERIFIER"),
         evidence: Trust {
-            now: 100,
-            maximum_age: 100,
+            now: clock,
+            maximum_age: 8000,
             runner: &stamp,
             host: &stamp,
             policy: &stamp,
@@ -153,9 +155,9 @@ async fn a_channel_cannot_replace_the_release_its_verifier_tested() {
     request.previous = Some((3, "different"));
     assert!(registries.verify_channel(&request, &keys).await.is_err());
     request.previous = Some((3, &verified.channel_digest));
-    keys.evidence.now = 150;
+    keys.evidence.now = clock + 7200;
     assert!(registries.verify_channel(&request, &keys).await.is_err());
-    keys.evidence.now = 100;
+    keys.evidence.now = clock;
     std::mem::swap(&mut keys.verifiers, &mut keys.publishers);
     assert!(registries.verify_channel(&request, &keys).await.is_err());
     std::mem::swap(&mut keys.verifiers, &mut keys.publishers);
@@ -189,6 +191,7 @@ async fn only_the_original_publisher_can_update_a_bundled_id_and_the_reader_can_
         .allowing_loopback_http_for_tests();
     let source = registries
         .add(&RegistryInput {
+            channel: None,
             access: None,
             label: "Independent pilot".into(),
             url: format!("{}/example/pilot", setting("WORDPERCH_LIVE_REGISTRY")),
@@ -255,4 +258,98 @@ async fn only_the_original_publisher_can_update_a_bundled_id_and_the_reader_can_
     assert_eq!(state.as_deref(), Some("keep"));
     let retry = market.get("wikipedia", &wanted, PluginChangeHow::Automatic).await;
     assert_eq!(code(retry), "update_rejected");
+}
+
+fn rotation_source() -> RegistryInput {
+    use wordperch_contract::types::PluginChannel;
+    let stamp = "1".repeat(64);
+    RegistryInput {
+        access: None,
+        public_keys: vec![setting("WORDPERCH_RETIRED_KEY"), setting("WORDPERCH_LIVE_KEY")],
+        label: "Reading room".into(),
+        url: format!("{}/example/selection:beta", setting("WORDPERCH_LIVE_REGISTRY")),
+        channel: Some(PluginChannel {
+            namespace: "example".into(),
+            name: "beta".into(),
+            plugins: vec!["wikipedia".into()],
+            curators: vec![setting("WORDPERCH_LIVE_OTHER_KEY")],
+            verifiers: vec![setting("WORDPERCH_LIVE_VERIFIER")],
+            host: stamp.clone(),
+            policy: stamp.clone(),
+            sdk: stamp.clone(),
+            runner: stamp,
+            helpers: None,
+            maximum_age: 8000,
+        }),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires the signed loopback channel"]
+async fn channel_marketplace_rechecks_approval_and_accepts_an_overlapping_key_rotation() {
+    use wordperch_contract::types::{MarketplaceGet, PluginChangeHow};
+    use wordperch_plugins::market::Market;
+    use wordperch_plugins::shelf::Shelf;
+    let lab = Lab::new(|_| {});
+    let clock: i64 = setting("WORDPERCH_LIVE_CLOCK").parse().unwrap();
+    let registries = Registries::new(Arc::clone(&lab.store))
+        .unwrap()
+        .allowing_loopback_http_for_tests()
+        .with_clock(move || clock)
+        .trusting_for_tests(trust("WORDPERCH_LIVE_KEY"));
+    let mut input = rotation_source();
+    let first = registries.add(&input).unwrap();
+    let listing = registries.listing(&first.id, &lab.host).await.unwrap();
+    assert_eq!(listing.plugins[0].name, "Wikipedia");
+    registries.remove(&first.id).unwrap();
+    let current = input.public_keys.pop().unwrap();
+    let retired = registries.add(&input).unwrap();
+    assert!(registries.listing(&retired.id, &lab.host).await.is_err());
+    registries.remove(&retired.id).unwrap();
+    input.public_keys = vec![current];
+    let source = registries.add(&input).unwrap();
+    let market = Market::with_shelf(
+        Arc::clone(&lab.store),
+        lab.host.clone(),
+        registries.clone(),
+        Shelf::new(None, &[]),
+    );
+    let offer = market
+        .offers()
+        .await
+        .unwrap()
+        .offers
+        .into_iter()
+        .find(|offer| offer.item.registry.as_deref() == Some(&source.id))
+        .unwrap()
+        .item;
+    let release = offer.release.unwrap();
+    assert_eq!(release.channel, "beta");
+    let mut wanted = MarketplaceGet {
+        registry: Some(source.id),
+        receipt: Some(release.receipt),
+        version: offer.version,
+        permissions: offer.permissions,
+        allow: true,
+        terms: None,
+    };
+    let expired = Market::with_shelf(
+        Arc::clone(&lab.store),
+        lab.host.clone(),
+        registries.with_clock(move || clock + 7200),
+        Shelf::new(None, &[]),
+    );
+    assert!(expired.get("wikipedia", &wanted, PluginChangeHow::Owner).await.is_err());
+    assert_eq!(
+        code(market.get("wikipedia", &wanted, PluginChangeHow::Automatic).await),
+        "update_not_automatic"
+    );
+    let approved = wanted.receipt.replace("wrong".into());
+    assert_eq!(
+        code(market.get("wikipedia", &wanted, PluginChangeHow::Owner).await),
+        "plugin_release_changed"
+    );
+    wanted.receipt = approved;
+    let installed = market.get("wikipedia", &wanted, PluginChangeHow::Owner).await.unwrap();
+    assert_eq!(installed.version, wanted.version);
 }

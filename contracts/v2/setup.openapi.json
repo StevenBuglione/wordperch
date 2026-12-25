@@ -19714,6 +19714,42 @@
         }
       },
       "PluginChangeHow": {"type": "string", "enum": ["OWNER", "AUTOMATIC", "WENT_BACK"]},
+      "PluginChannel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "name",
+          "plugins",
+          "curators",
+          "verifiers",
+          "maximumAge",
+          "host",
+          "sdk",
+          "runner",
+          "policy"
+        ],
+        "properties": {
+          "namespace": {"type": "string"},
+          "name": {"type": "string"},
+          "plugins": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Plugin identifiers resolved from this channel on this server"
+          },
+          "curators": {"type": "array", "items": {"type": "string"}},
+          "verifiers": {"type": "array", "items": {"type": "string"}},
+          "maximumAge": {
+            "type": "integer",
+            "description": "Maximum validity of a channel and its qualification, in seconds"
+          },
+          "host": {"type": "string"},
+          "sdk": {"type": "string"},
+          "runner": {"type": "string"},
+          "policy": {"type": "string"},
+          "helpers": {"type": "string", "description": "Local helper bundle digest when checking a native channel"}
+        }
+      },
       "PluginContract": {
         "type": "object",
         "required": ["contract", "version"],
@@ -19973,7 +20009,8 @@
             "maxItems": 5,
             "items": {"type": "string", "description": "A cosign public key: P-256, in PEM"}
           },
-          "access": {"$ref": "#/components/schemas/PluginPullAccess"}
+          "access": {"$ref": "#/components/schemas/PluginPullAccess"},
+          "channel": {"$ref": "#/components/schemas/PluginChannel"}
         }
       },
       "PluginRegistryInstall": {

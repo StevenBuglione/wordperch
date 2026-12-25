@@ -160,6 +160,7 @@ fn world(entries: Vec<Entry>) -> World {
     let stand_in = Registry::start(entries).unwrap();
     let id = registries
         .add(&RegistryInput {
+            channel: None,
             access: None,
             label: "Stand-in".into(),
             url: stand_in.address(),
@@ -199,6 +200,7 @@ const ADDRESS: &str = "ghcr.io/example/plugins";
 
 fn input(label: &str, url: &str, keys: &[&str]) -> RegistryInput {
     RegistryInput {
+        channel: None,
         access: None,
         label: label.into(),
         url: url.into(),

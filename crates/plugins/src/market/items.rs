@@ -355,6 +355,10 @@ impl Market {
             let decision = self.decision(kind, &item.id, &key)?;
             let rejected = decision == Some(Decision::Rejected);
             let terms = self.new_terms(&item.id, item.program.as_ref());
+            let unattended = item
+                .release
+                .as_ref()
+                .is_none_or(|release| matches!(release.channel.as_str(), "bundled" | "catalog"));
             out.push(PluginUpdate {
                 release: item.release,
                 kind,
@@ -364,7 +368,7 @@ impl Market {
                 from,
                 to: item.version,
                 registry: item.registry,
-                automatic: item.reviewed && item.asks.is_empty() && !rejected,
+                automatic: unattended && item.reviewed && item.asks.is_empty() && !rejected,
                 permissions: item.permissions,
                 asks: item.asks,
                 terms,

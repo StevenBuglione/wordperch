@@ -47,7 +47,7 @@ pub use marketplace::{
     PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted,
 };
 pub use plugins::{
-    PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginFolder,
+    PluginChannel, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginFolder,
     PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
     PluginPullAccess, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
     PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
