@@ -22,12 +22,13 @@ import '../home_page.dart' show OpenPassage;
 import '../home_sections.dart';
 import '../home_words.dart';
 import 'covers.dart';
+import 'evening_desk.dart';
 import 'hold_menu.dart';
 import 'home_hero.dart';
-import 'last_stop.dart';
 import 'look.dart';
 import 'moments.dart';
 import 'reading_lane.dart';
+import 'search.dart' show VisitPassage;
 import 'shelf_page.dart';
 
 class CouchHome extends StatefulWidget {
@@ -40,6 +41,7 @@ class CouchHome extends StatefulWidget {
     required this.listen,
     required this.library,
     required this.passage,
+    required this.visit,
     super.key,
   });
   final LibrarySession session;
@@ -48,6 +50,7 @@ class CouchHome extends StatefulWidget {
   final BookAction details, read, listen;
   final VoidCallback library;
   final OpenPassage passage;
+  final VisitPassage visit;
 
   @override
   State<CouchHome> createState() => _CouchHomeState();
@@ -55,7 +58,7 @@ class CouchHome extends StatefulWidget {
 
 class _CouchHomeState extends State<CouchHome> {
   late HomeFeed _feed;
-  late final _stop = LastStop(session)..show(home.featured);
+  late final _evening = EveningDesk(session)..show(home.featured);
   int? _wpm;
 
   LibrarySession get session => widget.session;
@@ -75,12 +78,12 @@ class _CouchHomeState extends State<CouchHome> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.home == home) return;
     _feed = HomeFeed(session, home, _wpm!);
-    _stop.show(home.featured);
+    _evening.show(home.featured);
   }
 
   @override
   void dispose() {
-    _stop.dispose();
+    _evening.dispose();
     super.dispose();
   }
 
@@ -205,7 +208,7 @@ class _CouchHomeState extends State<CouchHome> {
     final book? when _started(book) && home.canRead => StoppedHere(
       session,
       book,
-      _stop,
+      _evening.stop,
       open: () => widget.listen(book),
       hold: (card) => showHoldMenu(card, session, book, widget.details),
     ),
@@ -290,6 +293,8 @@ class _CouchHomeState extends State<CouchHome> {
             HomeHero(
               session,
               first.take(_heroes).toList(),
+              evening: _evening,
+              visit: widget.visit,
               details: widget.details,
               read: home.canRead ? widget.read : null,
               listen: home.canRead ? widget.listen : null,

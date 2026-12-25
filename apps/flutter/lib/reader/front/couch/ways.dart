@@ -25,6 +25,7 @@ class CouchWays extends StatelessWidget {
     this.here,
     this.about,
     this.stopped = true,
+    this.evening = const [],
     super.key,
   });
   final LibrarySession session;
@@ -34,6 +35,7 @@ class CouchWays extends StatelessWidget {
   final bool centred, stopped;
   final HereTime? here;
   final VoidCallback? about;
+  final List<Widget> evening;
 
   void _go(ReadingWay way) =>
       unawaited(readIn(session, book, way, () => read!(book)));
@@ -121,14 +123,17 @@ class CouchWays extends StatelessWidget {
               ),
               round: true,
             ),
+          ...evening,
           if (about case final open?)
             CouchButton(
+              key: const ValueKey('about'),
               words.couchAboutBook,
               Icons.info_outline,
               open,
               round: true,
             ),
           Builder(
+            key: const ValueKey('more'),
             builder: (button) => CouchButton(
               words.libraryMore,
               Icons.more_horiz,

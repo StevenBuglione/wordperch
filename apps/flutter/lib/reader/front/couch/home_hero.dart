@@ -4,15 +4,21 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
+import '../../../domain/evening.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
+import '../../../ui/couch/button.dart';
+import '../../corners/icons.dart' show CornerIcons;
+import '../../couch/book_notes.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
+import 'evening_desk.dart';
 import 'here_time.dart';
 import 'hero.dart';
 import 'hold_menu.dart';
 import 'lit.dart';
+import 'search.dart' show VisitPassage;
 import 'tales.dart';
 import 'ways.dart';
 
@@ -23,6 +29,8 @@ class HomeHero extends StatefulWidget {
     this.session,
     this.books, {
     required this.details,
+    required this.evening,
+    required this.visit,
     this.read,
     this.listen,
     super.key,
@@ -30,6 +38,8 @@ class HomeHero extends StatefulWidget {
   final LibrarySession session;
   final List<HeroBook> books;
   final BookAction details;
+  final EveningDesk evening;
+  final VisitPassage visit;
   final BookAction? read, listen;
 
   @override
@@ -100,10 +110,36 @@ class _HomeHeroState extends State<HomeHero> {
     return KeyEventResult.handled;
   }
 
+  List<Widget> _choices(BuildContext context, CatalogBook book) => [
+    if (widget.evening.leads(book))
+      for (final choice in widget.evening.choicesAt(DateTime.now()))
+        KeyedSubtree(
+          key: ValueKey(choice),
+          child: _choice(context, choice, book),
+        ),
+  ];
+
+  Widget _choice(
+    BuildContext context,
+    EveningChoice choice,
+    CatalogBook book,
+  ) => switch (choice) {
+    EveningChoice.notes => CouchButton(
+      context.words.couchBookNotes,
+      CornerIcons.notebook,
+      () => unawaited(
+        openBookNotes(context, widget.session, book, visit: widget.visit),
+      ),
+      round: true,
+    ),
+    EveningChoice.catchUp || EveningChoice.testMe => const SizedBox.shrink(),
+  };
+
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: widget.session.readingSpot,
-    builder: (context, spot, _) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([widget.session.readingSpot, widget.evening]),
+    builder: (context, _) {
+      final spot = widget.session.readingSpot.value;
       final (:book, :reason) = widget.books[_at];
       final saved = spot?.book.id == book.id ? spot : null;
       return CouchEdge(
@@ -135,6 +171,7 @@ class _HomeHeroState extends State<HomeHero> {
                       here: HereTime.of(context, book, percent: saved?.percent),
                       stopped: false,
                       about: () => widget.details(book),
+                      evening: _choices(context, book),
                       more: (button) => unawaited(
                         showHoldMenu(
                           button,

@@ -1172,6 +1172,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       resume: displayOf(context).couch ? resume : null,
       listen: hear,
       passage: (mark) => unawaited(openMark(mark)),
+      visit: visitPassage,
       talk: session.reader.canAsk && newChatOn(context) ? hub : null,
       listeningBook: listening.visibleItem?.book.id,
     ),
