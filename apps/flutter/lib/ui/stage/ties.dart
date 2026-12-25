@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/ties.dart';
+import '../adaptive.dart';
 import '../haptics.dart';
 import 'look.dart';
 import 'ties_layout.dart';
@@ -154,6 +155,7 @@ class _TiesPictureState extends State<TiesPicture>
         final layout = now?.size == size
             ? now!
             : now = TiesLayout(
+                phone: displayOf(context).mobile,
                 size: size,
                 scene: tieScene(
                   widget.nodes,
