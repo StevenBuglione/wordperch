@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/domain/chat_answer.dart';
+import 'package:wordperch_playground/reader/couch/answer.dart';
 import 'package:wordperch_playground/reader/couch/talk.dart';
 import 'package:wordperch_playground/reader/guest/guest.dart';
 import 'package:wordperch_playground/reader/guest/stage.dart';
@@ -75,9 +77,17 @@ void main() {
   ) async {
     await Couch.app(tester, (couch) async {
       final chat = await openChat(couch);
+      final said = find.byType(CouchAnswer).evaluate().length;
+      final words = bodyText(
+        tester.widget<CouchAnswer>(find.byType(CouchAnswer).last).message,
+      );
       await couch.back();
       final guest = guestOf(tester)..takesHandoffs = true;
       await couch.along(Remote.arrowUp, 'New question', most: 12);
+      await couch.press(Remote.select);
+      await couch.settle(10);
+      await couch.back();
+      await couch.along(Remote.arrowDown, 'Reading a map', most: 6);
       await couch.press(Remote.select);
       await couch.settle(10);
       guest.show(chat);
@@ -89,6 +99,13 @@ void main() {
             .chat
             .thread!['id'],
         chat,
+      );
+      expect(find.byType(CouchAnswer), findsNWidgets(said));
+      expect(
+        bodyText(
+          tester.widget<CouchAnswer>(find.byType(CouchAnswer).last).message,
+        ),
+        words,
       );
       guest.hear(on: true);
       await couch.settle(6);
