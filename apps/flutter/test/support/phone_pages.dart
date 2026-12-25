@@ -896,7 +896,11 @@ const _device = 'Needs storage or accounts that only a real device has';
 
 const unopened = <String, String>{
   'CouchActivity': _tv,
+  'CouchBookNotes': _tv,
+  'CouchCards': _tv,
   'CouchNotePage': _tv,
+  'CouchNotebookPage': _tv,
+  'CouchPageChanges': _tv,
   'CouchPage': _tv,
   'CouchSettings': _tv,
   'CouchTalkPage': _tv,

@@ -109,10 +109,10 @@ class ServerPages implements PagesRemote {
   );
 
   @override
-  Future<Undoing> undo(String change) async {
+  Future<Undoing> undo(String change, {String? page}) async {
     final reply = await api.get(
       Operation.undoNotePageChange,
-      path: {'change': change},
+      path: {'change': change, if (api.isDisplay) 'page': page ?? ''},
       reader: reader,
     );
     return (

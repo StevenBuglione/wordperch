@@ -343,14 +343,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
   }
 
-  Future<void> openNotePassage(Json note) async {
-    final id = note['bookId'] as String;
-    final href = note['href'] as String;
-    final book = await session.catalog.book(id);
-    if (!mounted) return;
-    await read(book, href, ReaderCitation(id, href, note['quote'] as String));
-  }
-
   void openStudyNote({bool due = false, SavedTarget? saved}) {
     if (displayOf(context).couch) {
       tab(Destination.notebook);
@@ -1264,7 +1256,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Destination.notebook when displayOf(context).couch => CouchNotes(
       session,
       active: selected == Destination.notebook,
-      visit: openNotePassage,
+      visit: visitPassage,
       key: couchNotes,
     ),
     Destination.notebook =>
