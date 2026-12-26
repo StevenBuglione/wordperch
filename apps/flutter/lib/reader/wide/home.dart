@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/adaptive.dart';
 import 'parts.dart';
 
 typedef HomeSection = ({String id, Widget child, bool shelf});
@@ -45,4 +46,17 @@ class WideSections extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _rows());
+}
+
+class HomeSpan extends StatelessWidget {
+  const HomeSpan(this.child, {this.shelf = false, super.key});
+  final Widget child;
+  final bool shelf;
+
+  @override
+  Widget build(BuildContext context) => !displayOf(context).roomy
+      ? child
+      : shelf
+      ? WideRow(child, bleeds: true)
+      : SideBySide([child]);
 }

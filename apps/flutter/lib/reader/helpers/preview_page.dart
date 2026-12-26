@@ -101,6 +101,7 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
 
   @override
   Widget build(BuildContext context) => PushedPage(
+    most: helperColumn,
     ReachTop(
       heading: HelperTop(
         Padding(

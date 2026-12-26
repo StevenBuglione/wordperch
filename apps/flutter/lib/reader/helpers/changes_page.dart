@@ -67,8 +67,9 @@ class _HelperChangesPageState extends State<HelperChangesPage> {
 
   @override
   Widget build(BuildContext context) => PushedPage(
+    most: helperColumn,
     ReachTop(
-      heading: HelperTop(GroupTop(context.words.helpersChanges)),
+      heading: HelperTop(GroupTop(context.words.helpersChanges, edge: 16)),
       (context, status) => ListView(
         clipBehavior: Clip.none,
         padding: EdgeInsets.only(
