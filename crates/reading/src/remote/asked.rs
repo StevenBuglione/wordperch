@@ -70,7 +70,7 @@ pub fn skill(action: &str) -> Option<&'static str> {
         ("key", Some(key)) => KEYS.contains(&key).then_some("key"),
         ("card", Some(card)) => (1..=LONGEST_TEXT).contains(&utf16::utf16_len(card)).then_some("card"),
         ("uncard", None) => Some("uncard"),
-        ("watch", Some(work)) => marked(work).then_some("watch"),
+        ("watch", Some(film)) => marked(film).then_some("watch"),
         ("seek", Some(seconds)) => number(seconds, 0..=1_000_000).then_some("seek"),
         ("sound" | "subtitles", Some(track)) => field(track).then_some("tracks"),
         ("took", Some(id)) => field(id).then_some("handoff"),
