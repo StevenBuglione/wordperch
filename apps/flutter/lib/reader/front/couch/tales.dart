@@ -10,6 +10,7 @@ import '../../book_overview.dart';
 import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../series_order.dart';
 
 class BookTale {
   const BookTale(
@@ -51,7 +52,9 @@ class BookTale {
     final about = details.about, series = details.series;
     return BookTale(
       book,
-      about: _plain(about['summary']),
+      about: SeriesOrder.before(details) == null
+          ? _plain(about['summary'])
+          : null,
       genres: details.genres.take(2).toList(),
       year:
           details.book.firstPublished ??

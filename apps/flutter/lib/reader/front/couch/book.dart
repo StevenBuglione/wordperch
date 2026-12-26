@@ -6,6 +6,7 @@ import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
+import '../../../ui/couch/button.dart';
 import '../../../ui/couch/panel.dart';
 import '../../book_actions.dart';
 import '../../book_overview.dart';
@@ -17,6 +18,7 @@ import '../../plugins/views.dart';
 import '../../reading_spot.dart';
 import '../../shelves.dart';
 import '../parts.dart';
+import '../series_order.dart';
 import 'chapter_place.dart';
 import 'chapters.dart';
 import 'covers.dart';
@@ -315,15 +317,27 @@ class _Dusk extends StatelessWidget {
   );
 }
 
-class _About extends StatelessWidget {
+class _About extends StatefulWidget {
   const _About(this.words, this.details);
   final String words;
   final Details details;
 
   @override
-  Widget build(BuildContext context) => CouchPages(
-    child: Column(
+  State<_About> createState() => _AboutState();
+}
+
+class _AboutState extends State<_About> {
+  late final String? _earlier = SeriesOrder.before(details);
+  late bool _shown = _earlier == null;
+
+  Details get details => widget.details;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    final pages = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         text(
           details.book.title,
@@ -337,8 +351,24 @@ class _About extends StatelessWidget {
           text(facts, 26, color: Tones.of(context).coverCaption),
         ],
         gap(30),
-        text(words, CouchSize.body, height: 1.48),
+        text(
+          _shown ? widget.words : words.libraryGivesAway(_earlier),
+          CouchSize.body,
+          height: 1.48,
+        ),
+        if (!_shown) ...[
+          gap(30),
+          CouchButton(
+            words.libraryShowDescription,
+            Icons.visibility_outlined,
+            () => setState(() => _shown = true),
+            first: true,
+          ),
+        ],
       ],
-    ),
-  );
+    );
+    return _shown
+        ? CouchPages(child: pages)
+        : Padding(padding: CouchPages.edges, child: pages);
+  }
 }
