@@ -8935,7 +8935,6 @@
     "en": "Go to your place on %1$s",
     "es": "Ir a donde ibas en %1$s"
   },
-<<<<<<< HEAD
   "whoReads": {
     "en": "Who’s reading?",
     "es": "¿Quién lee?"
@@ -9035,7 +9034,7 @@
   "tvTurnNo": {
     "en": "Not now",
     "es": "Ahora no"
-=======
+  },
   "readerWordSaved": {
     "en": "“%1$s” is in your notebook",
     "es": "«%1$s» está en tu cuaderno"
@@ -9055,6 +9054,5 @@
   "notesHighlightsManyBooks": {
     "en": "%1$s in %2$s books",
     "es": "%1$s en %2$s libros"
->>>>>>> 4b61a1f11 (fix(reader): say highlight counts and saved words in the reader's language)
   }
 }
