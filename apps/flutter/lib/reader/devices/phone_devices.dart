@@ -101,7 +101,7 @@ class _PhoneDevices extends State<PhoneDevices> {
     final connected = await openSettingsForm<bool>(
       context,
       ConnectTvPage(widget.session.api, code: code),
-      height: 340,
+      height: 300,
     );
     if (connected != true || !mounted) return;
     refresh();
@@ -109,7 +109,11 @@ class _PhoneDevices extends State<PhoneDevices> {
   }
 
   void connectPhone() => unawaited(
-    openSettingsForm<void>(context, ConnectPhonePage(widget.session.api)),
+    openSettingsForm<void>(
+      context,
+      ConnectPhonePage(widget.session.api),
+      height: 560,
+    ),
   );
 
   Future<void> open(SignedInDevice device) async {

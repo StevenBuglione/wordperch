@@ -19,6 +19,7 @@ import 'common.dart';
 import 'copy_words.dart';
 import 'decision_sheet.dart';
 import 'phone_style.dart';
+import 'place.dart';
 import 'restore_progress.dart';
 
 class BackupsPage extends StatefulWidget {
@@ -30,6 +31,11 @@ class BackupsPage extends StatefulWidget {
       Navigator.of(context).push<void>(
         SettingsDetail<void>(
           title: context.words.backupsTitle,
+          settings: RouteSettings(
+            arguments: SettingsPane.holds(context)
+                ? OwnerPlace.backups.location(context.words)
+                : null,
+          ),
           sheet: inSettingsSheet(context),
           reduced: MediaQuery.disableAnimationsOf(context),
           builder: (_) => BackupsPage(api),

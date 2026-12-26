@@ -64,6 +64,7 @@ bool broadPlace(String? path) => switch (OwnerPlace.fromPath(path)) {
   OwnerPlace.overview ||
   OwnerPlace.readers ||
   OwnerPlace.libraries ||
+  OwnerPlace.music ||
   OwnerPlace.plugins ||
   OwnerPlace.backups ||
   OwnerPlace.problems ||

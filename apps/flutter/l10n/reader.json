@@ -9347,34 +9347,6 @@
     "en": "See updates",
     "es": "Ver actualizaciones"
   },
-  "wideAiConnected": {
-    "en": "Connected",
-    "es": "Conectada"
-  },
-  "wideAiOther": {
-    "en": "A different account is connected",
-    "es": "Hay otra cuenta conectada"
-  },
-  "wideAiAgain": {
-    "en": "Sign in again",
-    "es": "Vuelve a iniciar sesión"
-  },
-  "wideAiKey": {
-    "en": "Replace the key",
-    "es": "Cambia la clave"
-  },
-  "wideAiOut": {
-    "en": "Not connected",
-    "es": "Sin conectar"
-  },
-  "wideAiNotYours": {
-    "en": "Not available to this reader",
-    "es": "No disponible para este lector"
-  },
-  "wideAiUnavailable": {
-    "en": "Unavailable",
-    "es": "No disponible"
-  },
   "findTheseBooks": {
     "en": "Search these books",
     "es": "Busca en estos libros"
@@ -9398,5 +9370,85 @@
   "findOnThisDevice": {
     "en": "No connection. Showing the books on this device.",
     "es": "Sin conexión. Se muestran los libros de este dispositivo."
+  },
+  "aiAccountConnected": {
+    "en": "Connected",
+    "es": "Conectada"
+  },
+  "aiAccountOther": {
+    "en": "A different account is connected",
+    "es": "Hay otra cuenta conectada"
+  },
+  "aiAccountAgain": {
+    "en": "Sign in again",
+    "es": "Inicia sesión de nuevo"
+  },
+  "aiAccountKeyAgain": {
+    "en": "Replace the key",
+    "es": "Cambia la clave"
+  },
+  "aiAccountOut": {
+    "en": "Not connected",
+    "es": "Sin conectar"
+  },
+  "aiAccountNotYours": {
+    "en": "Not available to this reader",
+    "es": "No disponible para este lector"
+  },
+  "aiAccountUnavailable": {
+    "en": "Unavailable",
+    "es": "No disponible"
+  },
+  "aiAccountGone": {
+    "en": "This account isn’t available.",
+    "es": "Esta cuenta no está disponible."
+  },
+  "aiAccountReplaceKey": {
+    "en": "Replace key",
+    "es": "Cambiar la clave"
+  },
+  "aiAccountAddKey": {
+    "en": "Add key",
+    "es": "Añadir clave"
+  },
+  "aiAccountSignIn": {
+    "en": "Sign in",
+    "es": "Iniciar sesión"
+  },
+  "aiAccountRemoveKey": {
+    "en": "Remove key",
+    "es": "Quitar la clave"
+  },
+  "aiAccountSignOut": {
+    "en": "Sign out",
+    "es": "Cerrar sesión"
+  },
+  "aiAccountDisconnect": {
+    "en": "Disconnect",
+    "es": "Desconectar"
+  },
+  "aiAccountRemoveKeyNote": {
+    "en": "Remove the key from WordPerch on all your devices? To disable it at the provider, visit %1$s.",
+    "es": "¿Quitar la clave de WordPerch en todos tus dispositivos? Para desactivarla en el proveedor, visita %1$s."
+  },
+  "aiAccountDisconnectNote": {
+    "en": "Disconnect this account from WordPerch on all your devices? You can check access at %1$s.",
+    "es": "¿Desconectar esta cuenta de WordPerch en todos tus dispositivos? Puedes comprobar el acceso en %1$s."
+  },
+  "aiAccountUnsure": {
+    "en": "Couldn’t confirm removal. Check access at %1$s.",
+    "es": "No se pudo confirmar que se quitó. Comprueba el acceso en %1$s."
+  },
+  "wideTvAskFirst": {
+    "en": "Ask me first",
+    "es": "Preguntarme antes"
+  },
+  "wideTvAskFirstOn": {
+    "en": "When someone switches to you, your own devices ask if it’s you.",
+    "es": "Cuando alguien cambie a ti, tus dispositivos preguntarán si eres tú."
+  },
+  "wideTvAskFirstNote": {
+    "en": "When someone at this TV switches to you, your own devices ask if it’s you. Without it, anyone there can switch to you.",
+    "es": "Cuando alguien ante esta tele cambie a ti, tus dispositivos preguntarán si eres tú. Si no, cualquiera podrá cambiar a ti."
   }
 }

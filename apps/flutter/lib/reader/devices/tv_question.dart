@@ -75,7 +75,7 @@ class _ConnectState extends State<_Connect> {
 
   @override
   Widget build(BuildContext context) {
-    final w = context.words;
+    final w = context.words, roomy = displayOf(context).roomy;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 26, 16, 8),
       child: Column(
@@ -86,13 +86,17 @@ class _ConnectState extends State<_Connect> {
           PhoneGroup(
             [
               SettingsSwitch(
-                w.tvAskFirst,
+                roomy ? w.wideTvAskFirst : w.tvAskFirst,
                 asks,
                 (on) => setState(() => asks = on),
               ),
             ],
             elevated: true,
-            footer: asks ? w.tvAskFirstOn : w.tvAskFirstOff,
+            footer: !asks
+                ? w.tvAskFirstOff
+                : roomy
+                ? w.wideTvAskFirstOn
+                : w.tvAskFirstOn,
           ),
           if (ai case final on?)
             PhoneGroup(
@@ -128,7 +132,9 @@ class AskFirstRow extends StatelessWidget {
   Widget build(BuildContext context) => _TvSwitch(
     session,
     tv,
-    context.words.tvAskFirst,
+    displayOf(context).roomy
+        ? context.words.wideTvAskFirst
+        : context.words.tvAskFirst,
     now: (tv) => tv.askFirst,
     set: (control, {required on}) => control.askFirst(tv, on: on),
   );
