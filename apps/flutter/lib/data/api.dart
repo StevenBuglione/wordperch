@@ -88,6 +88,7 @@ class Api {
   final bool isDisplay;
   final http.Client _client;
   final SessionCookies? _cookies;
+  Future<String?> cookieFor(Uri address) async => _cookies?.load(address);
   final Duration timeout, uploadTimeout;
   final Future<Map<String, String>>? device;
   final PluginPowers powers;
