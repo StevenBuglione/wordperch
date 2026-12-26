@@ -33,6 +33,7 @@ import 'dock_scroll.dart';
 import 'download_controls.dart';
 import 'finished_book.dart';
 import 'front/couch/book.dart';
+import 'front/parts.dart' show FrontHeading;
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'library_session.dart';
@@ -44,9 +45,11 @@ import 'plugins/views.dart';
 import 'portrait_dock.dart';
 import 'primary_bar.dart';
 import 'remote_screen.dart';
+import 'rereads.dart';
 import 'search_groups.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
+import 'wide/book.dart';
 
 class BookDetails extends StatefulWidget {
   const BookDetails(
@@ -72,7 +75,12 @@ class BookDetails extends StatefulWidget {
   State<BookDetails> createState() => _BookDetails();
 }
 
-class _BookDetails extends State<BookDetails> {
+class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => refresh();
+
   int menuRevision = 0, tab = 0;
   bool wholeSynopsis = false, wholeChapters = false, shared = false;
   final scroll = ScrollController();
@@ -136,20 +144,13 @@ class _BookDetails extends State<BookDetails> {
       ..askMarks().ignore();
   }
 
-  @override
-  void initState() {
-    super.initState();
-    widget.session.addListener(refresh);
-  }
-
   void refresh() => setState(() {
-    view = load();
+    view = orKept(load(), view);
   });
   @override
   void dispose() {
     chapterTimer?.cancel();
     answers.dispose();
-    widget.session.removeListener(refresh);
     scroll.dispose();
     super.dispose();
   }
@@ -236,7 +237,7 @@ class _BookDetails extends State<BookDetails> {
     );
     if (!mounted) return;
     if (tv == BookMenuResult.returned) {
-      widget.session.removeListener(refresh);
+      stopRereading();
       Navigator.pop(context);
       widget.session.refresh();
     } else if (tv == BookMenuResult.finish) {
@@ -281,6 +282,7 @@ class _BookDetails extends State<BookDetails> {
         series: widget.session.offline ? null : showSeries,
       );
     }
+    if (d.roomy && widget.navigation != null) return wide();
     final phone = d.mobile;
     final portrait = phone && !d.short;
     final status = portrait ? MediaQuery.paddingOf(context).top : 0.0;
@@ -471,8 +473,11 @@ class _BookDetails extends State<BookDetails> {
                           : PortraitDock.edge(d.w),
                       bottom: gapBelowBar,
                       child: Builder(
-                        builder: (c) =>
-                            NestedPhoneBar(widget.navigation!(c), widget.dock),
+                        builder: (c) => NestedPhoneBar(
+                          widget.session,
+                          widget.navigation!(c),
+                          widget.dock,
+                        ),
                       ),
                     ),
                 ],
@@ -487,7 +492,70 @@ class _BookDetails extends State<BookDetails> {
         : page;
   }
 
-  Widget section(BuildContext source, Details v, int selected) {
+  Widget wide() {
+    final session = widget.session;
+    return WideBook(
+      session,
+      now,
+      view,
+      scroll: scroll,
+      nav: widget.navigation!(context),
+      held: widget.dock,
+      jacketKey: jacketKey,
+      tools: PhoneBookTools(menu, () => select(2)),
+      whole: wholeSynopsis,
+      showWhole: () => setState(() => wholeSynopsis = true),
+      writer: session.offline ? null : author,
+      read: (book) => widget.read(book, null),
+      listen: widget.listen,
+      retry: refresh,
+      chapters: (v) => PhoneChapters(
+        v,
+        (href) => widget.read(v.book, href),
+        preparing: preparing(v),
+        heading: BookTabs(v, 0, select, 0),
+        whole: wholeChapters,
+        showWhole: () => setState(() => wholeChapters = true),
+      ),
+      beside: (v) => [
+        if (booksIn(v.series, 'books') case final series when series.isNotEmpty)
+          BookShelf(
+            session,
+            (
+              title:
+                  v.seriesLine(context.words, short: true) ??
+                  v.series['name'] as String? ??
+                  context.words.librarySeries,
+              builtIn: null,
+              books: series,
+              reason: null,
+            ),
+            widget.open,
+            seeAll: session.offline ? null : showSeries(v),
+            seriesBook: v.book.id,
+          ),
+        Builder(
+          builder: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FrontHeading(context.words.libraryDetails),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+                child: section(context, v, 2, told: true),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget section(
+    BuildContext source,
+    Details v,
+    int selected, {
+    bool told = false,
+  }) {
     final session = widget.session;
     if (selected == 1) {
       return BookNotes(v, (note) {
@@ -504,19 +572,22 @@ class _BookDetails extends State<BookDetails> {
     }
     if (displayOf(source).couch) return BookGuide(v);
     final id = v.series['id'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 28,
-      children: [
-        if (v.canRead && v.book.loan == null && session.downloads != null)
-          KeepBook(
+    final kept = v.canRead && v.book.loan == null && session.downloads != null
+        ? KeepBook(
             session.downloads!,
             v.book,
             keep: answers.keep,
             key: ValueKey((v.book.id, menuRevision)),
-          ),
+          )
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 28,
+      children: [
+        if (!told) ?kept,
         BookInformation(
           v,
+          told: told,
           writer: (name) => author(name, source),
           series: id == null || session.offline
               ? null
@@ -528,6 +599,7 @@ class _BookDetails extends State<BookDetails> {
                   providerId(id),
                 ),
         ),
+        if (told) ?kept,
         if (v.canRead &&
             v.book.loan == null &&
             !session.offline &&

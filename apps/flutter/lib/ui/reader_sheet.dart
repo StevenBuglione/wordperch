@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'form_card.dart';
 import 'motion.dart';
 import 'tokens.dart';
 import 'tones.dart';
@@ -30,14 +31,31 @@ Future<T?> showReaderSheet<T>({
   bool showsBehind = false,
   AnimationStyle? sheetAnimationStyle,
 }) {
-  final phone = displayOf(context).mobile;
+  final display = displayOf(context);
+  final phone = display.mobile;
   final tones = phone
       ? Tones.of(
           context,
         ).forPhone(increasedContrast: MediaQuery.highContrastOf(context))
       : Tones.of(context);
+  final shade = showsBehind
+      ? Colors.transparent
+      : AccessScope.opaque(context) && !(phone && barrierColor != null)
+      ? tones.canvas.withValues(alpha: .94)
+      : barrierColor ?? sheetBarrier;
+  if (display.roomy && rounded && !showsBehind) {
+    return showFormCard<T>(
+      context: context,
+      settings: routeSettings,
+      constraints: constraints,
+      color: backgroundColor,
+      barrier: shade,
+      builder: (_) => ToneScope(tones, child: Builder(builder: builder)),
+    );
+  }
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: true,
     routeSettings: routeSettings,
     isScrollControlled: true,
     useSafeArea: !edgeToEdge,
@@ -52,11 +70,7 @@ Future<T?> showReaderSheet<T>({
           )
         : null,
     clipBehavior: rounded ? Clip.antiAlias : Clip.none,
-    barrierColor: showsBehind
-        ? Colors.transparent
-        : AccessScope.opaque(context) && !(phone && barrierColor != null)
-        ? tones.canvas.withValues(alpha: .94)
-        : barrierColor ?? sheetBarrier,
+    barrierColor: shade,
     backgroundColor: backgroundColor,
     sheetAnimationStyle:
         sheetAnimationStyle ??
@@ -140,7 +154,10 @@ class SheetGrip extends StatelessWidget {
   const SheetGrip({super.key});
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) =>
+      FormCard.holds(context) ? const SizedBox(height: 20) : _grip(context);
+
+  Widget _grip(BuildContext context) => Center(
     child: Container(
       height: 5,
       width: 36,

@@ -15,6 +15,7 @@ import '../domain/focus_pace.dart';
 import '../domain/narration.dart';
 import 'guest/guest.dart';
 import 'reading_session.dart';
+import 'remote/card.dart';
 import 'tv_controls.dart';
 import 'tv_typing.dart';
 
@@ -75,6 +76,8 @@ class TvLink {
   final _done = <String>{};
   ReadingSession? current;
   bool Function()? visible;
+  String? Function()? known;
+  void Function(String mark)? changed;
 
   AppLifecycleListener? _life;
   TvControls? _heard;
@@ -243,6 +246,8 @@ class TvLink {
       can: [
         ...can,
         'settle',
+        if (_takes.contains('card')) 'card',
+        if (controls.value?.carded ?? false) 'uncard',
         if (able.step) ...['back', 'forward'],
         if (able.speed) 'speed',
         if (able.mode) 'mode',
@@ -344,6 +349,7 @@ class TvLink {
           Operation.getDisplayCommands,
           query: {
             'after': ?_after,
+            'known': ?known?.call(),
             'wait': _server == null ? '0' : '${_wait.inSeconds}',
           },
           cancellation: held,
@@ -352,6 +358,7 @@ class TvLink {
         if (turn != _turn) return;
         final waiting = reply.decode(wire.DisplayWaiting.fromJson);
         _failed = 0;
+        if (waiting.changed case final mark?) changed?.call(mark);
         final met = _server == null;
         if (_server != waiting.server) {
           _server = waiting.server;
@@ -448,9 +455,11 @@ class TvLink {
 
   Future<void> _open(String id, ReadingWay? way) async {
     final here = controls.value;
-    if (here == null || here.now.book != id) return open(id, way);
+    if (here == null || here.now.book != id || current == null) {
+      return open(id, way);
+    }
     await _catchUp(here.r);
-    if (way != null) here.setMode(way);
+    if (way != null) here.turnTo(way);
   }
 
   Future<void> _settle() async {
@@ -469,8 +478,15 @@ class TvLink {
       guest.leave();
     }
     final here = controls.value;
-    if (here == null || _covered) return;
+    if (here == null) return;
+    final asking = here.r.openOver.asking.value;
+    const over = {'play', 'card', 'uncard'};
+    if (_covered && !(asking && over.contains(word))) return;
     switch (word) {
+      case 'card':
+        if (TvCard.read(rest) case final card?) here.shows?.call(card);
+      case 'uncard':
+        here.shows?.call(null);
       case 'next':
         here.nextPage();
       case 'previous':
@@ -487,7 +503,7 @@ class TvLink {
         final speed = int.parse(rest);
         here.setSpeed(here.way == ReadingWay.listen ? speed / 100 : speed);
       case 'mode':
-        if (_ways[rest] case final way?) here.setMode(way);
+        if (_ways[rest] case final way?) here.turnTo(way);
       case 'chapter':
         await here.goToChapter(int.parse(rest));
       case 'place':

@@ -8,7 +8,6 @@ import 'package:wordperch_playground/reader/answers/answer.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/composer/desk.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
-import 'package:wordperch_playground/reader/thinking/lead.dart';
 import 'package:wordperch_playground/reader/thinking/line.dart';
 import 'package:wordperch_playground/reader/thinking/trail.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
@@ -401,15 +400,6 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
       expect(find.byType(ThinkingTrail), findsOneWidget);
-    });
-  });
-
-  testWidgets('a large screen keeps its own steps', (tester) async {
-    await PhoneTour.run(tester, screen: const Size(1366, 1024), (tour) async {
-      await tour.visit(const ['ask']);
-      expect(find.byType(ChatStage), findsNothing);
-      expect(find.byType(ThinkingLead), findsNothing);
-      expect(tester.takeException(), isNull);
     });
   });
 }

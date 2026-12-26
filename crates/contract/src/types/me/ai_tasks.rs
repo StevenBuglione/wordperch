@@ -87,7 +87,7 @@ pub struct AiTaskError {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 #[wire(
-    description = "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread), message (message) or space (book): what a book's page shows has changed, so read it again."
+    description = "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread), message (message), space (book): what a book's page shows has changed, so read it again, or changed (mark): where the reader's own changes stand, sent first and after each change made on any device."
 )]
 pub struct AiTaskEvent {
     pub r#type: AiTaskEventType,
@@ -136,6 +136,12 @@ pub struct AiTaskEvent {
         description = "With notebook: the change that was made or undone. Absent when notes went with their book."
     )]
     pub change: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "With changed: the server's start, the count of changes and the count of saved places, joined by hyphens. Counted for this reader alone."
+    )]
+    pub mark: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -191,6 +197,8 @@ pub enum AiTaskEventType {
     Tool,
     #[serde(rename = "ping")]
     Ping,
+    #[serde(rename = "changed")]
+    Changed,
     #[serde(rename = "thread")]
     Thread,
     #[serde(rename = "message")]

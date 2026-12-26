@@ -80,6 +80,14 @@ class RemoteNow {
     'library': '',
   });
   String? get chapter => data['chapter'] as String?;
+  String get heard {
+    final words = passage?.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
+    final head = chapter?.trim() ?? '';
+    return head.isNotEmpty && words.startsWith('$head ')
+        ? words.substring(head.length + 1)
+        : words;
+  }
+
   String get label {
     if (!live) {
       return 'Not on right now. Turn the TV on and open WordPerch, and it shows here.';
@@ -92,7 +100,7 @@ class RemoteNow {
     return playing ? text : '$text, paused';
   }
 
-  int? get _number => switch (section) {
+  int? get number => switch (section) {
     final at? => at + 1,
     null => int.tryParse(chapter?.replaceAll(RegExp('[^0-9]'), '') ?? ''),
   };
@@ -116,7 +124,7 @@ class RemoteNow {
       'end': start + count,
       'quote': passage!.substring(0, count),
       'body': body.trim(),
-      'chapter': ?_number,
+      'chapter': ?number,
     });
   }
 }
@@ -134,8 +142,9 @@ class RemoteControl {
   Future<RemoteNow> now(String id) async =>
       RemoteNow(await api.get(Operation.getDevicesIdNow, path: {'id': id}));
 
-  Future<({List<RemoteNow> tvs, String version})> waitForNews({
+  Future<({List<RemoteNow> tvs, String version, String? changed})> waitForNews({
     required String? after,
+    String? known,
     required Duration wait,
     bool input = false,
     Completer<void>? cancellation,
@@ -144,6 +153,7 @@ class RemoteControl {
       Operation.getDevicesNow,
       query: {
         'after': ?after,
+        'known': ?known,
         'wait': '${wait.inSeconds}',
         if (input) 'input': '1',
       },
@@ -156,6 +166,7 @@ class RemoteControl {
         for (final tv in body['devices'] as List) RemoteNow((tv as Map).cast()),
       ],
       version: body['version'] as String,
+      changed: body['changed'] as String?,
     );
   }
 

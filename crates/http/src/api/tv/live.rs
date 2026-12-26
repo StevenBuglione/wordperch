@@ -7,6 +7,7 @@ use wordperch_contract::types::DisplayStateInput;
 use wordperch_reading_api::remote::Report;
 
 use super::near::Phones;
+use crate::api::changes::Change;
 
 const MOST_HELD: usize = 512;
 const HELD_BY_A_READER: usize = 12;
@@ -26,15 +27,22 @@ impl Closing {
         self.0.send_replace(true);
     }
 
-    pub(super) async fn begun(&self) {
+    pub(in crate::api) async fn begun(&self) {
         let mut told = self.0.subscribe();
         drop(told.wait_for(|closing| *closing).await);
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct News {
+    shelf: u64,
+    place: u64,
+}
+
 #[derive(Debug)]
-pub(super) struct Line {
+pub(in crate::api) struct Line {
     changed: watch::Sender<u64>,
+    news: watch::Sender<News>,
     places: Arc<Semaphore>,
 }
 
@@ -44,6 +52,7 @@ impl Line {
     fn new(places: usize, version: u64) -> Self {
         Self {
             changed: watch::Sender::new(version),
+            news: watch::Sender::default(),
             places: Arc::new(Semaphore::new(places)),
         }
     }
@@ -108,16 +117,46 @@ impl Live {
         &self.boot
     }
 
+    fn marked(&self, news: News) -> String {
+        format!("{}-{}-{}", self.boot, news.shelf, news.place)
+    }
+
+    pub(in crate::api) fn mark(&self, line: &Line) -> String {
+        self.marked(*line.news.borrow())
+    }
+
+    pub(in crate::api) async fn marked_other_than(&self, line: &Line, known: &str) -> String {
+        let mut news = line.news.subscribe();
+        let now = news.wait_for(|now| self.marked(*now) != known).await;
+        now.map_or_else(|_| known.to_owned(), |now| self.marked(*now))
+    }
+
+    pub(in crate::api) fn changed(&self, reader: &str, change: Change) -> Option<String> {
+        let line = lock(&self.readers).get(reader).map(Arc::clone)?;
+        let mut mark = String::new();
+        line.news.send_modify(|news| match change {
+            Change::Shelf => {
+                news.shelf += 1;
+                mark = format!("{}-{}-", self.boot, news.shelf);
+            }
+            Change::Place => {
+                news.place += 1;
+                mark = format!("{}--{}", self.boot, news.place);
+            }
+        });
+        Some(mark)
+    }
+
     fn next(&self) -> u64 {
         self.count.fetch_add(1, Ordering::Relaxed)
     }
 
-    pub(super) fn reader(&self, id: &str) -> Arc<Line> {
+    pub(in crate::api) fn reader(&self, id: &str) -> Arc<Line> {
         let mut readers = lock(&self.readers);
         if let Some(line) = readers.get(id) {
             return Arc::clone(line);
         }
-        let line = Arc::new(Line::new(HELD_BY_A_READER, self.next()));
+        let line = Arc::new(Line::new(HELD_BY_A_READER, 1));
         readers.insert(id.to_owned(), Arc::clone(&line));
         line
     }
@@ -174,7 +213,7 @@ impl Live {
     pub(in crate::api) fn told(&self, reader: &str) {
         let line = lock(&self.readers).get(reader).map(Arc::clone);
         if let Some(line) = line {
-            line.changed.send_replace(self.next());
+            line.changed.send_modify(|version| *version += 1);
         }
     }
 
@@ -219,6 +258,24 @@ mod tests {
         assert_ne!(phone.version(), seen);
         live.told("bob");
         assert_eq!(live.reader("ann").version(), phone.version());
+    }
+
+    #[tokio::test]
+    async fn a_number_never_tells_of_another_reader() {
+        let live = Live::default();
+        let (ann, bob) = (live.reader("ann"), live.reader("bob"));
+        let (known, version) = (live.mark(&ann), ann.version());
+        assert_ne!(live.changed("bob", Change::Shelf), None);
+        live.told("bob");
+        assert_eq!((live.mark(&ann), ann.version()), (known.clone(), version));
+        let own = [Change::Shelf, Change::Place].map(|change| live.changed("ann", change).unwrap());
+        assert_eq!(own, [format!("{}-1-", live.boot), format!("{}--1", live.boot)]);
+        assert_eq!(live.marked_other_than(&ann, &known).await, format!("{}-1-1", live.boot));
+        assert_ne!(live.mark(&ann), live.mark(&bob));
+        assert_eq!(live.changed("carol", Change::Shelf), None, "nobody of hers is waiting");
+        assert_eq!(live.reader("carol").version(), live.reader("dan").version());
+        live.told("ann");
+        assert_eq!(ann.version(), version + 1);
     }
 
     #[test]

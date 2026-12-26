@@ -139,16 +139,13 @@ class ChatActions extends StatelessWidget {
           ),
         ],
         child: Builder(
-          builder: (anchor) => GestureDetector(
-            onSecondaryTap: () => unawaited(menu(anchor)),
-            child: Press(
-              label,
-              open,
-              child,
-              onLongPress: () => unawaited(menu(anchor)),
-              grow: false,
-              radius: 12,
-            ),
+          builder: (anchor) => Press(
+            label,
+            open,
+            child,
+            onLongPress: () => unawaited(menu(anchor)),
+            grow: false,
+            radius: 12,
           ),
         ),
       ),

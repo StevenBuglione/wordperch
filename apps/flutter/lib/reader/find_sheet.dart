@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reader_lookup.dart';
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import '../ui/hint_ink.dart';
 import '../ui/reader_sheet.dart';
 import '../ui/wp_glyph.dart';
@@ -20,13 +21,52 @@ Future<BookHit?> showFindSheet(
   BuildContext context,
   ReadingSession r,
   BookSearch search,
-) => showReaderSheet<BookHit>(
-  context: context,
-  backgroundColor: Colors.transparent,
-  barrierColor: const Color(0x52000000),
-  constraints: const BoxConstraints(maxWidth: 540),
-  builder: (_) => FindSheet(r, search),
-);
+) {
+  final window = MediaQuery.sizeOf(
+    Navigator.of(context, rootNavigator: true).context,
+  ).width;
+  final taken = displayOf(context).roomy
+      ? math.max(0.0, window - MediaQuery.sizeOf(context).width)
+      : 0.0;
+  return showReaderSheet<BookHit>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    barrierColor: const Color(0x52000000),
+    constraints: BoxConstraints(maxWidth: _widest + taken),
+    builder: (_) => taken > 0
+        ? _OverPage(taken, FindSheet(r, search))
+        : FindSheet(r, search),
+  );
+}
+
+const _widest = 540.0;
+
+class _OverPage extends StatelessWidget {
+  const _OverPage(this.taken, this.child);
+  final double taken;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      PositionedDirectional(
+        top: 0,
+        bottom: 0,
+        end: 0,
+        width: taken,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () => Navigator.maybePop(context),
+        ),
+      ),
+      Padding(
+        padding: EdgeInsetsDirectional.only(end: taken),
+        child: child,
+      ),
+    ],
+  );
+}
 
 class FindSheet extends StatefulWidget {
   const FindSheet(this.r, this.search, {super.key});

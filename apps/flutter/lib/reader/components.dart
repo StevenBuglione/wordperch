@@ -11,6 +11,7 @@ import '../domain/chosen_files.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/couch/button.dart';
+import '../ui/couch/notice.dart';
 import '../ui/glass_notice.dart';
 import '../ui/reader_sheet.dart';
 import 'i18n/language.dart';
@@ -94,6 +95,11 @@ String? _accountProblem(String code) => switch (code) {
     'This is the admin’s own account. Get a code on the server computer first.',
   _ => null,
 };
+
+Future<T> orKept<T>(Future<T> asked, Future<T>? shown) => asked.onError(
+  (error, _) => shown!,
+  test: (error) => shown != null && error is ApiFailure && error.unavailable,
+);
 
 class Pending<T> extends StatelessWidget {
   const Pending(
@@ -272,10 +278,12 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) {
 }
 
 void toast(BuildContext context, String label, {NoticeAction? action}) {
-  if (displayOf(context).mobile) {
+  final d = displayOf(context);
+  if (d.mobile) {
     showGlassNotice(context, label, action: action);
     return;
   }
+  if (d.couch && action == null) return showCouchNotice(context, label);
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
     ..showSnackBar(

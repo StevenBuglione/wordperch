@@ -26,6 +26,7 @@ class PrimaryBar extends StatelessWidget {
     this.sidebar = false,
     this.nested = false,
     this.leading,
+    this.account,
   });
   final Personalization prefs;
   final Destination? selected;
@@ -33,7 +34,7 @@ class PrimaryBar extends StatelessWidget {
   final FocusNode homeTab, notebookTab;
   final bool chats;
   final Widget? ask, leading;
-  final VoidCallback? search;
+  final VoidCallback? search, account;
   final bool searching, sidebar, nested;
 
   @override

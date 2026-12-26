@@ -125,11 +125,13 @@ class BookInformation extends StatelessWidget {
     this.detail, {
     required this.writer,
     required this.series,
+    this.told = false,
     super.key,
   });
   final Details detail;
   final ValueChanged<String> writer;
   final VoidCallback? series;
+  final bool told;
 
   @override
   Widget build(BuildContext context) {
@@ -228,14 +230,16 @@ class BookInformation extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: phone ? 0 : 8,
       children: [
-        text(
-          about['summary'] as String? ?? w.libraryBookNoDescription,
-          phone ? 18 : 16,
-          height: phone ? 1.38 : 1.5,
-          tracking: phone ? -.25 : 0,
-          phone: PhoneText.body,
-        ),
-        gap(phone ? 22 : 2),
+        if (!told) ...[
+          text(
+            about['summary'] as String? ?? w.libraryBookNoDescription,
+            phone ? 18 : 16,
+            height: phone ? 1.38 : 1.5,
+            tracking: phone ? -.25 : 0,
+            phone: PhoneText.body,
+          ),
+          gap(phone ? 22 : 2),
+        ],
         if (people.isNotEmpty)
           fact(
             w.libraryBookFactAuthors(people.length),

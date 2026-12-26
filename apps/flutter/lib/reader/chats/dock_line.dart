@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../../ui/adaptive.dart';
 import '../../ui/motion.dart';
 import '../composer/desk.dart';
 import '../phone_chrome.dart';
@@ -27,6 +28,10 @@ class DockLine extends InheritedWidget {
 
   static double topOf(BuildContext context, {bool composing = true}) {
     final line = _of(context);
+    if (displayOf(context).roomy) {
+      return PhoneChrome.clearanceOf(context) +
+          (composing ? line.desk.height.value + 6 : 0);
+    }
     final below = PhoneChrome.clearanceOf(context) > 0 ? line.safeBottom : 0.0;
     return below +
         (composing

@@ -22,6 +22,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook_index.dart';
 import '../phone_chrome.dart';
+import '../rereads.dart';
 import '../shelves.dart';
 import 'phone_header.dart';
 import 'result_list.dart';
@@ -59,7 +60,12 @@ class LibrarySearch extends StatefulWidget {
   State<LibrarySearch> createState() => _LibrarySearch();
 }
 
-class _LibrarySearch extends State<LibrarySearch> {
+class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => refresh();
+
   late final session = widget.session;
   late final input = TextEditingController(text: widget.initial);
   late final model = ResultsModel(
@@ -84,7 +90,6 @@ class _LibrarySearch extends State<LibrarySearch> {
   @override
   void initState() {
     super.initState();
-    session.addListener(refresh);
     unawaited(model.find(widget.initial.trim()));
     unawaited(home());
     unawaited(finds.load());
@@ -105,7 +110,6 @@ class _LibrarySearch extends State<LibrarySearch> {
   void refresh() => unawaited(model.find(input.text.trim(), refresh: true));
   @override
   void dispose() {
-    session.removeListener(refresh);
     _wait?.cancel();
     input.dispose();
     model.dispose();
@@ -198,12 +202,13 @@ class _LibrarySearch extends State<LibrarySearch> {
     final d = displayOf(context), w = context.words;
     final book = widget.last ?? active;
     final profile = PhoneChrome.accountOf(context);
-    final inset = profile == null
+    final front = profile != null || d.roomy;
+    final inset = !front
         ? libraryInset(context)
         : d.short
         ? 16.0
         : d.discoveryEdge;
-    Widget padded(Widget sliver) => profile == null
+    Widget padded(Widget sliver) => !front
         ? sliver
         : SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: inset),
@@ -222,7 +227,7 @@ class _LibrarySearch extends State<LibrarySearch> {
             child: Notice(humanError(model.error!), retry: refresh),
           );
         }
-        final upright = profile != null && !d.short;
+        final upright = front && !d.short;
         VoidCallback? askTerm() => session.reader.canAsk
             ? () => widget.ask(book, w.librarySearchAskQuestion(model.query))
             : null;
@@ -445,7 +450,7 @@ class _LibrarySearch extends State<LibrarySearch> {
         ),
       );
     }
-    if (profile != null) {
+    if (front) {
       return PhoneSearchView(
         controller: input,
         account: profile,

@@ -65,13 +65,18 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
   PauseDesk get desk => widget.host.desk;
   TvControls get tv => widget.host.tv;
 
-  bool get _paused => source.paused && !desk.scans && r.text.isNotEmpty;
+  bool get _paused =>
+      source.paused &&
+      !desk.scans &&
+      !r.openOver.asking.value &&
+      r.text.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
     source.changes.addListener(_changed);
     _people.addListener(_changed);
+    r.openOver.asking.addListener(_changed);
     desk
       ..take(this)
       ..addListener(_changed);
@@ -83,6 +88,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
   @override
   void dispose() {
     source.changes.removeListener(_changed);
+    r.openOver.asking.removeListener(_changed);
     desk.removeListener(_changed);
     if (desk.track == this) {
       desk.leave(this);
@@ -109,7 +115,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
   }
 
   void _look() {
-    unawaited(_people.look(r.href, r.offset));
+    unawaited(_people.look(r.href, r.offset, again: true));
     unawaited(source.reach(again: true));
     if (_reading.isEmpty) unawaited(_others());
   }

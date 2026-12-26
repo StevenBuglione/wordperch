@@ -555,7 +555,7 @@ final phonePages = <PhonePage>[
   ),
   PhonePage('Choose a paragraph', (t) async {
     await t.show(PassagePicker(t.api, book: 'test', quote: 'the river'));
-    await t.tap('Chapter 2, The map room');
+    await t.tap('The map room');
   }),
   _tabs('Chats', ['Chats']),
   _tabs('A new chat', ['Chats', 'All chats', 'New chat']),
@@ -935,4 +935,7 @@ const unopened = <String, String>{
   '_ArrangeTabs': _wide,
   'CollectionPage': _wide,
   '_Detail': _wide,
+  'WideBook': _wide,
+  'WideNested': _wide,
+  'WideSettings': _wide,
 };

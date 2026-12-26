@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../domain/book_outline.dart';
 import '../domain/letter_steps.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
@@ -192,6 +193,7 @@ class CatalogBook {
   final List<BookWriter> writers;
   final int percent;
   final String? startedIn, chapterTitle;
+  int? get chapterSaid => saidNumber(chapter, chapterTitle);
   final bool estimate;
   int? get share => startedIn == null && percent > 0 ? percent : null;
 }

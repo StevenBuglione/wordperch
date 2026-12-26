@@ -11,7 +11,9 @@ import '../collection_page.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../rereads.dart';
 import '../shelves.dart';
+import '../wide/parts.dart';
 import 'authors_list.dart';
 import 'group_parts.dart';
 import 'lettered_list.dart';
@@ -80,7 +82,12 @@ class FrontGroups extends StatefulWidget {
   State<FrontGroups> createState() => _FrontGroupsState();
 }
 
-class _FrontGroupsState extends State<FrontGroups> {
+class _FrontGroupsState extends State<FrontGroups> with Rereads<FrontGroups> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => unawaited(_load());
+
   static const _readingMost = 12, _openMost = 6, _manyMost = 6;
   List<CollectionRef>? groups;
   List<LetteredRow<CollectionRef>> rows = const [];
@@ -93,14 +100,7 @@ class _FrontGroupsState extends State<FrontGroups> {
   @override
   void initState() {
     super.initState();
-    widget.session.addListener(_load);
     unawaited(_load());
-  }
-
-  @override
-  void dispose() {
-    widget.session.removeListener(_load);
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -158,23 +158,43 @@ class _FrontGroupsState extends State<FrontGroups> {
   }
 
   List<Widget> _seriesFirst(List<CollectionRef> all) {
-    bool open(CollectionRef one) =>
-        one.status == 'reading' ||
-        one.read > 0 && one.read < (one.count ?? one.read);
-    final begun = [
-      ...all.where((one) => one.status == 'reading'),
-      ...all.where((one) => one.status != 'reading' && open(one)),
-    ].take(_openMost);
+    final begun = _begun(all);
     return [
       if (begun.isNotEmpty) ...[
         FrontHeading(context.words.libraryInProgress),
-        for (final one in begun) ...[
-          OpenSeries(widget.session, one, () => _open(one)),
-          gap(12),
-        ],
+        if (displayOf(context).roomy)
+          WideTiles([
+            for (final one in begun)
+              OpenSeries(widget.session, one, () => _open(one), edge: 0),
+          ])
+        else
+          for (final one in begun) ...[
+            OpenSeries(widget.session, one, () => _open(one)),
+            gap(12),
+          ],
       ],
-      gap(14),
+      if (_listed && begun.isNotEmpty && displayOf(context).roomy) ...[
+        gap(38),
+        FrontHeading(context.words.libraryAllSeries),
+      ] else
+        gap(14),
     ];
+  }
+
+  List<CollectionRef> _begun(List<CollectionRef> all) {
+    bool open(CollectionRef one) =>
+        one.status == 'reading' ||
+        one.read > 0 && one.read < (one.count ?? one.read);
+    return [
+      ...all.where((one) => one.status == 'reading'),
+      ...all.where((one) => one.status != 'reading' && open(one)),
+    ].take(_openMost).toList();
+  }
+
+  bool get _listed {
+    final all = groups;
+    if (authors || all == null || !displayOf(context).roomy) return true;
+    return _begun(all).length < all.length;
   }
 
   Widget? _sorts() {
@@ -195,7 +215,7 @@ class _FrontGroupsState extends State<FrontGroups> {
     );
   }
 
-  List<Widget> _lead(String title) {
+  List<Widget> _lead(String? title) {
     final words = context.words;
     final all = groups;
     return [
@@ -224,16 +244,18 @@ class _FrontGroupsState extends State<FrontGroups> {
   Widget build(BuildContext context) {
     final words = context.words;
     final title = authors ? words.libraryAuthors : words.librarySeries;
-    final width = MediaQuery.sizeOf(context).width;
+    final onTop = widget.tab && displayOf(context).roomy;
     final list = Builder(
       builder: (context) => LetteredList<CollectionRef>(
-        heading: GroupTop(title, back: !widget.tab, trailing: _sorts()),
-        lead: _lead(title),
-        rows: rows,
+        heading: onTop
+            ? WideTitle(title, tools: [?_sorts()])
+            : GroupTop(title, back: !widget.tab, trailing: _sorts()),
+        lead: _lead(onTop ? null : title),
+        rows: _listed ? rows : const [],
         row: (group, {required last}) => authors
             ? WriterRow(widget.session, group, () => _open(group), last: last)
             : SeriesRow(widget.session, group, () => _open(group), last: last),
-        extent: (ruler, group) => authors
+        extent: (ruler, group, width) => authors
             ? WriterRow.extent(
                 ruler,
                 group,

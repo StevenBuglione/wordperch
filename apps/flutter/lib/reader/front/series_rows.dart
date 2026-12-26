@@ -12,10 +12,17 @@ import 'parts.dart';
 import 'seated_cover.dart';
 
 class OpenSeries extends StatelessWidget {
-  const OpenSeries(this.session, this.series, this.open, {super.key});
+  const OpenSeries(
+    this.session,
+    this.series,
+    this.open, {
+    this.edge = UiEdge.page,
+    super.key,
+  });
   final LibrarySession session;
   final CollectionRef series;
   final VoidCallback open;
+  final double edge;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +36,7 @@ class OpenSeries extends StatelessWidget {
       _ => words.libraryFinishedOf(series.read, series.count ?? 0),
     };
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+      padding: EdgeInsets.symmetric(horizontal: edge),
       child: CoverTinted(
         session,
         next,

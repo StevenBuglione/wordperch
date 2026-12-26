@@ -16,6 +16,7 @@ import 'i18n/language.dart';
 import 'listen_controller.dart';
 import 'place_store.dart';
 import 'reading_session.dart';
+import 'remote/card.dart';
 
 enum PlaceKept { here, saving, notYet }
 
@@ -70,6 +71,15 @@ class TvControls extends ChangeNotifier {
   ListenController? _voice;
   bool Function({bool stops})? onEnd;
   Future<bool>? Function()? settle;
+  ValueChanged<TvCard?>? shows;
+  bool _carded = false;
+  bool get carded => _carded;
+  set carded(bool there) {
+    if (_carded == there || _closed) return;
+    _carded = there;
+    notifyListeners();
+  }
+
   int _keeping = 0;
   bool _closed = false;
 
@@ -272,6 +282,9 @@ class TvControls extends ChangeNotifier {
     if (next == way || r.original) return;
     next == ReadingWay.listen ? r.listen() : r.mode(next == ReadingWay.focus);
   }
+
+  void turnTo(ReadingWay next) =>
+      next == ReadingWay.listen ? startListening() : setMode(next);
 
   void swap({required bool goesOn}) {
     if (r.original) return;

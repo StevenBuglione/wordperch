@@ -181,6 +181,16 @@ class PageText extends StatelessWidget {
     );
   }
 
+  void _pickWord(EditableTextState state) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!state.mounted) return;
+      if (state.textEditingValue.selection.isCollapsed) {
+        state.renderEditable.selectWord(cause: SelectionChangedCause.tap);
+      }
+      state.hideToolbar();
+    });
+  }
+
   Widget _menu(
     EditableTextState state,
     TextSelection Function(TextSelection) relative,
@@ -189,6 +199,10 @@ class PageText extends StatelessWidget {
   ) {
     final held = writing;
     if (held == null) return const SizedBox.shrink();
+    if (kIsWeb && displayOf(state.context).roomy) {
+      _pickWord(state);
+      return const SizedBox.shrink();
+    }
     return AdaptiveTextSelectionToolbar.buttonItems(
       anchors: state.contextMenuAnchors,
       buttonItems: [

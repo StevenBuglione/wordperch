@@ -9,23 +9,27 @@ import '../../data/remote.dart';
 import '../held_book.dart';
 import '../library_session.dart';
 import '../tv_link.dart' show wayNamed, wayWord;
+import 'card.dart';
 
 class RemoteDesk extends ChangeNotifier {
-  RemoteDesk(this.session, this.id) {
+  RemoteDesk(this.session, this.id, {this.page = true}) {
     session.tvs.lookClosely(_news);
     _shown = session.tvs.named(id);
     _page(on: true);
   }
 
   void _page({required bool on}) {
+    if (!page) return;
     final offer = session.tvOffer;
     scheduleMicrotask(() => offer.pageOpened(on: on));
   }
 
   static const patience = Duration(milliseconds: 1500);
+  static const _comes = Duration(seconds: 5);
   static const _guessLasts = Duration(milliseconds: 1800);
 
   final LibrarySession session;
+  final bool page;
   String id;
   late final _remote = RemoteControl(session.api);
   RemoteNow? _shown;
@@ -59,12 +63,15 @@ class RemoteDesk extends ChangeNotifier {
     _met |= _shown != null || next != null;
     _shown = next;
     _guess.removeWhere((key, value) => next?.data[key] == value);
+    if (_cardThere == _cardWanted) _cardWanted = null;
     notifyListeners();
   }
 
   void turnTo(String other) {
     if (id == other) return;
     id = other;
+    _carded = null;
+    _cardWanted = null;
     _guess.clear();
     _typed = null;
     _news();
@@ -80,7 +87,11 @@ class RemoteDesk extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> send(String action, {Json expect = const {}}) {
+  Future<void> send(
+    String action, {
+    Json expect = const {},
+    VoidCallback? refused,
+  }) {
     if (expect.isNotEmpty) _expect(expect);
     final to = id;
     return _queue = _queue.then((_) async {
@@ -91,12 +102,20 @@ class RemoteDesk extends ChangeNotifier {
         if (_closed || e.signedOut) return;
         _guess.clear();
         _trouble = e;
+        refused?.call();
         notifyListeners();
       }
     });
   }
 
-  bool occupied = false;
+  bool occupied = false, _answers = false;
+  bool get answers => _answers;
+  set answers(bool on) {
+    if (_answers == on || _closed) return;
+    _answers = on;
+    notifyListeners();
+  }
+
   bool _private = false;
   bool get private => _private;
   bool get shows => now?.can('show') ?? false;
@@ -148,6 +167,36 @@ class RemoteDesk extends ChangeNotifier {
   void pace(int next) =>
       unawaited(send('speed:$next', expect: {'speed': next}));
 
+  String? _carded;
+  bool? _cardWanted;
+  Timer? _cardWait;
+
+  bool get _cardThere => now?.can('uncard') ?? false;
+
+  bool carded(String title) => _carded == title && (_cardWanted ?? _cardThere);
+
+  void card(TvCard card) {
+    _carded = card.title;
+    _wantCard('card:${card.write()}', there: true);
+  }
+
+  void uncard() => _wantCard('uncard', there: false);
+
+  void _wantCard(String action, {required bool there}) {
+    _cardWanted = there;
+    _cardWait?.cancel();
+    _cardWait = Timer(_comes, _cardAsItIs);
+    notifyListeners();
+    unawaited(send(action, refused: _cardAsItIs));
+  }
+
+  void _cardAsItIs() {
+    _cardWait?.cancel();
+    if (_closed || _cardWanted == null) return;
+    _cardWanted = null;
+    notifyListeners();
+  }
+
   void goTo(String href, int offset) => unawaited(send('place:$offset:$href'));
 
   void type(String text) {
@@ -177,7 +226,7 @@ class RemoteDesk extends ChangeNotifier {
     if (field != null) await send('submit:${field.id}');
   }
 
-  Future<void Function()?> bringHere() async {
+  Future<void Function()?> bringHere({ReadingWay? way}) async {
     final shown = _shown;
     if (leaving || shown == null || !shown.reading) return null;
     leaving = true;
@@ -199,7 +248,7 @@ class RemoteDesk extends ChangeNotifier {
     final place = kept != null || here.href == null
         ? null
         : '${here.href}#${here.offset ?? 0}';
-    final move = HeldMove.of(wayNamed(here.mode));
+    final move = HeldMove.of(way ?? wayNamed(here.mode));
     return () => session.readFrom?.call(book, place: place, way: move);
   }
 
@@ -207,6 +256,7 @@ class RemoteDesk extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _guessing?.cancel();
+    _cardWait?.cancel();
     session.tvs.lookAway(_news);
     _page(on: false);
     super.dispose();

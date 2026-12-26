@@ -57,6 +57,26 @@ final _emulator = RegExp(r'^(sdk|aosp|generic|emulator)[ _]|_x86|goldfish');
 
 bool isEmulatorName(String name) => _emulator.hasMatch(name.toLowerCase());
 
+final _browser = RegExp(
+  r'(?:^| on )(?:iphone|ipad|android|chromebook|windows|mac|linux)$',
+);
+final _tablet = RegExp(r'ipad|tablet|\btab\b');
+final _tv = RegExp(r'\btv\b|television|televisor|bravia');
+final _phone = RegExp(r'phone|pixel|galaxy|teléfono|móvil');
+
+SignedInDeviceKind kindSaidBy(String? name) {
+  final said = name?.toLowerCase().trim() ?? '';
+  return switch (said) {
+    'iphone' => SignedInDeviceKind.phone,
+    'ipad' => SignedInDeviceKind.tablet,
+    _ when _browser.hasMatch(said) => SignedInDeviceKind.browser,
+    _ when _tablet.hasMatch(said) => SignedInDeviceKind.tablet,
+    _ when _tv.hasMatch(said) => SignedInDeviceKind.tv,
+    _ when _phone.hasMatch(said) => SignedInDeviceKind.phone,
+    _ => SignedInDeviceKind.unknown,
+  };
+}
+
 enum LastSeen { never, now, minutes, hours, yesterday, days, date }
 
 ({LastSeen unit, int count}) lastSeen(int? at, DateTime now) {

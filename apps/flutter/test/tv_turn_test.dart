@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/data/test_rounds.dart';
+import 'package:wordperch_playground/domain/focus_turn.dart';
+import 'package:wordperch_playground/reader/finished_book.dart';
+import 'package:wordperch_playground/reader/focus/turn_stage.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/test_me/couch/page.dart';
 import 'package:wordperch_playground/reader/tv/go.dart';
@@ -16,6 +22,9 @@ const ok = LogicalKeyboardKey.select;
 const right = LogicalKeyboardKey.arrowRight;
 const back = LogicalKeyboardKey.escape;
 const play = LogicalKeyboardKey.mediaPlayPause;
+
+Completer<void>? slow;
+int waited = 0;
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -132,6 +141,86 @@ void main() {
       expect(sofa.controls.r.turns.waiting, isTrue);
     },
     rounds: SampleRounds(found: sampleRound()),
+  );
+
+  testWidgets(
+    'Back after finishing leaves the book and asks nothing again',
+    (tester) => TvSofa.run(tester, (sofa) async {
+      await sofa.open();
+      final r = sofa.controls.r;
+      await r.load(r.edition.chapters.length - 1, 0);
+      await sofa.tour.settle();
+      await finish(sofa, ReadingWay.page, Voice(tester));
+      expect(r.turns.turn!.ending, isTrue);
+      expect(chosen(sofa), 'Finish the book');
+      await sofa.press(ok);
+      await sofa.tour.settle();
+      expect(find.byType(FinishedBook), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await sofa.tour.settle();
+      expect(find.byType(FinishedBook), findsNothing);
+      expect(find.byType(TvTurn), findsNothing);
+      expect(find.byType(ReadingPage), findsNothing);
+    }),
+  );
+
+  testWidgets('Finish the book answers at once while the place is still kept', (
+    tester,
+  ) async {
+    final held = Completer<void>();
+    await TvSofa.run(
+      tester,
+      (sofa) async {
+        await sofa.open();
+        final r = sofa.controls.r;
+        await r.load(r.edition.chapters.length - 1, 0);
+        await sofa.tour.settle();
+        slow = held;
+        await finish(sofa, ReadingWay.page, Voice(tester));
+        expect(waited, isPositive);
+        await sofa.press(ok);
+        await sofa.tour.settle();
+        expect(find.byType(FinishedBook), findsOneWidget);
+        held.complete();
+        slow = null;
+        await sofa.tour.settle();
+        expect(find.byType(FinishedBook), findsOneWidget);
+      },
+      replies: {
+        '*': (http.BaseRequest asked) async {
+          if (asked.method != 'GET' && asked.url.path.endsWith('/progress')) {
+            if (slow != null) waited++;
+            await slow?.future;
+          }
+          return null;
+        },
+      },
+    );
+  });
+
+  testWidgets(
+    'a new turn in place of the last one still answers OK',
+    (tester) => TvSofa.run(tester, (sofa) async {
+      await sofa.open();
+      await finish(sofa, ReadingWay.page, Voice(tester));
+      final stage = sofa.controls.r.turns;
+      final turn = stage.turn!;
+      final left = <TurnChoice>[];
+      stage
+        ..clear()
+        ..show(
+          FocusTurn(
+            title: turn.title,
+            section: turn.section,
+            lengths: turn.lengths,
+            ending: true,
+          ),
+          TurnActs(advance: () async => false, begin: () {}, leave: left.add),
+        );
+      await sofa.tour.settle();
+      await sofa.press(ok);
+      expect(left, [TurnChoice.proceed]);
+    }),
   );
 
   turn('the largest text fits', ReadingWay.page, (sofa) async {

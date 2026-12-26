@@ -121,7 +121,7 @@ pub(super) async fn capabilities<S: Services>(api: &Arc<Api<S>>, request: Reques
     if display.is_some_and(|major| major != "2") {
         return failure_after_private(&wordperch_store::Error::Failure("display_client_incompatible"));
     }
-    let served = api.serves_library().await;
+    let served = api.serves_books().await;
     private_json(
         StatusCode::OK,
         &serde_json::json!({ "apiMajor": 2, "libraryConfigured": served, "displayMajor": 2 }),

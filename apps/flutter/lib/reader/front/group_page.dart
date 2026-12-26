@@ -6,6 +6,7 @@ import '../../data/browse.dart';
 import '../components.dart';
 import '../library_session.dart';
 import '../page_top.dart';
+import '../rereads.dart';
 import '../shelves.dart';
 import 'author_page.dart';
 import 'couch/author.dart';
@@ -27,17 +28,16 @@ class FrontGroup extends StatefulWidget {
   State<FrontGroup> createState() => _FrontGroupState();
 }
 
-class _FrontGroupState extends State<FrontGroup> {
+class _FrontGroupState extends State<FrontGroup> with Rereads<FrontGroup> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => unawaited(_load());
+
   CollectionDetail? group;
   Object? problem;
   int request = 0;
   String? language;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.session.addListener(_load);
-  }
 
   @override
   void didChangeDependencies() {
@@ -46,12 +46,6 @@ class _FrontGroupState extends State<FrontGroup> {
     if (now == language) return;
     language = now;
     unawaited(_load());
-  }
-
-  @override
-  void dispose() {
-    widget.session.removeListener(_load);
-    super.dispose();
   }
 
   Future<void> _load() async {

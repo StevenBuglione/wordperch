@@ -94,7 +94,7 @@ class _PageBody extends State<PageBody> {
   (String, int, int)? selectedPage;
   Timer? _visible, _pendingTap;
   double? tapX;
-  double touchStart = 0, touchEnd = 0;
+  Offset touchStart = Offset.zero, touchEnd = Offset.zero;
   final _turner = GlobalKey<BookTurnerState>();
   bool get _turns => _turner.currentState != null;
 
@@ -176,7 +176,7 @@ class _PageBody extends State<PageBody> {
     final turns =
         room != null &&
         !continuous &&
-        (columns == 1 || d.couch) &&
+        (columns == 1 || d.couch || d.roomy) &&
         !widget.still &&
         widget.endOf != null;
     final flows =
@@ -314,7 +314,10 @@ class _PageBody extends State<PageBody> {
                 final existing = r.markup?.overlap(range.start, range.end);
                 final source = r.text;
                 final chapter = r.href;
-                final words = selectedWords(source, range);
+                final words = selectedWords(
+                  source,
+                  d.roomy ? wholeWords(source, range) : range,
+                );
                 void ask(bool explain) {
                   if (!mounted ||
                       words == null ||
@@ -360,6 +363,13 @@ class _PageBody extends State<PageBody> {
                       () => ask(true),
                     ),
                   ],
+                  if (kIsWeb && d.roomy)
+                    (
+                      context.words.composerCopyAnswer,
+                      Icons.copy_outlined,
+                      () =>
+                          copyPassage(context, source, range, 0, source.length),
+                    ),
                   if (picked(value) case final PickedWord word)
                     (
                       context.words.clientLookUp,
@@ -533,11 +543,11 @@ class _PageBody extends State<PageBody> {
                   Listener(
                     onPointerDown: (e) {
                       tapX = e.position.dx / d.w;
-                      touchStart = touchEnd = e.localPosition.dy;
+                      touchStart = touchEnd = e.localPosition;
                       _pendingTap?.cancel();
                       _dismissing = selection?.isCollapsed == false;
                     },
-                    onPointerMove: (e) => touchEnd = e.localPosition.dy,
+                    onPointerMove: (e) => touchEnd = e.localPosition,
                     child: GestureDetector(
                       excludeFromSemantics: true,
                       behavior: HitTestBehavior.opaque,
@@ -564,11 +574,14 @@ class _PageBody extends State<PageBody> {
                       margins: EdgeInsets.fromLTRB(side, above, side, below),
                       placed: d.mobile && !d.short
                           ? passageAlignment(
-                              touchStart - above,
-                              touchEnd - above,
+                              touchStart.dy - above,
+                              touchEnd.dy - above,
                               height,
                             )
                           : Alignment.bottomCenter,
+                      over: d.roomy
+                          ? Rect.fromPoints(touchStart, touchEnd)
+                          : null,
                       close: letGo,
                       note: annotate,
                       lookUp: pickedWord == null

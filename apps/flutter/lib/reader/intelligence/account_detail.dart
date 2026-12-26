@@ -13,6 +13,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../panel_row.dart';
 import '../settings/heading.dart';
+import '../settings/pane.dart';
 import 'account_question.dart';
 import 'consent.dart';
 import 'model_controls.dart';
@@ -149,7 +150,9 @@ class _AccountDetailState extends State<AccountDetail> {
       Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: tv ? 1100 : 680),
+          constraints: BoxConstraints(
+            maxWidth: tv ? 1100 : settingsColumn(context, 680),
+          ),
           child: ListView(
             padding: const EdgeInsets.all(18),
             children: [

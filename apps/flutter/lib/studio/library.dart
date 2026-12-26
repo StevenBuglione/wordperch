@@ -735,6 +735,8 @@ class StudioLibrary {
         if (visible.firstOrNull case final first?)
           'featured': {...first, 'returning': ?returns?.home},
         if (books.isNotEmpty) 'helpers': tv ? helpers.tv() : helpers.home,
+        if (visible.firstOrNull?['id'] == 'test')
+          'passage': {'text': stoppedPassage, 'chapter': 1},
         if (state == 'offline') 'libraryOffline': true,
         if (state == 'unshared') 'noLibrary': true,
       });

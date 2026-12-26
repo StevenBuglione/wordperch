@@ -23,7 +23,7 @@ class BookParts {
 
   static String? _own(ReaderStrings words, Json section) => namedChapter(
     words,
-    section['chapter'] as int?,
+    saidNumber(section['chapter'] as int?, section['title'] as String?),
     section['title'] as String?,
   );
 
@@ -63,7 +63,7 @@ class BookParts {
               ? null
               : only == null
               ? _own(words, sections[at])
-              : namedChapter(words, sections[at]['chapter'] as int?, only),
+              : namedChapter(words, null, only),
           href,
           0,
         );

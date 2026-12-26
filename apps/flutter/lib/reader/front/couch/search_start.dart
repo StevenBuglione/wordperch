@@ -8,6 +8,7 @@ import '../../../domain/search_completions.dart';
 import '../../../ui/couch/grid.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../rereads.dart';
 import '../../shelves.dart';
 import 'covers.dart';
 import 'hold_menu.dart';
@@ -32,21 +33,19 @@ class CouchStart extends StatefulWidget {
   State<CouchStart> createState() => _CouchStartState();
 }
 
-class _CouchStartState extends State<CouchStart> {
+class _CouchStartState extends State<CouchStart> with Rereads<CouchStart> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => unawaited(_load());
+
   static const _edge = 72.0, _columns = 4, _most = 8;
   List<CatalogBook> _reading = const [], _added = const [];
 
   @override
   void initState() {
     super.initState();
-    widget.session.addListener(_load);
     unawaited(_load());
-  }
-
-  @override
-  void dispose() {
-    widget.session.removeListener(_load);
-    super.dispose();
   }
 
   Future<List<CatalogBook>> _opened() async {

@@ -401,6 +401,7 @@ void main() {
       final r = rig.r;
       await r.load(0, 0);
       r.seek(120);
+      await rig.settle();
       final rate = r.look.rate;
       final before = (r.section, r.offset, r.wpm, r.changed);
       final chose = rig.session.music.choices('test');

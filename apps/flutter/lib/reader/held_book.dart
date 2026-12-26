@@ -62,7 +62,7 @@ class HeldBook {
     spot.way,
     (words) => _line(
       words,
-      namedChapter(words, spot.chapter, spot.chapterTitle),
+      shortChapter(words, spot.chapterSaid, spot.chapterTitle),
       switch (spot.ready) {
         final ready? => _chapterLeft(
           words,
@@ -95,9 +95,9 @@ class HeldBook {
         ReadingWay.listen,
         (words) => _line(
           words,
-          chapterLine(words, item.player.r),
+          chapterShort(words, item.player.r),
           countsDown(item.player.r)
-              ? _chapterLeft(words, item.player.minutesLeft)
+              ? words.readerListeningLeft(item.player.minutesLeft)
               : null,
         ),
         moves: _moves(session),
@@ -127,11 +127,7 @@ class HeldBook {
     });
 
   static String? _chapterLeft(ReaderStrings words, int? minutes) =>
-      switch (minutes) {
-        null => null,
-        < 1 => words.readerHoldAlmost,
-        _ => words.readerHoldMinutesLeft(minutes),
-      };
+      minutes == null ? null : words.readerHoldMinutesLeft(minutes);
 
   static String _line(ReaderStrings words, String? chapter, String? left) =>
       [?chapter, ?left].join(' · ');

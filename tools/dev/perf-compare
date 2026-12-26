@@ -44,9 +44,11 @@ def measure():
     env = dict(os.environ, PERF=perf())
 
     def once(_):
-        out = subprocess.run([sys.executable, str(ROOT / "tests/integration/conformance.py"), "--replay", str(PASSES)],
-                             cwd=ROOT, env=env, check=True, capture_output=True, text=True).stdout
-        return json.loads(out.strip().splitlines()[-1])["per_request"]
+        run = subprocess.run([sys.executable, str(ROOT / "tests/integration/conformance.py"), "--replay", str(PASSES)],
+                             cwd=ROOT, env=env, capture_output=True, text=True)
+        if run.returncode:
+            sys.exit(f"perf-compare: a count stopped with exit code {run.returncode}:\n{run.stderr.strip()[-3000:]}")
+        return json.loads(run.stdout.strip().splitlines()[-1])["per_request"]
 
     with ThreadPoolExecutor(RUNS) as pool:
         counts = sorted(pool.map(once, range(RUNS)))

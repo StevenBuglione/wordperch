@@ -11,7 +11,9 @@ import '../cover_press.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
+import '../wide/parts.dart';
 import 'about_sheet.dart';
+import 'book_words.dart';
 import 'parts.dart';
 import 'reading_length.dart';
 import 'seated_cover.dart';
@@ -26,17 +28,26 @@ class ReadingSteps extends StatelessWidget {
     this.order,
     this.open, {
     this.nextSummary,
+    this.tells = false,
     super.key,
   });
   final LibrarySession session;
   final SeriesOrder order;
   final BookAction open;
   final String? nextSummary;
+  final bool tells;
+
+  static const _least = 640.0;
+
+  static bool roomToTell(BuildContext context, double width) =>
+      width >= MediaQuery.textScalerOf(context).scale(_least);
 
   @override
   Widget build(BuildContext context) {
     final words = context.words;
     final all = order.ordered;
+    final telling =
+        tells && roomToTell(context, MediaQuery.sizeOf(context).width);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -48,7 +59,16 @@ class ReadingSteps extends StatelessWidget {
             next: volume == order.next,
             above: i == 0 ? null : all[i - 1].finished,
             below: i == all.length - 1 ? null : volume.finished,
-            summary: volume == order.next && volume.book?.id == order.nextId
+            tells: telling,
+            earlier: switch (volume.book) {
+              final book? when !order.reached(book.id) =>
+                order.next?.book?.title,
+              _ => null,
+            },
+            summary:
+                !telling &&
+                    volume == order.next &&
+                    volume.book?.id == order.nextId
                 ? nextSummary?.trim()
                 : null,
           ),
@@ -76,6 +96,8 @@ class _Step extends StatelessWidget {
     this.volume,
     this.open, {
     required this.next,
+    this.tells = false,
+    this.earlier,
     this.above,
     this.below,
     this.summary,
@@ -83,9 +105,9 @@ class _Step extends StatelessWidget {
   final LibrarySession session;
   final SeriesVolume volume;
   final BookAction open;
-  final bool next;
+  final bool next, tells;
   final bool? above, below;
-  final String? summary;
+  final String? summary, earlier;
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +159,20 @@ class _Step extends StatelessWidget {
       radius: UiCorner.cell,
       grow: false,
     );
+    if (tells) {
+      return Row(
+        spacing: 28,
+        children: [
+          Expanded(child: Measured(pressed)),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: UiEdge.page),
+              child: BookWords(session, book, earlier: earlier),
+            ),
+          ),
+        ],
+      );
+    }
     return switch (summary) {
       final told? when told.isNotEmpty => Column(
         children: [pressed, _told(context, book, told)],

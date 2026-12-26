@@ -5,15 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../data/reading_settings.dart';
 import '../../data/remote.dart';
+import '../../data/word_lookup.dart';
 import '../../domain/narration.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/phone_transport.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
+import '../corners/room.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import 'desk.dart';
+import 'passage.dart';
+import 'words.dart';
 
 class RemoteTransport extends StatelessWidget {
   const RemoteTransport(this.desk, this.now, {super.key});
@@ -151,35 +155,35 @@ class RemotePace extends StatelessWidget {
       label,
       () => hurry(sign),
       SizedBox.square(
-        dimension: 48,
-        child: Center(child: WpGlyph(icon, size: 22, color: tones.ink)),
+        dimension: CornerRoom.size,
+        child: Center(child: WpGlyph(icon, size: 20, color: tones.ink)),
       ),
     );
     final said = desk.way == ReadingWay.listen
         ? '${(speed / 100).toStringAsFixed(speed % 10 == 0 ? 1 : 2)}×'
-        : w.remoteWords(speed);
+        : w.remotePace(speed);
     return GlassSurface(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, maxWidth: 296),
+      child: SizedBox(
+        height: CornerRoom.size,
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
             key(w.remoteSlower, Icons.remove, -1),
-            Flexible(
+            Expanded(
               child: Semantics(
                 liveRegion: true,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 64),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      said,
-                      maxLines: 1,
-                      style: type(16, weight: FontWeight.w500, color: tones.ink)
-                          .copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                    ),
+                label: desk.way == ReadingWay.listen
+                    ? said
+                    : w.remoteWords(speed),
+                excludeSemantics: true,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    said,
+                    maxLines: 1,
+                    style: type(16, weight: FontWeight.w500, color: tones.ink)
+                        .copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                   ),
                 ),
               ),
@@ -200,9 +204,13 @@ class RemoteStage extends StatelessWidget {
     required this.height,
     required this.reads,
     required this.turn,
+    required this.lines,
+    required this.look,
     super.key,
   });
   final LibrarySession session;
+  final TvLines? lines;
+  final Future<void> Function(PickedWord word) look;
   final CatalogBook book;
   final String? passage;
   final double height;
@@ -216,7 +224,15 @@ class RemoteStage extends StatelessWidget {
     final showsText = reads && words != null;
     return AnimatedSwitcher(
       duration: motion(context, 250),
-      child: showsText
+      child: reads && lines != null
+          ? RemoteWords(
+              lines!,
+              key: const ValueKey('remote.words'),
+              height: height,
+              turn: turn,
+              look: look,
+            )
+          : showsText
           ? Press(
               w.settingsListen,
               turn,
@@ -268,8 +284,8 @@ class RemoteStage extends StatelessWidget {
                     book,
                     height,
                     lifted: true,
-                    cut: CoverCut.whole,
-                    most: 300,
+                    cut: CoverCut.own,
+                    most: 1.3,
                   ),
                 ),
               ),

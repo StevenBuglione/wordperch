@@ -39,7 +39,7 @@ use zeroize::Zeroizing;
 
 use super::access::{Asking, Token, granted};
 use super::account::{Call, Private, Stop, early, finish, ok, token};
-use super::{Api, browse, lists};
+use super::{Api, browse, changes, lists};
 use crate::Services;
 
 const KEY_REJECTED: &str = "upstream_key_rejected";
@@ -168,7 +168,7 @@ pub(super) async fn reader<S: Services>(
     token: Option<Token>,
     display: bool,
 ) -> Result<Reader, Stop> {
-    Ok(api
+    let found = api
         .db(move |store| {
             let now = now();
             let read = |db: &Connection, grant: &Grant, connection: String| {
@@ -199,7 +199,9 @@ pub(super) async fn reader<S: Services>(
                 key_libraries,
             })
         })
-        .await?)
+        .await?;
+    changes::by(&found.grant.id);
+    Ok(found)
 }
 
 mod scheduled;

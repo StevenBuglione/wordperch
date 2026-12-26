@@ -25,6 +25,16 @@ struct Room {
     phone: String,
 }
 
+fn spoken(bytes: &[u8]) -> Value {
+    let lines = serde_json::Deserializer::from_slice(bytes).into_iter::<Value>();
+    let mut lines: Vec<Value> = lines.map(Result::unwrap).collect();
+    if lines.len() == 1 {
+        lines.remove(0)
+    } else {
+        Value::Array(lines)
+    }
+}
+
 fn cookie(letter: char) -> String {
     format!("wordperch-display={}", letter.to_string().repeat(43))
 }
@@ -97,7 +107,7 @@ impl Room {
             let bytes = to_bytes(reply.into_body(), 65_536).await.unwrap();
             let heard = Heard {
                 status,
-                body: serde_json::from_slice(&bytes).unwrap(),
+                body: spoken(&bytes),
             };
             (heard, Instant::now())
         };
@@ -279,6 +289,7 @@ async fn a_stopping_server_answers_everyone_who_waits() {
     let waiting = [
         room.waits("display/commands?wait=15", &tv),
         room.waits(&format!("devices/now?after={version}&wait=25"), &room.phone),
+        room.waits("me/ai/tasks/events", &room.phone),
     ];
     settled().await;
     let quiet = room.house.server.activity.quiet_since(now() + 1);
@@ -338,7 +349,7 @@ async fn an_answer_is_shown_on_the_tv_even_on_home_and_the_phone_sees_which() {
     }
     let taken = room.taken(&tv, "").await;
     assert_eq!(actions(&taken.body), ["hear:on", &show, "hear:off", "key:down"]);
-    assert_eq!(taken.body["takes"], json!(["showing", "handoff"]));
+    assert_eq!(taken.body["takes"], json!(["showing", "handoff", "card"]));
     let seen = room.screens(&room.phone, "").await;
     assert_eq!(seen.body["devices"][0]["showing"], thread);
     assert_eq!(
@@ -413,6 +424,63 @@ async fn a_tv_knows_whether_a_phone_can_be_its_input() {
     waiting.abort();
     let other = room.house.call("GET", "display/phone", &room.phone, Value::Null).await;
     assert_eq!(other.status, 401, "{}", other.body);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_on_one_device_reaches_every_wait_of_that_reader_alone() {
+    let (room, tv) = Room::new().await;
+    let other = room.house.enroll("bob", PHONE).await;
+    let (first, taken) = (room.screens(&room.phone, "").await.body, room.taken(&tv, "").await.body);
+    let (version, known) = (first["version"].as_str().unwrap(), first["changed"].as_str().unwrap());
+    assert_eq!(taken["changed"], known, "a phone and a TV of one reader count alike");
+    let theirs = room.screens(&other, "").await.body["changed"].clone();
+    let phone = room.waits(
+        &format!("devices/now?after={version}&wait=25&known={known}"),
+        &room.phone,
+    );
+    let screen = room.waits(&format!("display/commands?wait=15&known={known}"), &tv);
+    let older = room.waits(&format!("devices/now?after={version}&wait=25"), &room.phone);
+    let open = room.waits("me/ai/tasks/events", &room.phone);
+    settled().await;
+    let shelf = json!({ "name": "Winter" });
+    for quiet in [
+        room.house
+            .call("POST", "me/shelves", &other, json!({ "name": "Not Ada's" }))
+            .await,
+        room.asks(&other, DEN, "play").await,
+        room.house
+            .call("POST", "me/shelves/preview", &room.phone, json!({}))
+            .await,
+        room.house
+            .call("POST", "me/shelves", &room.phone, json!({ "name": "" }))
+            .await,
+    ] {
+        assert_ne!(quiet.status, 500, "{}", quiet.body);
+    }
+    settled().await;
+    assert!(
+        [&phone, &screen, &older, &open].iter().all(|wait| !wait.is_finished()),
+        "another reader, a preview and a refused change wake nobody"
+    );
+    assert_eq!(
+        room.house.call("POST", "me/shelves", &room.phone, shelf).await.status,
+        200
+    );
+    let mut told = Vec::new();
+    for wait in [phone, screen] {
+        let (reply, _) = tokio::time::timeout(QUICK, wait).await.unwrap().unwrap();
+        told.push(reply.body["changed"].clone());
+    }
+    assert_eq!(told[0], told[1]);
+    assert_ne!(told[0], known);
+    settled().await;
+    assert!(!older.is_finished(), "an app that doesn't ask for changes isn't woken");
+    assert_ne!(room.screens(&other, "").await.body["changed"], theirs);
+    room.house.server.config.upkeep.closing.begin();
+    let marks: Vec<Value> = open.await.unwrap().0.body.as_array().unwrap().clone();
+    let marks = marks.iter().filter(|line| line["type"] == "changed");
+    let marks: Vec<&Value> = marks.map(|line| &line["mark"]).collect();
+    assert_eq!(marks, [&json!(known), &told[0]]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
