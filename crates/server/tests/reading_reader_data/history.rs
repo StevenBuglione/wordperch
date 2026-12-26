@@ -58,7 +58,7 @@ fn book<'a>(stats: &'a Stats, id: &str) -> Option<&'a BookHistory> {
 
 fn exported(db: &Connection, reader: &str) -> Incoming {
     let written = archive::archive::<Library>(db, reader, NOW).unwrap();
-    restore::parse(&serde_json::to_string(&written).unwrap()).expect("the export reads")
+    restore::parse(&serde_json::to_string(&written).unwrap()).unwrap()
 }
 
 #[test]
