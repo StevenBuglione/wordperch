@@ -70,7 +70,11 @@ class _LoanActions extends State<LoanActions> {
           if (snapshot.connectionState == ConnectionState.done &&
               borrowed == null &&
               widget.session.downloads != null)
-            KeepBook(widget.session.downloads!, widget.book),
+            KeepBook(
+              widget.session.downloads!,
+              widget.book,
+              look: displayOf(context).roomy ? KeepLook.row : KeepLook.phone,
+            ),
         ],
       );
     },

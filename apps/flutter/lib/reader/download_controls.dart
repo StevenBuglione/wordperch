@@ -39,11 +39,20 @@ String keepNotice(BuildContext context, KeepNotice notice) {
 double keptPixels(BuildContext context) =>
     MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
 
+enum KeepLook { phone, row, card }
+
 class KeepBook extends StatefulWidget {
-  const KeepBook(this.downloads, this.book, {this.keep, super.key});
+  const KeepBook(
+    this.downloads,
+    this.book, {
+    this.keep,
+    this.look = KeepLook.phone,
+    super.key,
+  });
   final Downloads downloads;
   final CatalogBook book;
   final BookKeep? keep;
+  final KeepLook look;
   @override
   State<KeepBook> createState() => _KeepBook();
 }
@@ -77,13 +86,14 @@ class _KeepBook extends State<KeepBook> {
       final change = keep.progress == null
           ? (bool on) => keep.change(on, keptPixels(context))
           : null;
-      if (displayOf(context).roomy) {
-        return PhoneToggle(
+      if (widget.look != KeepLook.phone) {
+        final row = PhoneToggle(
           w.settingsFeatureKeep,
           kept,
           change,
           subtitle: label,
         );
+        return widget.look == KeepLook.card ? PhoneGroup([row], after: 0) : row;
       }
       return RowRing(
         beyond: 12,
