@@ -51,7 +51,15 @@ class SavedBooks {
     return entries;
   }
 
-  Future<bool> connect() async {
+  Future<void>? _connecting;
+
+  Future<bool> connect() {
+    final connecting = _connect();
+    _connecting = connecting.then((_) {}, onError: (Object _) {});
+    return connecting;
+  }
+
+  Future<bool> _connect() async {
     var restored = false;
     await store.sendInTurn('books', () async {
       var left = const <SavedEntry>[];
@@ -81,6 +89,7 @@ class SavedBooks {
   }
 
   Future<T> _run<T>(Future<T> Function(List<SavedEntry> entries) work) async {
+    await _connecting;
     late T result;
     await store.sendInTurn('books', () async {
       String? raw;
