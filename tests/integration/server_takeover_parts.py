@@ -1,4 +1,5 @@
 """What else server_takeover.py checks: a trial that reaches nobody, a fault at every step, and the new nightly backup."""
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -162,6 +163,13 @@ def tool(trial, _args):
     trial.say("household takeover --go-back returned to the old server, and the old commands are the old ones again")
 
 
+def place_seen(site, home, name, cookie):
+    """Where a reader is in the first book, or the refusal of somebody who may not have it."""
+    status, _, body = site.send("GET", f"editions/{home.editions[0]}/progress", cookie=cookie)
+    found = json.loads(body)
+    return (status, found["href"], found["offset"]) if status == 200 else (status, found["code"])
+
+
 def backup(trial, args):
     """The new server's nightly backup runs by itself, and another machine starts from it."""
     machine, home = trial.machine, trial.home
@@ -179,7 +187,8 @@ def backup(trial, args):
     trial.wp.command = "~/.local/bin/wordperch"
     machine.run(f"~/.local/bin/wordperch backup verify {FOLDER}/data/state/backups/{made[0]}", timeout=300)
     trial.say(f"the server made {made[0]} by itself at night, and it verifies")
-    places = {name: home.place(name, home.editions[0]) for name in home.names}
+    places = {name: place_seen(home.site, home, name, home.cookies[name]) for name in home.names}
+    assert [place[0] for place in places.values()].count(200) >= 2, places
     books = len(home.answer("books", home.cookies["bob"])[1]["books"])
     with TemporaryDirectory(prefix="wordperch-takeover-restore-", dir=args.work) as folder:
         other = Machine("debian", image("debian", args.images), args.qemu, Path(folder))
@@ -222,11 +231,11 @@ def backup(trial, args):
             site.wait()
             for name, place in places.items():
                 _, cookie = site.ask("POST", "auth/wordperch", {"username": name, "password": home.password(name)})
-                found = site.ask("GET", f"editions/{home.editions[0]}/progress", cookie=cookie)[0]
-                assert (found["href"], found["offset"]) == (place["href"], place["offset"]), (name, found, place)
+                assert (found := place_seen(site, home, name, cookie)) == place, (name, found, place)
                 assert len(site.ask("GET", "books", cookie=cookie)[0]["books"]) == books
                 assert b"127.0.0.1:5098" in site.send("GET", "me/speech", cookie=cookie)[2], "what was sealed doesn't open"
             site.close()
-    trial.say(f"another machine restored it: {len(places)} readers signed in with their passwords and found their places and {books} books")
+    trial.say(f"another machine restored it: {len(places)} readers signed in with their passwords and found "
+              f"{books} books and the same places and refusals")
     trial.go_back()
 
