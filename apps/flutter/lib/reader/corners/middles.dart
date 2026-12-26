@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../focus/pace_ruler.dart';
 import '../i18n/language.dart';
-import '../listen_controller.dart';
 import '../listen_options.dart';
+import '../listening/heard_book.dart';
 import '../reading_session.dart';
 import 'capsule.dart';
 
@@ -28,7 +28,7 @@ class FocusPaceCapsule extends StatelessWidget {
 
 class ListenRate extends StatelessWidget {
   const ListenRate(this.player, {super.key});
-  final ListenController player;
+  final HeardBook player;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

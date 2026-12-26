@@ -13,6 +13,7 @@ mod authors;
 mod bookmarks;
 mod books;
 mod capabilities;
+mod chapter_question;
 mod devices;
 mod diagnostics;
 mod display;
@@ -99,6 +100,7 @@ const PATHS: &[&[PathItem]] = &[
     books::intelligence::PATHS,
     books::xray::PATHS,
     test_me::PATHS,
+    chapter_question::PATHS,
     admin::setup::PATHS,
     admin::upkeep::PATHS,
     admin::address::PATHS,

@@ -38,7 +38,7 @@ pub(super) enum Work {
 }
 
 enum Judged {
-    Notes(Tidying),
+    Notes(Box<Tidying>),
     Lines(Vec<Reworked>),
 }
 
@@ -137,7 +137,7 @@ impl Work {
                 return S::Notebook::judged_trial(trying, answer).map(|lines| Some(Judged::Lines(lines)));
             }
         };
-        Ok(notes.map(Judged::Notes))
+        Ok(notes.map(Box::new).map(Judged::Notes))
     }
 
     fn save<S: Services>(&self, db: &Connection, reader: &str, written: &Judged, now: i64) -> Result<Tidied> {

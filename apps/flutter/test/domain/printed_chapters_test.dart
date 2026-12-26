@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/domain/book_outline.dart';
+import 'package:wordperch_playground/domain/printed_chapters.dart';
 
 import '../support/printed_books.dart';
 
@@ -77,5 +79,137 @@ void main() {
       {'title': 'Chapter 2', 'href': 'a', 'offset': 500, 'depth': 0},
     ]);
     expect([for (final one in book.printed!.all) one.number], [1, 2]);
+  });
+
+  PrintedBook book(
+    List<String> files,
+    List<(String, String, int, int)> contents, {
+    Set<String> empty = const {},
+  }) => PrintedBook(
+    [
+      for (final (i, href) in files.indexed)
+        {
+          'href': href,
+          'index': i,
+          'length': empty.contains(href) ? 0 : 1000,
+          'chapter': i + 1,
+          'words': empty.contains(href) ? 0 : 200,
+          'minutes': 1,
+          'notes': 0,
+          'completed': i == 0,
+        },
+    ],
+    [
+      for (final (title, href, offset, depth) in contents)
+        {'title': title, 'href': href, 'offset': offset, 'depth': depth},
+    ],
+  );
+
+  List<(int?, BookPoint, BookPoint)> spans(PrintedBook book) => [
+    for (final one in book.printed!.all) (one.number, one.from, one.to),
+  ];
+
+  test('one chapter in three files is one chapter', () {
+    final long = book(
+      ['a', 'b', 'c', 'd'],
+      [('Chapter 1', 'a', 0, 0), ('Chapter 2', 'd', 0, 0)],
+    );
+    expect(spans(long), [
+      (1, (section: 0, offset: 0), (section: 3, offset: 0)),
+      (2, (section: 3, offset: 0), (section: 4, offset: 0)),
+    ]);
+    final printed = long.printed!;
+    expect(
+      [for (var i = 0; i < 4; i++) printed.at(i, 5)?.number],
+      [1, 1, 1, 2],
+    );
+    expect(
+      [for (var i = 0; i < 4; i++) printed.runsInto(i)],
+      [false, true, true, false],
+    );
+    final first = printed.all.first;
+    expect(printed.between(first.from, first.to).words, 600);
+    expect(printed.finished(first), isFalse);
+  });
+
+  test('headings inside a chapter do not end it in the next file', () {
+    final scenes = book(
+      ['a', 'b', 'c'],
+      [
+        ('Chapter 1', 'a', 0, 0),
+        ('Evening', 'b', 0, 1),
+        ('Chapter 2', 'c', 0, 0),
+      ],
+    );
+    expect(spans(scenes).first.$3, (section: 2, offset: 0));
+  });
+
+  test('a part heading in its own file opens the chapter after it', () {
+    final parts = book(
+      ['a', 'b', 'c', 'd', 'e', 'f'],
+      [
+        ('Part One', 'a', 0, 0),
+        ('Chapter 1', 'b', 0, 1),
+        ('Part Two', 'd', 0, 0),
+        ('Chapter 2', 'e', 0, 1),
+        ('Chapter 3', 'f', 0, 1),
+      ],
+    );
+    expect(spans(parts), [
+      (1, (section: 0, offset: 0), (section: 3, offset: 0)),
+      (2, (section: 3, offset: 0), (section: 5, offset: 0)),
+      (3, (section: 5, offset: 0), (section: 6, offset: 0)),
+    ]);
+    final printed = parts.printed!;
+    expect(
+      [for (final one in printed.all) printed.placeOf(one)],
+      ['b', 'e', 'f'],
+    );
+    expect(
+      [
+        for (final one in printed.ordered(
+          outlineOf(parts.contents, parts.files),
+        ))
+          (one.title, one.section),
+      ],
+      [
+        ('Part One', 0),
+        ('Chapter 1', 0),
+        ('Part Two', 1),
+        ('Chapter 2', 1),
+        ('Chapter 3', 2),
+      ],
+    );
+  });
+
+  test('a book of parts whose files are its chapters is unchanged', () {
+    final parts = book(
+      ['a', 'b', 'c', 'd'],
+      [
+        ('Part One', 'a', 0, 0),
+        ('Chapter 1', 'b', 0, 1),
+        ('Part Two', 'c', 0, 0),
+        ('Chapter 2', 'd', 0, 1),
+      ],
+    );
+    expect(parts.printed, isNull);
+  });
+
+  test('books without printed chapters are unchanged', () {
+    final files = ['a', 'b', 'c', 'd'];
+    for (final (reason, contents) in [
+      ('no contents', <(String, String, int, int)>[]),
+      ('names only', [('The Tern', 'a', 0, 0), ('Low Water', 'd', 0, 0)]),
+      ('a gap', [('Chapter 1', 'a', 0, 0), ('Chapter 4', 'd', 0, 0)]),
+      ('pages after the last', [('Chapter 1', 'a', 0, 0)]),
+    ]) {
+      expect(book(files, contents).printed, isNull, reason: reason);
+    }
+    final plate = book(
+      ['a', 'b', 'c'],
+      [('Chapter 1', 'a', 0, 0), ('Chapter 2', 'c', 0, 0)],
+      empty: {'b'},
+    );
+    expect(plate.printed, isNull);
   });
 }

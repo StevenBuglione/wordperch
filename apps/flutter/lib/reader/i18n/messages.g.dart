@@ -2945,6 +2945,7 @@ class ReaderStrings {
   String libraryYouFinished(Object? v1) => _language == 'es' ? "Terminaste $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ƒîñîšĥéđ $v1. ŏñé⟧" : "You finished $v1.";
   String libraryYouFinishedOn(Object? v1, Object? v2) => _language == 'es' ? "Terminaste $v1 el $v2." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ƒîñîšĥéđ $v1 öñ $v2. ŏñé ţ⟧" : "You finished $v1 on $v2.";
   String get libraryYourLibraries => _language == 'es' ? "Tus bibliotecas" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ļîƀŕåŕîéš ŏñé⟧" : "Your libraries";
+  String get listenAheadSeconds => _language == 'es' ? "30 segundos adelante" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕŵåŕđ 30 šéçöñđš ŏñé ţ⟧" : "Forward 30 seconds";
   String get listenCarryOn => _language == 'es' ? "Seguir escuchando" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ļîšţéñîñĝ ŏñé⟧" : "Keep listening";
   String get listenFallbackConsent => _language == 'es' ? "Permite de nuevo esta voz en Voz. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥîš ʋöîçé åĝåîñ îñ Ṽöîçé. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Allow this voice again in Voice. Your device is reading for now.";
   String get listenFallbackCredit => _language == 'es' ? "El servicio de voz no tiene saldo. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ʋöîçé šéŕʋîçé îš öûţ öƒ çŕéđîţ. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "The voice service is out of credit. Your device is reading for now.";

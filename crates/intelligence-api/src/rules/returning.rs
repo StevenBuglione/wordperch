@@ -197,5 +197,4 @@ fn read(passages: &[Passage], note: &Note) -> bool {
 }
 
 #[cfg(test)]
-#[path = "returning/tests.rs"]
 mod tests;

@@ -87,6 +87,7 @@ class _PlacePillState extends State<PlacePill> {
   };
 
   String? _left(ReaderStrings words) {
+    if (!countsDown(r)) return null;
     if (_listens) return words.readerListeningLeft(_minutes);
     if (widget.way == ReadingWay.focus) {
       return words.readerHoldMinutesLeft(_minutes);
@@ -121,7 +122,7 @@ class _PlacePillState extends State<PlacePill> {
         r.journal.placeIsEstimate && !r.changed
             ? words.libraryAboutPercentRead(share)
             : words.libraryPercentRead(share),
-        if (minutes != null && !last)
+        if (minutes != null && !last && countsDown(r))
           _listens
               ? words.readerListeningLeft(minutes)
               : words.readerMinutesLeftInChapter(minutes),
@@ -181,7 +182,9 @@ class _PlacePillState extends State<PlacePill> {
         return const SizedBox.shrink();
       }
       final words = context.words, left = _left(words);
-      final row = _listens ? _one(context, left!) : _two(context, left);
+      final row = _listens
+          ? _one(context, left ?? widget.book.title)
+          : _two(context, left);
       if (widget.look == null) {
         return _button(context, words, left, null, row);
       }

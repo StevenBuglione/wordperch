@@ -95,7 +95,9 @@ class TvPage extends StatelessWidget {
 
   String? _left(ReaderStrings words, int beside) {
     final pages = r.numbered, after = pages.leftInChapter;
-    if (after == null || r.offset >= r.text.length) return null;
+    if (after == null || r.offset >= r.text.length || !countsDown(r)) {
+      return null;
+    }
     final index = pages.place?.index ?? 0;
     final last = index - index % beside + beside - 1;
     final left = math.max(0, after + index - last);

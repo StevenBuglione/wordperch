@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use wordperch_accounts::owner::{self, FirstStart};
+use wordperch_store::replace::Access;
 use wordperch_store::snapshot::{self, SnapshotError};
 use wordperch_store::{DATABASE_FILE, Folders, Store};
 use wordperch_telemetry::Kept;
@@ -14,7 +15,7 @@ pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recove
 backup now|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
 backup import-writes <writes.json>|backup before-update <directory>|\
-backup return-to <snapshot> <new-directory>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
+backup return-to <snapshot> <new-directory>|backup hand-back <snapshot> <new-directory>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Line {
@@ -40,6 +41,7 @@ pub(crate) enum Line {
     ImportWrites(PathBuf),
     BeforeUpdate(PathBuf),
     ReturnTo(PathBuf, PathBuf),
+    HandBack(PathBuf, PathBuf),
     Diagnostics(PathBuf),
     ForgetDiagnostics,
     Usage,
@@ -58,6 +60,7 @@ impl Line {
             (["backup", "import-writes", _], [_, _, file]) => Self::ImportWrites(file.into()),
             (["backup", "before-update", _], [_, _, target]) => Self::BeforeUpdate(target.into()),
             (["backup", "return-to", _, _], [_, _, snapshot, target]) => Self::ReturnTo(snapshot.into(), target.into()),
+            (["backup", "hand-back", _, _], [_, _, snapshot, target]) => Self::HandBack(snapshot.into(), target.into()),
             (["diagnostics", "export", _], [_, _, file]) => Self::Diagnostics(file.into()),
             (["diagnostics", "delete"], _) => Self::ForgetDiagnostics,
             (["backup", "create", _], [_, _, target]) => Self::Create(target.into()),
@@ -99,7 +102,8 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::ExportSince(snapshot, target) => export_since(&snapshot, &target),
         Line::ImportWrites(file) => import_writes(&file),
         Line::BeforeUpdate(target) => before_update(&target),
-        Line::ReturnTo(snapshot, target) => return_to(&snapshot, &target),
+        Line::ReturnTo(snapshot, target) => return_to(&snapshot, &target, Access::AsBackedUp),
+        Line::HandBack(snapshot, target) => return_to(&snapshot, &target, Access::AsToday),
         Line::Diagnostics(file) => diagnostics(&file),
         Line::ForgetDiagnostics => forget_diagnostics(),
         Line::Usage => Err(USAGE.to_owned()),
@@ -212,9 +216,9 @@ fn before_update(target: &Path) -> Result<Option<String>, String> {
     Ok(Some(manifest.to_line()))
 }
 
-fn return_to(snapshot: &Path, target: &Path) -> Result<Option<String>, String> {
+fn return_to(snapshot: &Path, target: &Path, access: Access) -> Result<Option<String>, String> {
     let folders = Folders::from_env().map_err(|e| e.to_string())?;
-    let effects = wordperch_store::replace::prepare_return(&folders.state, &folders.assets, snapshot, target)
+    let effects = wordperch_store::replace::prepare_return(&folders.state, &folders.assets, snapshot, target, access)
         .map_err(|e| e.to_string())?;
     Ok(Some(
         serde_json::json!({ "accessKept": effects.access_kept }).to_string(),
@@ -403,6 +407,10 @@ mod tests {
         assert_eq!(
             line(&["backup", "return-to", "s", "d"]),
             Line::ReturnTo("s".into(), "d".into())
+        );
+        assert_eq!(
+            line(&["backup", "hand-back", "s", "d"]),
+            Line::HandBack("s".into(), "d".into())
         );
     }
 

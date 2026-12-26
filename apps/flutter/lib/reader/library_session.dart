@@ -483,7 +483,9 @@ class LibrarySession extends ChangeNotifier {
 
   Future<MemoryImage?> _load(String id) async {
     try {
-      final bytes = await (api.isDisplay
+      final bytes = await (offline
+          ? downloads?.books.cover(id) ?? Future<Uint8List?>.value()
+          : api.isDisplay
           ? _coverLine.ask(() => catalog.cover(id))
           : catalog.cover(id));
       if (_covers.containsKey(id)) _coverWeights[id] = bytes?.length ?? 0;

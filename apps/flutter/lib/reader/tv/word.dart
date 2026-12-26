@@ -85,7 +85,7 @@ class TvWord extends StatelessWidget {
     return TvFoot(
       share: _source.share(_source.here),
       lead: chapterLine(words, r),
-      left: left == null
+      left: left == null || !countsDown(r)
           ? ''
           : words.readerHoldMinutesLeft(ReadingPace.told(left / 60)),
       right: words.settingsWordsAMinute(r.wpm),

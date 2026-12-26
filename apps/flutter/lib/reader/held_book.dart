@@ -96,7 +96,9 @@ class HeldBook {
         (words) => _line(
           words,
           chapterLine(words, item.player.r),
-          words.readerListeningLeft(item.player.minutesLeft),
+          countsDown(item.player.r)
+              ? words.readerListeningLeft(item.player.minutesLeft)
+              : null,
         ),
         moves: _moves(session),
         changes: item.player,

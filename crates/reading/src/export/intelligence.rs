@@ -152,6 +152,8 @@ struct Preferences {
     chat_favorites: Vec<ModelChoice>,
     #[serde(default = "yes")]
     keep_notes: bool,
+    #[serde(default = "yes")]
+    ask_about_chapters: bool,
 }
 
 fn preferences(db: &Connection, principal: &str) -> Result<Option<Value>> {
@@ -186,6 +188,7 @@ fn preferences(db: &Connection, principal: &str) -> Result<Option<Value>> {
         ("rankFavorites", p.rank_favorites, false),
         ("openRouterFreeOnly", p.open_router_free_only, true),
         ("keepNotes", p.keep_notes, true),
+        ("askAboutChapters", p.ask_about_chapters, true),
     ] {
         if value != default {
             out.insert(key.into(), Value::Bool(value));

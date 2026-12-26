@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/phone_transport.dart';
+import '../ui/symbol_view.dart';
 import '../ui/wp_glyph.dart';
-import 'chapter_name.dart';
 import 'corners/gives_way.dart';
 import 'i18n/language.dart';
-import 'listen_controller.dart';
 import 'listen_options.dart';
+import 'listening/heard_book.dart';
+import 'listening/skip_key.dart';
+import 'listening/spoken_book.dart';
 import 'listening_timeline.dart';
 import 'live/clear.dart';
 import 'page_room.dart';
@@ -41,7 +43,7 @@ class ListeningControls extends StatelessWidget {
        contents = null,
        bookmark = hasBookmarks ? const SizedBox.square(dimension: 44) : null;
   final double expanded, collapse, lift;
-  final ListenController player;
+  final HeardBook player;
   final String title;
   final ValueChanged<BuildContext>? more;
   final VoidCallback? contents;
@@ -63,6 +65,7 @@ class ListeningControls extends StatelessWidget {
       IconData icon,
       VoidCallback run, {
       bool play = false,
+      WpSymbol? symbol,
     }) => d.readerChrome && (d.short || d.panelLayout || !compact)
         ? PhoneTransport(
             label,
@@ -75,6 +78,7 @@ class ListeningControls extends StatelessWidget {
                 : TransportMark.next,
             run,
             size: portrait ? (play ? 50 : 42) : null,
+            symbol: symbol,
           )
         : Press(
             label,
@@ -84,16 +88,20 @@ class ListeningControls extends StatelessWidget {
               child: Center(
                 child: AnimatedSwitcher(
                   duration: fast,
-                  child: WpGlyph(
-                    icon,
-                    key: ValueKey(icon),
-                    size: play ? 54 : 42,
-                    color: ink,
-                  ),
+                  child: symbol == null
+                      ? WpGlyph(
+                          icon,
+                          key: ValueKey(icon),
+                          size: play ? 54 : 42,
+                          color: ink,
+                        )
+                      : SymbolView(symbol, size: 42, color: ink),
                 ),
               ),
             ),
           );
+    final back = skipKey(w, p.moves, ahead: false);
+    final ahead = skipKey(w, p.moves, ahead: true);
     final rate = '${p.rate.toStringAsFixed(1)}×';
     final mini = 1 - expanded;
     Widget surface(Widget child) =>
@@ -112,7 +120,7 @@ class ListeningControls extends StatelessWidget {
         ),
         if (expanded > .5 || MediaQuery.textScalerOf(context).scale(1) < 1.35)
           text(
-            chapterLine(w, p.r) ?? '',
+            p.chapterIn(w) ?? '',
             onPhone(context, 17, portrait ? 19 : 18) -
                 (onPhone(context, 0, 2) + collapse) * mini,
             tracking: -.35,
@@ -128,7 +136,7 @@ class ListeningControls extends StatelessWidget {
         Expanded(
           child: switch (contents) {
             final open? when portrait => Press(
-              '$title, ${chapterLine(w, p.r) ?? ''}. ${w.readerContents}',
+              '$title, ${p.chapterIn(w) ?? ''}. ${w.readerContents}',
               open,
               titles,
               radius: 8,
@@ -169,10 +177,11 @@ class ListeningControls extends StatelessWidget {
                 ),
                 if (collapse < 1)
                   PhoneTransport(
-                    w.clientNextSentence,
+                    ahead.label,
                     TransportMark.next,
                     () => p.skip(1),
                     mini: true,
+                    symbol: ahead.symbol,
                   ),
               ],
             ),
@@ -206,7 +215,7 @@ class ListeningControls extends StatelessWidget {
     }
 
     Widget under(Widget child) =>
-        cornered ? GivesWay(p.r, child: child) : child;
+        cornered && p is SpokenBook ? GivesWay(p.r, child: child) : child;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -219,7 +228,7 @@ class ListeningControls extends StatelessWidget {
             KeepWhole(
               child: ListeningTimeline(
                 p,
-                key: ObjectKey(p.track),
+                key: ObjectKey(p.stretch),
                 portrait: portrait,
                 height: portrait || d.short || d.sidePanels && compact
                     ? 44
@@ -240,9 +249,10 @@ class ListeningControls extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   key(
-                    w.clientPreviousSentence,
+                    back.label,
                     Icons.fast_rewind_rounded,
                     () => p.skip(-1),
+                    symbol: back.symbol,
                   ),
                   Flexible(
                     child: SizedBox(
@@ -269,9 +279,10 @@ class ListeningControls extends StatelessWidget {
                     ),
                   ),
                   key(
-                    w.clientNextSentence,
+                    ahead.label,
                     Icons.fast_forward_rounded,
                     () => p.skip(1),
+                    symbol: ahead.symbol,
                   ),
                 ],
               ),
@@ -352,7 +363,7 @@ class ListeningControls extends StatelessWidget {
     );
   }
 
-  Widget _sleep(ListenController p) => Builder(
+  Widget _sleep(HeardBook p) => Builder(
     builder: (anchor) => circle(
       anchor.words.readerListenSleepTimer,
       Icons.bedtime_outlined,

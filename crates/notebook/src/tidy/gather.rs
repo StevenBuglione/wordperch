@@ -13,7 +13,7 @@ use wordperch_store::{Connection, Result, Sqlite};
 use super::{ANSWERS, FROM, WORDPERCH};
 use crate::model::{self, clip, linked, written};
 use crate::read::{self, Only};
-use crate::{fence, journal, record, way};
+use crate::{fence, journal, quiet, record, way};
 
 const DAY: i64 = 24 * 60 * 60 * 1_000;
 const RECENT: i64 = 21 * DAY;
@@ -89,12 +89,14 @@ pub(crate) fn packet<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str
     let fresh = untold::<P>(db, told.as_ref(), &reading)?;
     let rules = way::here::<P>(db, reader, &work)?;
     let may_ask = !waiting && !record::asked_since(db, reader, now - BETWEEN_QUESTIONS)?;
+    let excerpts = excerpts(&reading, &scraps, &fresh);
+    let wonder = quiet::wonder(db, reader, &work, &reading, &excerpts)?;
     Ok(Some(Packet {
         operation: operation(&[reader, &work], scraps.iter().map(|scrap| scrap.id.as_str()).collect()),
         title: P::title(db, &work)?,
         about: record::taken_for(db, reader, &written(&books)?)?,
         pages: relevant(held, &scraps),
-        excerpts: excerpts(&reading, &scraps, &fresh),
+        excerpts,
         book: work,
         place,
         scraps,
@@ -104,6 +106,7 @@ pub(crate) fn packet<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str
         rules,
         layout: way::layout(db, reader)?,
         may_ask,
+        wonder,
     }))
 }
 

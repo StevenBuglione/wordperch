@@ -269,11 +269,11 @@ class Catalog {
 
   Future<Json> details(String id) =>
       api.get(Operation.readerBookDetail, path: {'id': id});
-  Future<Uint8List?> cover(String id) async {
+  Future<Uint8List?> cover(String id, {String? size}) async {
     final result = await api.call(
       Operation.bookCover,
       path: {'id': id},
-      query: {if (api.isDisplay) 'size': 'medium'},
+      query: {'size': ?size ?? (api.isDisplay ? 'medium' : null)},
       allow: {404},
     );
     return result.status == 404 ? null : result.bytes;

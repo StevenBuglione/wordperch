@@ -114,6 +114,16 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM notebook_trial ORDER BY principal_id"),
     },
     Fact {
+        name: "quiet questions about finished chapters and how they were answered",
+        since: super::CHAPTER_QUESTION,
+        sql: Sql::Same("SELECT * FROM notebook_question ORDER BY id"),
+    },
+    Fact {
+        name: "what the book says since about an answered question",
+        since: super::CHAPTER_QUESTION,
+        sql: Sql::Same("SELECT * FROM notebook_question_settled ORDER BY question_id"),
+    },
+    Fact {
         name: "the series a book is shown in",
         since: super::FITTED_BOOKS,
         sql: Sql::Same("SELECT * FROM copy_series ORDER BY copy_id"),

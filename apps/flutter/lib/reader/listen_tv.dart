@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../domain/reading_pace.dart';
 import '../kit.dart';
+import 'chapter_name.dart';
 import 'front/couch/lit.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -76,7 +77,9 @@ class TvListen extends StatelessWidget {
     final ends = DateTime.now().add(Duration(minutes: minutes));
     return TvFoot(
       share: _source.share(_source.here),
-      left: left == null ? '' : words.readerListeningLeft(minutes),
+      left: left == null || !countsDown(player.r)
+          ? ''
+          : words.readerListeningLeft(minutes),
       right: player.preparing
           ? words.tvListenGettingReady
           : player.canPause && left == null

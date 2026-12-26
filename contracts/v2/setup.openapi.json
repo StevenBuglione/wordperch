@@ -8791,6 +8791,73 @@
         }
       }
     },
+    "/api/v2/books/{id}/question": {
+      "get": {
+        "operationId": "readerChapterQuestion",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "One quiet question about a finished chapter, or what became of an earlier one, or neither. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterQuestions"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/question/{question}": {
+      "post": {
+        "operationId": "readerAnswerChapterQuestion",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "question", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterQuestionAnswer"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/question/{question}/shown": {
+      "post": {
+        "operationId": "readerSawChapterQuestion",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "question", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterQuestionShown"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/intelligence": {
       "get": {
         "operationId": "adminIntelligence",
@@ -16941,6 +17008,66 @@
           }
         }
       },
+      "ChapterQuestion": {
+        "type": "object",
+        "required": ["id", "chapter", "text", "choices"],
+        "properties": {
+          "id": {"type": "string"},
+          "chapter": {"type": "integer", "minimum": 1},
+          "text": {"type": "string"},
+          "choices": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Always two. Neither is right or wrong."
+          }
+        }
+      },
+      "ChapterQuestionAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "type": ["integer", "null"],
+            "description": "Which of the two choices. Null takes the answer back.",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "ChapterQuestionBack": {
+        "type": "object",
+        "required": ["id", "chapter", "thought", "text", "quote"],
+        "properties": {
+          "id": {"type": "string"},
+          "chapter": {"type": "integer", "description": "The chapter the question was about.", "minimum": 1},
+          "thought": {
+            "type": "string",
+            "description": "What the reader thought then, to follow \"After chapter 16\", such as: you believed Wickham."
+          },
+          "text": {"type": "string", "description": "What the book says since."},
+          "quote": {"$ref": "#/components/schemas/StudySource", "description": "The passage that says it."}
+        }
+      },
+      "ChapterQuestionShown": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId"],
+        "properties": {"operationId": {"type": "string", "description": "The same ID counts once.", "format": "uuid"}}
+      },
+      "ChapterQuestions": {
+        "type": "object",
+        "description": "At most one of the two. Ask for it when the book is opened, not while reading, and never show it beside the catch-up.",
+        "properties": {
+          "ask": {
+            "$ref": "#/components/schemas/ChapterQuestion",
+            "description": "A new question about a finished chapter. It is offered until it was shown once."
+          },
+          "back": {
+            "$ref": "#/components/schemas/ChapterQuestionBack",
+            "description": "What became of a question the reader answered. It is offered until it was shown once."
+          }
+        }
+      },
       "Checkpoint": {
         "type": "object",
         "required": ["href", "offset", "revision"],
@@ -18553,6 +18680,11 @@
           "keepNotes": {
             "type": "boolean",
             "description": "Turn what the reader marks, writes and asks into notes once they stop reading (#330). A save without it keeps the reader's choice.",
+            "default": true
+          },
+          "askAboutChapters": {
+            "type": "boolean",
+            "description": "Now and then a quiet question about a finished chapter (#385). It turns itself off after three in a row without an answer. A save without it keeps the reader's choice.",
             "default": true
           }
         }
