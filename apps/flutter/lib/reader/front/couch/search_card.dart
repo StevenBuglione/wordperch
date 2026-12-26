@@ -33,7 +33,7 @@ class FoundCard {
     [
       context.words.libraryKindBook,
       ?book.author,
-      ?switch (book.firstPublished ?? book.year) {
+      ?switch (book.firstPublished) {
         final year? when year > 0 => '$year',
         _ => null,
       },
