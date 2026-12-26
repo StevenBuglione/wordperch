@@ -12,6 +12,8 @@ class NavigationMark extends StatelessWidget {
   static final _filled = <IconData, WpSymbol>{
     Icons.home_outlined: WpSymbol.homeFilled,
     Icons.auto_stories_outlined: WpSymbol.libraryFilled,
+    Icons.auto_awesome_motion_outlined: WpSymbol.seriesFilled,
+    Icons.history_edu_outlined: WpSymbol.authorFilled,
     Icons.chat_bubble_outline_rounded: WpSymbol.chatsFilled,
     Icons.edit_note_rounded: WpSymbol.notebookFilled,
     Icons.person_outline: WpSymbol.personFilled,

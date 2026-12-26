@@ -313,10 +313,7 @@ class WideMenuRow extends StatelessWidget {
         open,
         Container(
           constraints: BoxConstraints(minHeight: under ? 40 : 44),
-          padding: EdgeInsetsDirectional.only(
-            start: under || icon == null ? 47 - (icon == null ? 35 : 0) : 12,
-            end: 12,
-          ),
+          padding: EdgeInsetsDirectional.only(start: under ? 28 : 12, end: 12),
           decoration: BoxDecoration(
             color: chosen ? tone.ink.withValues(alpha: .12) : null,
             borderRadius: BorderRadius.circular(14),
@@ -324,8 +321,16 @@ class WideMenuRow extends StatelessWidget {
           child: Row(
             spacing: 13,
             children: [
-              if (icon case final mark? when !under)
-                NavigationMark(mark, chosen ? blue : tone.ink, 22),
+              if (icon case final mark?)
+                NavigationMark(
+                  mark,
+                  chosen
+                      ? blue
+                      : under
+                      ? tone.coverCaption
+                      : tone.ink,
+                  under ? 20 : 22,
+                ),
               Expanded(
                 child: text(
                   title,
