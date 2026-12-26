@@ -180,18 +180,24 @@ fn print_two_chapters_in_one_file(db: &Connection) -> rusqlite::Result<()> {
     )
 }
 
+fn two_notes(db: &Connection) -> rusqlite::Result<()> {
+    for (id, start, body) in [("n1", 5, "Lovely #Quote"), ("n2", 9, " ")] {
+        db.execute(
+            "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body,
+               chapter, created_at, updated_at, author)
+             VALUES(?, 'ann', 'b1', 'e1', 'c1.xhtml', ?, ?, 'One\nTwo', ?, 2, ?, ?, ?)",
+            params![id, start, start + 3, body, NOW, NOW + 86_400, (id == "n1").then_some("Desk helper")],
+        )?;
+    }
+    Ok(())
+}
+
 #[test]
 fn notes_export_as_markdown_and_json() {
     let (_dir, store) = store();
     store
         .write(|db| {
-            for (id, href, start, body) in [("n1", "c1.xhtml", 5, "Lovely #Quote"), ("n2", "c1.xhtml", 9, " ")] {
-                db.execute(
-                    "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body,
-                       chapter, created_at, updated_at, author) VALUES(?, 'ann', 'b1', 'e1', ?, ?, ?, 'One\nTwo', ?, 2, ?, ?, ?)",
-                    params![id, href, start, start + 3, body, NOW, NOW + 86_400, (id == "n1").then_some("Desk helper")],
-                )?;
-            }
+            two_notes(db)?;
             print_two_chapters_in_one_file(db)?;
             db.execute(
                 "INSERT INTO ask_history(id, principal_id, book_id, question, up_to, created_at) VALUES('q', 'ann', 'b1', 'Who?', NULL, ?)",
