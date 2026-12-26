@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "name": "More by writers I like",
+  "icon": "star",
+  "rules": [
+    {
+      "id": "arrives",
+      "when": [
+        {
+          "event": "book.added"
+        }
+      ],
+      "look": [
+        {
+          "as": "new",
+          "from": "books",
+          "where": [
+            {
+              "field": "book",
+              "is": {
+                "event": "book"
+              }
+            }
+          ]
+        },
+        {
+          "as": "done",
+          "from": "books",
+          "where": [
+            {
+              "field": "state",
+              "is": "finished"
+            }
+          ]
+        }
+      ],
+      "work": [
+        {
+          "as": "known",
+          "with": {
+            "of": "new",
+            "field": "author-key",
+            "in": "done",
+            "match": "author-key"
+          }
+        }
+      ],
+      "then": [
+        {
+          "for": "known",
+          "message": {
+            "text": "New from {row.author}: {row.title}."
+          }
+        }
+      ]
+    }
+  ]
+}

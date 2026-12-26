@@ -1,0 +1,95 @@
+{
+  "format": 1,
+  "name": "Books I have twice",
+  "icon": "books",
+  "rules": [
+    {
+      "id": "join",
+      "when": [
+        {
+          "press": "Keep this one",
+          "on": "books"
+        }
+      ],
+      "look": [
+        {
+          "as": "same",
+          "from": "books",
+          "where": [
+            {
+              "field": "title-key",
+              "is": {
+                "row": "title-key"
+              }
+            },
+            {
+              "field": "author-key",
+              "is": {
+                "row": "author-key"
+              }
+            }
+          ]
+        }
+      ],
+      "then": [
+        {
+          "join": {
+            "books": "same",
+            "keep": {
+              "row": "book"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "page",
+      "look": [
+        {
+          "as": "all",
+          "from": "books"
+        }
+      ],
+      "work": [
+        {
+          "as": "twice",
+          "group": {
+            "of": "all",
+            "by": [
+              "title-key",
+              "author-key"
+            ],
+            "least": 2
+          }
+        }
+      ],
+      "parts": [
+        {
+          "each": "twice",
+          "section": {
+            "title": "{row.first.title}",
+            "parts": [
+              {
+                "each": "row.rows",
+                "book": {
+                  "book": {
+                    "row": "book"
+                  },
+                  "note": "{row.format}, {row.pages} pages",
+                  "buttons": [
+                    {
+                      "press": "join"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "empty": "Nothing here twice."
+    }
+  ]
+}

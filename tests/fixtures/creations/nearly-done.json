@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "name": "Nearly done",
+  "icon": "clock",
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "close",
+          "from": "books",
+          "where": [
+            {
+              "field": "state",
+              "is": "reading"
+            },
+            {
+              "field": "percent",
+              "at-least": 75
+            }
+          ],
+          "sort": {
+            "by": "percent",
+            "down": true
+          },
+          "most": 6
+        }
+      ],
+      "parts": [
+        {
+          "covers": {
+            "books": "close"
+          }
+        }
+      ]
+    }
+  ]
+}

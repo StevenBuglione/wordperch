@@ -1,0 +1,95 @@
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Problem { pub at : String , pub says : String , }
+contract::fn a_small_one_is_read < T : Creations > () -> Result < () , String >
+contract::fn anything_unknown_is_refused < T : Creations > ()
+format::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum ChoiceKind { Book , Shelf , Collection , Connection , Minutes , Number , Weekday , }
+format::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Every { Day , Week , }
+format::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum How { Is , IsNot , AtLeast , AtMost , }
+format::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kind { Text , Quote , Number , Date , YesNo , Book , Chapter , }
+format::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Place { Home , Page , BookPage , ChapterEnd , TvPause , }
+format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Piece { Said (String) , Slot (Point) , }
+format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Point { Words (Vec < Piece >) , Number (i64) , YesNo (bool) , Choice (String) , Event (String) , Row (String) , Typed (String) , Value (String) , Today , DaysFromToday (Box < Point >) , OpenBook , }
+format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Source { Books , Highlights , Notes , Words , Chapters , People , Places , Passages , List (String) , }
+format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Start { Number (i64) , Word (String) , }
+format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum When { Time { every : Every , day : Option < Point > , at : String , } , Event { kind : String , book : Option < String > , } , Press { label : String , on : Option < String > , typed : Vec < (String , String) > , } , }
+format::# [derive (Debug , Clone)] pub enum Deed { Put { list : String , row : Filled } , Set { list : String , row : Filled } , Message { text : Point } , Join { books : String , keep : Point } , Send { to : String , text : Point } , }
+format::# [derive (Debug , Clone)] pub enum Does { Keep { of : String , tests : Vec < Test > , } , Matching { of : String , field : String , list : String , matching : String , wanted : bool , } , First { of : String , count : Point , } , Pick { of : String , count : Point , } , Group { of : String , by : Vec < String > , least : i64 , } , Count (String) , Compare { left : Point , how : How , right : Point , } , Step { from : Point , along : Vec < i64 > , } , Ask (Ask) , }
+format::# [derive (Debug , Clone)] pub enum Draws { Book { book : Point , note : Option < Point > , buttons : Vec < String > , } , Person { name : Point , line : Point , aside : Option < Point > , } , Quote (Point) , Row { label : Point , value : Point , } , Card { front : Point , back : Point , quote : Option < Point > , buttons : Vec < String > , } , Covers { books : String , numbered : bool , } , Path { stops : String , name : String , line : String , } , Section { title : Point , parts : Vec < Part > , } , Button (String) , Form (String) , }
+format::# [derive (Debug , Clone)] pub struct Ask { pub about : String , pub want : String , pub fields : Fields , pub most : usize , }
+format::# [derive (Debug , Clone)] pub struct Choice { pub id : String , pub label : String , pub kind : ChoiceKind , pub optional : bool , pub start : Option < Start > , pub least : Option < i64 > , pub most : Option < i64 > , }
+format::# [derive (Debug , Clone)] pub struct Creation { pub name : String , pub icon : String , pub choices : Vec < Choice > , pub lists : Vec < List > , pub rules : Vec < Rule > , pub shows : Vec < Show > , }
+format::# [derive (Debug , Clone)] pub struct List { pub id : String , pub label : String , pub fields : Fields , pub once : Vec < String > , pub most : usize , }
+format::# [derive (Debug , Clone)] pub struct Look { pub name : String , pub from : Source , pub book : Option < Point > , pub chapter : Option < Point > , pub shelf : Option < String > , pub tests : Vec < Test > , pub sort : Option < Sort > , pub most : Option < Point > , }
+format::# [derive (Debug , Clone)] pub struct Part { pub each : Option < String > , pub draws : Draws , }
+format::# [derive (Debug , Clone)] pub struct Rule { pub id : String , pub when : Vec < When > , pub look : Vec < Look > , pub work : Vec < Work > , pub then : Vec < Then > , }
+format::# [derive (Debug , Clone)] pub struct Show { pub at : Place , pub book : Option < String > , pub look : Vec < Look > , pub work : Vec < Work > , pub parts : Vec < Part > , pub empty : Option < String > , }
+format::# [derive (Debug , Clone)] pub struct Sort { pub by : String , pub down : bool , }
+format::# [derive (Debug , Clone)] pub struct Test { pub field : String , pub how : How , pub value : Point , }
+format::# [derive (Debug , Clone)] pub struct Then { pub each : Option < String > , pub only_if : Option < String > , pub does : Deed , }
+format::# [derive (Debug , Clone)] pub struct Work { pub name : String , pub does : Does , }
+format::impl Creation::fn choice (& self , id : & str) -> Option < & Choice >
+format::impl Creation::fn list (& self , id : & str) -> Option < & List >
+format::impl Creation::fn rule (& self , id : & str) -> Option < & Rule >
+format::impl Kind::const fn words (self) -> & 'static str
+format::impl Kind::fn named (name : & str) -> Option < Self >
+format::impl Kind::fn takes (self , given : Self) -> bool
+format::pub type Fields = Vec < (String , Kind) > ;
+format::pub type Filled = Vec < (String , Point) > ;
+library::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Row { pub values : BTreeMap < String , Value > , pub reached : Vec < Reached > , }
+library::# [derive (Debug , Clone , PartialEq , Eq , PartialOrd , Ord)] pub enum Value { Text (String) , Number (i64) , Day (i64) , YesNo (bool) , Book (String) , }
+library::# [derive (Debug , Clone , PartialEq , Eq , PartialOrd , Ord)] pub struct Reached { pub book : String , pub at : u32 , }
+library::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Wanted < 'a > { pub source : & 'a Source , pub book : Option < String > , pub chapter : Option < i64 > , pub shelf : Option < String > , }
+library::impl Row::fn depends_on (& mut self , others : & [Reached])
+library::impl Row::fn get (& self , field : & str) -> Option < & Value >
+library::pub type Drafted = BTreeMap < String , String > ;
+library::trait Assistant
+library::trait Assistant::fn rows (& self , ask : & Ask , about : & [String]) -> Result < Vec < Drafted > , String >
+library::trait Library
+library::trait Library::fn reach (& self , book : & str) -> u32
+library::trait Library::fn rows (& self , wanted : & Wanted < '_ >) -> Vec < Row >
+library::trait Library::fn still_there (& self , choice : ChoiceKind , chosen : & Value) -> bool
+limits::const ASKED_ROWS: usize
+limits::const ASKS: usize
+limits::const CHOICES: usize
+limits::const FIELDS: usize
+limits::const FILE: usize
+limits::const KEPT: usize
+limits::const LISTS: usize
+limits::const LOOKED: usize
+limits::const LOOKS: usize
+limits::const NAME: usize
+limits::const PARTS: usize
+limits::const RULES: usize
+limits::const SHOWN: usize
+limits::const SHOWS: usize
+limits::const TEXT: usize
+limits::const THENS: usize
+limits::const WORDS: usize
+limits::const WORKS: usize
+macro creations_contract
+needs::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord)] pub enum Need { Books , Reading , Notes , Passages , ChangeBooks , Message , Send , Ask , }
+needs::impl Need::const fn id (self) -> & 'static str
+needs::impl Need::const fn words (self) -> & 'static str
+pub use format :: Creation ;
+pub use needs :: Need ;
+run::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Screen { Own , SharedTv { agreed : bool } , }
+run::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Plain { pub rules : Vec < Sentence > , pub shows : Vec < Sentence > , pub keeps : Vec < Sentence > , pub assistant : Option < Sentence > , }
+run::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ran { pub changes : Vec < Change > , pub asked : usize , pub refused : usize , }
+run::# [derive (Debug , Clone , Default)] pub struct Pressed { pub row : Option < Row > , pub typed : BTreeMap < String , String > , }
+run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Change { Put { list : String , row : Row } , Set { list : String , before : Row , after : Row } , Message (String) , Join { keep : String , books : Vec < String > } , Send { to : String , text : String } , }
+run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Shown { Book { book : String , note : Option < String > , buttons : Vec < String > , } , Person { name : String , line : String , aside : Option < String > , } , Quote (String) , Row { label : String , value : String , } , Card { front : String , back : String , quote : Option < String > , buttons : Vec < String > , } , Covers { books : Vec < String > , numbered : bool , } , Path (Vec < (String , String) >) , Section { title : String , parts : Vec < Shown > , } , Button (String) , Form { press : String , fields : Vec < String > , } , Empty (String) , }
+run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Stopped { NoSuchPart (String) , ChooseAgain (String) , WouldAsk { letters : usize } , AssistantFailed (String) , TooMuch (String) , }
+run::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Said { pub words : String , pub change : Option < String > , }
+run::# [derive (Debug , Clone)] pub enum Because { Time , Event (Row) , Press (Pressed) , Looking , }
+run::# [derive (Debug , Clone)] pub struct Swapped { pub list : String , pub before : Option < Row > , pub after : Option < Row > , }
+run::# [derive (Debug , Default)] pub struct Before { pub rows : Vec < Swapped > , }
+run::# [derive (Debug)] pub struct Asked < 'a > { pub today : i64 , pub chosen : & 'a BTreeMap < String , Value > , pub kept : & 'a Kept , pub because : Because , pub open_book : Option < String > , pub screen : Screen , }
+run::pub type Kept = BTreeMap < String , Vec < Row > > ;
+run::pub type Sentence = Vec < Said > ;
+trait Creations
+trait Creations::fn keep (creation : & Creation , kept : & mut run :: Kept , changes : & [run :: Change]) -> run :: Before
+trait Creations::fn needs (creation : & Creation) -> Vec < Need >
+trait Creations::fn plain (creation : & Creation , chosen : & BTreeMap < String , String >) -> run :: Plain
+trait Creations::fn read (text : & str) -> Result < Creation , Vec < Problem > >
+trait Creations::fn run < L : library :: Library , A : library :: Assistant > (creation : & Creation , rule : & str , asked : & run :: Asked < '_ > , library : & L , assistant : Option < & A > ,) -> Result < run :: Ran , run :: Stopped >
+trait Creations::fn show < L : library :: Library > (creation : & Creation , at : format :: Place , asked : & run :: Asked < '_ > , library : & L ,) -> Result < Vec < run :: Shown > , run :: Stopped >
+trait Creations::fn undo (kept : & mut run :: Kept , before : run :: Before) -> Vec < String >

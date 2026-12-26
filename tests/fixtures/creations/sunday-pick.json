@@ -1,0 +1,151 @@
+{
+  "format": 1,
+  "name": "Sunday pick",
+  "icon": "moon",
+  "choices": {
+    "evening": {
+      "label": "How long an evening is",
+      "kind": "minutes",
+      "start": 180,
+      "least": 30,
+      "most": 600
+    },
+    "shelf": {
+      "label": "Which shelf",
+      "kind": "shelf",
+      "optional": true
+    }
+  },
+  "lists": {
+    "picks": {
+      "label": "Picks so far",
+      "fields": {
+        "book": "book",
+        "day": "date"
+      },
+      "once": [
+        "book"
+      ],
+      "most": 60
+    }
+  },
+  "rules": [
+    {
+      "id": "pick",
+      "when": [
+        {
+          "time": {
+            "every": "week",
+            "day": "sunday",
+            "at": "16:00"
+          }
+        },
+        {
+          "press": "Pick another"
+        }
+      ],
+      "look": [
+        {
+          "as": "unread",
+          "from": "books",
+          "shelf": {
+            "choice": "shelf"
+          },
+          "where": [
+            {
+              "field": "state",
+              "is": "not-started"
+            },
+            {
+              "field": "minutes",
+              "at-most": {
+                "choice": "evening"
+              }
+            }
+          ]
+        },
+        {
+          "as": "before",
+          "from": {
+            "list": "picks"
+          }
+        }
+      ],
+      "work": [
+        {
+          "as": "fresh",
+          "without": {
+            "of": "unread",
+            "field": "book",
+            "in": "before",
+            "match": "book"
+          }
+        },
+        {
+          "as": "tonight",
+          "pick": {
+            "of": "fresh",
+            "count": 1
+          }
+        }
+      ],
+      "then": [
+        {
+          "for": "tonight",
+          "put": {
+            "list": "picks",
+            "row": {
+              "book": {
+                "row": "book"
+              },
+              "day": {
+                "now": "today"
+              }
+            }
+          }
+        },
+        {
+          "for": "tonight",
+          "message": {
+            "text": "Tonight: {row.title}, about {row.minutes} minutes."
+          }
+        }
+      ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "latest",
+          "from": {
+            "list": "picks"
+          },
+          "sort": {
+            "by": "day",
+            "down": true
+          },
+          "most": 1
+        }
+      ],
+      "parts": [
+        {
+          "each": "latest",
+          "book": {
+            "book": {
+              "row": "book"
+            },
+            "note": "For this evening"
+          }
+        },
+        {
+          "button": {
+            "press": "pick"
+          }
+        }
+      ],
+      "empty": "Your next book for a Sunday evening will be here."
+    }
+  ]
+}

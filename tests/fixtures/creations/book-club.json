@@ -1,0 +1,159 @@
+{
+  "format": 1,
+  "name": "Book club page",
+  "icon": "people",
+  "choices": {
+    "book": {
+      "label": "Which book",
+      "kind": "book"
+    },
+    "club": {
+      "label": "Where the club reads it",
+      "kind": "connection"
+    }
+  },
+  "lists": {
+    "lines": {
+      "label": "What you sent",
+      "fields": {
+        "line": "text",
+        "chapter": "chapter",
+        "sent": "yes-no"
+      },
+      "once": [
+        "chapter"
+      ],
+      "most": 200
+    }
+  },
+  "rules": [
+    {
+      "id": "ask",
+      "when": [
+        {
+          "event": "chapter.completed",
+          "book": {
+            "choice": "book"
+          }
+        }
+      ],
+      "then": [
+        {
+          "put": {
+            "list": "lines",
+            "row": {
+              "line": "",
+              "chapter": {
+                "event": "chapter"
+              },
+              "sent": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "send",
+      "when": [
+        {
+          "press": "Send to the club",
+          "on": "lines",
+          "typed": {
+            "line": "One line about this chapter"
+          }
+        }
+      ],
+      "then": [
+        {
+          "send": {
+            "to": {
+              "choice": "club"
+            },
+            "text": "Chapter {row.chapter}: {typed.line}"
+          }
+        },
+        {
+          "set": {
+            "list": "lines",
+            "row": {
+              "line": {
+                "typed": "line"
+              },
+              "sent": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "chapter-end",
+      "book": {
+        "choice": "book"
+      },
+      "look": [
+        {
+          "as": "waiting",
+          "from": {
+            "list": "lines"
+          },
+          "where": [
+            {
+              "field": "sent",
+              "is": false
+            }
+          ],
+          "sort": {
+            "by": "chapter",
+            "down": true
+          },
+          "most": 1
+        }
+      ],
+      "parts": [
+        {
+          "each": "waiting",
+          "form": {
+            "press": "send"
+          }
+        }
+      ]
+    },
+    {
+      "at": "page",
+      "book": {
+        "choice": "book"
+      },
+      "look": [
+        {
+          "as": "sent",
+          "from": {
+            "list": "lines"
+          },
+          "where": [
+            {
+              "field": "sent",
+              "is": true
+            }
+          ],
+          "sort": {
+            "by": "chapter"
+          }
+        }
+      ],
+      "parts": [
+        {
+          "each": "sent",
+          "row": {
+            "label": "Chapter {row.chapter}",
+            "value": {
+              "row": "line"
+            }
+          }
+        }
+      ],
+      "empty": "Your lines appear here once you send one."
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "format": 1,
+  "name": "Read in order",
+  "icon": "list",
+  "choices": {
+    "shelf": {
+      "label": "Which list",
+      "kind": "collection"
+    }
+  },
+  "rules": [
+    {
+      "id": "next",
+      "when": [
+        {
+          "event": "book.finished"
+        }
+      ],
+      "look": [
+        {
+          "as": "order",
+          "from": "books",
+          "shelf": {
+            "choice": "shelf"
+          },
+          "sort": {
+            "by": "shelf-place"
+          }
+        }
+      ],
+      "work": [
+        {
+          "as": "here",
+          "keep": {
+            "of": "order",
+            "where": [
+              {
+                "field": "book",
+                "is": {
+                  "event": "book"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "as": "hits",
+          "count": "here"
+        },
+        {
+          "as": "ours",
+          "compare": {
+            "left": {
+              "value": "hits"
+            },
+            "at-least": 1
+          }
+        },
+        {
+          "as": "left",
+          "keep": {
+            "of": "order",
+            "where": [
+              {
+                "field": "state",
+                "is": "not-started"
+              }
+            ]
+          }
+        },
+        {
+          "as": "next",
+          "first": {
+            "of": "left",
+            "count": 1
+          }
+        }
+      ],
+      "then": [
+        {
+          "if": "ours",
+          "for": "next",
+          "message": {
+            "text": "Next on your list: {row.title}."
+          }
+        }
+      ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "left",
+          "from": "books",
+          "shelf": {
+            "choice": "shelf"
+          },
+          "where": [
+            {
+              "field": "state",
+              "is-not": "finished"
+            }
+          ],
+          "sort": {
+            "by": "shelf-place"
+          },
+          "most": 12
+        }
+      ],
+      "parts": [
+        {
+          "covers": {
+            "books": "left",
+            "numbered": true
+          }
+        }
+      ],
+      "empty": "You've read the whole list."
+    }
+  ]
+}

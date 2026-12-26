@@ -1,0 +1,165 @@
+{
+  "format": 1,
+  "name": "Suspects",
+  "icon": "people",
+  "choices": {
+    "book": {
+      "label": "Which book",
+      "kind": "book"
+    }
+  },
+  "lists": {
+    "suspects": {
+      "label": "Suspects",
+      "fields": {
+        "name": "text",
+        "claim": "text",
+        "quote": "quote",
+        "chapter": "chapter"
+      },
+      "once": [
+        "name"
+      ],
+      "most": 60
+    }
+  },
+  "rules": [
+    {
+      "id": "listen",
+      "when": [
+        {
+          "event": "chapter.completed",
+          "book": {
+            "choice": "book"
+          }
+        }
+      ],
+      "look": [
+        {
+          "as": "chapter",
+          "from": "passages",
+          "book": {
+            "event": "book"
+          },
+          "chapter": {
+            "event": "chapter"
+          }
+        }
+      ],
+      "work": [
+        {
+          "as": "heard",
+          "ask": {
+            "for": "rows",
+            "about": "chapter",
+            "want": "Each person who could be guilty, and what they say about where they were or what they did.",
+            "fields": {
+              "name": "text",
+              "claim": "text",
+              "quote": "quote"
+            },
+            "most": 8
+          }
+        }
+      ],
+      "then": [
+        {
+          "for": "heard",
+          "put": {
+            "list": "suspects",
+            "row": {
+              "name": {
+                "row": "name"
+              },
+              "claim": {
+                "row": "claim"
+              },
+              "quote": {
+                "row": "quote"
+              },
+              "chapter": {
+                "event": "chapter"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "tv-pause",
+      "book": {
+        "choice": "book"
+      },
+      "look": [
+        {
+          "as": "all",
+          "from": {
+            "list": "suspects"
+          },
+          "sort": {
+            "by": "chapter",
+            "down": true
+          }
+        }
+      ],
+      "parts": [
+        {
+          "each": "all",
+          "person": {
+            "name": {
+              "row": "name"
+            },
+            "line": {
+              "row": "claim"
+            },
+            "aside": "Chapter {row.chapter}"
+          }
+        }
+      ],
+      "empty": "Nobody yet. Suspects appear as you finish chapters."
+    },
+    {
+      "at": "page",
+      "book": {
+        "choice": "book"
+      },
+      "look": [
+        {
+          "as": "all",
+          "from": {
+            "list": "suspects"
+          },
+          "sort": {
+            "by": "chapter",
+            "down": true
+          }
+        }
+      ],
+      "parts": [
+        {
+          "each": "all",
+          "person": {
+            "name": {
+              "row": "name"
+            },
+            "line": {
+              "row": "claim"
+            },
+            "aside": "Chapter {row.chapter}"
+          }
+        },
+        {
+          "each": "all",
+          "quote": {
+            "text": {
+              "row": "quote"
+            }
+          }
+        }
+      ],
+      "empty": "Nobody yet. Suspects appear as you finish chapters."
+    }
+  ]
+}

@@ -6791,6 +6791,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-creations"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "wordperch-creations-api",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-creations-api"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-crypto"
 version = "0.0.0"
 dependencies = [
