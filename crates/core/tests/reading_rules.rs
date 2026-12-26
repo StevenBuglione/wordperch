@@ -8,6 +8,9 @@ mod places;
 #[path = "reading_rules/positions.rs"]
 mod positions;
 #[cfg(test)]
+#[path = "reading_rules/sentences.rs"]
+mod sentences;
+#[cfg(test)]
 #[path = "reading_rules/sessions.rs"]
 mod sessions;
 #[cfg(test)]

@@ -7,6 +7,7 @@ pub mod evidence;
 pub mod kavita;
 pub mod library_place;
 pub mod reach;
+pub mod sentences;
 pub mod shared;
 
 use crate::utf16;

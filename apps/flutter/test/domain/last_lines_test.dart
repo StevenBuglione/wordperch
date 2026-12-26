@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/last_lines.dart';
 import 'package:wordperch_playground/domain/sentences.dart';
@@ -8,6 +11,23 @@ List<String> told(String text, int place, {int most = 5}) => [
 ];
 
 void main() {
+  test('a sentence ends where the server ends it', () {
+    final shared =
+        jsonDecode(
+              File('../../tests/fixtures/sentences.json').readAsStringSync(),
+            )
+            as Map<String, dynamic>;
+    expect(shortenedWords, shared['shortened']);
+    for (var unit = 65; unit <= 90; unit++) {
+      final letter = String.fromCharCode(unit);
+      final kept = (shared['initials'] as String).contains(letter);
+      expect(endsShortened('$letter.'), kept, reason: letter);
+    }
+    for (final one in shared['cases'] as List) {
+      expect(sentencesOf(one['text'] as String), one['sentences']);
+    }
+  });
+
   test('a title or an initial never ends a sentence', () {
     expect(
       sentencesOf(
