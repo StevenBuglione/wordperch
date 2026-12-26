@@ -11,6 +11,7 @@ mod passages;
 mod pictures;
 mod places;
 mod restores;
+mod saved;
 pub(in crate::api) mod script;
 mod thinking;
 pub(in crate::api) mod turns;
