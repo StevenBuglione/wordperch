@@ -5,6 +5,7 @@ import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/book_turner.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/reading_frame.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
@@ -121,4 +122,61 @@ void main() {
       );
     });
   }
+
+  testWidgets('The keyboard copies each picked word, wherever the focus is', (
+    tester,
+  ) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      settings: {'reader.layout': 'pages'},
+      (tour) async {
+        await tour.show(ReadingPage(tour.session, tour.book, null));
+        await tour.settle(40);
+        final frame = tester.widget<ReadingFrame>(find.byType(ReadingFrame));
+
+        Future<void> copy(LogicalKeyboardKey held) async {
+          frame.keys!.requestFocus();
+          await tester.pump();
+          expect(frame.keys!.hasPrimaryFocus, isTrue);
+          await tester.sendKeyDownEvent(held);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+          await tester.sendKeyUpEvent(held);
+          await tester.pump();
+        }
+
+        await copy(LogicalKeyboardKey.controlLeft);
+        expect(copied, isEmpty);
+
+        final words = <String>[];
+        for (final (place, held) in [
+          (const Offset(180, 420), LogicalKeyboardKey.controlLeft),
+          (const Offset(120, 520), LogicalKeyboardKey.metaLeft),
+          (const Offset(260, 340), LogicalKeyboardKey.controlLeft),
+        ]) {
+          await tester.longPressAt(place);
+          await tour.settle(20);
+          final picked = tester
+              .stateList<EditableTextState>(find.byType(EditableText))
+              .map((e) => e.textEditingValue)
+              .firstWhere((value) => !value.selection.isCollapsed);
+          words.add(
+            picked.selection.textInside(picked.text).replaceAll('\u00ad', ''),
+          );
+          await copy(held);
+          expect(copied, words);
+        }
+      },
+    );
+  });
 }
