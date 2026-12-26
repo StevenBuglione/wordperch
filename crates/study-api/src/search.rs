@@ -18,5 +18,6 @@ pub trait Search<D: Db> {
         db: &D::Conn,
         principal: &str,
         query: &str,
+        editions: Option<&[String]>,
     ) -> Result<Vec<NoteSearchHit>, D::Failure>;
 }

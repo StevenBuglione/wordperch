@@ -161,12 +161,14 @@ pub(super) async fn catalog_refreshed<S: Services>(api: &Arc<Api<S>>) {
     }
 }
 
-async fn run<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
+fn first_library<S: Services>(db: &rusqlite::Connection) -> wordperch_store::Result<String> {
+    Ok(S::AccountsReader::active_connection(db)?.unwrap_or_else(|| wordperch_folders_api::NATIVE.to_owned()))
+}
+
+pub(in crate::api) async fn run<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
     api.db(|store| {
         store.write(|tx| {
-            let Some(connection) = S::AccountsReader::active_connection(tx)? else {
-                return Ok(());
-            };
+            let connection = first_library::<S>(tx)?;
             let now = wordperch_store::now();
             S::LibraryHomeEditions::run(tx, &connection, S::LibraryHomeEditions::today(now), now)
         })

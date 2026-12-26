@@ -421,7 +421,7 @@ pub(super) async fn preview<S: Services>(
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let states = S::LibraryCatalogStates::reading_states(db, &g.id)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &g.id, view.limit())?;
                 let (reading, finished) = split(&states);
                 let base = Query {
                     limit: 6,

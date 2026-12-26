@@ -16,11 +16,11 @@ use wordperch_store::{Error, now};
 use super::files::{Dirs, absent};
 use super::lock;
 
-fn continuing<S: Services>(db: &Connection, connection: &str) -> wordperch_store::Result<HashSet<String>> {
-    let readers = S::AccountsReader::active_on(db, connection)?;
+fn continuing<S: Services>(db: &Connection) -> wordperch_store::Result<HashSet<String>> {
+    let readers = S::AccountsReader::current_readers(db)?;
     let mut works = HashSet::new();
     for reader in readers {
-        let states = S::LibraryCatalogStates::reading_states(db, &reader)?;
+        let states = S::LibraryCatalogStates::reading_states(db, &reader, None)?;
         works.extend(
             states
                 .into_iter()
@@ -89,8 +89,7 @@ pub(in crate::api) async fn evict<S: Services>(api: &Arc<Api<S>>, keep: Option<&
             let (candidates, used, cap) = store.write(|tx| {
                 let now = now();
                 S::LibraryOffline::reconcile(tx, &dirs.originals(), now)?;
-                let connection = S::AccountsReader::active_connection(tx)?.unwrap_or_default();
-                let mut protected = continuing::<S>(tx, &connection)?;
+                let mut protected = continuing::<S>(tx)?;
                 protected.extend(keep.clone());
                 let mut found = S::LibraryOffline::candidates(tx, &S::Adding::kept(tx)?)?;
                 let used = found.iter().map(|original| original.bytes).sum::<i64>();

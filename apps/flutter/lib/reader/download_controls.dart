@@ -6,6 +6,7 @@ import '../data/offline/kept_item.dart';
 import '../ui/row_ring.dart';
 import 'account_controls.dart';
 import 'book_keep.dart';
+import 'book_overview.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'note_history.dart';
@@ -39,11 +40,56 @@ String keepNotice(BuildContext context, KeepNotice notice) {
 double keptPixels(BuildContext context) =>
     MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
 
+enum KeepLook { phone, row, card }
+
+class KeepSwitch extends StatelessWidget {
+  const KeepSwitch(
+    this.title,
+    this.said,
+    this.kept,
+    this.change, {
+    required this.look,
+    super.key,
+  });
+  final String title, said;
+  final bool kept;
+  final ValueChanged<bool>? change;
+  final KeepLook look;
+
+  @override
+  Widget build(BuildContext context) {
+    if (look == KeepLook.phone) {
+      return RowRing(
+        beyond: 12,
+        (focused) => SwitchListTile.adaptive(
+          onFocusChange: focused,
+          contentPadding: EdgeInsets.zero,
+          title: Text(title),
+          subtitle: Text(said),
+          value: kept,
+          onChanged: change,
+        ),
+      );
+    }
+    final row = PhoneToggle(title, kept, change, subtitle: said);
+    return look == KeepLook.card
+        ? DecoratedBox(decoration: factsPane(context), child: row)
+        : row;
+  }
+}
+
 class KeepBook extends StatefulWidget {
-  const KeepBook(this.downloads, this.book, {this.keep, super.key});
+  const KeepBook(
+    this.downloads,
+    this.book, {
+    this.keep,
+    this.look = KeepLook.phone,
+    super.key,
+  });
   final Downloads downloads;
   final CatalogBook book;
   final BookKeep? keep;
+  final KeepLook look;
   @override
   State<KeepBook> createState() => _KeepBook();
 }
@@ -73,18 +119,16 @@ class _KeepBook extends State<KeepBook> {
         ),
         _ => w.clientReadWithoutServer,
       };
-      return RowRing(
-        beyond: 12,
-        (focused) => SwitchListTile.adaptive(
-          onFocusChange: focused,
-          contentPadding: EdgeInsets.zero,
-          title: Text(w.settingsFeatureKeep),
-          subtitle: Text(label),
-          value: keep.saved != null || keep.progress != null,
-          onChanged: keep.progress == null
-              ? (on) => keep.change(on, keptPixels(context))
-              : null,
-        ),
+      final kept = keep.saved != null || keep.progress != null;
+      final change = keep.progress == null
+          ? (bool on) => keep.change(on, keptPixels(context))
+          : null;
+      return KeepSwitch(
+        w.settingsFeatureKeep,
+        label,
+        kept,
+        change,
+        look: widget.look,
       );
     },
   );

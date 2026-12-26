@@ -18,6 +18,7 @@ fn view(section: &str) -> View {
             age: None,
             listed: None,
         }],
+        by_key: false,
     }
 }
 

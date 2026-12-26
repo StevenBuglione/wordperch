@@ -208,7 +208,10 @@ pub use notes::{
     AcceptSuggestions, NotePlace, NoteRestore, NoteRevision, NoteRevisions, NoteSearchHit, NoteSuggestion,
     NoteSuggestions, ReaderNoteChange, SuggestionsAccepted,
 };
-pub use pairings::{DisplayApproval, DisplayCandidate, DisplayCode, DisplayDevice, DisplayExchange, DisplayRequest};
+pub use pairings::{
+    DisplayApproval, DisplayAskFirst, DisplayCandidate, DisplayCode, DisplayDevice, DisplayExchange, DisplayRequest,
+    DisplayTurn, DisplayTurnAnswer,
+};
 pub use plugin_views::{PluginViewOut, PluginViewOutNode, PluginViews, ViewActionInput, ViewActionInputSlot};
 pub use providers::ProviderDescriptor;
 pub use reader::ReaderCapabilities;
@@ -353,9 +356,7 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
 fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplayApproval>();
     registry.include::<DisplayBookOpen>();
-    registry.include::<DisplayCandidate>();
-    registry.include::<DisplayCode>();
-    registry.include::<DisplayDevice>();
+    pairings::register(registry);
     registry.include::<DisplayDevices>();
     registry.include::<DisplayExchange>();
     registry.include::<DisplayNowInput>();

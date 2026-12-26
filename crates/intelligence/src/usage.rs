@@ -141,19 +141,14 @@ pub fn summary<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Res
 }
 
 pub fn readers<C: crate::Config>(db: &Connection, now: i64) -> Result<Vec<ReaderUsage>> {
-    let source: Option<String> = db
-        .query_row(
-            "SELECT c.id FROM library_connection c JOIN library_active_source a ON a.connection_id=c.id
-             WHERE a.singleton=1",
-            [],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let Some(source) = source else { return Ok(Vec::new()) };
-    let mut statement =
-        db.prepare("SELECT id,name FROM library_reader WHERE connection_id=? ORDER BY name COLLATE NOCASE,id")?;
+    let mut statement = db.prepare(
+        "SELECT r.id,r.name FROM library_reader r
+         WHERE r.connection_id=(SELECT connection_id FROM library_active_source WHERE singleton=1)
+            OR EXISTS(SELECT 1 FROM reader_account a WHERE a.principal_id=r.id)
+         ORDER BY r.name COLLATE NOCASE,r.id",
+    )?;
     let readers: Vec<(String, String)> = statement
-        .query_map([source], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     readers
         .into_iter()

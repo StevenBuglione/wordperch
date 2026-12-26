@@ -194,13 +194,7 @@ pub fn bearer(header: &str) -> Option<&str> {
     (utf16::utf16_len(header) <= 200 && token_shaped(token)).then_some(token)
 }
 
-pub fn authenticate(
-    db: &Connection,
-    token: &str,
-    connection: Option<&str>,
-    now: i64,
-    touch: bool,
-) -> Result<Option<Access>> {
+pub fn authenticate(db: &Connection, token: &str, now: i64, touch: bool) -> Result<Option<Access>> {
     if !token_shaped(token) {
         return Ok(None);
     }
@@ -208,10 +202,8 @@ pub fn authenticate(
     let row = db
         .query_row_cached(
             "SELECT k.id, k.principal_id, k.verifier, k.scopes, k.libraries, k.last_used_at FROM api_key k
-             LEFT JOIN library_reader r ON r.id=k.principal_id
-             WHERE k.verifier=? AND k.kind='script' AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at>?)
-               AND (k.principal_id IS NULL OR (r.active=1 AND r.connection_id IS ?))",
-            params![digest.as_slice(), now, connection],
+             WHERE k.verifier=? AND k.kind='script' AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at>?)",
+            params![digest.as_slice(), now],
             |r| {
                 Ok((
                     r.get::<_, String>(0)?,
@@ -227,7 +219,12 @@ pub fn authenticate(
     let Some((id, principal, stored, scopes, libraries, last_used)) = row else {
         return Ok(None);
     };
-    if !wordperch_crypto::tokens::verifier_matches(token, &stored) || (principal.is_some() && connection.is_none()) {
+    if !wordperch_crypto::tokens::verifier_matches(token, &stored) {
+        return Ok(None);
+    }
+    if let Some(reader) = &principal
+        && crate::upstream::sources_of(db, reader, now)?.is_empty()
+    {
         return Ok(None);
     }
     if touch && now - last_used.unwrap_or(0) >= 60 {

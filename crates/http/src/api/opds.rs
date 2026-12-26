@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::reading_apps::ReadingApps as _;
 
 use crate::Services;
@@ -153,16 +152,12 @@ fn access<S: Services>(
     secret: &str,
     now: i64,
 ) -> wordperch_store::Result<Option<Access>> {
-    let row = match S::AccountsReader::active_connection(db)? {
-        Some(connection) => S::AccountsReadingApps::password(db, login, &connection)?,
-        None => None,
-    };
     let Some(Login {
         id,
         principal,
         verifier,
         last_used_at: last,
-    }) = row
+    }) = S::AccountsReadingApps::password(db, login, now)?
     else {
         let _ = wordperch_crypto::tokens::verifier_matches(secret, &[0; 32]);
         return Ok(None);

@@ -997,6 +997,23 @@ final class ApiCalls {
     return _decode(() => DisplayDevice.fromJson(_json(reply) as Json));
   }
 
+  Future<DisplayTurn> takeDisplayTurn({String? reader}) async {
+    final reply = await api.call(Operation.takeDisplayTurn, reader: reader);
+    return _decode(() => DisplayTurn.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> leaveDisplayTurn({String? reader}) async {
+    await api.call(Operation.leaveDisplayTurn, reader: reader);
+  }
+
+  Future<void> answerDisplayTurn({required String id, required DisplayTurnAnswer body, String? reader}) async {
+    await api.call(Operation.answerDisplayTurn, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> setDisplayAskFirst({required String id, required DisplayAskFirst body, String? reader}) async {
+    await api.call(Operation.setDisplayAskFirst, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
   Future<AgentOffer> askForAgentAccess({required AgentAsk body, String? reader}) async {
     final reply = await api.call(Operation.askForAgentAccess, body: body.toJson(), reader: reader);
     return _decode(() => AgentOffer.fromJson(_json(reply) as Json));
@@ -3359,6 +3376,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.requestDisplayPairing, 201) => DisplayCode.fromJson(json as Json),
     (Operation.reviewDisplayPairing, 200) => DisplayCandidate.fromJson(json as Json),
     (Operation.exchangeDisplayPairing, 200) => DisplayDevice.fromJson(json as Json),
+    (Operation.takeDisplayTurn, 200) => DisplayTurn.fromJson(json as Json),
     (Operation.askForAgentAccess, 201) => AgentOffer.fromJson(json as Json),
     (Operation.exchangeAgentAccess, 200) => ApiKeyCreated.fromJson(json as Json),
     (Operation.reviewAgentAccess, 200) => AgentRequest.fromJson(json as Json),

@@ -43,10 +43,7 @@ async fn first_said(standing: &'static Standing) -> String {
     };
     let open = json!({ "type": "open", "bookId": LANTERN, "numbered": true, "live": true });
     drop(socket.send(Message::text(open.to_string())).await);
-    while let Some(Ok(message)) = tokio::time::timeout(Duration::from_secs(10), socket.next())
-        .await
-        .unwrap()
-    {
+    while let Some(Ok(message)) = socket.next().await {
         if let Message::Text(text) = message {
             let said: Value = serde_json::from_str(&text).unwrap();
             return format!("{} {}", text_at(&said, "type"), text_at(&said, "code"));

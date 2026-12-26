@@ -107,7 +107,7 @@ fn exported(stocked: &Stocked, format: &str) -> String {
         format: format.to_owned(),
         filter: Filter::default(),
     };
-    let (file, _) = Kept::file(&stocked.linked.house.db, &stocked.ada, &request, 0).unwrap();
+    let (file, _) = Kept::file(&stocked.linked.house.db, &stocked.ada, &request, 0, None).unwrap();
     String::from_utf8(file).unwrap()
 }
 

@@ -310,6 +310,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     if (!mounted) return;
     if (tv == BookMenuResult.returned) {
       stopRereading();
+      widget.session.removeListener(refresh);
       Navigator.pop(context);
       widget.session.refresh();
     } else if (tv == BookMenuResult.finish) {
@@ -654,6 +655,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             session.downloads!,
             v.book,
             keep: answers.keep,
+            look: told ? KeepLook.card : KeepLook.phone,
             key: ValueKey((v.book.id, menuRevision)),
           )
         : null;
@@ -666,6 +668,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             downloads,
             v.book,
             keep: answers.heard,
+            look: told ? KeepLook.card : KeepLook.phone,
             key: ValueKey(('heard', v.book.id)),
           )
         : null;

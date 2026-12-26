@@ -189,7 +189,7 @@ pub(super) fn shelf_page<S: Services>(
         return Err(Error::Failure("sign_in_required"));
     }
     let (grant, connection) = (&reader.grant, reader.connection.as_str());
-    let states = S::LibraryCatalogStates::reading_states(db, &grant.id)?;
+    let states = S::LibraryCatalogStates::reading_states(db, &grant.id, view.limit())?;
     let (reading, finished) = split(&states);
     let recorded = S::LibraryRecordings::recorded(db, view)?;
     let lists = Lists {
@@ -391,7 +391,7 @@ fn opened_rows<S: Services>(
 ) -> rusqlite::Result<(Vec<Book>, Option<Cursor>)> {
     let Paging { at, total, size, .. } = paging;
     let take = usize::try_from(size).unwrap_or(30);
-    let opened = S::LibraryCatalogStates::opened(db, paging.principal)?;
+    let opened = S::LibraryCatalogStates::opened(db, paging.principal, view.limit())?;
     let after = at.and_then(|at| at.after.as_deref());
     let left: Vec<&(String, i64)> = match after {
         None => opened.iter().collect(),

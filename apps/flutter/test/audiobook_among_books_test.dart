@@ -15,7 +15,9 @@ import 'package:wordperch_playground/reader/cover_grid.dart';
 import 'package:wordperch_playground/reader/front/home_opening.dart';
 import 'package:wordperch_playground/reader/listening/heard_book.dart';
 import 'package:wordperch_playground/reader/listening/heard_mark.dart';
+import 'package:wordperch_playground/reader/recording_keep.dart';
 import 'package:wordperch_playground/reader/search/result_tiles.dart';
+import 'package:wordperch_playground/reader/settings/phone_rows.dart';
 import 'package:wordperch_playground/reader/wide/book.dart';
 import 'package:wordperch_playground/reader/wide/column.dart';
 import 'package:wordperch_playground/reader/workspace.dart';
@@ -25,6 +27,7 @@ import 'package:wordperch_playground/ui/cut_at_word.dart';
 import 'support/audiobook.dart';
 import 'support/couch.dart';
 import 'support/front_library.dart';
+import 'support/kept_sound.dart';
 import 'support/music.dart';
 import 'support/phone_tour.dart';
 import 'support/recording.dart' as fake;
@@ -305,6 +308,7 @@ void main() {
     testWidgets('a recording has the same page at $window', (tester) async {
       await _open(tester, _Shelf(_recorded(1)), screen: window, (tour) async {
         final opened = await _watch(tour);
+        tour.session.downloads = ListeningPhone(AudiobookServer()).downloads;
         final book = CatalogBook.fromJson(_recorded(1));
         (tester.state(find.byType(Workspace)) as dynamic).open(book);
         await tour.settle();
@@ -316,6 +320,14 @@ void main() {
           there(find.byType(HeardMark)),
           findsNothing,
           reason: 'the large cover stays whole',
+        );
+        expect(
+          find.descendant(
+            of: there(find.byType(KeepRecording)),
+            matching: find.byType(PhoneToggle),
+          ),
+          findsOne,
+          reason: 'the switch looks like the one of a book',
         );
         await tester.tap(there(find.text('Listen')));
         await tour.settle();

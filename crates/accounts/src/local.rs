@@ -196,8 +196,10 @@ pub fn profile(db: &Connection, token: Option<&str>, now: i64) -> Result<Grant> 
     if let Some(session) = token.filter(|t| token_shaped(t)) {
         return by_digest(db, verifier(session), now)?.ok_or(SIGN_IN);
     }
-    let connection = reader::active_connection(db)?.ok_or(SIGN_IN)?;
-    reader::grant(db, token, &connection, now)
+    match token.filter(|t| crate::keys::token_shaped(t)) {
+        Some(key) => reader::key_grant(db, key, now),
+        None => Err(SIGN_IN),
+    }
 }
 
 pub(crate) fn username(db: &Connection, reader: &str) -> Result<Option<String>> {

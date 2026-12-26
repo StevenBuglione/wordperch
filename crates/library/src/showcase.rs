@@ -41,6 +41,7 @@ impl Showcase {
         std::fs::create_dir_all(&self.dir)?;
         self.write(&format!("{slot}.img"), bytes)?;
         self.write(&format!("{slot}.type"), content_type.as_bytes())?;
+        self.write(&format!("{slot}.book"), book.as_bytes())?;
         index.push((hash, slot));
         self.save(index)
     }
@@ -63,6 +64,7 @@ impl Showcase {
             for (_, slot) in &gone {
                 absent(&wall.dir.join(format!("{slot}.img")))?;
                 absent(&wall.dir.join(format!("{slot}.type")))?;
+                absent(&wall.dir.join(format!("{slot}.book")))?;
             }
             if !gone.is_empty() {
                 wall.save(left)?;
@@ -77,6 +79,21 @@ impl Showcase {
         let mut slots: Vec<i32> = self.load().into_iter().map(|(_, s)| s).collect();
         slots.sort_unstable();
         slots
+    }
+
+    #[must_use]
+    pub fn books(&self) -> Vec<(i32, String)> {
+        let _held = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut books: Vec<(i32, String)> = self
+            .load()
+            .into_iter()
+            .filter_map(|(known, slot)| {
+                let book = std::fs::read_to_string(self.dir.join(format!("{slot}.book"))).ok()?;
+                (hash(&book) == known).then_some((slot, book))
+            })
+            .collect();
+        books.sort_unstable();
+        books
     }
 
     pub fn cover(&self, slot: i32) -> Result<Option<(String, Vec<u8>)>, String> {
@@ -182,6 +199,11 @@ impl wordperch_library_api::showcase::Covers for Showcase {
     }
 
     #[inline]
+    fn books(&self) -> Vec<(i32, String)> {
+        Showcase::books(self)
+    }
+
+    #[inline]
     fn cover(&self, slot: i32) -> Result<Option<(String, Vec<u8>)>, String> {
         Showcase::cover(self, slot)
     }
@@ -209,6 +231,7 @@ mod tests {
             assert_eq!(wall.slots(), vec![1]);
             assert_eq!(wall.cover(0).unwrap(), None);
             assert!(!wall.dir.join("0.img").exists());
+            assert_eq!(wall.books(), [(1, "book-2".to_owned())]);
             wall.remember("book-3", "image/png", &png(3)).unwrap();
             assert_eq!(wall.cover(0).unwrap(), Some(("image/png".to_owned(), png(3))));
         }
@@ -270,6 +293,11 @@ mod tests {
         assert_eq!(wall.cover(3).unwrap(), None);
         wall.remember("a", "image/png", &png(1)).unwrap();
         assert_eq!(wall.slots(), vec![0, 5]);
+        assert_eq!(
+            wall.books(),
+            [(0, "a".to_owned())],
+            "an older cover doesn't say its book"
+        );
         for broken in ["[]", r#"{"x":1.5}"#, r#"{"x":4294967296}"#, "{", "\u{feff}{}"] {
             std::fs::write(folder.join("index.json"), broken).unwrap();
             assert_eq!(wall.slots(), Vec::<i32>::new(), "{broken}");

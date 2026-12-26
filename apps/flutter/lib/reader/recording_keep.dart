@@ -7,7 +7,6 @@ import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/kept_recordings.dart';
 import '../data/offline/sound_keeper.dart';
-import '../ui/row_ring.dart';
 import 'components.dart';
 import 'download_controls.dart';
 import 'i18n/language.dart';
@@ -155,10 +154,17 @@ class RecordingKeep extends ChangeNotifier {
 }
 
 class KeepRecording extends StatefulWidget {
-  const KeepRecording(this.downloads, this.book, {this.keep, super.key});
+  const KeepRecording(
+    this.downloads,
+    this.book, {
+    this.keep,
+    this.look = KeepLook.phone,
+    super.key,
+  });
   final Downloads downloads;
   final CatalogBook book;
   final RecordingKeep? keep;
+  final KeepLook look;
   @override
   State<KeepRecording> createState() => _KeepRecording();
 }
@@ -180,24 +186,16 @@ class _KeepRecording extends State<KeepRecording> {
     builder: (context, _) {
       if (!keep.offered) return const SizedBox.shrink();
       final words = context.words;
-      return RowRing(
-        beyond: 12,
-        (focused) => SwitchListTile.adaptive(
-          onFocusChange: focused,
-          contentPadding: EdgeInsets.zero,
-          title: Text(
-            keep.alone ? words.settingsFeatureKeep : words.libraryKeepRecording,
-          ),
-          subtitle: Text(
-            keep.keeper == null
-                ? words.libraryKeepBrowser
-                : keep.said(words) ?? words.libraryKeepListen,
-          ),
-          value: keep.saved != null || keep.progress != null,
-          onChanged: keep.asking || keep.keeper == null
-              ? null
-              : (_) => unawaited(keep.change(context)),
-        ),
+      return KeepSwitch(
+        keep.alone ? words.settingsFeatureKeep : words.libraryKeepRecording,
+        keep.keeper == null
+            ? words.libraryKeepBrowser
+            : keep.said(words) ?? words.libraryKeepListen,
+        keep.saved != null || keep.progress != null,
+        keep.asking || keep.keeper == null
+            ? null
+            : (_) => unawaited(keep.change(context)),
+        look: widget.look,
       );
     },
   );

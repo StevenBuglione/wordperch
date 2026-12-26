@@ -9,7 +9,7 @@ use wordperch_core::utf16;
 use wordperch_store::{Error, Result};
 
 use crate::notes::{self, Note};
-use wordperch_library_api::notebook::{Card, NoteText};
+use wordperch_library_api::notebook::{Card, NoteText, Noted, Span, Within};
 pub use wordperch_library_api::notebook::{Entry, Grade, Page, Review};
 
 fn review_read(r: &Row<'_>, now: i64) -> rusqlite::Result<Review> {
@@ -146,15 +146,23 @@ fn body(text: String, full: bool) -> String {
     }
 }
 
-fn study_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: bool) -> rusqlite::Result<Vec<Entry>> {
-    let (limit, before, after) = page;
+fn study_notes(
+    db: &Connection,
+    principal: &str,
+    span: Span<'_>,
+    full: bool,
+    within: Option<&str>,
+) -> rusqlite::Result<Vec<Entry>> {
+    let Span { limit, before, after } = span;
     db.prepare_cached(&format!(
         "SELECT n.id, n.href, n.content, n.created_at, COALESCE(m.fields, '')
          FROM saved_study_note n LEFT JOIN edition_metadata m ON m.edition_id = n.edition_id
-         WHERE n.principal_id = ? AND (n.created_at < ? OR (n.created_at = ? AND n.id > ?))
+         WHERE n.principal_id = ?1 AND (n.created_at < ?2 OR (n.created_at = ?2 AND n.id > ?3))
+            AND (?4 IS NULL OR EXISTS (SELECT 1 FROM reading_edition e JOIN json_each(?4) kept ON kept.value = e.series_id
+                WHERE e.id = n.edition_id))
          ORDER BY n.created_at DESC, n.id LIMIT {limit}",
     ))?
-    .query_map(params![principal, before, before, after], |r| {
+    .query_map(params![principal, before, after, within], |r| {
         let body = utf16::trim(&r.get::<_, String>(2)?).to_owned();
         let first = utf16::lines(&body).first().map_or("", |l| utf16::trim(l));
         let first = utf16::trim(first.strip_prefix('#').unwrap_or(first));
@@ -172,8 +180,8 @@ fn study_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: b
     .collect()
 }
 
-fn vault_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: bool) -> rusqlite::Result<Vec<Entry>> {
-    let (limit, before, after) = page;
+fn vault_notes(db: &Connection, principal: &str, span: Span<'_>, full: bool) -> rusqlite::Result<Vec<Entry>> {
+    let Span { limit, before, after } = span;
     db.prepare_cached(&format!(
         "SELECT id, vault_path, content_markdown, created_at FROM legacy_markdown_note
          WHERE principal_id = ? AND status = 'imported' AND (created_at < ? OR (created_at = ? AND id > ?))
@@ -204,13 +212,15 @@ fn vault_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: b
     .collect()
 }
 
-fn recent(db: &Connection, principal: &str, limit: i64, before: i64, after: &str) -> rusqlite::Result<Vec<Note>> {
+fn recent(db: &Connection, principal: &str, span: Span<'_>, within: Option<&str>) -> rusqlite::Result<Vec<Note>> {
+    let Span { limit, before, after } = span;
     db.prepare_cached(&format!(
-        "SELECT {} FROM reader_note WHERE principal_id=? AND (updated_at < ? OR (updated_at = ? AND id > ?))
+        "SELECT {} FROM reader_note WHERE principal_id=?1 AND (updated_at < ?2 OR (updated_at = ?2 AND id > ?3))
+            AND (?4 IS NULL OR book_id IN (SELECT value FROM json_each(?4)))
          ORDER BY updated_at DESC, id LIMIT {limit}",
         notes::COLUMNS
     ))?
-    .query_map(params![principal, before, before, after], |r| {
+    .query_map(params![principal, before, after, within], |r| {
         notes::read(r).map(|(n, _)| n)
     })?
     .collect()
@@ -237,19 +247,52 @@ fn reviews(
     .collect()
 }
 
-pub fn entries(db: &Connection, principal: &str, limit: i64, before: i64, after: &str, now: i64) -> Result<Vec<Entry>> {
-    collect(db, principal, (limit, before, after), Some(now))
+pub fn entries(db: &Connection, principal: &str, span: Span<'_>, now: i64, within: Within<'_>) -> Result<Vec<Entry>> {
+    collect(db, principal, span, Some(now), within)
 }
 
-pub fn brief(db: &Connection, principal: &str, limit: i64) -> Result<Vec<Entry>> {
-    collect(db, principal, (limit, i64::MAX, ""), None)
+pub fn brief(db: &Connection, principal: &str, limit: i64, within: Within<'_>) -> Result<Vec<Entry>> {
+    let span = Span {
+        limit,
+        before: i64::MAX,
+        after: "",
+    };
+    collect(db, principal, span, None, within)
 }
 
-fn collect(db: &Connection, principal: &str, page: (i64, i64, &str), full: Option<i64>) -> Result<Vec<Entry>> {
-    let (limit, before, after) = page;
-    let mut out = study_notes(db, principal, page, full.is_some())?;
-    out.extend(vault_notes(db, principal, page, full.is_some())?);
-    let own = recent(db, principal, limit, before, after)?;
+pub(crate) fn listed(within: Within<'_>) -> Option<String> {
+    within.map(|books| serde_json::Value::from(books).to_string())
+}
+
+pub fn noted(db: &Connection, principal: &str) -> Result<Vec<Noted>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT book_id, edition_id FROM reader_note WHERE principal_id=?1
+             UNION SELECT e.series_id, n.edition_id FROM saved_study_note n JOIN reading_edition e ON e.id=n.edition_id
+                WHERE n.principal_id=?1",
+        )?
+        .query_map([principal], |r| {
+            Ok(Noted {
+                book: r.get(0)?,
+                edition: r.get(1)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+fn collect(
+    db: &Connection,
+    principal: &str,
+    span: Span<'_>,
+    full: Option<i64>,
+    within: Within<'_>,
+) -> Result<Vec<Entry>> {
+    let kept = listed(within);
+    let mut out = study_notes(db, principal, span, full.is_some(), kept.as_deref())?;
+    if within.is_none() {
+        out.extend(vault_notes(db, principal, span, full.is_some())?);
+    }
+    let own = recent(db, principal, span, kept.as_deref())?;
     let mut titles: HashMap<String, Option<String>> = HashMap::new();
     for n in &own {
         if !titles.contains_key(&n.book_id) {
@@ -283,7 +326,7 @@ fn collect(db: &Connection, principal: &str, page: (i64, i64, &str), full: Optio
             .cmp(&a.created_at)
             .then_with(|| utf16::compare(&a.id, &b.id))
     });
-    out.truncate(usize::try_from(limit).unwrap_or(0));
+    out.truncate(usize::try_from(span.limit).unwrap_or(0));
     Ok(out)
 }
 
@@ -379,10 +422,12 @@ pub fn book_of_review(db: &Connection, principal: &str, review: &str) -> Result<
         .optional()?)
 }
 
-pub fn cards_due(db: &Connection, principal: &str, now: i64) -> Result<i64> {
+pub fn cards_due(db: &Connection, principal: &str, now: i64, within: Within<'_>) -> Result<i64> {
     Ok(db.query_row_cached(
-        "SELECT count(*) FROM ai_card_review WHERE principal_id=? AND due_at<=?",
-        params![principal, now],
+        "SELECT count(*) FROM ai_card_review c WHERE c.principal_id=?1 AND c.due_at<=?2
+            AND (?3 IS NULL OR EXISTS (SELECT 1 FROM reader_note n JOIN json_each(?3) kept ON kept.value=n.book_id
+                WHERE n.id=c.note_id))",
+        params![principal, now, listed(within)],
         |r| r.get(0),
     )?)
 }

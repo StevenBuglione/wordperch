@@ -41,10 +41,14 @@ class PhoneNotificationsPage extends StatelessWidget {
               await session.alerts.changed(changed);
               return changed;
             });
+        final phone = switch (session.alerts.device) {
+          final device? => device.form == 'phone',
+          null => !displayOf(context).roomy,
+        };
         Widget news(PhoneSetting setting, String key, String label) =>
             PhoneToggle(
               label,
-              alerts(values[key]),
+              alerts(values[key], phone: phone),
               (on) => save(key, alertRoute(on: on), alerting: on),
               key: ValueKey(setting),
             );
@@ -54,54 +58,81 @@ class PhoneNotificationsPage extends StatelessWidget {
           refresh,
           padding: accountInsets(context),
           children: [
-            PhoneGroup([
-              news(
-                PhoneSetting.newBooks,
-                'notify.newBooks',
-                w.clientUpdateBooks,
-              ),
-              news(PhoneSetting.xrayGuides, 'notify.xray', w.clientUpdateXray),
-              news(
-                PhoneSetting.adminReplies,
-                'notify.admin',
-                w.clientAdminReplies,
-              ),
-              PhoneToggle(
-                w.phoneReminder,
-                reminds(reminder),
-                (on) =>
-                    save('notify.reminder', reminderTime(on: on), alerting: on),
-                subtitle: switch (reminder) {
-                  '19:00' => w.appAlertsReminder_19,
-                  '20:00' => w.appAlertsReminder_20,
-                  '21:00' => w.appAlertsReminder_21,
-                  '22:00' => w.appAlertsReminder_22,
-                  _ => null,
-                },
-                key: const ValueKey(PhoneSetting.readingReminder),
-              ),
-            ], footer: w.phoneNewsNote),
+            PhoneGroup(
+              [
+                news(
+                  PhoneSetting.newBooks,
+                  'notify.newBooks',
+                  w.clientUpdateBooks,
+                ),
+                news(
+                  PhoneSetting.xrayGuides,
+                  'notify.xray',
+                  w.clientUpdateXray,
+                ),
+                news(
+                  PhoneSetting.adminReplies,
+                  'notify.admin',
+                  w.clientAdminReplies,
+                ),
+                PhoneToggle(
+                  w.phoneReminder,
+                  reminds(reminder),
+                  (on) => save(
+                    'notify.reminder',
+                    reminderTime(on: on),
+                    alerting: on && session.alerts.remindsHere,
+                  ),
+                  subtitle: _reminded(
+                    context,
+                    reminder,
+                    here: session.alerts.remindsHere,
+                  ),
+                  key: const ValueKey(PhoneSetting.readingReminder),
+                ),
+              ],
+              footer: displayOf(context).roomy
+                  ? w.widePhoneNewsNote
+                  : w.phoneNewsNote,
+            ),
             AlertControls(
               session.alerts,
               key: const ValueKey(PhoneSetting.deviceAlerts),
             ),
             if (keptQuietHours(quiet))
-              PhoneGroup([
-                PhoneToggle(
-                  w.settingsQuietHours,
-                  true,
-                  (_) => save('notify.quiet', 'off'),
-                  subtitle: switch (quiet) {
-                    '21-7' => w.appAlertsQuiet_21_7,
-                    '23-8' => w.appAlertsQuiet_23_8,
-                    _ => quiet,
-                  },
-                  key: const ValueKey(PhoneSetting.quietHours),
-                ),
-              ], footer: w.phoneQuietNote),
+              PhoneGroup(
+                [
+                  PhoneToggle(
+                    w.settingsQuietHours,
+                    true,
+                    (_) => save('notify.quiet', 'off'),
+                    subtitle: switch (quiet) {
+                      '21-7' => w.appAlertsQuiet_21_7,
+                      '23-8' => w.appAlertsQuiet_23_8,
+                      _ => quiet,
+                    },
+                    key: const ValueKey(PhoneSetting.quietHours),
+                  ),
+                ],
+                footer: displayOf(context).roomy
+                    ? w.widePhoneQuietNote
+                    : w.phoneQuietNote,
+              ),
           ],
         );
       },
     );
   }
+}
+
+String? _reminded(BuildContext context, String? time, {required bool here}) {
+  final w = context.words;
+  final at = switch (time) {
+    '19:00' => w.appAlertsReminder_19,
+    '20:00' => w.appAlertsReminder_20,
+    '21:00' => w.appAlertsReminder_21,
+    '22:00' => w.appAlertsReminder_22,
+    _ => null,
+  };
+  return here ? at : [?at, w.phoneReminderElsewhere].join('\n');
 }

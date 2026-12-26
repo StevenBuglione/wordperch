@@ -128,12 +128,7 @@ class BeforeReading extends StatelessWidget {
     }
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: pane(
-        radius: 16,
-        fill: AccessScope.opaque(context)
-            ? Tones.of(context).raised
-            : Tones.of(context).ink.withValues(alpha: .06),
-      ),
+      decoration: factsPane(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -151,6 +146,13 @@ class BeforeReading extends StatelessWidget {
     );
   }
 }
+
+BoxDecoration factsPane(BuildContext context) => pane(
+  radius: 16,
+  fill: AccessScope.opaque(context)
+      ? Tones.of(context).raised
+      : Tones.of(context).ink.withValues(alpha: .06),
+);
 
 class BookProgress extends StatelessWidget {
   const BookProgress(this.detail, {super.key});

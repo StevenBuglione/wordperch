@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use wordperch_core::db::Db;
 use wordperch_core::reading::kavita::{ProgressLocator, ReadPlace};
 
+use super::query::View;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookState {
     pub status: &'static str,
@@ -91,12 +93,14 @@ pub trait States<D: Db> {
         book: &str,
         edition: Option<&str>,
         live: Option<LivePlace<'_>>,
+        within: Option<&View>,
     ) -> Result<Option<LibraryProgress>, D::Error>;
     fn library_standing(
         db: &D::Conn,
         principal: &str,
         book: &str,
         edition: Option<&str>,
+        within: Option<&View>,
     ) -> Result<Option<LibraryProgress>, D::Error>;
     fn only_chapter(db: &D::Conn, connection: &str, book: &str) -> Result<Option<String>, D::Error>;
     fn keep_only_chapter(db: &D::Conn, connection: &str, book: &str, chapter: &str) -> Result<(), D::Error>;
@@ -107,9 +111,18 @@ pub trait States<D: Db> {
         chapter: &str,
         live: LivePlace<'_>,
     ) -> Result<(), D::Error>;
-    fn reading_states(db: &D::Conn, principal: &str) -> Result<HashMap<String, BookState>, D::Error>;
-    fn reading_state(db: &D::Conn, principal: &str, book: &str) -> Result<Option<BookState>, D::Error>;
-    fn opened(db: &D::Conn, principal: &str) -> Result<Vec<(String, i64)>, D::Error>;
+    fn reading_states(
+        db: &D::Conn,
+        principal: &str,
+        within: Option<&View>,
+    ) -> Result<HashMap<String, BookState>, D::Error>;
+    fn reading_state(
+        db: &D::Conn,
+        principal: &str,
+        book: &str,
+        within: Option<&View>,
+    ) -> Result<Option<BookState>, D::Error>;
+    fn opened(db: &D::Conn, principal: &str, within: Option<&View>) -> Result<Vec<(String, i64)>, D::Error>;
     fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>, order: &[String]) -> Vec<String>;
-    fn reading_states_ordered(db: &D::Conn, principal: &str) -> Result<OrderedStates, D::Error>;
+    fn reading_states_ordered(db: &D::Conn, principal: &str, within: Option<&View>) -> Result<OrderedStates, D::Error>;
 }

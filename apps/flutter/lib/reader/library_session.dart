@@ -229,7 +229,7 @@ class LibrarySession extends ChangeNotifier {
   final heard = ValueNotifier<HeardBook?>(null);
   ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;
-  late final tvs = TvWatch(api)
+  late final tvs = TvWatch(api, offline: offline)
     ..known = (() => elsewhere.marks.known)
     ..changed = elsewhere.heard;
   late final tvOffer = TvOffer(tvs);

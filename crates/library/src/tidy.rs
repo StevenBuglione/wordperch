@@ -126,7 +126,7 @@ fn whole(db: &Connection, active: &str) -> Result<View> {
             }),
         }
     }
-    Ok(View { sources })
+    Ok(View { sources, by_key: false })
 }
 
 fn books(suggestion: &Suggestion) -> usize {

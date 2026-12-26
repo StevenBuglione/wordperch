@@ -22,6 +22,7 @@ import 'data/offline/storage.dart';
 import 'data/reach.dart';
 import 'data/reader_link.dart';
 import 'data/this_device.dart';
+import 'data/tv_people.dart';
 import 'kit.dart';
 import 'native/account_preview.dart';
 import 'native/background_inbox.dart';
@@ -128,6 +129,8 @@ class _NativeReader extends State<NativeReader> {
   bool perched = false, begun = false;
   late final perch = PerchDirector(() => style.settings);
   Api? api;
+  TvPeople? people;
+  int _shown = 0;
   String? waiting, invitation, setupCode;
   DeviceStyle get style => widget.style;
   bool tv = false, busy = true, locked = false, restored = false, calm = false;
@@ -143,18 +146,55 @@ class _NativeReader extends State<NativeReader> {
     server.dispose();
     typing.dispose();
     perch.dispose();
+    _leavePeople();
     super.dispose();
   }
 
-  Api buildApi(Uri address) => Api(
+  Api buildApi(Uri address, {SessionCookies? cookies}) => Api(
     address,
     client: widget.transport(),
     isDisplay: tv,
     personal: accountPreview(address, tv: tv),
-    cookies: NativeSession(address.origin, installations.vault),
+    cookies: cookies ?? NativeSession(address.origin, installations.vault),
     device: thisDevice(tv: tv),
     watch: widget.reports,
   );
+  Future<void> enter(Uri address) async {
+    _leavePeople();
+    if (!tv) {
+      api = buildApi(address);
+      return;
+    }
+    final found = people = TvPeople(
+      installations.vault,
+      address,
+      open: (cookies) => buildApi(address, cookies: cookies),
+      clear: () async {
+        if (platformStore() case final store?) await rememberOwner(store, null);
+        style.settings.rememberHome(null);
+      },
+    );
+    await found.restore();
+    _shown = found.place;
+    api = buildApi(address, cookies: found.cookies(found.place));
+    found.addListener(_turned);
+  }
+
+  void _turned() {
+    final found = people;
+    if (!mounted || found == null || found.place == _shown) return;
+    setState(() {
+      _shown = found.place;
+      api = buildApi(api!.server, cookies: found.cookies(found.place));
+    });
+  }
+
+  void _leavePeople() {
+    people?.removeListener(_turned);
+    people?.dispose();
+    people = null;
+  }
+
   Future<void> restore() async {
     if (!busy) {
       setState(() {
@@ -180,7 +220,7 @@ class _NativeReader extends State<NativeReader> {
       }
       if (install.server != null) {
         server.text = install.server.toString();
-        api = buildApi(install.server!);
+        await enter(install.server!);
       } else if (installations.lost(lastServer)) {
         calm = true;
         error = (w) => w.tvSignInLostAddress;
@@ -216,7 +256,7 @@ class _NativeReader extends State<NativeReader> {
     invitation = arrival.destination.invitation;
     setupCode = arrival.destination.setupCode;
     begun = perched && arrival.fresh;
-    api = buildApi(address);
+    await enter(address);
   }
 
   Future<void> connect() async {
@@ -350,7 +390,11 @@ class _NativeReader extends State<NativeReader> {
   Future<void> change() async {
     try {
       await forgetKeptCovers();
-      await installations.vault.write(api!.server.origin, null);
+      if (people case final all?) {
+        await all.forget();
+      } else {
+        await installations.vault.write(api!.server.origin, null);
+      }
       await installations.remember(null);
     } on Object catch (_) {
       if (mounted) {
@@ -365,6 +409,7 @@ class _NativeReader extends State<NativeReader> {
     if (mounted) {
       setState(() {
         api = null;
+        _leavePeople();
         invitation = null;
         setupCode = null;
         begun = false;
@@ -379,12 +424,15 @@ class _NativeReader extends State<NativeReader> {
     if (api case final client?) {
       return ReaderApplication(
         client,
+        key: ObjectKey(client),
+        people: people,
         invitation: invitation,
         setupCode: setupCode,
         setupBegun: begun,
         style: style,
         changeServer: change,
-        signInLost: () => installations.lost(client.server.origin),
+        signInLost: () =>
+            installations.lost(people?.secret ?? client.server.origin),
         perch: perch,
       );
     }
