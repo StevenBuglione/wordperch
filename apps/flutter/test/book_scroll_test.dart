@@ -9,6 +9,22 @@ import 'package:wordperch_playground/studio/sample_novel.dart';
 
 import 'support/phone_tour.dart';
 
+class _LongChapter extends SampleNovel {
+  _LongChapter(int from)
+    : super(
+        place: {
+          'href': 'a',
+          'offset': from,
+          'revision': 1,
+          'editionId': 'sample-0',
+        },
+      );
+
+  @override
+  String text(String title) =>
+      '$title\n\n${'The lantern by the quay glowed steadily. ' * 260}';
+}
+
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
@@ -16,6 +32,7 @@ void main() {
     WidgetTester tester,
     Future<void> Function(PhoneTour tour, ReadingSession r) body, {
     Map<String, Object> replies = const {},
+    SampleNovel? novel,
   }) => PhoneTour.run(
     tester,
     (tour) async {
@@ -26,7 +43,7 @@ void main() {
       await body(tour, tester.widget<PageBody>(find.byType(PageBody)).reader);
     },
     screen: const Size(402, 874),
-    novel: SampleNovel(),
+    novel: novel ?? SampleNovel(),
     replies: replies,
     settings: const {'reader.layout': 'scroll'},
   );
@@ -89,6 +106,31 @@ void main() {
       expect(find.byType(BookScroll), findsOneWidget);
     });
   });
+
+  for (final from in const [0, 4000]) {
+    testWidgets('Scrolling on from $from keeps the place', (tester) async {
+      await read(tester, novel: _LongChapter(from), (tour, r) async {
+        await tour.settle(60);
+        expect(r.offset, from);
+        var last = r.offset;
+        Future<void> go(double by, int count) async {
+          for (var i = 0; i < count; i++) {
+            await scroll(tester, by);
+            await tour.settle(60);
+            expect(
+              (r.offset - last) * -by.sign,
+              inInclusiveRange(200, 1500),
+              reason: 'from $last to ${r.offset}',
+            );
+            last = r.offset;
+          }
+        }
+
+        await go(-500, 5);
+        await go(500, from == 0 ? 3 : 8);
+      });
+    });
+  }
 
   testWidgets('Scrolling down past a chapter end brings in the next', (
     tester,
