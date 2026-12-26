@@ -5,6 +5,8 @@ pub use wordperch_library_api::copies::Copy;
 use wordperch_store::CachedReads as _;
 use wordperch_store::Result;
 
+use crate::fitting::NATIVE;
+
 const COLUMNS: &str = "id, work_id, upstream_series, upstream_chapter, connection_id";
 
 fn one(db: &Connection, sql: &str, args: &[&str]) -> rusqlite::Result<Option<Copy>> {
@@ -37,10 +39,15 @@ pub fn candidates(db: &Connection, work: &str, principal: &str, edition: Option<
 }
 
 pub fn of(db: &Connection, connection: &str, work: &str) -> rusqlite::Result<Option<Copy>> {
+    let text_first = if connection == NATIVE {
+        "EXISTS(SELECT 1 FROM catalog_book b WHERE b.copy_id=library_copy.id AND b.recorded=1),"
+    } else {
+        ""
+    };
     one(
         db,
         &format!(
-            "SELECT {COLUMNS} FROM library_copy WHERE connection_id=? AND work_id=? ORDER BY missing_since IS NOT NULL, EXISTS(SELECT 1 FROM catalog_book b WHERE b.copy_id=library_copy.id AND b.recorded=1), id IN (SELECT id FROM private_copy), linked_at, id LIMIT 1"
+            "SELECT {COLUMNS} FROM library_copy WHERE connection_id=? AND work_id=? ORDER BY missing_since IS NOT NULL, {text_first} id IN (SELECT id FROM private_copy), linked_at, id LIMIT 1"
         ),
         &[connection, work],
     )

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
@@ -146,11 +146,16 @@ class BookScrollState extends State<BookScroll> {
           .localToGlobal(Offset.zero, ancestor: context.findRenderObject())
           .dy;
 
+  bool _shows(_PartState part) {
+    final sliver = part.context.findAncestorRenderObjectOfType<RenderSliver>();
+    return (sliver?.geometry?.visible ?? false) && _topOf(part).isFinite;
+  }
+
   ReadRange _seenIn(_Chapter chapter) {
     final layout = chapter.layout, geometry = layout.geometry;
     final top = widget.room.top;
     double? start;
-    for (final part in _parts) {
+    for (final part in _parts.where(_shows)) {
       if (part.widget.section != chapter.section) continue;
       final at = part.widget.part;
       start = at.top - at.lead + top - _topOf(part);
@@ -167,7 +172,7 @@ class BookScrollState extends State<BookScroll> {
     _PartState? above, below;
     double highest = double.negativeInfinity, lowest = double.infinity;
     var held = false;
-    for (final part in _parts) {
+    for (final part in _parts.where(_shows)) {
       final at = _topOf(part);
       if (at <= top && at > highest) (above, highest) = (part, at);
       if (at > top && at < lowest) (below, lowest) = (part, at);

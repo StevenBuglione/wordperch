@@ -3,6 +3,7 @@ use axum::http::{Request, header};
 use serde_json::{Value, json};
 use wordperch_core::zip;
 use wordperch_store::now;
+use wordperch_store::rusqlite::backup::Backup;
 
 use super::shelving::{Shelf, text};
 use crate::Tested;
@@ -210,4 +211,48 @@ async fn a_removed_library_leaves_no_recordings_places_or_music() {
     }
     assert_eq!(shelf.only().await["title"], json!("The Orchard"));
     assert_eq!(shelf.get("home").await["reading"], json!([]));
+}
+
+async fn listening(shelf: &Shelf) -> (Value, Value) {
+    let books = shelf.get("books").await;
+    let shown = |book: &Value| book["recording"].is_object();
+    let recorded = books["books"].as_array().unwrap().iter().filter(|book| shown(book));
+    (books["counts"]["listening"].clone(), json!(recorded.count()))
+}
+
+#[tokio::test]
+async fn the_shelf_knows_at_once_when_the_first_recording_comes_and_the_last_one_goes() {
+    let mut shelf = Shelf::new(None).await;
+    let (none, one) = ((Value::Null, json!(0)), (json!(1), json!(1)));
+    let open = shelf.library("Open");
+    shelf.put_in("Open", "orchard.epub", &text("The Orchard", ""));
+    shelf.scan_one(&open).await;
+    assert_eq!(listening(&shelf).await, one);
+
+    let earlier = tempfile::tempdir().unwrap();
+    let kept = earlier.path().join("earlier.sqlite3");
+    let copied = shelf.house.db.execute("VACUUM INTO ?", [kept.to_str().unwrap()]);
+    copied.unwrap();
+
+    let tide = shelf.house.server.library_files().root.join("Shelf/Tide");
+    let away = shelf.house.state().join("away");
+    std::fs::rename(&tide, &away).unwrap();
+    shelf.scan().await;
+    assert_eq!(listening(&shelf).await, none);
+    std::fs::rename(&away, &tide).unwrap();
+    shelf.scan().await;
+    assert_eq!(listening(&shelf).await, one);
+
+    let path = format!("admin/libraries/{}", shelf.library);
+    let removed = shelf.ask(&shelf.house.owner, "DELETE", &path, Value::Null).await;
+    assert_eq!(removed.status, 200, "{}", removed.body);
+    assert_eq!(listening(&shelf).await, none);
+
+    let backup = wordperch_store::Connection::open(&kept).unwrap();
+    let restored = Backup::new(&backup, &mut shelf.house.db).unwrap();
+    restored
+        .run_to_completion(1_000, std::time::Duration::from_millis(5), None)
+        .unwrap();
+    drop(restored);
+    assert_eq!(listening(&shelf).await, one);
 }
