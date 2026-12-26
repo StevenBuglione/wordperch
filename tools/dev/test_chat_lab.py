@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 import chat_lab  # noqa: E402
 import chat_lab_build as built  # noqa: E402
 import chat_lab_story as story  # noqa: E402
-from chat_lab_frames import Frames, answers, shape  # noqa: E402
+from chat_lab_frames import Frames, answers, shape, without_a_question  # noqa: E402
 
 
 class OnceOnly(TestCase):
@@ -247,6 +247,20 @@ class Forms(TestCase):
                                  ("codex", ["login", "--device-auth"]), ("codex", ["debug", "models"])):
             self.assertFalse(answers(program, command))
 
+    def test_every_other_start_is_named_or_unknown(self):
+        catalog = (ROOT / "crates/providers/src/claude/catalog.rs").read_text()
+        listing = json.loads("[" + catalog.split("const ARGUMENTS: [&str; 20] = [", 1)[1].split("];", 1)[0].strip().rstrip(",") + "]")
+        self.assertEqual(without_a_question("claude", listing), "list of models")
+        self.assertIn('"subtype\\":\\"initialize\\"', catalog)
+        self.assertIn('["debug", "models", "--bundled"]', (ROOT / "crates/providers/src/codex/catalog.rs").read_text())
+        self.assertEqual(without_a_question("codex", ["debug", "models", "--bundled"]), "list of models")
+        self.assertEqual(without_a_question("claude", ["auth", "status", "--json"]), "sign-in check")
+        with_tools = [*listing]
+        with_tools[with_tools.index("--mcp-config") + 1] = '{"mcpServers":{"wordperch":{}}}'
+        for program, command in (("claude", ["--print"]), ("claude", with_tools), ("claude", ["auth", "login"]),
+                                 ("codex", ["app-server"]), ("codex", ["login"]), ("codex", ["exec"]), ("codex", [])):
+            self.assertIsNone(without_a_question(program, command))
+
     def test_claudes_thinking_steps_and_counts_are_told_without_words(self):
         frames = Frames("claude", story.SECRET)
         say = lambda at, **frame: frames.line(json.dumps(frame), at)  # noqa: E731
@@ -323,7 +337,8 @@ class Results(TestCase):
 
     @staticmethod
     def chat(asks, *turns):
-        return {"program": "claude", "version": "1", "model": "sonnet", "asks": asks, "startsThatAsked": len(turns), "turns": list(turns)}
+        return {"program": "claude", "version": "1", "model": "sonnet", "asks": asks, "startsThatAsked": len(turns),
+                "otherStarts": {"sign-in check": 1}, "turns": list(turns)}
 
     def failing(self):
         return [name for name, held in chat_lab.checks(self.record).items() if not held]
@@ -418,7 +433,7 @@ class OnlyWhatWasApproved(TestCase):
         lab.bring_current = lambda program: {"id": program}
         lab.status = lambda program: {"state": "ready", "signIn": "connected", "installed": "1"}
         lab.offers_a_catch_up = lambda program: self.asked.append("offered")
-        self.problem = None
+        self.problem, self.others = None, {}
 
         class Chat:
             def __init__(self, *_):
@@ -443,6 +458,9 @@ class OnlyWhatWasApproved(TestCase):
 
         class Tap:
             launched, problems = [], []
+
+            def others(self):
+                return problem.others
 
             def __init__(self, *_):
                 pass
@@ -483,6 +501,13 @@ class OnlyWhatWasApproved(TestCase):
         self.problem = "ai_task_failed"
         self.run_it("reading")
         self.assertEqual(self.asked, ["begun", story.LOOK_UP])
+
+    def test_a_start_the_lab_doesnt_know_ends_the_chat(self):
+        self.others = {"unknown": 1}
+        record = self.run_it("reading")
+        self.assertEqual(self.asked, ["begun", story.LOOK_UP])
+        self.assertIn("in a way the lab doesn't know", record["problem"])
+        self.assertFalse(record["checks"]["no other start of the program asked anything"])
 
     def test_the_lab_asks_about_the_book_unless_told_otherwise(self):
         source = (ROOT / "tools/dev/chat_lab.py").read_text()

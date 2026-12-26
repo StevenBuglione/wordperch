@@ -12,6 +12,7 @@ import socket
 import struct
 import threading
 import time
+from collections import Counter
 
 # Fields whose words say what a frame is. Every other text is kept as its length.
 TELLING = {"type", "subtype", "status", "role", "stop_reason", "item_type", "server", "permissionMode", "is_error"}
@@ -190,6 +191,22 @@ def answers(program, command):
     return command[:1] == ["exec"]
 
 
+def without_a_question(program, command):
+    """What a start that asks no model is for. None: the lab doesn't know it, so it may have asked something."""
+    if answers(program, command):
+        return None
+    if program == "claude" and command[:3] == ["auth", "status", "--json"]:
+        return "sign-in check"
+    if command == ["--version"]:
+        return "version"
+    if program == "claude" and command[:3] == ["--print", "--input-format", "stream-json"] and "--mcp-config" in command \
+            and command[command.index("--mcp-config") + 1] == '{"mcpServers":{}}':
+        return "list of models"
+    if program == "codex" and command == ["debug", "models", "--bundled"]:
+        return "list of models"
+    return None
+
+
 class Tap:
     """Every container the lab's server starts, and the standard output of those that answer."""
 
@@ -201,6 +218,11 @@ class Tap:
         self.on = True
         self.thread = threading.Thread(target=self._watch, daemon=True)
         self.thread.start()
+
+    def others(self):
+        """The starts that didn't answer a question, by what they were for."""
+        with self.lock:
+            return dict(Counter(one["without"] or "unknown" for one in self.launched if not one["answers"]))
 
     def close(self):
         self.on = False
@@ -243,7 +265,8 @@ class Tap:
             return
         answering = answers(program, arguments)
         with self.lock:
-            self.launched.append({"program": program, "answers": answering, "at": at})
+            self.launched.append({"program": program, "answers": answering, "at": at,
+                                  "without": without_a_question(program, arguments)})
         if not answering:
             return
         token = re.search(r"Bearer (wpt_[A-Za-z0-9_-]+)", name)

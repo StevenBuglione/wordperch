@@ -70,6 +70,8 @@ The result names the Git revision and the SHA-256 of the server and the plugin.
 
 **Catch me up** needs the owner's approval of its own, so no other chat can send it: the lab refuses that request before it leaves. A failed answer ends the chat. The chat also ends when Claude reports paid extra usage.
 
+The server also starts a program without a question, to check the sign-in or list its models. The lab names each of these starts in its result. If one has a form the lab doesn't know, the chat ends and fails.
+
 **What it keeps.** The lab listens to the standard output of the containers that answer, and to no sign-in, account check or standard error. It keeps field names, kinds and counts, never the program's text. The result also holds the made-up chat as the app shows it. An answer's token stays in memory: a small probe on the lab's own network asks for the list of tools before and after the stop.
 
 **Live chats · December 23, 2026.** The owner approved two chats with each program. All four ended in the first question, and none of them tested the fixes in `0dbacaaef`: `chat run` still used the plugins and the server from the day's setup. Neither the later questions nor thinking was seen.
@@ -83,7 +85,7 @@ The plugins accept these forms since `0dbacaaef`. Their tests replay them with m
 
 ChatGPT's tools failed because the answer was already over. Codex adds the field `mcp/www_authenticate`, holding a list, to a failed call only when the server answered 401 (`rmcp_client.rs`, `rust-v0.180.0`). The recorded calls have a field of that length and form, and WordPerch ends an answer's token with the answer. No second cause was found. A book tool that succeeds through Codex is still unproven live.
 
-**Rehearsal · December 26, 2026.** The whole path ran with stand-ins in the virtual machine, from a lab that the build of `ee409e878` had set up. Today's server updated its database, renewed the owner, gave the reader a WordPerch account and updated both plugins, to Claude 1.1.3 and ChatGPT 1.2.0. The sign-ins stayed. Each program then had the four chats `reading`, `earlier`, `stop` and `catchup`, and every check held. `reading` started the program twice and `catchup` once. A chat without a new approval was refused. This shows that the lab and our own code work. It says nothing about the real programs.
+**Rehearsal · December 26, 2026.** The whole path ran with stand-ins in the virtual machine, from a lab that the build of `ee409e878` had set up. Today's server updated its database, renewed the owner, gave the reader a WordPerch account and updated both plugins, to Claude 1.1.3 and ChatGPT 1.2.0. The sign-ins stayed. Each program then had the four chats `reading`, `earlier`, `stop` and `catchup`, and every check held. `reading` asked two questions and `catchup` made one request. Every other start of a program was a sign-in check or a list of models. A chat without a new approval was refused. This shows that the lab and our own code work. It says nothing about the real programs.
 
 One thing to look for in the live chat: the app orders thinking and tools as they reach the server. A stand-in that called a tool in the same instant as its last thought had the two shown the other way round once, on the slow virtual machine. The stand-ins now wait 0.4 seconds, as a model does while it writes a call.
 

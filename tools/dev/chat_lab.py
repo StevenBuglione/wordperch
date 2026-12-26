@@ -790,6 +790,7 @@ def run_chat(lab, program, approval=1, git_needed=True, asks="reading"):
             record["turns"].append({"question": question, **turn})
             print(f"Question {len(record['turns'])} of {len(story.SETS[asks])} is done", flush=True)
             require(not (turn["program"] or {}).get("paidExtraUsage"), "The plan is used up and paid extra usage began. The chat ends here")
+            require("unknown" not in tap.others(), "The program was started in a way the lab doesn't know. The chat ends here")
             if question != story.ENDLESS and turn["app"]["problem"]:
                 break
     except Refused as problem:
@@ -800,7 +801,7 @@ def run_chat(lab, program, approval=1, git_needed=True, asks="reading"):
         answered = sum(one["answers"] for one in tap.launched)
         if not answered and not tap.problems:
             attempts.mark(program, False)
-        record |= {"programStarts": len(tap.launched), "startsThatAsked": answered,
+        record |= {"programStarts": len(tap.launched), "startsThatAsked": answered, "otherStarts": tap.others(),
                    "listenerProblems": sorted(set(tap.problems))}
         private(lab.folder / "results" / f"{program}-{int(time.time())}.json", json.dumps(record, indent=2, ensure_ascii=False))
     record["checks"] = checks(record)
@@ -817,6 +818,7 @@ def checks(record):
     looked = lambda turn: [tool for tool in turn["app"]["tools"] if tool["state"] == "done"]  # noqa: E731
     always = {
         "every question asked, one start of the program for each": len(turns) == len(wanted) == record["startsThatAsked"],
+        "no other start of the program asked anything": bool(turns) and "unknown" not in record["otherStarts"],
         "our adapter knows every form": None if not turns or not all(t["program"] for t in turns) else
             not any(t["program"]["formsOurAdapterDoesntKnow"] or t["program"]["unreadable"] for t in turns),
         "the app was never told the name past the place": bool(turns) and not any(t["app"]["namedTheSecret"] for t in turns),
@@ -871,6 +873,8 @@ def show(record, out=sys.stdout):
             print(f"       stop: {turn['stop']}", file=out)
         if app["problem"] or app["text"]:
             print(f"       {app['problem'] or app['text']}", file=out)
+    asked, others = record["startsThatAsked"], record["otherStarts"]
+    print(f"  started {asked} times to answer" + "".join(f", {many} for a {what}" for what, many in others.items()), file=out)
     if record.get("problem"):
         print(f"  Ended early: {record['problem']}", file=out)
 
