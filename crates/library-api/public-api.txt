@@ -522,6 +522,7 @@ people::trait PortraitFiles::fn read (& self , version : & str , size : Size) ->
 recordings::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Recording { pub id : String , pub alone : bool , pub playable : bool , # [serde (skip_serializing_if = "Option::is_none")] pub narrator : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub length_ms : Option < i64 > , # [serde (skip_serializing_if = "Option::is_none")] pub left_ms : Option < i64 > , # [serde (skip_serializing_if = "Option::is_none")] pub percent : Option < i32 > , pub latest : bool , # [serde (skip)] pub saved_at : Option < i64 > , }
 recordings::trait Recordings< D : Db >
 recordings::trait Recordings< D : Db >::fn audiobooks_of (db : & D :: Conn , book : & str) -> Result < Vec < String > , D :: Error >
+recordings::trait Recordings< D : Db >::fn book_of (db : & D :: Conn , audiobook : & str) -> Result < Option < String > , D :: Error >
 recordings::trait Recordings< D : Db >::fn listening (db : & D :: Conn , view : & View , principal : & str) -> Result < Vec < (String , i64) > , D :: Error >
 recordings::trait Recordings< D : Db >::fn recorded (db : & D :: Conn , view : & View) -> Result < Vec < String > , D :: Error >
 recordings::trait Recordings< D : Db >::fn recordings (db : & D :: Conn , view : & View , principal : & str , books : & [& str] ,) -> Result < HashMap < String , Recording > , D :: Error >

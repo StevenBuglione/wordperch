@@ -124,7 +124,7 @@ where
     };
     let file = held(
         "export",
-        R::export(db, READER, "Ada", NOW, &options, crate::export::Notebook::default()),
+        R::export(db, READER, "Ada", NOW, &options, crate::export::Others::default()),
     )?;
     let archive = held("parse", R::parse(&String::from_utf8_lossy(&file.bytes)))?;
     assert_eq!((archive.music.len(), archive.books()), (2, vec![BOOK.to_owned()]));

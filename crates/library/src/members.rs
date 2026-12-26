@@ -130,7 +130,8 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
         };
         let count = if native {
             Some(db.query_row_cached(
-                "SELECT count(*) FROM folder_entry WHERE connection_id=? AND missing_since IS NULL",
+                "SELECT (SELECT count(*) FROM folder_entry WHERE connection_id=?1 AND missing_since IS NULL)
+                    + (SELECT count(*) FROM audiobook WHERE connection_id=?1 AND missing_since IS NULL)",
                 [&m.connection],
                 |r| r.get(0),
             )?)

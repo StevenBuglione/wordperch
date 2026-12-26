@@ -1,3 +1,4 @@
+use crate::recorded::Recording;
 use serde::Deserialize;
 use wordperch_core::db::Db;
 
@@ -56,6 +57,12 @@ pub struct Notebook {
     pub pages: Vec<(String, String)>,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct Others {
+    pub notebook: Notebook,
+    pub recordings: Vec<Recording>,
+}
+
 pub trait Export<D: Db> {
     fn options_checked(this: &Options) -> Result<Options, D::Failure>;
     fn export(
@@ -64,6 +71,6 @@ pub trait Export<D: Db> {
         name: &str,
         now: i64,
         options: &Options,
-        notebook: Notebook,
+        others: Others,
     ) -> Result<File, D::Failure>;
 }

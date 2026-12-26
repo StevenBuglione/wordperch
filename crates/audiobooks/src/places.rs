@@ -189,3 +189,8 @@ pub(crate) fn save(db: &Connection, asked: Asked<'_>, id: &str, new: NewPlace<'_
     }
     Ok(shelf::place(db, asked.reader, recording)?.map_or(Saved::Stale(None), Saved::Saved))
 }
+
+pub(crate) fn forget_library(db: &Connection, library: &str) -> rusqlite::Result<()> {
+    db.execute("DELETE FROM audiobook WHERE connection_id=?", [library])?;
+    Ok(())
+}

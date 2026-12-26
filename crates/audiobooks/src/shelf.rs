@@ -67,6 +67,22 @@ pub(crate) fn playing(db: &Connection, asked: Asked<'_>, id: &str) -> Result<Opt
         .optional()?)
 }
 
+pub(crate) fn like(db: &Connection, asked: Asked<'_>, version: &str, id: &str) -> Result<Option<Playing>> {
+    let sql = format!(
+        "SELECT r.id,r.version {FROM} WHERE {OPEN} AND r.state='ready' AND (r.version=?2 OR b.id=?3)
+         ORDER BY r.version=?2 DESC,b.id=?3 DESC,b.id LIMIT 1"
+    );
+    Ok(db
+        .prepare_cached(&sql)?
+        .query_row(params![libraries(asked)?, version, id], |r| {
+            Ok(Playing {
+                recording: r.get(0)?,
+                version: r.get(1)?,
+            })
+        })
+        .optional()?)
+}
+
 #[expect(
     clippy::option_option,
     reason = "a part that isn't there differs from one whose length is unknown"

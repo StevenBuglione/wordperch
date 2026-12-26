@@ -20,14 +20,14 @@ use crate::{Services, Tested};
 
 const ISBN: &str = "9780306406157";
 
-struct Shelf {
-    house: House,
-    ann: String,
-    bob: String,
-    library: String,
+pub(super) struct Shelf {
+    pub(super) house: House,
+    pub(super) ann: String,
+    pub(super) bob: String,
+    pub(super) library: String,
 }
 
-fn text(title: &str, more: &str) -> Vec<u8> {
+pub(super) fn text(title: &str, more: &str) -> Vec<u8> {
     book::epub(
         &format!("<dc:title>{title}</dc:title><dc:creator>A. Writer</dc:creator><dc:language>en</dc:language>{more}"),
         &format!("The lamp of {title} is lit at dusk. ").repeat(40),
@@ -35,7 +35,7 @@ fn text(title: &str, more: &str) -> Vec<u8> {
 }
 
 impl Shelf {
-    async fn new(isbn: Option<&str>) -> Self {
+    pub(super) async fn new(isbn: Option<&str>) -> Self {
         let mut house = House::new();
         let ann = house.enroll("ann", From::OldApp).await;
         let bob = house.enroll("bob", From::OldApp).await;
@@ -66,7 +66,7 @@ impl Shelf {
         shelf
     }
 
-    fn library(&self, name: &str) -> String {
+    pub(super) fn library(&self, name: &str) -> String {
         let files = self.house.server.library_files();
         fs::create_dir_all(files.root.join(name)).unwrap();
         self.house
@@ -81,21 +81,21 @@ impl Shelf {
             .unwrap()
     }
 
-    fn put(&self, path: &str, bytes: &[u8]) {
+    pub(super) fn put(&self, path: &str, bytes: &[u8]) {
         self.put_in("Shelf", path, bytes);
     }
 
-    fn put_in(&self, library: &str, path: &str, bytes: &[u8]) {
+    pub(super) fn put_in(&self, library: &str, path: &str, bytes: &[u8]) {
         let path = self.house.server.library_files().root.join(library).join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, bytes).unwrap();
     }
 
-    async fn scan(&self) {
+    pub(super) async fn scan(&self) {
         self.scan_one(&self.library).await;
     }
 
-    async fn scan_one(&self, library: &str) {
+    pub(super) async fn scan_one(&self, library: &str) {
         let (server, library) = (Arc::clone(&self.house.server), library.to_owned());
         let listed = library.clone();
         self.house
@@ -111,23 +111,23 @@ impl Shelf {
         assert!(!scanning::look(&self.house.server, listed).await);
     }
 
-    async fn ask(&self, who: &str, method: &str, path: &str, body: Value) -> Reply {
+    pub(super) async fn ask(&self, who: &str, method: &str, path: &str, body: Value) -> Reply {
         self.house.call_from(From::OldApp, (method, path), who, body).await
     }
 
-    async fn get(&self, path: &str) -> Value {
+    pub(super) async fn get(&self, path: &str) -> Value {
         let reply = self.ask(&self.ann, "GET", path, Value::Null).await;
         assert_eq!(reply.status, 200, "{path}: {}", reply.body);
         reply.body
     }
 
-    async fn only(&self) -> Value {
+    pub(super) async fn only(&self) -> Value {
         let books = self.get("books").await;
         assert_eq!(books["total"], json!(1), "{books}");
         books["books"][0].clone()
     }
 
-    async fn listen(&self, part: u32, at: i64) {
+    pub(super) async fn listen(&self, part: u32, at: i64) {
         let recording = self.only().await["recording"]["id"].as_str().unwrap().to_owned();
         let version = self.get(&format!("me/audiobooks/{recording}")).await["version"].clone();
         let me = self.get("me").await["id"].as_str().unwrap().to_owned();
@@ -298,6 +298,14 @@ async fn a_text_and_a_recording_of_the_same_title_wait_for_an_admin() {
         panic!("{matches:?}");
     };
     assert!(!offered.same_library);
+    let admin = |path: &'static str| shelf.ask(&shelf.house.owner, "GET", path, Value::Null);
+    let pair = admin("admin/works/matches").await.body["suggestions"][0].clone();
+    assert_eq!(
+        (&pair["a"]["library"], &pair["b"]["library"]),
+        (&json!("Shelf"), &json!("Shelf"))
+    );
+    let libraries = admin("admin/libraries").await.body;
+    assert_eq!(libraries["libraries"][0]["books"], json!(2), "{libraries}");
     assert_ne!(offered.a.recording, offered.b.recording);
     store
         .write(|tx| <Tested as Services>::LibraryWorks::confirm(tx, &ids[0], &ids[1], now()))

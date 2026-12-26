@@ -32,6 +32,7 @@ pub trait Recordings<D: Db> {
         books: &[&str],
     ) -> Result<HashMap<String, Recording>, D::Error>;
     fn audiobooks_of(db: &D::Conn, book: &str) -> Result<Vec<String>, D::Error>;
+    fn book_of(db: &D::Conn, audiobook: &str) -> Result<Option<String>, D::Error>;
     fn recorded(db: &D::Conn, view: &View) -> Result<Vec<String>, D::Error>;
     fn listening(db: &D::Conn, view: &View, principal: &str) -> Result<Vec<(String, i64)>, D::Error>;
 }

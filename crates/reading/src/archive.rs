@@ -30,6 +30,8 @@ pub struct Archive {
     pub goals: Option<Goals>,
     pub shelves: Vec<Shelf>,
     pub music: Vec<crate::music::Music>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub recordings: Vec<wordperch_reading_api::recorded::Recording>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notebook: Option<serde_json::Value>,
 }
@@ -153,6 +155,7 @@ impl Archive {
         self.reading_time.retain(|t| t.book_id == book);
         self.finishes.retain(|f| f.book_id == book);
         self.music.retain(|m| m.book_id == book);
+        self.recordings.retain(|r| r.book_id == book);
         self.goals = None;
         self
     }
@@ -312,6 +315,7 @@ pub fn archive<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
         goals,
         shelves: kept,
         music,
+        recordings: Vec::new(),
         notebook: None,
     })
 }

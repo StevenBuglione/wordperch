@@ -2,7 +2,7 @@ use std::fmt::Debug;
 
 use wordperch_core::db::Db;
 
-use crate::{Asked, Audiobooks, Guard, NewMusic, NewPlace, Page, Saved};
+use crate::{Asked, Audiobooks, Guard, Kept, NewMusic, NewPlace, Page, Saved};
 
 const NOBODY: Asked<'_> = Asked {
     reader: "someone",
@@ -23,6 +23,8 @@ where
     assert!(held("part", T::part(db, NOBODY, "unknown", 0))?.is_none());
     assert!(held("cover", T::cover(db, NOBODY, "unknown"))?.is_none());
     assert!(held("music", T::music(db, NOBODY, "unknown"))?.is_none());
+    assert_eq!(held("exported", T::exported(db, "someone"))?, Vec::new());
+    assert!(T::forget_library(db, "unknown").is_ok());
     Ok(())
 }
 
@@ -53,6 +55,17 @@ where
         on: Some(true),
     };
     assert!(held("music", T::choose_music(tx, NOBODY, "unknown", on, 1))?.is_none());
+    let kept = Kept {
+        book_id: String::new(),
+        title: "The Tide".to_owned(),
+        audiobook_id: "unknown".to_owned(),
+        version: String::new(),
+        narrator: None,
+        place: None,
+        music: Vec::new(),
+    };
+    let restored = held("restore", T::restore(tx, NOBODY, &[kept], 1))?;
+    assert_eq!(restored.missing, ["The Tide"]);
     Ok(())
 }
 

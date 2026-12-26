@@ -10,6 +10,7 @@ use wordperch_core::db::Db;
 use wordperch_folders_api::audio::Audio;
 use wordperch_folders_api::{Job, Shelved};
 use wordperch_reading_api::music::{Choice, Chosen};
+use wordperch_reading_api::recorded::{Recording as Kept, Restored};
 
 pub type Told = Option<Vec<Option<Recording>>>;
 
@@ -166,6 +167,9 @@ pub trait Audiobooks<D: Db> {
     fn shelved(db: &D::Conn, libraries: &[String]) -> Result<Vec<Shelved>, D::Failure>;
     fn start_over(db: &D::Conn, reader: &str, audiobooks: &[String]) -> Result<(), D::Error>;
     fn forget(db: &D::Conn, reader: &str, audiobooks: &[String]) -> Result<(), D::Error>;
+    fn forget_library(db: &D::Conn, library: &str) -> Result<(), D::Error>;
+    fn exported(db: &D::Conn, reader: &str) -> Result<Vec<Kept>, D::Failure>;
+    fn restore(tx: &D::Tx<'_>, asked: Asked<'_>, kept: &[Kept], now: i64) -> Result<Restored, D::Failure>;
     fn is_one(db: &D::Conn, id: &str) -> Result<bool, D::Error>;
     fn audiobook(db: &D::Conn, asked: Asked<'_>, id: &str) -> Result<Option<Audiobook>, D::Failure>;
     fn part(db: &D::Conn, asked: Asked<'_>, id: &str, part: u32) -> Result<Option<StoredPart>, D::Failure>;

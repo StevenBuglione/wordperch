@@ -34,7 +34,10 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
             .push(r.get(3)?);
     }
     let mut query = db.prepare_cached(
-        "SELECT c.work_id, b.title, b.isbn, b.connection_id, b.upstream_series,b.upstream_chapter,b.recorded FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id
+        "SELECT c.work_id, b.title, b.isbn, b.connection_id, b.upstream_series,b.upstream_chapter,b.recorded,
+            (SELECT s.library_id FROM catalog_series s WHERE b.connection_id='native-folders'
+                AND s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series)
+         FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id
          WHERE NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.id=c.id) ORDER BY b.rowid",
     )?;
     let rows = query.query_map([], |r| {
@@ -44,8 +47,8 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
             title: r.get(1)?,
             isbn: r.get(2)?,
             writers: writers.get(&key).cloned().unwrap_or_default(),
-            connection: key.0,
             recorded: r.get(6)?,
+            connection: r.get::<_, Option<String>>(7)?.unwrap_or(key.0),
         })
     })?;
     rows.collect()
@@ -175,7 +178,9 @@ fn auto_links(
     joined_to: &dyn Fn(&str, &str) -> String,
 ) -> rusqlite::Result<Vec<AutoLink>> {
     let mut query = db.prepare_cached(
-        "SELECT b.book_id, c.id, c.connection_id, c.link, c.linked_at, b.title FROM library_copy c
+        "SELECT b.book_id, c.id, COALESCE((SELECT s.library_id FROM catalog_series s
+                WHERE c.connection_id='native-folders' AND s.connection_id=c.connection_id
+                    AND s.upstream_id=c.upstream_series), c.connection_id), c.link, c.linked_at, b.title FROM library_copy c
          JOIN catalog_book b ON b.copy_id=c.id WHERE c.link IN ('identifier', 'hash')
          AND NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.id=c.id) ORDER BY c.linked_at DESC",
     )?;

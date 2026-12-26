@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_audiobooks_api::Audiobooks as _;
+use wordperch_library_api::recordings::Recordings as _;
 use wordperch_notebook_api::Notebook as _;
 use wordperch_reading_api::export::Export as _;
 
@@ -122,7 +124,12 @@ pub(super) fn exported<S: Services>(
         archived: (!empty).then_some(archived),
         pages: pages.into_iter().map(|page| (page.file, page.text)).collect(),
     };
-    S::ReadingExport::export(db, reader, name, now, options, notebook)
+    let mut recordings = S::Audiobooks::exported(db, reader)?;
+    for recording in &mut recordings {
+        recording.book_id = S::LibraryRecordings::book_of(db, &recording.audiobook_id)?.unwrap_or_default();
+    }
+    let others = export::Others { notebook, recordings };
+    S::ReadingExport::export(db, reader, name, now, options, others)
 }
 
 async fn by_ticket<S: Services>(api: &Arc<Api<S>>, ticket: &str) -> Result<export::File, Stop> {

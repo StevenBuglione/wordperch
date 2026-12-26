@@ -2,7 +2,7 @@ mod service;
 
 use std::collections::{HashMap, HashSet};
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::catalog::states::BookState;
 pub use wordperch_library_api::recordings::Recording;
@@ -175,6 +175,15 @@ pub fn audiobooks_of(db: &Connection, book: &str) -> rusqlite::Result<Vec<String
     )?
     .query_map([book], |row| row.get(0))?
     .collect()
+}
+
+pub fn book_of(db: &Connection, audiobook: &str) -> rusqlite::Result<Option<String>> {
+    db.prepare_cached(
+        "SELECT b.book_id FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id
+         WHERE b.recorded=1 AND c.upstream_chapter=?",
+    )?
+    .query_row([audiobook], |row| row.get(0))
+    .optional()
 }
 
 pub fn recorded(db: &Connection, view: &View) -> rusqlite::Result<Vec<String>> {

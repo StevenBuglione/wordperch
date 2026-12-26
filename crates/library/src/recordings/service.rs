@@ -22,6 +22,11 @@ impl wordperch_library_api::recordings::Recordings<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn book_of(db: &Connection, audiobook: &str) -> rusqlite::Result<Option<String>> {
+        super::book_of(db, audiobook)
+    }
+
+    #[inline]
     fn recorded(db: &Connection, view: &View) -> rusqlite::Result<Vec<String>> {
         super::recorded(db, view)
     }

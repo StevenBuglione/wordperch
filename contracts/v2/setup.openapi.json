@@ -19162,7 +19162,7 @@
           "finishes": {"type": "integer"},
           "goals": {"type": "integer"},
           "shelves": {"type": "integer", "description": "Collections and smart shelves put back."},
-          "music": {"type": "integer", "description": "Books and chapters whose chosen music was put back."},
+          "music": {"type": "integer", "description": "Books, recordings and chapters whose chosen music was put back."},
           "pages": {"type": "integer", "description": "Notebook pages that were put back."},
           "alreadyHere": {"type": "integer"},
           "missingBooks": {"type": "array", "items": {"type": "string"}},

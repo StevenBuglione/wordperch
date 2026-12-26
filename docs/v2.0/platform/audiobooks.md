@@ -86,10 +86,17 @@ What a reader chooses for a recording belongs to the recording and not to the te
 
 `python3 tests/integration/flutter_two_sounds.py` plays a generated book and generated music at once in the reader's own audio player and checks that both advance and that stopping one leaves the other playing. It also starts a second file partway in at triple speed. On 25 December 2026 it passed in Chromium 156, WebKit 27.2 on Linux, the Android phone and TV emulators, and the iPhone simulator. It has not run on a real iPhone or a real TV. WebKit on Linux needs GStreamer's base and good plugins on `GST_PLUGIN_SYSTEM_PATH_1_0`.
 
+## In the reader's own data
+
+- `wordperch.json` has a `recordings` list: for each recording, its place, the music chosen for all of it and for single chapters, the book it belongs to and the `version` of its files. Like for a text, whether music was on isn't in it. The export also has `recordings.csv` with the places in plain words.
+- An import looks for a recording with the same `version` in the libraries the reader may open. The version comes from the files themselves, so another server with the same files matches. Otherwise it looks for the same audiobook ID, and then puts back the place and the music for the whole recording, but not for chapters, which may have moved. What is already there stays. A recording that isn't there is named among the missing books.
+- Forgetting a book, removing an account and removing a library each delete the places, the receipts and the music that belong to it. If a removed library is added again, its recordings are new, and an earlier export finds them by `version`.
+
 ## Code and checks
 
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
 - `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart` in `apps/flutter`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
+- `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and presses the buttons on its lock screen. The simulator's iOS must not be newer than Xcode's.
 - The test files are generated tones: see [the fixtures](../../../tests/fixtures/README.md).

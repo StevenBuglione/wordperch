@@ -1,5 +1,6 @@
 use workspace_hack as _;
 
+mod archive;
 mod entries;
 mod grouping;
 mod music;
@@ -17,6 +18,7 @@ use wordperch_audiobooks_api::{
 use wordperch_folders_api::audio::Audio;
 use wordperch_folders_api::{Job, Shelved};
 use wordperch_reading_api::music::Chosen;
+use wordperch_reading_api::recorded::{Recording, Restored};
 use wordperch_store::{Result, Sqlite, Store};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -52,6 +54,21 @@ impl wordperch_audiobooks_api::Audiobooks<Sqlite> for Audiobooks {
     #[inline]
     fn forget(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<()> {
         places::forget(db, reader, audiobooks)
+    }
+
+    #[inline]
+    fn forget_library(db: &Connection, library: &str) -> rusqlite::Result<()> {
+        places::forget_library(db, library)
+    }
+
+    #[inline]
+    fn exported(db: &Connection, reader: &str) -> Result<Vec<Recording>> {
+        archive::exported(db, reader)
+    }
+
+    #[inline]
+    fn restore(tx: &Transaction<'_>, asked: Asked<'_>, kept: &[Recording], now: i64) -> Result<Restored> {
+        archive::restore(tx, asked, kept, now)
     }
 
     #[inline]
