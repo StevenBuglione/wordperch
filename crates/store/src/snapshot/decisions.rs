@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 194] = [
+const AS_IN_THE_BACKUP: [&str; 202] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -89,6 +89,14 @@ const AS_IN_THE_BACKUP: [&str; 194] = [
     "folder_pending",
     "folder_source",
     "found_detail",
+    "helper",
+    "helper_due",
+    "helper_reader",
+    "helper_row",
+    "helper_run",
+    "helper_run_row",
+    "helper_server",
+    "helper_version",
     "highlight_day",
     "home_book_tags",
     "home_date",

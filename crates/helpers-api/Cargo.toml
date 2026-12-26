@@ -1,0 +1,22 @@
+[package]
+name = "wordperch-helpers-api"
+description = "The helpers contract: what a reader keeps running, when it is due and what it did."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[features]
+contract = []
+
+[dependencies]
+wordperch-core = { path = "../core" }
+wordperch-creations-api = { path = "../creations-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

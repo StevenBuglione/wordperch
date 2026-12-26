@@ -1,0 +1,151 @@
+{
+  "format": 1,
+  "name": "Libro del domingo",
+  "icon": "moon",
+  "choices": {
+    "evening": {
+      "label": "Cuánto dura una tarde",
+      "kind": "minutes",
+      "start": 180,
+      "least": 30,
+      "most": 600
+    },
+    "shelf": {
+      "label": "Qué colección",
+      "kind": "shelf",
+      "optional": true
+    }
+  },
+  "lists": {
+    "picks": {
+      "label": "Elegidos hasta ahora",
+      "fields": {
+        "book": "book",
+        "day": "date"
+      },
+      "once": [
+        "book"
+      ],
+      "most": 60
+    }
+  },
+  "rules": [
+    {
+      "id": "pick",
+      "when": [
+        {
+          "time": {
+            "every": "week",
+            "day": "sunday",
+            "at": "16:00"
+          }
+        },
+        {
+          "press": "Elegir otro"
+        }
+      ],
+      "look": [
+        {
+          "as": "unread",
+          "from": "books",
+          "shelf": {
+            "choice": "shelf"
+          },
+          "where": [
+            {
+              "field": "state",
+              "is": "not-started"
+            },
+            {
+              "field": "minutes",
+              "at-most": {
+                "choice": "evening"
+              }
+            }
+          ]
+        },
+        {
+          "as": "before",
+          "from": {
+            "list": "picks"
+          }
+        }
+      ],
+      "work": [
+        {
+          "as": "fresh",
+          "without": {
+            "of": "unread",
+            "field": "book",
+            "in": "before",
+            "match": "book"
+          }
+        },
+        {
+          "as": "tonight",
+          "pick": {
+            "of": "fresh",
+            "count": 1
+          }
+        }
+      ],
+      "then": [
+        {
+          "for": "tonight",
+          "put": {
+            "list": "picks",
+            "row": {
+              "book": {
+                "row": "book"
+              },
+              "day": {
+                "now": "today"
+              }
+            }
+          }
+        },
+        {
+          "for": "tonight",
+          "message": {
+            "text": "Para esta tarde: {row.title}. Dura {row.minutes}."
+          }
+        }
+      ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "latest",
+          "from": {
+            "list": "picks"
+          },
+          "sort": {
+            "by": "day",
+            "down": true
+          },
+          "most": 6
+        }
+      ],
+      "parts": [
+        {
+          "each": "latest",
+          "book": {
+            "book": {
+              "row": "book"
+            },
+            "note": "{row.day}"
+          }
+        },
+        {
+          "button": {
+            "press": "pick"
+          }
+        }
+      ],
+      "empty": "Aquí verás tu próximo libro para la tarde del domingo."
+    }
+  ]
+}

@@ -57,6 +57,16 @@ impl<'a> Env<'a> {
         }
     }
 
+    pub(crate) fn book(&self) -> Option<String> {
+        let Some(Here::Row(row)) = &self.here else {
+            return None;
+        };
+        row.values.values().find_map(|value| match value {
+            Value::Book(book) => Some(book.clone()),
+            Value::Text(_) | Value::Number(_) | Value::Day(_) | Value::YesNo(_) => None,
+        })
+    }
+
     pub(crate) fn inside(&self, here: Here) -> Self {
         Self {
             asked: self.asked,

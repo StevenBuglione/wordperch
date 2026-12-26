@@ -47,7 +47,9 @@ wordperch-harness-api = { path = "../harness-api" }
 # The plugin routes' reply types (M9 slice 6).
 wordperch-contract = { path = "../contract" }
 wordperch-content = { path = "../content" }
+wordperch-creations-api = { path = "../creations-api" }
 wordperch-crypto = { path = "../crypto" }
+wordperch-helpers-api = { path = "../helpers-api" }
 wordperch-core = { path = "../core" }
 wordperch-jobs-api = { path = "../jobs-api" }
 wordperch-manager-api = { path = "../manager-api" }
@@ -81,7 +83,9 @@ wordperch-plugins-api = { path = "../plugins-api" }
 [dev-dependencies]
 wordperch-address = { path = "../address" }
 wordperch-backup-storage = { path = "../backup-storage" }
+wordperch-creations = { path = "../creations" }
 wordperch-folders = { path = "../folders" }
+wordperch-helpers = { path = "../helpers" }
 wordperch-intelligence = { path = "../intelligence" }
 wordperch-providers = { path = "../providers" }
 wordperch-mcp = { path = "../mcp" }

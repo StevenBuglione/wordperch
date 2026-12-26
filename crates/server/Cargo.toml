@@ -37,8 +37,10 @@ tokio = { version = "1", features = ["macros", "net", "process", "rt-multi-threa
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter"] }
 wordperch-accounts = { path = "../accounts" }
+wordperch-creations = { path = "../creations" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
+wordperch-helpers = { path = "../helpers" }
 wordperch-http = { path = "../http" }
 wordperch-backup-storage = { path = "../backup-storage" }
 wordperch-jobs = { path = "../jobs" }
@@ -78,6 +80,8 @@ rusqlite.workspace = true
 sha2 = "0.11"
 tempfile = "3"
 wordperch-content = { path = "../content" }
+wordperch-creations-api = { path = "../creations-api" }
+wordperch-helpers-api = { path = "../helpers-api" }
 wordperch-manager = { path = "../manager" }
 wordperch-permissions-api = { path = "../permissions-api" }
 wordperch-plugins-api = { path = "../plugins-api" }

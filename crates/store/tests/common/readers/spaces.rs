@@ -124,6 +124,46 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM notebook_question_settled ORDER BY question_id"),
     },
     Fact {
+        name: "the helpers a reader keeps",
+        since: super::HELPERS,
+        sql: Sql::Same("SELECT * FROM helper ORDER BY id"),
+    },
+    Fact {
+        name: "what a helper said each time it was kept",
+        since: super::HELPERS,
+        sql: Sql::Same("SELECT * FROM helper_version ORDER BY helper_id, version"),
+    },
+    Fact {
+        name: "when a helper is next due",
+        since: super::HELPERS,
+        sql: Sql::Same("SELECT * FROM helper_due ORDER BY helper_id, rule, nth"),
+    },
+    Fact {
+        name: "what a helper has collected",
+        since: super::HELPERS,
+        sql: Sql::Same("SELECT * FROM helper_row ORDER BY helper_id, list, position"),
+    },
+    Fact {
+        name: "each time a helper ran",
+        since: super::HELPERS,
+        sql: Sql::Same("SELECT * FROM helper_run ORDER BY id"),
+    },
+    Fact {
+        name: "the rows a run changed",
+        since: super::HELPERS,
+        sql: Sql::Same("SELECT * FROM helper_run_row ORDER BY run_id, position"),
+    },
+    Fact {
+        name: "where a reader's clock is",
+        since: super::HELPERS,
+        sql: Sql::Same("SELECT * FROM helper_reader ORDER BY principal_id"),
+    },
+    Fact {
+        name: "whether helpers are off for everybody",
+        since: super::HELPERS,
+        sql: Sql::Same("SELECT * FROM helper_server ORDER BY id"),
+    },
+    Fact {
         name: "the series a book is shown in",
         since: super::FITTED_BOOKS,
         sql: Sql::Same("SELECT * FROM copy_series ORDER BY copy_id"),

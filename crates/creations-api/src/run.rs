@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::format::ChoiceKind;
+use crate::format::{ChoiceKind, Creation};
 use crate::library::{Row, Value};
 
 pub type Kept = BTreeMap<String, Vec<Row>>;
@@ -88,7 +88,10 @@ pub enum Shown {
         aside: Option<String>,
         words: Option<String>,
     },
-    Quote(String),
+    Quote {
+        text: String,
+        book: Option<String>,
+    },
     Row {
         label: String,
         value: String,
@@ -129,6 +132,18 @@ pub struct Said {
 }
 
 pub type Sentence = Vec<Said>;
+
+#[derive(Debug, Clone, Copy)]
+pub enum Around<'a> {
+    Day { day: i64, today: i64 },
+    Moment { day: i64, today: i64, minute: u16 },
+    Length(i64),
+    OneOf(usize),
+    First(&'a Creation),
+    Before(&'a Creation),
+    May(&'a Creation),
+    Stopped,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pickable {

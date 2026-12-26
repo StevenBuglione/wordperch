@@ -13,7 +13,7 @@ use workspace_hack as _;
 
 use wordperch_creations_api::format::{Creation, Place};
 use wordperch_creations_api::library::{Assistant, Library, Value};
-use wordperch_creations_api::run::{Asked, Before, Change, Kept, Language, Plain, Ran, Shown, Stopped, Turn};
+use wordperch_creations_api::run::{Around, Asked, Before, Change, Kept, Language, Plain, Ran, Shown, Stopped, Turn};
 use wordperch_creations_api::{Need, Problem};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -33,6 +33,11 @@ impl wordperch_creations_api::Creations for Creations {
     #[inline]
     fn plain(creation: &Creation, chosen: &BTreeMap<String, String>, language: Language) -> Plain {
         plain::plain(creation, chosen, language)
+    }
+
+    #[inline]
+    fn around(around: Around<'_>, language: Language) -> String {
+        plain::around(around, language)
     }
 
     #[inline]

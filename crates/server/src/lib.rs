@@ -119,6 +119,8 @@ impl wordperch_http::Services for Wired {
     type PluginRegistries = wordperch_plugins::registry::Registries;
     type PluginMarket = wordperch_plugins::market::Market;
     type Music = wordperch_music::Music;
+    type Creations = wordperch_creations::Creations;
+    type Helpers = wordperch_helpers::Helpers<Self::Creations>;
     type Notebook = wordperch_notebook::Notebook;
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;

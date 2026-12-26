@@ -123,6 +123,7 @@
     {"installed_rank": 121, "version": "137", "description": "looked up books", "type": "SQL", "script": "V137__looked_up_books.sql", "checksum": -1755135881, "success": true},
     {"installed_rank": 122, "version": "138", "description": "tidied up", "type": "SQL", "script": "V138__tidied_up.sql", "checksum": 365231077, "success": true},
     {"installed_rank": 123, "version": "139", "description": "printed chapters", "type": "SQL", "script": "V139__printed_chapters.sql", "checksum": 804007783, "success": true},
-    {"installed_rank": 124, "version": "140", "description": "chapter question", "type": "SQL", "script": "V140__chapter_question.sql", "checksum": -1649956969, "success": true}
+    {"installed_rank": 124, "version": "140", "description": "chapter question", "type": "SQL", "script": "V140__chapter_question.sql", "checksum": -1649956969, "success": true},
+    {"installed_rank": 125, "version": "143", "description": "helpers", "type": "SQL", "script": "V143__helpers.sql", "checksum": 1313628117, "success": true}
   ]
 }

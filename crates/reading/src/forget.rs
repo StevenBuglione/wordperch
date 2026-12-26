@@ -115,7 +115,10 @@ const BY_BOOK: [&str; 14] = [
     "notebook_page",
 ];
 
-const BY_BOOK_AFTER: [&str; 14] = [
+const BY_BOOK_AFTER: [&str; 17] = [
+    "helper_run_row",
+    "helper_run",
+    "helper_row",
     "reader_open_edition",
     "reader_book_mark",
     "reading_app_download",
@@ -187,7 +190,14 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 96] = [
+const PERSONAL: [&str; 103] = [
+    "helper_run_row",
+    "helper_run",
+    "helper_row",
+    "helper_due",
+    "helper_version",
+    "helper",
+    "helper_reader",
     "development_mode",
     "admin_account",
     "ai_forgotten",

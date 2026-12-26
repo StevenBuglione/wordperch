@@ -1,3 +1,4 @@
+mod around;
 mod calendar;
 mod english;
 mod phrase;
@@ -6,6 +7,7 @@ mod things;
 mod traces;
 mod turning;
 
+pub(crate) use around::around;
 pub(crate) use turning::{chosen_words, turn_of, turned};
 
 use std::collections::BTreeMap;

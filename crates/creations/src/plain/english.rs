@@ -233,9 +233,10 @@ impl Tongue for English {
 
     fn date(&self, day: i64, today: i64) -> String {
         match today - day {
+            -1 => return "Tomorrow".to_owned(),
             0 => return "Today".to_owned(),
             1 => return "Yesterday".to_owned(),
-            2..=6 => return self.weekday(weekday(day)),
+            -6..=-2 | 2..=6 => return self.weekday(weekday(day)),
             _ => {}
         }
         let Civil { year, month, date } = civil(day);

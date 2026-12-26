@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "name": "A line for the morning",
+  "icon": "leaf",
+  "lists": {
+    "lines": {
+      "label": "Lines so far",
+      "fields": {
+        "quote": "quote",
+        "book": "book",
+        "day": "date"
+      },
+      "once": [
+        "quote"
+      ],
+      "most": 365
+    }
+  },
+  "rules": [
+    {
+      "id": "line",
+      "when": [
+        {
+          "time": {
+            "every": "day",
+            "at": "07:30"
+          }
+        }
+      ],
+      "look": [
+        {
+          "as": "all",
+          "from": "highlights"
+        },
+        {
+          "as": "before",
+          "from": {
+            "list": "lines"
+          }
+        }
+      ],
+      "work": [
+        {
+          "as": "fresh",
+          "without": {
+            "of": "all",
+            "field": "quote",
+            "in": "before",
+            "match": "quote"
+          }
+        },
+        {
+          "as": "today",
+          "pick": {
+            "of": "fresh",
+            "count": 1
+          }
+        }
+      ],
+      "then": [
+        {
+          "for": "today",
+          "put": {
+            "list": "lines",
+            "row": {
+              "quote": {
+                "row": "quote"
+              },
+              "book": {
+                "row": "book"
+              },
+              "day": {
+                "now": "today"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "latest",
+          "from": {
+            "list": "lines"
+          },
+          "sort": {
+            "by": "day",
+            "down": true
+          },
+          "most": 1
+        }
+      ],
+      "parts": [
+        {
+          "each": "latest",
+          "quote": {
+            "text": {
+              "row": "quote"
+            }
+          }
+        }
+      ],
+      "empty": "Highlight something you like, and a line comes back to you each morning."
+    }
+  ]
+}

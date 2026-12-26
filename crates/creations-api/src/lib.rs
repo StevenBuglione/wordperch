@@ -47,6 +47,8 @@ pub trait Creations {
 
     fn plain(creation: &Creation, chosen: &BTreeMap<String, String>, language: run::Language) -> run::Plain;
 
+    fn around(around: run::Around<'_>, language: run::Language) -> String;
+
     fn starts(creation: &Creation) -> BTreeMap<String, library::Value>;
 
     fn chosen_words(

@@ -55,7 +55,10 @@ impl Drawing<'_> {
                 aside: maybe(aside)?,
                 words: maybe(words)?,
             },
-            Draws::Quote(text) => Shown::Quote(env.text(text)?),
+            Draws::Quote(text) => Shown::Quote {
+                text: env.text(text)?,
+                book: env.book(),
+            },
             Draws::Row { label, value } => Shown::Row {
                 label: env.text(label)?,
                 value: env.text(value)?,

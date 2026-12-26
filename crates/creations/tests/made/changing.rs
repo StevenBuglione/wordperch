@@ -202,3 +202,48 @@ fn a_pick_says_how_many_fit_and_which_others() {
     .unwrap();
     assert_eq!((ran.fits, ran.others.len()), (3, 2));
 }
+
+#[test]
+fn what_stands_around_the_sentence_is_said_plainly() {
+    use wordperch_creations_api::run::Around;
+    let (pick, line, close) = (made("sunday-pick"), made("morning-line"), made("nearly-done"));
+    let today = SUNDAY;
+    let moment = |day, minute| Around::Moment { day, today, minute };
+    let all = [
+        (moment(SUNDAY, 960), "Today at 4 pm", "Hoy a las 16:00"),
+        (moment(SUNDAY + 1, 450), "Tomorrow at 7:30 am", "Mañana a las 7:30"),
+        (moment(SUNDAY + 6, 720), "Saturday at noon", "El sábado a las 12:00"),
+        (
+            moment(SUNDAY + 7, 60),
+            "3 January 2027 at 1 am",
+            "3 de enero de 2027 a la 1:00",
+        ),
+        (Around::Day { day: SUNDAY - 1, today }, "Yesterday", "Ayer"),
+        (Around::Length(118), "About 2 hours", "Dura 2 horas"),
+        (Around::OneOf(14), "one of 14 that fit", "uno de 14 que encajan"),
+        (Around::First(&pick), "Your first Sunday", "Tu primer domingo"),
+        (Around::First(&line), "Your first morning", "Tu primera mañana"),
+        (Around::First(&close), "Right now", "Ahora mismo"),
+        (Around::Before(&pick), "Sundays before", "Domingos anteriores"),
+        (Around::Before(&line), "Before", "Antes"),
+        (
+            Around::May(&pick),
+            "It can see your books and how far you are in them. It can’t change anything.",
+            "Puede ver tus libros y por dónde vas en ellos. No puede cambiar nada.",
+        ),
+        (
+            Around::May(&line),
+            "It can see your highlights and notes. It can’t change anything.",
+            "Puede ver tus resaltados y notas. No puede cambiar nada.",
+        ),
+        (
+            Around::Stopped,
+            "It stopped: it didn’t work three times in a row.",
+            "Se ha detenido: no ha funcionado tres veces seguidas.",
+        ),
+    ];
+    for (around, english, spanish) in all {
+        assert_eq!(Made::around(around, Language::English), english);
+        assert_eq!(Made::around(around, Language::Spanish), spanish);
+    }
+}
