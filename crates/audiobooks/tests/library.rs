@@ -410,11 +410,11 @@ fn row(title: &str, part: u32, start: i64, end: i64) -> (String, u32, i64, Optio
     (title.to_owned(), part, start, Some(end))
 }
 
-fn done(home: &Home, revision: u32, correction: Correction<'_>) -> u32 {
-    match home.correct(revision, correction) {
-        Corrected::Done(now) => now.revision,
-        other => panic!("{correction:?} after {revision}: {other:?}"),
-    }
+fn done(home: &Home, revision: u32, correction: Correction<'_>) -> Option<u32> {
+    let Corrected::Done(now) = home.correct(revision, correction) else {
+        return None;
+    };
+    Some(now.revision)
 }
 
 fn with_marks() -> Home {
@@ -437,13 +437,13 @@ const LATER: Correction<'_> = Correction::Start {
 #[test]
 fn a_correction_is_made_once_and_only_where_it_fits() {
     let home = with_marks();
-    assert_eq!(done(&home, 0, MIDDAY), 1);
+    assert_eq!(done(&home, 0, MIDDAY), Some(1));
     assert_eq!(home.correct(0, MIDDAY), Corrected::Changed);
     for start_ms in [0, 40_000, -5] {
         let odd = Correction::Start { chapter: 1, start_ms };
         assert_eq!(home.correct(1, odd), Corrected::Refused, "{start_ms}");
     }
-    assert_eq!(done(&home, 1, LATER), 2);
+    assert_eq!(done(&home, 1, LATER), Some(2));
     let moved = [
         row("Dawn", 0, 0, 25_000),
         row("Midday", 0, 25_000, 40_000),
@@ -456,8 +456,8 @@ fn a_correction_is_made_once_and_only_where_it_fits() {
 fn removed_chapters_leave_their_time_to_the_ones_beside_them() {
     let home = with_marks();
     let remove = |chapter| Correction::Remove { chapter };
-    assert_eq!(done(&home, 0, remove(0)), 1);
-    assert_eq!(done(&home, 1, remove(1)), 2);
+    assert_eq!(done(&home, 0, remove(0)), Some(1));
+    assert_eq!(done(&home, 1, remove(1)), Some(2));
     assert_eq!(home.shown(), [row("Noon", 0, 0, 60_000)]);
     assert_eq!(home.correct(2, remove(0)), Corrected::Refused);
     assert_eq!(home.correct(2, remove(7)), Corrected::Refused);
@@ -469,15 +469,15 @@ fn corrections_are_taken_back_one_by_one() {
     let mut seen = vec![home.shown()];
     let removed = [0, 1].map(|chapter| Correction::Remove { chapter });
     for (revision, correction) in (0..).zip([MIDDAY, LATER].into_iter().chain(removed)) {
-        assert_eq!(done(&home, revision, correction), revision + 1);
+        assert_eq!(done(&home, revision, correction), Some(revision + 1));
         seen.push(home.shown());
     }
     seen.pop();
-    for (revision, before) in (1..=4).zip(seen).rev() {
-        assert_eq!(done(&home, revision, Correction::Undo), revision - 1);
+    for (revision, before) in (1..=4).rev().zip(seen.into_iter().rev()) {
+        assert_eq!(done(&home, revision, Correction::Undo), Some(revision - 1));
         assert_eq!(home.shown(), before);
     }
-    assert_eq!(done(&home, 0, Correction::Undo), 0);
+    assert_eq!(done(&home, 0, Correction::Undo), Some(0));
 }
 
 #[test]
