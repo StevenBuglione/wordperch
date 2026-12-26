@@ -13,7 +13,8 @@ import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
-from unittest import TestCase, main
+from types import SimpleNamespace
+from unittest import TestCase, main, mock
 
 ROOT = Path(__file__).resolve().parents[2]
 import chat_lab  # noqa: E402
@@ -318,7 +319,7 @@ class Results(TestCase):
         self.record = self.chat("stop", look, turn([("get_chapter", "refused")], []) | {"question": story.UNREAD},
                                 turn([], [], stop=self.stop, problem="ai_task_stopped") | {"question": story.ENDLESS})
         self.back = caught_up()
-        self.caught = self.chat("book", *self.record["turns"][:2], self.back)
+        self.caught = self.chat("catchup", self.back)
 
     @staticmethod
     def chat(asks, *turns):
@@ -338,6 +339,13 @@ class Results(TestCase):
         self.record["turns"][0]["app"]["namedTheSecret"] = True
         self.assertEqual(self.failing(), ["the app was never told the name past the place", "a chapter past the place was refused",
                                           "the stopped answer's token worked before and not after"])
+
+    def test_a_chat_about_the_book_needs_no_catch_up(self):
+        self.record = self.chat("reading", *self.record["turns"][:2])
+        self.assertEqual(self.failing(), [])
+        self.assertFalse(any("catch-up" in name for name in chat_lab.checks(self.record)))
+        self.record["startsThatAsked"] = 3
+        self.assertEqual(self.failing(), ["every question asked, one start of the program for each"])
 
     def test_a_catch_up_needs_its_passages_and_nothing_asked_by_looking(self):
         self.record = self.caught
@@ -388,6 +396,97 @@ class Story(TestCase):
 
     def test_a_chat_never_asks_more_than_three_things(self):
         self.assertTrue(all(0 < len(asked) <= 3 for asked in story.SETS.values()))
+
+    def test_a_catch_up_stands_alone(self):
+        self.assertEqual([name for name, asked in story.SETS.items() if story.CATCH_UP in asked], ["catchup"])
+        self.assertEqual(story.SETS["catchup"], (story.CATCH_UP,))
+        self.assertEqual(story.SETS["reading"], (story.LOOK_UP, story.UNREAD))
+
+
+class OnlyWhatWasApproved(TestCase):
+    """The owner's yes to a chat about the book is no yes to a catch-up."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.lab = lab = chat_lab.Lab(Path(folder.name))
+        lab.kept.write_text(json.dumps({"port": 1, "book": "lantern"}))
+        (lab.folder / "results").mkdir()
+        self.asked, self.sent, problem = [], [], self
+        lab.build = lambda git_needed: {"revision": None, "server": "s"}
+        lab.owners = lambda path: {"engine": True}
+        lab.bring_current = lambda program: {"id": program}
+        lab.status = lambda program: {"state": "ready", "signIn": "connected", "installed": "1"}
+        lab.offers_a_catch_up = lambda program: self.asked.append("offered")
+        self.problem = None
+
+        class Chat:
+            def __init__(self, *_):
+                pass
+
+            def begin(self):
+                problem.asked.append("begun")
+
+            def ask(self, question, stop=False):
+                problem.asked.append(question)
+                with problem.assertRaisesRegex(chat_lab.Refused, "no approval for a catch-up"):
+                    lab.mine("books/lantern/catch-up", body={})
+                stopped = {"wasStillWriting": True, "tokenBefore": 200, "tokenAfter": 401} if stop else None
+                told = turn([], [], stop=stopped, problem=problem.problem)
+                told["app"]["earlierChats"] = []
+                return told
+
+            def catch_up(self):
+                lab.mine("books/lantern/catch-up", body={})
+                problem.asked.append(story.CATCH_UP)
+                return {key: value for key, value in caught_up().items() if key != "question"}
+
+        class Tap:
+            launched, problems = [], []
+
+            def __init__(self, *_):
+                pass
+
+            def close(self):
+                pass
+
+        def leaves(request, timeout):
+            self.sent.append((request.get_method(), request.full_url))
+            return contextlib.nullcontext(SimpleNamespace(read=lambda: b"{}", headers={}))
+        for name, stand_in in (("Chat", Chat), ("Tap", Tap), ("load_probe", lambda lab: None), ("OPEN", leaves)):
+            patched = mock.patch.object(chat_lab, name, stand_in)
+            patched.start()
+            self.addCleanup(patched.stop)
+
+    def run_it(self, asks):
+        self.asked.clear()
+        self.sent.clear()
+        with contextlib.redirect_stdout(io.StringIO()):
+            return chat_lab.run_chat(self.lab, "claude", asks=asks)
+
+    def test_a_chat_about_the_book_can_never_send_a_catch_up(self):
+        for asks in ("reading", "stop", "earlier"):
+            chat_lab.Attempts(self.lab.folder).file.unlink(missing_ok=True)
+            self.run_it(asks)
+            self.assertEqual(self.asked, ["begun", *story.SETS[asks]])
+            self.assertEqual(self.sent, [])
+            self.assertFalse(self.lab.may_catch_up)
+
+    def test_a_catch_up_sends_that_one_request_and_no_question(self):
+        self.run_it("catchup")
+        self.assertEqual(self.asked, ["offered", story.CATCH_UP])
+        self.assertEqual(self.sent, [("POST", "http://127.0.0.1:1/api/v2/books/lantern/catch-up")])
+        with self.assertRaisesRegex(chat_lab.Refused, "no approval for a catch-up"):
+            self.lab.mine("books/lantern/catch-up", body={})
+
+    def test_a_failed_answer_ends_the_chat(self):
+        self.problem = "ai_task_failed"
+        self.run_it("reading")
+        self.assertEqual(self.asked, ["begun", story.LOOK_UP])
+
+    def test_the_lab_asks_about_the_book_unless_told_otherwise(self):
+        source = (ROOT / "tools/dev/chat_lab.py").read_text()
+        self.assertIn('choices=story.SETS, default="reading"', source)
 
 
 class TheLabKeepsQuiet(TestCase):

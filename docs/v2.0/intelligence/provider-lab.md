@@ -63,11 +63,12 @@ The result names the Git revision and the SHA-256 of the server and the plugin.
 
 | `--asks` | What happens |
 | --- | --- |
-| `book`, the default | A question that needs several book tools. Then one that asks for chapter 5, which must be refused, and the name must reach the app nowhere. Then the app's **Catch me up** at the end of chapter 3, which is one request with a fixed form. |
+| `reading`, the default | A question that needs several book tools. Then one that asks for chapter 5, which must be refused, and the name must reach the app nowhere. |
 | `stop` | The same two questions, then a long retelling that the lab stops half-way. |
 | `earlier` | One question about an earlier chat of the same book. The answer must link to it. It needs a chat that was answered before. |
+| `catchup` | Only the app's **Catch me up** at the end of chapter 3, which is one request with a fixed form. |
 
-A failed answer ends the chat, except that **Catch me up** is still tried when the program itself failed. The chat also ends when Claude reports paid extra usage.
+**Catch me up** needs the owner's approval of its own, so no other chat can send it: the lab refuses that request before it leaves. A failed answer ends the chat. The chat also ends when Claude reports paid extra usage.
 
 **What it keeps.** The lab listens to the standard output of the containers that answer, and to no sign-in, account check or standard error. It keeps field names, kinds and counts, never the program's text. The result also holds the made-up chat as the app shows it. An answer's token stays in memory: a small probe on the lab's own network asks for the list of tools before and after the stop.
 
@@ -82,7 +83,7 @@ The plugins accept these forms since `0dbacaaef`. Their tests replay them with m
 
 ChatGPT's tools failed because the answer was already over. Codex adds the field `mcp/www_authenticate`, holding a list, to a failed call only when the server answered 401 (`rmcp_client.rs`, `rust-v0.180.0`). The recorded calls have a field of that length and form, and WordPerch ends an answer's token with the answer. No second cause was found. A book tool that succeeds through Codex is still unproven live.
 
-**Rehearsal · December 26, 2026.** The whole path ran with stand-ins in the virtual machine, from a lab that the build of `ee409e878` had set up. Today's server updated its database, renewed the owner, gave the reader a WordPerch account and updated both plugins, to Claude 1.1.3 and ChatGPT 1.2.0. The sign-ins stayed. Each program then had the three chats `book`, `earlier` and `stop`, and every check held. A chat without a new approval was refused. This shows that the lab and our own code work. It says nothing about the real programs.
+**Rehearsal · December 26, 2026.** The whole path ran with stand-ins in the virtual machine, from a lab that the build of `ee409e878` had set up. Today's server updated its database, renewed the owner, gave the reader a WordPerch account and updated both plugins, to Claude 1.1.3 and ChatGPT 1.2.0. The sign-ins stayed. Each program then had the four chats `reading`, `earlier`, `stop` and `catchup`, and every check held. `reading` started the program twice and `catchup` once. A chat without a new approval was refused. This shows that the lab and our own code work. It says nothing about the real programs.
 
 One thing to look for in the live chat: the app orders thinking and tools as they reach the server. A stand-in that called a tool in the same instant as its last thought had the two shown the other way round once, on the slow virtual machine. The stand-ins now wait 0.4 seconds, as a model does while it writes a call.
 

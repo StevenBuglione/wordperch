@@ -57,8 +57,8 @@ MARKS = ("brass compass", "open chapter 5", "retell chapters 1 to 3", "earlier c
 CATCH_UP = "catch me up"
 CATCH_UP_MARK = "You help one reader back into a book"
 
-# What one chat asks, and never more than three things.
-SETS = {"book": (LOOK_UP, UNREAD, CATCH_UP), "stop": (LOOK_UP, UNREAD, ENDLESS), "earlier": (EARLIER,)}
+# What one chat asks, and never more than three things. A catch-up is an approval of its own, so it stands alone.
+SETS = {"reading": (LOOK_UP, UNREAD), "stop": (LOOK_UP, UNREAD, ENDLESS), "earlier": (EARLIER,), "catchup": (CATCH_UP,)}
 
 
 def chapters():

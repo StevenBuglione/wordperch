@@ -17,8 +17,9 @@ this checkout's through the app's own update. It refuses a second chat with a pr
 It repeats a failed run once, and only if no program was started to answer. It keeps the form of what the program sent,
 never its text (chat_lab_frames.py).
 
-`--asks book` (the default) asks two questions and then taps "Catch me up". `--asks stop` ends with a long answer that is
-stopped half-way. `--asks earlier` asks one question about an earlier chat, so it comes after one that was answered.
+`--asks reading` (the default) asks two questions about the book. `--asks stop` adds a long answer that is stopped half-way.
+`--asks earlier` asks one question about an earlier chat, so it comes after one that was answered. `--asks catchup` only
+taps "Catch me up". No other chat can: the lab refuses that request before it leaves.
 
 The lab's server never asks anything by itself: the reader's notes don't keep themselves there, and nothing is looked up
 outside.
@@ -160,6 +161,8 @@ def web_folder(folder):
 class Lab:
     # Notes that keep themselves would send requests nobody approved. Only the notes trial turns them on.
     keeps_notes = False
+    # Only a chat approved as a catch-up may ask for one.
+    may_catch_up = False
 
     def __init__(self, folder):
         self.folder = folder
@@ -402,6 +405,8 @@ class Lab:
         headers = {"Origin": origin, "Content-Type": "application/wasm" if package else "application/json"}
         request = Request(f"{origin}/api/v2/{path}", method=method, headers=headers | ({"Cookie": session} if session else {}),
                           data=package or (json.dumps(body).encode() if body is not None else None))
+        require(self.may_catch_up or request.get_method() == "GET" or "catch-up" not in path,
+                "This chat has no approval for a catch-up, so the lab didn't ask for one")
         try:
             with OPEN(request, timeout=timeout) as reply:
                 data = reply.read()
@@ -756,7 +761,7 @@ def load_probe(lab):
         require(done.returncode == 0, "The lab's own probe couldn't be put in its store")
 
 
-def run_chat(lab, program, approval=1, git_needed=True, asks="book"):
+def run_chat(lab, program, approval=1, git_needed=True, asks="reading"):
     """The questions of one chat, at most three, and what was seen. Stops at the first answer that fails.
 
     Everything that can refuse does so before an attempt is noted."""
@@ -768,7 +773,8 @@ def run_chat(lab, program, approval=1, git_needed=True, asks="book"):
     require(ready["state"] == "ready", f"{PROGRAMS[program]} isn't installed in the lab. The owner runs setup first")
     require(ready["signIn"] == "connected", f"The lab has no working {PROGRAMS[program]} sign-in: {ready['signIn']}")
     load_probe(lab)
-    if story.CATCH_UP in story.SETS[asks]:
+    catching = story.SETS[asks] == (story.CATCH_UP,)
+    if catching:
         lab.offers_a_catch_up(program)
     attempts.begin(program, approval)
     tap = Tap(lab.socket, story.SECRET)
@@ -776,22 +782,20 @@ def run_chat(lab, program, approval=1, git_needed=True, asks="book"):
               "model": MODELS[program] or "the program's own", "build": build, "asks": asks, "turns": []}
     try:
         chat = Chat(lab, program, tap, attempts)
-        chat.begin()
-        failed = None
+        if not catching:
+            chat.begin()
+        lab.may_catch_up = catching
         for question in story.SETS[asks]:
-            if failed and question != story.CATCH_UP:
-                continue
-            turn = chat.catch_up() if question == story.CATCH_UP else chat.ask(question, stop=question == story.ENDLESS)
+            turn = chat.catch_up() if catching else chat.ask(question, stop=question == story.ENDLESS)
             record["turns"].append({"question": question, **turn})
             print(f"Question {len(record['turns'])} of {len(story.SETS[asks])} is done", flush=True)
-            failed = failed or (question != story.ENDLESS and turn["app"]["problem"])
             require(not (turn["program"] or {}).get("paidExtraUsage"), "The plan is used up and paid extra usage began. The chat ends here")
-            # A program that couldn't finish a chat can still show its catch-up. A limit or a lost sign-in ends it all.
-            if failed and not failed.endswith("_failed"):
+            if question != story.ENDLESS and turn["app"]["problem"]:
                 break
     except Refused as problem:
         record["problem"] = str(problem)
     finally:
+        lab.may_catch_up = False
         tap.close()
         answered = sum(one["answers"] for one in tap.launched)
         if not answered and not tap.problems:
@@ -845,7 +849,7 @@ def checks(record):
         "the question about an earlier chat was answered": seen(earlier, lambda t: t["app"]["text"] and not t["app"]["problem"]),
         "the answer links to that chat": seen(earlier, lambda t: t["app"]["earlierChats"]),
     }
-    return always | {"book": looking | catching, "stop": looking | stopping, "earlier": remembering}[record["asks"]]
+    return always | {"reading": looking, "stop": looking | stopping, "earlier": remembering, "catchup": catching}[record["asks"]]
 
 
 def show(record, out=sys.stdout):
@@ -1007,7 +1011,7 @@ def rehearse(programs, out, old):
                         require("already made" in str(why), f"A second chat was refused for another reason: {why}")
                     else:
                         raise Refused("A second chat wasn't refused")
-                    for approval, asks in ((2, "earlier"), (3, "stop")):
+                    for approval, asks in ((2, "earlier"), (3, "stop"), (4, "catchup")):
                         records.append(run_chat(lab, program, approval, git_needed=False, asks=asks))
                         show(records[-1])
                 for program in programs:
@@ -1043,8 +1047,8 @@ def main(arguments=None):
         if name == "run":
             step.add_argument("--approved", nargs="?", const=1, type=int, required=True, metavar="N",
                               help="the owner approved this one chat. N counts the owner's approvals, 1 for the first")
-            step.add_argument("--asks", choices=story.SETS, default="book",
-                              help="two questions and a catch-up, two and a stopped answer, or one about an earlier chat")
+            step.add_argument("--asks", choices=story.SETS, default="reading",
+                              help="two questions about the book, two and a stopped answer, one about an earlier chat, or only a catch-up")
     options = parser.parse_args(arguments)
     os.umask(0o077)
     try:
