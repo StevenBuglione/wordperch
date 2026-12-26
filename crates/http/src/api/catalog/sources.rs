@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 
-use super::{Api, Arc, Reach, Reader, Services, Stop, Upstream, native, query, with_upstream};
+use super::{Api, Arc, Reach, Reader, Services, Stop, Upstream, query, with_upstream};
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::loans::Loans as _;
 use wordperch_library_api::members::Members as _;
 use wordperch_library_provider_api::AgeLimit;
-use wordperch_store::now;
+use wordperch_store::{Error, now};
 
 impl<K> Upstream<K> {
     pub(in crate::api) fn view(&self) -> query::View {
@@ -44,7 +45,7 @@ impl<K> Upstream<K> {
 }
 
 pub(in crate::api) async fn available<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Vec<Reader>, Stop> {
-    if reader.scheduled || reader.grant.key {
+    if reader.grant.key {
         return Ok(vec![reader.clone()]);
     }
     let original = reader.clone();
@@ -55,17 +56,21 @@ pub(in crate::api) async fn available<S: Services>(api: &Arc<Api<S>>, reader: &R
 
 fn linked_sources<S: Services>(db: &rusqlite::Connection, original: &Reader) -> wordperch_store::Result<Vec<Reader>> {
     let grant = &original.grant;
-    S::AccountsReader::sources(db, grant, now())?
+    let connections = if original.scheduled {
+        S::AccountsUpstream::sources_of(db, &grant.id, now())?
+    } else {
+        S::AccountsReader::sources(db, grant, now())?
+    };
+    if original.scheduled && connections.is_empty() {
+        return Err(Error::Failure("sign_in_required"));
+    }
+    connections
         .into_iter()
         .map(|connection| {
             if connection == original.connection {
                 return Ok(original.clone());
             }
-            let linked = if connection == wordperch_folders_api::NATIVE {
-                native::link(grant)
-            } else {
-                S::AccountsUpstream::scheduled(db, &grant.id, &connection)?
-            };
+            let linked = S::AccountsUpstream::scheduled(db, &grant.id, &connection)?;
             Ok(Reader {
                 linked,
                 connection,
@@ -73,6 +78,19 @@ fn linked_sources<S: Services>(db: &rusqlite::Connection, original: &Reader) -> 
             })
         })
         .collect()
+}
+
+fn limit_of_the_missed<S: Services>(
+    db: &rusqlite::Connection,
+    principal: &str,
+    missed: &[String],
+) -> wordperch_store::Result<Option<AgeLimit>> {
+    let mut limit = None;
+    for connection in missed {
+        let known = S::LibraryCatalogSync::state(db, principal, connection)?;
+        limit = strictest(limit, known.and_then(|state| state.limit));
+    }
+    Ok(limit)
 }
 
 fn strictest(a: Option<AgeLimit>, b: Option<AgeLimit>) -> Option<AgeLimit> {
@@ -153,12 +171,20 @@ pub(in crate::api) async fn combined_with<S: Services>(
         first.age = strictest(first.age, access.age);
         first.libraries.extend(access.libraries);
     }
+    let principal = reader.grant.id.clone();
+    let away: Vec<String> = first.missed.iter().map(|(connection, _)| connection.clone()).collect();
+    let (priorities, remembered) = api
+        .db(move |store| {
+            store.read(|db| {
+                let limit = limit_of_the_missed::<S>(db, &principal, &away)?;
+                Ok((S::LibraryMembers::names(db)?, limit))
+            })
+        })
+        .await?;
+    first.age = strictest(first.age, remembered);
     for scope in &mut first.others {
         scope.age = first.age;
     }
-    let priorities = api
-        .db(|store| store.read(|db| Ok(S::LibraryMembers::names(db)?)))
-        .await?;
     first.libraries.sort_by_key(|(id, _)| {
         let owner = query::resolve(&first.source.connection, id);
         let known = owner.as_ref().map(|(c, _)| c);

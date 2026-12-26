@@ -2,7 +2,6 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_notify_api::push::Push as _;
 use wordperch_notify_api::sender::Sender as _;
@@ -15,7 +14,6 @@ use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde_json::Value;
-use wordperch_accounts_api::reader::Grant;
 use wordperch_crypto::webpush::VapidKey;
 use wordperch_net::Policy;
 use wordperch_notify_api::push as devices;
@@ -25,7 +23,8 @@ use wordperch_reading_api::inbox::Inbox;
 use wordperch_store::{Error, now};
 
 use super::account::{Call, Private, Stop, act, finish, no_content, ok, token, trusted, untrusted};
-use super::catalog::{Reader, borrowed_books, scheduled, with_upstream};
+use super::catalog::{borrowed_books, combined, scheduled};
+use super::prepare::still;
 use super::{Api, diagnostics};
 use crate::Services;
 
@@ -313,32 +312,29 @@ async fn deliver<S: Services>(
 async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach, Stop> {
     let reader = match scheduled(api, principal).await {
         Ok(reader) => reader,
-        Err(Stop::Fail(Error::Failure(_))) => return Ok(Reach::Gone),
+        Err(Stop::Fail(Error::Failure(_))) => return unopened(api, principal).await,
         Err(other) => return Err(other),
     };
-    let upstream = match with_upstream(api, &reader).await {
+    let upstream = match combined(api, &reader).await {
         Ok(upstream) => upstream,
-        Err(Stop::Fail(Error::Failure("sign_in_required"))) => return Ok(Reach::Gone),
-        Err(Stop::Fail(Error::Failure(_)) | Stop::Library(_)) => return Ok(Reach::Skip),
+        Err(Stop::Fail(Error::Failure("sign_in_required"))) => return unopened(api, principal).await,
+        Err(Stop::Fail(Error::Failure(_)) | Stop::Library(_) | Stop::Reply(_)) => return Ok(Reach::Skip),
         Err(other) => return Err(other),
     };
+    if upstream.missed.iter().any(|(away, _)| *away == reader.connection) {
+        return Ok(Reach::Skip);
+    }
     let view = upstream.view();
-    let Reader {
-        linked,
-        connection,
-        grant,
-        ..
-    } = reader;
     let inbox = api
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !S::AccountsUpstream::still_current(tx, &linked, &connection)? {
+                if !still::<S>(tx, &reader)? {
                     return Ok(None);
                 }
-                let Grant { id, .. } = grant;
-                let borrowed = borrowed_books::<S>(tx, &id, &view, &connection, now)?;
-                S::ReadingInbox::inbox(tx, &id, None, now, &mut |ids: &[String]| {
+                let id = &reader.grant.id;
+                let borrowed = borrowed_books::<S>(tx, id, &view, &reader.connection, now)?;
+                S::ReadingInbox::inbox(tx, id, None, now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
                         .into_iter()
                         .collect();
@@ -349,5 +345,19 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
             })
         })
         .await?;
-    Ok(inbox.map_or(Reach::Gone, Reach::Inbox))
+    match inbox {
+        Some(inbox) => Ok(Reach::Inbox(inbox)),
+        None => unopened(api, principal).await,
+    }
 }
+
+async fn unopened<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach, Stop> {
+    let principal = principal.to_owned();
+    let remains = api
+        .db(move |store| store.read(|db| S::AccountsReader::still_a_reader(db, &principal)))
+        .await?;
+    Ok(if remains { Reach::Skip } else { Reach::Gone })
+}
+
+#[cfg(test)]
+mod tests;

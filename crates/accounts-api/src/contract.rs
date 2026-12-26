@@ -103,6 +103,8 @@ macro_rules! accounts_contract {
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             sessions::a_reader_session_grants_its_reader_until_sign_out);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
+            sessions::work_without_a_session_opens_only_a_current_readers_libraries);
+        $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             sessions::a_key_grant_has_no_session_digest);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             sessions::a_key_is_created_used_and_revoked);

@@ -151,7 +151,7 @@ pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now
     .ok_or(Error::Failure("sign_in_required"))
 }
 
-const NATIVE: &str = "native-folders";
+pub(crate) const NATIVE: &str = "native-folders";
 
 pub(crate) fn native_access(db: &Connection, principal: &str) -> Result<bool> {
     if !crate::local::enrolled(db, principal)? {
@@ -377,6 +377,15 @@ pub fn active_name(db: &Connection, reader: &str) -> Result<Option<String>> {
             |r| r.get(0),
         )
         .optional()?)
+}
+
+pub fn still_a_reader(db: &Connection, reader: &str) -> Result<bool> {
+    Ok(db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM library_reader r WHERE r.id=?
+         AND (r.active=1 OR r.id IN (SELECT principal_id FROM reader_account)))",
+        [reader],
+        |row| row.get(0),
+    )?)
 }
 
 pub fn active_on(db: &Connection, connection: &str) -> Result<Vec<String>> {
