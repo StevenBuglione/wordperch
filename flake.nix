@@ -639,6 +639,11 @@
           WORDPERCH_BROWSERS = "yes";
           CHROME_BIN = pkgs.lib.getExe pkgs.chromium;
           WEBKIT_BIN = "${pkgs.playwright-driver.passthru.components.webkit}/pw_run.sh";
+          # A builder may have no graphics driver, and WebKit stops without one. This one draws in software everywhere.
+          __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+          LIBGL_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
+          GBM_BACKENDS_PATH = "${pkgs.mesa}/lib/gbm";
+          LIBGL_ALWAYS_SOFTWARE = "1";
         };
         # The gate: stable LLVM, exactly what ships.
         ci = pkgs.mkShell {
