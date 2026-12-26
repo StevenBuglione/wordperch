@@ -85,7 +85,7 @@ Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entr
 
 `nix build "$(tools/dev/rust-flake source)#wordperch-server"` builds the server with stable LLVM, fat LTO and one codegen unit (crane, with the dependency layer cached in the Nix store). Neither forge nor nightly is ever involved.
 
-`tools/dev/rust-gate` runs, in order:
+`tools/dev/rust-gate` runs all of these. `check-lints` runs everything but the tests in 6 and 7, and `check-tests` runs those, so the main gate can do both at once:
 
 1. `cargo fmt --check`
 2. `xtask comments` and `tools/dev/ratchet`: no comments, no baseline grows and no coverage floor falls
