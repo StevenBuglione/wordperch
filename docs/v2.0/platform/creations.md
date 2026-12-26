@@ -253,12 +253,13 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 `crates/creations-api` and `crates/creations` are pure functions: no database, no routes, no migration, and the server doesn't use
 them.
 
-- All twelve examples are read, checked and described in both languages.
+- All twelve examples are read, checked and described in both languages, and so are sentences after a word was changed.
 - Seven of them run against made-up books: Sunday pick, Suspects, Word cards, Book club page, Books I have twice, Read in order, and More by
-  writers I like. The other five are only read, checked and described.
+  writers I like. A year of books and The journey only show something, and that is drawn. A line for the
+  morning, Nearly done and Waiting the longest are only read, checked and described.
 - Tests cover a title that looks like an instruction, a destination made of text, made-up fields and events, an AI's answer with extra
-  fields or an invented quote, a claim its words don't carry, a page that would show a claim without its words, a chapter past the reader's place, going back and starting over, a
-  missing choice, a shared TV without a yes, and undo after a person's own change.
+  fields or an invented quote, a claim its words don't carry, a page that would show a claim without its words, a chapter past the
+  reader's place, going back and starting over, a missing choice, a shared TV without a yes, and undo after a person's own change.
 
 It doesn't show how fast a run is on 20,000 real books, how often an AI writes a valid draft, or how good the second check is. No live
 AI was asked.
