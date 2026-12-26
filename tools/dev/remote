@@ -48,7 +48,9 @@ from pathlib import Path
 
 REPO = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], text=True, capture_output=True, check=True).stdout.strip())
 INVENTORY = Path(os.environ.get("WORDPERCH_MACHINES", Path.home() / ".config/wordperch/machines.toml"))
-SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
+# A connection that has been silent for five minutes is lost, whatever this computer's own SSH settings say. A shorter
+# drop only makes the job's output late.
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=20"]
 
 
 def _load(path):

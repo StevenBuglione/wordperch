@@ -10,9 +10,12 @@ from pathlib import Path
 import runpy
 import secrets
 import shlex
+import shutil
 import signal
+import socket
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -175,6 +178,106 @@ class Limits(unittest.TestCase):
                 self.assertEqual(refused.returncode, 1, command)
                 self.assertNotIn("built", refused.stdout, command)
                 self.assertIn("it needs 99999999 GB", refused.stderr)
+
+
+SSHD = shutil.which("sshd", path=os.pathsep.join([os.environ.get("PATH", ""), "/usr/sbin", "/run/current-system/sw/bin"]))
+START = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); its = tool['execute'].__globals__; "
+         "its['SLICE'] = 'wordperchtest.slice'; its['SSH'][1:1] = ['-F', sys.argv[2]]; "
+         "sys.exit(tool['execute']('there', {'ssh': 'there', 'slots': 2}, sys.argv[3]))")
+
+
+class Line:
+    """A network line to a port on this computer that can go silent and come back, as Wi-Fi does."""
+
+    def __init__(self, port):
+        self.port, self.up = port, threading.Event()
+        self.up.set()
+        self.door = socket.create_server(("127.0.0.1", 0))
+        self.number = self.door.getsockname()[1]
+        threading.Thread(target=self.answer, daemon=True).start()
+
+    def answer(self):
+        with contextlib.suppress(OSError):
+            while True:
+                near = self.door.accept()[0]
+                far = socket.create_connection(("127.0.0.1", self.port))
+                for ends in ((near, far), (far, near)):
+                    threading.Thread(target=self.carry, args=ends, daemon=True).start()
+
+    def carry(self, a, b):
+        with contextlib.suppress(OSError):
+            while data := a.recv(65536):
+                self.up.wait()
+                b.sendall(data)
+        for end in (a, b):
+            with contextlib.suppress(OSError):
+                end.shutdown(socket.SHUT_RDWR)
+
+
+@unittest.skipUnless(systemd() and SSHD, "needs a systemd user session and an SSH server program")
+class OverSsh(unittest.TestCase):
+    """Runs jobs over real SSH, to a server of its own that only this computer reaches, with keys made for the test."""
+
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in ("host", "own"):
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", self.home / name], check=True)
+        with socket.create_server(("127.0.0.1", 0)) as free:
+            port = free.getsockname()[1]
+        (self.home / "sshd").write_text(
+            f"ListenAddress 127.0.0.1\nPort {port}\nHostKey {self.home}/host\nAuthorizedKeysFile {self.home}/own.pub\n"
+            "PidFile none\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n"
+            f"SetEnv HOME={self.home} XDG_RUNTIME_DIR={SESSION['XDG_RUNTIME_DIR']} PATH={os.environ['PATH']}\n")
+        server = subprocess.Popen([SSHD, "-D", "-e", "-f", self.home / "sshd"], stderr=subprocess.DEVNULL)
+        self.addCleanup(server.wait)
+        self.addCleanup(server.terminate)
+        self.line = Line(port)
+        self.addCleanup(self.line.door.close)
+        self.addCleanup(self.line.up.set)
+        # One silent second would end the connection if the tool left the choice to these settings.
+        (self.home / "ssh").write_text(
+            f"Host there\nHostName 127.0.0.1\nPort {self.line.number}\nIdentityFile {self.home}/own\nIdentitiesOnly yes\n"
+            "StrictHostKeyChecking no\nUserKnownHostsFile /dev/null\nLogLevel ERROR\n"
+            "ServerAliveInterval 1\nServerAliveCountMax 1\n")
+        self.until(lambda: self.reached(port), "the SSH server did not start")
+
+    def reached(self, port):
+        with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port), 1):
+            return True
+
+    def until(self, true, why):
+        deadline = time.monotonic() + 30
+        while not true():
+            self.assertLess(time.monotonic(), deadline, why)
+            time.sleep(.05)
+
+    def start(self, command):
+        run = subprocess.Popen([sys.executable, "-c", START, str(ROOT / "tools/dev/remote"), str(self.home / "ssh"), command],
+                               env=SESSION, cwd=ROOT, text=True, stdout=subprocess.PIPE)
+        self.addCleanup(run.stdout.close)
+        self.addCleanup(run.wait)
+        self.addCleanup(run.terminate)
+        self.assertEqual(run.stdout.readline(), "began\n")
+        return run
+
+    def test_a_short_network_drop_does_not_end_the_job(self):
+        run = self.start("echo began; sleep 3; echo went on; exit 7")
+        self.line.up.clear()
+        time.sleep(6)
+        self.assertIsNone(run.poll())
+        self.line.up.set()
+        self.assertEqual((run.stdout.readline(), run.wait(30)), ("went on\n", 7))
+
+    def test_only_the_stopped_job_ends(self):
+        naps = [f"600.{secrets.randbelow(10**9):09}" for _ in range(2)]
+        gone, kept = (self.start(f"echo began; sleep {nap}; echo over") for nap in naps)
+        self.until(lambda: [sleeping(nap) for nap in naps] == [1, 1], "the jobs did not start")
+        gone.send_signal(signal.SIGTERM)
+        self.assertEqual(gone.wait(60), 128 + signal.SIGTERM)
+        self.assertEqual([sleeping(nap) for nap in naps], [0, 1])
+        self.assertIsNone(kept.poll())
+        subprocess.run(["pkill", "-fx", f"sleep {naps[1]}"], check=True)
+        self.assertEqual((kept.stdout.readline(), kept.wait(30)), ("over\n", 0))
 
 
 class Refusals(unittest.TestCase):
