@@ -180,6 +180,7 @@ class _Phone {
     };
     await files.put('book-harbor', jsonEncode(data));
     store.data['saved.placesListed'] = '1';
+    store.data['saved.reader'] = 'ann';
     store.data['saved.books'] = jsonEncode([
       {
         'bookId': 'harbor',
