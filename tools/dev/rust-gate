@@ -11,6 +11,7 @@
 #   tools/dev/rust-gate conformance-build   # only build what the conformance suite runs
 #   tools/dev/rust-gate conformance-run     # only run it, on binaries conformance-build made
 #   tools/dev/rust-gate server-run          # the other checks of a built server and web reader (tests/gate.toml)
+#   tools/dev/rust-gate pages-run           # the reader's pages in Chromium and WebKit (pages-daily: the longer list)
 #   tools/dev/rust-gate large-run           # a library of 20,000 books: instructions per request (large-time: budgets)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -114,6 +115,12 @@ fi
 if [[ ${1:-} == server-run ]]; then
   step server-run
   WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch exec tools/dev/test-files run --server
+fi
+if [[ ${1:-} == pages-run || ${1:-} == pages-daily ]]; then
+  # The reader's pages in Chromium and WebKit, on the same server: a few on each commit, the others once a day.
+  step "$1"
+  [[ $1 == pages-run ]] && group=--pages || group=--daily
+  WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch exec tools/dev/test-files run "$group" "${@:2}"
 fi
 if [[ ${1:-} == large-run || ${1:-} == large-time ]]; then
   # The server on a generated library of 20,000 books (#77), on the comparison's binaries. `large-run` counts each path's

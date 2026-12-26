@@ -43,32 +43,39 @@ MODELS = dict(
     defaults=dict(ask=dict(account="synthetic", model="model")), favorites=[], recent=[])
 
 
+THREADS = "/api/v2/me/ai/threads"
+
+
+def stand_in_account(page, allowed, questions):
+    """An AI account that exists only in this browser. What it is asked is kept in questions, and it never answers."""
+    page.route("**/api/v2/me/ai/models", lambda route: route.fulfill(json=MODELS))
+
+    def start(route):
+        """The server keeps the chat. It doesn't know the synthetic account, so the chat starts without one."""
+        if route.request.method != "POST":
+            return route.fallback()
+        body = {key: value for key, value in route.request.post_data_json.items() if key != "choice"}
+        reply = route.fetch(post_data=json.dumps(body))
+        allowed.add(("POST", THREADS + "/" + reply.json()["id"] + "/messages"))
+        route.fulfill(response=reply)
+
+    def ask(route):
+        questions.append(route.request.post_data_json)
+        route.fulfill(status=503, json=dict(code="unavailable"))
+
+    page.route("**" + THREADS, start)
+    page.route("**" + THREADS + "/*/messages", ask)
+
+
 def verify(engine, width, height, name):
     phone = width < 600
     errors, questions = [], []
-    threads = "/api/v2/me/ai/threads"
-    allowed = {("POST", threads)}
+    allowed = {("POST", THREADS)}
     with reading_server() as (wp, book), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors, allowed_ai_writes=allowed,
                            service_workers="block")
         page.add_init_script(RECOGNIZER.replace("NAME", repr(name)))
-        page.route("**/api/v2/me/ai/models", lambda route: route.fulfill(json=MODELS))
-
-        def start(route):
-            """The server keeps the chat. It doesn't know the synthetic account, so the chat starts without one."""
-            if route.request.method != "POST":
-                return route.fallback()
-            body = {key: value for key, value in route.request.post_data_json.items() if key != "choice"}
-            reply = route.fetch(post_data=json.dumps(body))
-            allowed.add(("POST", threads + "/" + reply.json()["id"] + "/messages"))
-            route.fulfill(response=reply)
-
-        def ask(route):
-            questions.append(route.request.post_data_json)
-            route.fulfill(status=503, json=dict(code="unavailable"))
-
-        page.route("**" + threads, start)
-        page.route("**" + threads + "/*/messages", ask)
+        stand_in_account(page, allowed, questions)
 
         def visit(route):
             page.goto("about:blank")

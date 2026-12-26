@@ -35,76 +35,14 @@ browser = [
   "tests/integration/flutter_browser.py",
 ]
 
-# Tests that another part of the gate runs.
-[[elsewhere]]
-by = "cargo nextest and the doctests in tools/dev/rust-gate"
-files = ["crates/**", "tools/board/**"]
-
-[[elsewhere]]
-by = "cargo test on the plugins' workspace in tools/dev/rust-gate"
-files = ["plugins/**"]
-
-[[elsewhere]]
-by = "tools/dev/rust-gate, on a builder with Nix"
-files = ["tests/integration/test_plugin_kit.py", "tests/integration/test_storage_servers.py"]
-
-[[elsewhere]]
-by = "nix build .#wordperch-address-tests in tools/dev/rust-gate"
-files = ["programs/address/**_test.go"]
-
-[[elsewhere]]
-by = "tools/dev/rust-gate large-run"
-files = ["tests/integration/large_library.py"]
-
-[[elsewhere]]
-by = "tools/dev/rust-gate conformance-run"
-files = ["tests/integration/conformance.py"]
-
-[[elsewhere]]
-by = "flutter test in tools/dev/flutter-review check"
-files = ["apps/flutter/test/**"]
-
-[[elsewhere]]
-by = "tests/integration/flutter_browser.py, in tools/dev/test-files run --browser"
-files = ["apps/flutter/test/browser/**"]
-
-# Files in tests/integration that check nothing themselves.
-[[helper]]
-why = "a stand-in service, a fixture or shared code that the checks import or start"
-files = [
-  "tests/integration/FlutterPushKeys.java",
-  "tests/integration/android_emulator.py",
-  "tests/integration/app_versions.py",
-  "tests/integration/browser.py",
-  "tests/integration/flutter_signin.swift",
-  "tests/integration/intelligence_demo.py",
-  "tests/integration/oidc_provider.py",
-  "tests/integration/receivers.py",
-  "tests/integration/router.py",
-  "tests/integration/seed_managed_kavita.py",
-  "tests/integration/serve.py",
-  "tests/integration/server_doctor.py",
-  "tests/integration/server_image.py",
-  "tests/integration/server_journey.py",
-  "tests/integration/server_nights.py",
-  "tests/integration/server_requests.py",
-  "tests/integration/server_secure.py",
-  "tests/integration/server_setup.py",
-  "tests/integration/server_takeover.nix",
-  "tests/integration/server_takeover_home.py",
-  "tests/integration/server_takeover_parts.py",
-  "tests/integration/server_takeover_programs.py",
-  "tests/integration/server_takeover_releases.py",
-  "tests/integration/servers.py",
-  "tests/integration/study_fixture.py",
-  "tests/integration/tv_study.py",
-  "tests/integration/voice_peer.js",
+# The reader's pages at phone and wide sizes, in Chromium and WebKit from Nix, against the gate's server and web reader.
+# tools/dev/rust-gate pages-run runs these on every commit, so keep them within five minutes.
+pages = [
+  "tests/integration/flutter_links.py",
 ]
 
-# Checks a person starts, and why the gate doesn't.
-[[by_hand]]
-why = "drives a real browser, which the builders don't have"
-files = [
+# The other checks of those pages. tools/dev/main-gate runs them once a day.
+daily = [
   "tests/integration/browser_startup.py",
   "tests/integration/contract_reader.py",
   "tests/integration/flutter_accounts.py",
@@ -177,6 +115,74 @@ files = [
   "tests/integration/typing_handover.py",
 ]
 
+# Tests that another part of the gate runs.
+[[elsewhere]]
+by = "cargo nextest and the doctests in tools/dev/rust-gate"
+files = ["crates/**", "tools/board/**"]
+
+[[elsewhere]]
+by = "cargo test on the plugins' workspace in tools/dev/rust-gate"
+files = ["plugins/**"]
+
+[[elsewhere]]
+by = "tools/dev/rust-gate, on a builder with Nix"
+files = ["tests/integration/test_plugin_kit.py", "tests/integration/test_storage_servers.py"]
+
+[[elsewhere]]
+by = "nix build .#wordperch-address-tests in tools/dev/rust-gate"
+files = ["programs/address/**_test.go"]
+
+[[elsewhere]]
+by = "tools/dev/rust-gate large-run"
+files = ["tests/integration/large_library.py"]
+
+[[elsewhere]]
+by = "tools/dev/rust-gate conformance-run"
+files = ["tests/integration/conformance.py"]
+
+[[elsewhere]]
+by = "flutter test in tools/dev/flutter-review check"
+files = ["apps/flutter/test/**"]
+
+[[elsewhere]]
+by = "tests/integration/flutter_browser.py, in tools/dev/test-files run --browser"
+files = ["apps/flutter/test/browser/**"]
+
+# Files in tests/integration that check nothing themselves.
+[[helper]]
+why = "a stand-in service, a fixture or shared code that the checks import or start"
+files = [
+  "tests/integration/FlutterPushKeys.java",
+  "tests/integration/android_emulator.py",
+  "tests/integration/app_versions.py",
+  "tests/integration/browser.py",
+  "tests/integration/flutter_signin.swift",
+  "tests/integration/intelligence_demo.py",
+  "tests/integration/oidc_provider.py",
+  "tests/integration/receivers.py",
+  "tests/integration/router.py",
+  "tests/integration/seed_managed_kavita.py",
+  "tests/integration/serve.py",
+  "tests/integration/server_doctor.py",
+  "tests/integration/server_image.py",
+  "tests/integration/server_journey.py",
+  "tests/integration/server_nights.py",
+  "tests/integration/server_requests.py",
+  "tests/integration/server_secure.py",
+  "tests/integration/server_setup.py",
+  "tests/integration/server_takeover.nix",
+  "tests/integration/server_takeover_home.py",
+  "tests/integration/server_takeover_parts.py",
+  "tests/integration/server_takeover_programs.py",
+  "tests/integration/server_takeover_releases.py",
+  "tests/integration/servers.py",
+  "tests/integration/study_fixture.py",
+  "tests/integration/tv_study.py",
+  "tests/integration/voice_peer.js",
+  "tests/integration/wording.py",
+]
+
+# Checks a person starts, and why the gate doesn't.
 [[by_hand]]
 why = "measures speed and memory with a folder of 20,000 tracks, and checks nothing"
 files = ["tests/integration/music_scan.py"]

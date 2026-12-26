@@ -11,9 +11,11 @@ import sys
 
 try:
     from playwright.async_api import async_playwright as _async_playwright, expect as async_expect
-    from playwright.sync_api import TimeoutError as BrowserTimeout, expect, sync_playwright as _sync_playwright
+    from playwright.sync_api import (BrowserContext, Locator, Page, TimeoutError as BrowserTimeout, expect,
+                                     sync_playwright as _sync_playwright)
 except ModuleNotFoundError as missing:
     absent = missing
+    BrowserContext = Locator = Page = None
 
     def _sync_playwright():
         raise absent
@@ -23,6 +25,38 @@ except ModuleNotFoundError as missing:
     BrowserTimeout = TimeoutError
 
 __all__ = ["BrowserTimeout", "async_expect", "async_playwright", "expect", "sync_playwright"]
+
+# A builder runs many checks at once, so everything takes longer there. tools/dev/test-files sets this.
+PATIENCE = float(os.environ.get("BROWSER_PATIENCE", "1"))
+SHOWN = 4000
+
+
+def _shows(page):
+    """What a page says, for the log of a check that stopped on it."""
+    try:
+        return f"The page was {page.url.partition('/reader/')[2] or page.url}\n{page.locator('body').aria_snapshot()[:SHOWN]}"
+    except Exception as gone:
+        return f"The page can't be read: {gone}"
+
+
+def _telling(act):
+    def acted(self, *args, **kwargs):
+        try:
+            return act(self, *args, **kwargs)
+        except Exception:
+            print(_shows(self.page), flush=True)
+            raise
+    return acted
+
+
+if _sync_playwright.__module__.startswith("playwright"):
+    for act in ("click", "tap", "wait_for", "fill"):
+        setattr(Locator, act, _telling(getattr(Locator, act)))
+    for kind in (BrowserContext, Page):
+        def patient(self, timeout, _set=kind.set_default_timeout):
+            _set(self, timeout * PATIENCE)
+        kind.set_default_timeout = patient
+    expect.set_options(timeout=5000 * PATIENCE)
 
 PROGRAMS = {"chromium": "CHROME_BIN", "webkit": "WEBKIT_BIN", "firefox": "FIREFOX_BIN"}
 # Only V8 has Intl.v8BreakIterator and only Gecko has mozInnerScreenX. A user agent can be set to anything.

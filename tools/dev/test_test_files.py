@@ -60,6 +60,27 @@ class TestFilesTests(unittest.TestCase):
                 self.assertEqual(1, self.call("run")[0])
                 (self.root / name).unlink()
 
+    def test_a_check_that_opens_a_browser_cannot_be_left_to_a_person(self):
+        name = "tests/integration/reader_check.py"
+        self.write(name, "from browser import expect, sync_playwright\n")
+        self.table(f'[[by_hand]]\nwhy = "takes long"\nfiles = ["{name}"]\n')
+        code, output = self.call("check")
+        self.assertEqual(1, code)
+        self.assertIn(f"{name} opens a browser, which the gate has", output)
+        for table in (f'daily = ["{name}"]\n', f'[[by_hand]]\nwhy = "needs a container engine"\nfiles = ["{name}"]\n'):
+            self.table(table)
+            self.assertEqual(0, self.call("check")[0])
+
+    def test_a_page_check_without_its_browser_says_it_did_not_run(self):
+        for name, text in (("one", "print('fine')"), ("fox", "print('NOT RUN: no Firefox here')")):
+            self.write(f"tests/integration/{name}.py", text + "\n")
+        self.table('pages = ["tests/integration/one.py", "tests/integration/fox.py"]\n')
+        with mock.patch.dict(os.environ, {"WORDPERCH_BROWSERS": "yes"}):
+            code, output = self.call("run", "--pages")
+        self.assertEqual(0, code, output)
+        self.assertIn("not run         tests/integration/fox.py: no Firefox here", output)
+        self.assertIn("1 of 2 passed, 1 not run", output)
+
     def test_a_dart_test_that_flutter_passes_over_is_refused(self):
         flutter = '[[elsewhere]]\nby = "flutter test"\nfiles = ["apps/flutter/test/**"]\n'
         self.table(flutter)
