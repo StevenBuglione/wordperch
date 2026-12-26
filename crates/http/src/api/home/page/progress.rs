@@ -151,15 +151,12 @@ pub(super) fn in_progress<S: Services>(
     });
     let mut kavita_only = heard_last::<S>(tx, ask, &mut started)?;
     for (id, _) in elsewhere {
-        let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, id)? else {
+        if started.iter().chain(&kavita_only).any(|(s, _)| s.id == *id) {
+            continue;
+        }
+        let Some(b) = S::LibraryCatalogQuery::view_book(&ask.view, tx, principal, id)? else {
             continue;
         };
-        if !S::LibraryCatalogQuery::view_allows(&ask.view, tx, &b)? {
-            continue;
-        }
-        if started.iter().chain(&kavita_only).any(|(s, _)| s.id == b.id) {
-            continue;
-        }
         let summary = summaries.get(&b.id);
         let library = ask.library(&b.library_id).unwrap_or_default();
         let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));

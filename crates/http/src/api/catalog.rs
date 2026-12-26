@@ -556,7 +556,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
                 if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let borrowed = borrowed_books::<S>(tx, &g.id, &view, &c, now)?;
+                let borrowed = borrowed_books::<S>(tx, &g.id, &view, now)?;
                 let device = S::AccountsDevices::id_of(tx, &g.digest)?;
                 S::ReadingInbox::inbox(tx, &g.id, device.as_deref(), now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?

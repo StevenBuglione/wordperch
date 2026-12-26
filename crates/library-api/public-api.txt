@@ -39,6 +39,7 @@ catalog::query::pub type Writers = HashMap < String , Vec < (String , String) > 
 catalog::query::trait QueryCalls< D : Db >
 catalog::query::trait QueryCalls< D : Db >::fn book (db : & D :: Conn , connection : & str , id : & str) -> Result < Option < Book > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn book_by_copy (db : & D :: Conn , id : & str , copy : & str) -> Result < Option < Book > , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn book_of (db : & D :: Conn , person : & str , id : & str) -> Result < Option < Book > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn fts_query (text : & str , columns : Option < & str >) -> Option < String >
 catalog::query::trait QueryCalls< D : Db >::fn genre_spellings (db : & D :: Conn , name : & str) -> Result < Vec < String > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn keep_series_total (db : & D :: Conn , connection : & str , upstream : & str , total : Option < i32 > , summary : Option < & str > , now : i64 ,) -> Result < () , D :: Error >
@@ -50,7 +51,8 @@ catalog::query::trait QueryCalls< D : Db >::fn series_total (db : & D :: Conn , 
 catalog::query::trait QueryCalls< D : Db >::fn view_allows (this : & View , db : & D :: Conn , book : & Book) -> Result < bool , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_authors (this : & View , db : & D :: Conn) -> Result < Vec < Author > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_books (this : & View , db : & D :: Conn , query : & Query) -> Result < Page , D :: Error >
-catalog::query::trait QueryCalls< D : Db >::fn view_borrows (this : & View , db : & D :: Conn , connection : & str , book : & str) -> Result < bool , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn view_book (this : & View , db : & D :: Conn , person : & str , id : & str) -> Result < Option < Book > , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn view_borrows (this : & View , db : & D :: Conn , lender : & str , book : & str) -> Result < bool , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_briefs (this : & View , db : & D :: Conn , books : & [& str]) -> Result < HashMap < String , Brief > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_counts (this : & View , db : & D :: Conn , query : & Query , groups : & [& [String]]) -> Result < Vec < i64 > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_genres (this : & View , db : & D :: Conn) -> Result < Vec < Genre > , D :: Error >
