@@ -59,7 +59,7 @@ void main() {
         bar.session,
         bar.item,
       ).told(const ReaderStrings('en')).single;
-      expect(told(), matches(r'^Chapter 1.* · .+$'));
+      expect(told(), matches(r'^The crossing · .+$'));
       unnamePart(bar.item.voice!.r);
       expect(told(), isEmpty);
     }),

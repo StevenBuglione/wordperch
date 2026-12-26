@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../ui/adaptive.dart';
 import '../i18n/language.dart';
 import '../tv/two_places.dart';
+import '../two_places.dart';
 import 'heard_book.dart';
 import 'heard_words.dart';
 
@@ -50,26 +51,15 @@ Future<bool?> _onTv(
   );
 }
 
-Future<bool?> _onPage(BuildContext context, HeardElsewhere there) =>
-    showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final words = context.words;
-        Widget answer(String name, {required bool goes}) => TextButton(
-          onPressed: () => Navigator.pop(context, goes),
-          autofocus: goes,
-          child: Text(name),
-        );
-        return AlertDialog(
-          title: Text(words.tvPlaceTwo),
-          content: Text(switch (there.device) {
-            final device? => words.listenElsewhereNamed(device),
-            null => words.listenElsewhere,
-          }),
-          actions: [
-            answer(words.tvPlaceStay, goes: false),
-            answer(words.readerChromeGoThere, goes: true),
-          ],
-        );
-      },
-    );
+Future<bool?> _onPage(BuildContext context, HeardElsewhere there) async {
+  final words = context.words;
+  final said = switch (there.device) {
+    final device? => words.listenElsewhereNamed(device),
+    null => words.listenElsewhere,
+  };
+  final place = await askPlace(context, said, [
+    (words.readerChromeGoThere, WhichPlace.there),
+    (words.tvPlaceStay, WhichPlace.here),
+  ]);
+  return place == null ? null : place == WhichPlace.there;
+}

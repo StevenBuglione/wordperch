@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoAlertDialog;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -237,6 +238,7 @@ void main() {
         find.text('Kitchen iPad is further on in this book.'),
         findsOneWidget,
       );
+      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
       expect(book.playing, isFalse);
       await tester.tap(find.text('Go there'));
       await tour.settle(12);
