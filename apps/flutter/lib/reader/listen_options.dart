@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/narration.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/glass_menu.dart';
 import 'i18n/language.dart';
-import 'listen_controller.dart';
+import 'listening/heard_book.dart';
 
 String sleepLabel(int v, [ReaderStrings w = const ReaderStrings('en')]) =>
     switch (v) {
@@ -39,9 +38,9 @@ Future<T?> _choice<T>(
 
 GlassMenuItem<VoidCallback> speedSubmenu(
   BuildContext context,
-  ListenController player,
+  HeardBook player,
 ) => GlassMenuItem.submenu(context.words.readerListenSpeed, Icons.speed, [
-  for (final value in listenRates)
+  for (final value in player.rates)
     GlassMenuItem(
       () => player.chooseRate(value),
       _rateLabel(value),
@@ -50,11 +49,11 @@ GlassMenuItem<VoidCallback> speedSubmenu(
     ),
 ]);
 
-Future<void> listenSpeed(BuildContext c, ListenController player) async {
+Future<void> listenSpeed(BuildContext c, HeardBook player) async {
   final width = (MediaQuery.sizeOf(c).width - 60).clamp(0.0, 360.0);
   final strip =
       !displayOf(c).couch &&
-      width >= 294 &&
+      width >= 58.8 * player.rates.length &&
       MediaQuery.textScalerOf(c).scale(17) <= 21;
   final rate = strip
       ? await showGlassPopover<double>(
@@ -62,12 +61,12 @@ Future<void> listenSpeed(BuildContext c, ListenController player) async {
           dismiss: MaterialLocalizations.of(c).modalBarrierDismissLabel,
           origin: AlignmentDirectional.bottomStart,
           width: width,
-          builder: (_) => _RateStrip(player.rate),
+          builder: (_) => _RateStrip(player.rates, player.rate),
         )
       : await _choice<double>(
           c,
           title: c.words.readerGesturesPlaybackSpeed,
-          items: listenRates,
+          items: player.rates,
           label: _rateLabel,
           selected: player.rate,
           origin: AlignmentDirectional.bottomStart,
@@ -79,7 +78,8 @@ Future<void> listenSpeed(BuildContext c, ListenController player) async {
 String _rateLabel(double rate) => '${rate.toStringAsFixed(1)}×';
 
 class _RateStrip extends StatelessWidget {
-  const _RateStrip(this.rate);
+  const _RateStrip(this.rates, this.rate);
+  final List<double> rates;
   final double rate;
   @override
   Widget build(BuildContext context) {
@@ -89,7 +89,7 @@ class _RateStrip extends StatelessWidget {
       children: [
         Row(
           children: [
-            for (final value in listenRates)
+            for (final value in rates)
               Expanded(
                 child: Semantics(
                   selected: value == rate,
@@ -138,14 +138,14 @@ class _RateStrip extends StatelessWidget {
 
 GlassMenuItem<VoidCallback> sleepSubmenu(
   BuildContext context,
-  ListenController player,
+  HeardBook player,
 ) {
   final w = context.words;
   return GlassMenuItem.submenu(
     w.readerListenSleepTimer,
     Icons.bedtime_outlined,
     [
-      for (final value in listenTimers.reversed)
+      for (final value in player.timers.reversed)
         GlassMenuItem(
           () => player.setTimer(value),
           sleepLabel(value, w),
@@ -158,14 +158,14 @@ GlassMenuItem<VoidCallback> sleepSubmenu(
 
 Future<void> listenSleep(
   BuildContext c,
-  ListenController player, {
+  HeardBook player, {
   required AlignmentDirectional origin,
 }) async {
   final w = c.words;
   final timer = await _choice<int>(
     c,
     title: w.readerListenSleepTimer,
-    items: listenTimers.reversed.toList(),
+    items: player.timers.reversed.toList(),
     label: (v) => sleepLabel(v, w),
     selected: player.sleep,
     origin: origin,

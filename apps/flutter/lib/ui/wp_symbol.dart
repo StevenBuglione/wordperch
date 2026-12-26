@@ -44,6 +44,7 @@ enum WpSymbol {
   stop(drawStop),
   back15(drawBack15),
   ahead15(drawAhead15),
+  ahead30(drawAhead30),
   sentenceBack(drawSentenceBack),
   sentenceAhead(drawSentenceAhead),
   pauseMarks(drawPauseMarks),
