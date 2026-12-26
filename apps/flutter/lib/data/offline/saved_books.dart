@@ -10,6 +10,7 @@ import 'storage.dart';
 const _index = 'saved.books',
     _listed = 'saved.placesListed',
     _whose = 'saved.reader',
+    _dropped = 'saved.dropped',
     _reader = 'notes.lastReader';
 
 Future<String?> lastReader(QueueStore store, Uri server) async {
@@ -51,30 +52,46 @@ class SavedBooks {
     return entries;
   }
 
+  List<SavedEntry> _dropUnnamed(Bucket bucket) {
+    if (bucket[_whose] != null || bucket[_listed] == null) return const [];
+    final entries = _decode(bucket[_index]);
+    final unnamed = entries.where((e) => !e.waiting).toList();
+    if (unnamed.isEmpty) return const [];
+    if (bucket[_reader] == owner) bucket[_dropped] = '1';
+    entries.removeWhere(unnamed.contains);
+    bucket[_index] = entries.isEmpty
+        ? null
+        : jsonEncode([for (final entry in entries) entry.data]);
+    return unnamed;
+  }
+
   Future<bool> connect() async {
     var restored = false;
     await store.sendInTurn('books', () async {
       var left = const <SavedEntry>[];
-      await store.access([...searchKeys, _reader, _index, _listed, _whose], (
-        bucket,
-      ) {
-        final whose = bucket[_whose] ?? bucket[_reader];
-        restored = whose == owner;
-        final entries = _decode(bucket[_index]);
-        if (bucket[_reader] != owner) forgetSearches(bucket);
-        bucket[_reader] = owner;
-        if (!restored && entries.isNotEmpty) {
-          if (whose != null &&
-              (bucket[_listed] == null || entries.any((e) => e.waiting))) {
-            bucket[_whose] = whose;
-            return;
+      await store.access(
+        [...searchKeys, _reader, _index, _listed, _whose, _dropped],
+        (bucket) {
+          left = _dropUnnamed(bucket);
+          final whose = bucket[_whose] ?? bucket[_reader];
+          restored = whose == owner;
+          if (!restored) bucket[_dropped] = null;
+          final entries = _decode(bucket[_index]);
+          if (bucket[_reader] != owner) forgetSearches(bucket);
+          bucket[_reader] = owner;
+          if (!restored && entries.isNotEmpty) {
+            if (whose != null &&
+                (bucket[_listed] == null || entries.any((e) => e.waiting))) {
+              bucket[_whose] = whose;
+              return;
+            }
+            left = [...left, ...entries];
+            bucket[_index] = null;
           }
-          left = entries;
-          bucket[_index] = null;
-        }
-        if (bucket[_index] == null) bucket[_listed] = '1';
-        bucket[_whose] = owner;
-      });
+          if (bucket[_index] == null) bucket[_listed] = '1';
+          bucket[_whose] = owner;
+        },
+      );
       await _discard(left);
     });
     return restored;
@@ -85,11 +102,17 @@ class SavedBooks {
     await store.sendInTurn('books', () async {
       String? raw;
       var migrate = false;
-      await store.access([_reader, _index, _listed, _whose], (bucket) {
+      var unnamed = const <SavedEntry>[];
+      await store.access([_reader, _index, _listed, _whose, _dropped], (
+        bucket,
+      ) {
         _check(bucket);
+        unnamed = _dropUnnamed(bucket);
+        bucket[_whose] = owner;
         raw = bucket[_index];
         migrate = bucket[_listed] == null;
       });
+      await _discard(unnamed);
       final entries = _decode(raw);
       if (migrate && entries.isNotEmpty) {
         for (var i = 0; i < entries.length; i++) {
@@ -348,6 +371,24 @@ class SavedBooks {
     }
     return targets.length - removable.length;
   });
+
+  Future<void> drop(String id) => _run((entries) async {
+    final gone = entries.where((e) => e.id == id).toList();
+    if (gone.isEmpty) return;
+    entries.removeWhere(gone.contains);
+    await _publish(entries);
+    await _discard(gone);
+  });
+
+  Future<bool> takeDropped() async {
+    var dropped = false;
+    await store.access([_reader, _whose, _dropped], (bucket) {
+      if (!_mine(bucket)) return;
+      dropped = bucket[_dropped] != null;
+      bucket[_dropped] = null;
+    });
+    return dropped;
+  }
 
   Future<void> erase() async {
     var mine = false;

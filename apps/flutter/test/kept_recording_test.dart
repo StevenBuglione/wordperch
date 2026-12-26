@@ -349,6 +349,63 @@ void main() {
     expect(await p.keeper.kept.list(), isEmpty);
   });
 
+  phone('A recording waiting to send a place is not shown to another reader', (
+    t,
+    server,
+    p,
+  ) async {
+    await whole(t, p);
+    await p.keeper.kept.stay(_id, (part: 1, at: 5000), 1);
+    final other = KeptRecordings(p.store, p.sounds, 'bob');
+    for (var look = 0; look < 2; look++) {
+      expect(await other.all(), isEmpty);
+      expect(await other.details(_id), isNull);
+      expect(await other.cover(_id), isNull);
+      expect(await other.cover('book-1'), isNull);
+      await other.connect();
+    }
+    expect(await p.keeper.kept.list(), hasLength(1));
+  });
+
+  phone('A recording this reader may not open goes with its sound and place', (
+    t,
+    server,
+    p,
+  ) async {
+    await whole(t, p);
+    await p.keeper.kept.stay(_id, (part: 1, at: 5000), 1);
+    server.refusal = 'book_not_found';
+    await p.downloads.dropRefused();
+    expect(await p.keeper.kept.all(), isEmpty);
+    expect((p.sounds as MemorySounds).kept, isEmpty);
+    await p.downloads.sendPlaces();
+    expect(server.saves, isEmpty);
+  });
+
+  phone('A recording stays when the answer is unclear or for someone else', (
+    t,
+    server,
+    p,
+  ) async {
+    await whole(t, p);
+    final before = (p.sounds as MemorySounds).kept.length;
+    Future<void> stays() async {
+      await p.downloads.reached();
+      expect(await p.keeper.kept.list(), hasLength(1));
+      expect((p.sounds as MemorySounds).kept, hasLength(before));
+    }
+
+    await stays();
+    server.refusal = 'library_busy';
+    await stays();
+    server
+      ..refusal = 'book_not_found'
+      ..reader = 'bob';
+    await stays();
+    server.away = true;
+    await stays();
+  });
+
   test(
     'Files on the device grow, are cut back and are left out of backups',
     () async {

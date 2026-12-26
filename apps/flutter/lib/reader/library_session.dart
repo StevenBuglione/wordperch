@@ -87,7 +87,7 @@ class LibrarySession extends ChangeNotifier {
       if (offline || _disposed) return;
       await downloads!.keeper?.kept.connect();
       if (await downloads!.books.connect() && !_disposed) {
-        await downloads?.sendPlaces();
+        unawaited(downloads?.reached());
       }
       if (!_disposed) downloads?.watchPictures(_screenPixels);
     } on Object catch (_) {}
@@ -107,7 +107,7 @@ class LibrarySession extends ChangeNotifier {
       );
       if (!offline) {
         cancelReconnect = store.listen((key) {
-          if (key.isEmpty) unawaited(downloads!.sendPlaces());
+          if (key.isEmpty) unawaited(downloads!.reached());
         });
       }
     }

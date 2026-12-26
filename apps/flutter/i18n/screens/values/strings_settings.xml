@@ -448,6 +448,7 @@
     <string name="settings_saved_books">Saved books</string>
     <string name="settings_none_books">None</string>
     <string name="settings_saved_books_tv">A TV reads from your server and keeps no books of its own.</string>
+    <string name="settings_downloads_dropped">Some downloads were removed. Download them again to keep them here.</string>
     <string name="settings_downloads_none_note">Turn on Keep on this device in a book's Details to read it without your server.</string>
     <string name="settings_downloads_note">The book you're reading keeps its current and next chapter here automatically.</string>
     <string name="settings_downloads">Downloads</string>

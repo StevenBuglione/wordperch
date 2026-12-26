@@ -42,6 +42,8 @@ class AudiobookServer {
   final saves = <http.Request>[];
   final asked = <({int part, int from, int to})>[];
   int breaksAfter = -1;
+  String reader = 'alice';
+  String? refusal;
   String tag = '"one"';
 
   Uint8List sound(int part) => Uint8List.fromList([
@@ -121,7 +123,19 @@ class AudiobookServer {
       });
     }
     if (int.tryParse(path.last) case final part?) return _part(request, part);
-    if (path.last != 'place') return http.Response('', 404);
+    if (path.last == 'me') {
+      return _json({
+        'id': reader,
+        'role': 'reader',
+        'name': reader,
+        'permissions': <String, bool>{},
+      });
+    }
+    if (path.last != 'place') {
+      return refusal == null
+          ? http.Response('', 404)
+          : _json({'code': refusal}, 404);
+    }
     if (request.method == 'GET') {
       return place == null ? http.Response('', 204) : _json(place!);
     }

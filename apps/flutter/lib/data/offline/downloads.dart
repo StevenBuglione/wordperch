@@ -49,7 +49,7 @@ class Downloads {
   bool _active = true;
   void Function()? _unwatch;
   double Function()? _pixels;
-  bool _filling = false, _again = false;
+  bool _filling = false, _again = false, _checking = false;
 
   void dispose() {
     _active = false;
@@ -420,6 +420,45 @@ class Downloads {
     return null;
   }
 
+  Future<bool> _refused(String id) async {
+    try {
+      await api.call(Operation.bookDetail, path: {'id': id});
+      return false;
+    } on ApiFailure catch (failure) {
+      if (failure.status == 0 || failure.signedOut || failure.status == 429) {
+        rethrow;
+      }
+      if (failure.status != 404 || failure.code != 'book_not_found') {
+        return false;
+      }
+    }
+    return _active && (await Accounts(api).me()).id == reader && _active;
+  }
+
+  Future<void> dropRefused() async {
+    if (api.isDisplay || !_active || _checking) return;
+    _checking = true;
+    try {
+      for (final entry in await books.list()) {
+        if (!_active) return;
+        if (_saving.contains(entry.id)) continue;
+        if (await _refused(entry.id)) await books.drop(entry.id);
+      }
+      for (final one in await keeper?.kept.all() ?? const <KeptRecording>[]) {
+        if (!_active) return;
+        if (await _refused(one.book.id)) await keeper?.stop(one.id);
+      }
+    } on Object catch (_) {
+    } finally {
+      _checking = false;
+    }
+  }
+
+  Future<void> reached() async {
+    await sendPlaces();
+    await dropRefused();
+  }
+
   Future<int> sendPlaces() async {
     var sent = 0;
     try {
@@ -436,6 +475,10 @@ class Downloads {
     try {
       for (final entry in (await books.list()).where((e) => e.waiting)) {
         if (!_active) return sent;
+        if (await _refused(entry.id)) {
+          await books.drop(entry.id);
+          continue;
+        }
         final book = await books.open(entry.id);
         if (book == null || !book.waiting) continue;
         final mine = book.place!;

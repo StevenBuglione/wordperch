@@ -142,10 +142,24 @@ class SavedSettings extends StatefulWidget {
 }
 
 class _SavedSettings extends State<SavedSettings> {
-  late Future<List<KeptItem>> saved = widget.downloads.items();
-  void refresh() {
-    if (mounted) setState(() => saved = widget.downloads.items());
+  late Future<List<KeptItem>> saved = _list();
+  bool dropped = false;
+
+  Future<List<KeptItem>> _list() async {
+    final entries = await widget.downloads.items();
+    dropped = await widget.downloads.books.takeDropped() || dropped;
+    return entries;
   }
+
+  void refresh() {
+    if (mounted) setState(() => saved = _list());
+  }
+
+  String? note(List<KeptItem> entries) => dropped
+      ? context.words.settingsDownloadsDropped
+      : entries.isEmpty
+      ? context.words.settingsDownloadsNoneNote
+      : null;
 
   Future<void> remove([KeptItem? entry]) async {
     if (!await confirmNote(
@@ -191,7 +205,7 @@ class _SavedSettings extends State<SavedSettings> {
             onTap: send,
           ),
         ],
-      ], footer: entries.isEmpty ? w.settingsDownloadsNoneNote : null),
+      ], footer: note(entries)),
       if (entries.any((e) => e.automatic))
         PhoneGroup([
           for (final entry in entries.where((e) => e.automatic))
@@ -239,9 +253,10 @@ class _SavedSettings extends State<SavedSettings> {
               ListTile(
                 title: Text(context.words.settingsDownloads),
                 subtitle: Text(
-                  entries.isEmpty
-                      ? context.words.settingsDownloadsNoneNote
-                      : '${sizeLabel(total)} used.',
+                  [
+                    if (entries.isNotEmpty) '${sizeLabel(total)} used.',
+                    ?note(entries),
+                  ].join(' '),
                 ),
               ),
               if (entries.isNotEmpty)

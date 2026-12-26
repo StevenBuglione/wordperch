@@ -61,6 +61,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   Json? syncing;
   Arrival? arriving;
   int? total, listed;
+  bool dropped = false;
 
   Future<void> facets() async {
     final run = ++facetsVersion;
@@ -257,7 +258,9 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
         return;
       }
       if (status == 'saved') {
-        final entries = await widget.session.downloads!.items();
+        final downloads = widget.session.downloads!;
+        final entries = await downloads.items();
+        dropped = await downloads.books.takeDropped() || dropped;
         if (!mounted || generation != version) return;
         saved = entries.where((e) => !e.automatic).toList();
         String label(KeptItem e) =>
@@ -404,7 +407,9 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
             : grouping
             ? const SizedBox.shrink()
             : status == 'saved'
-            ? saved.isEmpty
+            ? dropped
+                  ? Notice(context.words.settingsDownloadsDropped)
+                  : saved.isEmpty
                   ? Notice(context.words.clientNoSavedBooksTurnOnKeepOn)
                   : const SizedBox.shrink()
             : books.isEmpty
