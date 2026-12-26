@@ -56,3 +56,15 @@ async fn a_place_names_the_phone_it_was_read_on() {
     assert_eq!(named.status, 204, "{}", named.body);
     assert_eq!(home.left_at(&phone, &edition, 1, 9).await["savedBy"], "Bedside");
 }
+
+#[tokio::test]
+async fn a_chat_names_the_book_and_not_its_series() {
+    let home = Home::new().await;
+    let item = home
+        .alone(&home.bea, &lamp("The Iron Key", "Mara Quill", "2", "words"))
+        .await;
+    let asked = json!({ "mode": "ask", "book": item["book"]["id"], "title": "Whose key?" });
+    let chat = home.ask(&home.bea, "POST", "me/ai/threads", asked).await;
+    assert!(chat.status < 300, "{}", chat.body);
+    assert_eq!(chat.body["bookTitle"], "The Iron Key");
+}

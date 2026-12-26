@@ -457,7 +457,9 @@ async fn fence<S: Services>(api: &Arc<Api<S>>, token: Token, open: &voice::Open)
     if !voice::place_valid(&open.href, open.offset) {
         return Err(Fence::Denied("invalid_question"));
     }
-    let title = super::book::series_name(api, &reader, &book).await.map_err(thrown)?;
+    let title = super::book::with_book_titled(api, &reader, &book)
+        .await
+        .map_err(thrown)?;
     let edition = if open.shows || open.saves || open.purpose.is_some() {
         super::books::edition(api, &reader, &book).await.ok()
     } else {
