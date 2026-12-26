@@ -27,12 +27,13 @@ void main() {
   Future<void> opened(
     WidgetTester tester,
     Recording book,
-    Future<void> Function(PhoneTour tour, LibrarySession session) body,
-  ) => evening(tester, (evening) async {
+    Future<void> Function(PhoneTour tour, LibrarySession session) body, {
+    bool home = false,
+  }) => evening(tester, (evening) async {
     final tour = evening.tour;
     await tester.binding.handlePopRoute();
     await tour.settle(20);
-    await tour.tap('Library');
+    if (!home) await tour.tap('Library');
     await tour.settle(24);
     final session = sessionOf(tester);
     session.playRecording!(book);
@@ -47,9 +48,13 @@ void main() {
     expect(find.byType(HeardPage), findsNothing);
   }
 
-  Recording named() => Recording(names: const ['Harbour', 'Open sea'])
-    ..chapterHere = 1
-    ..playing = true;
+  Recording named() =>
+      Recording(
+          names: const ['Harbour', 'Open sea'],
+          leftInBook: const Duration(hours: 2),
+        )
+        ..chapterHere = 1
+        ..playing = true;
 
   testWidgets('a recording plays on in the bar and opens from it', (tester) {
     final book = named();
@@ -132,6 +137,24 @@ void main() {
     });
   });
 
+  testWidgets('back closes the card and stays in the app', (tester) {
+    final book = named();
+    return opened(tester, book, home: true, (tour, session) async {
+      await leave(tour);
+      RoutePopDisposition back() => ModalRoute.of(
+        tester.element(find.byType(HeldBar).first),
+      )!.popDisposition;
+      expect(back(), isNot(RoutePopDisposition.doNotPop));
+      await hold(tour);
+      expect(find.byType(HeldCard), findsOneWidget);
+      expect(back(), RoutePopDisposition.doNotPop);
+      await tester.binding.handlePopRoute();
+      await tour.settle(12);
+      expect(find.byType(HeldCard), findsNothing);
+      expect(back(), isNot(RoutePopDisposition.doNotPop));
+    });
+  });
+
   testWidgets('a recording in one piece has nothing to hold for', (tester) {
     final book = Recording(leftInBook: const Duration(hours: 2))
       ..playing = true;
@@ -192,6 +215,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(ListeningControls), findsNothing);
+      expect(find.textContaining('left in the book'), findsNothing);
       expect(find.bySemanticsLabel('More'), findsNothing);
       expect(find.bySemanticsLabel('Chapters'), findsNothing);
     });

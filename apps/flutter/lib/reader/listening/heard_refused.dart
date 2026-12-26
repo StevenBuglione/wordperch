@@ -19,7 +19,13 @@ class HeardRefused extends StatelessWidget {
         text(book.title, 20, weight: FontWeight.w700, tracking: -.4, lines: 2),
         if (book.credit(context.words) case final credit?) ...[
           gap(4),
-          text(credit, 15, tracking: -.2, color: muted, lines: 2),
+          text(
+            credit,
+            15,
+            tracking: -.2,
+            color: Tones.of(context).ink.withValues(alpha: .77),
+            lines: 2,
+          ),
         ],
         gap(18),
         text(reason, 17, tracking: -.3, height: 1.35),

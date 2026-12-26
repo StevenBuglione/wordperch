@@ -7,6 +7,7 @@ import '../../ui/adaptive.dart';
 import '../../ui/book_cloth.dart';
 import '../../ui/couch/standing.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/light_mesh.dart';
 import '../../ui/paper_glow.dart';
 import '../artwork.dart';
 import '../device_style.dart';
@@ -112,15 +113,9 @@ class HeardShade extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tones.of(context).isDark
-      ? const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x73000000), Color(0x66000000), Color(0x00000000)],
-              stops: [0, .1, .24],
-            ),
-          ),
+      ? const LightFall(
+          [Color(0x73000000), Color(0x66000000), Color(0x00000000)],
+          [0, .1, .24],
         )
       : const SizedBox.shrink();
 }

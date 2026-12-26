@@ -52,7 +52,7 @@ class HeardCorners extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (book.bookLeft(words) case final left?)
+          if (book.bookLeft(words) case final left? when book.refusal == null)
             middle(room.close.center.dy, room.topWidth, QuietCapsule(left)),
           if (book.refusal == null)
             middle(room.view.center.dy, room.middleWidth, ListenRate(book)),

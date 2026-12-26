@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/cover_shape.dart';
 import '../../kit.dart';
+import '../../ui/soft_fall.dart';
 import '../front/cover_faces.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -120,12 +121,14 @@ class TvHeardShade extends StatelessWidget {
   const TvHeardShade({super.key});
 
   @override
-  Widget build(BuildContext context) => const DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        colors: [Color(0x00000000), Color(0x7a000000), Color(0x00000000)],
-        stops: [.34, .74, 1],
-      ),
-    ),
+  Widget build(BuildContext context) =>
+      DecoratedBox(decoration: BoxDecoration(gradient: _fall));
+
+  static final _fall = SoftFall.gradient(
+    const Color(0xff000000),
+    const [0, .26, .26],
+    const [.24, .66, 1],
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
   );
 }

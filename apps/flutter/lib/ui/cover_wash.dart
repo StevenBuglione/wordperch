@@ -94,20 +94,9 @@ class _CoverWash extends State<CoverWash> with SingleTickerProviderStateMixin {
               .toColor();
     final reduced = MediaQuery.disableAnimationsOf(context);
     Widget wash(double reach) => RepaintBoundary(
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              paper.withValues(alpha: 0),
-              paper.withValues(alpha: .4),
-              paper,
-            ],
-            stops: [.34 / reach, .5 / reach, .69 / reach],
-          ),
-        ),
+      child: LightFall(
+        [paper.withValues(alpha: 0), paper.withValues(alpha: .4), paper],
+        [.34 / reach, .5 / reach, .69 / reach],
         child: FractionallySizedBox(
           alignment: Alignment.topCenter,
           heightFactor: 1 / reach,

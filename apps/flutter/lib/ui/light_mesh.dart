@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 typedef LightLayer = Color Function(Offset place);
@@ -90,4 +91,29 @@ class LightMesh {
     canvas.drawVertices(mesh, BlendMode.dst, Paint());
     mesh.dispose();
   }
+}
+
+class LightFall extends StatelessWidget {
+  const LightFall(this.colors, this.stops, {this.child, super.key});
+  final List<Color> colors;
+  final List<double> stops;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(foregroundPainter: _FallPainter(colors, stops), child: child);
+}
+
+class _FallPainter extends CustomPainter {
+  _FallPainter(this.colors, this.stops);
+  final List<Color> colors;
+  final List<double> stops;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      (LightMesh(size)..fall(colors, stops)).paint(canvas);
+
+  @override
+  bool shouldRepaint(_FallPainter old) =>
+      !listEquals(old.colors, colors) || !listEquals(old.stops, stops);
 }
