@@ -35,7 +35,7 @@ class AudiobookServer {
   ];
   Json? place;
   int leftOut = 0;
-  bool away = false, losesReply = false;
+  bool away = false, losesReply = false, hidesDetails = false;
   final saves = <http.Request>[];
   final _receipts = <String, Json>{};
 
@@ -75,8 +75,11 @@ class AudiobookServer {
     if (away) throw http.ClientException('away');
     final path = request.url.pathSegments;
     if (path.last == 'night-ferry') {
+      if (hidesDetails) return http.Response('', 503);
       return _json({
         'audiobook': book,
+        'about': 'A crossing by night.',
+        'year': 1998,
         'leftOut': leftOut,
         'version': version,
         'parts': parts,

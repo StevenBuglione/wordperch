@@ -19,12 +19,10 @@ void main() {
   });
 
   test('A chapter ends at its mark, the next chapter or the file’s end', () {
-    expect([for (var i = 0; i < 4; i++) book.endOf(i)], [
-      30000,
-      60000,
-      25000,
-      null,
-    ]);
+    expect(
+      [for (var i = 0; i < 4; i++) book.endOf(i)],
+      [30000, 60000, 25000, null],
+    );
   });
 
   test('A point on the timeline stays inside its chapter', () {

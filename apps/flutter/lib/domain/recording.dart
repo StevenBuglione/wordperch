@@ -41,6 +41,11 @@ class Recording {
     return end == null || end <= chapter.start ? null : end;
   }
 
+  int? lengthOf(int index) => switch (endOf(index)) {
+    final end? => end - chapters[index].start,
+    null => null,
+  };
+
   RecordedPlace? within(int index, double share) {
     final end = endOf(index);
     if (end == null) return null;

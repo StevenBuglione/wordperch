@@ -10,7 +10,7 @@ typedef HeardTime = ({
   Duration left,
   Duration whole,
 });
-typedef HeardChapter = ({int number, String? name});
+typedef HeardChapter = ({int number, String? name, Duration? length});
 typedef HeardElsewhere = ({String? device, DateTime at});
 
 enum HeardMoves { sentences, seconds }
@@ -23,6 +23,8 @@ mixin HeardBook implements Listenable {
   String? get author;
   String? get readBy => null;
   Future<Uint8List?> cover(int size) async => null;
+  String? get about => null;
+  int? get year => null;
   String? chapterIn(ReaderStrings words);
 
   bool get playing;
@@ -44,6 +46,7 @@ mixin HeardBook implements Listenable {
   HeardTime? timeAt([double? share]);
   void seek(double share);
   Duration? get leftInBook => null;
+  Duration? get bookLength => null;
 
   List<HeardChapter> get chapters => const [];
   int? get chapterHere => null;

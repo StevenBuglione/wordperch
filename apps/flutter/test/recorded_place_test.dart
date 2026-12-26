@@ -150,6 +150,25 @@ void main() {
     await close(t, book);
   });
 
+  testWidgets('A look-up that fails after a change doesn’t stop the sound', (
+    t,
+  ) async {
+    final (book, ear) = await playing(t);
+    ear.hear(12);
+    server
+      ..version = 'v2'
+      ..hidesDetails = true;
+    expect(await book.save(), isTrue);
+    await settle(t);
+    expect((book.playing, book.error), (true, null));
+    server.hidesDetails = false;
+    ear.hear(14);
+    expect(await book.save(), isTrue);
+    await settle(t);
+    expect(server.place?['atMs'], 14000);
+    await close(t, book);
+  });
+
   testWidgets('A file that moved is loaded from its new position', (t) async {
     final (book, ear) = await playing(t);
     ear.hear(12);

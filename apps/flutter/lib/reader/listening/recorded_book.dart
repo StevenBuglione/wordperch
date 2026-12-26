@@ -13,27 +13,29 @@ import '../../speech/music_output.dart';
 import '../../speech/native_music.dart'
     if (dart.library.js_interop) '../../speech/web_music.dart';
 import '../components.dart';
-import '../i18n/language.dart';
 import '../music/reading_music.dart';
 import '../now_playing.dart';
 import '../voice/sound_floor.dart';
 import 'heard_book.dart';
+import 'recorded_facts.dart';
 import 'recorded_outside.dart';
 
-class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
-  RecordedBook(this.shelf, this._book, this.look, {MusicOutput? output})
+class RecordedBook extends ChangeNotifier
+    with HeardBook, RecordedFacts
+    implements Speaks {
+  RecordedBook(this.shelf, this.book, this.look, {MusicOutput? output})
     : output = output ?? makeMusicOutput(),
-      _map = recordingOf(_book),
+      recording = recordingOf(book),
       _journal = AudiobookJournal(
         shelf,
-        _book.audiobook.id,
-        _book.version,
-        _book.audiobook.place,
+        book.audiobook.id,
+        book.version,
+        book.audiobook.place,
       ) {
     this.output
       ..onSignal = _signal
       ..onPlace = _place;
-    _open(_book.audiobook.place);
+    _open(book.audiobook.place);
     _life = AppLifecycleListener(onResume: () => unawaited(_look()));
   }
 
@@ -57,8 +59,12 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
   final MusicOutput output;
   final AudiobookJournal _journal;
   late final AppLifecycleListener _life;
-  AudiobookDetails _book;
-  Recording _map;
+  @override
+  AudiobookDetails book;
+  @override
+  Recording recording;
+  @override
+  RecordedPlace get here => _at;
   late RecordedPlace _at;
   RecordedPlace? _kept;
   int? _loaded, _loading, _aim;
@@ -67,43 +73,16 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
   Timer? _slow, _landed, _stop, _timer, _saving;
   late final _outside = RecordedOutside(this, output);
 
-  Audiobook get audiobook => _book.audiobook;
-
   void _open(AudiobookPlace? saved) {
     _at = _kept = saved == null
         ? Recording.beginning
-        : _map.fitted(AudiobookJournal.at(saved));
-    _ended = saved != null && _map.leftFrom(_at) == 0;
+        : recording.fitted(AudiobookJournal.at(saved));
+    _ended = saved != null && recording.leftFrom(_at) == 0;
   }
 
   @override
-  String get id => audiobook.id;
-  @override
-  String get title => audiobook.title;
-  @override
-  String? get author =>
-      audiobook.authors.isEmpty ? null : audiobook.authors.join(', ');
-  @override
-  String? get readBy => audiobook.narrator;
-  @override
   Future<Uint8List?> cover(int size) async =>
       audiobook.cover ? shelf.cover(id, size) : null;
-  @override
-  String? chapterIn(ReaderStrings words) => switch (chapterHere) {
-    final index? =>
-      _map.chapters[index].title ?? words.libraryChapter(index + 1),
-    null => null,
-  };
-
-  @override
-  HeardRefusal? get refusal => switch (audiobook.state) {
-    AudiobookState.protected => HeardRefusal.protected,
-    AudiobookState.unreadable => HeardRefusal.unreadable,
-    _ => _book.parts.isEmpty ? HeardRefusal.unreadable : null,
-  };
-  @override
-  int get leftOut => _book.leftOut;
-
   @override
   bool get playing => _on;
   @override
@@ -116,61 +95,27 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
   ReadingMusic? get music => null;
 
   @override
-  List<HeardChapter> get chapters => [
-    for (final (i, chapter) in _map.chapters.indexed)
-      (number: i + 1, name: chapter.title),
-  ];
-  @override
-  int? get chapterHere => _map.chapterAt(_at);
-
-  int? get _end => switch (chapterHere) {
-    final index? => _map.endOf(index),
-    null => null,
-  };
-
-  @override
-  Object get stretch => (_journal.version, chapterHere, _end);
+  Object get stretch => (_journal.version, chapterHere, chapterEnd);
   @override
   Object get moment => (chapterHere, _moves, preparing);
-
-  @override
-  HeardTime? timeAt([double? share]) {
-    final index = chapterHere, end = _end;
-    if (index == null || end == null) return null;
-    final start = _map.chapters[index].start, whole = end - start;
-    final gone = share == null
-        ? (_at.at - start).clamp(0, whole)
-        : (whole * share.clamp(0, 1)).round();
-    return (
-      share: gone / whole,
-      gone: Duration(milliseconds: gone),
-      left: Duration(milliseconds: whole - gone),
-      whole: Duration(milliseconds: whole),
-    );
-  }
-
-  @override
-  Duration? get leftInBook => switch (_map.leftFrom(_at)) {
-    final left? => Duration(milliseconds: left),
-    null => null,
-  };
 
   @override
   HeardMoves get moves => HeardMoves.seconds;
   @override
   void skip(int sign) => jump((sign < 0 ? -_back : _forward).toDouble());
   @override
-  void jump(double seconds) => _go(_map.moved(_at, (seconds * 1000).round()));
+  void jump(double seconds) =>
+      _go(recording.moved(_at, (seconds * 1000).round()));
   @override
   void seek(double share) {
     final index = chapterHere;
     if (index == null) return;
-    if (_map.within(index, share) case final place?) _go(place);
+    if (recording.within(index, share) case final place?) _go(place);
   }
 
   @override
   Future<void> goToChapter(int index) async {
-    final chapter = _map.chapters.elementAtOrNull(index);
+    final chapter = recording.chapters.elementAtOrNull(index);
     if (chapter != null) _go((part: chapter.part, at: chapter.start));
   }
 
@@ -263,7 +208,7 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
       if (turn != _turn || _closed) return;
       _loading = null;
       if (failure.code == 'music_changed') {
-        return _reload(unchanged: () => _fail(_unplayable));
+        return _reload(otherwise: () => _fail(_unplayable));
       }
       return _fail(failure);
     }
@@ -289,7 +234,7 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
     if (_loaded == null) return;
     final turn = _turn;
     await _reload(
-      unchanged: () {
+      otherwise: () {
         if (turn == _turn) _fail(_unplayable);
       },
     );
@@ -312,7 +257,8 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
   void _place(double seconds, double? length) {
     final part = _loaded;
     if (part == null || _closed) return;
-    final learned = length != null && _map.learn(part, (length * 1000).round());
+    final learned =
+        length != null && recording.learn(part, (length * 1000).round());
     final at = (seconds * 1000).round();
     final aim = _aim;
     if (aim != null) {
@@ -343,7 +289,7 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
 
   void _watchEnd() {
     _stop?.cancel();
-    final index = chapterHere, end = _end;
+    final index = chapterHere, end = chapterEnd;
     if (!_on || sleep != -1 || index == null || end == null) return;
     final left = ((end - _at.at) / rate).round();
     if (left > slow.inMilliseconds || _loaded == null) return;
@@ -355,7 +301,7 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
 
   void _restAfter(int index) {
     setTimer(0);
-    final next = _map.chapters.elementAtOrNull(index + 1);
+    final next = recording.chapters.elementAtOrNull(index + 1);
     if (next == null) {
       _finish();
       return;
@@ -368,7 +314,7 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
     _rest();
     setTimer(0);
     _ended = true;
-    _at = (part: _at.part, at: _map.lengths[_at.part] ?? _at.at);
+    _at = (part: _at.part, at: recording.lengths[_at.part] ?? _at.at);
     unawaited(_keep());
     _notify();
   }
@@ -376,10 +322,10 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
   void _over() {
     final part = _loaded;
     if (!_on || part == null) return;
-    final last = _map.lastIn(part);
+    final last = recording.lastIn(part);
     if (sleep == -1 && last != null) {
       _restAfter(last);
-    } else if (part + 1 < _map.lengths.length) {
+    } else if (part + 1 < recording.lengths.length) {
       _at = (part: part + 1, at: 0);
       unawaited(_begin());
       unawaited(_keep());
@@ -465,9 +411,9 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
   Future<void> goThere() async {
     if (_journal.ahead == null) return;
     try {
-      final book = await shelf.details(id);
+      final now = await shelf.details(id);
       if (_closed) return;
-      _take(book);
+      _take(now);
       _return();
     } on ApiFailure catch (failure) {
       if (_closed) return;
@@ -485,10 +431,10 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
     _notify();
   }
 
-  void _take(AudiobookDetails book) {
-    _book = book;
-    _map = recordingOf(book);
-    _journal.version = book.version;
+  void _take(AudiobookDetails now) {
+    book = now;
+    recording = recordingOf(now);
+    _journal.version = now.version;
   }
 
   void _return() {
@@ -505,19 +451,22 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
     if (_on) unawaited(_begin());
   }
 
-  Future<void> _reload({required VoidCallback unchanged}) async {
-    final AudiobookDetails book;
+  Future<void> _reload({VoidCallback? otherwise}) async {
+    final AudiobookDetails next;
     try {
-      book = await shelf.details(id);
+      next = await shelf.details(id);
     } on ApiFailure catch (failure) {
-      if (!_closed) _fail(failure);
+      if (!_closed && otherwise != null) _fail(failure);
       return;
     }
     if (_closed) return;
-    if (book.version == _journal.version) return unchanged();
-    final now = sameFile(_book.parts, _at.part, book.parts);
+    if (next.version == _journal.version) {
+      otherwise?.call();
+      return;
+    }
+    final now = sameFile(book.parts, _at.part, next.parts);
     final stays = now == _at.part && _loaded != null;
-    _take(book);
+    _take(next);
     if (now == null) {
       _return();
     } else {
@@ -557,7 +506,7 @@ class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
       return kept;
     } on ApiFailure catch (failure) {
       if (failure.code != 'audiobook_changed') rethrow;
-      if (!_closed) await _reload(unchanged: () {});
+      if (!_closed) await _reload();
       return elsewhere == null;
     }
   }

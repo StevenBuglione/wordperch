@@ -1,3 +1,4 @@
+mod about;
 mod flac;
 mod mp4;
 
@@ -9,7 +10,7 @@ use symphonia::core::formats::well_known::{FORMAT_ID_FLAC, FORMAT_ID_ISOMP4};
 use symphonia::core::formats::{FormatReader, Track, TrackType};
 use symphonia::core::meta::{Chapter, ChapterGroup, ChapterGroupItem, RawValue, StandardTag, Tag};
 use wordperch_content::audio::MOST_FILES;
-use wordperch_content::audiobook::{LONGEST_ABOUT, MOST_MARKS, Mark, Recording};
+use wordperch_content::audiobook::{MOST_MARKS, Mark, Recording};
 use wordperch_content::helper::{JobResult, Reply};
 
 use crate::audio;
@@ -96,7 +97,7 @@ fn note(book: &mut Recording, people: &mut People, tag: &Tag) {
         StandardTag::MovementName(name) => book.series = book.series.take().or(audio::text(name)),
         StandardTag::Language(name) => book.language = audio::text(name).or(book.language.take()),
         StandardTag::Description(about) | StandardTag::Comment(about) => {
-            let about = audio::clean(about, LONGEST_ABOUT);
+            let about = about::plain(about);
             if about.as_ref().map_or(0, String::len) > book.about.as_ref().map_or(0, String::len) {
                 book.about = about;
             }

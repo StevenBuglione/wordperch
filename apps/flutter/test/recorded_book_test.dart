@@ -45,8 +45,14 @@ void main() {
       [for (final chapter in book.chapters) chapter.name],
       ['The Pier', null, 'The Crossing'],
     );
+    expect(
+      [for (final chapter in book.chapters) chapter.length?.inSeconds],
+      [30, 30, 40],
+    );
+    expect((book.about, book.year), ('A crossing by night.', 1998));
     expect(book.timeAt()?.whole, const Duration(seconds: 30));
     expect(book.leftInBook, const Duration(seconds: 100));
+    expect(book.bookLength, const Duration(seconds: 100));
     expect(book.refusal, isNull);
     expect(ear.sounds, isEmpty);
   });
@@ -121,6 +127,7 @@ void main() {
     ear,
   ) async {
     expect((book.timeAt(), book.leftInBook), (null, null));
+    expect((book.bookLength, book.chapters.first.length), (null, null));
     final before = book.stretch;
     await play(t, book);
     ear.hear(1, length: 50);

@@ -1,6 +1,6 @@
 # Audiobooks
 
-The server finds the audiobooks in a [folder library](folder-library.md), lists them for the readers who may open that library, sends their files to a phone, a browser or a paired TV, and keeps each reader's place. This is the server part of [#127](https://github.com/StevenBuglione/wordperch/issues/127). No screen uses it yet.
+The server finds the audiobooks in a [folder library](folder-library.md), lists them for the readers who may open that library, sends their files to a phone, a browser or a paired TV, and keeps each reader's place. This is part of [#127](https://github.com/StevenBuglione/wordperch/issues/127). The app's player is [described below](#the-player). No screen opens it yet.
 
 An audiobook and an ebook of the same work are two separate entries, even in one folder. Nothing here pairs them, compares their chapters or chooses a narrator. The tables allow several recordings of one audiobook, so that can be decided later without moving anything.
 
@@ -22,7 +22,7 @@ MP3, M4A, M4B, FLAC, Ogg, Opus and WAV are read. [The content helper](rust-serve
 
 Files play in the order of their disc and track numbers if every file has one and no two are the same. Otherwise they play in the order of their names, with 2 before 10. A file without chapter marks is one chapter.
 
-The author is the author tag, or else the album artist, or else the artist. The narrator is the narrator tag, or the composer or writer if that is someone other than the author. Many audiobooks name the narrator there.
+The author is the author tag, or else the album artist, or else the artist. The narrator is the narrator tag, or the composer or writer if that is someone other than the author. Many audiobooks name the narrator there. The description is kept as plain text, without its HTML.
 
 ## When folders are read
 
@@ -46,12 +46,35 @@ A place is a part and a time in it. Saving one uses the check reading positions 
 
 A place also names the `version` of the file list it was made from. If files were added, removed or changed, the server refuses it with `audiobook_changed`, and the client loads the audiobook again. When the server sees such a change, it moves the saved places to the same file's new position. It knows a renamed file by its size and its first and last 64 KB.
 
+## The player
+
+`RecordedBook` (`apps/flutter/lib/reader/listening/recorded_book.dart`) is the recorded source behind the [Listen controls](../../contributing/flutter-architecture.md#what-listen-plays). It has the same player underneath as background music, one for each sound, so both can play at once.
+
+- It loads one file at a time and starts the next when one ends. Nothing is loaded before the reader presses play.
+- Skipping goes back 15 seconds or forward 30, across files if needed. The timeline covers the chapter. If the server doesn't know a file's length, the player's own is used once the file is open. Until then there is no timeline.
+- Speeds go from 0.8 to 3 times and are kept on the device, apart from the reading voice's speed.
+- "End of chapter" stops exactly there and leaves the place at the start of the next one.
+- If no sound comes for 1.2 seconds, it says that it is preparing.
+- A call pauses it and gives it back afterwards. Unplugging the headphones only pauses it.
+
+It saves the place every 30 seconds while it plays, on pause, after a move and when it is closed. If the reply is lost, it repeats the same save under the same key.
+
+If another device is more than 30 seconds further on, the player says which device and when. It stays where it is and saves nothing until the reader chooses. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
+
+If the server answers `audiobook_changed`, the player loads the file list again. If the file being played is still in the same position, it goes on without a break. If it moved, it is loaded again at the same second. If it is gone, the player goes to the server's place.
+
+On Android the book is shown in the notification area while it plays, on an iPhone on the lock screen. The page has to ask for that with `showOutside`.
+
+Choosing music for an audiobook isn't possible yet, because the music choices belong to an open ebook.
+
 ## Music under an audiobook
 
-`python3 tests/integration/flutter_two_sounds.py` plays a generated book and generated music at once in the reader's own audio player and checks that both advance and that stopping one leaves the other playing. On 25 December 2026 it passed in Chromium 156, WebKit 27.2 on Linux, the Android phone and TV emulators, and the iPhone simulator. It has not run on a real iPhone or a real TV. WebKit on Linux needs GStreamer's base and good plugins on `GST_PLUGIN_SYSTEM_PATH_1_0`.
+`python3 tests/integration/flutter_two_sounds.py` plays a generated book and generated music at once in the reader's own audio player and checks that both advance and that stopping one leaves the other playing. It also starts a second file partway in at triple speed. On 25 December 2026 it passed in Chromium 156, WebKit 27.2 on Linux, the Android phone and TV emulators, and the iPhone simulator. It has not run on a real iPhone or a real TV. WebKit on Linux needs GStreamer's base and good plugins on `GST_PLUGIN_SYSTEM_PATH_1_0`.
 
 ## Code and checks
 
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
+- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recording_test.dart` in `apps/flutter`.
+- `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
 - The test files are generated tones: see [the fixtures](../../../tests/fixtures/README.md).
