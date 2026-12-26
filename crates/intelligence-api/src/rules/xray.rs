@@ -5,6 +5,7 @@ use serde::Serialize;
 
 use super::chapter_people::cast::{Cast, Mention};
 use super::names::NameIndex;
+use super::numbers::in_stored_parts;
 use super::scope::{Passage, Scope};
 use super::text::{int, string};
 use known::Known;
@@ -97,7 +98,17 @@ pub fn xray_index(
     let (keep, chapter) = scoped(scope, kind, href, from, to);
     let cast = Cast::new(scope);
     let known = Known::new(scope, &cast);
-    let here = |mention: &&Mention| known.passage(mention).is_some_and(&keep);
+    let parts = in_stored_parts(scope).passages;
+    let shown: Vec<&Passage> = parts.iter().filter(|part| keep(part)).collect();
+    let within = |own: &Passage, at: usize| {
+        let place = own.start + int(at);
+        let holds = |part: &&Passage| part.href == own.href && part.start <= place && place < part.end;
+        shown.iter().any(holds)
+    };
+    let here = |mention: &&Mention| {
+        let own = known.passage(mention);
+        kind == "book" || own.is_some_and(|own| within(own, mention.at))
+    };
     let entries = known.entries.iter().map(|entry| XrayEntry {
         name: entry.name.clone(),
         kind: entry.kind,

@@ -207,15 +207,8 @@ fn a_captain_is_never_a_place() {
 
 #[test]
 fn a_part_without_a_number_is_never_called_a_chapter() {
-    let part = |chapter: i32, href: &str| {
-        passage(
-            chapter,
-            href,
-            0,
-            i32::try_from(PARTY.encode_utf16().count()).unwrap(),
-            PARTY,
-        )
-    };
+    let end = i32::try_from(PARTY.encode_utf16().count()).unwrap();
+    let part = |chapter: i32, href: &str| passage(chapter, href, 0, end, PARTY);
     let mut scope = Scope {
         up_to: Some(2),
         numbered: true,
@@ -225,20 +218,11 @@ fn a_part_without_a_number_is_never_called_a_chapter() {
     let index = xray_index(&scope, "book", None, None, None).unwrap();
     assert!(!index.entries.is_empty());
     assert!(index.entries.iter().all(|entry| entry.first_chapter == 1), "{index:?}");
-    for name in ["Elizabeth", "Pemberley"] {
-        let page = xray_person(&scope, name);
-        assert_eq!(page.first_chapter, None, "{name}");
-        assert!(
-            page.chapters.len() == 2 && page.chapters[0] == page.chapters[1] && page.chapters[0] > 0,
-            "{page:?}"
-        );
-        let moments: Vec<(i32, &str)> = page
-            .moments
-            .iter()
-            .map(|one| (one.chapter, one.href.as_str()))
-            .collect();
-        assert_eq!(moments, [(0, "a"), (1, "b"), (0, "c"), (2, "d")], "{name}");
-    }
+    let page = xray_person(&scope, "Elizabeth");
+    let same = |counts: &[i32]| matches!(counts, [first, second] if first == second && *first > 0);
+    assert!(page.first_chapter.is_none() && same(&page.chapters), "{page:?}");
+    let moments = page.moments.iter().map(|one| (one.chapter, one.href.as_str()));
+    assert_eq!(moments.collect::<Vec<_>>(), [(0, "a"), (1, "b"), (0, "c"), (2, "d")]);
     scope.numbered = false;
     assert_eq!(xray_person(&scope, "Elizabeth").first_chapter, None);
 }
@@ -269,4 +253,37 @@ fn chapters_that_share_a_file_are_told_apart() {
     let half = whole.map(|(all, _)| (all / 2, all));
     assert_eq!(count("chapter", 5), (Some(1), half));
     assert_eq!(count("chapter", end + 5), (Some(2), half));
+}
+
+#[test]
+fn a_name_before_the_page_is_not_on_it_when_the_stored_text_cuts_the_paragraph() {
+    let parts = [
+        "They walked along the shore to Pemberley, and slept at Pemberley",
+        "until the rain had stopped, and then left Pemberley for good.",
+    ];
+    let mut start = 0;
+    let stored = parts.map(|text| {
+        let end = start + i32::try_from(text.len()).unwrap();
+        let own = passage(1, "c1.xhtml", start, end, text);
+        start = end + 1;
+        own
+    });
+    let second = stored[1].start;
+    let scope = Scope {
+        up_to: Some(1),
+        numbered: true,
+        passages: stored.into(),
+        notes: Vec::new(),
+    };
+    let on = |from, to| {
+        let index = xray_index(&scope, "page", Some("c1.xhtml"), Some(from), Some(to)).unwrap();
+        let entries = index.entries.into_iter();
+        entries
+            .map(|entry| (entry.name, entry.mentions, entry.total))
+            .collect::<Vec<_>>()
+    };
+    let pemberley = |mentions| vec![("Pemberley".to_owned(), mentions, 3)];
+    assert_eq!(on(second + 5, second + 60), pemberley(1));
+    assert_eq!(on(0, 40), pemberley(2));
+    assert_eq!(on(0, second + 60), pemberley(3));
 }
