@@ -58,7 +58,10 @@ class PageLayout {
   }
 
   final bool dropCaps, justify;
-  double get figureHeight => math.min(size.width * .62, size.height * .55);
+  bool get pictureOnly =>
+      source.trim().isEmpty && (markup?.figures.isNotEmpty ?? false);
+  double get figureHeight =>
+      pictureOnly ? size.height : math.min(size.width * .62, size.height * .55);
   List<Figure> pictures(int start, int end) => [
     for (final f in markup?.figures ?? const <Figure>[])
       if (f.at >= start && (f.at < end || end == source.length && f.at == end))

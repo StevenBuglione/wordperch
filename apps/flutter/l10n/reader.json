@@ -6407,6 +6407,10 @@
     "en": "Tap to start. Swipe to go back.",
     "es": "Toca para empezar. Desliza para volver atrás."
   },
+  "readerPicture": {
+    "en": "Picture",
+    "es": "Imagen"
+  },
   "readerPagePlace": {
     "en": "%1$d of %2$d",
     "es": "%1$d de %2$d"
