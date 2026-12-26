@@ -5,17 +5,21 @@
 Each system is its distribution's own cloud image, checked against the digest below, in a virtual machine that has no
 way to the internet. The person in it has no administrator rights. --bundle is a bundle from tools/release/bundle.
 --newer is one with a higher build number and at least one more database migration; for a test, build it from a scratch
-copy of the source with an extra file in crates/store/migrations. The broken versions are made from it here.
+copy of the source with an extra file in crates/store/migrations that makes a table named machine_test_marker. Its
+build number is at least two higher. The broken versions are made from it here.
 
 It needs /dev/kvm, a QEMU in /nix/store (from `nix shell nixpkgs#qemu`, or --qemu), ssh and zstd, and removes the machines
 it makes. Where only administrators may use /dev/kvm, QEMU runs in Docker. The images and the bundles made from the two
 stay in --images for the next run. Nothing is installed on the computer that runs it.
 
---address-only runs just the part about the secure address, and needs no --newer. --requests-only runs just the updates
-asked for in the app. It can do without --newer, and then never changes the database. --nights-only runs
-just the updates at night and the people who may not ask for one, on a clock it moves. Both sign their bundles with a
-key of their own, so they need openssl. --journey-only runs one server's whole life from setup to uninstall, with one
-person's reading kept through all of it.
+The systems run side by side with the same bundles, each in a process of its own. After a failure, repeat only what
+failed: name the system with --system and the part with one of the options below.
+
+--address-only runs just the part about the secure address, and needs no --newer. --requests-only runs just the
+updates asked for in the app. It can do without --newer, and then never changes the database. --nights-only runs just
+the updates at night and the people who may not ask for one, on a clock it moves. Both sign their bundles with a key
+of their own, so they need openssl, as a whole run does. --journey-only runs one server's whole life from setup to
+uninstall, with one person's reading kept through all of it.
 
 The images have no Podman. --podman names one in /nix/store to copy into the machine once WordPerch is installed, so the
 rest of the run also shows that AI sign-ins survive and that doctor finds the sandbox.
@@ -30,6 +34,7 @@ import shlex
 import shutil
 import socket
 import subprocess
+import sys
 import tarfile
 from tempfile import TemporaryDirectory
 import time
@@ -551,6 +556,20 @@ def check(system, args, files, bad):
             machine.__exit__()
 
 
+def side_by_side(systems):
+    only = argparse.ArgumentParser(add_help=False)
+    only.add_argument("--system", action="append")
+    rest = only.parse_known_args()[1]
+    runs = {system: subprocess.Popen([sys.executable, "-u", __file__, *rest, "--system", system]) for system in systems}
+    try:
+        return [system for system, run in runs.items() if run.wait()]
+    finally:
+        for run in runs.values():
+            run.terminate()
+        for run in runs.values():
+            run.wait()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--bundle", type=lambda text: Path(text).resolve(), required=True)
@@ -569,19 +588,20 @@ def main():
         parser.error("--newer is needed")
     args.qemu = args.qemu or Path(shutil.which("qemu-system-x86_64")).resolve().parents[1]
     args.images.mkdir(parents=True, exist_ok=True)
+    systems = list(dict.fromkeys(args.system or IMAGES))
+    if len(systems) > 1:
+        if failed := side_by_side(systems):
+            raise SystemExit("failed on " + ", ".join(failed))
+        return
+    system, = systems
     with TemporaryDirectory(prefix="wordperch-343-bundles-", dir=args.work) as folder:
         files, bad = bundles(args, Path(folder))
-        failed = []
-        for system in args.system or IMAGES:
-            try:
-                check(system, args, files, bad)
-                print(f"{system}: passed", flush=True)
-            except (AssertionError, OSError, ValueError, subprocess.SubprocessError):
-                traceback.print_exc()
-                print(f"{system}: failed", flush=True)
-                failed.append(system)
-    if failed:
-        raise SystemExit("failed on " + ", ".join(failed))
+        try:
+            check(system, args, files, bad)
+            print(f"{system}: passed", flush=True)
+        except (AssertionError, OSError, ValueError, subprocess.SubprocessError):
+            traceback.print_exc()
+            raise SystemExit(f"{system}: failed") from None
 
 
 if __name__ == "__main__":

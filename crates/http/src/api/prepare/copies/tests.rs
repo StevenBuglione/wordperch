@@ -87,6 +87,12 @@ impl Away {
         )
         .unwrap();
         db.execute(
+            "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,last_active_at)
+             VALUES('sofa','ann','Sofa',?,?,?)",
+            params![verifier(&token).as_slice(), now() + 86_400, now()],
+        )
+        .unwrap();
+        db.execute(
             "INSERT INTO offline_access(principal_id,work_id,title,confirmed_at) VALUES('ann','book','The Harbor',?)",
             [now()],
         )
@@ -104,7 +110,7 @@ impl Away {
         Self {
             server: Arc::new(server),
             db,
-            cookie: format!("wordperch-reader={token}"),
+            cookie: format!("wordperch-reader={token}; wordperch-display={token}"),
             old,
             new,
             _state: state,
@@ -139,16 +145,23 @@ impl Away {
     }
 
     async fn notice(&self) -> Option<String> {
+        let phone = self.opened("/api/v2/books/book/prepare").await;
+        let tv = self.opened("/api/v2/display/books/book/open").await;
+        assert_eq!(tv, phone, "the TV says what the phone says");
+        phone
+    }
+
+    async fn opened(&self, path: &str) -> Option<String> {
         let sent = Request::builder()
             .method("POST")
-            .uri("/api/v2/books/book/prepare")
+            .uri(path)
             .header(header::ORIGIN, ORIGIN)
             .header(header::COOKIE, &self.cookie)
             .body(Body::empty())
             .unwrap();
         let reply = Box::pin(self.server.serve(sent)).await.unwrap();
         let status = reply.status();
-        let body = to_bytes(reply.into_body(), 16_384).await.unwrap();
+        let body = to_bytes(reply.into_body(), 262_144).await.unwrap();
         let copy: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(status, 200, "{copy}");
         assert_eq!(copy["editionId"], self.new.as_str());

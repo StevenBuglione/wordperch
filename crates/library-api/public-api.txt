@@ -70,8 +70,9 @@ catalog::search::trait Search< D : Db >::fn nearest_spelling (query : & str , na
 catalog::search::trait Search< D : Db >::fn view_authors_matching (this : & View , db : & D :: Conn , text : & str) -> Result < Vec < Author > , D :: Error >
 catalog::search::trait Search< D : Db >::fn view_names (this : & View , db : & D :: Conn) -> Result < Vec < String > , D :: Error >
 catalog::states::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Position { pub percent : i32 , pub chapter : Option < i32 > , pub chapters : i32 , pub minutes_left : i32 , pub minutes : i32 , pub words_left : i32 , pub words : i32 , pub chapter_words_left : Option < i32 > , }
+catalog::states::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct WordCount { pub whole : i32 , pub left : i32 , }
 catalog::states::# [derive (Debug , Clone , Copy)] pub struct LivePlace < 'a > { pub connection : & 'a str , pub place : & 'a ProgressLocator , }
-catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct BookState { pub status : & 'static str , pub percent : i32 , pub recency : i64 , pub started_in : Option < String > , pub estimate : bool , }
+catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct BookState { pub status : & 'static str , pub percent : i32 , pub recency : i64 , pub started_in : Option < String > , pub estimate : bool , pub words : Option < WordCount > , }
 catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct LibraryProgress { pub library : String , pub percent : i32 , pub finished : bool , pub at : i64 , pub found : Option < Located > , }
 catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Located { pub place : ReadPlace , pub reach : i64 , pub position : Position , }
 catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SectionWords { pub href : String , pub length : i64 , pub words : i64 , }
@@ -79,6 +80,7 @@ catalog::states::# [derive (Debug , Clone)] pub struct Summary { pub edition : S
 catalog::states::const CHAPTER_MIN_CHARS: i64
 catalog::states::impl LibraryProgress::fn estimate (& self) -> bool
 catalog::states::impl LibraryProgress::fn started_in (& self) -> Option < String >
+catalog::states::impl Position::fn word_count (& self) -> Option < WordCount >
 catalog::states::pub type OrderedStates = (HashMap < String , BookState > , Vec < String >) ;
 catalog::states::trait States< D : Db >
 catalog::states::trait States< D : Db >::fn keep_library_place (db : & D :: Conn , principal : & str , book : & str , chapter : & str , live : LivePlace < '_ > ,) -> Result < () , D :: Error >
@@ -287,7 +289,7 @@ home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Stopped { pub href : String , pub offset : i32 , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Writer { pub id : serde_json :: Value , pub name : String , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Summary { pub edition : String , pub author : Option < String > , pub href : Option < String > , pub percent : i32 , pub checkpoint : bool , pub position : Position , pub recency : i64 , pub offset : i32 , pub saved_at : i64 , }
-home::cinema::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Home { pub device_name : Option < String > , pub reader_name : String , pub can_read : bool , pub featured : Option < Book > , pub books : Vec < Book > , pub notes : Vec < Entry > , pub presentation : Option < () > , pub reading : Vec < Book > , pub up_next : Vec < Book > , pub catch_up : Vec < CatchUp > , pub passage : Option < Passage > , pub shelves : Vec < Shelf > , # [serde (skip_serializing_if = "Option::is_none")] pub highlight : Option < BroughtBack > , pub library_offline : bool , pub no_library : bool , # [serde (skip_serializing_if = "Option::is_none")] pub arriving : Option < Arriving > , # [serde (skip_serializing_if = "Vec::is_empty")] pub arriving_from : Vec < String > , }
+home::cinema::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] # [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] pub struct Home { pub device_name : Option < String > , pub reader_name : String , pub can_read : bool , pub featured : Option < Book > , pub books : Vec < Book > , pub notes : Vec < Entry > , pub presentation : Option < () > , pub reading : Vec < Book > , pub up_next : Vec < Book > , pub catch_up : Vec < CatchUp > , pub passage : Option < Passage > , pub shelves : Vec < Shelf > , # [serde (skip_serializing_if = "Option::is_none")] pub highlight : Option < BroughtBack > , pub library_offline : bool , pub no_library : bool , # [serde (skip_serializing_if = "Option::is_none")] pub arriving : Option < Arriving > , # [serde (skip_serializing_if = "Vec::is_empty")] pub arriving_from : Vec < String > , # [serde (skip_serializing_if = "std::ops::Not::not")] pub silent_for_a_while : bool , }
 home::cinema::impl Book::fn cinema (id : & str , title : & str , library : & str , summary : Option < & Summary > , cover_path : String) -> Self
 home::cinema::impl Book::fn from_library (self , progress : LibraryProgress) -> Self
 home::cinema::impl Book::fn recorded (self , recording : Recording) -> Self
@@ -380,13 +382,13 @@ members::trait Members< D : Db >::fn unlink_account (db : & D :: Conn , reader :
 notebook::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Span < 'a > { pub limit : i64 , pub before : i64 , pub after : & 'a str , }
 notebook::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Grade { pub review_id : String , pub revision : i32 , pub recalled : bool , pub operation_id : String , }
 notebook::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Review { pub id : String , pub revision : i32 , pub streak : i32 , pub due_at : i64 , pub due : bool , }
+notebook::# [derive (Debug , Clone , PartialEq , Eq)] pub struct NoteText { pub quote : String , pub body : String , pub chapter : Option < i32 > , pub edition : String , pub href : String , pub start : i32 , }
 notebook::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Noted { pub book : String , pub edition : String , }
 notebook::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Entry { pub id : String , pub title : String , pub book_title : String , pub chapter : String , pub body : String , pub created_at : i64 , pub kind : & 'static str , pub quote : Option < String > , pub book_id : Option < String > , pub href : Option < String > , pub revision : Option < i32 > , pub review : Option < Review > , pub placement : Option < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub author : Option < String > , }
 notebook::# [derive (Debug , Clone , Serialize)] pub struct Page { pub notes : Vec < Entry > , pub more : bool , pub forms : serde_json :: Value , }
 notebook::impl Entry::fn own (n : Note , book_title : String , review : Option < Review >) -> Self
 notebook::impl Entry::fn study (id : String , title : String , book_title : String , chapter : String , body : String , created_at : i64 ,) -> Self
 notebook::pub type Card = (String , String , Option < i32 > , String , String , i32 , i64) ;
-notebook::pub type NoteText = (String , String , Option < i32 >) ;
 notebook::pub type Within < 'a > = Option < & 'a [String] > ;
 notebook::trait Notebook< D : Db >
 notebook::trait Notebook< D : Db >::fn book_of_review (db : & D :: Conn , principal : & str , review : & str) -> Result < Option < String > , D :: Failure >
@@ -411,6 +413,8 @@ notes::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase"
 notes::# [derive (Debug , Clone , Serialize)] pub struct Review { pub note : Note , pub spot : Option < Spot > , }
 notes::# [derive (Debug , Clone , Serialize)] pub struct Revisions { pub revisions : Vec < Revision > , }
 notes::const fn first_revision () -> i32
+notes::fn called (number : Option < i32 > , title : Option < & str >) -> Option < String >
+notes::fn only_a_number (title : & str) -> bool
 notes::impl Note::fn stored (& self) -> serde_json :: Value
 notes::trait Notes< D : Db >
 notes::trait Notes< D : Db >::fn book_of (db : & D :: Conn , note : & str) -> Result < String , D :: Failure >

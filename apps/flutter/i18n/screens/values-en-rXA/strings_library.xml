@@ -23,6 +23,22 @@
     <string name="library_keep_on_device">⟦Ķééþ öñ ţĥîš đéʋîçé ŏñé ţŵ⟧</string>
     <string name="library_removed_from_device">⟦Ŕéɱöʋéđ ƒŕöɱ ţĥîš đéʋîçé. Îţ'š šţîļļ öñ ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
     <string name="library_unsent_place">⟦Ýöûŕ þļåçé ĥéŕé ĥåšñ'ţ ŕéåçĥéđ ýöûŕ šéŕʋéŕ ýéţ. Îţ šţåýš ûñţîļ îţ'š šéñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
+    <string name="library_keep_recording">⟦Ķééþ ţĥé ŕéçöŕđîñĝ ĥéŕé ŏñé ţŵŏ⟧</string>
+    <string name="library_remove_recording">⟦Ŕéɱöʋé ţĥé ŕéçöŕđîñĝ ŏñé ţŵ⟧</string>
+    <string name="library_keep_listen">⟦Ļîšţéñ ŵîţĥöûţ ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ⟧</string>
+    <string name="library_keep_waiting">⟦Ŵåîţîñĝ… %1$s% ŏñé⟧</string>
+    <string name="library_keep_waits_wifi">⟦Ŵåîţîñĝ ƒöŕ Ŵî-Ƒî. %1$s% îš šåʋéđ. ŏñé ţŵŏ ţ⟧</string>
+    <string name="library_keep_waits_server">⟦Ŵåîţîñĝ ƒöŕ ýöûŕ šéŕʋéŕ. %1$s% îš šåʋéđ. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="library_keep_large_title">⟦Ţĥîš ŕéçöŕđîñĝ îš %1$s ŏñé ţ⟧</string>
+    <string name="library_keep_large_body">⟦Îţ šţåýš öñ ţĥîš đéʋîçé ûñţîļ ýöû ŕéɱöʋé îţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="library_keep_mobile_title">⟦Ûšé ɱöƀîļé đåţå? ŏñé ţ⟧</string>
+    <string name="library_keep_mobile_body">⟦Ţĥîš ŕéçöŕđîñĝ îš %1$s, åñđ ýöû’ŕé ñöţ öñ ƒŕéé Ŵî-Ƒî. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
+    <string name="library_keep_mobile">⟦Ûšé ɱöƀîļé đåţå ŏñé⟧</string>
+    <string name="library_keep_stop_title">⟦Šţöþ šåʋîñĝ ţĥîš ŕéçöŕđîñĝ? ŏñé ţŵŏ⟧</string>
+    <string name="library_keep_stop_body">⟦Ţĥé þåŕţ šåʋéđ šö ƒåŕ îš ŕéɱöʋéđ ƒŕöɱ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
+    <string name="library_keep_stop">⟦Šţöþ šåʋîñĝ ŏñé⟧</string>
+    <string name="library_keep_browser">⟦Å ƀŕöŵšéŕ çåñ’ţ ķééþ ŕéçöŕđîñĝš. Ûšé ţĥé ŴöŕđÞéŕçĥ åþþ öñ å þĥöñé öŕ ţåƀļéţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="library_home_offline_heard">⟦Ýöû çåñ šţîļļ ŕéåđ åñđ ĥéåŕ ŵĥåţ’š šåʋéđ öñ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="library_no_books">⟦Ñö ƀööķš ýéţ ŏñé⟧</string>
     <string name="library_no_books_note">⟦Ɓööķš îñ ýöûŕ ļîƀŕåŕý åþþéåŕ ĥéŕé. Îƒ ýöû éхþéçţ šöɱé, åšķ ţĥé öŵñéŕ ţö çĥéçķ ŵĥîçĥ ļîƀŕåŕîéš ýöû çåñ šéé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>
     <string name="library_no_matches">⟦Ñö ɱåţçĥéš ŏñé⟧</string>
@@ -221,6 +237,7 @@
     <string name="library_menu_back_in_continue">⟦Ɓåçķ îñ Çöñţîñûé ŕéåđîñĝ. ŏñé ţŵŏ⟧</string>
     <string name="library_menu_show_home">⟦Šĥöŵ öñ Ĥöɱé ŏñé⟧</string>
     <string name="library_menu_hide_home">⟦Ĥîđé ƒŕöɱ Ĥöɱé ŏñé⟧</string>
+    <string name="library_menu_original_cover">⟦Ûšé ţĥé öŕîĝîñåļ çöʋéŕ ŏñé ţŵŏ⟧</string>
     <string name="library_menu_back_on_home">⟦Ɓåçķ öñ Ĥöɱé. ŏñé⟧</string>
     <string name="library_menu_hidden_home">⟦Ĥîđđéñ ƒŕöɱ Ĥöɱé. Îţ šţåýš îñ ýöûŕ ļîƀŕåŕý. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="library_menu_borrowed_from">⟦Ɓöŕŕöŵéđ ƒŕöɱ %1$s ŏñé⟧</string>
@@ -617,4 +634,12 @@
     <string name="library_own_biography_goes">⟦Ýöûŕ ţéхţ ŵîļļ ƀé đéļéţéđ. ŏñé ţŵŏ⟧</string>
     <string name="library_no_picture_found">⟦Ñö þîçţûŕé öƒ ţĥîš åûţĥöŕ ŵåš ƒöûñđ. ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="library_no_biography_found">⟦Ñö ƀîöĝŕåþĥý öƒ ţĥîš åûţĥöŕ ŵåš ƒöûñđ. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="library_chapters_correct">⟦Çöŕŕéçţ çĥåþţéŕš… ŏñé ţ⟧</string>
+    <string name="library_chapters_reason">⟦Çöŕŕéçţ ţĥé çĥåþţéŕš öƒ å ŕéçöŕđîñĝ ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="library_chapters_note">⟦Éʋéŕýöñé ŵĥö çåñ öþéñ ţĥîš ŕéçöŕđîñĝ šééš ţĥéšé çĥåþţéŕš. Ţĥé åûđîö ƒîļé šţåýš åš îţ îš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
+    <string name="library_chapters_here">⟦Ýöû’ŕé ĥéŕé, åţ %1$s ŏñé ţ⟧</string>
+    <string name="library_chapters_rename">⟦Ŕéñåɱé… ŏñ⟧</string>
+    <string name="library_chapters_name">⟦Çĥåþţéŕ ñåɱé ŏñé⟧</string>
+    <string name="library_chapters_start">⟦Šţåŕţ ŵĥéŕé Î åɱ ŏñé ţ⟧</string>
+    <string name="library_chapters_changed">⟦Ţĥé çĥåþţéŕš ŵéŕé çĥåñĝéđ šöɱéŵĥéŕé éļšé. Ţĥîš îš ĥöŵ ţĥéý åŕé ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
 </resources>

@@ -109,6 +109,7 @@ impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sql
     }
 
     fn evidence(&self, db: &Connection) -> Result<()> {
+        crate::api::tv::lent::lent::<S>(db, self.check.reader.device.as_deref())?;
         self.check.validate(db, true)
     }
 }

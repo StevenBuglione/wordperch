@@ -577,4 +577,8 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO audiobook_music_on VALUES('alice','tide-recording',1,1700007400)",
         ],
     ),
+    (
+        super::CORRECTED_CHAPTERS,
+        &["INSERT INTO audiobook_chapter_correction VALUES('tide-recording',1,'m',0,'The Old Pier',NULL,1700008400)"],
+    ),
 ];

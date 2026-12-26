@@ -2,11 +2,12 @@ use std::sync::Arc;
 
 use wordperch_content::contents::Contents;
 use wordperch_intelligence_api::rules::recap::{RecapBoundary, RecapScopes};
+use wordperch_intelligence_api::tasks::model::{Message, Part};
 use wordperch_library_api::bookmarks::Bookmark;
 use wordperch_library_api::catalog::states::{CHAPTER_MIN_CHARS, States as _};
 use wordperch_library_api::highlights::Highlight;
 use wordperch_library_api::home::cinema::{Book, Home};
-use wordperch_library_api::notes::Notes as _;
+use wordperch_library_api::notes::{Notes as _, only_a_number};
 
 use super::Api;
 use super::catalog::Reader;
@@ -49,6 +50,44 @@ pub(super) async fn highlights<S: Services>(api: &Arc<Api<S>>, highlights: &mut 
             highlight.chapter = named.number;
         }
         highlight.chapter_title = named.title;
+    }
+}
+
+pub(super) async fn citations<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str, messages: &mut [Message]) {
+    let mut cited: Vec<_> = messages
+        .iter_mut()
+        .flat_map(|message| &mut message.parts)
+        .filter_map(|part| {
+            let Part::Citation {
+                href: Some(href),
+                start: Some(start),
+                chapter_title,
+                ..
+            } = part
+            else {
+                return None;
+            };
+            Some((href.clone(), *start, chapter_title))
+        })
+        .collect();
+    if cited.is_empty() {
+        return;
+    }
+    let (reader, book) = (reader.to_owned(), book.to_owned());
+    let edition = api.db(move |store| store.read(|db| Ok(S::LibraryNotes::edition_for(db, &reader, &book)?)));
+    let Ok(Some(edition)) = edition.await else {
+        return;
+    };
+    let place = |(href, start, _): &(String, i32, _)| {
+        Some(Place {
+            edition: edition.clone(),
+            href: href.clone(),
+            offset: offset(*start),
+        })
+    };
+    let named = contents::named(api, cited.iter().map(place).collect()).await;
+    for ((_, _, title), named) in cited.iter_mut().zip(named) {
+        **title = named.title.filter(|title| !only_a_number(title));
     }
 }
 
@@ -168,6 +207,8 @@ fn name_boundary(contents: &Contents, chapters: &[String], boundary: &mut RecapB
 mod tests {
     use super::*;
     use crate::api::prepare::contents::tests::Prepared;
+    use wordperch_intelligence_api::tasks::model::Role;
+    use wordperch_intelligence_api::tasks::wire::{Mode, Wire as _};
 
     fn bookmark(edition: &str, href: &str, offset: i32) -> Bookmark {
         Bookmark {
@@ -217,6 +258,55 @@ mod tests {
         }];
         highlights(&kept.server, &mut found).await;
         assert_eq!(found[0].chapter_title.as_deref(), Some("Salt & Rope"));
+    }
+
+    fn cited(href: Option<&str>, chapter: Option<i32>) -> Part {
+        Part::Citation {
+            label: "From the book".into(),
+            chapter,
+            chapter_title: None,
+            quote: Some("gulls".into()),
+            before: None,
+            after: None,
+            href: href.map(str::to_owned),
+            start: href.map(|_| 40),
+            end: href.map(|_| 45),
+            n: Some(1),
+            origin: None,
+            thread: None,
+            message_id: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_citation_says_the_chapter_it_is_in() {
+        let kept = Prepared::earlier("harbour-nav.epub").unwrap();
+        contents::of_edition(&kept.server, &kept.edition).await.unwrap();
+        let mut messages = [Message {
+            id: "m".into(),
+            thread: "t".into(),
+            role: Role::Assistant,
+            parts: vec![
+                Part::Text { text: "Gulls.".into() },
+                cited(Some("text/ch-1.xhtml"), Some(1)),
+                cited(Some("text/gone.xhtml"), None),
+                cited(None, None),
+            ],
+            context: Vec::new(),
+            task: None,
+            provider: None,
+            sent: None,
+            elapsed_ms: None,
+            scope: None,
+            created_at: 1,
+        }];
+        citations(&kept.server, "reader", "book", &mut messages).await;
+        let sent: Vec<_> = messages[0]
+            .parts
+            .iter()
+            .map(|part| part.wire(Mode::Full)["chapterTitle"].as_str().map(str::to_owned))
+            .collect();
+        assert_eq!(sent, [None, Some("Salt & Rope".to_owned()), None, None]);
     }
 
     #[tokio::test]

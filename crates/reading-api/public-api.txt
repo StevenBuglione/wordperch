@@ -190,6 +190,8 @@ printed::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stretch { pub hr
 printed::fn chapters_are_printed (chapters : & [Stretch]) -> bool
 printed::trait Printed< D : Db >
 printed::trait Printed< D : Db >::fn chapter_at (db : & D :: Conn , edition : & str , href : & str , offset : i32) -> Result < Option < i32 > , D :: Failure >
+printed::trait Printed< D : Db >::fn chapter_name (db : & D :: Conn , edition : & str , href : & str , offset : i32) -> Result < Option < String > , D :: Failure >
+printed::trait Printed< D : Db >::fn chapter_names (db : & D :: Conn , edition : & str , href : & str) -> Result < Vec < String > , D :: Failure >
 printed::trait Printed< D : Db >::fn chapters (db : & D :: Conn , edition : & str) -> Result < Vec < Begins > , D :: Failure >
 printed::trait Printed< D : Db >::fn keep (db : & D :: Conn , edition : & str , rule : i64 , chapters : Option < & [Stretch] >) -> Result < () , D :: Failure >
 printed::trait Printed< D : Db >::fn looked (db : & D :: Conn , edition : & str , rule : i64) -> Result < Option < bool > , D :: Failure >

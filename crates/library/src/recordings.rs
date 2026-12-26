@@ -47,6 +47,7 @@ impl Heard {
             recency,
             started_in: None,
             estimate: false,
+            words: None,
         })
     }
 }

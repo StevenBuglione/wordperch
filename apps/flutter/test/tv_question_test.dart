@@ -5,16 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/devices.dart';
 import 'package:wordperch_playground/data/pairing.dart';
 import 'package:wordperch_playground/reader/devices/connect_tv.dart';
+import 'package:wordperch_playground/reader/devices/phone_device.dart';
 import 'package:wordperch_playground/reader/devices/phone_devices.dart';
 import 'package:wordperch_playground/reader/devices/tv_question.dart';
 import 'package:wordperch_playground/reader/settings/fresh.dart';
+import 'package:wordperch_playground/reader/settings/item.dart';
 
 import 'support/phone_tour.dart';
 
 class _Hall {
   bool asks = false, askFirst = true, live = false;
+  bool? ai = true, startsOn;
   List<String> tvs = ['Hall TV'];
   int lists = 0;
   final heard = <(String, Json)>[];
@@ -31,13 +35,15 @@ class _Hall {
     final body = jsonDecode((request as http.Request).body) as Json;
     heard.add((request.url.pathSegments.last, body));
     if (request.url.path.endsWith('/turn')) asks = false;
-    if (body['on'] case final bool on) askFirst = on;
+    if (body['on'] case final bool on) {
+      request.url.path.endsWith('/ai') ? ai = on : askFirst = on;
+    }
     return http.Response('', 204);
   }
 
   Map<String, Object> get replies => {
     'GET devices/now': () {
-      final facts = '$asks $askFirst $live ${tvs.isEmpty}';
+      final facts = '$asks $askFirst $ai $live ${tvs.isEmpty}';
       if (facts != _told) _version++;
       _told = facts;
       return _json({
@@ -50,6 +56,7 @@ class _Hall {
               'live': live,
               'asks': asks,
               'askFirst': askFirst,
+              'ai': ?ai,
               'can': <String>[],
               'updatedAt': 1,
             },
@@ -74,7 +81,13 @@ class _Hall {
     },
     'PUT devices/hall/turn': _hear,
     'PUT devices/hall/ask-first': _hear,
-    'POST pairings/review': {'id': 'pair', 'name': 'Hall TV', 'expiresAt': 1},
+    'PUT devices/hall/ai': _hear,
+    'POST pairings/review': {
+      'id': 'pair',
+      'name': 'Hall TV',
+      'expiresAt': 1,
+      'ai': ?startsOn,
+    },
     'POST pairings/pair/approve': _hear,
   };
 }
@@ -244,6 +257,78 @@ void main() {
         await tour.settle(24);
         expect(await done, isTrue);
         expect(hall.heard.single.$2['askFirst'], asks ? true : null);
+      });
+    }
+  });
+
+  testWidgets('a yes to a TV says whether it may use your AI', (tester) async {
+    const off =
+        'This TV can’t use your AI account. You can turn this on later under Devices.';
+    for (final (start, flips, sent) in [
+      (true, false, true),
+      (true, true, false),
+      (false, false, false),
+      (false, true, true),
+      (null, false, null),
+    ]) {
+      final hall = _Hall()..startsOn = start;
+      await phone(tester, hall, (tour) async {
+        final context = tester.element(find.byType(Scaffold).first);
+        final done = approveTv(context, Pairing(tour.api), 'ABCD2345');
+        await tour.settle(24);
+        final shown = start == null ? findsNothing : findsOneWidget;
+        expect(find.text('Use my AI on this TV'), shown);
+        expect(find.text(off), start == false ? findsOneWidget : findsNothing);
+        if (flips) {
+          await tester.tap(find.text('Use my AI on this TV'));
+          await tour.settle(8);
+          expect(find.text(off), start! ? findsOneWidget : findsNothing);
+        }
+        await tester.ensureVisible(find.text('Connect'));
+        await tester.tap(find.text('Connect'));
+        await tour.settle(24);
+        expect(await done, isTrue);
+        final said = hall.heard.single.$2;
+        expect(said['ai'], sent);
+        expect(said.containsKey('ai'), start != null, reason: 'older server');
+      });
+    }
+  });
+
+  testWidgets('a TV’s page turns your AI on and off there', (tester) async {
+    const label = 'Use my AI on this TV';
+    for (final ai in [true, false, null]) {
+      final hall = _Hall()
+        ..live = true
+        ..ai = ai;
+      await phone(tester, hall, (tour) async {
+        final context = tester.element(find.byType(Scaffold).first);
+        unawaited(
+          Navigator.of(context, rootNavigator: true).push(
+            MaterialPageRoute<void>(
+              builder: (_) => PhoneDevice(
+                tour.session,
+                const SignedInDevice(
+                  id: 'hall',
+                  name_: 'Hall TV',
+                  kind: SignedInDeviceKind.tv,
+                  current: false,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tour.settle(24);
+        if (ai == null) return expect(find.text(label), findsNothing);
+        bool on() => tester
+            .widget<SettingsSwitch>(find.widgetWithText(SettingsSwitch, label))
+            .value;
+        expect(on(), ai);
+        await tester.tap(find.text(label));
+        await tour.settle(24);
+        expect(hall.heard.single.$1, 'ai');
+        expect(hall.heard.single.$2, {'on': !ai});
+        expect(on(), !ai);
       });
     }
   });

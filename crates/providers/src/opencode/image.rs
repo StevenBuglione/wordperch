@@ -11,7 +11,7 @@ use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{AGENT_USER, Role, Run};
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
-use wordperch_agents::updates::HarnessPlan;
+use wordperch_agents::updates::{HarnessPlan, no_helper};
 
 use super::{BINARY, LABEL, MAX_BINARY, PROVIDER, relay};
 
@@ -152,6 +152,7 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, recipes: &Recipes) -> Option<Harn
             let (runtime, version) = (checker.clone(), version.clone());
             Box::pin(async move { qualify(&runtime, &version, &image).await })
         }),
+        helper: no_helper(),
         unmanaged: false,
     })
 }

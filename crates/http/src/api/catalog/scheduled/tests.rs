@@ -121,13 +121,15 @@ impl Shelves {
             .db
             .execute("UPDATE push_device SET pushed_through=0", [])
             .unwrap();
-        self.house
-            .db
-            .execute(
-                "INSERT INTO reader_preference(principal_id,name,value,updated_at) VALUES(?,'notify.newBooks','phone',1)",
-                [self.id(name)],
-            )
-            .unwrap();
+        for (setting, value) in [("notify.newBooks", "phone"), ("notify.quiet", "off")] {
+            self.house
+                .db
+                .execute(
+                    "INSERT INTO reader_preference(principal_id,name,value,updated_at) VALUES(?,?,?,1)",
+                    [self.id(name).as_str(), setting, value],
+                )
+                .unwrap();
+        }
     }
 
     pub(in crate::api) fn phones(&self) -> i64 {

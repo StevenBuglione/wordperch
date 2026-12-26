@@ -18,7 +18,7 @@ use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, Result, now};
 
 use super::catalog::native;
-use super::catalog_sync::{Reach, with_upstream};
+use super::catalog_sync::{Reach, signed_out, with_upstream};
 use super::prepare::temp;
 use super::{Api, diagnostics};
 use crate::Services;
@@ -135,6 +135,9 @@ async fn launch<S: Services>(api: &Arc<Api<S>>, run: Run) {
             store.write(|tx| {
                 match checked {
                     Ok(()) => S::Jobs::finish(tx, &run, "done", None, now())?,
+                    Err(Ended::Failed(_)) if signed_out::<S>(tx, &run)? => {
+                        S::Jobs::finish(tx, &run, "cancelled", None, now())?;
+                    }
                     Err(Ended::Failed(reason)) => S::Jobs::finish(tx, &run, "failed", Some(reason), now())?,
                     Err(Ended::Superseded) => S::Jobs::release(tx, &run)?,
                 }

@@ -33,7 +33,16 @@ import UIKit
     inbox.check { done($0 ? .newData : .failed) }
   }
 
+  override func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                            completionHandler: @escaping () -> Void) {
+    if !SoundFetch.shared.handle(identifier, completionHandler) {
+      super.application(application, handleEventsForBackgroundURLSession: identifier,
+                        completionHandler: completionHandler)
+    }
+  }
+
   private var biometrics: BiometricsBridge?
+  private var sounds: SoundBridge?
   private var diagnostics: DiagnosticsBridge?
   private var lock: LockBridge?
   private var network: NetworkBridge?
@@ -53,6 +62,7 @@ import UIKit
     NotificationCenter.default.addObserver(self, selector: #selector(restoreReaderWindow(_:)),
         name: UIScene.willConnectNotification, object: nil)
     inbox.register()
+    SoundFetch.shared.wake()
     NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
         object: nil, queue: .main) { _ in InboxRefresh.schedule() }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
@@ -81,6 +91,7 @@ import UIKit
     diagnostics = DiagnosticsBridge(engineBridge.applicationRegistrar.messenger())
     lock = LockBridge(engineBridge.applicationRegistrar.messenger())
     network = NetworkBridge(engineBridge.applicationRegistrar.messenger())
+    sounds = SoundBridge(engineBridge.applicationRegistrar.messenger())
     screen = ScreenBridge(engineBridge.applicationRegistrar.messenger())
     voice = VoiceBridge(engineBridge.applicationRegistrar.messenger())
     speech = SpeechBridge(engineBridge.applicationRegistrar.messenger())
@@ -99,9 +110,19 @@ import UIKit
       let server = defaults.string(forKey: "wordperch.server")
       let cookies = defaults.string(forKey: "wordperch.session.cookies")
       func displayKey(_ key: String) -> Bool {
-        key.range(of: "^(adding[.]shown[.]https?://.{1,1024}[.]reader[.].{1,512}|alerts[.](device|reader|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|signIn[.]openings|welcomed|ai[.]seen|live[.]met|serverName|search[.](recent|found)|chat[.](drafts|place|unread)([.]https?://.{1,1024}[.](reader|display)[.].{1,512})?|notebook[.](hint|unsent|page|steps)[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|placesListed|reader|dropped)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]holdHints|reader[.]tvMenu|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.](mode|offered)[.].{1,512}[.].{1,512}|listen[.](voice|rate|recordedRate)|music[.]volume|reader[.]themes|reader[.](theme|shade|bold|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|turn|pages|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont|focusTried)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$", options: .regularExpression) != nil
+        key.range(of: "^(adding[.]shown[.]https?://.{1,1024}[.]reader[.].{1,512}|alerts[.](device|reader|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|signIn[.]openings|welcomed|ai[.]seen|live[.]met|serverName|search[.](recent|found)|chat[.](drafts|place|unread)([.]https?://.{1,1024}[.](reader|display)[.].{1,512})?|notebook[.](hint|unsent|page|steps)[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|recordings|placesListed|reader|dropped)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]holdHints|reader[.]tvMenu|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.](mode|offered)[.].{1,512}[.].{1,512}|listen[.](voice|rate|recordedRate)|music[.]volume|reader[.]themes|reader[.](theme|shade|bold|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|turn|pages|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont|focusTried)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$", options: .regularExpression) != nil
       }
       switch call.method {
+      case "leaveOutOfBackup":
+        guard let path = call.arguments as? String else {
+          result(FlutterError(code: "invalid_folder", message: nil, details: nil))
+          return
+        }
+        var folder = URL(fileURLWithPath: path, isDirectory: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
+        result(nil)
       case "shareText":
         guard let text = call.arguments as? String,
               let scene = UIApplication.shared.connectedScenes
@@ -133,6 +154,7 @@ import UIKit
           return
         }
         for (key, value) in changes { defaults.set(value as? String, forKey: "wordperch." + key) }
+        if let reader = changes["notes.lastReader"] { SoundFetch.shared.reader(reader as? String) }
         result(nil)
       case "namespace":
         let key = "wordperch.keychain.namespace"

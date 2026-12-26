@@ -14,7 +14,9 @@ import '../server/moment.dart';
 import '../server/settings_list.dart';
 import '../settings/fresh.dart';
 import '../settings/heading.dart';
+import '../settings/pane.dart';
 import '../settings/phone_rows.dart';
+import '../wide/settings_pill.dart';
 import 'backups.dart';
 import 'common.dart';
 import 'music.dart';
@@ -65,7 +67,9 @@ class _ServerHomeState extends State<ServerHome>
   late bool _music = OwnerMusic.known(api) ?? false;
   late bool _video = OwnerVideo.known(api) ?? false;
   late bool _address = SecureAddress.known(api) ?? false;
-  bool _reviewing = false, _wasUpdating = false;
+  bool _reviewing = false, _wasUpdating = false, _all = false;
+
+  static const _few = 2;
 
   @override
   HomeState get firstState => HomeState.checking;
@@ -269,6 +273,51 @@ class _ServerHomeState extends State<ServerHome>
     );
   }
 
+  Widget _matters(List<ServerMatter> matters) => LayoutBuilder(
+    builder: (context, box) {
+      final abreast = PillsBeside.fit(context, box);
+      final folded = !_all && matters.length > _few + 1;
+      return SettingsGroup([
+        for (final matter in folded ? matters.take(_few) : matters)
+          _compact(matter, abreast: abreast, dated: !folded),
+        if (folded)
+          SettingsLine(
+            context.words.wideServerMore('${matters.length - _few}'),
+            leading: const LiveTile(ServerPlace.aside),
+            trailing: const ListArrow(turns: 1),
+            open: () => setState(() => _all = true),
+          ),
+      ]);
+    },
+  );
+
+  Widget _compact(
+    ServerMatter matter, {
+    required bool abreast,
+    required bool dated,
+  }) {
+    final free = !watch.busy && !_updating;
+    final said = matterSaid(context.words, matter, watch.partsLeft);
+    return Padding(
+      key: ValueKey(matter.id),
+      padding: EdgeInsets.fromLTRB(0, 4, 20, abreast ? 4 : 8),
+      child: PillsBeside(
+        abreast: abreast,
+        pills: [
+          if (said.later case final words?)
+            PillButton(words, free ? () => _putOff(matter) : null),
+          if (said.action case final words?)
+            PillButton(words, free ? () => _act(matter) : null),
+        ],
+        child: SettingsLine(
+          said.title,
+          detail: [?said.note, if (dated) ?_since(matter)].join('\n'),
+          leading: LiveTile(matterPlace(matter)),
+        ),
+      ),
+    );
+  }
+
   Widget _matter(ServerMatter matter, {bool aside = false}) {
     final said = matterSaid(context.words, matter, watch.partsLeft);
     final free = !watch.busy && !_updating;
@@ -419,16 +468,30 @@ class _ServerHomeState extends State<ServerHome>
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _card(),
-      for (final matter in watch.matters.skip(_headed ? 1 : 0)) _matter(matter),
-      ..._setAside(),
-      ?widget.offer,
-      ..._places(),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final further = watch.matters.skip(_headed ? 1 : 0).toList();
+    final [reading, keeping, naming] = _places();
+    final wide = SettingsPane.holds(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _card(),
+        if (!wide)
+          for (final matter in further) _matter(matter)
+        else if (further.isNotEmpty)
+          _matters(further),
+        ..._setAside(),
+        if (wide)
+          PaneColumns([reading, ?widget.offer], [keeping, naming])
+        else ...[
+          ?widget.offer,
+          reading,
+          keeping,
+          naming,
+        ],
+      ],
+    );
+  }
 }
 
 class PlaceRow extends StatelessWidget {

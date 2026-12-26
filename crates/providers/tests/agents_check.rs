@@ -97,6 +97,7 @@ fn plan(program: &str, smoke: Vec<String>) -> HarnessPlan {
             let smoke = smoke.clone();
             Box::pin(async move { smoke })
         }),
+        helper: wordperch_agents::updates::no_helper(),
         unmanaged: false,
     }
 }

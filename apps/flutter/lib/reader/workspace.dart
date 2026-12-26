@@ -105,6 +105,7 @@ import 'wide/composer_turn.dart';
 import 'wide/frame.dart';
 import 'wide/room.dart';
 import 'wide/settings.dart';
+import 'wide/settings_frame.dart';
 import 'wide/steps.dart';
 import 'workspace_control.dart';
 import 'workspace_frame.dart';
@@ -667,7 +668,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         unawaited(read(book, place, null, false, null, null, null, null, way));
     session.takeHanded = (tv) =>
         unawaited(openHanded(context, session, tv, notesDoors()));
-    session.playRecording = (book) => unawaited(playRecording(book));
+    session
+      ..playRecording = ((book) => unawaited(playRecording(book)))
+      ..followRecording = door.follow;
     session.catchUpOn = (book) => unawaited(catchUp(book));
     session.keepDocked = (book) async {
       final player = listening.item?.voice;
@@ -1255,12 +1258,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   Future<void> couchSettings() => showPage<void>(context, settings());
 
-  Widget framedSettings([SettingsStart? start]) => CollectionDock.browse(
-    context,
-    settings(start: start),
-    bar: collectionBar,
-    seat: WideSettings.seat,
-  );
+  Widget framedSettings([SettingsStart? start]) =>
+      SettingsFrame(nestedNavigation, collectionBar, settings(start: start));
 
   Future<void> profile() async {
     if (displayOf(context).roomy && !session.api.isDisplay) {

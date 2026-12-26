@@ -35,11 +35,13 @@ MP3, M4A, M4B, FLAC, Ogg, Opus and WAV are read. [The content helper](rust-serve
 
 Files play in the order of their disc and track numbers if every file has one and no two are the same. Otherwise they play in the order of their names, with 2 before 10. A file without chapter marks is one chapter.
 
+If the names of all chapters begin with a number that counts through them in order from 0 or 1, as in "01 Down the Rabbit Hole", the number is left out. Any other number stays. `audiobook_chapter` keeps the names as the file has them.
+
 The author is the author tag, or else the album artist, or else the artist. The narrator is the narrator tag, or the composer or writer if that is someone other than the author. Many audiobooks name the narrator there. The description is kept as plain text, without its HTML.
 
 ## When folders are read
 
-A folder's audiobooks are looked at on every fifth pass of the folder worker, about every five minutes, and with **Scan now**. Only files that are new or changed are opened. While more files wait, the next look comes after two seconds. Removed books leave the list. A reader's place is kept in case the book comes back.
+A folder's audiobooks are looked at on every fifth pass of the folder worker, about every five minutes, and with **Scan now**. A folder the worker hasn't met since the server started is looked at on its next pass, within a minute. If a reader plays a file that has changed or gone since the last look, the answer is `audiobook_changed` and that library is looked at right away, at most once every five seconds. Only files that are new or changed are opened. While more files wait, the next look comes after two seconds. Removed books leave the list. A reader's place is kept in case the book comes back.
 
 ## Listening
 
@@ -76,9 +78,22 @@ If another device is more than 30 seconds further on, the player says which devi
 
 If the server answers `audiobook_changed`, the player loads the file list again. If the file being played is still in the same position, it goes on without a break. If it moved, it is loaded again at the same second. If it is gone, the player goes to the server's place.
 
+A file that changed since the server's last look can't be played until it is read again. The player then says so in the line of the chapter, keeps the cover, asks every two seconds, and goes on at the same place by itself. After three minutes, or when the reader pauses, it stops asking. A download waits in the same way.
+
 On Android the book is shown in the notification area while it plays, on an iPhone on the lock screen. `playBook` asks for that with `showOutside` when it opens the book.
 
 After going to another device's place, `goBack` returns to the place the reader left and saves it.
+
+When a recording has played to its end, the player goes on with the next book of its series, in the bar as well as on its page. A timer that is still running goes along. Nothing follows if there is no series, if the series has no next book, if a book in between is missing, or if the next one has no playable recording or was heard to its end. Nothing follows after "End of chapter" either, or without a connection. `playBook` decides this with the [next-issue route](../../../crates/http/src/api/detail/next.rs), and `HeardDoor.follow` puts the next recording in place of the ended one.
+
+## Correcting chapters
+
+An admin has "Correct chapters…" in the More menu of a recording, in the book's menu and in the player. Each chapter can be renamed, started at the current moment of the player, or removed, and the last correction can be taken back until none is left. Everyone sees the corrected chapters. The audio file is never changed.
+
+- A removed chapter becomes part of the one before it, or of the next one if it is the first of its file. A file always keeps one chapter, and its first chapter always starts at the beginning.
+- `audiobook_chapter` keeps what the files say. `audiobook_chapter_correction` keeps the corrections in order, each for the content of a file and the chapter's position in it. So they survive a file that is renamed, moved, or away for a while, and no longer apply when the file's content changes.
+- `GET` and `POST /api/v2/admin/audiobooks/{audiobook}/chapters` read and correct them. A correction names the `version` and `revision` it was made for. If another one came first, the answer is `audiobook_changed` and nothing is corrected.
+- The music a reader chose stays with its chapter when another one is removed.
 
 ## Music under an audiobook
 
@@ -87,6 +102,34 @@ The music button and its choices are the ones in Listen. `ReadingMusic` plays un
 What a reader chooses for a recording belongs to the recording and not to the text of the same book. The [music routes](background-music.md) take the audiobook's ID in place of the book's, and its chapters are named `heard:0`, `heard:1` and so on. The choices are kept in `audiobook_music` and `audiobook_music_on`. If a changed file leaves a recording with fewer chapters, a choice for a chapter it no longer has is ignored.
 
 `python3 tests/integration/flutter_two_sounds.py` plays a generated book and generated music at once in the reader's own audio player and checks that both advance and that stopping one leaves the other playing. It also starts a second file partway in at triple speed. On 25 December 2026 it passed in Chromium 156, WebKit 27.2 on Linux, the Android phone and TV emulators, and the iPhone simulator. It has not run on a real iPhone or a real TV. WebKit on Linux needs GStreamer's base and good plugins on `GST_PLUGIN_SYSTEM_PATH_1_0`.
+
+## On this device
+
+A phone or tablet with the app can keep a recording. The book's menu has "Keep on this device", the same row as for a text. It shows "Saving… 40%" and then "Remove download". A browser can't keep that much sound, and the row says so there.
+
+- Over 200 MB, the app says the size before it starts. On mobile data, it waits for Wi-Fi unless the reader says yes for this recording. No recording is kept without being asked for.
+- `SoundKeeper` (`apps/flutter/lib/data/offline/sound_keeper.dart`) fetches one file at a time in pieces of 1 MB and writes each piece to the file. After a broken connection or a restart it goes on where the file ends. If the server's file changed in between, that file starts over.
+- A recording counts as kept when every file is there. Until then it plays from the server and isn't in the books shown without a connection.
+- `KeptShelf` answers for the player. It asks the server first and takes the kept details if none comes within four seconds. A kept file is always played from the device.
+- A place is written to the device first and then sent. A place that couldn't be sent is sent when the server answers again, by the rule in [The place](#the-place): if another device is more than 30 seconds further on, that place stays and the player asks.
+- If the files changed on the server, the kept copy is fetched again on Wi-Fi. The old one plays until then.
+- Files are in the app's own folder, one folder for each recording, and are left out of the phone's backup. Signing out and removing the app's data delete them. Each recording belongs to one reader. Another reader on the same phone doesn't see it.
+- On an iPhone, iOS fetches the files, so a download goes on in another app and with the phone locked. See [below](#downloads-on-an-iphone).
+- Android freezes the app about a minute after it leaves the screen, and the download stands still until it is opened again. With the app in front and the screen off it went on for as long as we watched, 90 seconds on an emulator.
+
+### Downloads on an iPhone
+
+`SoundKeeper` hands each missing file to the phone (`SoundCarrier`) and decides everything else as before. `SoundFetch.swift` runs the background downloads, `SoundShelf.swift` holds the rules, and `SoundBridge.swift` connects both to the app.
+
+- **All files are handed over while the app is open**, up to ten at once, with two connections. iOS delays what an app orders from the background: in a simulator by 90 seconds, then by two minutes, and the delay grows. It also pauses by itself: of two equal runs with ten files, one had nine of them after 75 seconds, and the other stood still for 105 seconds in between. A recording of more than ten files is therefore slower while the phone is locked. Two connections are a request to iOS, not a promise. Over HTTP/2, which a proxy in front of the server may speak, iOS can fetch all ten through one connection.
+- **A file counts only if everything fits:** the status, the server's name, its mark (`ETag`) and the exact size. It is moved into the recording's folder at once. "Busy" or an error of the server is tried again after 30 seconds, then after longer, up to 15 minutes. iOS adds a wait of its own if the app isn't open. "Signed out" ends the order and keeps what is there.
+- **A half-saved file goes on where it ends**, with its mark. If the rest doesn't fit exactly, the file starts over. iOS's own way to continue is used only for files it fetched from the start, because it could join the wrong pieces otherwise.
+- **iOS itself refuses mobile data and personal hotspots.** A yes for one recording moves its files to a second session that may use them.
+- **Each file belongs to a reader and a recording.** Signing out, another reader and "Stop" end the downloads. Before a file is stored, the phone checks that this reader is still signed in and still wants the recording.
+- The session cookie is in the Keychain for as long as files are ordered, readable after the first unlock and only on this device.
+- **Finishing needs no connection.** When every file has its full size, the recording is kept. If the server has a newer version, the next look at it finds that out, and the new files are fetched on Wi-Fi.
+
+If the reader closes the app by swiping it away, iOS ends its downloads. They go on when the app is opened again.
 
 ## In the reader's own data
 
@@ -98,7 +141,8 @@ What a reader chooses for a recording belongs to the recording and not to the te
 
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
-- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart` in `apps/flutter`.
+- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/carried_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart` in `apps/flutter`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
 - `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and presses the buttons on its lock screen. It has not passed yet: on 26 December 2026 macOS 27.3 didn't let Xcode 26.6 start its test service, so no interface test could run there. The iPhone's lock screen is unchecked until that Mac has a newer Xcode.
+- `tools/dev/verify-ios-sounds`, on the Mac under its lock, checks the rules of the iPhone's downloads. With a simulator type and runtime, it also runs the real downloader in a disposable simulator against a slow server on that Mac: another app in front, a half-saved file, a busy server, a closed app, a signed-out reader and another reader. A simulator can't be locked and has no mobile data, so those need an iPhone.
 - The test files are generated tones: see [the fixtures](../../../tests/fixtures/README.md).

@@ -54,4 +54,6 @@ pub trait Printed<D: Db> {
     fn chapters(db: &D::Conn, edition: &str) -> Result<Vec<Begins>, D::Failure>;
     fn stretches(db: &D::Conn, editions: &[String]) -> Result<HashMap<String, Vec<Stretch>>, D::Failure>;
     fn chapter_at(db: &D::Conn, edition: &str, href: &str, offset: i32) -> Result<Option<i32>, D::Failure>;
+    fn chapter_name(db: &D::Conn, edition: &str, href: &str, offset: i32) -> Result<Option<String>, D::Failure>;
+    fn chapter_names(db: &D::Conn, edition: &str, href: &str) -> Result<Vec<String>, D::Failure>;
 }

@@ -25,6 +25,14 @@ pub struct Candidate {
     pub id: String,
     pub name: String,
     pub expires_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ai: Option<bool>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wishes {
+    pub ask_first: bool,
+    pub ai: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -52,7 +60,7 @@ pub trait Display<D: Db> {
     fn device_name(db: &D::Conn, id: &str) -> Result<Option<String>, D::Failure>;
     fn create(db: &D::Tx<'_>, name: &str, now: i64) -> Result<Code, D::Failure>;
     fn inspect(db: &D::Conn, code: &str, now: i64) -> Result<Candidate, D::Failure>;
-    fn approve(db: &D::Tx<'_>, user: &str, id: &str, code: &str, ask_first: bool, now: i64) -> Result<(), D::Failure>;
+    fn approve(db: &D::Tx<'_>, user: &str, id: &str, code: &str, wishes: Wishes, now: i64) -> Result<(), D::Failure>;
     fn record_provider_sign_in(db: &D::Tx<'_>, reader_token: &str, pairing: &str) -> Result<(), D::Failure>;
     fn redeem(db: &D::Tx<'_>, id: &str, proof: &str, now: i64) -> Result<(Device, String), D::Failure>;
     fn cancel(db: &D::Tx<'_>, id: &str, proof: &str) -> Result<(), D::Failure>;
@@ -64,5 +72,8 @@ pub trait Display<D: Db> {
     fn answer(db: &D::Tx<'_>, user: &str, id: &str, now: i64) -> Result<(), D::Failure>;
     fn ask_first(db: &D::Tx<'_>, user: &str, id: &str, first: bool, showing: bool, now: i64) -> Result<(), D::Failure>;
     fn asking_first(db: &D::Conn, user: &str) -> Result<Vec<String>, D::Failure>;
+    fn lend_ai(db: &D::Tx<'_>, user: &str, id: &str, on: bool, now: i64) -> Result<(), D::Failure>;
+    fn lends_ai(db: &D::Conn, id: &str) -> Result<Option<bool>, D::Failure>;
+    fn lending_ai(db: &D::Conn, user: &str) -> Result<Vec<String>, D::Failure>;
     fn sign_out(db: &D::Tx<'_>, token: &str) -> Result<(), D::Failure>;
 }

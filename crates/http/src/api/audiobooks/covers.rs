@@ -49,7 +49,9 @@ pub(super) async fn cover<S: Services>(
 
 async fn drawn<S: Services>(api: &Arc<Api<S>>, stored: Stored, id: &str, size: u32) -> Result<Option<Vec<u8>>, Stop> {
     let named = is_audio(&stored.path);
-    let (file, stamp) = opened(api, stored).await?;
+    let Some((file, stamp)) = opened(api, stored).await? else {
+        return Ok(None);
+    };
     let name = Sha256::new()
         .chain_update(id)
         .chain_update([0])

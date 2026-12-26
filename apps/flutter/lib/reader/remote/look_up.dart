@@ -293,7 +293,11 @@ class _PeopleState extends State<_People> {
                   text(
                     [
                       w.remoteLastSeen,
-                      if (chapter != null) w.libraryChapter(chapter),
+                      ?switch (widget.desk.now) {
+                        final tv? when tv.href == person.href => tv.chapter,
+                        _ when chapter != null => w.libraryChapter(chapter),
+                        _ => null,
+                      },
                     ].join(' · '),
                     14,
                     weight: FontWeight.w600,
