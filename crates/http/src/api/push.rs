@@ -229,7 +229,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     let api = Arc::clone(api);
     tokio::spawn(async move {
         loop {
-            if !api.serves_library().await {
+            if !api.serves_books().await {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 continue;
             }

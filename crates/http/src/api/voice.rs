@@ -175,7 +175,7 @@ struct Connection {
 
 async fn live<S: Services>(api: &Arc<Api<S>>, mut call: Call) -> Response {
     let token = cookie(&call.parts.headers, READER_COOKIE).map(|t| Token::of(&call.parts, t.to_owned()));
-    let served = api.serves_library().await;
+    let served = api.serves_books().await;
     let upgrade = match WebSocketUpgrade::from_request_parts(&mut call.parts, &()).await {
         Ok(upgrade) => upgrade,
         Err(refused) => return refused.into_response(),
