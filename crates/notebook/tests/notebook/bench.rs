@@ -145,6 +145,9 @@ impl Bench {
             "PRAGMA foreign_keys=ON;
              INSERT INTO library_reader(id, name, key_ciphertext, active, key_in_vault)
                 VALUES('ann', 'Ann', x'01', 1, 1), ('bob', 'Bob', x'01', 1, 1);
+             INSERT INTO library_series(id) VALUES('tide');
+             INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('first', 'tide', 'x', 'v1');
+             INSERT INTO reading_chapter SELECT 'first', 's' || value, 0, value FROM json_each('[1,2,3,4,5,6,7,8,9]');
              CREATE TABLE told(kind TEXT, reader TEXT, book TEXT, value TEXT);",
         )
         .unwrap();
@@ -153,6 +156,16 @@ impl Bench {
             clock: Cell::new(START),
             asked: Cell::new(0),
         }
+    }
+
+    pub(crate) fn prints(&self, section: &str, offset: i64, number: Option<i64>) {
+        self.db
+            .execute(
+                "INSERT INTO reading_chapter VALUES('first',?,?,?)
+                 ON CONFLICT(edition_id, href, utf16_offset) DO UPDATE SET number=excluded.number",
+                params![section, offset, number],
+            )
+            .unwrap();
     }
 
     pub(crate) fn tell(&self, kind: &str, book: &str, value: &Value) {
