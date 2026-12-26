@@ -193,6 +193,28 @@ fn an_agent_gets_each_link_as_its_answer_and_goes_on_from_there() {
 }
 
 #[test]
+fn books_given_with_the_address_are_connected_before_the_sign_in() {
+    let home = Home::with_tailscale();
+    home.tailscale(&steps());
+    let folder = home.path("Novels");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("lantern.epub"), "a book").unwrap();
+    let agent = Setup {
+        tailscale: Some(Tailscale::MyDevices),
+        books: Some(Books::Folder(folder)),
+        waits: false,
+        watched: false,
+        ..setup(&home)
+    };
+    let first = home.manager().setup(&agent, &()).unwrap();
+    assert_eq!(first.person.as_ref().unwrap().link, SIGN_IN);
+    assert_eq!(state_of(&first, Part::Books), PartState::Done, "{first:?}");
+    let next = Setup { books: None, ..agent };
+    let again = home.manager().setup(&next, &()).unwrap();
+    assert_eq!(state_of(&again, Part::Books), PartState::Done, "{again:?}");
+}
+
+#[test]
 fn an_agent_that_was_told_nothing_is_never_asked_and_chooses_nothing() {
     let home = Home::with_tailscale();
     let agent = Setup {
