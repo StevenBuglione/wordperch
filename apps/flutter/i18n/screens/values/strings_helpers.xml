@@ -2,7 +2,6 @@
 <!-- Helpers: little things done for a reader (#416). English is the source; see docs/contributing/translations.md. -->
 <resources>
     <string name="helpers_title">Helpers</string>
-    <string name="helpers_row_note">Little things done for you</string>
     <string name="helpers_more">More to try</string>
     <string name="helpers_keep">Keep</string>
     <string name="helpers_keep_note">Nothing happens until you keep it</string>

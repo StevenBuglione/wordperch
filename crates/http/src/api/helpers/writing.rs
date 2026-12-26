@@ -69,7 +69,7 @@ fn kept<S: Services>(db: &Connection, opened: &Opened, asked: &t::HelperKeep) ->
     }
     let zone = zone::<S>(db, principal)?;
     let here = opened.here::<S>(db, &zone, zone.day_of(now));
-    let made = made::<S>(&asked.example, opened.language)?.turned(&asked.changes, &here.own)?;
+    let made = made::<S>(&asked.example, opened.language)?.turned(&asked.changes, &here.own, opened.language)?;
     if fingerprint(&made) != asked.fingerprint {
         return Err(Error::Failure("helper_changed"));
     }
@@ -108,7 +108,7 @@ fn edited<S: Services>(db: &Connection, opened: &Opened, id: &str, edit: &t::Hel
         Some(changes) => {
             let zone = zone::<S>(db, principal)?;
             let here = opened.here::<S>(db, &zone, zone.day_of(now));
-            Some(Made::of::<S>(&helper)?.turned(changes, &here.own)?)
+            Some(Made::of::<S>(&helper)?.turned(changes, &here.own, opened.language)?)
         }
     };
     let state = |on: bool| if on { State::On } else { State::Paused };

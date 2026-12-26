@@ -2,6 +2,7 @@ mod archive;
 mod examples;
 mod keeping;
 mod lists;
+mod naming;
 mod running;
 mod schedule;
 mod stored;
@@ -28,6 +29,11 @@ impl<C: Creations> wordperch_helpers_api::Helpers<Sqlite> for Helpers<C> {
             Language::English => &examples::ENGLISH,
             Language::Spanish => &examples::SPANISH,
         }
+    }
+
+    #[inline]
+    fn named(example: &str, file: &str, chosen: &Chosen, language: Language) -> Option<String> {
+        naming::named::<C>(example, file, chosen, language)
     }
 
     #[inline]

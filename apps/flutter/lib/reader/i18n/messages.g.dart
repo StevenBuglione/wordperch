@@ -2416,7 +2416,6 @@ class ReaderStrings {
   String get helpersRemove => _language == 'es' ? "Eliminar" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ŏñ⟧" : "Remove";
   String helpersRemoveAsk(Object? v1) => _language == 'es' ? "¿Eliminar $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé $v1? ŏñ⟧" : "Remove $v1?";
   String get helpersRemoveBooks => _language == 'es' ? "Tus libros se quedan como están." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ƀööķš šţåý ĵûšţ åš ţĥéý åŕé. ŏñé ţŵŏ ţĥ⟧" : "Your books stay just as they are.";
-  String get helpersRowNote => _language == 'es' ? "Pequeñas cosas hechas para ti" : kDebugMode && _language == 'en-XA' ? "⟦Ļîţţļé ţĥîñĝš đöñé ƒöŕ ýöû ŏñé ţŵŏ⟧" : "Little things done for you";
   String helpersSeconds(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 segundo" : "$v1 segundos") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 šéçöñđ ŏñ⟧" : "⟦$v1 šéçöñđš ŏñ⟧") : (count == 1 ? "$v1 second" : "$v1 seconds");
   String get helpersTakeBack => _language == 'es' ? "Deshacerlo" : kDebugMode && _language == 'en-XA' ? "⟦Ţåķé îţ ƀåçķ ŏñé⟧" : "Take it back";
   String get helpersTakenBack => _language == 'es' ? "Deshecho" : kDebugMode && _language == 'en-XA' ? "⟦Ţåķéñ ƀåçķ ŏñé⟧" : "Taken back";

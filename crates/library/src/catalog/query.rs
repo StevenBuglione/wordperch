@@ -57,6 +57,14 @@ const JOINED_BY_ROW: &str = "FROM catalog_book b NOT INDEXED JOIN catalog_series
 
 pub(crate) const JOINED_BY_BOOK: &str = "FROM catalog_book b INDEXED BY catalog_book_work CROSS JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series";
 
+const FEW_BOOKS: usize = 500;
+
+fn joined_for(query: &Query) -> &'static str {
+    let few = query.only.as_ref().is_some_and(|only| only.len() <= FEW_BOOKS);
+    let narrow = query.series.is_some() || query.author.is_some() || query.rules.is_some() || query.text.is_some();
+    if few && !narrow { JOINED_BY_BOOK } else { JOINED }
+}
+
 const WRITTEN_BY: &str = " AND b.rowid IN (SELECT a.rowid FROM catalog_writer w INDEXED BY catalog_writer_person
         CROSS JOIN catalog_book a ON a.connection_id=w.connection_id AND a.upstream_series=w.upstream_series
             AND a.upstream_chapter=w.upstream_chapter
@@ -411,7 +419,7 @@ fn page_keys(
     for p in parts {
         page.text(", ").part(p);
     }
-    page.text(&format!(", {COPY} {JOINED} WHERE "));
+    page.text(&format!(", {COPY} {} WHERE ", joined_for(query)));
     page.text.push_str(&condition.text);
     page.args.extend(condition.args.iter().cloned());
     if let Some(after) = &query.after {

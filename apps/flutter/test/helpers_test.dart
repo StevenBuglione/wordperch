@@ -104,6 +104,7 @@ void main() {
     await tour.tap('Which day: Sunday');
     await tour.tap('Friday');
     expect(tour.labels, contains('Which day: Friday'));
+    expect(tour.labels, contains('Friday pick'));
     await tour.tap('Changes');
     await tour.tap('Use this again');
     await _back(tour);

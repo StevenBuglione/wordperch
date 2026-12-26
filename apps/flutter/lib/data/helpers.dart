@@ -14,6 +14,7 @@ export 'api/models.g.dart'
         AdminHelpersReader,
         Helper,
         HelperBook,
+        HelperBookCoverState,
         HelperCard,
         HelperChange,
         HelperEdit,

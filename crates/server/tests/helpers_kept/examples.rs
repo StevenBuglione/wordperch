@@ -65,6 +65,7 @@ fn a_kept_example_speaks_the_language_its_reader_changes_to() {
     );
     let id = kept.unwrap().unwrap().id;
     let friday = Made::turned(PICK, &mut chosen, "rules.pick.when.0.time.day", "friday").unwrap();
+    let friday = Kept::named("sunday-pick", &friday, &chosen, Language::English).unwrap();
     let words = Edit::Words {
         file: &friday,
         chosen: &chosen,
@@ -81,11 +82,55 @@ fn a_kept_example_speaks_the_language_its_reader_changes_to() {
         Kept::one(&db, "alice", &id).unwrap().unwrap()
     };
     let spanish = speak(Language::Spanish);
-    assert_eq!((spanish.name.as_str(), spanish.version), ("Libro del domingo", 2));
+    assert_eq!((spanish.name.as_str(), spanish.version), ("Libro del viernes", 2));
     assert!(spanish.file.contains("Elegir otro") && spanish.file.contains("friday"));
     assert!(!spanish.file.contains("Pick another"));
     let first = Kept::versions(&db, "alice", &id).unwrap().pop().unwrap();
-    assert!(first.file.contains("Elegir otro") && first.file.contains("sunday"));
+    assert!(first.file.contains("Elegir otro") && first.file.contains("Libro del domingo"));
     assert_eq!(Kept::next(&db, &id).unwrap(), due);
     assert_eq!(speak(Language::English).file, friday);
+}
+
+fn called(example: &str, changes: &[(&str, &str)], language: Language) -> String {
+    let all = Kept::examples(Language::English);
+    let mut file = all.iter().find(|(id, _)| *id == example).unwrap().1.to_owned();
+    let mut chosen = Made::starts(&Made::read(&file).unwrap());
+    for (place, value) in changes {
+        file = Made::turned(&file, &mut chosen, place, value).unwrap();
+        file = Kept::named(example, &file, &chosen, language).unwrap_or(file);
+    }
+    Made::read(&file).unwrap().name
+}
+
+#[test]
+fn a_name_follows_the_day_it_speaks_of() {
+    let day = "rules.pick.when.0.time.day";
+    let picks =
+        |value| [Language::English, Language::Spanish].map(|language| called("sunday-pick", &[(day, value)], language));
+    assert_eq!(picks("saturday"), ["Saturday pick", "Libro del sábado"]);
+    assert_eq!(picks("every-day"), ["Daily pick", "Libro del día"]);
+    let there_and_back = [(day, "every-day"), (day, "sunday")];
+    assert_eq!(called("sunday-pick", &there_and_back, Language::English), "Sunday pick");
+}
+
+#[test]
+fn a_name_follows_the_hour_it_speaks_of() {
+    let lines = |at| {
+        let changes = [("rules.line.when.0.time.at", at)];
+        [Language::English, Language::Spanish].map(|language| called("morning-line", &changes, language))
+    };
+    assert_eq!(lines("11:59"), ["A line for the morning", "Una frase para la mañana"]);
+    assert_eq!(lines("12:00"), ["A line for the day", "Una frase para el día"]);
+    assert_eq!(lines("17:59"), ["A line for the day", "Una frase para el día"]);
+    assert_eq!(lines("18:00"), ["A line for the evening", "Una frase para la noche"]);
+}
+
+#[test]
+fn a_name_of_the_readers_own_stays() {
+    let own = PICK.replace("Sunday pick", "Tea and a book");
+    let mut chosen = Made::starts(&Made::read(&own).unwrap());
+    let moved = Made::turned(&own, &mut chosen, "rules.pick.when.0.time.day", "friday").unwrap();
+    for language in [Language::English, Language::Spanish] {
+        assert_eq!(Kept::named("sunday-pick", &moved, &chosen, language), None);
+    }
 }

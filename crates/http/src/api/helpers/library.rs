@@ -7,8 +7,9 @@ use wordperch_creations_api::format::{ChoiceKind, How, Source};
 use wordperch_creations_api::library::{Library, Only, Row, Value, Wanted};
 use wordperch_creations_api::limits;
 use wordperch_library_api::catalog::query::QueryCalls as _;
-use wordperch_library_api::catalog::query::{Book, Query, View};
+use wordperch_library_api::catalog::query::{Book, Brief, Query, View};
 use wordperch_library_api::catalog::states::{BookState, States as _};
+use wordperch_library_api::cover_checks::{CoverChecks as _, CoverState};
 use wordperch_library_api::highlights::Highlights as _;
 use wordperch_library_api::shelves::{Shelf, Shelves as _};
 use wordperch_store::{Connection, Error, Result};
@@ -59,8 +60,18 @@ fn either(one: Option<Vec<String>>, other: &[String]) -> Vec<String> {
     all
 }
 
-fn narrowed(query: Query, only: &[Only], read: &Read, pace: i64) -> Query {
+fn far_enough(states: &States, least: i64) -> Vec<String> {
+    let far = |book: &&String| {
+        let state = states.all.get(*book);
+        state.is_some_and(|state| state.status == "finished" || i64::from(state.percent) >= least)
+    };
+    let started = states.read.reading.iter().chain(&states.read.finished);
+    started.filter(far).cloned().collect()
+}
+
+fn narrowed(query: Query, only: &[Only], states: &States, pace: i64) -> Query {
     let mut query = query;
+    let read = &states.read;
     let started = [read.reading.as_slice(), read.finished.as_slice()].concat();
     for test in only {
         let said = match &test.value {
@@ -78,7 +89,9 @@ fn narrowed(query: Query, only: &[Only], read: &Read, pace: i64) -> Query {
             ("state", How::IsNot, "not-started") => query.only = Some(both(query.only.take(), &started)),
             ("state", How::IsNot, "reading") => query.except = Some(either(query.except.take(), &read.reading)),
             ("state", How::IsNot, "finished") => query.except = Some(either(query.except.take(), &read.finished)),
-            ("percent", How::AtLeast, _) if number > 0 => query.only = Some(both(query.only.take(), &started)),
+            ("percent", How::AtLeast, _) if number > 0 => {
+                query.only = Some(both(query.only.take(), &far_enough(states, number)));
+            }
             ("minutes", How::AtMost, _) => {
                 let most = number.saturating_mul(pace);
                 query.most_words = Some(query.most_words.map_or(most, |before| before.min(most)));
@@ -208,17 +221,18 @@ impl<'a, S: Services> Own<'a, S> {
         Ok(all)
     }
 
-    pub(super) fn named(&self, ids: &[String]) -> Result<HashMap<String, Book>> {
-        if ids.is_empty() {
-            return Ok(HashMap::new());
-        }
-        let query = Query {
-            only: Some(ids.to_vec()),
-            limit: i64::try_from(ids.len()).unwrap_or(i64::MAX),
-            ..Query::default()
-        };
-        let found = S::LibraryCatalogQuery::view_books(self.view, self.db, &query)?.rows;
-        Ok(found.into_iter().map(|book| (book.id.clone(), book)).collect())
+    pub(super) fn named(&self, ids: &[String]) -> Result<HashMap<String, Brief>> {
+        let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+        Ok(S::LibraryCatalogQuery::view_briefs(self.view, self.db, &ids)?)
+    }
+
+    pub(super) fn covers(&self, ids: &[String]) -> Result<HashMap<String, CoverState>> {
+        let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+        Ok(S::LibraryCoverChecks::cover_states(
+            self.db,
+            &self.reader.grant.id,
+            &ids,
+        )?)
     }
 
     pub(super) fn some(&self, many: usize) -> Result<Vec<String>> {
@@ -255,7 +269,7 @@ impl<'a, S: Services> Own<'a, S> {
             Some(chosen) => within_shelf::<S>(self.db, self.reader, chosen, &states.read, self.pace, all)?,
             None => all,
         };
-        let query = narrowed(within, &asked.only, &states.read, self.pace);
+        let query = narrowed(within, &asked.only, states, self.pace);
         let found = S::LibraryCatalogQuery::view_books(self.view, self.db, &query)?.rows;
         let row = |book: &Book| book_row(book, states.all.get(&book.id), self.pace);
         Ok(found.iter().map(row).collect())

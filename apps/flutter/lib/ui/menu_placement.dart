@@ -17,6 +17,7 @@ class MenuPlacement extends SingleChildLayoutDelegate {
     this.progress,
     this.start,
     this.covers = false,
+    this.beside = false,
   }) : super(relayout: progress);
 
   final Rect trigger;
@@ -25,14 +26,27 @@ class MenuPlacement extends SingleChildLayoutDelegate {
   final double width;
   final Animation<double>? progress;
   final MenuStart? start;
-  final bool covers;
+  final bool covers, beside;
+
+  static const _apart = 8.0, _roomy = 260.0;
+
+  double _under(double height) =>
+      height - insets.bottom - trigger.bottom - _apart;
+  double get _over => trigger.top - _apart - insets.top;
+  bool _goesUnder(double height) => _under(height) >= math.min(_roomy, _over);
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final available = constraints.deflate(insets);
     return BoxConstraints.tightFor(
       width: math.min(width, available.maxWidth),
-    ).copyWith(maxHeight: available.maxHeight);
+    ).copyWith(
+      maxHeight: !beside
+          ? available.maxHeight
+          : _goesUnder(constraints.maxHeight)
+          ? _under(constraints.maxHeight)
+          : _over,
+    );
   }
 
   @override
@@ -46,12 +60,14 @@ class MenuPlacement extends SingleChildLayoutDelegate {
       size.width - insets.right - childSize.width,
     );
     final above =
-        (covers ? trigger.bottom : trigger.top - 8) - childSize.height;
-    final below = covers ? trigger.top : trigger.bottom + 8;
+        (covers ? trigger.bottom : trigger.top - _apart) - childSize.height;
+    final below = covers ? trigger.top : trigger.bottom + _apart;
     final prefersAbove = direction.y > 0;
     final fitsAbove = above >= insets.top;
     final fitsBelow = below <= maxY;
-    final placeAbove = fitsAbove && fitsBelow
+    final placeAbove = beside
+        ? !_goesUnder(size.height)
+        : fitsAbove && fitsBelow
         ? prefersAbove
         : fitsAbove ||
               (!fitsBelow &&
@@ -81,5 +97,6 @@ class MenuPlacement extends SingleChildLayoutDelegate {
       width != oldDelegate.width ||
       insets != oldDelegate.insets ||
       covers != oldDelegate.covers ||
+      beside != oldDelegate.beside ||
       progress != oldDelegate.progress;
 }

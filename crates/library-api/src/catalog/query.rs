@@ -190,6 +190,7 @@ pub struct Brief {
     pub series: String,
     pub title: String,
     pub author: Option<String>,
+    pub words: i64,
 }
 
 pub fn scoped(connection: &str, id: &str) -> String {

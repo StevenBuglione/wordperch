@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::books::CoverState;
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -42,7 +43,7 @@ pub struct HelperRow {
     #[wire(optional)]
     pub line: Option<String>,
     #[wire(description = "Books for its small picture, at most three.")]
-    pub books: Vec<String>,
+    pub books: Vec<HelperBook>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub quote: Option<String>,
@@ -56,7 +57,7 @@ pub struct HelperExample {
     pub name: String,
     pub icon: String,
     #[wire(description = "Books of the reader's own for its picture, at most five.")]
-    pub books: Vec<String>,
+    pub books: Vec<HelperBook>,
     #[wire(description = "A short line the reader highlighted, for a helper that shows lines.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -99,6 +100,10 @@ pub struct HelperBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0, maximum = 100)]
     pub progress_percent: Option<i64>,
+    #[wire(description = "As for a book of the catalog: `none` and `replaced` ask for a drawn cover.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub cover_state: Option<CoverState>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -177,7 +182,7 @@ pub struct HelperOption {
     #[wire(description = "For a collection: up to three of its books, for their covers.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
-    pub books: Option<Vec<String>>,
+    pub books: Option<Vec<HelperBook>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

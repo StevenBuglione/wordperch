@@ -225,6 +225,8 @@ pub struct Archived {
 pub trait Helpers<D: Db> {
     fn examples(language: Language) -> &'static [(&'static str, &'static str)];
 
+    fn named(example: &str, file: &str, chosen: &Chosen, language: Language) -> Option<String>;
+
     fn first(creation: &Creation, chosen: &Chosen, zone: Option<&str>, now: i64) -> Option<First>;
 
     fn server_off(db: &D::Conn) -> Result<bool, D::Failure>;

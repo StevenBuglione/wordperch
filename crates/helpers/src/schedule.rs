@@ -18,8 +18,8 @@ const WEEK: [&str; 7] = [
 pub(crate) struct Timed {
     pub(crate) rule: String,
     pub(crate) nth: i64,
-    weekday: Option<i64>,
-    seconds: i64,
+    pub(crate) weekday: Option<i64>,
+    pub(crate) seconds: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

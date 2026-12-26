@@ -2,7 +2,6 @@
 <!-- Helpers (#416). Machine-drafted: needs review by a native speaker. -->
 <resources>
     <string name="helpers_title">Ayudantes</string>
-    <string name="helpers_row_note">Pequeñas cosas hechas para ti</string>
     <string name="helpers_more">Otros para probar</string>
     <string name="helpers_keep">Quedármelo</string>
     <string name="helpers_keep_note">No pasa nada hasta que te lo quedes</string>

@@ -35,6 +35,17 @@ async fn a_preview_is_made_of_the_readers_own_books_and_writes_nothing() {
         .await;
     assert_eq!(ids(&shorter["card"]), ["the-lifted-veil"]);
     assert_ne!(shorter["fingerprint"], seen["fingerprint"]);
+    assert_eq!(shorter["card"]["books"][0]["coverState"], Value::Null);
+    shelves.stocked.run(
+        "INSERT INTO cover_check(copy_id,verdict,digest,rules,library_changed_at,checked_at)
+         SELECT copy_id,'printed_page',x'01',1,'',1 FROM catalog_book WHERE book_id='the-lifted-veil'",
+        [],
+    );
+    let daily = [("rules.pick.when.0.time.day", "every-day"), ("choices.evening", "90")]
+        .map(|(place, value)| json!({ "place": place, "value": value }));
+    let drawn = shelves.preview("sunday-pick", json!(daily)).await;
+    assert_eq!(drawn["card"]["books"][0]["coverState"], "replaced");
+    assert_eq!(drawn["name"], "Daily pick");
     for bad in [
         json!([{ "place": "choices.evening", "value": "9000" }]),
         json!([{ "place": "nothing", "value": "1" }]),
@@ -119,7 +130,8 @@ async fn a_collection_that_goes_away_makes_the_helper_wait_and_ask() {
         (&options[1]["words"], &options[1]["count"]),
         (&json!("Winter reading"), &json!(2))
     );
-    assert_eq!(options[1]["books"], json!(["persuasion", "the-lifted-veil"]));
+    let covers = [0, 1].map(|at| options[1]["books"][at]["id"].as_str().unwrap());
+    assert_eq!(covers, ["persuasion", "the-lifted-veil"]);
 
     shelves
         .stocked

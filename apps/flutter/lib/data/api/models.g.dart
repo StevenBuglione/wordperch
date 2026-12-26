@@ -11142,6 +11142,22 @@ final class Helper {
   };
 }
 
+enum HelperBookCoverState {
+  none('none'),
+  replaced('replaced'),
+  original('original');
+
+  const HelperBookCoverState(this.wire);
+  final String wire;
+
+  static HelperBookCoverState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown HelperBookCoverState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class HelperBook {
   const HelperBook({
     required this.id,
@@ -11150,6 +11166,7 @@ final class HelperBook {
     this.length,
     this.day,
     this.progressPercent,
+    this.coverState,
   });
 
   factory HelperBook.fromJson(Json json) => HelperBook(
@@ -11159,6 +11176,7 @@ final class HelperBook {
     length: switch (json['length']) { null => null, final v => v as String },
     day: switch (json['day']) { null => null, final v => v as String },
     progressPercent: switch (json['progressPercent']) { null => null, final v => (v as num).toInt() },
+    coverState: switch (json['coverState']) { null => null, final v => HelperBookCoverState.fromJson(v) },
   );
 
   final String id;
@@ -11167,6 +11185,7 @@ final class HelperBook {
   final String? length;
   final String? day;
   final int? progressPercent;
+  final HelperBookCoverState? coverState;
 
   Json toJson() => {
     'id': id,
@@ -11175,6 +11194,7 @@ final class HelperBook {
     if (length != null) 'length': length!,
     if (day != null) 'day': day!,
     if (progressPercent != null) 'progressPercent': progressPercent!,
+    if (coverState != null) 'coverState': coverState!.toJson(),
   };
 }
 
@@ -11287,21 +11307,21 @@ final class HelperExample {
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     icon: switch (json['icon']) { final v? => v as String, _ => throw const FormatException('icon') },
-    books: switch (json['books']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('books') },
+    books: switch (json['books']) { final v? => [for (final e in v as List) HelperBook.fromJson(e as Json)], _ => throw const FormatException('books') },
     quote: switch (json['quote']) { null => null, final v => v as String },
   );
 
   final String id;
   final String name_;
   final String icon;
-  final List<String> books;
+  final List<HelperBook> books;
   final String? quote;
 
   Json toJson() => {
     'id': id,
     'name': name_,
     'icon': icon,
-    'books': books,
+    'books': [for (final e in books) e.toJson()],
     if (quote != null) 'quote': quote!,
   };
 }
@@ -11370,19 +11390,19 @@ final class HelperOption {
     value: switch (json['value']) { final v? => v as String, _ => throw const FormatException('value') },
     words: switch (json['words']) { final v? => v as String, _ => throw const FormatException('words') },
     count: switch (json['count']) { null => null, final v => (v as num).toInt() },
-    books: switch (json['books']) { null => null, final v => [for (final e in v as List) e as String] },
+    books: switch (json['books']) { null => null, final v => [for (final e in v as List) HelperBook.fromJson(e as Json)] },
   );
 
   final String value;
   final String words;
   final int? count;
-  final List<String>? books;
+  final List<HelperBook>? books;
 
   Json toJson() => {
     'value': value,
     'words': words,
     if (count != null) 'count': count!,
-    if (books != null) 'books': books!,
+    if (books != null) 'books': [for (final e in books!) e.toJson()],
   };
 }
 
@@ -11538,7 +11558,7 @@ final class HelperRow {
     icon: switch (json['icon']) { final v? => v as String, _ => throw const FormatException('icon') },
     state: switch (json['state']) { final v? => HelperRowState.fromJson(v), _ => throw const FormatException('state') },
     line: switch (json['line']) { null => null, final v => v as String },
-    books: switch (json['books']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('books') },
+    books: switch (json['books']) { final v? => [for (final e in v as List) HelperBook.fromJson(e as Json)], _ => throw const FormatException('books') },
     quote: switch (json['quote']) { null => null, final v => v as String },
   );
 
@@ -11548,7 +11568,7 @@ final class HelperRow {
   final String icon;
   final HelperRowState state;
   final String? line;
-  final List<String> books;
+  final List<HelperBook> books;
   final String? quote;
 
   Json toJson() => {
@@ -11558,7 +11578,7 @@ final class HelperRow {
     'icon': icon,
     'state': state.toJson(),
     if (line != null) 'line': line!,
-    'books': books,
+    'books': [for (final e in books) e.toJson()],
     if (quote != null) 'quote': quote!,
   };
 }

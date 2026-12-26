@@ -4,9 +4,10 @@ use rusqlite::{Connection, params};
 use serde_json::Value as Json;
 use wordperch_creations_api::Creations;
 use wordperch_creations_api::run::Language;
+use wordperch_helpers_api::Chosen;
 use wordperch_store::Result;
 
-use crate::{examples, keeping};
+use crate::{examples, keeping, naming};
 
 type Words = BTreeMap<(String, String), String>;
 
@@ -79,21 +80,25 @@ fn worded(file: &str, words: &Words) -> Option<String> {
     put("", &mut json, words).then(|| json.to_string())
 }
 
+fn retold<C: Creations>(example: &str, file: &str, chosen: &Chosen, language: Language) -> Option<String> {
+    let told = worded(file, &words(example, language));
+    naming::named::<C>(example, told.as_deref().unwrap_or(file), chosen, language).or(told)
+}
+
 pub(crate) fn speak<C: Creations>(db: &Connection, principal: &str, language: Language) -> Result<()> {
     for helper in keeping::list(db, principal)? {
         let Some(example) = &helper.example else {
             continue;
         };
-        let words = words(example, language);
         for old in keeping::versions(db, principal, &helper.id)? {
-            if let Some(file) = worded(&old.file, &words) {
+            if let Some(file) = retold::<C>(example, &old.file, &old.chosen, language) {
                 db.execute(
                     "UPDATE helper_version SET file=? WHERE helper_id=? AND version=?",
                     params![file, helper.id, old.version],
                 )?;
             }
         }
-        if let Some(file) = worded(&helper.file, &words)
+        if let Some(file) = retold::<C>(example, &helper.file, &helper.chosen, language)
             && let Ok(creation) = C::read(&file)
         {
             db.execute(

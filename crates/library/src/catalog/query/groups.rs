@@ -131,7 +131,8 @@ pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Re
     } = added(this, db)?;
     for chunk in books.chunks(500) {
         let sql = format!(
-            "SELECT b.book_id, b.title, w.name, b.connection_id, b.upstream_series, b.rowid, w.person_id
+            "SELECT b.book_id, b.title, w.name, b.connection_id, b.upstream_series, b.rowid, w.person_id,
+                 b.word_count
              {JOINED_BY_BOOK} LEFT JOIN catalog_writer w ON w.connection_id=b.connection_id
                  AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
              WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}, w.position",
@@ -156,6 +157,7 @@ pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Re
                     Some((_, name)) => Some(name),
                     None => row.get(2)?,
                 },
+                words: row.get(7)?,
             };
             found.entry(row.get(0)?).or_insert(brief);
         }

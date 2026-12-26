@@ -31,11 +31,13 @@ Future<T?> showGlassMenu<T>(
   double width = 286,
   String? heading,
   List<GlassMenuItem<T>> top = const [],
+  bool beside = false,
 }) {
   return showGlassPopover<T>(
     context,
     dismiss: dismiss,
     origin: origin,
+    beside: beside,
     width: displayOf(context).mobile ? MenuLook.widthOf(context) : width,
     builder: (_) =>
         GlassMenuChoices(items, origin: origin, heading: heading, top: top),
@@ -308,6 +310,7 @@ Future<T?> showGlassPopover<T>(
   Rect? fallbackAnchor,
   double horizontalMargin = 0,
   bool scrolls = true,
+  bool beside = false,
   Listenable? leaving,
 }) {
   final anchor = context.findRenderObject()! as RenderBox;
@@ -376,6 +379,7 @@ Future<T?> showGlassPopover<T>(
                 builder,
                 source: source,
                 scrolls: scrolls,
+                beside: beside,
               ),
             ],
           );
@@ -398,10 +402,11 @@ class GlassMenuPanel extends StatefulWidget {
     this.builder, {
     this.source,
     this.scrolls = true,
+    this.beside = false,
     super.key,
   });
   final MenuSource? source;
-  final bool scrolls;
+  final bool scrolls, beside;
   final Animation<double> animation;
   final WidgetBuilder builder;
   final Rect trigger;
@@ -474,6 +479,7 @@ class _PanelState extends State<GlassMenuPanel> {
         progress: phone ? null : animation,
         start: start,
         covers: widget.source != null,
+        beside: widget.beside,
       ),
       child: phone
           ? SlideArea(

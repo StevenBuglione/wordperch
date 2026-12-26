@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api/models.g.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../front/seated_cover.dart';
 import '../library_session.dart';
+import 'parts.dart';
 
 class HelperPicture extends StatelessWidget {
   const HelperPicture(
@@ -16,7 +18,7 @@ class HelperPicture extends StatelessWidget {
   });
   final LibrarySession session;
   final String? example;
-  final List<String> books;
+  final List<HelperBook> books;
   final String? quote;
 
   static const shape = Size(174, 148);
@@ -28,12 +30,10 @@ class HelperPicture extends StatelessWidget {
   };
   static const _plain = (Color(0xff6c6f7c), Color(0xff33353f));
 
-  CoverRef _book(String id) => CoverRef(id: id, title: '', named: false);
-
   @override
   Widget build(BuildContext context) {
     final (light, dark) = _grounds[example] ?? _plain;
-    final covers = [for (final id in books) _book(id)];
+    final covers = [for (final book in books) coverOf(book)];
     return ExcludeSemantics(
       child: MediaQuery.withNoTextScaling(
         child: FittedBox(

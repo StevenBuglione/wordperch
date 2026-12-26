@@ -7,7 +7,8 @@ use wordperch_creations_api::library::{Library as _, Value};
 use wordperch_creations_api::run::{Around, Asked, Because, Kept, Language, Screen, Sentence, Shown, Stopped, Turns};
 use wordperch_creations_api::{Creation, Creations as _};
 use wordperch_helpers_api::{Chosen, Outcome};
-use wordperch_library_api::catalog::query::{Book, View};
+use wordperch_library_api::catalog::query::View;
+use wordperch_library_api::cover_checks::CoverState;
 use wordperch_store::{Connection, Error, Result};
 
 use super::super::catalog::Reader;
@@ -116,25 +117,38 @@ impl<'a, S: Services> Here<'a, S> {
         }
     }
 
-    fn book(&self, book: &Book, day: Option<String>) -> Result<t::HelperBook> {
-        let length = (book.word_count > 0).then(|| self.around(Around::Length(minutes(book.word_count, self.pace))));
-        Ok(t::HelperBook {
-            id: book.id.clone(),
-            title: book.title.clone(),
-            author: book.author().map(str::to_owned),
-            length,
-            day,
-            progress_percent: self.own.percent(&book.id)?,
-        })
-    }
-
     pub(super) fn books(&self, wanted: Vec<(String, Option<String>)>) -> Result<Vec<t::HelperBook>> {
+        if wanted.is_empty() {
+            return Ok(Vec::new());
+        }
         let ids: Vec<String> = wanted.iter().map(|(id, _)| id.clone()).collect();
         let known = self.own.named(&ids)?;
-        wanted
-            .into_iter()
-            .filter_map(|(id, day)| known.get(&id).map(|book| self.book(book, day)))
-            .collect()
+        let covers = self.own.covers(&ids)?;
+        let mut books = Vec::with_capacity(wanted.len());
+        for (id, day) in wanted {
+            let Some(book) = known.get(&id) else {
+                continue;
+            };
+            let length = (book.words > 0).then(|| self.around(Around::Length(minutes(book.words, self.pace))));
+            books.push(t::HelperBook {
+                title: book.title.clone(),
+                author: book.author.clone(),
+                length,
+                day,
+                progress_percent: self.own.percent(&id)?,
+                cover_state: covers.get(&id).map(|state| match state {
+                    CoverState::None => t::CoverState::None,
+                    CoverState::Replaced => t::CoverState::Replaced,
+                    CoverState::Original => t::CoverState::Original,
+                }),
+                id,
+            });
+        }
+        Ok(books)
+    }
+
+    pub(super) fn pictured(&self, ids: Vec<String>) -> Result<Vec<t::HelperBook>> {
+        self.books(ids.into_iter().map(|id| (id, None)).collect())
     }
 
     pub(super) fn card(&self, said: Said<'_>, kept: &Kept, screen: Screen) -> Result<t::HelperCard> {
@@ -216,12 +230,15 @@ impl<'a, S: Services> Here<'a, S> {
             }
             Turns::Clock => (t::HelperTurnKind::Clock, Vec::new()),
             Turns::Own(ChoiceKind::Shelf) => {
-                let options = self.own.collections()?.into_iter().map(|one| t::HelperOption {
-                    count: i64::try_from(one.count).ok(),
-                    books: Some(one.books),
-                    ..plain(one.id, one.name)
-                });
-                (t::HelperTurnKind::Collection, options.collect())
+                let mut options = Vec::new();
+                for one in self.own.collections()? {
+                    options.push(t::HelperOption {
+                        count: i64::try_from(one.count).ok(),
+                        books: Some(self.pictured(one.books)?),
+                        ..plain(one.id, one.name)
+                    });
+                }
+                (t::HelperTurnKind::Collection, options)
             }
             Turns::Own(_) => return Ok(None),
         };

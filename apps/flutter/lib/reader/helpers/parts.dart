@@ -17,6 +17,9 @@ CoverRef coverOf(HelperBook book) => CoverRef(
   title: book.title,
   author: book.author,
   percent: book.progressPercent ?? 0,
+  drawn:
+      book.coverState == HelperBookCoverState.none ||
+      book.coverState == HelperBookCoverState.replaced,
 );
 
 String helperBookName(BuildContext context, HelperBook book) => [

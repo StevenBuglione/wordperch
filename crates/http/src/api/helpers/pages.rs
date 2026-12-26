@@ -48,6 +48,7 @@ impl Assistant for Nobody {
 }
 
 pub(super) struct Made {
+    pub(super) example: Option<String>,
     pub(super) file: String,
     pub(super) chosen: Chosen,
     pub(super) creation: Creation,
@@ -62,19 +63,38 @@ impl Made {
         }
     }
 
-    pub(super) fn turned<S: Services>(self, changes: &[t::HelperChange], own: &Own<'_, S>) -> Result<Self> {
+    pub(super) fn turned<S: Services>(
+        self,
+        changes: &[t::HelperChange],
+        own: &Own<'_, S>,
+        language: Language,
+    ) -> Result<Self> {
         if changes.len() > MOST_CHANGES {
             return Err(Error::Failure(INVALID));
         }
         let Self {
-            mut file, mut chosen, ..
+            example,
+            mut file,
+            mut chosen,
+            ..
         } = self;
         for change in changes {
             file = S::Creations::turned(&file, &mut chosen, &change.place, &change.value)
                 .map_err(|_| Error::Failure(INVALID))?;
         }
+        if let Some(named) = example
+            .as_deref()
+            .and_then(|example| S::Helpers::named(example, &file, &chosen, language))
+        {
+            file = named;
+        }
         let creation = S::Creations::read(&file).map_err(|_| Error::Failure(INVALID))?;
-        let made = Self { file, chosen, creation };
+        let made = Self {
+            example,
+            file,
+            chosen,
+            creation,
+        };
         let lost = lost(own, made.said());
         own.sound()?;
         let missing = |change: &t::HelperChange| {
@@ -90,6 +110,7 @@ impl Made {
     pub(super) fn of<S: Services>(helper: &Helper) -> Result<Self> {
         let creation = S::Creations::read(&helper.file).map_err(|_| Error::Failure("helper_failed"))?;
         Ok(Self {
+            example: helper.example.clone(),
             file: helper.file.clone(),
             chosen: helper.chosen.clone(),
             creation,
@@ -105,6 +126,7 @@ pub(super) fn made<S: Services>(example: &str, language: Language) -> Result<Mad
         .ok_or(Error::Failure("helper_not_found"))?;
     let creation = S::Creations::read(file).map_err(|_| Error::Failure("helper_failed"))?;
     Ok(Made {
+        example: Some(example.to_owned()),
         file: (*file).to_owned(),
         chosen: S::Creations::starts(&creation),
         creation,
@@ -256,7 +278,7 @@ impl Opened {
         Ok(t::HelperRow {
             state,
             line,
-            books: card.books.into_iter().take(ROW_BOOKS).map(|book| book.id).collect(),
+            books: card.books.into_iter().take(ROW_BOOKS).collect(),
             quote: card.quote.map(|quote| short(&quote.text)),
             id: helper.id,
             example: helper.example,
@@ -273,7 +295,7 @@ impl Opened {
         let own = S::Helpers::list(db, principal)?;
         let rows = own.into_iter().map(|helper| Self::row(db, &here, &zone, helper));
         let helpers = rows.collect::<Result<Vec<_>>>()?;
-        let books = here.own.some(EXAMPLE_BOOKS)?;
+        let books = here.pictured(here.own.some(EXAMPLE_BOOKS)?)?;
         let newest = here.own.highlights(EXAMPLE_BOOKS)?;
         let quote = newest.iter().find_map(|row| match row.get("quote") {
             Some(Value::Text(text)) => Some(short(text)),
@@ -298,7 +320,7 @@ impl Opened {
         let zone = zone_of(&asked.zone).map_err(|_| Error::Failure(INVALID))?;
         let now = now();
         let today = self.here::<S>(db, &zone, zone.day_of(now));
-        let made = made::<S>(&asked.example, self.language)?.turned(&asked.changes, &today.own)?;
+        let made = made::<S>(&asked.example, self.language)?.turned(&asked.changes, &today.own, self.language)?;
         let said = made.said();
         let first = S::Helpers::first(said.creation, said.chosen, Some(&asked.zone), now);
         let here = self.here::<S>(

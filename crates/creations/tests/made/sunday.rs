@@ -125,7 +125,7 @@ fn home_shows_the_latest_and_keeps_its_button_when_empty() {
     assert_eq!(
         shown,
         [
-            Shown::Empty("Your next book for a Sunday evening will be here.".to_owned()),
+            Shown::Empty("Your next book will be here.".to_owned()),
             Shown::Button("pick".to_owned())
         ]
     );

@@ -12,7 +12,7 @@ catalog::query::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Grou
 catalog::query::# [derive (Debug , Clone , Default , PartialEq , Eq , Hash)] pub struct Shown { pub limited : Vec < String > , pub series : BTreeSet < String > , }
 catalog::query::# [derive (Debug , Clone , Default)] pub struct Condition { pub sql : String , pub args : Vec < Key > , }
 catalog::query::# [derive (Debug , Clone , Default)] pub struct Page { pub rows : Vec < Book > , pub total : Option < i64 > , pub keys : Vec < Vec < Key > > , pub letters : Vec < (char , i64) > , }
-catalog::query::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Brief { pub series : String , pub title : String , pub author : Option < String > , }
+catalog::query::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Brief { pub series : String , pub title : String , pub author : Option < String > , pub words : i64 , }
 catalog::query::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Genre { pub name : String , pub books : Vec < String > , }
 catalog::query::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Listed { pub reader : String , pub limit : AgeLimit , }
 catalog::query::# [derive (Debug , Clone , PartialEq)] pub enum Key { Int (i64) , Real (f64) , Text (String) , }

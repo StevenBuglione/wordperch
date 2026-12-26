@@ -7,7 +7,6 @@ import 'package:cupertino_ui/cupertino_ui.dart'
         CupertinoThemeData;
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/catalog.dart';
 import '../../data/helpers.dart';
 import '../../domain/helper_words.dart';
 import '../../kit.dart';
@@ -19,6 +18,9 @@ import '../front/seated_cover.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../settings/form_sheet.dart';
+import 'parts.dart';
+
+const _speaksForItself = 6;
 
 Future<String?> chooseWord(
   BuildContext word,
@@ -28,8 +30,9 @@ Future<String?> chooseWord(
   HelperTurnKind.one => showGlassMenu<String>(
     word,
     dismiss: word.words.commonClose,
-    origin: AlignmentDirectional.bottomStart,
-    heading: turn.title,
+    origin: AlignmentDirectional.topStart,
+    beside: true,
+    heading: turn.options.length > _speaksForItself ? null : turn.title,
     items: [
       for (final option in turn.options)
         GlassMenuItem(
@@ -171,8 +174,7 @@ class CollectionRow extends StatelessWidget {
       null => null,
     };
     final covers = [
-      for (final id in option.books ?? const <String>[])
-        CoverRef(id: id, title: '', named: false),
+      for (final book in option.books ?? const <HelperBook>[]) coverOf(book),
     ];
     return Semantics(
       selected: chosen,

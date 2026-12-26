@@ -18798,7 +18798,12 @@
           "author": {"type": "string"},
           "length": {"type": "string", "description": "How long it takes this reader, in words: \"About 2 hours\"."},
           "day": {"type": "string", "description": "When the helper chose it, in words: \"Yesterday\"."},
-          "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100}
+          "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100},
+          "coverState": {
+            "type": "string",
+            "enum": ["none", "replaced", "original"],
+            "description": "As for a book of the catalog: `none` and `replaced` ask for a drawn cover."
+          }
         }
       },
       "HelperCard": {
@@ -18851,7 +18856,7 @@
           "icon": {"type": "string"},
           "books": {
             "type": "array",
-            "items": {"type": "string"},
+            "items": {"$ref": "#/components/schemas/HelperBook"},
             "description": "Books of the reader's own for its picture, at most five."
           },
           "quote": {
@@ -18898,7 +18903,7 @@
           "count": {"type": "integer", "description": "For a collection: how many books it holds."},
           "books": {
             "type": "array",
-            "items": {"type": "string"},
+            "items": {"$ref": "#/components/schemas/HelperBook"},
             "description": "For a collection: up to three of its books, for their covers."
           }
         }
@@ -18976,7 +18981,7 @@
           },
           "books": {
             "type": "array",
-            "items": {"type": "string"},
+            "items": {"$ref": "#/components/schemas/HelperBook"},
             "description": "Books for its small picture, at most three."
           },
           "quote": {"type": "string"}

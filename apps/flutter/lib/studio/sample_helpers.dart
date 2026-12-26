@@ -51,6 +51,17 @@ class SampleHelpers {
     return _kept[kept.id] = kept;
   }
 
+  String? _named(_Kept one) => switch (one.example) {
+    'sunday-pick' when one.chosen['day'] == 'every-day' => 'Daily pick',
+    'sunday-pick' => '${_days[one.chosen['day']]} pick',
+    'morning-line' => switch (int.parse(one.chosen['time']!.split(':').first)) {
+      < 12 => 'A line for the morning',
+      < 18 => 'A line for the day',
+      _ => 'A line for the evening',
+    },
+    _ => _names[one.example],
+  };
+
   Json get message => {
     'id': 'helper-$_told',
     'kind': 'helper',
@@ -69,7 +80,7 @@ class SampleHelpers {
           {
             'id': one.id,
             'example': one.example,
-            'name': _names[one.example],
+            'name': _named(one),
             'icon': 'moon',
             'card': _card(one),
           },
@@ -191,7 +202,7 @@ class SampleHelpers {
             _book(i + 1, day: _when[(one.picked - i).clamp(0, 2)]),
       ],
       if (one.picked == one.undone.length)
-        'empty': 'Your next book for a Sunday evening will be here.',
+        'empty': 'Your next book will be here.',
       'press': {'rule': 'pick', 'words': 'Pick another'},
     },
     'morning-line' => {
@@ -240,13 +251,13 @@ class SampleHelpers {
       'value': 'collection-rainy',
       'words': 'Rainy days',
       'count': 6,
-      'books': [for (var i = 2; i < 5; i++) books[i % books.length]['id']],
+      'books': [for (var i = 2; i < 5; i++) _book(i)],
     },
     {
       'value': 'collection-short',
       'words': 'Short and strange',
       'count': 3,
-      'books': [for (var i = 5; i < 8; i++) books[i % books.length]['id']],
+      'books': [for (var i = 5; i < 8; i++) _book(i)],
     },
   ];
 
@@ -394,7 +405,7 @@ class SampleHelpers {
         {
           'id': one.id,
           'example': one.example,
-          'name': _names[one.example],
+          'name': _named(one),
           'icon': 'moon',
           'state': _state(one),
           'line': _waits(one)
@@ -419,11 +430,8 @@ class SampleHelpers {
   };
 
   List<Object?> _pictured(_Kept one) => switch (one.example) {
-    'sunday-pick' => [
-      for (var i = 0; i < 3; i++)
-        books[(one.picked + 1 + i) % books.length]['id'],
-    ],
-    'nearly-done' => [books.first['id']],
+    'sunday-pick' => [for (var i = 0; i < 3; i++) _book(one.picked + 1 + i)],
+    'nearly-done' => [_book(0, place: true)],
     _ => const [],
   };
 
@@ -452,7 +460,7 @@ class SampleHelpers {
     }, 0);
     return {
       'example': example,
-      'name': _names[example],
+      'name': _named(one),
       'icon': 'moon',
       'sentences': _sentences(one),
       'also': _also(one),
@@ -478,7 +486,7 @@ class SampleHelpers {
   Json _page(_Kept one) => {
     'id': one.id,
     'example': one.example,
-    'name': _names[one.example],
+    'name': _named(one),
     'icon': 'moon',
     'state': _state(one),
     'onTv': one.onTv,

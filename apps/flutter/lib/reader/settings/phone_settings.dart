@@ -192,7 +192,6 @@ class _PhoneSettingsState extends State<PhoneSettings> {
         row == SettingsRow.helpers ? 'notes' : row.name,
         row.icon,
       ),
-      subtitle: row == SettingsRow.helpers ? w.helpersRowNote : null,
       value: row == SettingsRow.devices && paired != 0
           ? paired?.toString()
           : null,
@@ -248,8 +247,8 @@ class _PhoneSettingsState extends State<PhoneSettings> {
             SettingsRow.inbox,
             SettingsRow.activity,
             SettingsRow.aiActivity,
+            SettingsRow.helpers,
           }),
-          if (rows.contains(SettingsRow.helpers)) group({SettingsRow.helpers}),
           group({SettingsRow.theme, SettingsRow.intelligence}),
           group({
             SettingsRow.devices,

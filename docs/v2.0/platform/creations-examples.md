@@ -171,7 +171,7 @@ A book for this evening, never the same one twice.
         {"each": "latest", "book": {"book": {"row": "book"}, "note": "{row.day}"}},
         {"button": {"press": "pick"}}
       ],
-      "empty": "Your next book for a Sunday evening will be here."
+      "empty": "Your next book will be here."
     }
   ]
 }
