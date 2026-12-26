@@ -40,9 +40,11 @@ class PageBody extends StatefulWidget {
     this.highlight,
     required this.end,
     this.endOf,
+    this.under,
     super.key,
   });
   final Widget? Function(int section)? endOf;
+  final Widget? Function(int section, {required bool here})? under;
   final bool still, barsShown;
   final VoidCallback? reveal, turned;
   final String? linkedPassage;
@@ -460,6 +462,7 @@ class _PageBody extends State<PageBody> {
                       key: _flow,
                       text: passage,
                       endOf: widget.endOf!,
+                      under: widget.under,
                       changed: scrolled,
                       selecting: selection?.isCollapsed == false,
                       showContext: linked,
@@ -508,6 +511,7 @@ class _PageBody extends State<PageBody> {
                   gutter: gutter,
                   writing: writing,
                   endOf: widget.endOf!,
+                  under: widget.under,
                   margins: EdgeInsets.fromLTRB(side, above, side, below),
                   enabled: selection?.isCollapsed != false,
                   started: () {

@@ -31,6 +31,7 @@ import '../data/offline/notes.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/storage.dart';
+import '../data/quiet_questions.dart';
 import '../data/reader_account.dart';
 import '../data/reader_fonts.dart';
 import '../data/reading_settings.dart';
@@ -190,6 +191,9 @@ class LibrarySession extends ChangeNotifier {
   late TestRounds? testRounds = offline
       ? null
       : ServerTestRounds(api, reader.id);
+  late QuietQuestions? quietQuestions = offline || api.isDisplay
+      ? null
+      : ServerQuietQuestions(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
   final _coverWeights = <String, int>{};
   late final _coverLine = CoverLine<Uint8List?>();

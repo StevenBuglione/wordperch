@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/catch_ups.dart';
+import 'package:wordperch_playground/data/quiet_questions.dart';
 import 'package:wordperch_playground/data/test_rounds.dart';
 import 'package:wordperch_playground/domain/catch_up.dart';
 import 'package:wordperch_playground/domain/returning.dart';
@@ -85,6 +86,7 @@ Future<void> returning(
   double textScale = 1,
   Map<String, String> settings = const {},
   TestRounds? rounds,
+  QuietQuestions? quiet,
 }) => PhoneTour.run(
   tester,
   screen: const Size(402, 874),
@@ -101,7 +103,8 @@ Future<void> returning(
   (tour) async {
     tour.session
       ..catchUps = returns
-      ..testRounds = rounds;
+      ..testRounds = rounds
+      ..quietQuestions = quiet;
     await tour.visit(['book', 'test']);
     await tour.settle(20);
     await tour.tapStarting('Resume');

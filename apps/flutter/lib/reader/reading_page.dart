@@ -63,6 +63,8 @@ import 'player_pull.dart';
 import 'plugins/views.dart';
 import 'previously/page.dart';
 import 'printed_reader.dart';
+import 'quiet/desk.dart';
+import 'quiet/under.dart';
 import 'reading_dock.dart';
 import 'reading_frame.dart';
 import 'reading_index.dart';
@@ -208,6 +210,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   VoiceDesk? _desk;
   ChatHub? _chat;
   ReturnDesk? _returned;
+  QuietDesk? _quiet;
   bool _speakable = true, _starting = false, _resumes = false;
   late bool _recalls = widget.recalls;
   final _voiceReady = Completer<ListenController>();
@@ -549,6 +552,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       setState(() {
         reader = r;
         _returned = _returns(r);
+        _quiet = displayOf(context).couch
+            ? null
+            : QuietDesk.of(
+                widget.session,
+                widget.book,
+                r,
+                visit: _returned?.visit,
+              );
         carried =
             r.edition.placeNotice != null &&
             widget.resume == null &&
@@ -747,6 +758,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       tv.dispose();
     }
     _chat?.dispose();
+    _quiet?.dispose();
     _returned?.dispose();
     widget.session.tv?.detach(reader);
     widget.session.closePage(this);
@@ -1430,6 +1442,15 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       endOf: (section) => d.couch || section + 1 < r.edition.chapters.length
           ? null
           : ChapterEnd(widget.session, widget.book, r, closing: true),
+      under: switch (_quiet) {
+        final desk? => (section, {required here}) => QuietUnder(
+          desk,
+          section,
+          here: here,
+          go: load,
+        ),
+        null => null,
+      },
       highlight: widget.session.api.isDisplay ? null : highlight,
       ask: canAsk && !d.couch && !widget.session.api.isDisplay
           ? (quote, explain, range) {
