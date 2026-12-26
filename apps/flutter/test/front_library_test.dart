@@ -202,16 +202,29 @@ void main() {
     );
   });
 
-  testWidgets('a phone on its side and a tablet keep their Library', (
-    tester,
-  ) async {
-    for (final screen in const [Size(874, 402), Size(834, 1194)]) {
-      await _open(tester, FrontServer(FrontServer.shelf(12)), screen: screen, (
-        tour,
-      ) async {
-        expect(find.byType(FrontLibrary), findsNothing, reason: '$screen');
-        expect(find.byType(LibraryGrid), findsOneWidget, reason: '$screen');
-      });
-    }
-  });
+  testWidgets(
+    'a tablet has the front Library and a phone on its side its own',
+    (tester) async {
+      for (final screen in const [Size(874, 402), Size(834, 1194)]) {
+        await _open(
+          tester,
+          FrontServer(FrontServer.shelf(12)),
+          screen: screen,
+          (tour) async {
+            final front = screen.height > 500;
+            expect(
+              find.byType(FrontLibrary),
+              front ? findsOneWidget : findsNothing,
+              reason: '$screen',
+            );
+            expect(
+              find.byType(LibraryGrid),
+              front ? findsNothing : findsOneWidget,
+              reason: '$screen',
+            );
+          },
+        );
+      }
+    },
+  );
 }

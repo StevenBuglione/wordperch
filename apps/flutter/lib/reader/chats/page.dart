@@ -4,10 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/pane_stack.dart';
 import '../../ui/riding_title.dart';
 import '../i18n/language.dart';
 import '../page_top.dart';
+import '../wide/column.dart';
+import '../wide/parts.dart';
 import 'dock_line.dart';
 import 'first_chat.dart';
 import 'group.dart';
@@ -101,7 +104,7 @@ class ChatsPageState extends State<ChatsPage> {
                       physics: const AlwaysScrollableScrollPhysics(
                         parent: BouncingScrollPhysics(),
                       ),
-                      slivers: [
+                      slivers: WideColumn.slivers(context, [
                         SliverToBoxAdapter(
                           child: SizedBox(height: 76 + status),
                         ),
@@ -126,15 +129,15 @@ class ChatsPageState extends State<ChatsPage> {
                             (_, top) => SizedBox(height: top + DockRoom.rest),
                           ),
                         ),
-                      ],
+                      ], most: WideColumn.whole),
                     ),
                   ),
                 ),
               ),
             Positioned(
               top: 6,
-              left: 20,
-              right: 20,
+              left: WideColumn.side(context),
+              right: WideColumn.side(context),
               child: ChatSearchBar(
                 search,
                 enabled: !empty,
@@ -174,6 +177,7 @@ class ChatsPageState extends State<ChatsPage> {
   ) sync* {
     final spans = groupSpans(groups, now);
     final leadingBook = groups.where((g) => g.books.isNotEmpty).firstOrNull;
+    final across = _across(context);
     for (final span in spans) {
       if (span.month case final month?) {
         yield SliverToBoxAdapter(
@@ -183,32 +187,47 @@ class ChatsPageState extends State<ChatsPage> {
           ),
         );
       }
+      final rows = [
+        for (var i = 0; i < span.groups.length; i += across)
+          span.groups.skip(i).take(across).toList(),
+      ];
+      Widget view(ChatGroup group) => ChatGroupView(
+        rooms,
+        group,
+        now: now,
+        first: identical(group, groups.first) || identical(group, leadingBook),
+        roomy: groups.length <= roomyGroups,
+        opened: opened,
+        open: widget.open,
+        enter: widget.enter,
+        spread: spread.contains(_name(group)),
+        spreadOut: () => setState(() => spread.add(_name(group))),
+      );
       yield SliverList.builder(
-        itemCount: span.groups.length,
+        itemCount: rows.length,
         findChildIndexCallback: (key) {
-          final at = span.groups.indexWhere((g) => ValueKey(_name(g)) == key);
+          final at = rows.indexWhere(
+            (row) => ValueKey(_name(row.first)) == key,
+          );
           return at < 0 ? null : at;
         },
         itemBuilder: (context, i) => Padding(
-          key: ValueKey(_name(span.groups[i])),
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-          child: ChatGroupView(
-            rooms,
-            span.groups[i],
-            now: now,
-            first:
-                identical(span.groups[i], groups.first) ||
-                identical(span.groups[i], leadingBook),
-            roomy: groups.length <= roomyGroups,
-            opened: opened,
-            open: widget.open,
-            enter: widget.enter,
-            spread: spread.contains(_name(span.groups[i])),
-            spreadOut: () => setState(() => spread.add(_name(span.groups[i]))),
-          ),
+          key: ValueKey(_name(rows[i].first)),
+          padding: EdgeInsets.fromLTRB(20, 0, 20, across > 1 ? 44 : 28),
+          child: across == 1
+              ? view(rows[i].single)
+              : _Abreast([for (final group in rows[i]) view(group)], across),
         ),
       );
     }
+  }
+
+  static int _across(BuildContext context) {
+    if (!displayOf(context).roomy) return 1;
+    final width =
+        MediaQuery.sizeOf(context).width - 2 * WideColumn.side(context);
+    final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
+    return width >= 2 * _Abreast.least * scale + _Abreast.apart ? 2 : 1;
   }
 
   static String _name(ChatGroup group) =>
@@ -257,5 +276,27 @@ class ChatsPageState extends State<ChatsPage> {
         ],
       ),
     ),
+  );
+}
+
+class _Abreast extends StatelessWidget {
+  const _Abreast(this.groups, this.across);
+  final List<Widget> groups;
+  final int across;
+
+  static const least = 440.0, apart = 56.0;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: apart,
+    children: [
+      for (var i = 0; i < across; i++)
+        Expanded(
+          child: i < groups.length
+              ? Measured(groups[i])
+              : const SizedBox.shrink(),
+        ),
+    ],
   );
 }

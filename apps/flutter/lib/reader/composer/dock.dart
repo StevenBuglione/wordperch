@@ -12,6 +12,7 @@ import '../landscape_dock.dart';
 import '../live/talk.dart';
 import '../phone_bar.dart';
 import '../portrait_dock.dart';
+import '../wide/column.dart';
 import 'book_tint.dart';
 import 'composer.dart';
 import 'desk.dart';
@@ -148,10 +149,16 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
       TextFieldTapRegion(child: LayoutBuilder(builder: _measure));
 
   Widget _measure(BuildContext context, BoxConstraints box) {
-    final short = displayOf(context).short;
-    final edge = PortraitDock.edge(box.maxWidth);
+    final d = displayOf(context);
+    final edge = d.roomy
+        ? WideColumn.side(context)
+        : PortraitDock.edge(box.maxWidth);
     final width = math.min(
-      short ? LandscapeDock.limit : PortraitDock.limit,
+      d.roomy
+          ? WideColumn.words
+          : d.short
+          ? LandscapeDock.limit
+          : PortraitDock.limit,
       box.maxWidth - 2 * edge,
     );
     final side = (box.maxWidth - width) / 2;

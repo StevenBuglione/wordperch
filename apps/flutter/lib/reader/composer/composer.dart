@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../../speech/speech_input.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/haptics.dart';
 import '../../ui/hint_ink.dart';
 import '../../ui/level_bars.dart';
@@ -16,6 +17,7 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../live/stage.dart';
 import '../live/talk.dart';
+import '../wide/leave.dart';
 import 'chips.dart';
 import 'desk.dart';
 import 'morph_button.dart';
@@ -295,6 +297,19 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     speech.cancel();
     dictating = false;
     _refresh();
+  }
+
+  bool get _enterSends =>
+      !heldScreen() &&
+      (displayOf(context).roomy || LeaveTalk.of(context) != null);
+
+  void _escape() {
+    desk.turnAway();
+    LeaveTalk.of(context)?.call();
+  }
+
+  void _enter() {
+    if (!desk.draft.value.composing.isValid) _send();
   }
 
   void _send() {
@@ -611,7 +626,9 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): _send,
         const SingleActivator(LogicalKeyboardKey.enter, control: true): _send,
-        const SingleActivator(LogicalKeyboardKey.escape): desk.focus.unfocus,
+        const SingleActivator(LogicalKeyboardKey.escape): _escape,
+        if (_enterSends)
+          const SingleActivator(LogicalKeyboardKey.enter): _enter,
       },
       child: TextField(
         controller: desk.draft,

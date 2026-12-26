@@ -111,7 +111,7 @@ void main() {
     );
   });
 
-  testWidgets('a tablet keeps the frame it had', (tester) async {
+  testWidgets('a tablet shows the whole cover too', (tester) async {
     final art = await tester.runAsync(() => _picture(372, 600));
     await _show(
       tester,
@@ -121,7 +121,7 @@ void main() {
     await _load(tester);
     expect(
       tester.getSize(find.byType(BookCover)).aspectRatio,
-      closeTo(.704, .001),
+      closeTo(.62, .005),
     );
   });
 

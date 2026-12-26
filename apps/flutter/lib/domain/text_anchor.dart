@@ -23,6 +23,22 @@ String? anchorQuote(String text, num start, num end) {
   return validOffsets(text, a, b) ? text.substring(a, b) : null;
 }
 
+ReadRange wholeWords(String text, ReadRange picked) {
+  bool inside(int at) =>
+      at > 0 &&
+      at < text.length &&
+      _part.hasMatch(text[at - 1]) &&
+      _part.hasMatch(text[at]);
+  var (:start, :end) = picked;
+  while (inside(start)) {
+    start--;
+  }
+  while (inside(end)) {
+    end++;
+  }
+  return (start: start, end: end);
+}
+
 ReadRange? selectedWords(String text, ReadRange selection) {
   final value = anchorQuote(text, selection.start, selection.end);
   if (value == null) return null;

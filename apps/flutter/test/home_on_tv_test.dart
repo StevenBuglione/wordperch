@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/reader/front/home_opening.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
+import 'package:wordperch_playground/reader/wide/opening.dart';
 
 import 'support/phone_tour.dart';
 
@@ -55,6 +56,17 @@ class _Den {
   };
 }
 
+const _windows = [Size(402, 874), Size(834, 1194), Size(1440, 900)];
+
+final Finder _opening = find.byWidgetPredicate(
+  (part) => part is HomeOpening || part is WideOpening,
+);
+
+String _book(WidgetTester tester) => switch (tester.widget(_opening)) {
+  HomeOpening(:final book) || WideOpening(:final book) => book.id,
+  _ => throw StateError('Home has no book'),
+};
+
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
@@ -62,23 +74,27 @@ void main() {
     String name,
     Future<void> Function(PhoneTour tour, _Den den, String book) body, {
     double textScale = 1,
-  }) => testWidgets(name, (tester) async {
-    final den = _Den()..off();
-    await PhoneTour.run(
-      tester,
-      (tour) async {
-        final opening = tester.widget<HomeOpening>(find.byType(HomeOpening));
-        expect(find.text('Continue here'), findsNothing);
-        den.reads(opening.book.id);
-        await tester.pump(const Duration(seconds: 16));
-        await tour.settle();
-        await body(tour, den, opening.book.id);
-      },
-      screen: const Size(402, 874),
-      textScale: textScale,
-      replies: den.replies,
-    );
-  });
+  }) {
+    for (final window in _windows) {
+      testWidgets('$name at $window', (tester) async {
+        final den = _Den()..off();
+        await PhoneTour.run(
+          tester,
+          (tour) async {
+            final book = _book(tester);
+            expect(find.text('Continue here'), findsNothing);
+            den.reads(book);
+            await tester.pump(const Duration(seconds: 16));
+            await tour.settle();
+            await body(tour, den, book);
+          },
+          screen: window,
+          textScale: textScale,
+          replies: den.replies,
+        );
+      });
+    }
+  }
 
   Finder remote() => find.bySemanticsLabel('Remote for Den TV');
 
@@ -106,7 +122,7 @@ void main() {
     await tour.tester.tap(find.text('Continue here'));
     await tour.settle(20);
     expect(den.sent, ['pause']);
-    expect(find.byType(HomeOpening).hitTestable(), findsNothing);
+    expect(_opening.hitTestable(), findsNothing);
   });
 
   home('a TV that went off leaves Home as it was', (tour, den, book) async {

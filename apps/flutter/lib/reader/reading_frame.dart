@@ -27,6 +27,7 @@ class ReadingFrame extends StatelessWidget {
     required this.page,
     required this.dock,
     this.extras,
+    this.keys,
     super.key,
   });
   final ReadingSession r;
@@ -36,6 +37,7 @@ class ReadingFrame extends StatelessWidget {
   final VoidCallback close, escape, find;
   final bool controls, busy;
   final Widget? page;
+  final FocusNode? keys;
   final List<PlayerAction> Function(BuildContext trigger)? extras;
   final Widget Function({ValueChanged<BuildContext>? display}) dock;
 
@@ -100,6 +102,7 @@ class ReadingFrame extends StatelessWidget {
         },
       },
       child: Focus(
+        focusNode: keys,
         autofocus: true,
         child: r.focus && d.mobile
             ? ListenableBuilder(

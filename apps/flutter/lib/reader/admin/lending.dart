@@ -9,19 +9,27 @@ class LendingSwitch extends StatelessWidget {
   const LendingSwitch(this.api, {super.key});
   final Api api;
 
+  static const _tile = LiveTile(ServerPlace.people);
+
+  Widget _group(BuildContext context, Widget row) =>
+      SettingsGroup(footer: context.words.ownerLibraryLend, [row]);
+
   @override
   Widget build(BuildContext context) => OwnerSection(
     api,
     Operation.adminSettings,
-    (context, value, page) =>
-        SettingsGroup(footer: context.words.ownerLibraryLend, [
-          SettingsSwitch(
-            context.words.adminLendingToggle,
-            (on) =>
-                page.send(Operation.updateAdminSettings, body: {'lending': on}),
-            on: value['lending'] != false,
-            leading: const LiveTile(ServerPlace.people),
-          ),
-        ]),
+    waiting: _group(
+      context,
+      SettingsLine(context.words.adminLendingToggle, leading: _tile),
+    ),
+    (context, value, page) => _group(
+      context,
+      SettingsSwitch(
+        context.words.adminLendingToggle,
+        (on) => page.send(Operation.updateAdminSettings, body: {'lending': on}),
+        on: value['lending'] != false,
+        leading: _tile,
+      ),
+    ),
   );
 }

@@ -12,6 +12,8 @@ import '../../ui/whole_words.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
+import '../wide/opening.dart';
+import '../wide/parts.dart';
 import 'about_sheet.dart';
 import 'author_desk.dart';
 import 'parts.dart';
@@ -62,6 +64,7 @@ class AuthorOpening extends StatelessWidget {
     this.standing, {
     required this.status,
     this.changes,
+    this.beside,
     super.key,
   });
   final LibrarySession session;
@@ -70,6 +73,7 @@ class AuthorOpening extends StatelessWidget {
   final String standing;
   final double status;
   final AuthorChanges? changes;
+  final List<Widget>? beside;
 
   static const _height = 446.0;
 
@@ -87,27 +91,76 @@ class AuthorOpening extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (portrait.place) {
+    _ when beside != null => _wide(context, beside!, WideOpening.name(context)),
     PortraitPlace.across => _across(context),
     PortraitPlace.round => _plain(context, [_round(context), gap(16)]),
     PortraitPlace.none => _plain(context, const []),
   };
 
-  Widget _round(BuildContext context) {
-    final face = RoundPortrait(
-      portrait.image,
-      PortraitPlace.roundSize(author.portrait!.width, author.portrait!.height),
-    );
-    return Builder(
-      builder: (context) => Press(
-        context.words.libraryPictureOf(author.name),
-        () => _tell(context),
-        face,
-        onLongPress: _held(context, face, room: const EdgeInsets.all(8)),
-        radius: UiCorner.floating,
-        grow: false,
+  Widget _wide(BuildContext context, List<Widget> more, double size) => Padding(
+    padding: EdgeInsets.only(top: status + 22, bottom: 36),
+    child: FrontBeside(
+      switch (portrait.place) {
+        PortraitPlace.across => _framed(context),
+        PortraitPlace.round => _round(context),
+        PortraitPlace.none => null,
+      },
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+            child: Builder(builder: (context) => _name(context, size: size)),
+          ),
+          ...more,
+        ],
       ),
+    ),
+  );
+
+  Widget _framed(BuildContext context) {
+    final picture = author.portrait!;
+    final height = WideOpening.large(context) ? 300.0 : 240.0;
+    return _face(
+      context,
+      SizedBox(
+        height: height,
+        width: height * (picture.width / picture.height),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(UiCorner.lifted),
+          child: ColoredBox(
+            color: tabFill(Tones.of(context)),
+            child: switch (portrait.image) {
+              final seen? => PortraitImage(seen, Alignment.topCenter),
+              null => null,
+            },
+          ),
+        ),
+      ),
+      radius: UiCorner.lifted,
     );
   }
+
+  Widget _round(BuildContext context) => _face(
+    context,
+    RoundPortrait(
+      portrait.image,
+      PortraitPlace.roundSize(author.portrait!.width, author.portrait!.height),
+    ),
+    radius: UiCorner.floating,
+  );
+
+  Widget _face(BuildContext context, Widget face, {required double radius}) =>
+      Builder(
+        builder: (context) => Press(
+          context.words.libraryPictureOf(author.name),
+          () => _tell(context),
+          face,
+          onLongPress: _held(context, face, room: const EdgeInsets.all(8)),
+          radius: radius,
+          grow: false,
+        ),
+      );
 
   Widget _across(BuildContext context) => Stack(
     clipBehavior: Clip.none,
@@ -156,10 +209,14 @@ class AuthorOpening extends StatelessWidget {
     ),
   );
 
-  Widget _name(BuildContext context) => Column(
+  Widget _name(BuildContext context, {double? size}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      LargeTitle(Builder(builder: _written)),
+      LargeTitle(
+        Builder(
+          builder: (context) => _written(context, size ?? PhoneText.page.size),
+        ),
+      ),
       gap(6),
       text(
         standing,
@@ -170,13 +227,13 @@ class AuthorOpening extends StatelessWidget {
     ],
   );
 
-  Widget _written(BuildContext context) {
+  Widget _written(BuildContext context, double size) {
     final name = MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.35,
       child: Builder(
         builder: (context) => WholeWords(
           author.name,
-          PhoneText.page.size,
+          size,
           room: pageRoom(context, 0),
           weight: FontWeight.w700,
           tracking: -1,

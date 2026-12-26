@@ -15,10 +15,11 @@ import 'sky.dart';
 abstract final class SceneMeasure {
   static const book = 152.0, tall = 214.0, bird = .62;
 
-  static double unit(double width) => width / frameWidth;
+  static double unit(double width, {bool framed = false}) =>
+      math.min(width / frameWidth, framed ? 1.1 : double.infinity);
 
-  static Rect birdAt(double width) {
-    final scale = unit(width) * bird;
+  static Rect birdAt(double width, {bool framed = false}) {
+    final scale = unit(width, framed: framed) * bird;
     return Rect.fromLTRB(
       width / 2 - 100 * scale,
       book - 200 * scale,
@@ -34,12 +35,14 @@ class HomeScene extends StatefulWidget {
     this.moment, {
     required this.palette,
     required this.ground,
+    this.framed = false,
     super.key,
   });
   final HomeDirector director;
   final HomeMoment moment;
   final PerchPalette palette;
   final Color ground;
+  final bool framed;
 
   @override
   State<HomeScene> createState() => _HomeSceneState();
@@ -69,25 +72,34 @@ class _HomeSceneState extends State<HomeScene> {
         _set(widget.palette),
         HomeSky(widget.moment.now, dark: widget.palette.dark),
         widget.ground,
+        widget.framed,
       ),
     ),
   );
 }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this.director, this.moment, this.stage, this.sky, this.ground)
-    : super(repaint: director);
+  _ScenePainter(
+    this.director,
+    this.moment,
+    this.stage,
+    this.sky,
+    this.ground,
+    this.framed,
+  ) : super(repaint: director);
   final HomeDirector director;
   final HomeMoment moment;
   final Stage stage;
   final HomeSky sky;
   final Color ground;
+  final bool framed;
 
   @override
   void paint(Canvas canvas, Size size) {
     final t = director.seconds;
     final day = director.arrives ? smooth(seg(t, 0, 1.4)) : 1.0;
-    final unit = SceneMeasure.unit(size.width);
+    final unit = SceneMeasure.unit(size.width, framed: framed);
+    final beyond = math.max(0.0, (size.width / unit - frameWidth) / 2);
     canvas.save();
     sky.paintAir(
       canvas,
@@ -96,11 +108,12 @@ class _ScenePainter extends CustomPainter {
       day,
     );
     canvas.scale(unit);
+    if (beyond > 0) canvas.translate(beyond, 0);
     stage
       ..canvas = canvas
       ..bookTurn = 0
       ..bookLift = 0;
-    sky.paintLights(stage, director.drift, day);
+    sky.paintLights(stage, director.drift, day, beyond: beyond);
     canvas
       ..translate(perchX, SceneMeasure.book / unit)
       ..scale(SceneMeasure.bird)
@@ -207,6 +220,7 @@ class _ScenePainter extends CustomPainter {
       old.director != director ||
       old.stage != stage ||
       old.moment != moment ||
+      old.framed != framed ||
       old.ground != ground ||
       old.sky != sky;
 }

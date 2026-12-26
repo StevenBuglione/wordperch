@@ -50,6 +50,12 @@ class _HoldMenuState extends State<HoldMenu> {
         excludeFromSemantics: true,
         gestures: {
           if (holds)
+            TapGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                  () => TapGestureRecognizer(debugOwner: this),
+                  (press) => press.onSecondaryTap = widget.open,
+                ),
+          if (holds)
             LongPressGestureRecognizer:
                 GestureRecognizerFactoryWithHandlers<
                   LongPressGestureRecognizer
