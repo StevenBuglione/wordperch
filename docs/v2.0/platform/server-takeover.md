@@ -117,4 +117,21 @@ A backup restored without its key starts. Readers sign in with their passwords, 
 
 ## What is proven
 
-RESULTS
+Checked on 26 December 2026 with `tests/integration/server_takeover.py`, from `84b4f2f05` with this change. The machines were throwaway virtual ones with Debian 12 and with NixOS, x86-64. Each ran a Nix-built server in the old folder's layout with 4 invented readers, 24 public-domain books, 3 paired TVs, 2 keys and about 360 MB of data (427 MB in one run). Everything below passed on both.
+
+| What | Result |
+| --- | --- |
+| The preview | Changes no file. On NixOS without the loader nothing starts and nothing changes |
+| The takeover | 22 to 26 seconds in all, of which **the server was away for 3 to 4 seconds**. The longest seen in any run was 5.2 seconds |
+| What came along | 60 answers of the API are the same before and after, and again after a restart of the machine. The old service refuses to start beside the new one |
+| Somebody reads on during the switch | No place the server had accepted is lost |
+| Going back | 3 seconds, of which the server was away for 2 |
+| Access taken away in the last moment before going back | A sign-in, a TV, a key and the right to download stay taken away, and so does a changed password |
+| An update afterwards, and a rollback | The same answers |
+| The trial on a copy | Starts only the server program, asks for no connection and uses no local socket, by a trace of its system calls |
+| A new version that doesn't start, stops on real data or loses reading places | The old server runs again |
+| The updater killed, and the power cut, at each of the 10 steps and each step of going back | Ends with one whole server, the old or the new one |
+| The nightly backup | Made by itself, verified and restored on another machine. Readers sign in and find their books and places. Without the key, `wordperch doctor` says so |
+| `household takeover`, `--go-back` and the refused old steps | As described above |
+
+Not checked: a real Tailscale address, iPhone or TV, a household's own AI programs, `household update` building a bundle after the switch, and ARM.
