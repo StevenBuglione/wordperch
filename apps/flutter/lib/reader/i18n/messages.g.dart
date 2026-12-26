@@ -6806,6 +6806,7 @@ class ReaderStrings {
   String get thinkingStoppedEarly => _language == 'es' ? "Se detuvo" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþþéđ ŏñ⟧" : "Stopped";
   String get thinkingSummary => _language == 'es' ? "Resumen de lo que pensó el modelo" : kDebugMode && _language == 'en-XA' ? "⟦Šûɱɱåŕý öƒ ţĥé ɱöđéļ’š ţĥîñķîñĝ ŏñé ţŵŏ ţ⟧" : "Summary of the model’s thinking";
   String get thinkingUnfinished => _language == 'es' ? "Sin terminar" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ƒîñîšĥéđ ŏñé⟧" : "Not finished";
+  String get tidyAddReason => _language == 'es' ? "Unir dos entradas en un libro" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåķé ţŵö éñţŕîéš öñé ƀööķ ŏñé ţŵŏ⟧" : "Make two entries one book";
   String get tidyAddToBook => _language == 'es' ? "Añadir al libro que tengo…" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ţö ţĥé ƀööķ Î ĥåʋé… ŏñé ţŵŏ⟧" : "Add to the book I have…";
   String tidyAlsoWritten(Object? v1) => _language == 'es' ? "También escrito $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åļšö ŵŕîţţéñ $v1 ŏñé⟧" : "Also written $v1";
   String get tidyBooksJoined => _language == 'es' ? "Ahora es un solo libro" : kDebugMode && _language == 'en-XA' ? "⟦Ñöŵ îţ’š öñé ƀööķ ŏñé ţ⟧" : "Now it’s one book";

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/admin_door.dart';
 import '../../data/catalog.dart';
 import '../../data/same_books.dart';
 import '../chat/phone_sheet.dart';
@@ -7,6 +8,7 @@ import '../chat/pick_book.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../settings/heading.dart';
+import 'administering.dart';
 import 'common.dart';
 import 'same_book.dart';
 
@@ -48,7 +50,13 @@ Future<bool> addToOwnBook(
   );
   if (same != true || !context.mounted) return false;
   try {
-    await SameBooks(session.api).decide(text, heard, same: true);
+    final done = await administering(
+      context,
+      AdminDoor(session.api),
+      context.words.tidyAddReason,
+      () => SameBooks(session.api).decide(text, heard, same: true),
+    );
+    if (!done.opened) return false;
   } on Object catch (failure) {
     if (context.mounted) toast(context, humanError(failure));
     return false;

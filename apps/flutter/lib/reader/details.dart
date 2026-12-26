@@ -171,7 +171,9 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     super.initState();
     widget.session.addListener(refresh);
     if (widget.book.recorded && !widget.session.api.isDisplay) {
-      unawaited(widget.session.admin.then((yes) => admin = yes));
+      unawaited(
+        widget.session.access.standing().then((held) => admin = held.manages),
+      );
     }
   }
 

@@ -49,7 +49,7 @@ Json _recorded(int id, {bool alone = true, int? percent, String? title}) => {
 };
 
 class _Shelf {
-  _Shelf(this.first, {this.admin = false}) {
+  _Shelf(this.first, {this.admin = false, this.locked = false}) {
     server = FrontServer(
       [first, ...FrontServer.shelf(9).skip(2)],
       home: {
@@ -67,9 +67,13 @@ class _Shelf {
   }
   final Json first;
   final bool admin;
+  bool locked;
   late final FrontServer server;
   final audio = AudiobookServer()..elsewhere(0, 40000);
   final decided = <Object?>[];
+
+  static http.Response _closed() =>
+      http.Response('{"code":"owner_required"}', 403);
 
   static http.Response _said(Object body) => http.Response.bytes(
     utf8.encode(jsonEncode(body)),
@@ -82,6 +86,24 @@ class _Shelf {
         .split('/api/v2/')
         .last
         .replaceFirst('display/', '');
+    if (path == 'admin/overview' && locked) return _closed();
+    if (path == 'me/admin' && admin) {
+      return _said({
+        'linked': true,
+        'trusted': true,
+        'open': !locked,
+        'canLink': false,
+        'canAsk': false,
+        'password': true,
+        'passkey': false,
+        'deviceSecret': false,
+      });
+    }
+    if (path == 'me/admin/open') {
+      locked = false;
+      return _said(const <String, Object>{});
+    }
+    if (path == 'admin/works/decisions' && locked) return _closed();
     if (path == 'admin/works/decisions') {
       decided.add(jsonDecode((request as http.Request).body));
       return http.Response('', 204);
@@ -301,6 +323,30 @@ void main() {
         {'a': '3', 'b': '1', 'same': true},
       ]);
       expect(find.byType(SameBookPage), findsNothing);
+    });
+  });
+
+  testWidgets('an admin confirms with a password when that is needed', (
+    tester,
+  ) async {
+    final shelf = _Shelf(_recorded(1), admin: true, locked: true);
+    await _open(tester, shelf, (tour) async {
+      (tester.state(find.byType(Workspace)) as dynamic).open(
+        CatalogBook.fromJson(_recorded(1)),
+      );
+      await tour.settle();
+      await tour.steps(['Book actions', 'Add to the book I have…', 'Tide 3']);
+      await tour.tap('Make them one book');
+      await tour.settle();
+      expect(shelf.decided, isEmpty);
+      expect(find.text('Make two entries one book'), findsWidgets);
+      await tester.enterText(find.byType(EditableText).last, 'a password');
+      await tour.settle();
+      await tour.tap('Continue');
+      await tour.settle();
+      expect(shelf.decided, [
+        {'a': '3', 'b': '1', 'same': true},
+      ]);
     });
   });
 

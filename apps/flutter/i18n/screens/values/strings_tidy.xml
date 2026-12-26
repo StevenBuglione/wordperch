@@ -46,4 +46,5 @@
     <string name="tidy_one_book_note">Opening it shows the text, and Listen plays the recording. Files, notes and your place stay as they are. You can undo this in Tidy up.</string>
     <string name="tidy_books_joined">Now it’s one book</string>
     <string name="tidy_add_to_book">Add to the book I have…</string>
+    <string name="tidy_add_reason">Make two entries one book</string>
 </resources>

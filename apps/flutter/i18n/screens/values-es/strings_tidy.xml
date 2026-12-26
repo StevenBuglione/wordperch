@@ -46,4 +46,5 @@
     <string name="tidy_one_book_note">Al abrirlo se muestra el texto y Escuchar reproduce la grabación. Los archivos, las notas y tu lugar no cambian. Puedes deshacerlo en Poner en orden.</string>
     <string name="tidy_books_joined">Ahora es un solo libro</string>
     <string name="tidy_add_to_book">Añadir al libro que tengo…</string>
+    <string name="tidy_add_reason">Unir dos entradas en un libro</string>
 </resources>
