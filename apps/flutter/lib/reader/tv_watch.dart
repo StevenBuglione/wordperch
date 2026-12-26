@@ -9,7 +9,7 @@ import '../data/remote.dart';
 class TvWatch extends ChangeNotifier {
   TvWatch(Api api) : _remote = RemoteControl(api), _onTv = api.isDisplay;
 
-  static const wait = Duration(seconds: 25);
+  static const wait = Duration(seconds: 25), silence = Duration(seconds: 30);
   static const _often = Duration(seconds: 2), _seldom = Duration(seconds: 15);
 
   final RemoteControl _remote;
@@ -25,12 +25,15 @@ class TvWatch extends ChangeNotifier {
   Object? _failure;
   int _turn = 0, _closeUp = 0, _failed = 0;
   bool _running = false, _away = false, _closed = false;
-  bool _older = false, _none = false;
+  bool _older = false, _none = false, _silent = false;
+  Timer? _hearing;
 
   List<RemoteNow> get all => _all;
   Object? get failure => _failed > 1 ? _failure : null;
-  Iterable<RemoteNow> get on => _all.where((tv) => tv.live);
-  Iterable<RemoteNow> get reading => _all.where((tv) => tv.reading);
+  bool get _reached => !_silent && _failed < 2;
+  Iterable<RemoteNow> get on =>
+      _reached ? _all.where((tv) => tv.live) : const [];
+  Iterable<RemoteNow> get reading => on.where((tv) => tv.reading);
   RemoteNow? named(String id) => _all.where((tv) => tv.id == id).firstOrNull;
 
   bool get _wanted => hasListeners && !_away && !_closed && !_onTv && !_none;
@@ -78,10 +81,20 @@ class TvWatch extends ChangeNotifier {
   void _begin() {
     if (_running || !_wanted) return;
     _running = true;
+    _listen();
     unawaited(_follow(++_turn));
   }
 
+  void _listen() {
+    _hearing?.cancel();
+    _hearing = Timer(silence, () {
+      _silent = true;
+      notifyListeners();
+    });
+  }
+
   void _stop() {
+    _hearing?.cancel();
     _turn++;
     _running = false;
     _version = null;
@@ -152,6 +165,8 @@ class TvWatch extends ChangeNotifier {
   }
 
   void _show(List<RemoteNow> all, String? version) {
+    _silent = false;
+    _listen();
     _all = all;
     _version = version;
     _failed = 0;

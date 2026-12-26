@@ -8135,6 +8135,30 @@
     "en": "Remote",
     "es": "Mando"
   },
+  "withTvRemoteOf": {
+    "en": "Remote for %1$s",
+    "es": "Mando de %1$s"
+  },
+  "withTvPauseOn": {
+    "en": "Pause on %1$s",
+    "es": "Pausar en %1$s"
+  },
+  "withTvPlayOn": {
+    "en": "Play on %1$s",
+    "es": "Reproducir en %1$s"
+  },
+  "homeReadingOn": {
+    "en": "Reading on %1$s",
+    "es": "Leyendo en %1$s"
+  },
+  "homePausedOn": {
+    "en": "Paused on %1$s",
+    "es": "En pausa en %1$s"
+  },
+  "homeContinueHere": {
+    "en": "Continue here",
+    "es": "Continuar aquí"
+  },
   "withTvRemoteClose": {
     "en": "Close the remote",
     "es": "Cerrar el mando"

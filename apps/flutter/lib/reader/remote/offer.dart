@@ -47,11 +47,14 @@ class TvOffer extends ChangeNotifier {
     );
   }
 
-  TvBeside? beside(String book, VoidCallback open) {
+  RemoteNow? holding(String book) {
     final same = tvs.reading.where((tv) => tv.data['bookId'] == book);
-    final tv =
-        same.where((tv) => tv.playing).firstOrNull ?? same.firstOrNull ?? first;
-    return tv == null ? null : (tv: tv, here: same.contains(tv), open: open);
+    return same.where((tv) => tv.playing).firstOrNull ?? same.firstOrNull;
+  }
+
+  TvBeside? beside(String book, VoidCallback open) {
+    final holds = holding(book), tv = holds ?? first;
+    return tv == null ? null : (tv: tv, here: holds != null, open: open);
   }
 
   void decline(String handoff) {
@@ -80,6 +83,8 @@ class TvOffer extends ChangeNotifier {
           tv.name,
           tv.reading,
           tv.playing,
+          tv.mode,
+          tv.percent,
           tv.data['bookId'],
           tv.data['title'],
           tv.can('settle'),

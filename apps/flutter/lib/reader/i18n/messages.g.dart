@@ -2364,6 +2364,9 @@ class ReaderStrings {
   String get forgottenPassword => _language == 'es' ? "¿Olvidaste tu contraseña?" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕĝöţ ýöûŕ þåššŵöŕđ? ŏñé ţŵ⟧" : "Forgot your password?";
   String get forgottenRecovery => _language == 'es' ? "Usar tu código de recuperación" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ýöûŕ ŕéçöʋéŕý çöđé ŏñé ţŵŏ⟧" : "Use your recovery code";
   String get forgottenRecoveryNote => _language == 'es' ? "El que guardaste con tu contraseña" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé öñé ýöû šåʋéđ ŵîţĥ ýöûŕ þåššŵöŕđ ŏñé ţŵŏ ţĥŕ⟧" : "The one you saved with your password";
+  String get homeContinueHere => _language == 'es' ? "Continuar aquí" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ĥéŕé ŏñé⟧" : "Continue here";
+  String homePausedOn(Object? v1) => _language == 'es' ? "En pausa en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšéđ öñ $v1 ŏñé⟧" : "Paused on $v1";
+  String homeReadingOn(Object? v1) => _language == 'es' ? "Leyendo en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ öñ $v1 ŏñé⟧" : "Reading on $v1";
   String get joinAbout => _language == 'es' ? "Escribe el código y el nombre de usuario que recibiste, y elige una contraseña." : kDebugMode && _language == 'en-XA' ? "⟦Éñţéŕ ţĥé çöđé åñđ ûšéŕñåɱé ýöû ŵéŕé šéñţ, ţĥéñ çĥööšé å þåššŵöŕđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Enter the code and username you were sent, then choose a password.";
   String get joinCode => _language == 'es' ? "Código de invitación" : kDebugMode && _language == 'en-XA' ? "⟦Îñʋîţåţîöñ çöđé ŏñé⟧" : "Invitation code";
   String get joinCodeMissing => _language == 'es' ? "Escribe el código que recibiste." : kDebugMode && _language == 'en-XA' ? "⟦Éñţéŕ ţĥé çöđé ýöû ŵéŕé šéñţ. ŏñé ţŵŏ ţ⟧" : "Enter the code you were sent.";
@@ -7236,8 +7239,11 @@ class ReaderStrings {
   String get withTvOk => _language == 'es' ? "OK" : kDebugMode && _language == 'en-XA' ? "⟦ÖĶ ŏ⟧" : "OK";
   String get withTvOnlyHere => _language == 'es' ? "Solo aquí" : kDebugMode && _language == 'en-XA' ? "⟦Öñļý ĥéŕé ŏñé⟧" : "Only here";
   String get withTvOpenChat => _language == 'es' ? "Abrir el chat en este teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ţĥé çĥåţ öñ ţĥîš þĥöñé ŏñé ţŵŏ⟧" : "Open the chat on this phone";
+  String withTvPauseOn(Object? v1) => _language == 'es' ? "Pausar en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšé öñ $v1 ŏñé⟧" : "Pause on $v1";
+  String withTvPlayOn(Object? v1) => _language == 'es' ? "Reproducir en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þļåý öñ $v1 ŏñ⟧" : "Play on $v1";
   String get withTvRemote => _language == 'es' ? "Mando" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöţé ŏñ⟧" : "Remote";
   String get withTvRemoteClose => _language == 'es' ? "Cerrar el mando" : kDebugMode && _language == 'en-XA' ? "⟦Çļöšé ţĥé ŕéɱöţé ŏñé ţ⟧" : "Close the remote";
+  String withTvRemoteOf(Object? v1) => _language == 'es' ? "Mando de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöţé ƒöŕ $v1 ŏñé⟧" : "Remote for $v1";
   String get withTvRight => _language == 'es' ? "Derecha" : kDebugMode && _language == 'en-XA' ? "⟦Ŕîĝĥţ ŏñ⟧" : "Right";
   String get withTvTakeOff => _language == 'es' ? "Quitar de la TV" : kDebugMode && _language == 'en-XA' ? "⟦Ţåķé îţ öƒƒ ţĥé ŢṼ ŏñé ţ⟧" : "Take it off the TV";
   String get withTvTalkHere => _language == 'es' ? "Habla o escribe aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ öŕ ţýþé ĥéŕé ŏñé ţ⟧" : "Talk or type here";
