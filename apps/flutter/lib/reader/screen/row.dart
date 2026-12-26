@@ -99,7 +99,7 @@ class FilmTile extends StatelessWidget {
       height: side,
       alignment: Alignment.center,
       decoration: pane(
-        radius: (side * .09).clamp(6.0, 14.0),
+        radius: UiCorner.small,
         fill: tones.ink.withValues(alpha: .08),
       ),
       child: WpGlyph(
