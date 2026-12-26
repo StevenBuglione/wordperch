@@ -1077,7 +1077,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (!mounted || book.id != id || raw['canRead'] == false) return;
     final reading = session.tv?.current;
     if (reading == null) {
-      if (way == ReadingWay.listen) return hear(book);
+      if (way == ReadingWay.listen) return unawaited(hear(book));
       session.readFrom?.call(book, way: HeldMove.of(way));
       return;
     }

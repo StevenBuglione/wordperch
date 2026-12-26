@@ -115,6 +115,10 @@ void main() {
   asked('Listen pressed on the phone reads aloud at once', (sofa, say) async {
     await say('open:test:listen');
     reads(sofa);
+    await say('pause');
+    expect(sofa.controls.playing, isFalse);
+    await say('play');
+    reads(sofa);
   });
 
   asked('Listen from the phone speaks in a book that lies open', (
