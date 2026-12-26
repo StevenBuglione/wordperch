@@ -81,6 +81,19 @@ class ReadingButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
+    if (book.recorded) {
+      return FrontButton(
+        label ??
+            (book.status == 'reading'
+                ? words.libraryBookResume
+                : words.libraryListen),
+        _read,
+        icon: Icons.play_arrow_rounded,
+        width: width,
+        room: room,
+        height: height,
+      );
+    }
     return FutureBuilder<ReadingWay>(
       key: ValueKey(book.id),
       future: session.openingWay(book.id),

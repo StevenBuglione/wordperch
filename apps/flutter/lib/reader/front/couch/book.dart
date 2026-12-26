@@ -218,13 +218,13 @@ class _CouchBookState extends State<CouchBook> {
       if (visit != null && author != null)
         (
           name: words.libraryBookBy(author),
-          icon: Icons.person_outline,
+          icon: Icons.history_edu_outlined,
           open: () => visit(author),
         ),
       if (series != null)
         (
           name: BookTale.heading(words, details.series['name'] as String?),
-          icon: Icons.collections_bookmark_outlined,
+          icon: Icons.auto_awesome_motion_outlined,
           open: series,
         ),
       (

@@ -112,6 +112,18 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+pub(super) fn signed_out<S: Services>(db: &rusqlite::Connection, run: &Run) -> wordperch_store::Result<bool> {
+    let subject = run.subject.rsplit_once('/');
+    let Some((principal, (connection, _))) = run.principal.as_deref().zip(subject) else {
+        return Ok(false);
+    };
+    match S::AccountsUpstream::scheduled(db, principal, connection) {
+        Ok(_) => Ok(false),
+        Err(Error::Failure(_)) => Ok(true),
+        Err(error) => Err(error),
+    }
+}
+
 async fn launch<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) {
     let ended = match diagnostics::job("catalog_sync", run_job(api, connection, run), |_| None).await {
         Ok(()) => Some(("done", None)),
@@ -124,6 +136,9 @@ async fn launch<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) {
         .db(move |store| {
             store.write(|tx| {
                 match &ended {
+                    Some(("failed", Some(why))) if why != KEY_REJECTED && signed_out::<S>(tx, &run)? => {
+                        S::Jobs::finish(tx, &run, "cancelled", None, now())?;
+                    }
                     Some((state, failure)) => S::Jobs::finish(tx, &run, state, failure.as_deref(), now())?,
                     None => S::Jobs::release(tx, &run)?,
                 }

@@ -177,6 +177,11 @@ health
               (method:PUT) *
           {subject}
             (method:PUT) *
+        audiobooks
+          {audiobook}
+            chapters
+              (method:GET) *
+              (method:POST) *
         tidy
           (method:GET) *
           join

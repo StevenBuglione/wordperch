@@ -11,6 +11,7 @@ import '../data/alerts/alerts.dart';
 import '../data/answer_saves.dart';
 import '../data/api.dart';
 import '../data/arrival.dart';
+import '../data/audiobooks.dart';
 import '../data/book_trailers.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
@@ -34,6 +35,7 @@ import '../data/offline/kept_covers.dart';
 import '../data/offline/notes.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
+import '../data/offline/sound_files.dart';
 import '../data/offline/storage.dart';
 import '../data/quiet_questions.dart';
 import '../data/reader_account.dart';
@@ -92,8 +94,9 @@ class LibrarySession extends ChangeNotifier {
     }
     try {
       if (offline || _disposed) return;
+      await downloads!.keeper?.kept.connect();
       if (await downloads!.books.connect() && !_disposed) {
-        await downloads?.sendPlaces();
+        unawaited(downloads?.reached());
       }
       if (!_disposed) downloads?.watchPictures(_screenPixels);
     } on Object catch (_) {}
@@ -109,10 +112,11 @@ class LibrarySession extends ChangeNotifier {
         api,
         reader.id,
         allowed: !offline && reader.permissions['download'] != false,
+        sounds: deviceSounds(),
       );
       if (!offline) {
         cancelReconnect = store.listen((key) {
-          if (key.isEmpty) unawaited(downloads!.sendPlaces());
+          if (key.isEmpty) unawaited(downloads!.reached());
         });
       }
     }
@@ -231,6 +235,7 @@ class LibrarySession extends ChangeNotifier {
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
   void Function(RemoteNow tv)? takeHanded;
   void Function(HeardBook book)? playRecording;
+  bool Function(HeardBook ended, HeardBook next)? followRecording;
   final heard = ValueNotifier<HeardBook?>(null);
   ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;
@@ -325,7 +330,9 @@ class LibrarySession extends ChangeNotifier {
   bool get quietly => _quietly;
 
   Future<void> _returned() async {
-    if (_disposed || offline || _home == null) return;
+    if (_disposed || offline) return;
+    unawaited(downloads?.carryOn());
+    if (_home == null) return;
     if (_pages.isEmpty && !await _unsent(readingSpot.value)) {
       hasOpenedBook = false;
     }
@@ -475,6 +482,9 @@ class LibrarySession extends ChangeNotifier {
   );
   ResizeImage? lastCover(String id) => _covers.last(id);
 
+  AudiobookShelf get recordings =>
+      downloads?.recordings ?? AudiobookShelf(api, reader.id);
+
   final _lent = <String, Future<Uint8List?> Function(CoverSize)>{};
   void lendCover(String id, Future<Uint8List?> Function(CoverSize) read) =>
       _lent[id] = read;
@@ -498,7 +508,7 @@ class LibrarySession extends ChangeNotifier {
     }
     if (!offline && !api.isDisplay) return catalog.coverAt(id, size);
     final bytes = await (offline
-        ? downloads?.books.cover(id) ?? Future<Uint8List?>.value()
+        ? downloads?.cover(id) ?? Future<Uint8List?>.value()
         : _coverLine.ask(() => _tvCovers.cover(id)));
     return (bytes: bytes, size: CoverSize.whole);
   }

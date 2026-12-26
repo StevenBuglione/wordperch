@@ -31,6 +31,7 @@ pub(super) enum Route {
     Libraries,
     AddLibrary,
     Folder(folders::Action),
+    Chapters(super::audiobooks::chapters::Action),
     OrderLibraries,
     ChangeLibrary(String),
     RemoveLibrary(String),
@@ -48,6 +49,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
     if let Some(action) = folders::route(method, local) {
         return Some(Route::Folder(action));
+    }
+    if let Some(action) = super::audiobooks::chapters::route(method, local) {
+        return Some(Route::Chapters(action));
     }
     match (method, local) {
         (&Method::GET, "admin/works/matches") => return Some(Route::Matches),
@@ -98,6 +102,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Reverse { a, b } => (Private::After, reverse(api, &call.parts, a, b).await),
         Route::Libraries => (Private::Before, libraries(api).await),
         Route::Folder(action) => (Private::Before, folders::serve(api, &mut call, action).await),
+        Route::Chapters(action) => (
+            Private::Before,
+            super::audiobooks::chapters::serve(api, &mut call, action).await,
+        ),
         Route::AddLibrary => (Private::Before, add_library(api, &mut call).await),
         Route::OrderLibraries => (Private::Before, order_libraries(api, &mut call).await),
         Route::ChangeLibrary(id) => (Private::Before, change_library(api, &mut call, id).await),

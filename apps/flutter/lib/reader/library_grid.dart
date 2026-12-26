@@ -6,7 +6,7 @@ import '../data/api.dart';
 import '../data/arrival.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
-import '../data/offline/saved_copy.dart';
+import '../data/offline/kept_item.dart';
 import '../domain/loaded_pages.dart';
 import '../kit.dart';
 import '../presets.dart';
@@ -22,6 +22,8 @@ import 'i18n/language.dart';
 import 'library_controls.dart';
 import 'library_notice.dart';
 import 'library_session.dart';
+import 'library_shelf_page.dart';
+import 'listening/play_book.dart';
 import 'looks_again.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
@@ -60,6 +62,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   Json? syncing;
   Arrival? arriving;
   int? total, listed;
+  bool dropped = false;
 
   Future<void> facets() async {
     final run = ++facetsVersion;
@@ -84,8 +87,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
       }, (n) => shelfCount = n),
       if (local != null && !widget.session.api.isDisplay)
         read(
-          () async =>
-              (await local.books.list()).where((v) => !v.automatic).length,
+          () async => (await local.items()).where((v) => !v.automatic).length,
           (n) => savedCount = n,
         ),
     ]);
@@ -98,7 +100,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   List<CatalogBook> get books => pages.items;
   Json? index;
   bool get grouping => status == 'lists' || status == 'shelves';
-  List<SavedEntry> saved = [];
+  List<KeptItem> saved = [];
   String? cursor;
   int generation = 0;
   bool loading = false;
@@ -257,10 +259,12 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
         return;
       }
       if (status == 'saved') {
-        final entries = await widget.session.downloads!.books.list();
+        final downloads = widget.session.downloads!;
+        final entries = await downloads.items();
+        dropped = await downloads.books.takeDropped() || dropped;
         if (!mounted || generation != version) return;
         saved = entries.where((e) => !e.automatic).toList();
-        String label(SavedEntry e) =>
+        String label(KeptItem e) =>
             (sort == 'title' ? e.book.title : e.book.author ?? '')
                 .toLowerCase();
         saved.sort(
@@ -326,16 +330,14 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     ], t == GroupType.author ? 'Authors' : 'Series'),
   );
 
-  void browse(String filter) => showPage<void>(
-    context,
-    CollectionDock.browse(
+  void browse(String shelf) => unawaited(
+    showLibraryShelf(
       context,
-      LibraryGrid.only(widget.session, widget.open, filter, read: widget.read),
+      widget.session,
+      widget.open,
+      shelf,
+      read: widget.read,
     ),
-    location: ReaderLocation([
-      'library',
-      filter,
-    ], filter == 'all' ? 'Books' : filter),
   );
 
   void choose(String id) {
@@ -384,7 +386,9 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
                 title: Text(entry.book.title),
                 subtitle: Text(entryLabel(entry)),
                 trailing: const WpGlyph(Icons.chevron_right),
-                onTap: () => widget.read!(entry.book),
+                onTap: () => entry.book.recorded
+                    ? unawaited(playBook(c, widget.session, entry.book))
+                    : widget.read!(entry.book),
               );
             },
           ),
@@ -402,7 +406,9 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
             : grouping
             ? const SizedBox.shrink()
             : status == 'saved'
-            ? saved.isEmpty
+            ? dropped
+                  ? Notice(context.words.settingsDownloadsDropped)
+                  : saved.isEmpty
                   ? Notice(context.words.clientNoSavedBooksTurnOnKeepOn)
                   : const SizedBox.shrink()
             : books.isEmpty

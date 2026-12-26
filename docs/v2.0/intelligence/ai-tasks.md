@@ -70,7 +70,7 @@ Saved conversations (#211) are threads the reader keeps on their server: `ai_thr
 - **Thread:** a title ([how chats get their names](#names-and-last-lines)), a mode (ask, explain, words, xray, recap, study, notes or talk), the book, pinned, archived, and the model picked for it (`AiModelChoice`: an account's choice id and a model). The list's `preview` is the mode and the live state or [the last answer in plain words](#names-and-last-lines), "Ask · writing". `liveTask` names the task writing an answer now.
 - **Message:** the reader's (their words, and the context chips they attached: the book up to a chapter, a selection with its quote and locator) or the assistant's, as ordered parts:
   - `text`;
-  - `openui`, a server-checked OpenUI Lang program;
+  - `openui`, the order of an answer's parts in the words older apps read. The server writes it from a typed `Layout` and never parses it. It stays while an app that reads it is still in use;
   - `citation`, a place in the book, or with `origin: "chat"` a message in [another chat about it](book-space.md);
   - `card`, a feature's whole answer as its own screen shows it (`ask` or `word`);
   - `followups`, questions to ask next;

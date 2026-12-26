@@ -304,7 +304,7 @@ The `cover_check` job looks at every cover once and says in `coverState` when th
 
 `crates/jobs` holds the queue's statements (`claim`, `report`, `finish`, `release`, `recover`, `submit`, `submit_unless_finished`), the owner's and readers' views (`GET /admin/jobs`, `GET /jobs`, a TV's `GET /display/jobs`) and the controls (`pause`, `resume`, `cancel`, `up`, `down`).
 
-- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane), `cover_check` (one lane), `notebook_tidy` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
+- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane), `cover_check` (one lane), `notebook_tidy` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice. A catalogue sync or a cover check whose reader is no longer linked to the library when it ends, because the library was replaced or taken away, is cancelled instead of failing ([#338](https://github.com/StevenBuglione/wordperch/issues/338)).
 - **A control changes only the row.** Pausing or cancelling a running job clears its run token; the run sees that at its next report and stops.
 - **At start**, interrupted runs are put back up to their attempt limit. Finished jobs are deleted after a week and failures after a month, at start and hourly.
 - **The minute sweep**: expired study jobs deleted, stopped runs failed or blocked, AI receipts still open after 15 minutes ended `unknown`, and ended receipts older than 30 days deleted.
@@ -364,7 +364,6 @@ The storage and logic are in `crates/intelligence`, the pure rules in `wordperch
 - **Study and Compare** (`study`). Recaps, explanations, quizzes and progress as NDJSON, tickets (at most 512, 64 a reader, two minutes each), and comparisons with a second model when `WORDPERCH_MODEL_COMPARISON` is set.
 - **Talk** (`api/voice/`). The voice socket `/api/v2/me/voice/live`, described by `voiceLive` in the contract's `x-wordperch-websockets`. A ping every 15 seconds (closed `1011` after 30 without a pong), messages of at most 64 KiB, the passage fence at the reader's confirmed reach, and Codex's App Server as one Codex step in a container. Listening windows of 30 seconds, 180 idle and 900 at most.
 - **MCP** (`crates/mcp`, [MCP](mcp.md)): `{base}/mcp` for a reader's agent tokens (`wpa_`). The spoiler fence quotes at most 2,000 characters a call and 12,000 a token, book and day.
-- **OpenUI** (`crates/openui`): a pure reader for the static fragment of openui-lang, which every answer layout and study page uses. Anything else (state, operators, actions, queries) is refused with `Unsupported`.
 - **The agent runtime** (`crates/agents`, [Agent runtime](agent-runtime.md)): a private rootless Podman service, the sandbox spec and its gate, readers' volumes, recipe images with smoke tests and rollback, daily updates, the egress proxy (a Go helper) and the run log.
 
 ### Retired features
@@ -499,7 +498,7 @@ The device-side desktop connector is retired ([#171](https://github.com/StevenBu
 | `wordperch-accounts`, `-library`, `-reading`, `-study`, `-intelligence`, `-jobs`, `-notify`, `-opds`, `-music`, `-backup-storage` | One area each, with its SQL |
 | `wordperch-kavita`, `-library-protocol` | Upstream library adapters |
 | `wordperch-agents` | Container engine, recipes, volumes, egress, agent harnesses |
-| `wordperch-mcp`, `-openui`, `-plugins` | MCP server, the openui-lang parser, the WebAssembly host |
+| `wordperch-mcp`, `-plugins` | MCP server, the WebAssembly host |
 | `wordperch-testkit`, `-conformance` | Test support and stand-ins; the black-box suite |
 | `wordperch-wire-derive` | The JSON Schema derive for wire types |
 | `workspace-hack`, `xtask` | One feature set per dependency; workspace tasks |
@@ -516,7 +515,7 @@ The [architecture tests](../../contributing/rust-architecture.md) in `crates/arc
 ## Tests
 
 - **Conformance** (`crates/conformance`, `tests/integration/conformance.py`). A black-box suite of scenarios against disposable installs from `serve.py`, with every reply judged against the contract. `tools/dev/rust-gate conformance` runs it against two builds (`--compare rust,rust --oidc`) and a fresh pair, and requires 0 differences: replies and database writes must not depend on timing.
-- **Vectors.** `tests/fixtures` holds the expected output of the reading rules, book formats, fonts, OPDS feeds, crypto, assistant, study, intelligence streams, MCP, OpenUI, plugins and time zones. The Rust tests read them; `./tools/verify fixture-parity` runs them with the Dart client's.
+- **Vectors.** `tests/fixtures` holds the expected output of the reading rules, book formats, fonts, OPDS feeds, crypto, assistant, study, intelligence streams, MCP, plugins and time zones. The Rust tests read them; `./tools/verify fixture-parity` runs them with the Dart client's.
 - **Sealed.** nextest runs every test through `tools/dev/sealed-test`: a new home with its own XDG folders, `WORDPERCH_TEST=1`, and no provider keys or tokens. Agent programs, engines and providers are stand-ins from `wordperch-testkit` (a fake container engine, an MCP client, a plugin registry, APNs, Kavita and OpenRouter). No test reaches a real account.
 
 ## Builds

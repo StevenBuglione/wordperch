@@ -578,6 +578,10 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
+        super::CORRECTED_CHAPTERS,
+        &["INSERT INTO audiobook_chapter_correction VALUES('tide-recording',1,'m',0,'The Old Pier',NULL,1700008400)"],
+    ),
+    (
         super::WATCHING,
         &[
             "INSERT INTO watch_places VALUES('alice','film-1',1200000,7200000,NULL,1,1700009000000,'Tablet')",

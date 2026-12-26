@@ -251,7 +251,7 @@ Run `lib/chat_preview.dart` to review it. The `heavy` states hold 65 chats, 47 o
 flutter run -d web-server --target=lib/chat_preview.dart
 ```
 
-The states that start with Thinking replay a scripted model from `lib/studio/chat_preview/thinking` through the same events a server sends, so they show the real chat and call screens. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-failed`, `think-voice` and `think-picture`. Add `:wait` to send the question yourself and `:lead` for a chat that already has an answer.
+The states that start with Thinking replay a scripted model from `lib/studio/chat_preview/thinking` through the same events a server sends, so they show the real chat and call screens. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-failed`, `think-voice` and `think-picture`. Add `:wait` to send the question yourself and `:lead` for a chat that already has an answer. The preview opens as a phone. Add `view=tablet`, `view=web` or `view=tv` for the other layouts. A TV names each step in one line and shows no thinking.
 
 Three things need work outside the app before they are real. Photos and files need an upload in the chat API, so the app doesn't offer them. The thinking level needs a field in the AI model choice, so it stays hidden. The server keeps no voice conversation, so ending a call only adds it to the chat in the preview.
 
@@ -680,6 +680,7 @@ A program can also fill a field and go on to the next one, or press a button, be
 
 - `python3 tests/integration/typing_handover.py` plays Flutter's part, with no server or built reader. It covers early keys, deleting, clearing on purpose, composing accents and Japanese, leaving a field at once, and moving between fields. `test/left_text_test.dart` covers the app's part.
 - `python3 tests/integration/flutter_typing.py` types into the reader's sign-in page with and without the script.
+- `flutter_safari.py --typing` fills both sign-in fields in the iPhone simulator's Safari, run like the [Safari launch check](#safari-launch-on-apple-simulators). A script in the page fills them the way a password manager does, after tapping the middle of the screen as VoiceOver does to turn the tree on. It fills both fields before Flutter gets a turn, once with **Sign in** pressed later and once in the same go, and once with a turn between the fields. In Safari on iOS 27.2, on December 26, 2026, none of 60 fields lost its text with the script and all 60 did without it. No real password manager and no VoiceOver took part.
 
 Run both in Chromium and with `--engine webkit` after changing the script and on every Flutter upgrade. `flutter_typing.py` fails when nothing is lost without the script: then remove `typing.js` and both tests. `test_typing_workaround.py` runs in the gate and fails when the pinned Flutter version changes, until the version in `typing.js` says it was tested again.
 

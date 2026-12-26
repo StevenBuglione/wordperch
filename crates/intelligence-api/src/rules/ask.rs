@@ -1,5 +1,6 @@
 mod claims;
 pub mod compose;
+mod layout;
 mod model;
 mod parts;
 mod plan;
@@ -7,6 +8,7 @@ pub(crate) mod quiz;
 pub(crate) mod search;
 mod terms;
 
+pub use layout::Layout;
 pub use model::for_model;
 pub use parts::{AskBar, AskEntry, AskPart, AskTab, NameStat, built_parts, name_stats};
 pub use plan::{Intent, Plan, PlannedQuiz, QuizItem, plan_passages, plan_quiz, plan_reading};
@@ -140,7 +142,8 @@ pub struct Draft {
     pub because: String,
     pub moments: Vec<DraftMoment>,
     pub follow_ups: Vec<String>,
-    pub open_ui: Option<String>,
+    #[serde(skip)]
+    pub layout: Option<Layout>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -148,15 +151,6 @@ pub struct Prose {
     pub text: String,
     pub reasoning: String,
 }
-
-pub const ANSWER_LAYOUTS: [&str; 6] = [
-    "root = Stack([Summary(), Sources()])",
-    "root = Stack([Trail(), Summary()])",
-    "root = Stack([Recall(), Summary(), Sources()])",
-    "root = Stack([Summary(), Compare()])",
-    "root = Stack([Summary(), Trail(), Practice()])",
-    "root = Stack([Summary(), Sources(), Practice()])",
-];
 
 pub(crate) fn cites(p: &Passage, path: &str, from: i32, to: i32, quote: &[u16]) -> bool {
     let Ok(len) = i32::try_from(quote.len()) else {
@@ -172,8 +166,6 @@ pub(crate) fn cites(p: &Passage, path: &str, from: i32, to: i32, quote: &[u16]) 
         && !quote.last().is_some_and(|unit| (0xD800..=0xDBFF).contains(unit))
         && usize::try_from(from - p.start).is_ok_and(|at| p.text.get(at..at + quote.len()) == Some(quote))
 }
-
-pub type Blocks = fn(Option<&str>) -> Vec<String>;
 
 #[derive(Debug, Clone)]
 pub enum Asked {
