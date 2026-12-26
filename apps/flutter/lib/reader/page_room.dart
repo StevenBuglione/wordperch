@@ -7,10 +7,7 @@ import 'components.dart';
 import 'corners/room.dart';
 import 'device_style.dart';
 
-bool pageMeetsEdges(BuildContext context) {
-  final d = displayOf(context);
-  return d.mobile && !d.short;
-}
+bool pageMeetsEdges(BuildContext context) => displayOf(context).mobile;
 
 PageTurn pageTurnOf(BuildContext context, ReadingSettings look) {
   final d = displayOf(context);

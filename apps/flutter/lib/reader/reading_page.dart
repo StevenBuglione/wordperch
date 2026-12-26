@@ -1099,8 +1099,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 : (passage) => passageActions(
                     widget.resume!.r,
                     passage,
-                    voice:
-                        displayOf(context).mobile && !displayOf(context).short,
+                    voice: displayOf(context).mobile,
                   ),
             child: Stack(
               fit: StackFit.expand,
@@ -1414,7 +1413,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             : r.focus
             ? ReadingWay.focus
             : ReadingWay.page,
-        enabled: d.mobile && !d.short,
+        enabled: d.mobile,
         child: child,
       ),
     );
@@ -1468,7 +1467,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       return TvPrint(r, widget.session, widget.book, places, close, back: back);
     }
     if (r.original) {
-      final underGlass = d.mobile && !d.short && d.w >= 350;
+      final underGlass = d.mobile && d.w >= 350;
       return pullToClose(
         ToneGround(
           d.mobile ? phoneCanvas : Colors.black,
@@ -1525,7 +1524,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 href: r.href,
                 quote: quote,
                 range: range,
-              ), voice: d.mobile && !d.short);
+              ), voice: d.mobile);
               askHost.currentState?.open(
                 ReadingQuestion(
                   chapter: chapterNumber(r),
