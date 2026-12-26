@@ -207,8 +207,8 @@ class GroupMatch extends StatelessWidget {
     ].join(featured ? ' · ' : ', ');
     final fallback = WpGlyph(
       group.type == GroupType.series
-          ? Icons.collections_bookmark_outlined
-          : Icons.person_outline,
+          ? Icons.auto_awesome_motion_outlined
+          : Icons.history_edu_outlined,
       color: muted,
     );
     final room = featured

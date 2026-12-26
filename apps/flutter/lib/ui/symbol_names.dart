@@ -130,6 +130,8 @@ final symbolNames = <IconData, WpSymbol>{
   Icons.person: WpSymbol.person,
   Icons.person_outline: WpSymbol.person,
   Icons.people_outline: WpSymbol.people,
+  Icons.auto_awesome_motion_outlined: WpSymbol.series,
+  Icons.history_edu_outlined: WpSymbol.author,
   Icons.groups_outlined: WpSymbol.people,
   Icons.group_outlined: WpSymbol.people,
   Icons.person_add_alt: WpSymbol.personAdd,

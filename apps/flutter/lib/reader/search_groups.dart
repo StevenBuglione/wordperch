@@ -28,7 +28,7 @@ class GroupRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final series = group.type == GroupType.series, cover = group.cover;
     final icon = WpGlyph(
-      series ? Icons.collections_bookmark_outlined : Icons.person_outline,
+      series ? Icons.auto_awesome_motion_outlined : Icons.history_edu_outlined,
     );
     final count = group.count;
     final phone = displayOf(context).mobile;
