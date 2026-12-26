@@ -365,9 +365,27 @@ fn browsing_during_a_refresh_waits_for_no_writer() {
     server.refreshed();
 }
 
+const GZIP: &str = "accept-encoding: gzip\r\n";
+
+fn alike(server: &Server, path: &str) -> (server::Reply, server::Reply) {
+    let without_cursor = |reply: &server::Reply| {
+        let mut said = reply.json();
+        said["nextCursor"] = Value::Null;
+        said
+    };
+    let mut plain = server.ask(0, path, "");
+    loop {
+        let packed = server.ask(0, path, GZIP);
+        let after = server.ask(0, path, "");
+        if without_cursor(&after) == without_cursor(&plain) {
+            return (plain, packed);
+        }
+        plain = after;
+    }
+}
+
 #[test]
 fn a_client_that_takes_gzip_reads_the_same_replies_in_fewer_bytes() {
-    const GZIP: &str = "accept-encoding: gzip\r\n";
     let server = Server::started(BOOKS);
     let unpacked = |reply: &server::Reply| {
         let mut plain = Vec::new();
@@ -375,7 +393,7 @@ fn a_client_that_takes_gzip_reads_the_same_replies_in_fewer_bytes() {
         plain
     };
     for path in ["home", "books", "series", "authors"] {
-        let (plain, packed) = (server.ask(0, path, ""), server.ask(0, path, GZIP));
+        let (plain, packed) = alike(&server, path);
         assert_eq!((plain.status, packed.status), (200, 200));
         assert_eq!(
             (plain.header("content-encoding"), packed.header("content-encoding")),

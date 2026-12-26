@@ -40,21 +40,48 @@ fn a_literal_segment_wins_over_a_name() {
     assert_eq!(order, Some(Needs::Scoped(Permission::ManageLibraries, Scope::Admin)));
 }
 
-fn scanned(method: &str, path: &str) -> Option<Needs> {
-    let open = |segment: &str| segment.starts_with('{');
+struct Known {
+    segments: Vec<&'static str>,
+    operations: Vec<(String, Needs)>,
+}
+
+fn every_known() -> Vec<Known> {
     operations::paths()
+        .into_iter()
+        .map(|item| Known {
+            segments: item.path.split('/').collect(),
+            operations: item
+                .operations
+                .iter()
+                .map(|operation| (operation.method.key().to_uppercase(), operation.needs))
+                .collect(),
+        })
+        .collect()
+}
+
+fn scanned<'a>(known: &'a [Known], path: &str) -> Vec<&'a Known> {
+    let open = |segment: &str| segment.starts_with('{');
+    let asked: Vec<&str> = path.split('/').collect();
+    let mut found: Vec<&Known> = known
         .iter()
-        .filter(|item| item.path.split('/').count() == path.split('/').count())
+        .filter(|item| item.segments.len() == asked.len())
         .filter(|item| {
-            item.path
-                .split('/')
-                .zip(path.split('/'))
+            item.segments
+                .iter()
+                .zip(&asked)
                 .all(|(want, got)| if open(want) { !got.is_empty() } else { want == got })
         })
-        .flat_map(|item| item.operations.iter().map(move |operation| (item.path, operation)))
-        .filter(|(_, operation)| operation.method.key().to_uppercase() == method)
-        .min_by_key(|(path, _)| path.split('/').map(open).collect::<Vec<_>>())
-        .map(|(_, operation)| operation.needs)
+        .collect();
+    found.sort_by_key(|item| item.segments.iter().map(|segment| open(segment)).collect::<Vec<_>>());
+    found
+}
+
+fn first_needs(found: &[&Known], method: &str) -> Option<Needs> {
+    found
+        .iter()
+        .flat_map(|item| &item.operations)
+        .find(|(known, _)| known == method)
+        .map(|(_, needs)| *needs)
 }
 
 fn swapped(words: &BTreeMap<usize, BTreeSet<&str>>) -> BTreeSet<String> {
@@ -99,11 +126,12 @@ fn a_name_that_is_also_a_word_of_another_address_finds_what_a_plain_scan_finds()
             }
         }
     }
-    let mut asked = 0;
+    let (mut asked, known) = (0, every_known());
     for path in swapped(&words) {
+        let found = scanned(&known, &path);
         for method in ["GET", "POST", "PUT", "PATCH", "DELETE"] {
             asked += 1;
-            assert_eq!(needs(method, &path), scanned(method, &path), "{method} {path}");
+            assert_eq!(needs(method, &path), first_needs(&found, method), "{method} {path}");
         }
     }
     assert!(asked > 10_000, "only {asked} were compared");
