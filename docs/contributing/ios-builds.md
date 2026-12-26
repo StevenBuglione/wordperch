@@ -38,6 +38,8 @@ Where the time goes in a clean archive before this work, from one timed log:
 | Swift and Objective-C packages and the app's own code | about 24 s |
 | Dart code, assets, symbols and packaging | about 50 s |
 
+Every iPhone, simulator and archive build now ends with a `Time:` line that gives the seconds for each step: waiting for another build, sources, packages, project configuration, pods, Xcode, and the checks or the copy of the app. A development build that skips the packages and the project configuration leaves them out. The log of a signed release has the line too. Xcode's step includes the Dart code.
+
 Signing hasn't been timed since these changes. The last signed archives before them, builds 229 to 241, took 93 to 108 s in all.
 
 A changed Dart file costs about 40 seconds whatever else is reused: Flutter compiles the whole reader to one kernel file (23 s) and then to machine code (17 s), and release mode has no incremental form of either step.

@@ -28,7 +28,9 @@ if [[ $3 == --unsigned ]]; then
 elif [[ $out == "$HOME/WordPerchReleases/"* ]]; then
   folder="$HOME/WordPerchReleases/reuse.noindex"
 fi
+step waiting
 claim_reused "$folder"
+step sources
 # Written again once the archive passes its checks. A release that stops half way makes the next one start clean.
 rm -f "$reuse/tools"
 # Dart code, assets and the app itself are always built from nothing. Only downloaded packages and the
@@ -37,19 +39,24 @@ rm -rf "$stage/.dart_tool" "$reuse/DerivedData"
 stage_reader "$stage"
 stage_host "$stage"
 cd "$stage"
+step packages
 locked_packages
+step project
 flutter build ios --release --config-only --no-codesign "${args[@]}"
 cd ios
+step pods
 pod install --deployment
 signing=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 if [[ $3 != --unsigned ]]; then
   signing=(DEVELOPMENT_TEAM="$3" CODE_SIGN_STYLE=Automatic)
 fi
 compilation_cache "$reuse/compilation.noindex"
+step Xcode
 xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" -derivedDataPath "$reuse/DerivedData" \
   -clonedSourcePackagesDirPath "$stage/build/ios/SourcePackages" COMPILER_INDEX_STORE_ENABLE=NO "${cached[@]}" \
   WORDPERCH_APP_NAME=WordPerch "${signing[@]}" archive
+step checks
 app="$archive/Products/Applications/WordPerch.app"
 for binary in WordPerch Frameworks/App.framework/App Frameworks/Flutter.framework/Flutter; do
   test -s "$app/$binary"
@@ -61,4 +68,5 @@ test "$(plist CFBundleShortVersionString)" = "$version"
 test "$(plist CFBundleVersion)" = "$build"
 test "$(plist CFBundleSupportedPlatforms:0)" = iPhoneOS
 printf '%s\n' "$tools" >"$reuse/tools"
+steps_taken
 echo "Checked WordPerch $version ($build) archive"
