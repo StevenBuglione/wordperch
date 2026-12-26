@@ -3,6 +3,9 @@
     reason = "the shared helpers fail the test the way a test would"
 )]
 
+#[path = "reading_reader_data/music.rs"]
+mod music;
+
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, params};
