@@ -661,8 +661,13 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   switch off. The TV remembers the last state for its next start.
 - **When it stays still.** Besides the cases above: with a light theme or more contrast, and when the film doesn't start
   within 12 seconds. The decoder is given back when the light moves, Home is left or the app goes to the background.
+- **The connection.** The TV asks Android right before a trailer starts, and none starts on a metered connection. On a
+  simulated TV, one Wi-Fi network marked as metered kept the book's still card, and unmarked it played the trailer.
+- **The plugin** is on the Plugins page like every other one: get, turn off, remove. Removing it keeps the files, the
+  links and who may watch.
 - **Who may use the contract.** `plugins/draft/video.wit` is offered only to builds listed in
-  `plugins/draft/allowed.sha256`. A new version of Video files needs its digest there.
+  `plugins/draft/allowed.sha256`. A new version of Video files needs its digest
+  there, on the [shelf](plugin-collection.md) and in the review ledger.
 
 ## Sources and what is unproven
 

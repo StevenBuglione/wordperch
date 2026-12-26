@@ -11,11 +11,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use songs::{Home, home, home_with};
+use wordperch_contract::types::{MarketplaceGet, MarketplaceState, PluginChangeHow, PluginStatus};
 use wordperch_plugins::Options;
+use wordperch_plugins::market::Market;
+use wordperch_plugins::registry::Registries;
+use wordperch_plugins::shelf::Shelf;
 use wordperch_plugins_api::host::{Host as _, PluginVideo};
 use wordperch_video_api::{ClipKind, Failure, Item, Kind, Source};
 
 const SAMPLE: &str = "hello-video";
+const FILES: &str = "wordperch-video-files";
 const FILM: &[u8] = b"a drawn film";
 const TRAILER: &[u8] = b"a drawn trailer";
 
@@ -25,13 +30,36 @@ fn package() -> Vec<u8> {
 }
 
 fn found(home: &Home) -> Option<PluginVideo> {
-    home.lab.host.video().into_iter().find(|plugin| plugin.id == SAMPLE)
+    of(home, SAMPLE)
+}
+
+fn of(home: &Home, id: &str) -> Option<PluginVideo> {
+    home.lab.host.video().into_iter().find(|plugin| plugin.id == id)
+}
+
+fn plugins_page(home: &Home) -> Market {
+    let shelf = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf");
+    let store = Arc::clone(&home.lab.store);
+    let registries = Registries::new(Arc::clone(&store)).unwrap();
+    Market::with_shelf(store, home.lab.host.clone(), registries, Shelf::new(Some(shelf), &[]))
+}
+
+async fn state(market: &Market) -> MarketplaceState {
+    let offers = market.offers().await.unwrap().offers.into_iter();
+    let mut states = offers
+        .filter(|offer| offer.item.id == FILES)
+        .map(|offer| offer.item.state);
+    states.next().unwrap()
 }
 
 async fn settled(home: &Home, ready: u64) {
+    settled_of(home, SAMPLE, ready).await;
+}
+
+async fn settled_of(home: &Home, id: &str, ready: u64) {
     let done = async {
         loop {
-            let folders = home.lab.host.folders(SAMPLE).unwrap().unwrap().folders;
+            let folders = home.lab.host.folders(id).unwrap().unwrap().folders;
             if folders.iter().all(|folder| u64::from(folder.ready) == ready) {
                 return;
             }
@@ -42,7 +70,7 @@ async fn settled(home: &Home, ready: u64) {
     assert!(
         waited.is_ok(),
         "{:?} {:?}",
-        home.lab.host.folders(SAMPLE),
+        home.lab.host.folders(id),
         home.lab.logged()
     );
 }
@@ -105,6 +133,53 @@ async fn only_the_file_that_was_named_is_opened() {
         b"another trailer, just as long as it likes",
     );
     assert_eq!(source.open(&place).map(|_| ()), Err(Failure::NotFound));
+}
+
+#[tokio::test]
+async fn video_files_comes_from_the_plugins_page_and_leaves_the_same_way() {
+    let home = home();
+    wordperch_plugins::reviewed::set_developer(&home.lab.store, false).unwrap();
+    home.put("Films/Tide (2020)/Tide (2020).mp4", FILM);
+    home.put("Films/Tide (2020)/trailer.mp4", TRAILER);
+    home.put("Films/Vale (2018)/Vale (2018)-trailer.mp4", TRAILER);
+    let market = plugins_page(&home);
+    assert_eq!(state(&market).await, MarketplaceState::Get);
+    let wanted = MarketplaceGet {
+        receipt: None,
+        version: "1.0.0".to_owned(),
+        permissions: vec!["folders:read".to_owned(), "storage".to_owned()],
+        registry: None,
+        terms: None,
+        allow: false,
+    };
+    let info = market.get(FILES, &wanted, PluginChangeHow::Owner).await.unwrap();
+    assert_eq!((info.status, info.reviewed), (PluginStatus::Active, Some(true)));
+    assert_eq!(state(&market).await, MarketplaceState::Installed);
+
+    home.lab.host.choose_folder(FILES, "Films").unwrap();
+    settled_of(&home, FILES, 3).await;
+    let found = items(&*of(&home, FILES).unwrap().source).await;
+    let named = |title: &str| {
+        let film = found.iter().find(|item| item.kind == Kind::Film && item.title == title);
+        film.unwrap().id.clone()
+    };
+    for title in ["Tide", "Vale"] {
+        let film = named(title);
+        let mut clips = found.iter().filter(|item| item.parent.as_ref() == Some(&film));
+        assert_eq!(clips.next().unwrap().clip, Some(ClipKind::Trailer), "{title}");
+    }
+
+    home.lab.host.set_enabled(FILES, false).await.unwrap();
+    assert!(of(&home, FILES).is_none(), "turned off");
+    home.lab.host.set_enabled(FILES, true).await.unwrap();
+    assert!(of(&home, FILES).is_some(), "turned on again");
+    home.lab.host.uninstall(FILES, false).await.unwrap();
+    assert!(of(&home, FILES).is_none(), "removed");
+    assert_eq!(state(&market).await, MarketplaceState::Get);
+    assert_eq!(
+        fs::read(home.root().join("Films/Tide (2020)/trailer.mp4")).unwrap(),
+        TRAILER
+    );
 }
 
 #[tokio::test]
