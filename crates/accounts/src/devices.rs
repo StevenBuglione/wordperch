@@ -117,6 +117,7 @@ pub fn list(db: &Connection, principal: &str, current: Option<&[u8; 32]>, now: i
          FROM session_device d JOIN reader_session s ON s.verifier=d.verifier WHERE s.reader_id=?1 AND s.expiry>?2
          UNION ALL
          SELECT id,name,'tv',NULL,last_active_at,verifier FROM display_device WHERE principal_id=?1 AND expires_at>?2
+         AND (last_active_at IS NOT NULL OR id NOT IN (SELECT id FROM display_pairing))
          ORDER BY active DESC,name,id",
     )?;
     let rows = query.query_map(params![principal, now], |row| signed_in(row, current))?;

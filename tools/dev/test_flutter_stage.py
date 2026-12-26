@@ -101,6 +101,7 @@ class IphoneBuilds(unittest.TestCase):
         result = subprocess.run(["bash", str(self.root / "tools/dev/flutter-native"), target], env=dict(self.env, **env),
                                 capture_output=True, text=True)
         self.assertEqual(ok, result.returncode == 0, result.stderr)
+        self.said = result.stdout
         names = {"flutter pub": "packages", "flutter build": "project", "xcodebuild": "xcode"}
         return [next(step for start, step in names.items() if line.startswith(start))
                 for line in self.trace.read_text().splitlines()]
@@ -136,6 +137,31 @@ class IphoneBuilds(unittest.TestCase):
                 os.utime(path, (time.time() + 60, time.time() + 60))
         self.assertEqual(["xcode"], self.native())
         self.assertEqual(files, {p: p.stat().st_mtime_ns for p in self.stage().rglob("*") if p.is_file()})
+
+    def test_a_build_says_how_long_each_step_took(self):
+        for steps in (["waiting", "sources", "packages", "project", "Xcode", "app"], ["waiting", "sources", "Xcode", "app"]):
+            self.native()
+            line = next(line for line in self.said.splitlines() if line.startswith("Time: "))
+            self.assertRegex(line, r"\ATime: " + ", ".join(rf"{name} \d+ s" for name in steps) + r"\. All of it: \d+ s\Z")
+
+    def test_an_archive_says_how_long_each_step_took(self):
+        self.write(self.root / "sdk/bin/xcodebuild", """#!/bin/bash
+while [[ $1 != -archivePath ]]; do shift; done
+app="$2/Products/Applications/WordPerch.app"
+mkdir -p "$app/Frameworks/"{App,Flutter}.framework
+for binary in WordPerch Frameworks/App.framework/App Frameworks/Flutter.framework/Flutter; do echo binary >"$app/$binary"; done
+""")
+        plist = self.write(self.root / "sdk/bin/plist", """#!/bin/bash
+case "$2" in *Identifier) echo com.wordperch.app ;; *Executable) echo WordPerch ;; *ShortVersionString) echo 0.1.0 ;;
+  *Version) echo 201 ;; *) echo iPhoneOS ;; esac
+""")
+        plist.chmod(0o755)
+        script = self.root / "tools/release/flutter-archive"
+        script.write_text(script.read_text().replace("/usr/libexec/PlistBuddy", str(plist)))
+        done = self.archive()
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertRegex(done.stdout, r"\ATime: waiting \d+ s, sources \d+ s, packages \d+ s, project \d+ s, pods \d+ s, "
+                                      r"Xcode \d+ s, checks \d+ s\. All of it: \d+ s\nChecked WordPerch 0\.1\.0 \(201\) archive\n\Z")
 
     def test_changed_code_and_assets_reach_the_app_without_preparing_the_project_again(self):
         self.native()
@@ -206,21 +232,6 @@ class IphoneBuilds(unittest.TestCase):
             change.write_text(change.read_text() + "\n# changed\n")
             self.assertEqual(["packages", "project", "xcode"], self.native())
             self.assertFalse(marker.exists())
-
-    def test_the_account_preview_has_its_own_folder(self):
-        self.native("simulator", WORDPERCH_ACCOUNT_PREVIEW="1")
-        flag = "WORDPERCH_ACCOUNT_PREVIEW"
-        config = self.built("simulator") / "ios/Flutter/Debug.xcconfig"
-        self.assertEqual(1, config.read_text().count(flag))
-        self.native("simulator", WORDPERCH_ACCOUNT_PREVIEW="1")
-        self.assertEqual(1, config.read_text().count(flag))
-        self.native("simulator")
-        self.assertNotIn(flag, config.read_text())
-        self.assertNotIn(flag, (self.built("simulator") / "ios/Flutter/Generated.xcconfig").read_text())
-        self.native("iphone", WORDPERCH_ACCOUNT_PREVIEW="1")
-        self.assertNotIn(flag, (self.built() / "ios/Flutter/Debug.xcconfig").read_text() + self.trace.read_text())
-        self.assertEqual({"iphone", "simulator", "simulator-preview"},
-                         {p.name for p in self.builds.iterdir()} - {"compilation"})
 
     def test_two_builds_never_share_a_folder_at_once(self):
         self.native()

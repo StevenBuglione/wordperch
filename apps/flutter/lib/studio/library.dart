@@ -587,6 +587,7 @@ class StudioLibrary {
         !tv) {
       return _talk.reply(path, r.method, r.body, state);
     }
+    if (path == 'me/ai/ready') return http.Response('', 204);
     if (path == 'me/voice/ready') {
       talksReadied++;
       return http.Response('', 204);
@@ -1083,6 +1084,8 @@ class StudioLibrary {
       final at = _refs.indexOf(href).clamp(0, titles.length - 1);
       return jsonReply({
         ...copy,
+        if (state.startsWith('edition') && path.endsWith('/open'))
+          'placeNotice': 'another_edition',
         'href': _refs[at],
         'sections': [
           for (final (j, t) in texts.indexed)

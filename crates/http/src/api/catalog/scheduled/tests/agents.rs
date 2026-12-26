@@ -1,9 +1,11 @@
+use axum::body::Body;
+use axum::http::{Request, header};
 use serde_json::{Value, json};
 use wordperch_mcp_api::turn::{TurnBudget, TurnFor};
 use wordperch_testkit::library::data::{OWNER, RESTRICTED};
 
 use super::Shelves;
-use crate::api::browse::tests::linked::{bind, connect};
+use crate::api::browse::tests::linked::{bind, connect, sync};
 use crate::api::mcp::turn_answer;
 
 const PLENTY: TurnBudget = TurnBudget {
@@ -42,6 +44,27 @@ impl Shelves {
         let (status, body) = Box::pin(turn_answer(&self.house.server, &bearer, sent.as_bytes())).await;
         assert_eq!(status, 200, "{body:?}");
         serde_json::from_str::<Value>(&body.unwrap()).unwrap()["result"].take()
+    }
+
+    async fn own_agent(&self, cookie: &str, tool: &str) -> Value {
+        let made = self
+            .house
+            .call("POST", "me/agents", cookie, json!({"label": "Notes"}))
+            .await;
+        let message = json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": tool, "arguments": {} },
+        });
+        let secret = made.body["secret"].as_str().unwrap();
+        let asked = Request::post("/mcp")
+            .header(header::ACCEPT, "application/json, text/event-stream")
+            .header(header::AUTHORIZATION, format!("Bearer {secret}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(message.to_string()))
+            .unwrap();
+        let mut told = self.house.send(asked).await;
+        assert_eq!(told.status, 200, "{}", told.body);
+        told.body["result"]["structuredContent"].take()
     }
 
     async fn agent_finds(&self, turn: &str) -> Vec<String> {
@@ -115,4 +138,31 @@ async fn an_agent_keeps_to_the_readers_age_limit_across_libraries() {
     assert_eq!(home.agent_opens(&id, riverside).await, "book_not_found");
     let found = home.agent_finds(&home.turn_for(&id, None)).await;
     assert!(!found.contains(&"The Lantern Road".to_owned()), "{found:?}");
+}
+
+#[tokio::test]
+async fn an_agent_reads_the_title_of_a_noted_book_from_an_added_or_a_lenders_library() {
+    let (home, _north) = Shelves::reaching(connect);
+    let cellar = home.library("Cellar", "The Iron Gate", None);
+    let ada = home.enroll("ada").await;
+    let bea = home.enroll("bea").await;
+    let (id, bea_id) = (home.id("ada"), home.id("bea"));
+    bind(&home.house, &id, &OWNER);
+    home.only_sees("bea", &[&cellar]);
+    sync(&home.house, &[&ada]).await;
+    let lantern = home.called(&ada, "The Lantern").await;
+    let lent = home.lends(&ada, &lantern, &bea_id).await;
+    assert_eq!(lent.status, 201, "{}", lent.body);
+    let opened = home.prepares(&bea, &lantern).await.body;
+    let edition = opened["editionId"].as_str().unwrap();
+    for (reader, cookie) in [(&id, &ada), (&bea_id, &bea)] {
+        home.change(
+            "INSERT INTO reader_note(id,principal_id,book_id,edition_id,href,start_offset,end_offset,quote,body,created_at,updated_at)
+             SELECT 'note-' || ?1,?1,?2,?3,href,0,5,substr(text,1,5),'Mine',1,1 FROM reading_resource WHERE edition_id=?3
+             AND length(text)>5 LIMIT 1",
+            [reader, &lantern, edition],
+        );
+        let found = home.own_agent(cookie, "list_notes").await;
+        assert_eq!(found["notes"][0]["bookTitle"], "The Lantern", "{found}");
+    }
 }

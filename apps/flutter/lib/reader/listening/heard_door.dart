@@ -13,12 +13,18 @@ import 'heard_jacket.dart';
 import 'heard_page.dart';
 
 class HeardDoor {
-  HeardDoor(this.session, this.dock, {required this.parked}) {
+  HeardDoor(
+    this.session,
+    this.dock, {
+    required this.parked,
+    this.docks = true,
+  }) {
     dock.addListener(_tell);
   }
   final LibrarySession session;
   final ListeningDock dock;
   final ValueChanged<ListeningItem> parked;
+  final bool docks;
   HeardBook? _open;
 
   bool get open => _open != null;
@@ -51,6 +57,26 @@ class HeardDoor {
     null => false,
   };
 
+  ValueNotifier<ListeningItem>? _page;
+
+  bool follow(HeardBook ended, HeardBook next) {
+    final page = _page;
+    if (page != null && page.value.player == ended && _open == ended) {
+      _open = next;
+      page.value = (book: heardJacket(session, next), player: next);
+      ended.dispose();
+      _tell();
+      return true;
+    }
+    final docked = dock.item;
+    if (docked == null || docked.player != ended || dock.saving) return false;
+    final item = (book: heardJacket(session, next), player: next);
+    next.music?.minimized(on: true);
+    dock.follow(item);
+    parked(item);
+    return true;
+  }
+
   Future<CatalogBook?> show(
     BuildContext context,
     HeardBook book, {
@@ -59,11 +85,11 @@ class HeardDoor {
     bool contents = false,
   }) async {
     final back = dock.item != null;
-    final item = back
+    final first = back
         ? dock.take(expanding: true)
         : (book: heardJacket(session, book), player: book);
-    final heard = item.player;
-    if (!identical(heard, book)) book.dispose();
+    final page = _page = ValueNotifier(first);
+    if (!identical(first.player, book)) book.dispose();
     final display = displayOf(context);
     final navigator = Navigator.of(context);
     var closing = false;
@@ -72,13 +98,16 @@ class HeardDoor {
     void close() {
       if (closing || !route.isCurrent) return;
       closing = true;
-      heard.pause();
+      page.value.player.pause();
       navigator.pop();
     }
 
     route = ReaderRoute<void>(
       settings: RouteSettings(
-        arguments: ReaderLocation(['heard', heard.id], heard.title),
+        arguments: ReaderLocation([
+          'heard',
+          first.player.id,
+        ], first.player.title),
       ),
       listening: true,
       mobile: display.mobile,
@@ -86,36 +115,44 @@ class HeardDoor {
       dockBounds: from,
       dockViewport: MediaQuery.sizeOf(context),
       lifted: lifted,
-      expanded: back ? () => dock.expanded(item) : null,
+      expanded: back ? () => dock.expanded(first) : null,
       reduced: MediaQuery.disableAnimationsOf(context),
-      builder: (_) => HeardPage(
-        session,
-        heard,
-        contents: contents,
-        close: close,
-        instead: (written) {
-          instead = written;
-          close();
-        },
-        minimize: () {
-          if (closing || !route.isCurrent) return;
-          route.docking = true;
-          _park(item);
-          navigator.pop();
-        },
+      builder: (_) => ValueListenableBuilder(
+        valueListenable: page,
+        builder: (_, item, _) => HeardPage(
+          session,
+          item.player,
+          key: ObjectKey(item.player),
+          contents: contents && identical(item.player, first.player),
+          close: close,
+          instead: (written) {
+            instead = written;
+            close();
+          },
+          minimize: docks
+              ? () {
+                  if (closing || !route.isCurrent) return;
+                  route.docking = true;
+                  _park(page.value);
+                  navigator.pop();
+                }
+              : null,
+        ),
       ),
     );
-    _open = heard;
-    heard.music?.minimized(on: false);
+    _open = first.player;
+    first.player.music?.minimized(on: false);
     _tell();
     await navigator.push(route);
-    if (_open != heard) return null;
-    if (closing || dock.item != null || !navigator.mounted) {
+    final item = page.value;
+    _page = null;
+    if (_open != item.player) return null;
+    if (closing || !docks || dock.item != null || !navigator.mounted) {
       _open = null;
       _tell();
-      heard.pause();
-      await Future.wait([_keep(heard), route.completed]);
-      heard.dispose();
+      item.player.pause();
+      await Future.wait([_keep(item.player), route.completed]);
+      item.player.dispose();
     } else {
       _park(item);
     }

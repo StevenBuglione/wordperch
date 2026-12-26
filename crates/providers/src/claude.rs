@@ -12,6 +12,7 @@ use wordperch_harness_api::{AccountState, Allowance, Model, OperationKind};
 use wordperch_providers_api::gate::{Plan, Usage};
 
 mod catalog;
+mod checks;
 mod containers;
 mod image;
 mod session;
@@ -141,6 +142,7 @@ impl ClaudeModel {
 #[derive(Debug, Clone, Copy)]
 pub struct Times {
     pub status: Duration,
+    pub early: Duration,
     pub sign_out: Duration,
     pub address: Duration,
     pub submit: Duration,
@@ -151,6 +153,7 @@ impl Default for Times {
     fn default() -> Self {
         Self {
             status: Duration::from_secs(20),
+            early: Duration::from_secs(3),
             sign_out: Duration::from_secs(30),
             address: Duration::from_secs(20),
             submit: Duration::from_secs(60),
@@ -205,6 +208,7 @@ struct Inner {
     times: Times,
     declaration: Declaration,
     listed: catalog::Listed,
+    checks: Arc<checks::Checks>,
 }
 
 impl std::fmt::Debug for ClaudeProvider {
@@ -220,6 +224,7 @@ impl ClaudeProvider {
             times,
             declaration: declaration(),
             listed: catalog::Listed::default(),
+            checks: Arc::default(),
         }))
     }
 
@@ -261,7 +266,8 @@ impl Inner {
         let prepare = self.hosting.prepare().await.map_err(|e| self.sandbox("other", &e))?;
         let runs = Some(Arc::clone(&self.hosting.runs));
         let containers = ClaudeContainers::new(runtime, &facts.image, &prepare, Arc::clone(&self.hosting.proxy), runs)
-            .map_err(|f| self.refusing("other", f))?;
+            .map_err(|f| self.refusing("other", f))?
+            .knowing(self.checks.of(reader));
         let harness = self.hosting.harness(PROVIDER).await;
         let harness = harness.map_err(|e| self.sandbox("other", &e))?;
         let volume = containers.volume(reader).await.map_err(|f| self.refusing("other", f))?;
@@ -281,9 +287,26 @@ impl Inner {
         }
         let unavailable = |f: ClaudeFailure| failure(&f, Problem::Unavailable);
         if !create && !self.has(reader).await.map_err(unavailable)? {
+            self.checks.of(reader).forget();
             return Ok(None);
         }
         self.program(reader).await.map(Some).map_err(unavailable)
+    }
+
+    fn stand_by(self: &Arc<Self>, reader: &str) {
+        let Some(looking) = self.checks.of(reader).look_early() else {
+            return;
+        };
+        let (inner, reader) = (Arc::clone(self), reader.to_owned());
+        tokio::spawn(async move {
+            if let Ok(Some(program)) = inner.session(&reader, false).await {
+                tokio::join!(
+                    inner.hosting.desk.stand_by(PROVIDER),
+                    session::look_early(&program, &inner.times, &looking)
+                );
+            }
+            drop(looking);
+        });
     }
 
     async fn remove(&self, reader: &str) -> Result<(), ClaudeFailure> {
@@ -481,6 +504,7 @@ impl AccountProvider for ClaudeProvider {
             };
             let after = sign_out(&program, &self.0.times).await.ok();
             if after != Some(AccountState::SignedOut) {
+                self.0.checks.of(reader).forget();
                 return Ok(Disconnection::Unconfirmed);
             }
             self.0
@@ -490,6 +514,10 @@ impl AccountProvider for ClaudeProvider {
             self.0.listed.forget(reader);
             Ok(Disconnection::Removed)
         })
+    }
+
+    fn stand_by(&self, reader: &str) {
+        self.0.stand_by(reader);
     }
 
     fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {

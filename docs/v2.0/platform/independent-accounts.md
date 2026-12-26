@@ -54,7 +54,7 @@ When the first username is chosen, the reader's other devices stay signed in, an
 
 The admin needs no invitation. If a phone is still signed in, run `wordperch admin appoint` on the server computer, then finish the account on that phone. See [Becoming the admin with a new account](devices.md#becoming-the-admin-with-a-new-account).
 
-With nothing but the server computer, run `wordperch admin recover` and enter the code on the app's sign-in page. It opens the server. Choose your own reader under **Readers**, make a one-time code and use it to sign in. This works with every password, passkey, phone and library lost.
+With nothing but the server computer, run `wordperch admin recover` ([other installs](../../../deploy/README.md#when-nobody-can-open-your-server) start it differently) and enter the code on the app's sign-in page. It opens the server. Choose your own reader under **Readers**, make a one-time code and use it to sign in. This works with every password, passkey, phone and library lost.
 
 **Settings → Account** then shows the WordPerch username.
 

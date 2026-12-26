@@ -1,5 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
 
+use tokio::sync::mpsc;
+
+use super::reached::Way;
 use super::{Api, Arc, Reach, Reader, Services, Stop, Upstream, query, with_upstream};
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_folders_api::NATIVE;
@@ -9,6 +13,8 @@ use wordperch_library_api::loans::Loans as _;
 use wordperch_library_api::members::Members as _;
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, now};
+
+const UNAVAILABLE: &str = "upstream_unavailable";
 
 impl<K> Upstream<K> {
     pub(in crate::api) fn view(&self) -> query::View {
@@ -125,6 +131,182 @@ pub(in crate::api) struct Opening<K> {
     pub(in crate::api) sources: Vec<Reader>,
 }
 
+struct Waits {
+    connection: String,
+    asked: Instant,
+    until: Instant,
+    once_more: bool,
+    leaves: bool,
+}
+
+fn way<S: Services>(api: &Api<S>, source: &Reader, now: Instant) -> Way {
+    if source.connection == NATIVE {
+        return Way::Ask(Duration::ZERO);
+    }
+    let way = api.reached.way(&source.connection, now);
+    if source.scheduled && way == Way::StillAsking {
+        return Way::Ask(Duration::ZERO);
+    }
+    way
+}
+
+fn ask<S: Services>(
+    api: &Arc<Api<S>>,
+    source: Reader,
+) -> impl Future<Output = Result<Upstream<S::KavitaClient>, Stop>> + Send + use<S> {
+    let api = Arc::clone(api);
+    async move {
+        let access = with_upstream(&api, &source).await;
+        api.reached.settled(&source.connection);
+        access
+    }
+}
+
+async fn alone<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Upstream<S::KavitaClient>, Stop> {
+    match way(api, reader, Instant::now()) {
+        Way::Ask(_) | Way::StillAsking => with_upstream(api, reader).await,
+        Way::Silent => Err(Stop::Library(UNAVAILABLE)),
+        Way::AskOnceMore(patience) => {
+            match tokio::time::timeout(patience, tokio::spawn(ask(api, reader.clone()))).await {
+                Ok(answer) => answer.map_err(|_| super::super::served::unavailable())?,
+                Err(_) => Err(Stop::Library(UNAVAILABLE)),
+            }
+        }
+    }
+}
+
+struct Gathering<K> {
+    accessible: Vec<(usize, Upstream<K>)>,
+    missed: Vec<(String, Reach)>,
+    pending: HashMap<usize, Waits>,
+    reason: Stop,
+}
+
+impl<K> Gathering<K> {
+    fn waits_for(&mut self, index: usize, connection: &str, way: Way, (now, leaves): (Instant, bool)) -> bool {
+        let (patience, once_more) = match way {
+            Way::Silent => return self.leaves_out(connection, Reach::Silent),
+            Way::StillAsking => return self.leaves_out(connection, Reach::Asked),
+            Way::Ask(patience) => (patience, false),
+            Way::AskOnceMore(patience) => (patience, true),
+        };
+        let waits = Waits {
+            connection: connection.to_owned(),
+            asked: now,
+            until: now + patience,
+            once_more,
+            leaves: leaves || once_more,
+        };
+        self.pending.insert(index, waits);
+        true
+    }
+
+    fn leaves_out(&mut self, connection: &str, reach: Reach) -> bool {
+        self.missed.push((connection.to_owned(), reach));
+        self.reason = Stop::Library(UNAVAILABLE);
+        false
+    }
+
+    fn until(&self) -> Option<Instant> {
+        self.pending
+            .values()
+            .filter(|waits| waits.once_more || (waits.leaves && !self.accessible.is_empty()))
+            .map(|waits| waits.until)
+            .min()
+    }
+
+    fn heard(&mut self, index: usize, access: Result<Upstream<K>, Stop>) -> Result<(), Stop> {
+        let Some(waits) = self.pending.remove(&index) else {
+            return Ok(());
+        };
+        match access {
+            Ok(upstream) => self.accessible.push((index, upstream)),
+            Err(stop @ Stop::Library(code)) => {
+                self.missed
+                    .extend(Reach::missing(code).map(|reach| (waits.connection, reach)));
+                self.reason = stop;
+            }
+            Err(stop) => return Err(stop),
+        }
+        Ok(())
+    }
+
+    async fn leave_the_late<S: Services>(&mut self, api: &Arc<Api<S>>, principal: &str) -> Result<(), Stop> {
+        let now = Instant::now();
+        let others_answered = !self.accessible.is_empty();
+        let late: Vec<usize> = self
+            .pending
+            .iter()
+            .filter(|(_, waits)| (waits.once_more || (waits.leaves && others_answered)) && waits.until <= now)
+            .map(|(index, _)| *index)
+            .collect();
+        for index in late {
+            let Some(mut waits) = self.pending.remove(&index) else {
+                continue;
+            };
+            if !waits.once_more && !limit_is_known(api, principal, &waits.connection).await? {
+                waits.leaves = false;
+                self.pending.insert(index, waits);
+                continue;
+            }
+            api.reached.late(&waits.connection, waits.asked);
+            let reach = if waits.once_more { Reach::Silent } else { Reach::Asked };
+            self.missed.push((waits.connection, reach));
+        }
+        Ok(())
+    }
+}
+
+async fn gather<S: Services>(
+    api: &Arc<Api<S>>,
+    principal: &str,
+    sources: Vec<Reader>,
+    mut opened: Option<Upstream<S::KavitaClient>>,
+) -> Result<Gathering<S::KavitaClient>, Stop> {
+    let mut gathering = Gathering {
+        accessible: Vec::new(),
+        missed: Vec::new(),
+        pending: HashMap::new(),
+        reason: super::super::served::unavailable(),
+    };
+    let (told, mut answers) = mpsc::unbounded_channel();
+    for (index, source) in sources.into_iter().enumerate() {
+        if let Some(opened) = opened.take_if(|opened| opened.source.connection == source.connection) {
+            gathering.accessible.push((index, opened));
+            continue;
+        }
+        let now = Instant::now();
+        let leaves = source.connection != NATIVE && !source.scheduled;
+        if gathering.waits_for(index, &source.connection, way(api, &source, now), (now, leaves)) {
+            let answer = ask(api, source);
+            let told = told.clone();
+            tokio::spawn(async move { told.send((index, answer.await)) });
+        }
+    }
+    drop(told);
+    while !gathering.pending.is_empty() {
+        let answer = match gathering.until() {
+            Some(until) => tokio::time::timeout_at(until.into(), answers.recv()).await,
+            None => Ok(answers.recv().await),
+        };
+        match answer {
+            Ok(answer) => {
+                let (index, access) = answer.ok_or_else(super::super::served::unavailable)?;
+                gathering.heard(index, access)?;
+            }
+            Err(_) => gathering.leave_the_late(api, principal).await?,
+        }
+    }
+    Ok(gathering)
+}
+
+async fn limit_is_known<S: Services>(api: &Arc<Api<S>>, principal: &str, connection: &str) -> Result<bool, Stop> {
+    let (p, c) = (principal.to_owned(), connection.to_owned());
+    Ok(api
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogSync::state(db, &p, &c)?.is_some())))
+        .await?)
+}
+
 pub(in crate::api) async fn combined<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
@@ -137,7 +319,7 @@ pub(in crate::api) async fn combined_with<S: Services>(
     reader: &Reader,
     opened: Option<Opening<S::KavitaClient>>,
 ) -> Result<Upstream<S::KavitaClient>, Stop> {
-    let (mut opened, known) = opened
+    let (opened, known) = opened
         .filter(|opened| opened.upstream.source.grant.id == reader.grant.id && opened.upstream.others.is_empty())
         .map(|opened| (opened.upstream, opened.sources))
         .unzip();
@@ -148,35 +330,15 @@ pub(in crate::api) async fn combined_with<S: Services>(
     if sources.len() == 1 && sources.first().is_some_and(|s| s.connection == reader.connection) {
         return match opened.filter(|opened| opened.source.connection == reader.connection) {
             Some(opened) => Ok(opened),
-            None => with_upstream(api, reader).await,
+            None => alone(api, reader).await,
         };
     }
-    let mut accessible = Vec::new();
-    let mut pending = tokio::task::JoinSet::new();
-    for (index, source) in sources.into_iter().enumerate() {
-        if let Some(opened) = opened.take_if(|opened| opened.source.connection == source.connection) {
-            accessible.push((index, opened));
-            continue;
-        }
-        let state = Arc::clone(api);
-        pending.spawn(async move {
-            let access = with_upstream(&state, &source).await;
-            (index, source.connection, access)
-        });
-    }
-    let mut missed = Vec::new();
-    let mut reason = super::super::served::unavailable();
-    while let Some(result) = pending.join_next().await {
-        let (index, connection, access) = result.map_err(|_| super::super::served::unavailable())?;
-        match access {
-            Ok(upstream) => accessible.push((index, upstream)),
-            Err(stop @ Stop::Library(code)) => {
-                missed.extend(Reach::missing(code).map(|reach| (connection, reach)));
-                reason = stop;
-            }
-            Err(stop) => return Err(stop),
-        }
-    }
+    let Gathering {
+        mut accessible,
+        missed,
+        reason,
+        ..
+    } = gather(api, &reader.grant.id, sources, opened).await?;
     accessible.sort_by_key(|(index, _)| *index);
     let mut usable = accessible.into_iter().map(|(_, access)| access);
     let mut first = usable.next().ok_or(reason)?;
@@ -217,12 +379,11 @@ pub(in crate::api) fn borrowed_books<S: Services>(
     db: &rusqlite::Connection,
     principal: &str,
     view: &query::View,
-    connection: &str,
     now: i64,
 ) -> wordperch_store::Result<HashSet<String>> {
     let mut books = HashSet::new();
     for loan in S::LibraryLoans::borrowed(db, principal, now)? {
-        if S::LibraryCatalogQuery::view_borrows(view, db, connection, &loan.book)? {
+        if S::LibraryCatalogQuery::view_borrows(view, db, &loan.lender, &loan.book)? {
             books.insert(loan.book);
         }
     }

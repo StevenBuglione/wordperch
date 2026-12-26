@@ -147,9 +147,9 @@ pub(super) async fn lend<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: 
         return Err(refused("borrower_has_book"));
     }
     let view = combined(api, &target).await?.view();
-    let (c, b) = (lender.connection.clone(), book.clone());
+    let (l, b) = (lender.grant.id.clone(), book.clone());
     let allowed = api
-        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::view_borrows(&view, db, &c, &b)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::view_borrows(&view, db, &l, &b)?)))
         .await?;
     if !allowed {
         return Err(refused("loan_age_limit"));

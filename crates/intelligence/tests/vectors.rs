@@ -153,6 +153,7 @@ fn parts() -> Vec<Part> {
     let citation = |full: bool| Part::Citation {
         label: "Chapter 2".into(),
         chapter: full.then_some(2),
+        chapter_title: None,
         quote: full.then(|| "the key".into()),
         before: None,
         after: None,

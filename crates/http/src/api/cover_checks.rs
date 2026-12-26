@@ -6,7 +6,7 @@ use sha2::{Digest as _, Sha256};
 use wordperch_content::cover::check_file;
 use wordperch_content::helper::{Helper, HelperError};
 use wordperch_folders_api::NATIVE;
-use wordperch_jobs_api::kinds::COVER_CHECK;
+use wordperch_jobs_api::kinds::{COVER_CHECK, Kind, WHOLE_COVERS};
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_kavita_api::Failure;
 use wordperch_kavita_api::client::{Adapt as _, Client};
@@ -18,9 +18,9 @@ use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, Result, now};
 
 use super::catalog::native;
-use super::catalog_sync::{Reach, with_upstream};
+use super::catalog_sync::{Reach, signed_out, with_upstream};
 use super::prepare::temp;
-use super::{Api, diagnostics};
+use super::{Api, diagnostics, whole_covers};
 use crate::Services;
 
 const AT_ONCE: usize = 4;
@@ -29,7 +29,7 @@ const MOST_UNREACHABLE: usize = 12;
 const KEPT_AT_ONCE: usize = 100;
 
 #[derive(Debug)]
-enum Ended {
+pub(super) enum Ended {
     Failed(&'static str),
     Superseded,
 }
@@ -99,14 +99,26 @@ pub(super) async fn queue<S: Services>(api: &Arc<Api<S>>, connection: &str, prin
 }
 
 pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
+    let covers = api.prepare.dirs.covers();
+    let emptied = tokio::task::spawn_blocking(move || std::fs::remove_dir_all(covers));
+    work(api, &COVER_CHECK, Some(emptied));
+    work(api, &WHOLE_COVERS, None);
+}
+
+fn work<S: Services>(
+    api: &Arc<Api<S>>,
+    kind: &'static Kind,
+    first: Option<tokio::task::JoinHandle<std::io::Result<()>>>,
+) {
     let api = Arc::clone(api);
     tokio::spawn(async move {
         let share = Share {
-            kind: COVER_CHECK.id,
+            kind: kind.id,
             prefix: "",
         };
-        let covers = api.prepare.dirs.covers();
-        drop(tokio::task::spawn_blocking(move || std::fs::remove_dir_all(covers)).await);
+        if let Some(first) = first {
+            drop(first.await);
+        }
         api.queue.started().await;
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
@@ -122,19 +134,26 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
                 .db(move |store| store.write(|tx| Ok(S::Jobs::claim(tx, share, &token, now())?)))
                 .await;
             if let Ok(Some(run)) = claimed {
-                launch(&api, run).await;
+                launch(&api, kind, run).await;
             }
         }
     });
 }
 
-async fn launch<S: Services>(api: &Arc<Api<S>>, run: Run) {
-    let checked = diagnostics::job(COVER_CHECK.id, check_and_compare(api, &run), |_| None).await;
+async fn launch<S: Services>(api: &Arc<Api<S>>, kind: &'static Kind, run: Run) {
+    let checked = if kind.id == WHOLE_COVERS.id {
+        diagnostics::job(kind.id, whole_covers::fetch_all(api, &run), |_| None).await
+    } else {
+        diagnostics::job(kind.id, check_and_compare(api, &run), |_| None).await
+    };
     let written = api
         .db(move |store| {
             store.write(|tx| {
                 match checked {
                     Ok(()) => S::Jobs::finish(tx, &run, "done", None, now())?,
+                    Err(Ended::Failed(_)) if signed_out::<S>(tx, &run)? => {
+                        S::Jobs::finish(tx, &run, "cancelled", None, now())?;
+                    }
                     Err(Ended::Failed(reason)) => S::Jobs::finish(tx, &run, "failed", Some(reason), now())?,
                     Err(Ended::Superseded) => S::Jobs::release(tx, &run)?,
                 }
@@ -143,7 +162,7 @@ async fn launch<S: Services>(api: &Arc<Api<S>>, run: Run) {
         })
         .await;
     if let Err(error) = written {
-        tracing::warn!(%error, "The end of a cover check could not be recorded");
+        tracing::warn!(%error, "The end of a job about covers could not be recorded");
     }
 }
 
@@ -207,18 +226,20 @@ pub(super) async fn keep_judged<S: Services>(api: &Arc<Api<S>>, judged: Vec<Judg
 async fn check_and_compare<S: Services>(api: &Arc<Api<S>>, run: &Run) -> std::result::Result<(), Ended> {
     let checked = check_all(api, run).await;
     let compared = compare(api).await;
-    checked?;
-    Ok(compared?)
+    let (connection, principal, view) = checked?;
+    compared?;
+    whole_covers::queue(api, &connection, &principal, view).await;
+    Ok(())
 }
 
-struct Source<K> {
-    library: K,
-    key: Arc<str>,
-    view: View,
+pub(super) struct Source<K> {
+    pub(super) library: K,
+    pub(super) key: Arc<str>,
+    pub(super) view: View,
     own: bool,
 }
 
-async fn opened<S: Services>(
+pub(super) async fn opened<S: Services>(
     api: &Arc<Api<S>>,
     connection: &str,
     principal: &str,
@@ -282,7 +303,7 @@ fn kept<S: Services>(tx: &rusqlite::Transaction<'_>, run: &Run, round: &Round) -
     Ok(S::Jobs::report(tx, run, count(round.done), total, None)?)
 }
 
-async fn check_all<S: Services>(api: &Arc<Api<S>>, run: &Run) -> std::result::Result<(), Ended> {
+async fn check_all<S: Services>(api: &Arc<Api<S>>, run: &Run) -> std::result::Result<(String, String, View), Ended> {
     let (connection, principal) = run.subject.rsplit_once('/').ok_or(Ended::Failed("unexpected_error"))?;
     let source = opened(api, connection, principal).await?;
     let view = source.view.clone();
@@ -355,7 +376,7 @@ async fn check_all<S: Services>(api: &Arc<Api<S>>, run: &Run) -> std::result::Re
             return Err(Ended::Failed("library_unreachable"));
         }
     }
-    Ok(())
+    Ok((connection.to_owned(), principal.to_owned(), source.view))
 }
 
 async fn look_at<S: Services>(api: &Arc<Api<S>>, source: &Source<S::KavitaClient>, due: Vec<Due>) -> Vec<Found> {

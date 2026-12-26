@@ -1,0 +1,4 @@
+On an iPhone, WordPerch now fills the whole screen when you add it to the Home Screen.
+If you already have the icon, it keeps working as it did, and you don't need to add it again.
+To get the full screen with an older icon, delete it and add it again. Do this while your phone is online and your changes are saved.
+Deleting the icon also deletes the books saved in it, your drafts, changes not yet sent and your sign-in.

@@ -7034,7 +7034,6 @@ dependencies = [
  "wordperch-harness-api",
  "wordperch-intelligence-api",
  "wordperch-library-api",
- "wordperch-openui",
  "wordperch-providers-api",
  "wordperch-reading-api",
  "wordperch-signals",
@@ -7058,7 +7057,6 @@ dependencies = [
  "wordperch-core",
  "wordperch-harness-api",
  "wordperch-library-api",
- "wordperch-openui",
  "wordperch-providers-api",
  "wordperch-reading-api",
  "wordperch-voice-api",
@@ -7359,16 +7357,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "wordperch-openui"
-version = "0.0.0"
-dependencies = [
- "proptest",
- "serde",
- "serde_json",
- "workspace-hack",
-]
-
-[[package]]
 name = "wordperch-permissions"
 version = "0.0.0"
 dependencies = [
@@ -7599,6 +7587,7 @@ dependencies = [
  "wordperch-providers",
  "wordperch-providers-api",
  "wordperch-reading",
+ "wordperch-reading-api",
  "wordperch-signals",
  "wordperch-sources",
  "wordperch-speech",
@@ -7762,6 +7751,7 @@ dependencies = [
  "tracing",
  "wordperch-agents",
  "wordperch-artifacts",
+ "wordperch-content",
  "wordperch-contract",
  "wordperch-core",
  "wordperch-harness-api",

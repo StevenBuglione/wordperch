@@ -6,7 +6,7 @@ import '../data/api.dart';
 import '../data/arrival.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
-import '../data/offline/saved_copy.dart';
+import '../data/offline/kept_item.dart';
 import '../domain/loaded_pages.dart';
 import '../kit.dart';
 import '../presets.dart';
@@ -22,10 +22,14 @@ import 'i18n/language.dart';
 import 'library_controls.dart';
 import 'library_notice.dart';
 import 'library_session.dart';
+import 'library_shelf_page.dart';
+import 'listening/play_book.dart';
 import 'looks_again.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
 import 'rereads.dart';
+import 'search/find_page.dart';
+import 'search/library_find.dart';
 import 'search_groups.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
@@ -60,6 +64,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   Json? syncing;
   Arrival? arriving;
   int? total, listed;
+  bool dropped = false;
 
   Future<void> facets() async {
     final run = ++facetsVersion;
@@ -84,21 +89,27 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
       }, (n) => shelfCount = n),
       if (local != null && !widget.session.api.isDisplay)
         read(
-          () async =>
-              (await local.books.list()).where((v) => !v.automatic).length,
+          () async => (await local.items()).where((v) => !v.automatic).length,
           (n) => savedCount = n,
         ),
     ]);
   }
 
   final scroll = ScrollController();
+  late final find = widget.only == null
+      ? null
+      : LibraryFind(
+          widget.session,
+          within: FindIn.shelf(widget.only!),
+          list: scroll,
+        );
   late String status = widget.only ?? 'all';
   String sort = 'added';
   final pages = LoadedPages<CatalogBook>((book) => book.id);
   List<CatalogBook> get books => pages.items;
   Json? index;
   bool get grouping => status == 'lists' || status == 'shelves';
-  List<SavedEntry> saved = [];
+  List<KeptItem> saved = [];
   String? cursor;
   int generation = 0;
   bool loading = false;
@@ -113,11 +124,13 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
 
   @override
   void dispose() {
+    find?.dispose();
     scroll.dispose();
     super.dispose();
   }
 
   void more() {
+    if (find?.searching ?? false) return;
     unawaited(renew());
     if (!loading &&
         problem == null &&
@@ -128,6 +141,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   }
 
   void refresh() {
+    find?.refresh();
     unawaited(facets());
     if (books.isEmpty) {
       reset();
@@ -257,10 +271,12 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
         return;
       }
       if (status == 'saved') {
-        final entries = await widget.session.downloads!.books.list();
+        final downloads = widget.session.downloads!;
+        final entries = await downloads.items();
+        dropped = await downloads.books.takeDropped() || dropped;
         if (!mounted || generation != version) return;
         saved = entries.where((e) => !e.automatic).toList();
-        String label(SavedEntry e) =>
+        String label(KeptItem e) =>
             (sort == 'title' ? e.book.title : e.book.author ?? '')
                 .toLowerCase();
         saved.sort(
@@ -326,21 +342,20 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     ], t == GroupType.author ? 'Authors' : 'Series'),
   );
 
-  void browse(String filter) => showPage<void>(
-    context,
-    CollectionDock.browse(
+  void browse(String shelf) => unawaited(
+    showLibraryShelf(
       context,
-      LibraryGrid.only(widget.session, widget.open, filter, read: widget.read),
+      widget.session,
+      widget.open,
+      shelf,
+      read: widget.read,
     ),
-    location: ReaderLocation([
-      'library',
-      filter,
-    ], filter == 'all' ? 'Books' : filter),
   );
 
   void choose(String id) {
     if (status == id) return;
     status = id;
+    find?.look(FindIn.shelf(id));
     reset();
   }
 
@@ -384,7 +399,9 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
                 title: Text(entry.book.title),
                 subtitle: Text(entryLabel(entry)),
                 trailing: const WpGlyph(Icons.chevron_right),
-                onTap: () => widget.read!(entry.book),
+                onTap: () => entry.book.recorded
+                    ? unawaited(playBook(c, widget.session, entry.book))
+                    : widget.read!(entry.book),
               );
             },
           ),
@@ -402,7 +419,9 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
             : grouping
             ? const SizedBox.shrink()
             : status == 'saved'
-            ? saved.isEmpty
+            ? dropped
+                  ? Notice(context.words.settingsDownloadsDropped)
+                  : saved.isEmpty
                   ? Notice(context.words.clientNoSavedBooksTurnOnKeepOn)
                   : const SizedBox.shrink()
             : books.isEmpty
@@ -431,22 +450,27 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     final d = displayOf(context);
     final inset = libraryInset(context);
     final w = context.words;
-    if (widget.only != null) {
+    if (find case final find?) {
+      final title = switch (status) {
+        'all' => w.libraryBooks,
+        'unread' => w.libraryUnreadShort,
+        'shelves' when d.mobile && !d.short => w.libraryCollections,
+        _ => libraryFilters(w)[status]!,
+      };
       return Subpage.flowing(
-        switch (status) {
-          'all' => w.libraryBooks,
-          'shelves' when d.mobile && !d.short => w.libraryCollections,
-          _ => libraryFilters(w)[status]!,
-        },
+        title,
         (context) => LibraryGround(
-          CustomScrollView(
-            controller: scroll,
+          FindPage(
+            widget.session,
+            find,
+            widget.open,
+            hint: d.roomy ? null : findHint(w, find.within),
+            top: const HeadingRoom(),
+            bottom: const CollectionClearance(),
             slivers: [
-              const SliverToBoxAdapter(child: HeadingRoom()),
               SliverToBoxAdapter(child: gap(12)),
               results(d),
               footing(24),
-              const SliverToBoxAdapter(child: CollectionClearance()),
             ],
           ),
         ),

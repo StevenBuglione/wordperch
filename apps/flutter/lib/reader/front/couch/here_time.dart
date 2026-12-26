@@ -81,7 +81,7 @@ class HereLine extends StatelessWidget {
     final ink = Tones.of(context).ink;
     final now = here;
     final says = now == null ? context.words.couchStart : now.time ?? timeless;
-    return Row(
+    final line = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: gap,
       children: [
@@ -102,10 +102,13 @@ class HereLine extends StatelessWidget {
             ),
           ),
         if (says != null)
-          Flexible(
-            child: text(says, size, weight: weight, tracking: -.2, lines: 1),
-          ),
+          text(says, size, weight: weight, tracking: -.2, lines: 1),
       ],
+    );
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: line,
     );
   }
 }

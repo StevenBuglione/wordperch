@@ -37,7 +37,7 @@ Future<void> showGroup(
   final content = Builder(
     builder: (context) {
       final now = displayOf(context);
-      return now.couch || now.mobile && !now.short
+      return now.couch || now.mobile
           ? FrontGroup(session, open, type, id)
           : CollectionPage(session, open, type, id, sheet: d.sidePanels);
     },
@@ -341,7 +341,7 @@ class _CollectionPage extends State<CollectionPage>
                       return Center(
                         child: action(
                           entry.value,
-                          Icons.collections_bookmark_outlined,
+                          Icons.auto_awesome_motion_outlined,
                           () => showGroup(
                             context,
                             widget.session,

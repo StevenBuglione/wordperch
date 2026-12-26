@@ -10,7 +10,9 @@ import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../intelligence/connect_here.dart';
 import '../tv/pause/people.dart';
+import '../word_help.dart';
 import 'card.dart';
 import 'desk.dart';
 import 'passage.dart';
@@ -51,15 +53,25 @@ class _Word extends StatefulWidget {
 }
 
 class _WordState extends State<_Word> {
-  late final _asked = WordLookup(
-    widget.desk.session.api,
-    widget.desk.session.reader.id,
-    widget.lines.book,
-    widget.lines.edition,
-    widget.lines.href,
-    widget.word,
-  ).fetch();
+  late final _help = WordHelp(
+    WordLookup(
+      widget.desk.session.api,
+      widget.desk.session.reader.id,
+      widget.lines.book,
+      widget.lines.edition,
+      widget.lines.href,
+      widget.word,
+    ),
+  );
   bool _saving = false;
+
+  @override
+  void dispose() {
+    _help.dispose();
+    super.dispose();
+  }
+
+  bool get _asksForAccount => _help.failure == null && _help.needsAccount;
 
   Future<void> _highlight() async {
     if (_saving) return;
@@ -85,11 +97,11 @@ class _WordState extends State<_Word> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Json>(
-    future: _asked,
-    builder: (context, reply) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _help,
+    builder: (context, _) {
       final w = context.words, tones = Tones.of(context);
-      final said = reply.data, meaning = said?['definition'] as String?;
+      final said = _help.found, meaning = said?['definition'] as String?;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -109,9 +121,17 @@ class _WordState extends State<_Word> {
             text(part, 15, color: tones.secondary),
           ],
           gap(14),
+          WordRecipient(_help.defines),
           Semantics(
             liveRegion: true,
-            child: reply.connectionState != ConnectionState.done
+            child: meaning == null && !_help.waiting && _asksForAccount
+                ? NeedsAccount(
+                    widget.desk.session,
+                    _help.undefined(w),
+                    connected: _help.again,
+                    size: 17,
+                  )
+                : _help.waiting && meaning == null
                 ? const Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: SizedBox.square(
@@ -121,10 +141,10 @@ class _WordState extends State<_Word> {
                   )
                 : text(
                     meaning ??
-                        (reply.hasError
-                            ? humanError(reply.error!)
-                            : said?['defineReason'] as String? ??
-                                  w.remoteNoDefinition),
+                        switch (_help.failure) {
+                          final Object e => humanError(e),
+                          _ => _help.undefined(w),
+                        },
                     17,
                     height: 1.4,
                     color: meaning == null ? tones.secondary : tones.ink,
@@ -283,7 +303,11 @@ class _PeopleState extends State<_People> {
                   text(
                     [
                       w.remoteLastSeen,
-                      if (chapter != null) w.libraryChapter(chapter),
+                      ?switch (widget.desk.now) {
+                        final tv? when tv.href == person.href => tv.chapter,
+                        _ when chapter != null => w.libraryChapter(chapter),
+                        _ => null,
+                      },
                     ].join(' · '),
                     14,
                     weight: FontWeight.w600,

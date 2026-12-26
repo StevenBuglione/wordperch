@@ -9,6 +9,7 @@ import '../../../ui/couch/standing.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../library_shelf.dart' show NamedShelf;
 import '../parts.dart' show bookCount;
 import '../seated_cover.dart';
 import 'shelved.dart';
@@ -33,7 +34,7 @@ class FoundCard {
     [
       context.words.libraryKindBook,
       ?book.author,
-      ?switch (book.firstPublished ?? book.year) {
+      ?switch (book.firstPublished) {
         final year? when year > 0 => '$year',
         _ => null,
       },
@@ -67,6 +68,23 @@ class FoundCard {
           : _jacket(session, one.covers.first),
     );
   }
+
+  factory FoundCard.ofShelf(
+    BuildContext context,
+    LibrarySession session,
+    NamedShelf one,
+    VoidCallback open,
+  ) => FoundCard(
+    one.name,
+    [
+      context.words.findKindCollection,
+      if (one.count case final count?) bookCount(context, count),
+    ].join(' · '),
+    open,
+    (_) => one.books.isEmpty
+        ? NameCover(one.name, _cover)
+        : _jacket(session, one.books.first),
+  );
 
   factory FoundCard.ofPerson(
     BuildContext context,

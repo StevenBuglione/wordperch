@@ -2,7 +2,8 @@ use std::path::Path;
 
 use wordperch_accounts::{household, owner};
 use wordperch_folders::Folders as Shelves;
-use wordperch_folders_api::Folders as _;
+use wordperch_folders_api::audio::{Audio as _, is_audio};
+use wordperch_folders_api::{Folders as _, Job};
 use wordperch_library::Library;
 use wordperch_library_api::members::Members as _;
 use wordperch_manager_api::{BooksAnswer, Code, LibraryState, Problem, SetupFacts};
@@ -74,7 +75,7 @@ fn add(store: &Store, state: &Path, folder: &Path) -> Result<BooksAnswer, Error>
     {
         return Ok(BooksAnswer::Already { name });
     }
-    let books = store.write(|tx| {
+    let (id, books) = store.write(|tx| {
         let id = Library::register(
             tx,
             &name,
@@ -82,9 +83,23 @@ fn add(store: &Store, state: &Path, folder: &Path) -> Result<BooksAnswer, Error>
             "folder",
             wordperch_store::now(),
         )?;
-        Shelves::adopt(tx, &id, state, &whole)
+        let books = Shelves::adopt(tx, &id, state, &whole)?;
+        Ok::<_, Error>((id, books))
     })?;
-    Ok(BooksAnswer::Added { name, books })
+    let job = Job {
+        root: &root,
+        originals: &state.join("originals"),
+        connection: &id,
+    };
+    let audio = store
+        .read(|db| Shelves::audio_folder(db, job))
+        .and_then(|folder| Shelves::audio_files(&folder));
+    let audiobooks = audio.is_ok_and(|files| files.iter().any(|file| is_audio(&file.path)));
+    Ok(BooksAnswer::Added {
+        name,
+        books,
+        audiobooks,
+    })
 }
 
 fn shown(folder: &Path) -> String {

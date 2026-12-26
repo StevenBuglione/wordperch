@@ -578,6 +578,10 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
+        super::CORRECTED_CHAPTERS,
+        &["INSERT INTO audiobook_chapter_correction VALUES('tide-recording',1,'m',0,'The Old Pier',NULL,1700008400)"],
+    ),
+    (
         super::HELPERS,
         &[
             r#"INSERT INTO helper VALUES('helper-1','alice','sunday-pick','Sunday pick','moon','{"format":1}','{"evening":{"number":180}}',1,'on',1,1,'request-2',1700008000,1700008000)"#,

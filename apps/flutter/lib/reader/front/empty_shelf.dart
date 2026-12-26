@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/arrival.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../i18n/language.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
@@ -23,7 +24,7 @@ class EmptyShelf extends StatelessWidget {
           builder: (context, found) => Padding(
             padding: EdgeInsets.fromLTRB(
               24,
-              largeText(context) ? 40 : 190,
+              largeText(context) || displayOf(context).short ? 40 : 190,
               24,
               24,
             ),
@@ -87,13 +88,92 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = Tones.of(context).ink.withValues(alpha: .22);
-    final words = context.words;
+    final short = displayOf(context).short;
+    if (short && largeText(context)) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(UiEdge.page, 6, UiEdge.page, 0),
+        child: _words(context, TextAlign.start),
+      );
+    }
+    if (short) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(UiEdge.page, 34, UiEdge.page, 0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 44,
+          children: [
+            const _BareShelf(),
+            Flexible(child: _words(context, TextAlign.start)),
+          ],
+        ),
+      );
+    }
     return Column(
       children: [
         gap(largeText(context) ? 40 : 150),
+        const _BareShelf(),
+        gap(28),
+        _words(context, TextAlign.center),
+      ],
+    );
+  }
+
+  Widget _words(BuildContext context, TextAlign align) {
+    final words = context.words;
+    final centered = align == TextAlign.center;
+    EdgeInsets room(double side) =>
+        EdgeInsets.symmetric(horizontal: centered ? side : 0);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: room(UiEdge.page),
+          child: Semantics(
+            header: true,
+            child: text(
+              words.libraryNoBooks,
+              PhoneText.title.size,
+              weight: FontWeight.w700,
+              tracking: -.8,
+              align: align,
+            ),
+          ),
+        ),
+        gap(6),
+        Padding(
+          padding: room(44),
+          child: text(
+            add == null ? words.accessNoBooks : words.libraryAddBooksNote,
+            PhoneText.body.size,
+            align: align,
+            color: quiet(context),
+            tracking: -.3,
+          ),
+        ),
+        gap(centered ? 24 : 18),
+        if (add case final run?)
+          FrontButton(words.libraryAddBooks, run, icon: null)
+        else
+          FrontButton(words.libraryCheckAgain, again, icon: null),
+      ],
+    );
+  }
+}
+
+class _BareShelf extends StatelessWidget {
+  const _BareShelf();
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Tones.of(context).ink.withValues(alpha: .22);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           spacing: 12,
           children: [
@@ -113,36 +193,6 @@ class _Empty extends StatelessWidget {
           ],
         ),
         Container(width: 262, height: 1.2, color: line),
-        gap(28),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-          child: Semantics(
-            header: true,
-            child: text(
-              words.libraryNoBooks,
-              PhoneText.title.size,
-              weight: FontWeight.w700,
-              tracking: -.8,
-              align: TextAlign.center,
-            ),
-          ),
-        ),
-        gap(6),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 44),
-          child: text(
-            add == null ? words.accessNoBooks : words.libraryAddBooksNote,
-            PhoneText.body.size,
-            align: TextAlign.center,
-            color: quiet(context),
-            tracking: -.3,
-          ),
-        ),
-        gap(24),
-        if (add case final run?)
-          FrontButton(words.libraryAddBooks, run, icon: null)
-        else
-          FrontButton(words.libraryCheckAgain, again, icon: null),
       ],
     );
   }

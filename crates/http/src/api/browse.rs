@@ -89,6 +89,8 @@ pub(super) struct ShelfBook {
     #[serde(skip_serializing_if = "Option::is_none")]
     words: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    words_left: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     rating: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     finished_at: Option<i64>,
@@ -138,6 +140,7 @@ impl ShelfBook {
             started_in: None,
             estimate: false,
             words: None,
+            words_left: None,
             rating: None,
             finished_at: None,
             cover_state: None,
@@ -162,6 +165,10 @@ impl ShelfBook {
             self.status = state.status;
             self.started_in.clone_from(&state.started_in);
             self.estimate = state.estimate;
+            if let Some(count) = state.words {
+                self.words = Some(count.whole.into());
+                self.words_left = Some(count.left);
+            }
         }
         self
     }
@@ -378,6 +385,7 @@ async fn catalog_shelf<S: Services>(
         syncing: first.syncing,
         arriving: first.arriving,
         arriving_from: first.from,
+        silent_for_a_while: first.silent_for_a_while,
         ..shelf
     }))
 }
@@ -485,16 +493,25 @@ pub(super) async fn preview<S: Services>(
 }
 
 pub(super) async fn next_in_series<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Option<String> {
-    let (b, c) = (book.to_owned(), reader.connection.clone());
+    let (_, view, is_ready) = view(api, reader).await.ok()?;
+    if !is_ready {
+        return None;
+    }
+    let (b, seen) = (book.to_owned(), view.clone());
     let listed = api
-        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book(db, &c, &b)?)))
+        .db(move |store| {
+            store.read(|db| {
+                let only = Query {
+                    only: Some(vec![b]),
+                    limit: 1,
+                    ..Query::default()
+                };
+                Ok(S::LibraryCatalogQuery::view_books(&seen, db, &only)?.rows.pop())
+            })
+        })
         .await
         .ok()??;
     if listed.series_books <= 1 {
-        return None;
-    }
-    let (_, view, is_ready) = view(api, reader).await.ok()?;
-    if !is_ready {
         return None;
     }
     let series = listed.upstream_series.clone();

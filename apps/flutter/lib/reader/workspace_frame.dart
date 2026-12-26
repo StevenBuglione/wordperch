@@ -90,9 +90,12 @@ class WorkspaceFrame extends StatelessWidget {
               : 84.0
         : 0.0;
     final portrait = d.mobile && !d.short;
-    final statusHeight = portrait
-        ? MediaQuery.paddingOf(Navigator.of(context).context).top
-        : 0.0;
+    final around = MediaQuery.of(context);
+    final screen = MediaQuery.paddingOf(Navigator.of(context).context);
+    final statusHeight = portrait ? screen.top : 0.0;
+    final sides = d.short
+        ? EdgeInsets.only(left: screen.left, right: screen.right)
+        : EdgeInsets.zero;
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: tv ? 16 : 8,
@@ -187,7 +190,7 @@ class WorkspaceFrame extends StatelessWidget {
                     clearance: underBar || alone ? bottom + underlap : 0,
                     status: statusHeight,
                     backgroundInsets: d.mobile && selected == Destination.ask
-                        ? EdgeInsets.only(
+                        ? sides.copyWith(
                             top: statusHeight,
                             bottom: chatBar == null
                                 ? bottom + safeBottom
@@ -196,13 +199,17 @@ class WorkspaceFrame extends StatelessWidget {
                                 : safeBottom,
                           )
                         : d.mobile && selected == Destination.notebook
-                        ? EdgeInsets.only(
-                            top: MediaQuery.paddingOf(
-                              Navigator.of(context).context,
-                            ).top,
-                          )
+                        ? sides.copyWith(top: screen.top)
                         : EdgeInsets.zero,
-                    child: body,
+                    child: MediaQuery(
+                      data: around.copyWith(
+                        size: Size(
+                          around.size.width - sides.horizontal,
+                          around.size.height,
+                        ),
+                      ),
+                      child: body,
+                    ),
                   ),
                 ),
               ),

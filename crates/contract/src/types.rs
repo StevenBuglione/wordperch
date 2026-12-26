@@ -82,7 +82,8 @@ pub use assistant::{
 };
 pub use audiobooks::{
     Audiobook, AudiobookChapter, AudiobookDetails, AudiobookList, AudiobookPart, AudiobookPlace, AudiobookPlaceSave,
-    AudiobookState, BookRecording, DisplayAudiobookPlaceSave, DisplayAudiobookPlaceSaved, StaleAudiobookPlace,
+    AudiobookState, BookRecording, ChapterCorrection, ChapterCorrectionKind, CorrectedChapters,
+    DisplayAudiobookPlaceSave, DisplayAudiobookPlaceSaved, StaleAudiobookPlace,
 };
 pub use auth::{
     AccountEnrollment, AccountFinish, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
@@ -215,8 +216,8 @@ pub use notes::{
     NoteSuggestions, ReaderNoteChange, SuggestionsAccepted,
 };
 pub use pairings::{
-    DisplayApproval, DisplayAskFirst, DisplayCandidate, DisplayCode, DisplayDevice, DisplayExchange, DisplayRequest,
-    DisplayTurn, DisplayTurnAnswer,
+    DisplayAi, DisplayApproval, DisplayAskFirst, DisplayCandidate, DisplayCode, DisplayDevice, DisplayExchange,
+    DisplayRequest, DisplayTurn, DisplayTurnAnswer,
 };
 pub use plugin_views::{PluginViewOut, PluginViewOutNode, PluginViews, ViewActionInput, ViewActionInputSlot};
 pub use providers::ProviderDescriptor;

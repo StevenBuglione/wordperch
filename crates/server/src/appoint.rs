@@ -6,10 +6,11 @@ pub(crate) fn command(reader: Option<&str>, phone: Option<&str>) -> Result<Optio
     let made = store
         .write(|tx| appoint(tx, reader, phone, now))
         .map_err(|e| e.to_string())?;
-    said(made, now).map(Some)
+    said(made, now, &crate::commands::here).map(Some)
 }
 
-fn said(made: Appointment, now: i64) -> Result<String, String> {
+fn said(made: Appointment, now: i64, here: &impl Fn(&str) -> String) -> Result<String, String> {
+    let recover = here("admin recover");
     Err(match made {
         Appointment::Opened { reader, phone } => return Ok(opened(&reader, &phone, now)),
         Appointment::ChooseReader(readers) => choose(
@@ -27,24 +28,24 @@ fn said(made: Appointment, now: i64) -> Result<String, String> {
             listed(&phones, now),
         ),
         Appointment::UnknownReader(name) => format!("No active reader is called {name}."),
-        Appointment::NoOwner => "This installation has no owner. Use admin claim.".to_owned(),
+        Appointment::NoOwner => format!("This server has no owner yet. Use `{}`.", here("admin claim")),
         Appointment::NoReader => {
             "Nobody reads here yet. Open the WordPerch app on a phone and set up this server there.".to_owned()
         }
         Appointment::NoPhone(reader) => format!(
-            "{reader} isn't signed in on a phone. Use admin recover, then enter the code on the app's sign-in page. It \
+            "{reader} isn't signed in on a phone. Use `{recover}`, then enter the code on the app's sign-in page. It \
              opens your server, where you can make a one-time code that lets {reader} in."
         ),
         Appointment::AlreadyAdmin(reader) => format!(
             "{reader} is already the admin. Open Settings, then Your server, in the WordPerch app. If no phone can open \
-             it, use admin recover."
+             it, use `{recover}`."
         ),
         Appointment::AnotherAdmin(reader) => format!(
-            "{reader} is already the admin, so nothing changed. Remove that link on Your server first, or use admin \
-             recover to start again."
+            "{reader} is already the admin, so nothing changed. Remove that link on Your server first, or use \
+             `{recover}` to start again."
         ),
         Appointment::HasPassword(reader) => format!(
-            "{reader} already has a WordPerch password, so nothing changed. Use admin recover, then enter the code in \
+            "{reader} already has a WordPerch password, so nothing changed. Use `{recover}`, then enter the code in \
              Settings, Your server."
         ),
     })
@@ -90,6 +91,10 @@ mod tests {
 
     const NOW: i64 = 10_000_000;
 
+    fn here(words: &str) -> String {
+        format!("./start {words}")
+    }
+
     fn phone(ago: Option<i64>) -> SignedInPhone {
         SignedInPhone {
             id: "p1".to_owned(),
@@ -104,9 +109,28 @@ mod tests {
             reader: "Ada".to_owned(),
             phone: phone(Some(300)),
         };
-        let words = said(made, NOW).unwrap();
+        let words = said(made, NOW, &here).unwrap();
         assert!(words.starts_with("Ada can now become the admin on Ada\u{2019}s iPhone (used 5 minutes ago).\n"));
         assert!(words.contains("Finish your WordPerch account"));
+    }
+
+    #[test]
+    fn every_refusal_that_needs_a_code_names_the_command_for_this_server() {
+        let ada = || "Ada".to_owned();
+        for made in [
+            Appointment::NoPhone(ada()),
+            Appointment::AlreadyAdmin(ada()),
+            Appointment::AnotherAdmin(ada()),
+            Appointment::HasPassword(ada()),
+        ] {
+            let words = said(made, NOW, &here).unwrap_err();
+            assert!(words.contains("`./start admin recover`"), "{words}");
+        }
+        assert!(
+            said(Appointment::NoOwner, NOW, &here)
+                .unwrap_err()
+                .contains("`./start admin claim`")
+        );
     }
 
     #[test]
@@ -115,7 +139,7 @@ mod tests {
             reader: "Ada".to_owned(),
             phones: vec![phone(Some(10)), phone(Some(3 * 86_400))],
         };
-        let words = said(made, NOW).unwrap_err();
+        let words = said(made, NOW, &here).unwrap_err();
         let lines: Vec<&str> = words.lines().skip(1).collect();
         assert_eq!(
             lines,

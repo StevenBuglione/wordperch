@@ -1,5 +1,7 @@
+mod everyone;
 mod sized;
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests read the database directly")]
 mod tests;
 
 use std::path::Path;
@@ -13,22 +15,21 @@ use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::Connection;
-use wordperch_folders_api::Folders as _;
+use wordperch_folders_api::NATIVE;
 use wordperch_kavita_api::cover::COVER_TYPES;
-use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, token};
 use super::book::{Which, book_cover};
-use super::catalog::{native, reader};
+use super::catalog::reader;
 use super::prepare::sized::Size;
 use super::support::{error, internal, json, private, query};
 use crate::Services;
 
 const DEFAULT_NAME: &str = "Home Library";
-const FOLDER_WALL: &str = "shared-folders";
+const FOR_EVERYONE: &str = "everyone";
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -85,14 +86,13 @@ async fn cover<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, boo
         let sized = sized::cover(api, &reader, book, which, size).await?;
         let known = sized::known(&parts.headers, &sized.tag);
         if !found && !known && size == Size::Medium {
-            let connection = reader.connection.clone();
-            show_on_wall(api, connection, book, sized.cover.content_type, &sized.cover.bytes).await;
+            show_on_wall(api, book, sized.cover.content_type, &sized.cover.bytes).await;
         }
         return Ok(sized.reply(known));
     }
     let cover = book_cover(api, &reader, book, which).await?;
     if !found {
-        show_on_wall(api, reader.connection.clone(), book, cover.content_type, &cover.bytes).await;
+        show_on_wall(api, book, cover.content_type, &cover.bytes).await;
     }
     let mut reply = (StatusCode::OK, Body::from(cover.bytes)).into_response();
     private(reply.headers_mut());
@@ -102,13 +102,7 @@ async fn cover<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, boo
     Ok(reply)
 }
 
-async fn show_on_wall<S: Services>(
-    api: &Arc<Api<S>>,
-    connection: String,
-    book: &str,
-    content_type: &str,
-    bytes: &[u8],
-) {
+async fn show_on_wall<S: Services>(api: &Arc<Api<S>>, book: &str, content_type: &str, bytes: &[u8]) {
     let (b, t, image, assets) = (
         book.to_owned(),
         content_type.to_owned(),
@@ -117,21 +111,21 @@ async fn show_on_wall<S: Services>(
     );
     let kept = api
         .db(move |store| {
-            let connection = store.read(|db| -> wordperch_store::Result<Option<String>> {
-                if !wall_on::<S>(db)? || S::LibraryCopies::private(db, &b)? {
+            let wall = store.read(|db| {
+                if !wall_on::<S>(db)? || everyone::may_open::<S>(db, std::slice::from_ref(&b))?.is_empty() {
                     return Ok(None);
                 }
-                if S::AccountsReader::active_connection(db)?.is_some() {
-                    return Ok(Some(connection));
-                }
-                let everyones = !in_shared_folders::<S>(db, std::slice::from_ref(&b))?.is_empty();
-                Ok(everyones.then(|| FOLDER_WALL.to_owned()))
+                let covers = covers_of::<S>(db, &assets)?;
+                let kept: Vec<String> = covers.books().into_iter().map(|(_, book)| book).collect();
+                let open = everyone::may_open::<S>(db, &kept)?;
+                let gone: Vec<String> = kept.into_iter().filter(|book| !open.contains(book)).collect();
+                Ok::<_, Error>(Some((covers, gone)))
             })?;
-            if let Some(connection) = connection {
-                S::LibraryShowcase::new(&assets, &connection)
-                    .remember(&b, &t, &image)
-                    .map_err(|_| Error::Internal("the cover couldn't be kept on the wall"))?;
-            }
+            let Some((covers, gone)) = wall else { return Ok(()) };
+            gone.iter()
+                .try_for_each(|book| S::LibraryShowcase::forget(&assets, book))
+                .and_then(|()| covers.remember(&b, &t, &image))
+                .map_err(|_| Error::Internal("the cover couldn't be kept on the wall"))?;
             Ok(())
         })
         .await;
@@ -144,16 +138,10 @@ fn wall_on<S: Services>(db: &Connection) -> wordperch_store::Result<bool> {
     Ok(S::AccountsHousehold::setting(db, "sign_in_covers")?.is_some_and(|v| v == "true"))
 }
 
-fn in_shared_folders<S: Services>(db: &Connection, books: &[String]) -> wordperch_store::Result<Vec<String>> {
-    let mut shared = native::held::<S>(db, &S::Folders::sections(db)?, books)?;
-    let mut private = Vec::new();
-    for book in &shared {
-        if S::LibraryCopies::private(db, book)? {
-            private.push(book.clone());
-        }
-    }
-    shared.retain(|book| !private.contains(book));
-    Ok(shared)
+fn covers_of<S: Services>(db: &Connection, assets: &Path) -> wordperch_store::Result<S::LibraryShowcase> {
+    let connection = S::AccountsReader::active_connection(db)?;
+    let source = connection.as_deref().unwrap_or(NATIVE);
+    Ok(S::LibraryShowcase::new(assets, &format!("{FOR_EVERYONE}-{source}")))
 }
 
 pub(super) struct Wall<C> {
@@ -165,15 +153,10 @@ pub(super) fn wall_of<S: Services>(
     db: &Connection,
     assets: &Path,
 ) -> wordperch_store::Result<Wall<S::LibraryShowcase>> {
-    if let Some(connection) = S::AccountsReader::active_connection(db)? {
-        let covers = S::LibraryShowcase::new(assets, &connection);
-        let slots = covers.slots();
-        return Ok(Wall { covers, slots });
-    }
-    let covers = S::LibraryShowcase::new(assets, FOLDER_WALL);
+    let covers = covers_of::<S>(db, assets)?;
     let (slots, books): (Vec<i32>, Vec<String>) = covers.books().into_iter().unzip();
-    let shared = in_shared_folders::<S>(db, &books)?;
-    let shown = slots.into_iter().zip(books).filter(|(_, book)| shared.contains(book));
+    let open = everyone::may_open::<S>(db, &books)?;
+    let shown = slots.into_iter().zip(books).filter(|(_, book)| open.contains(book));
     Ok(Wall {
         slots: shown.map(|(slot, _)| slot).collect(),
         covers,

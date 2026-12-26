@@ -122,12 +122,8 @@ class NoteFacts {
     return body.contains(headline) ? previewed(words) : words;
   }
 
-  bool get _named => note['kind'] == 'study' && title.isNotEmpty;
-  late final name = _named ? title : _opening(brief.trim().split('\n').first);
-  late final place = [
-    if (!_named && location.isNotEmpty) location,
-    if (book.isNotEmpty) book,
-  ].join('  ·  ');
+  bool get titled => note['kind'] == 'study' && title.isNotEmpty;
+  late final name = titled ? title : _opening(brief.trim().split('\n').first);
   late final category = _category();
   NoteCategory _category() {
     if (note['kind'] == 'highlight') return NoteCategory.highlight;

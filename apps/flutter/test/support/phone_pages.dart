@@ -50,9 +50,11 @@ import 'adding_door.dart';
 import 'address_pages.dart';
 import 'author_sources.dart';
 import 'backup_pages.dart';
+import 'chapter_desk.dart';
 import 'film_pages.dart';
 import 'front_library.dart';
 import 'helper_pages.dart';
+import 'kavita_move.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'page_measure.dart';
@@ -836,6 +838,11 @@ final phonePages = <PhonePage>[
   _server('No files waiting', 'libraries', [
     'Files waiting to be added',
   ], nothingWaiting),
+  PhonePage('Moving to another Kavita', (tour) async {
+    await tour.visit(['admin', 'libraries']);
+    await tour.tap('Move to another Kavita');
+    await reviewNewKavita(tour, 'Check the new Kavita');
+  }, replies: kavitaMoveReplies),
   for (final one in [...authorScenarios, ...tidyScenarios])
     _server(one.name, 'libraries', one.inside, one.replies),
   _server('Invite someone', 'readers', ['Invite someone']),
@@ -854,6 +861,7 @@ final phonePages = <PhonePage>[
   ...helperPages,
   _server('Helpers on the server', 'helpers'),
   ...pluginPages,
+  ...chapterPages,
   ...filmPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),
@@ -943,14 +951,11 @@ const unopened = <String, String>{
   'AccessibilityPage': _wide,
   'ConnectedAccounts': _wide,
   'CustomPluginsPage': _wide,
-  'DeviceAccountRow': _device,
   'HomeSettings': _wide,
   'PerchAddressHelp':
       'Shown before a server is chosen. perch_server_test.dart opens it',
   'ReadingSettingsPage': _wide,
   'SavedSettings': _device,
-  'SettingsFrame': _wide,
-  'VoiceSettings': _wide,
   '_ArrangeTabs': _wide,
   'CollectionPage': _wide,
   '_Detail': _wide,

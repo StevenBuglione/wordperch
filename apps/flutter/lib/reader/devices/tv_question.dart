@@ -15,10 +15,13 @@ import '../settings/form_sheet.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 
-Future<bool?> askToConnect(BuildContext context, String tv) => showPhoneForm(
-  context,
-  _Connect(tv, asks: AppLockScope.of(context)?.on ?? false),
-);
+typedef TvWishes = ({bool asks, bool? ai});
+
+Future<TvWishes?> askToConnect(BuildContext context, String tv, {bool? ai}) =>
+    showPhoneFormOf(
+      context,
+      _Connect(tv, asks: AppLockScope.of(context)?.on ?? false, ai: ai),
+    );
 
 class _TvSign extends StatelessWidget {
   const _TvSign(this.title, this.body);
@@ -57,9 +60,10 @@ class _TvSign extends StatelessWidget {
 }
 
 class _Connect extends StatefulWidget {
-  const _Connect(this.tv, {required this.asks});
+  const _Connect(this.tv, {required this.asks, required this.ai});
   final String tv;
   final bool asks;
+  final bool? ai;
 
   @override
   State<_Connect> createState() => _ConnectState();
@@ -67,10 +71,11 @@ class _Connect extends StatefulWidget {
 
 class _ConnectState extends State<_Connect> {
   late bool asks = widget.asks;
+  late bool? ai = widget.ai;
 
   @override
   Widget build(BuildContext context) {
-    final w = context.words;
+    final w = context.words, roomy = displayOf(context).roomy;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 26, 16, 8),
       child: Column(
@@ -81,17 +86,27 @@ class _ConnectState extends State<_Connect> {
           PhoneGroup(
             [
               SettingsSwitch(
-                w.tvAskFirst,
+                roomy ? w.wideTvAskFirst : w.tvAskFirst,
                 asks,
                 (on) => setState(() => asks = on),
               ),
             ],
             elevated: true,
-            footer: asks ? w.tvAskFirstOn : w.tvAskFirstOff,
+            footer: !asks
+                ? w.tvAskFirstOff
+                : roomy
+                ? w.wideTvAskFirstOn
+                : w.tvAskFirstOn,
           ),
+          if (ai case final on?)
+            PhoneGroup(
+              [SettingsSwitch(w.tvUseAi, on, (on) => setState(() => ai = on))],
+              elevated: true,
+              footer: on ? w.tvUseAiOn : w.tvUseAiOff,
+            ),
           PhoneSignInButton(
             busy: false,
-            submit: () => Navigator.pop(context, asks),
+            submit: () => Navigator.pop(context, (asks: asks, ai: ai)),
             label: w.devicesConnect,
           ),
           gap(12),
@@ -108,22 +123,69 @@ class _ConnectState extends State<_Connect> {
   }
 }
 
-class AskFirstRow extends StatefulWidget {
+class AskFirstRow extends StatelessWidget {
   const AskFirstRow(this.session, this.tv, {super.key});
   final LibrarySession session;
   final String tv;
 
   @override
-  State<AskFirstRow> createState() => _AskFirstRowState();
+  Widget build(BuildContext context) => _TvSwitch(
+    session,
+    tv,
+    displayOf(context).roomy
+        ? context.words.wideTvAskFirst
+        : context.words.tvAskFirst,
+    now: (tv) => tv.askFirst,
+    set: (control, {required on}) => control.askFirst(tv, on: on),
+  );
 }
 
-class _AskFirstRowState extends State<AskFirstRow> {
+class TvAiGroup extends StatelessWidget {
+  const TvAiGroup(this.session, this.tv, {super.key});
+  final LibrarySession session;
+  final String tv;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session.tvs,
+    builder: (context, _) => session.tvs.named(tv)?.ai == null
+        ? const SizedBox.shrink()
+        : PhoneGroup([
+            _TvSwitch(
+              session,
+              tv,
+              context.words.tvUseAi,
+              now: (tv) => tv.ai ?? false,
+              set: (control, {required on}) => control.lendAi(tv, on: on),
+            ),
+          ], footer: context.words.tvUseAiNote),
+  );
+}
+
+class _TvSwitch extends StatefulWidget {
+  const _TvSwitch(
+    this.session,
+    this.tv,
+    this.label, {
+    required this.now,
+    required this.set,
+  });
+  final LibrarySession session;
+  final String tv, label;
+  final bool Function(RemoteNow tv) now;
+  final Future<void> Function(RemoteControl control, {required bool on}) set;
+
+  @override
+  State<_TvSwitch> createState() => _TvSwitchState();
+}
+
+class _TvSwitchState extends State<_TvSwitch> {
   bool? _wish;
 
   Future<void> _set(bool on) async {
     setState(() => _wish = on);
     try {
-      await RemoteControl(widget.session.api).askFirst(widget.tv, on: on);
+      await widget.set(RemoteControl(widget.session.api), on: on);
       widget.session.tvs.look();
     } on Object catch (e) {
       if (!mounted) return;
@@ -138,8 +200,8 @@ class _AskFirstRowState extends State<AskFirstRow> {
     builder: (context, _) {
       final now = widget.session.tvs.named(widget.tv);
       return SettingsSwitch(
-        context.words.tvAskFirst,
-        _wish ?? now?.askFirst ?? false,
+        widget.label,
+        _wish ?? (now != null && widget.now(now)),
         now == null ? null : (on) => unawaited(_set(on)),
       );
     },

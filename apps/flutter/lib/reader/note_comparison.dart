@@ -64,8 +64,8 @@ class _NoteComparison extends State<NoteComparison> {
           ),
         ],
       );
-      final local = version('My version', mine);
-      final other = version('Synced version', server.body);
+      final local = version(context.words.notesCompareMine, mine);
+      final other = version(context.words.notesCompareSynced, server.body);
       return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1060),

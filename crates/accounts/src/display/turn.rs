@@ -1,5 +1,5 @@
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
-use wordperch_accounts_api::display::{SESSION_SECONDS, Turn};
+use wordperch_accounts_api::display::{SESSION_SECONDS, Turn, Wishes};
 use wordperch_crypto::tokens::verifier;
 use wordperch_store::CachedReads as _;
 
@@ -103,11 +103,11 @@ pub fn asking_first(db: &Connection, principal: &str) -> Result<Vec<String>> {
         .collect::<rusqlite::Result<_>>()?)
 }
 
-pub(super) fn expect(tx: &Transaction<'_>, principal: &str, pairing: &str) -> Result<()> {
+pub(super) fn expect(tx: &Transaction<'_>, principal: &str, pairing: &str, wishes: Wishes) -> Result<()> {
     tx.execute(
-        "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,ask_first)
-         SELECT id,?1,name,?2,expires_at,1 FROM display_pairing WHERE id=?3",
-        params![principal, nobodys()?.as_slice(), pairing],
+        "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,ask_first,own_ai)
+         SELECT id,?1,name,?2,expires_at,?3,?4 FROM display_pairing WHERE id=?5",
+        params![principal, nobodys()?.as_slice(), wishes.ask_first, wishes.ai, pairing],
     )?;
     Ok(())
 }

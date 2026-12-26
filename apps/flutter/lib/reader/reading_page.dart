@@ -31,6 +31,7 @@ import 'composer/hub.dart';
 import 'composer/open_book.dart';
 import 'composer/switch.dart';
 import 'corners/host.dart';
+import 'corners/room.dart';
 import 'couch/music.dart';
 import 'device_style.dart';
 import 'finished_book.dart';
@@ -89,6 +90,7 @@ import 'tv/two_places.dart';
 import 'tv_controls.dart';
 import 'tv_places.dart';
 import 'two_places.dart';
+import 'unsent_place.dart';
 import 'voice/deeds.dart';
 import 'voice/talk.dart';
 import 'wide/room.dart';
@@ -625,6 +627,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           if (mounted && reader == r) offerLibraryPlace(context, r, load);
         });
       }
+      if (returning == null && widget.href == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && reader == r) {
+            unawaited(settleUnsentPlace(context, r, load));
+          }
+        });
+      }
       if (carried && !displayOf(context).mobile) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) toast(context, context.words.readerPlaceOtherEdition);
@@ -1099,8 +1108,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 : (passage) => passageActions(
                     widget.resume!.r,
                     passage,
-                    voice:
-                        displayOf(context).mobile && !displayOf(context).short,
+                    voice: displayOf(context).mobile,
                   ),
             child: Stack(
               fit: StackFit.expand,
@@ -1414,7 +1422,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             : r.focus
             ? ReadingWay.focus
             : ReadingWay.page,
-        enabled: d.mobile && !d.short,
+        enabled: d.mobile,
         child: child,
       ),
     );
@@ -1468,7 +1476,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       return TvPrint(r, widget.session, widget.book, places, close, back: back);
     }
     if (r.original) {
-      final underGlass = d.mobile && !d.short && d.w >= 350;
+      final underGlass = d.mobile && d.w >= 350;
       return pullToClose(
         ToneGround(
           d.mobile ? phoneCanvas : Colors.black,
@@ -1525,7 +1533,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 href: r.href,
                 quote: quote,
                 range: range,
-              ), voice: d.mobile && !d.short);
+              ), voice: d.mobile);
               askHost.currentState?.open(
                 ReadingQuestion(
                   chapter: chapterNumber(r),
@@ -1671,11 +1679,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     opened = open();
   });
 
-  Widget cancelOpening(BuildContext context) => Positioned(
-    top: 6,
-    left: 12,
-    child: SafeArea(
-      child: circle(context.words.clientCloseBook, Icons.close, close),
-    ),
-  );
+  Widget cancelOpening(BuildContext context) {
+    final button = circle(context.words.clientCloseBook, Icons.close, close);
+    if (displayOf(context).short) {
+      return Positioned.fromRect(
+        rect: CornerRoom.of(context).close,
+        child: button,
+      );
+    }
+    return Positioned(top: 6, left: 12, child: SafeArea(child: button));
+  }
 }

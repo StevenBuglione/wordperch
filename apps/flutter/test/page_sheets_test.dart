@@ -1,9 +1,6 @@
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/corners/corners.dart';
-import 'package:wordperch_playground/reader/display_options.dart';
-import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/picked_tools.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/themes/sheet.dart';
@@ -25,11 +22,6 @@ Future<void> _page(
 
 bool _shown(WidgetTester tester) =>
     tester.widget<ReadingCorners>(find.byType(ReadingCorners)).shown;
-
-double _contrast(Color words, Color behind) {
-  final a = words.computeLuminance() + .05, b = behind.computeLuminance() + .05;
-  return a > b ? a / b : b / a;
-}
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -61,31 +53,12 @@ void main() {
     });
   });
 
-  for (final appearance in ['PAPER', 'DARK']) {
-    testWidgets('its tools can be read sideways in $appearance', (
-      tester,
-    ) async {
-      await _page(
-        tester,
-        screen: const Size(874, 402),
-        appearance: appearance,
-        (tour) async {
-          await tester.longPressAt(const Offset(437, 200));
-          await tour.settle(20);
-          final words = tester.renderObject<RenderParagraph>(
-            find.descendant(
-              of: find.byType(PickedTools),
-              matching: find.text('Add note'),
-            ),
-          );
-          final body = find.byType(PageBody);
-          final paper = PageTone.of(
-            tester.element(body),
-            tester.widget<PageBody>(body).reader,
-          ).palette(tester.element(body)).background;
-          expect(_contrast(words.text.style!.color!, paper), greaterThan(4.5));
-        },
-      );
+  testWidgets('a held word offers its tools once, sideways', (tester) async {
+    await _page(tester, screen: const Size(874, 402), (tour) async {
+      await tester.longPressAt(const Offset(437, 200));
+      await tour.settle(20);
+      expect(find.text('Add note'), findsOneWidget);
+      expect(find.byType(PickedTools), findsNothing);
     });
-  }
+  });
 }

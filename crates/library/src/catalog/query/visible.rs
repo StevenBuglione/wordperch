@@ -1,8 +1,12 @@
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_library_api::catalog::query::{Listed, Scope, resolve, scoped, section};
+use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::CachedReads as _;
+
+use crate::fitting::NATIVE;
 
 use super::super::sync::sql_list;
 use super::{Book, JOINED, Shown, View, lookup};
@@ -16,15 +20,20 @@ pub fn view_visible(this: &View) -> String {
 }
 
 pub(crate) fn opened_by(within: Option<&View>) -> String {
-    within.map_or_else(
-        || "1".to_owned(),
-        |view| {
-            format!(
-                "EXISTS (SELECT 1 FROM catalog_series s WHERE s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series AND {})",
-                view_visible(view)
-            )
-        },
+    let Some(view) = within else {
+        return String::new();
+    };
+    format!(
+        " AND EXISTS (SELECT 1 FROM catalog_series s WHERE s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series AND {})",
+        view_visible(view)
     )
+}
+
+pub(crate) fn limited(all: &'static str, within: Option<&View>) -> Cow<'static, str> {
+    if within.is_none() {
+        return Cow::Borrowed(all);
+    }
+    Cow::Owned(format!("{all}{}", opened_by(within)))
 }
 
 fn scope_visible(this: &Scope) -> String {
@@ -98,6 +107,21 @@ pub fn view_visible_books(this: &View, db: &Connection, ids: &[String]) -> rusql
     Ok(seen)
 }
 
+pub fn view_whole_books(this: &View, db: &Connection, ids: &[String]) -> rusqlite::Result<Vec<String>> {
+    let sql = format!(
+        "SELECT b.book_id FROM catalog_book b
+         LEFT JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+         WHERE b.book_id=? GROUP BY b.book_id HAVING min(coalesce({},0))=1",
+        view_visible(this)
+    );
+    let mut statement = db.prepare_cached(&sql)?;
+    let mut whole = Vec::new();
+    for id in ids {
+        whole.extend(statement.query_row([id], |r| r.get::<_, String>(0)).optional()?);
+    }
+    Ok(whole)
+}
+
 fn scope_of<'a>(this: &'a View, book: &Book) -> Option<&'a Scope> {
     this.sources.iter().find(|source| {
         source
@@ -145,31 +169,41 @@ pub fn view_shown(this: &View, db: &Connection) -> rusqlite::Result<Shown> {
     Ok(shown)
 }
 
-pub fn view_borrows(this: &View, db: &Connection, connection: &str, book: &str) -> rusqlite::Result<bool> {
+pub fn view_borrows(this: &View, db: &Connection, lender: &str, book: &str) -> rusqlite::Result<bool> {
     let Some(limit) = this.sources.iter().find_map(|source| source.age) else {
         return Ok(true);
     };
-    let Some(book) = lookup::book(db, connection, book)? else {
-        return Ok(false);
-    };
+    let copies = lookup::copies_open_to(db, lender, book)?;
+    for (connection, copy) in &copies {
+        if !copy_borrows(this, db, limit, (connection, copy))? {
+            return Ok(false);
+        }
+    }
+    Ok(!copies.is_empty())
+}
+
+fn copy_borrows(
+    this: &View,
+    db: &Connection,
+    limit: AgeLimit,
+    (connection, book): (&str, &Book),
+) -> rusqlite::Result<bool> {
     if !limit.allows(book.age_rating) {
         return Ok(false);
     }
-    if connection == "native-folders" {
+    if connection == NATIVE {
         return Ok(true);
     }
-    if scope_of(this, &book).is_some() {
-        return view_allows(this, db, &book);
+    if scope_of(this, book).is_some() {
+        return view_allows(this, db, book);
     }
-    let highest: Option<i64> = resolve(connection, &book.upstream_series)
-        .map(|(source, series)| {
-            db.query_row_cached(
-                "SELECT max(age_rating) FROM catalog_book WHERE connection_id=? AND upstream_series=?",
-                params![source, series],
-                |r| r.get(0),
-            )
-        })
-        .transpose()?
-        .flatten();
+    let Some((_, series)) = resolve(connection, &book.upstream_series) else {
+        return Ok(false);
+    };
+    let highest: Option<i64> = db.query_row_cached(
+        "SELECT max(age_rating) FROM catalog_book WHERE connection_id=? AND upstream_series=?",
+        params![connection, series],
+        |r| r.get(0),
+    )?;
     Ok(highest.is_some_and(|rating| limit.allows(rating)))
 }

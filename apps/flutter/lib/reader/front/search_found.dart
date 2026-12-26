@@ -11,6 +11,7 @@ import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../notes/placed.dart';
 import '../search/result_tiles.dart';
 import '../search/results_model.dart';
 import '../shelves.dart';
@@ -70,7 +71,7 @@ class _SearchFoundState extends State<SearchFound> {
   };
 
   static Widget _noteRoom(BuildContext context, Widget note) =>
-      displayOf(context).roomy
+      displayOf(context).abreast
       ? ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: WideColumn.words),
           child: note,
@@ -170,7 +171,7 @@ class _SearchFoundState extends State<SearchFound> {
       ],
     ];
     return [
-      if (displayOf(context).roomy)
+      if (displayOf(context).abreast)
         Abreast(gap: 8, [
           for (final part in [lead, also])
             if (part.isNotEmpty) _stacked(part),
@@ -262,7 +263,9 @@ class _BestBook extends StatelessWidget {
                   open,
                   height: 44,
                   room: pageRoom(context, giant ? 36 : 184),
-                  label: book.status == 'unread' ? words.libraryReadNow : null,
+                  label: book.status == 'unread' && !book.recorded
+                      ? words.libraryReadNow
+                      : null,
                 ),
               ],
             ),
@@ -388,13 +391,10 @@ class _FoundNote extends StatelessWidget {
       previewed(withoutGaps(said.front)),
       previewed(withoutGaps(said.back)),
     ].where((line) => line.isNotEmpty).join('\n');
-    final chapter = note['chapter']?.toString() ?? '';
+    final chapter = notePlace(context.words, note);
     final place = [
       ?note['bookTitle'] as String?,
-      if (chapter.isNotEmpty &&
-          !chapter.contains('/') &&
-          !chapter.contains('.htm'))
-        chapter,
+      if (chapter.isNotEmpty) chapter,
     ].join(', ');
     final marked = quote.isEmpty ? '' : '“$quote”';
     final title = note['title'] as String? ?? '';

@@ -5,8 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
 
 class TvLine {
-  TvLine({this.takes = const ['showing', 'handoff', 'card']});
+  TvLine({this.takes = const ['showing', 'handoff', 'card'], this.ai});
   final List<String>? takes;
+  bool? ai;
 
   static const thread = '0a1b2c3d-0000-4000-8000-0000000000aa';
 
@@ -20,6 +21,15 @@ class TvLine {
 
   void say(String action) {
     _waiting.add({'id': 'c-${++_count}', 'action': action});
+    _ring();
+  }
+
+  void lend({required bool on}) {
+    ai = on;
+    _ring();
+  }
+
+  void _ring() {
     _rings?.complete();
     _rings = null;
   }
@@ -40,7 +50,12 @@ class TvLine {
     _met = true;
     final said = [..._waiting];
     _waiting.clear();
-    return _json({'commands': said, 'server': 'one', 'takes': ?takes});
+    return _json({
+      'commands': said,
+      'server': 'one',
+      'takes': ?takes,
+      'ai': ?ai,
+    });
   }
 
   http.Response _state(http.BaseRequest request) {

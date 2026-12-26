@@ -21,6 +21,7 @@ void main() {
   Future<List<String?>> open(
     WidgetTester tester, {
     int Function()? answers,
+    String? answeredBy,
   }) async {
     tester.view.physicalSize = const Size(402, 874);
     tester.view.devicePixelRatio = 1;
@@ -44,6 +45,7 @@ void main() {
                 'id': 'codex',
                 'name': 'ChatGPT',
                 'destination': 'OpenAI',
+                'answeredBy': ?answeredBy,
                 'paidBy': 'READER',
                 'languages': <Object>[],
                 'voice': voice,
@@ -137,4 +139,15 @@ void main() {
     expect(saved, isEmpty);
     expect(find.text(w.voicePickInUse), findsNothing);
   });
+
+  testWidgets(
+    'the settings name the account that answers, only when another does',
+    (tester) async {
+      await open(tester);
+      expect(find.textContaining('are answered by'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await open(tester, answeredBy: 'Claude');
+      expect(find.text(w.talkAnsweredBy('Claude')), findsOneWidget);
+    },
+  );
 }

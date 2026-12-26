@@ -18,6 +18,7 @@ Future<void> evening(
   Shelf vault,
   Future<void> Function(Couch couch, Map<String, String> kept) body, {
   double textScale = 1,
+  String language = 'en',
 }) async {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
@@ -28,7 +29,7 @@ Future<void> evening(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   vault.values['last-server'] = '${TvHousehold.server}';
-  final values = {'ui.language': 'en', 'welcomed': '1', 'mode': 'DARK'};
+  final values = {'ui.language': language, 'welcomed': '1', 'mode': 'DARK'};
   await DeviceStorage(values).isolate(() async {
     await tester.pumpWidget(
       NativeReader(

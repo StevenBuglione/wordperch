@@ -146,7 +146,7 @@ void main() {
     if (_pictures case final folder?) {
       await tour.photograph('$folder/plus-menu.png');
     }
-    await tour.tap('Make a helper');
+    await tour.tap('Helpers');
     expect(find.byType(HelpersPage), findsOneWidget);
     expect(tour.labels, contains('Sunday pick'));
   });

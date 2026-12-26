@@ -4,7 +4,9 @@ use std::fmt::Write as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::java;
 
-use super::cell;
+pub(crate) fn cell(text: &str) -> String {
+    format!("\"{}\"", text.replace('"', "\"\""))
+}
 
 struct Shelved {
     shelf: &'static str,

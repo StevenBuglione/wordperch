@@ -168,7 +168,7 @@ class _AlbumPageState extends State<AlbumPage> {
                         widget.source.id,
                         item.id,
                         item.title,
-                        216,
+                        displayOf(context).short ? 132 : 216,
                         lifted: true,
                         colored: (value) => setState(() => color = value),
                       ),

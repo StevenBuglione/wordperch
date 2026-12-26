@@ -8,6 +8,7 @@ import '../../data/catalog.dart';
 import '../../domain/book_outline.dart';
 import '../../kit.dart';
 import '../../ui/reader_sheet.dart';
+import '../book_parts.dart';
 import '../components.dart';
 import '../contents/rows.dart' show ContentsLine;
 import '../i18n/language.dart';
@@ -60,14 +61,14 @@ class _TvContentsState extends State<TvContents> {
     );
     WidgetsBinding.instance.addPostFrameCallback((_) => _showHere());
     if (named.isNotEmpty || !mounted) return (rows: named, hrefs: hrefs);
-    final words = context.words;
+    final names = BookParts.named(context.words, sections);
     return (
       rows: [
         for (final (i, part) in sections.indexed)
           (
             title: switch (part['title']) {
               final String title when title.trim().isNotEmpty => title.trim(),
-              _ => words.libraryChapter(i + 1),
+              _ => names[i],
             },
             depth: outlineDepth(part['depth']),
             section: i,

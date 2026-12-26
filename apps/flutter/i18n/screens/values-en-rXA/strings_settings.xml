@@ -377,8 +377,6 @@
     <string name="settings_models_restricted">⟦Åšķ ţĥé šéŕʋéŕ öŵñéŕ ƒöŕ ɱöđéļ åççéšš. ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="settings_models_offline">⟦Ţĥé ɱöđéļ îš öƒƒļîñé. Ýöû çåñ šţîļļ ûšé šöûŕçéš. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="settings_models_unconfigured">⟦Ýöûŕ šéŕʋéŕ öŵñéŕ çåñ çöññéçţ å ɱöđéļ. ŏñé ţŵŏ ţĥŕ⟧</string>
-    <string name="settings_server_models_note">⟦Ýöûŕ ƀööķš åñđ ǫûéšţîöñš šţåý öñ ţĥîš šéŕʋéŕ. ÅÎ åççöûñţš åŕé šéþåŕåţé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
-    <string name="settings_server_models">⟦Šéŕʋéŕ ɱöđéļš ŏñé⟧</string>
     <string name="settings_check_again">⟦Çĥéçķ åĝåîñ ŏñé⟧</string>
     <string name="settings_use_default">⟦Ûšé đéƒåûļţ ŏñé⟧</string>
     <string name="settings_favorites">⟦Ƒåʋöŕîţéš ŏñé⟧</string>
@@ -449,6 +447,7 @@
     <string name="settings_saved_books">⟦Šåʋéđ ƀööķš ŏñé⟧</string>
     <string name="settings_none_books">⟦Ñöñé ŏ⟧</string>
     <string name="settings_saved_books_tv">⟦Å ŢṼ ŕéåđš ƒŕöɱ ýöûŕ šéŕʋéŕ åñđ ķééþš ñö ƀööķš öƒ îţš öŵñ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
+    <string name="settings_downloads_dropped">⟦Šöɱé đöŵñļöåđš ŵéŕé ŕéɱöʋéđ. Đöŵñļöåđ ţĥéɱ åĝåîñ ţö ķééþ ţĥéɱ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
     <string name="settings_downloads_none_note">⟦Ţûŕñ öñ Ķééþ öñ ţĥîš đéʋîçé îñ å ƀööķ'š Đéţåîļš ţö ŕéåđ îţ ŵîţĥöûţ ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="settings_downloads_note">⟦Ţĥé ƀööķ ýöû'ŕé ŕéåđîñĝ ķééþš îţš çûŕŕéñţ åñđ ñéхţ çĥåþţéŕ ĥéŕé åûţöɱåţîçåļļý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="settings_downloads">⟦Đöŵñļöåđš ŏñé⟧</string>
@@ -649,9 +648,6 @@
     <string name="settings_help_back_menu">⟦Ɓåçķ öŕ Ṁéñû ŏñé⟧</string>
     <string name="settings_help_play_pause">⟦Þļåý/Þåûšé ŏñé⟧</string>
     <string name="settings_help_play_pause_note">⟦Îñ Ƒöçûš, þåûšé öŕ çåŕŕý öñ. ŏñé ţŵŏ⟧</string>
-    <string name="settings_chatgpt_connected">⟦ÇĥåţĜÞŢ çöññéçţéđ ŏñé ţ⟧</string>
-    <string name="settings_chatgpt_connected_note">⟦Éļîĝîƀļé ŕéǫûéšţš ûšé ýöûŕ ÇĥåţĜÞŢ þļåñ öŕ çŕéđîţš. Ýöû çåñ ɱåñåĝé ûšåĝé îñ ÇĥåţĜÞŢ šéţţîñĝš. Ţĥîš þŕéʋîéŵ öñļý çöññéçţš ýöûŕ åççöûñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ⟧</string>
-    <string name="settings_got_it">⟦Ĝöţ îţ ŏñ⟧</string>
     <string name="settings_working">⟦Ŵöŕķîñĝ… ŏñ⟧</string>
     <string name="settings_kavita_auth_key">⟦Ķåʋîţå Åûţĥ Ķéý ŏñé⟧</string>
     <string name="settings_api_key">⟦ÅÞÎ ķéý ŏñ⟧</string>

@@ -26,22 +26,22 @@ impl World {
         )
     }
 
-    async fn says(&self, body: &Value) -> (u16, Vec<Value>) {
+    pub(super) async fn says(&self, body: &Value) -> (u16, Vec<Value>) {
         let cookie = format!("wordperch-reader={}", cookie_of(ANN));
         self.judged_at(&format!("books/{BOOK}/test-me/words"), &cookie, body)
             .await
     }
 
-    fn scripted(&self, step: Step) {
+    pub(super) fn scripted(&self, step: Step) {
         self.script.steps.lock().unwrap().push_back(step);
     }
 
-    fn last_asked(&self) -> String {
+    pub(super) fn last_asked(&self) -> String {
         self.script.asked.lock().unwrap().last().unwrap().whole.clone()
     }
 }
 
-fn answer(round: &Value) -> Value {
+pub(super) fn answer(round: &Value) -> Value {
     let words = round["questions"].as_array().unwrap().last().unwrap();
     json!({
         "operationId": wordperch_store::uuid().unwrap(),
@@ -49,11 +49,11 @@ fn answer(round: &Value) -> Value {
     })
 }
 
-fn states(lines: &[Value]) -> Vec<&str> {
+pub(super) fn states(lines: &[Value]) -> Vec<&str> {
     lines.iter().map(|line| line["state"].as_str().unwrap()).collect()
 }
 
-fn texts(points: &Value) -> Vec<&str> {
+pub(super) fn texts(points: &Value) -> Vec<&str> {
     let points = points.as_array().unwrap();
     points.iter().map(|point| point["text"].as_str().unwrap()).collect()
 }

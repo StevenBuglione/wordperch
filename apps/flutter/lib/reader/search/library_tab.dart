@@ -50,7 +50,7 @@ class LibraryTab extends StatelessWidget {
             enabled: !route.searching,
             child: HeroMode(
               enabled: !route.searching,
-              child: displayOf(context).mobile && !displayOf(context).short
+              child: displayOf(context).mobile
                   ? _PhoneLibrary(session, open, read)
                   : LibraryGrid(session, open, read: read),
             ),

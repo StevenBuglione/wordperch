@@ -378,8 +378,6 @@
     <string name="settings_models_restricted">Pide acceso a los modelos al propietario del servidor.</string>
     <string name="settings_models_offline">El modelo está desconectado. Aún puedes usar las fuentes.</string>
     <string name="settings_models_unconfigured">El propietario de tu servidor puede conectar un modelo.</string>
-    <string name="settings_server_models_note">Tus libros y preguntas se quedan en este servidor. Las cuentas de IA son aparte.</string>
-    <string name="settings_server_models">Modelos del servidor</string>
     <string name="settings_check_again">Volver a comprobar</string>
     <string name="settings_use_default">Usar el predeterminado</string>
     <string name="settings_favorites">Favoritos</string>
@@ -450,6 +448,7 @@
     <string name="settings_saved_books">Libros guardados</string>
     <string name="settings_none_books">Ninguno</string>
     <string name="settings_saved_books_tv">Una TV lee desde tu servidor y no guarda libros propios.</string>
+    <string name="settings_downloads_dropped">Se quitaron algunas descargas. Vuelve a descargarlas para tenerlas aquí.</string>
     <string name="settings_downloads_none_note">Activa Conservar en este dispositivo en los Detalles de un libro para leerlo sin tu servidor.</string>
     <string name="settings_downloads_note">El libro que estás leyendo guarda aquí automáticamente su capítulo actual y el siguiente.</string>
     <string name="settings_downloads">Descargas</string>
@@ -650,9 +649,6 @@
     <string name="settings_help_back_menu">Atrás o Menú</string>
     <string name="settings_help_play_pause">Reproducir/Pausa</string>
     <string name="settings_help_play_pause_note">En Enfoque, pausa o continúa.</string>
-    <string name="settings_chatgpt_connected">ChatGPT conectado</string>
-    <string name="settings_chatgpt_connected_note">Las solicitudes que cumplen los requisitos usan tu plan o tus créditos de ChatGPT. Puedes administrar el uso en los ajustes de ChatGPT. Esta vista previa solo conecta tu cuenta.</string>
-    <string name="settings_got_it">Entendido</string>
     <string name="settings_working">Procesando…</string>
     <string name="settings_kavita_auth_key">Auth Key de Kavita</string>
     <string name="settings_api_key">Clave de API</string>

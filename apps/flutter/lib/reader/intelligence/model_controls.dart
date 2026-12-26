@@ -182,7 +182,6 @@ class _ModelControlsState extends State<ModelControls> {
                       choose: () => pick(null),
                       features: features,
                       save: save,
-                      reload: reload,
                     )
                   : _account(widget.account!, state),
             ),

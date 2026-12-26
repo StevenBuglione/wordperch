@@ -27,7 +27,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `list_highlights` | Highlights, with the reader's words where they wrote any |
   | `get_study_cards` | Study cards from the reader's notes, soonest due first |
   | `get_passage` | A short quote, from read text only (see below) |
-  | `recap` | Material for a recap of a chapter range up to the reader's place: how each chapter opens and leaves off, and who is in it. The agent writes the recap with its own model. |
+  | `recap` | Material for a recap of a chapter range up to the reader's place: only how each chapter opens and leaves off, and who is in it. What happens in between is missing, and the tool says so: the agent reads it with `get_passage` and writes the recap with its own model. |
   | `list_shelves` | The reader's own collections and smart shelves, by name and kind |
   | `get_shelf` | The books on one of them, 30 at a time |
 
@@ -79,7 +79,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `get_chapter` | A chapter's read text, up to 12,000 characters a call, or less for a program that [cuts long results](harness-contract.md#keeping-tool-results-whole). `rest` lists the offsets of the other pieces, to ask for together. When the turn can't hold the page, the chapter's outline instead. |
   | `search_book` | Where words appear in read text, whole words only: as a phrase, or else passages holding all of them. Each match has its chapter, offset and a snippet. |
   | `xray` | A person or place as of the reader's place: mentions per chapter, who they appear with, and moments |
-  | `recap` | Material for a recap of a chapter range: how each chapter opens and leaves off, and who is in it. The agent writes the recap. |
+  | `recap` | Material for a recap of a chapter range: only how each chapter opens and leaves off, at most 360 characters each, and who is in it. What happens in between is missing, and the tool says so: the agent reads it with `get_chapter`. |
   | `search_library` | Books in the reader's library, by title, author or series, without those private from AI |
   | `read_conversation` | Earlier messages of this chat, listed or whole |
   | `list_notes` | The reader's notes in the book |
@@ -108,6 +108,15 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - Stop revokes the token too, so a call that was running tells nobody anything and a later call is refused. The steps so far stay, and one that was running says "Not finished".
   - A turn that ran out of time, or used its lookups and then answered nothing, ends with `ai_turn_budget`. One that answered nothing for another reason ends with `ai_answer_empty`. Neither repeats the question.
 - **Every agent gets them.** Claude, Codex, OpenCode and any other [agent harness](harness-contract.md#wordperchs-tools-and-the-conversation) must connect these tools on every task.
+
+  | Program | How its plugin connects the tools | Live result |
+  | --- | --- | --- |
+  | Claude Code | `--strict-mcp-config` with one server, `wordperch`, and only `mcp__wordperch` allowed | December 26, 2026: two questions answered with passages, through `recap` and `list_chapters`. An earlier chat on December 23 had been ended too early by WordPerch. |
+  | Codex | One required server, `mcp_servers.wordperch`, in its arguments | December 26, 2026: two questions answered, through `search_book`, `recap` and `list_chapters`. A chapter past the reader's place was refused. On December 23 all five calls had failed, because WordPerch had already ended the answer. |
+  | OpenCode | The only server in the Agent Client Protocol's `session/new` | December 14, 2026, with a free key and synthetic text: `list_chapters` answered through the bridge. Asked to read a file, run a command and open a page, it called no tool. That was OpenCode 2.5.1 with the earlier Kotlin server. |
+  | Antigravity | The only server in `session/new`, and in its settings for a voice call | December 23, 2026: a typed chat failed with plugin 1.1.1. The later plugins have no typed chat on record. |
+
+  The chats with Claude and Codex are recorded in [#227](https://github.com/StevenBuglione/wordperch/issues/227), OpenCode's in [#233](https://github.com/StevenBuglione/wordperch/issues/233) and Antigravity's in [its qualification](../intelligence/qualification.md).
 - **Steps.** Each call reports an `AgentToolEvent` to the turn: once as it starts (`running`), and once as it ends (`done`, `failed` or `refused`). `refused` means that a rule said no: text past the reader's place, a private book, another book, a used-up budget or something the reader didn't ask for. `failed` means that it went wrong. The event carries:
   - the call id, the tool and its arguments;
   - a summary with no book text ("3 matches", "4,210 words", or the reason it failed);

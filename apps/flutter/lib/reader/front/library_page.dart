@@ -18,13 +18,15 @@ import '../collection_page.dart';
 import '../collections/shelf_index.dart';
 import '../components.dart';
 import '../i18n/language.dart';
-import '../library_grid.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
+import '../library_shelf_page.dart';
 import '../looks_again.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../rereads.dart';
+import '../search/find_page.dart';
+import '../search/library_find.dart';
 import '../search_groups.dart';
 import '../shelves.dart';
 import '../wide/library.dart';
@@ -33,6 +35,7 @@ import 'book_shelf.dart';
 import 'empty_shelf.dart';
 import 'library_sections.dart';
 import 'library_shelf.dart';
+import 'library_waiting.dart';
 import 'parts.dart';
 
 class FrontLibrary extends StatefulWidget {
@@ -59,18 +62,32 @@ class _FrontLibraryState extends State<FrontLibrary>
   @override
   LibrarySession get source => widget.session;
   @override
-  void reread() => unawaited(_load());
+  void reread() {
+    unawaited(_load());
+    _find.refresh();
+  }
 
   String sort = 'added', shown = 'added';
   bool listed = false;
   LibraryShelf? shelf;
   Object? problem;
   int request = 0;
+  final _scroll = ScrollController();
+  late final _find = LibraryFind(widget.session, list: _scroll);
 
   @override
   void initState() {
     super.initState();
+    widget.session.endFind = _find.end;
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    if (widget.session.endFind == _find.end) widget.session.endFind = null;
+    _find.dispose();
+    _scroll.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -144,22 +161,13 @@ class _FrontLibraryState extends State<FrontLibrary>
     }
   }
 
-  void _browse(String filter) => unawaited(
-    showPage<void>(
+  void _browse(String shelf) => unawaited(
+    showLibraryShelf(
       context,
-      CollectionDock.browse(
-        context,
-        LibraryGrid.only(
-          widget.session,
-          widget.open,
-          filter,
-          read: widget.read,
-        ),
-      ),
-      location: ReaderLocation([
-        'library',
-        filter,
-      ], filter == 'all' ? 'Books' : filter),
+      widget.session,
+      widget.open,
+      shelf,
+      read: widget.read,
     ),
   );
 
@@ -192,11 +200,20 @@ class _FrontLibraryState extends State<FrontLibrary>
       for (final (i, book) in shelf.newest.indexed)
         ShelfRow(widget.session, book, open, last: i == shelf.newest.length - 1)
     else
-      ShelfGrid(
-        widget.session,
-        shelf.newest,
-        open,
-        across: shelf.isSmall ? 2 : 3,
+      WideRow(
+        Builder(
+          builder: (context) => ShelfGrid(
+            widget.session,
+            shelf.newest,
+            open,
+            named: shelf.isSmall,
+            across: displayOf(context).abreast
+                ? WideLibrary.across(pageRoom(context))
+                : shelf.isSmall
+                ? 2
+                : 3,
+          ),
+        ),
       ),
   ];
 
@@ -231,7 +248,7 @@ class _FrontLibraryState extends State<FrontLibrary>
     }
     if (shelf.away case final problem?) return _away(shelf, problem);
     final count = grouped(context, shelf.total);
-    if (displayOf(context).roomy && !shelf.isSmall) {
+    if (displayOf(context).abreast && !shelf.isSmall) {
       return [
         ..._above,
         if (shelf.arriving case final late?) LateLine(late),
@@ -243,7 +260,7 @@ class _FrontLibraryState extends State<FrontLibrary>
       if (shelf.arriving case final late?) LateLine(late),
       if (!shelf.isSmall) ...[
         if (shelf.partial)
-          const _Waiting()
+          const LibraryWaiting()
         else
           ShelfTiles(widget.session, shelf.tiles, _browse),
         if (shelf.series.isNotEmpty) ...[
@@ -303,7 +320,7 @@ class _FrontLibraryState extends State<FrontLibrary>
     final words = context.words;
     return WideLibrary(
       tiles: shelf.partial
-          ? const _Waiting()
+          ? const LibraryWaiting()
           : ShelfTiles(widget.session, shelf.tiles, _browse),
       series: shelf.series.isEmpty
           ? null
@@ -376,10 +393,10 @@ class _FrontLibraryState extends State<FrontLibrary>
       ],
       null => [
         gap(10),
-        if (displayOf(context).roomy)
-          const WideRow(_Waiting())
+        if (displayOf(context).abreast)
+          const WideRow(LibraryWaiting())
         else
-          const _Waiting(),
+          const LibraryWaiting(),
         gap(28),
         LateWords(
           Center(
@@ -415,14 +432,18 @@ class _FrontLibraryState extends State<FrontLibrary>
             : null,
       ),
       (context, status) => EasedText(
-        ListView(
+        FindPage(
+          widget.session,
+          _find,
+          widget.open,
           key: const PageStorageKey('front-library'),
-          clipBehavior: Clip.none,
-          padding: EdgeInsets.only(
-            top: status,
-            bottom: PhoneChrome.clearanceOf(context) + 24,
-          ),
-          children: body,
+          hint: found == null || found.total == 0 || displayOf(context).roomy
+              ? null
+              : context.words.librarySearchYourLibrary,
+          clip: Clip.none,
+          top: SizedBox(height: status),
+          bottom: SizedBox(height: PhoneChrome.clearanceOf(context) + 24),
+          slivers: [SliverList.list(children: body)],
         ),
       ),
     );
@@ -467,32 +488,13 @@ class _Collections extends StatelessWidget {
   }
 }
 
-class _Waiting extends StatelessWidget {
-  const _Waiting();
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: context.words.commonLoading,
-    child: TilePairs([
-      for (var i = 0; i < (displayOf(context).roomy ? 3 : 4); i++)
-        Container(
-          height: 118,
-          decoration: BoxDecoration(
-            color: tabFill(Tones.of(context)),
-            borderRadius: BorderRadius.circular(UiCorner.lifted),
-          ),
-        ),
-    ]),
-  );
-}
-
 class _LibraryTop extends StatelessWidget {
   const _LibraryTop({this.sort, this.add});
   final Widget? sort;
   final VoidCallback? add;
 
   @override
-  Widget build(BuildContext context) => displayOf(context).roomy
+  Widget build(BuildContext context) => displayOf(context).abreast
       ? WideTitle(context.words.libraryLibrary, tools: [?_tools(context)])
       : Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 18, 3),
@@ -559,7 +561,7 @@ class _Arrange extends StatelessWidget {
         for (final (key, name, icon) in [
           ('added', words.libraryNewestFirst, Icons.schedule),
           ('title', words.librarySortTitle, Icons.title),
-          ('author', words.librarySortAuthor, Icons.person_outline),
+          ('author', words.librarySortAuthor, Icons.history_edu_outlined),
         ])
           GlassMenuItem(key, name, icon, checked: sort == key),
         if (collections) ...[

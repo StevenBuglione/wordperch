@@ -6,6 +6,7 @@ import '../../domain/chat_attachment.dart';
 import '../../domain/chat_memory.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
 import '../../ui/top_middle.dart';
@@ -125,7 +126,7 @@ class RoomPageState extends State<RoomPage> {
                   slivers: WideColumn.slivers(context, [
                     SliverToBoxAdapter(child: SizedBox(height: status)),
                     SliverToBoxAdapter(child: _subject(context)),
-                    if (widget.room is BookRoom)
+                    if (widget.room is BookRoom && !_abreast(context))
                       SliverToBoxAdapter(child: _tools(context)),
                     SliverToBoxAdapter(child: _state(context)),
                     SliverToBoxAdapter(
@@ -291,50 +292,74 @@ class RoomPageState extends State<RoomPage> {
     ),
   );
 
+  bool _large(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(17) > 26;
+
+  bool _abreast(BuildContext context) =>
+      displayOf(context).short && !_large(context);
+
   Widget _subject(BuildContext context) {
     final session = rooms.desk.session;
     final goal = widget.room.goal;
-    final large = MediaQuery.textScalerOf(context).scale(17) > 26;
-    final width = large ? 96.0 : 134.0;
+    final width = _large(context) ? 96.0 : 134.0;
+    final abreast = _abreast(context);
+    final align = abreast ? TextAlign.start : TextAlign.center;
+    final cover = RoomCover(
+      books.length == 1
+          ? ChatCover(session, books.first, width)
+          : CoverSpread(session, books, width * .9),
+      book ?? '${widget.room.key}',
+      lands: true,
+    );
+    final words = Column(
+      crossAxisAlignment: abreast
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
+      children: [
+        Semantics(
+          header: true,
+          child: LargeTitle(
+            text(
+              widget.room.name,
+              25,
+              weight: FontWeight.w700,
+              tracking: -.6,
+              height: 1.16,
+              lines: 3,
+              align: align,
+              phone: PhoneText.heading,
+            ),
+          ),
+        ),
+        if (goal ?? _place(context) case final line?) ...[
+          gap(5),
+          text(
+            line,
+            16,
+            color: Tones.of(context).coverCaption,
+            align: align,
+            phone: PhoneText.body,
+          ),
+        ],
+        if (abreast && widget.room is BookRoom) _tools(context),
+      ],
+    );
+    if (abreast) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(72, 26, 16, 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            cover,
+            gap(30),
+            Expanded(child: words),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 26, 28, 0),
-      child: Column(
-        children: [
-          RoomCover(
-            books.length == 1
-                ? ChatCover(session, books.first, width)
-                : CoverSpread(session, books, width * .9),
-            book ?? '${widget.room.key}',
-            lands: true,
-          ),
-          gap(20),
-          Semantics(
-            header: true,
-            child: LargeTitle(
-              text(
-                widget.room.name,
-                25,
-                weight: FontWeight.w700,
-                tracking: -.6,
-                height: 1.16,
-                lines: 3,
-                align: TextAlign.center,
-                phone: PhoneText.heading,
-              ),
-            ),
-          ),
-          if (goal ?? _place(context) case final line?) ...[
-            gap(5),
-            text(
-              line,
-              16,
-              color: Tones.of(context).coverCaption,
-              align: TextAlign.center,
-              phone: PhoneText.body,
-            ),
-          ],
-        ],
-      ),
+      child: Column(children: [cover, gap(20), words]),
     );
   }
 
@@ -448,7 +473,9 @@ class RoomPageState extends State<RoomPage> {
       child: !started || tools.isEmpty
           ? const SizedBox(width: double.infinity, height: 4)
           : Padding(
-              padding: const EdgeInsets.fromLTRB(12, 24, 12, 0),
+              padding: _abreast(context)
+                  ? const EdgeInsets.only(top: 22)
+                  : const EdgeInsets.fromLTRB(12, 24, 12, 0),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

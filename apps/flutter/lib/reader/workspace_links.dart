@@ -26,6 +26,7 @@ import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/accounts.dart';
 import 'library_session.dart';
+import 'library_shelf_page.dart';
 import 'note_history.dart';
 import 'note_suggestions.dart';
 import 'notes/passage_review.dart';
@@ -126,8 +127,21 @@ class WorkspaceLinks {
     }
     try {
       switch (route.key) {
-        case 'home':
         case 'library':
+          select(route);
+          if (libraryShelves.contains(id) && !displayOf(context).couch) {
+            unawaited(
+              showLibraryShelf(
+                context,
+                session,
+                open,
+                id!,
+                read: read,
+                bar: collectionBar,
+              ),
+            );
+          }
+        case 'home':
         case 'notebook':
         case 'search':
         case 'highlights':

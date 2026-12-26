@@ -98,67 +98,80 @@ class _PageFrameState extends State<PageFrame> {
         fit: StackFit.expand,
         children: [
           NotesLight(widget.doors.session, widget.book, strength: .5),
-          ClearTop(
-            clock: edge.top,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    UiEdge.page,
-                    edge.top + 74,
-                    UiEdge.page,
-                    0,
+          SafeArea(
+            top: false,
+            bottom: false,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ClearTop(
+                  clock: edge.top,
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          UiEdge.page,
+                          edge.top + 74,
+                          UiEdge.page,
+                          0,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              widget.title,
+                              style: look.titlePen.style,
+                            ),
+                          ),
+                        ),
+                      ),
+                      ...widget.slivers(
+                        context,
+                        look,
+                        voice ? () => unawaited(_talk()) : null,
+                      ),
+                      SliverToBoxAdapter(
+                        child: SizedBox(height: PageTalk.orbRoom(context) + 40),
+                      ),
+                    ],
                   ),
-                  sliver: SliverToBoxAdapter(
-                    child: Semantics(
-                      header: true,
-                      child: Text(widget.title, style: look.titlePen.style),
+                ),
+                Positioned(
+                  top: edge.top + 8,
+                  left: 16,
+                  child: GlassSurface(
+                    overArtwork: true,
+                    child: circle(
+                      context.words.commonBack,
+                      Icons.chevron_left,
+                      () => Navigator.of(context).maybePop(),
+                      flat: true,
                     ),
                   ),
                 ),
-                ...widget.slivers(
-                  context,
-                  look,
-                  voice ? () => unawaited(_talk()) : null,
-                ),
-                SliverToBoxAdapter(
-                  child: SizedBox(height: PageTalk.orbRoom(context) + 40),
-                ),
+                if (voice)
+                  ListenableBuilder(
+                    listenable: live,
+                    builder: (context, talk) =>
+                        widget.note != null || live.active
+                        ? talk!
+                        : const SizedBox.shrink(),
+                    child: PageTalk(
+                      live,
+                      tap: () => unawaited(_talk()),
+                      keys: 0,
+                      safe: edge.bottom,
+                      typing: false,
+                      tools: false,
+                      chosen: false,
+                    ),
+                  ),
               ],
             ),
           ),
-          Positioned(
-            top: edge.top + 8,
-            left: 16,
-            child: GlassSurface(
-              overArtwork: true,
-              child: circle(
-                context.words.commonBack,
-                Icons.chevron_left,
-                () => Navigator.of(context).maybePop(),
-                flat: true,
-              ),
-            ),
-          ),
-          if (voice)
-            ListenableBuilder(
-              listenable: live,
-              builder: (context, talk) => widget.note != null || live.active
-                  ? talk!
-                  : const SizedBox.shrink(),
-              child: PageTalk(
-                live,
-                tap: () => unawaited(_talk()),
-                keys: 0,
-                safe: edge.bottom,
-                typing: false,
-                tools: false,
-                chosen: false,
-              ),
-            ),
         ],
       ),
     );

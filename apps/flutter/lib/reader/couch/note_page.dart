@@ -11,6 +11,7 @@ import '../chat/answer_text.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../notes/placed.dart';
 import 'jacket.dart';
 import 'panes.dart';
 import 'rows.dart';
@@ -73,13 +74,27 @@ class _CouchNotePageState extends State<CouchNotePage> {
                   child: text(
                     [
                       note.book,
-                      note.location,
+                      note.placeIn(context.words),
                     ].where((part) => part.isNotEmpty).join('  ·  '),
                     CouchText.body,
                     color: muted,
                     lines: 1,
                   ),
                 ),
+                if (note.elsewhere)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      ReadStep.inset,
+                      8,
+                      ReadStep.inset,
+                      0,
+                    ),
+                    child: text(
+                      words.notesAnchoredElsewhere,
+                      CouchText.small,
+                      color: muted,
+                    ),
+                  ),
                 gap(20),
                 Expanded(
                   child: Center(

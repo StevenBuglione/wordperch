@@ -1,6 +1,7 @@
 mod collecting;
 mod covers;
 mod facts;
+mod fetched_covers;
 mod filing;
 mod finding;
 mod groups;
@@ -8,6 +9,7 @@ mod letters;
 pub(in crate::api) mod linked;
 mod older;
 mod printed;
+mod signed_out;
 pub(in crate::api) mod stocked;
 mod whole_covers;
 

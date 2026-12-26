@@ -53,6 +53,9 @@ String humanError(Object e) {
     if (e.code == 'audio_unplayable') {
       return 'This file won’t play here. Try another chapter.';
     }
+    if (e.code == 'audiobook_changed') {
+      return 'This audiobook was just updated. Try again in a few minutes.';
+    }
     if (e.code == 'file_exists') {
       return 'A book with this file name is already there.';
     }
@@ -302,8 +305,12 @@ void toast(BuildContext context, String label, {NoticeAction? action}) {
     );
 }
 
-void toastUnseen(BuildContext context, String label) {
-  if (!displayOf(context).mobile) return toast(context, label);
+void toastUnseen(BuildContext context, String label) =>
+    displayOf(context).mobile
+    ? announce(context, label)
+    : toast(context, label);
+
+void announce(BuildContext context, String label) {
   unawaited(
     SemanticsService.sendAnnouncement(
       View.of(context),

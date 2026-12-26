@@ -4,6 +4,7 @@ import 'package:wordperch_playground/data/api.dart';
 import '../data/notebook.dart';
 import '../data/notes.dart';
 import '../kit.dart';
+import '../ui/readable_text.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -125,7 +126,7 @@ class _NoteHistory extends State<NoteHistory> {
                       ],
                     ] else ...[
                       gap(10),
-                      SelectableText(
+                      ReadableText(
                         '“${v["quote"]}”',
                         style: type(
                           20,
@@ -136,7 +137,7 @@ class _NoteHistory extends State<NoteHistory> {
                       ),
                     ],
                     gap(14),
-                    SelectableText(
+                    ReadableText(
                       v['body'] as String,
                       style: type(
                         phone ? 17 : 18,

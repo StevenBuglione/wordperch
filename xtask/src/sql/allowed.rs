@@ -92,6 +92,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the reader's visible-libraries condition and one placeholder per book",
     ),
     allow(
+        "crates/library/src/catalog/query/visible.rs",
+        "view_whole_books",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
         "crates/library/src/catalog/query.rs",
         "view_books",
         "the catalogue query builder: filters, order and paging chosen per request",
@@ -179,6 +184,11 @@ pub(crate) const BUILT: &[Allowed] = &[
     allow(
         "crates/library/src/cover_checks.rs",
         "ever_seen",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/cover_checks.rs",
+        "perhaps_cut",
         "the reader's visible-libraries condition",
     ),
     allow(

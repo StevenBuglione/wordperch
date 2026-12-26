@@ -16,6 +16,7 @@ use axum::response::Response;
 use serde::Serialize;
 use serde_json::json;
 use wordperch_contract::types::BookOwnCover;
+use wordperch_permissions_api::Permission;
 use wordperch_store::Error;
 
 use super::Api;
@@ -142,7 +143,7 @@ async fn detail<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, bo
     } else {
         Some(own_cover::of(api, parts, &reader.grant.id, &book, detail.place.clone()).await?)
     };
-    let admin = !display && access::of(parts).is_ok_and(access::Admitted::is_an_admin);
+    let admin = !display && access::of(parts).is_ok_and(|who| who.may::<S>(Permission::OpenAdministration));
     let shared = admin
         && api
             .db(move |store| store.read(|db| shared::is_shared::<S>(db, &book)))

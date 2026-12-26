@@ -83,8 +83,11 @@ class LiveTalk extends ChangeNotifier
   late final motion = LiveMotion(colors);
   (VoiceAgentInfo, String?)? trying;
 
+  bool _disposing = false;
+
   @override
   void notifyListeners() {
+    if (_disposing) return;
     DeviceReports.of(desk.session.api)?.over = on.value && expanded
         ? 'live_voice'
         : null;
@@ -368,6 +371,7 @@ class LiveTalk extends ChangeNotifier
     asking = offer.allowed == false;
     expanded = asking || !onPage;
     if (asking) choice = VoiceChoice(voices!);
+    unawaited(_names(thread));
     WidgetsBinding.instance.addObserver(this);
     final entry = _entry = OverlayEntry(
       builder: (_) => StaysAwake(
@@ -381,6 +385,15 @@ class LiveTalk extends ChangeNotifier
     Overlay.of(context, rootOverlay: true).insert(entry);
     if (!asking) unawaited(_open(offer));
     notifyListeners();
+  }
+
+  Future<void> _names(String? thread) async {
+    try {
+      await voices!.continues(thread);
+    } on Object catch (_) {
+      return;
+    }
+    if (!_closed) notifyListeners();
   }
 
   Future<void> _open(VoiceAgentInfo agent) async {
@@ -747,6 +760,7 @@ class LiveTalk extends ChangeNotifier
 
   @override
   void dispose() {
+    _disposing = true;
     desk.chat.removeListener(_look);
     _back.close();
     gone();

@@ -2,14 +2,17 @@ use wordperch_library_api::offline::Offline as _;
 mod arriving;
 mod components;
 pub(super) mod native;
+mod reached;
 mod refresh;
 mod sources;
 pub(super) use arriving::{FirstSync, Reach, Silent, arriving, out_of_reach, unanswered};
 pub(super) use components::{connection, endpoint, plugin_of, present};
+pub(super) use reached::Reached;
 use refresh::refresh;
 pub(super) use sources::{Opening, available, borrowed_books, combined, combined_with};
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::Instant;
 use wordperch_accounts_api::devices::Devices as _;
 use wordperch_accounts_api::display::Display as _;
 use wordperch_accounts_api::keys::Keys as _;
@@ -268,7 +271,7 @@ where
             KeyFailure::Reader(code) => Stop::Fail(Error::Failure(code)),
             KeyFailure::Unexpected => Stop::Fail(Error::Internal("the reader's key could not be opened")),
         })?;
-    let (reached, extra) = tokio::join!(reach(api, &kavita, reader, &key), also(kavita.clone(), key.clone()));
+    let (reached, extra) = tokio::join!(heard(api, &kavita, reader, &key), also(kavita.clone(), key.clone()));
     match reached {
         Ok((libraries, can_download, age)) => {
             if !libraries.is_empty() && !api.silent.resting(&reader.connection, now()) {
@@ -326,12 +329,32 @@ pub(super) async fn library_failed<S: Services>(api: &Arc<Api<S>>, reader: &Read
     Stop::Library(code)
 }
 
+type Access = (Vec<(String, String)>, bool, Option<AgeLimit>);
+
+async fn heard<S: Services>(
+    api: &Arc<Api<S>>,
+    kavita: &impl Client,
+    reader: &Reader,
+    key: &str,
+) -> Result<Access, Stop> {
+    let asked = Instant::now();
+    let found = reach(api, kavita, reader, key).await;
+    if let Err(Stop::Library(code)) = &found
+        && Reach::missing(code).is_some()
+    {
+        api.reached.failed(&reader.connection, asked, Instant::now());
+    } else {
+        api.reached.answered(&reader.connection, asked.elapsed());
+    }
+    found
+}
+
 async fn reach<S: Services>(
     api: &Arc<Api<S>>,
     kavita: &impl Client,
     reader: &Reader,
     key: &str,
-) -> Result<(Vec<(String, String)>, bool, Option<AgeLimit>), Stop> {
+) -> Result<Access, Stop> {
     let (account, sections) = tokio::join!(kavita.linked(key), kavita.libraries(key));
     let account = account.map_err(|f| Stop::Library(f.0))?;
     let linked = &reader.linked;
@@ -556,7 +579,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
                 if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let borrowed = borrowed_books::<S>(tx, &g.id, &view, &c, now)?;
+                let borrowed = borrowed_books::<S>(tx, &g.id, &view, now)?;
                 let device = S::AccountsDevices::id_of(tx, &g.digest)?;
                 S::ReadingInbox::inbox(tx, &g.id, device.as_deref(), now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?

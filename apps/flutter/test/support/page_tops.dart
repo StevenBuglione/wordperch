@@ -11,7 +11,9 @@ import 'phone_pages.dart';
 import 'phone_tour.dart';
 import 'steady_binding.dart';
 
-const _above = 59.0, _below = 34.0, _backdrop = 700.0;
+const _backdrop = 700.0, _notch = 59.0;
+double _above = 59, _below = 34;
+bool _sideways = false;
 final _pictures = Platform.environment['PAGE_PICTURES'];
 
 String _span(Piece piece) =>
@@ -69,6 +71,14 @@ bool _overlap(Piece piece, Piece bar, bool level) {
       (piece.name != 'a picture' && !level || shared.width > 1);
 }
 
+List<String> _underTheNotch(PageMeasure page, Size screen) => [
+  for (final piece in page.content.followedBy(page.bars))
+    if (_sideways && piece.name.startsWith('"'))
+      if (piece.place.left < _notch - 1 && piece.place.right > 0 ||
+          piece.place.right > screen.width - _notch + 1)
+        '${piece.name} is under the camera',
+];
+
 List<String> _low(WidgetTester tester) => [
   for (final title in find.byType(PhoneTitle).hitTestable().evaluate())
     if (placeOf(title) case final place? when place.top > _above + 24)
@@ -109,6 +119,7 @@ List<String> _otherFades(PageMeasure measure) {
 List<String> _throughTheClock(PageMeasure measure) {
   final scroll = measure.scroll;
   if (scroll == null || !measure.wholePage) return const [];
+  if (_sideways) return const [];
   if (placeOf(scroll)!.top > _above - 1 && !measure.unclipped) return const [];
   var cleared = false;
   scroll.visitAncestorElements((element) {
@@ -150,12 +161,19 @@ void checkPageTops(
   Size screen, {
   double textScale = 1,
   String appearance = 'DARK',
+  Set<String>? only,
 }) {
+  _sideways = screen.width > screen.height && screen.height < 510;
+  if (_sideways) {
+    _above = 0;
+    _below = 21;
+  }
   SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
   final seen = <String>{};
   var opened = 0;
   for (final (index, page) in phonePages.indexed) {
+    if (only?.contains(page.name) == false) continue;
     testWidgets('${page.name} clears its bars', (tester) async {
       await PhoneTour.run(
         tester,
@@ -197,6 +215,7 @@ void checkPageTops(
           if (upward) await reach(top: true);
           found
             ..addAll(_covered(measure, screen, atTop: true, level: page.level))
+            ..addAll(_underTheNotch(measure, screen))
             ..addAll(_low(tester))
             ..addAll(page.flows ? _cut(measure) : const []);
           seen.addAll(measure.kinds);
@@ -234,6 +253,10 @@ void checkPageTops(
         music: page.sampleMusic,
       );
     });
+  }
+  if (only != null) {
+    test('Every page asked for is opened', () => expect(opened, only.length));
+    return;
   }
   test('Every page in the source is opened or named', () {
     if (opened < phonePages.length) {

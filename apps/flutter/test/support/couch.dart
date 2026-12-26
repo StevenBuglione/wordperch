@@ -46,6 +46,7 @@ class Couch {
     Map<String, String> settings = const {},
     double textScale = 1,
     void Function(StudioLibrary library)? before,
+    String state = 'standard',
   }) async {
     screen(tester);
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -56,7 +57,7 @@ class Couch {
       ...settings,
     });
     await storage.isolate(() async {
-      final library = StudioLibrary('standard');
+      final library = StudioLibrary(state);
       before?.call(library);
       final Api api = library.open(
         tv: true,

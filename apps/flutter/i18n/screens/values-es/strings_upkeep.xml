@@ -213,6 +213,8 @@
     <string name="address_off">Desactivar</string>
     <string name="address_off_title">¿Desactivar la dirección segura?</string>
     <string name="address_off_body">Los teléfonos y navegadores que la usan pierden el servidor hasta que los conectes de otra forma. WordPerch olvida la sesión de Tailscale.</string>
+    <string name="address_left">Tu servidor ha cerrado la sesión de Tailscale y nadie puede llegar a él por ahí. Tailscale lo deja en tu lista de máquinas como caducado hasta que lo quites.</string>
+    <string name="address_left_open">Abrir la lista de Tailscale</string>
     <string name="address_own">Esta dirección la configuraste tú. WordPerch la conserva y nunca la cambia.</string>
     <string name="address_away">Tu servidor no responde</string>
     <string name="address_away_note">Puede que se esté reiniciando. Esta página lo sigue buscando.</string>

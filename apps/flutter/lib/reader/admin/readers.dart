@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/reader_link.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/account_rules.dart';
+import '../../ui/readable_text.dart';
 import '../../ui/scan_code.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
@@ -117,9 +118,9 @@ class _Code extends StatelessWidget {
         if (note case final line?) Text(line),
         if (link) ...[
           Center(child: ScanCode(url, w.setupPhoneInviteQr, side: 176)),
-          SelectableText(url),
+          ReadableText(url),
         ],
-        SelectableText(code),
+        ReadableText(code),
         Text(w.readerCodeOnce),
       ],
     );

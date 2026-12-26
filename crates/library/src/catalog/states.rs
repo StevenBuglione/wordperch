@@ -3,6 +3,7 @@ mod measure;
 mod service;
 
 use std::collections::HashMap;
+use std::sync::LazyLock;
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -203,6 +204,7 @@ fn library_state(
         recency: 0,
         started_in: progress.started_in(),
         estimate: progress.estimate(),
+        words: progress.found.as_ref().and_then(|found| found.position.word_count()),
     })
 }
 
@@ -235,6 +237,7 @@ pub fn reading_state(
             recency: known.map_or(0, |state| state.recency),
             started_in: None,
             estimate: false,
+            words: None,
         }),
         None => known,
     })
@@ -284,12 +287,14 @@ fn checkpoint_state(summary: &Summary) -> BookState {
         recency: summary.recency,
         started_in: None,
         estimate: false,
+        words: summary.position.word_count(),
     }
 }
 
-pub fn opened(db: &Connection, principal: &str, within: Option<&View>) -> rusqlite::Result<Vec<(String, i64)>> {
-    let opened = opened_by(within);
-    db.prepare_cached(&format!(
+static OPENED: LazyLock<String> = LazyLock::new(|| opened_sql(""));
+
+fn opened_sql(opened: &str) -> String {
+    format!(
         "SELECT book, max(at) AS last FROM (
              SELECT COALESCE(a.work_id, e.series_id) AS book, c.saved_at AS at
                  FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
@@ -298,15 +303,20 @@ pub fn opened(db: &Connection, principal: &str, within: Option<&View>) -> rusqli
              UNION ALL SELECT b.book_id, p.saved_at FROM audiobook_place p
                  CROSS JOIN audiobook_recording r ON r.id=p.recording_id
                  CROSS JOIN library_copy c ON c.connection_id='native-folders' AND c.upstream_chapter=r.audiobook_id
-                 CROSS JOIN catalog_book b ON b.copy_id=c.id WHERE p.principal_id=?1 AND {opened}
+                 CROSS JOIN catalog_book b ON b.copy_id=c.id WHERE p.principal_id=?1{opened}
              UNION ALL SELECT b.book_id, unixepoch(substr(p.last_read_at, 1, 19))
                  FROM catalog_progress p JOIN catalog_book b ON b.connection_id=p.connection_id
                      AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
-                 WHERE p.principal_id=?1 AND p.pages_read>0 AND {opened}
+                 WHERE p.principal_id=?1 AND p.pages_read>0{opened}
          ) GROUP BY book HAVING last > 0 ORDER BY last DESC, book"
-    ))?
-    .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?)))?
-    .collect()
+    )
+}
+
+pub fn opened(db: &Connection, principal: &str, within: Option<&View>) -> rusqlite::Result<Vec<(String, i64)>> {
+    let limited = within.map(|view| opened_sql(&opened_by(Some(view))));
+    db.prepare_cached(limited.as_deref().unwrap_or(&OPENED))?
+        .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect()
 }
 
 pub fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>, order: &[String]) -> Vec<String> {
@@ -373,6 +383,7 @@ pub fn reading_states_ordered(
                 recency,
                 started_in: None,
                 estimate: false,
+                words: None,
             },
         );
     }

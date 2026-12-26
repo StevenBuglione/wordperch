@@ -186,7 +186,16 @@ pub(super) const PATHS: &[PathItem] = &[
             summary: None,
             description: None,
             needs: Needs::Permission(Permission::ReadOwn),
-            parameters: &[],
+            parameters: &[Parameter {
+                name: "thread",
+                location: Location::Query,
+                required: Some(false),
+                description: Some(
+                    "The chat a call would continue. `answeredBy` then names the account that chat uses.",
+                ),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+            }],
             body: None,
             responses: &[AGENTS, error("401")],
             display: Display::No,
@@ -210,7 +219,16 @@ pub(super) const PATHS: &[PathItem] = &[
                 "Agrees to send the reader's voice and passages to the voice's destination, or takes that back, and can make it the one Talk uses.",
             ),
             needs: Needs::Permission(Permission::ChangeOwn),
-            parameters: &[],
+            parameters: &[Parameter {
+                name: "thread",
+                location: Location::Query,
+                required: Some(false),
+                description: Some(
+                    "The chat a call would continue. `answeredBy` then names the account that chat uses.",
+                ),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+            }],
             body: Some(Body {
                 required: true,
                 content: &[Media {

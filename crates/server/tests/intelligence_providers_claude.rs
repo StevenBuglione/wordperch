@@ -7,7 +7,10 @@ mod support {
 }
 
 mod claude_harness {
+    mod early;
     mod image;
+    mod kept_check;
+    mod launcher;
     mod plan;
     mod refusals;
     mod sign_in;
@@ -83,6 +86,10 @@ struct World {
 }
 
 async fn world() -> World {
+    world_running(VERSION).await
+}
+
+async fn world_running(version: &str) -> World {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(dir.path()).unwrap();
     let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
@@ -98,7 +105,7 @@ async fn world() -> World {
     let facts = ImageFacts {
         image: image.clone(),
         program: "claude".into(),
-        version: VERSION.into(),
+        version: version.into(),
         revision: "r".into(),
         sha256: program_sha(),
         signed: None,
@@ -136,6 +143,7 @@ async fn world() -> World {
 fn quick() -> Times {
     Times {
         status: Duration::from_secs(5),
+        early: Duration::from_secs(3),
         sign_out: Duration::from_secs(5),
         address: Duration::from_secs(5),
         submit: Duration::from_secs(5),
@@ -268,6 +276,7 @@ async fn explain_returns_a_grounded_answer_from_the_readers_plan() {
     assert_eq!(provider.run(unknown).await.unwrap_err().problem, Problem::Unsupported);
     let bob = TaskRequest::new("bob", "explain", vec![PASSAGE.to_owned()]);
     assert_eq!(provider.run(bob).await.unwrap_err().problem, Problem::SignedOut);
+    let provider = world.provider();
     world.status(true, "console");
     let other = TaskRequest::new("ann", "explain", vec![PASSAGE.to_owned()]);
     assert_eq!(provider.run(other).await.unwrap_err().problem, Problem::Account);

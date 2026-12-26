@@ -27,14 +27,14 @@ Follow a book from [Home](../../apps/flutter/lib/reader/home_hero.dart) to the [
 | A plugin or its runtime | [Plugin developer kit](../v2.0/platform/plugin-kit.md) and [its tools](../../tools/plugin-kit), [Publishing a plugin](../v2.0/platform/plugin-publishing.md), [Agent harness contract](../v2.0/platform/harness-contract.md), [Reading aloud](../v2.0/platform/reading-aloud.md), [Background music](../v2.0/platform/background-music.md), [Automations and hooks](../v2.0/platform/automations.md), [Plugin UI as data](../v2.0/platform/plugin-ui.md), [Extension points](../v2.0/platform/extension-points.md), [App store compliance](../v2.0/platform/store-compliance.md), [WebAssembly plugin runtime](../v2.0/platform/wasm-runtime.md), [Core boundary](../v2.0/platform/core-boundary.md), [agent runtime](../v2.0/platform/agent-runtime.md), [recipes for AI programs](../v2.0/platform/agent-recipes.md), [plugin API (WIT)](../../plugins/wit), [SDK](../../plugins/sdk), [Open Library example](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/openlibrary), [host](../../crates/plugins) |
 | Helpers people make themselves | [Design and what is built](../v2.0/platform/creations.md), [keeping them and the timer](../../crates/helpers), [requests](../../crates/http/src/api/helpers), [pages](../../apps/flutter/lib/reader/helpers), [the format](../../crates/creations-api), [reading, checking, describing and running one](../../crates/creations), [examples](../../tests/fixtures/creations) |
 | A library provider or the native protocol | [Provider contract](../v2.0/platform/library-provider.md), [protocol](../v2.0/platform/library-protocol.md), [Kavita provider](../../crates/kavita), [protocol client](../../crates/library-provider-api), [contract tests and reference server](../../crates/testkit/src/library) |
-| AI or optional personal accounts | [Implementation and safety checks](../v2.0/intelligence/implementation.md), [the server's Intelligence](../../crates/intelligence) and device account adapters for [Android](../../apps/flutter/android/app/src/debug/kotlin/wordperch/connector) and [Apple](../../apps/flutter/ios) |
+| AI and its accounts | [Implementation and safety checks](../v2.0/intelligence/implementation.md), [the server's Intelligence](../../crates/intelligence), [its providers](../../crates/providers) and [the app's account screens](../../apps/flutter/lib/reader/intelligence) |
 | Launcher artwork | [App icon masters and exports](../../design/brand) |
 | Fixtures, install or recovery checks | [Synthetic fixtures](../../tests/fixtures), [integration tests](../../tests/integration), [verification commands](../../tools/verify) and [deployment](../../deploy) |
-| Build conventions and dependency versions | [Cargo workspace](../../Cargo.toml), [Nix flake](../../flake.nix) and the Android host's [version catalog](../../apps/flutter/android/gradle/libs.versions.toml) |
+| Build conventions and dependency versions | [Cargo workspace](../../Cargo.toml) and [Nix flake](../../flake.nix) |
 
 ### Repository root
 
-Keep the root for project documentation, tool configuration and commands that run from a fresh checkout. Cargo owns `Cargo.toml`, `Cargo.lock` and `.cargo/`; Nix owns `flake.nix`. `VERSION` is the release version, which Release Please maintains. The Flutter Android host keeps its own Gradle wrapper and version catalog in [apps/flutter/android](../../apps/flutter/android). Docker Compose starts from [compose.yaml](../../compose.yaml). Put optional overrides in [deploy/](../../deploy), developer commands in [tools/](../../tools) and longer guides in [docs/](..).
+Keep the root for project documentation, tool configuration and commands that run from a fresh checkout. Cargo owns `Cargo.toml`, `Cargo.lock` and `.cargo/`; Nix owns `flake.nix`. `VERSION` is the release version, which Release Please maintains. The Flutter Android host keeps its own Gradle wrapper in [apps/flutter/android](../../apps/flutter/android). Docker Compose starts from [compose.yaml](../../compose.yaml). Put optional overrides in [deploy/](../../deploy), developer commands in [tools/](../../tools) and longer guides in [docs/](..).
 
 Local `.dev-stack*` directories hold sample or private Playground state. The default `books/` mount and the server’s `data/` directory can contain personal reading data. Leave these out of Git and preserve them when cleaning build output.
 
@@ -68,7 +68,7 @@ Use [Conventional Commits and the beta release workflow](releases.md). GitHub Ac
 | Scope | Command |
 | --- | --- |
 | Server, Flutter and unsigned Android build checks | `tools/dev/flutter-gate` |
-| Shared reading, format, OPDS, OpenUI, assistant and plugin vectors in the server's crates | `./tools/verify fixture-parity` |
+| Shared reading, format, OPDS, assistant and plugin vectors in the server's crates | `./tools/verify fixture-parity` |
 | Reader and UI | `tools/dev/flutter-review check` |
 | Browser bundle | `tools/dev/flutter-reader` |
 | Server, contract and Dart client | `tools/dev/rust-gate check` |

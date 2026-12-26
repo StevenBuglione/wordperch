@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 
@@ -101,8 +102,8 @@ class AgentRegistry extends StatelessWidget {
         section(w.adminAgentRegistry, w.adminAgentRegistryHelp),
         panel([
           if (registry case final registry?) ...[
-            SelectableText(registry['address'] as String),
-            SelectableText(listText(registry['keyIds'])),
+            ReadableText(registry['address'] as String),
+            ReadableText(listText(registry['keyIds'])),
           ] else
             Text(w.adminAgentRegistryNone),
           actions([

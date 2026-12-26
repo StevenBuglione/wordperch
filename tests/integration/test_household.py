@@ -175,6 +175,25 @@ class HouseholdTest(unittest.TestCase):
             stage()
         self.assertFalse((self.h["BUILDS"] / "230").exists())
 
+    def test_a_server_code_comes_from_the_program_that_runs_the_install(self):
+        answers = '#!/bin/sh\necho "$0 $*" > "$ASKED"\n'
+        asked = self.root / "asked"
+        (self.root / "start").write_text(answers)
+        (self.root / "start").chmod(0o700)
+        with patch.dict(os.environ, {"ASKED": str(asked)}):
+            self.h["recover"]()
+            self.assertEqual(f"{self.root}/start admin recover", asked.read_text().strip())
+            manager = self.root / "manager"
+            manager.write_text(answers)
+            manager.chmod(0o700)
+            with patch.dict(self.h["recover"].__globals__, taken=lambda: True), \
+                    patch.object(self.h["managed"], "command", lambda: manager):
+                self.h["recover"]()
+            self.assertEqual(f"{manager} admin recover", asked.read_text().strip())
+            (self.root / "start").write_text("#!/bin/sh\nexit 2\n")
+            with self.assertRaisesRegex(RuntimeError, "made no code"):
+                self.h["recover"]()
+
     def edit(self):
         with closing(sqlite3.connect(self.db)) as conn:
             conn.executescript("update reader_note set body='later'")
@@ -1657,7 +1676,7 @@ print({str(store)!r})
                 self.h["update"]()
         self.assertEqual(200, self.h["active_build"]())
 
-    def test_phone_rejects_simulator_debug_and_account_preview_binaries(self):
+    def test_phone_rejects_simulator_and_debug_binaries(self):
         helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
         verify = helper["verify_reader_binary"]
         info = dict(CFBundleSupportedPlatforms=["iPhoneOS"], CFBundleExecutable="WordPerch")
@@ -1673,11 +1692,6 @@ print({str(store)!r})
         with self.assertRaisesRegex(RuntimeError, "debug reader"):
             verify(app, info)
         debug.unlink()
-        marker = b"com.wordperch.app.personal.chatgpt.preview.v1"
-        self.assertIn(marker, (ROOT / "apps/flutter/ios/Accounts/PlanDevice.swift").read_bytes())
-        binary.write_bytes(b"prefix" + marker + b"suffix")
-        with self.assertRaisesRegex(RuntimeError, "account preview"):
-            verify(app, info)
         binary.write_bytes(b"")
         with self.assertRaisesRegex(RuntimeError, "Empty"):
             verify(app, info)

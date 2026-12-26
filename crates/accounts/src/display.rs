@@ -1,3 +1,4 @@
+mod lent;
 mod service;
 mod turn;
 
@@ -6,8 +7,9 @@ use wordperch_crypto::tokens::verifier;
 use wordperch_store::CachedReads as _;
 
 use crate::{Error, Result, secret_token};
+pub use lent::{lend_ai, lending_ai, lends_ai};
 pub use turn::{answer, ask_first, asking_first, leave, take};
-pub use wordperch_accounts_api::display::{Candidate, Code, Device, SESSION_SECONDS, Turn};
+pub use wordperch_accounts_api::display::{Candidate, Code, Device, SESSION_SECONDS, Turn, Wishes};
 
 const PAIRING_SECONDS: i64 = 600;
 const REPLAY_SECONDS: i64 = 120;
@@ -56,6 +58,7 @@ pub fn inspect(db: &Connection, code: &str, now: i64) -> Result<Candidate> {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 expires_at: row.get(2)?,
+                ai: None,
             })
         },
     )
@@ -63,7 +66,7 @@ pub fn inspect(db: &Connection, code: &str, now: i64) -> Result<Candidate> {
     .ok_or(failure("display_pairing_invalid"))
 }
 
-pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, ask_first: bool, now: i64) -> Result<()> {
+pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, wishes: Wishes, now: i64) -> Result<()> {
     if inspect(db, code, now)?.id != id {
         return Err(failure("display_pairing_invalid"));
     }
@@ -71,10 +74,7 @@ pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, ask_first
         "UPDATE display_pairing SET principal_id=? WHERE id=?",
         params![user, id],
     )?;
-    if ask_first {
-        turn::expect(db, user, id)?;
-    }
-    Ok(())
+    turn::expect(db, user, id, wishes)
 }
 
 pub fn record_provider_sign_in(db: &Transaction<'_>, reader_token: &str, pairing: &str) -> Result<()> {
@@ -147,8 +147,10 @@ pub fn cancel(db: &Transaction<'_>, id: &str, proof: &str) -> Result<()> {
 }
 
 pub fn list(db: &Connection, user: &str, now: i64) -> Result<Vec<Device>> {
-    let mut query =
-        db.prepare_cached("SELECT id,name,expires_at FROM display_device WHERE principal_id=? AND expires_at>? ORDER BY expires_at DESC,id")?;
+    let mut query = db.prepare_cached(
+        "SELECT id,name,expires_at FROM display_device WHERE principal_id=? AND expires_at>?
+         AND (last_active_at IS NOT NULL OR id NOT IN (SELECT id FROM display_pairing)) ORDER BY expires_at DESC,id",
+    )?;
     let rows = query.query_map(params![user, now], |row| {
         Ok(Device {
             id: row.get(0)?,

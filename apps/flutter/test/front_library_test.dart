@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/offline/downloads.dart';
+import 'package:wordperch_playground/data/offline/kept_item.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/data/offline/saved_copy.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
@@ -26,6 +27,8 @@ class _Downloads extends Fake implements Downloads {
   _Downloads(this.books);
   @override
   final SavedBooks books;
+  @override
+  Future<List<KeptItem>> items() => books.list();
 }
 
 class _Server extends Fake implements Api {
@@ -202,29 +205,16 @@ void main() {
     );
   });
 
-  testWidgets(
-    'a tablet has the front Library and a phone on its side its own',
-    (tester) async {
-      for (final screen in const [Size(874, 402), Size(834, 1194)]) {
-        await _open(
-          tester,
-          FrontServer(FrontServer.shelf(12)),
-          screen: screen,
-          (tour) async {
-            final front = screen.height > 500;
-            expect(
-              find.byType(FrontLibrary),
-              front ? findsOneWidget : findsNothing,
-              reason: '$screen',
-            );
-            expect(
-              find.byType(LibraryGrid),
-              front ? findsNothing : findsOneWidget,
-              reason: '$screen',
-            );
-          },
-        );
-      }
-    },
-  );
+  testWidgets('a tablet and a phone on its side have the front Library', (
+    tester,
+  ) async {
+    for (final screen in const [Size(874, 402), Size(834, 1194)]) {
+      await _open(tester, FrontServer(FrontServer.shelf(12)), screen: screen, (
+        tour,
+      ) async {
+        expect(find.byType(FrontLibrary), findsOneWidget, reason: '$screen');
+        expect(find.byType(LibraryGrid), findsNothing, reason: '$screen');
+      });
+    }
+  });
 }

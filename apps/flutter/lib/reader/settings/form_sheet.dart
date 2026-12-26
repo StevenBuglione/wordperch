@@ -15,8 +15,11 @@ import '../i18n/language.dart';
 import 'heading.dart';
 import 'route.dart';
 
-Future<bool?> showPhoneForm(BuildContext context, Widget form) {
-  return showReaderSheet<bool>(
+Future<bool?> showPhoneForm(BuildContext context, Widget form) =>
+    showPhoneFormOf(context, form);
+
+Future<T?> showPhoneFormOf<T>(BuildContext context, Widget form) {
+  return showReaderSheet<T>(
     context: context,
     constraints: const BoxConstraints(),
     backgroundColor: preferenceBackground(context, sheet: true),

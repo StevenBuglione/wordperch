@@ -28,7 +28,7 @@ class GroupRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final series = group.type == GroupType.series, cover = group.cover;
     final icon = WpGlyph(
-      series ? Icons.collections_bookmark_outlined : Icons.person_outline,
+      series ? Icons.auto_awesome_motion_outlined : Icons.history_edu_outlined,
     );
     final count = group.count;
     final phone = displayOf(context).mobile;
@@ -108,7 +108,7 @@ class _GroupIndex extends State<GroupIndex> {
     if (display.couch) {
       return CouchGroups(widget.session, widget.open, widget.type);
     }
-    if (display.mobile && !display.short) {
+    if (display.mobile) {
       return FrontGroups(
         widget.session,
         widget.open,

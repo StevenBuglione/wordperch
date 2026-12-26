@@ -15,6 +15,7 @@ import '../../ui/pane_stack.dart';
 import '../components.dart';
 import '../composer/book_tint.dart';
 import '../i18n/language.dart';
+import '../intelligence/connect_here.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../wide/column.dart';
@@ -123,7 +124,12 @@ class _JournalPageState extends State<JournalPage> {
   Future<void> _read(Scrap scrap) async {
     final spot = scrap.spot;
     if (spot == null) return widget.note(scrap.id);
-    final opened = await widget.doors.passage(id, spot.href, scrap.quote);
+    final opened = await widget.doors.passage(
+      id,
+      spot.href,
+      scrap.quote,
+      at: spot.start,
+    );
     if (!opened && mounted) toast(context, context.words.pagesPassageAway);
   }
 
@@ -325,7 +331,7 @@ class _JournalPageState extends State<JournalPage> {
   Future<void> _make() async {
     final failed = context.words.pagesWholeFailed;
     final made = await making.make();
-    if (!made && mounted) toast(context, making.trouble ?? failed);
+    if (!made && mounted) tellUnmade(context, making, failed);
   }
 
   Widget _head(BuildContext context, Journal? journal) {

@@ -47,6 +47,12 @@ String arrivingTitle(ReaderStrings w, Arrival arriving) =>
     switch ((arriving.state, arriving.from)) {
       (Arriving.loading, [final one]) => w.libraryLoadingFrom(one),
       (Arriving.loading, _) => w.libraryLoadingBooks,
+      (Arriving.slow, []) when arriving.silentForAWhile => w.librarySilent,
+      (Arriving.slow, [final one]) when arriving.silentForAWhile =>
+        w.librarySilentOne(one),
+      (Arriving.slow, [final one, final two]) when arriving.silentForAWhile =>
+        w.librarySilentTwo(one, two),
+      (Arriving.slow, _) when arriving.silentForAWhile => w.librarySilentSome,
       (Arriving.slow, []) => w.librarySlow,
       (Arriving.slow, [final one]) => w.librarySlowOne(one),
       (Arriving.slow, [final one, final two]) => w.librarySlowTwo(one, two),
@@ -115,7 +121,8 @@ class HomeStatus extends StatelessWidget {
               28,
               22,
               28,
-              60 + PhoneChrome.clearanceOf(context),
+              (displayOf(context).short ? 16 : 60) +
+                  PhoneChrome.clearanceOf(context),
             ),
             child: home == null && !failed
                 ? const CircularProgressIndicator.adaptive()
@@ -270,7 +277,7 @@ class LibraryNotice extends StatelessWidget {
         children: [
           if (loading)
             const CircularProgressIndicator.adaptive()
-          else
+          else if (!d.short)
             ExcludeSemantics(
               child: WpGlyph(
                 icon,
@@ -282,7 +289,7 @@ class LibraryNotice extends StatelessWidget {
                     : 48,
               ),
             ),
-          gap(tv ? 26 : 16),
+          if (loading || !d.short) gap(tv ? 26 : 16),
           if (patient)
             LateWords(Column(mainAxisSize: MainAxisSize.min, children: words))
           else

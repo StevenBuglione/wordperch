@@ -176,6 +176,19 @@ impl World {
         }
     }
 
+    pub(in crate::api) fn rewrite(&self, edition: &str, book: &str, sections: &[(&str, String)]) {
+        self.db.pragma_update(None, "foreign_keys", false).unwrap();
+        for table in ["reading_block", "reading_resource", "reading_chapter"] {
+            let sql = format!("DELETE FROM {table} WHERE edition_id=?");
+            self.db.execute(&sql, [edition]).unwrap();
+        }
+        self.db
+            .execute("DELETE FROM reading_edition WHERE id=?", [edition])
+            .unwrap();
+        self.edition(edition, book, sections);
+        self.db.pragma_update(None, "foreign_keys", true).unwrap();
+    }
+
     fn blocks(&self, edition: &str, spine: i64, (href, text): (&str, &str)) {
         let sql = "INSERT INTO reading_block VALUES(?1,?2,?3,?4,?5,?6,'x')";
         for block in reading_blocks([(href, text)]) {

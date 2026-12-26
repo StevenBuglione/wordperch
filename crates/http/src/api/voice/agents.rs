@@ -15,11 +15,13 @@ use wordperch_voice_api::{
 };
 
 use super::sample::Samples;
-use super::{READER_COOKIE, private};
+use super::{READER_COOKIE, chat, helper, private};
 use crate::Services;
 use crate::api::Api;
+use crate::api::access::Token;
 use crate::api::account::{Call, Stop, ok, trusted, untrusted};
-use crate::api::support::{cookie, error};
+use crate::api::catalog;
+use crate::api::support::{cookie, error, query};
 
 type Agent = Arc<dyn VoiceAgent>;
 
@@ -99,6 +101,22 @@ impl Listed {
         found.agent.abilities().voice(saved)
     }
 
+    fn helped(&self) -> impl Iterator<Item = &str> {
+        let helped = self
+            .found
+            .iter()
+            .filter(|found| helper::answers_for(found.agent.abilities()));
+        helped.map(|found| found.agent.about().id.as_str())
+    }
+
+    fn answered(&self, shown: &mut VoiceAgents, by: Option<&str>) {
+        for id in self.helped() {
+            for agent in shown.agents.iter_mut().filter(|agent| agent.id == id) {
+                agent.answered_by = by.map(str::to_owned);
+            }
+        }
+    }
+
     fn shown(&self, waiting: &[OwnerVoice]) -> VoiceAgents {
         let turn_on = |found: &Found| waiting.iter().find(|voice| found.is(&voice.id)).cloned();
         let hidden = self.withheld.iter().filter(|found| turn_on(found).is_some());
@@ -148,6 +166,7 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
         }),
         reason: found.refusal.as_ref().map(|refusal| refusal.words.clone()),
         turn_on: None,
+        answered_by: None,
         question: found
             .refusal
             .as_ref()
@@ -277,9 +296,22 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Resu
     })
 }
 
+async fn answered_by<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str) -> Option<String> {
+    let token = cookie(&parts.headers, READER_COOKIE).map(|token| Token::of(parts, token.to_owned()))?;
+    let picks = chat::picks(api, reader, query(&parts.uri, "thread")).await.ok()?;
+    let reader = catalog::reader(api, Some(token), false).await.ok()?;
+    let (_, name) = helper::answering(api, &reader, None, picks).await?;
+    Some(name)
+}
+
 async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str) -> Result<Response, Stop> {
     let waiting = private::waiting(api, parts, reader).await?;
-    Ok(ok(&listed(api, reader).await?.shown(&waiting)))
+    let listed = listed(api, reader).await?;
+    let mut shown = listed.shown(&waiting);
+    if listed.helped().next().is_some() {
+        listed.answered(&mut shown, answered_by(api, parts, reader).await.as_deref());
+    }
+    Ok(ok(&shown))
 }
 
 pub(super) async fn agents<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
@@ -387,6 +419,27 @@ mod tests {
             (Some(VoiceProblem::Off), Some(&waiting("far")))
         );
         assert!(listed.pick(Some("far")).is_none(), "it can't be talked to yet");
+    }
+
+    #[test]
+    fn only_a_voice_that_leaves_questions_to_an_account_names_it() {
+        let listed = Listed {
+            found: vec![found("near", None).0, found("helped", None).0],
+            withheld: Vec::new(),
+            chosen: None,
+            first: None,
+            off: false,
+        };
+        assert_eq!(listed.helped().collect::<Vec<_>>(), ["helped"]);
+        let mut shown = listed.shown(&[]);
+        listed.answered(&mut shown, Some("Lantern"));
+        let named = |shown: &VoiceAgents| {
+            let names = shown.agents.iter().map(|agent| agent.answered_by.clone());
+            names.collect::<Vec<_>>()
+        };
+        assert_eq!(named(&shown), [None, Some("Lantern".to_owned())]);
+        listed.answered(&mut shown, None);
+        assert_eq!(named(&shown), [None, None], "no account answers");
     }
 
     #[test]

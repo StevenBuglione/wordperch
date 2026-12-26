@@ -3,8 +3,8 @@ use super::search::{
     about_the_book, clean, echoes_instructions, ends_in_fragment, grounded, loosely_grounded, sentence_with,
     short_label, whole_sentences,
 };
-use super::{AskAnswer, AskMoment, Blocks, Draft, Pending, Prose, STOPPED, UNANSWERED, moment, moment_at, same};
-use crate::rules::pattern::{Case, P, Regex};
+use super::{AskAnswer, AskMoment, Draft, Layout, Pending, Prose, STOPPED, UNANSWERED, moment, moment_at, same};
+use crate::rules::pattern::{Case, P, Regex, contains_ignoring_case};
 use crate::rules::scope::order;
 use crate::rules::text::{remove_suffix, string, trim, u};
 
@@ -14,17 +14,17 @@ impl Pending {
         Self { trusting: true, ..self }
     }
 
+    #[must_use]
+    pub fn pointing(self) -> Self {
+        Self { pointing: true, ..self }
+    }
+
     pub fn without_model(self) -> AskAnswer {
         let base = self.base.clone();
         self.explain(base)
     }
 
-    pub fn finish(
-        self,
-        draft: Result<Option<Draft>, String>,
-        strict: bool,
-        blocks: Blocks,
-    ) -> Result<AskAnswer, String> {
+    pub fn finish(self, draft: Result<Option<Draft>, String>, strict: bool) -> Result<AskAnswer, String> {
         let draft = match draft {
             Err(reason) if reason == STOPPED => return Err(reason),
             Err(reason) if strict => {
@@ -38,18 +38,18 @@ impl Pending {
             Err(_) | Ok(None) => return Err(UNANSWERED.to_owned()),
             Ok(Some(draft)) => draft,
         };
-        let written = self.written(&draft, strict, blocks)?;
+        let written = self.written(&draft, strict)?;
         Ok(self.explain(written))
     }
 
-    fn written(&self, draft: &Draft, strict: bool, blocks: Blocks) -> Result<AskAnswer, String> {
+    fn written(&self, draft: &Draft, strict: bool) -> Result<AskAnswer, String> {
         let parts: Vec<&[u16]> = self.excerpts.iter().map(Vec::as_slice).collect();
         let source = crate::rules::text::join(&parts, "\n");
         let base = &self.base;
         let title = match self.subjects.first() {
             Some(s) => s.clone(),
             None => clean(&u(&draft.title), 60)
-                .filter(|t| self.trusting || crate::rules::pattern::contains_ignoring_case(&source, t))
+                .filter(|t| self.trusting || contains_ignoring_case(&source, t))
                 .map_or_else(|| base.title.clone(), |t| string(&t)),
         };
         let mut facts: Vec<Vec<u16>> = Vec::new();
@@ -81,6 +81,9 @@ impl Pending {
                 && !same(s, &base16)
         });
         let moments = self.draft_moments(draft);
+        if self.pointing && moments.is_empty() {
+            return Err(UNANSWERED.to_owned());
+        }
         let follow_ups: Vec<String> = draft
             .follow_ups
             .iter()
@@ -96,14 +99,13 @@ impl Pending {
                 Ok(base.clone())
             };
         }
-        let components = blocks(draft.open_ui.as_deref());
         Ok(AskAnswer {
             title,
             subtitle: subtitle.map(|s| string(&s)),
             facts: facts.iter().map(|f| string(f)).collect(),
             because: because.map(|b| string(&b)),
-            open_ui: draft.open_ui.clone().filter(|_| !components.is_empty()),
-            components,
+            open_ui: draft.layout.map(|l| l.text_for_older_apps().to_owned()),
+            components: draft.layout.map_or_else(Vec::new, Layout::components),
             moments: if moments.is_empty() {
                 base.moments.clone()
             } else {
@@ -133,6 +135,10 @@ impl Pending {
         self.trusting || !ends_in_fragment(line, source)
     }
 
+    fn names_the_subject(&self, text: &[u16]) -> bool {
+        self.focus.iter().any(|name| contains_ignoring_case(text, name))
+    }
+
     fn draft_moments(&self, draft: &Draft) -> Vec<AskMoment> {
         let mut out: Vec<((i32, bool), AskMoment)> = Vec::new();
         for m in &draft.moments {
@@ -145,9 +151,16 @@ impl Pending {
             let Some(label) = clean(&u(&m.label), 200).map(|l| short_label(&l, 48)) else {
                 continue;
             };
-            if !loosely_grounded(&label, excerpt) {
+            if self.pointing && !self.names_the_subject(&p.text) {
                 continue;
             }
+            let label = if loosely_grounded(&label, excerpt) {
+                label
+            } else if self.pointing {
+                u(self.subjects.first().unwrap_or(&self.base.title))
+            } else {
+                continue;
+            };
             let at = order(p.chapter);
             if out.iter().any(|(known, _)| *known == at) {
                 continue;
@@ -162,14 +175,13 @@ impl Pending {
 
     fn explain(&self, result: AskAnswer) -> AskAnswer {
         let Some(moments) = &self.explained else { return result };
-        let evidence = if moments.len() > 1 && result.components.iter().any(|c| c == "Compare") {
-            "Compare"
+        let layout = if moments.len() > 1 && result.components.iter().any(|c| c == "Compare") {
+            Layout::SummaryCompare
         } else if moments.len() > 1 {
-            "Trail"
+            Layout::SummaryTrail
         } else {
-            "Sources"
+            Layout::SummarySources
         };
-        let lang = format!("root = Stack([Summary(), {evidence}()])");
         let mut chapters: Vec<i32> = Vec::new();
         for m in moments {
             if self.numbered && m.chapter > 0 && !chapters.contains(&m.chapter) {
@@ -178,8 +190,8 @@ impl Pending {
         }
         AskAnswer {
             title: "Your passage".to_owned(),
-            open_ui: Some(lang),
-            components: vec!["Summary".to_owned(), evidence.to_owned()],
+            open_ui: Some(layout.text_for_older_apps().to_owned()),
+            components: layout.components(),
             moments: moments.clone(),
             chapters,
             ..result

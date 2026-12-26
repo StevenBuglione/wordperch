@@ -24,6 +24,22 @@
     <string name="library_keep_on_device">Keep on this device</string>
     <string name="library_removed_from_device">Removed from this device. It's still on your server.</string>
     <string name="library_unsent_place">Your place here hasn't reached your server yet. It stays until it's sent.</string>
+    <string name="library_keep_recording">Keep the recording here</string>
+    <string name="library_remove_recording">Remove the recording</string>
+    <string name="library_keep_listen">Listen without your server.</string>
+    <string name="library_keep_waiting">Waiting… %1$s%</string>
+    <string name="library_keep_waits_wifi">Waiting for Wi-Fi. %1$s% is saved.</string>
+    <string name="library_keep_waits_server">Waiting for your server. %1$s% is saved.</string>
+    <string name="library_keep_large_title">This recording is %1$s</string>
+    <string name="library_keep_large_body">It stays on this device until you remove it.</string>
+    <string name="library_keep_mobile_title">Use mobile data?</string>
+    <string name="library_keep_mobile_body">This recording is %1$s, and you’re not on free Wi-Fi.</string>
+    <string name="library_keep_mobile">Use mobile data</string>
+    <string name="library_keep_stop_title">Stop saving this recording?</string>
+    <string name="library_keep_stop_body">The part saved so far is removed from this device.</string>
+    <string name="library_keep_stop">Stop saving</string>
+    <string name="library_keep_browser">A browser can’t keep recordings. Use the WordPerch app on a phone or tablet.</string>
+    <string name="library_home_offline_heard">You can still read and hear what’s saved on this device.</string>
     <string name="library_no_books">No books yet</string>
     <string name="library_no_books_note">Books in your library appear here. If you expect some, ask the owner to check which libraries you can see.</string>
     <string name="library_no_matches">No matches</string>
@@ -239,6 +255,7 @@
     <string name="library_menu_back_in_continue">Back in Continue reading.</string>
     <string name="library_menu_show_home">Show on Home</string>
     <string name="library_menu_hide_home">Hide from Home</string>
+    <string name="library_menu_original_cover">Use the original cover</string>
     <string name="library_menu_back_on_home">Back on Home.</string>
     <string name="library_menu_hidden_home">Hidden from Home. It stays in your library.</string>
     <string name="library_menu_borrowed_from">Borrowed from %1$s</string>
@@ -629,6 +646,8 @@
     <string name="library_season_new_year_on">A new year begins on %1$s</string>
     <string name="library_season_valentines_on">Valentine’s Day is on %1$s</string>
     <string name="library_season_it_is_school">It’s back-to-school season</string>
+    <string name="library_season_it_is_holidays">It’s still the holidays</string>
+    <string name="library_season_it_is_new_year">It’s a new year</string>
     <string name="library_season_it_is_winter">It’s winter</string>
     <string name="library_season_it_is_spring">It’s spring</string>
     <string name="library_season_it_is_summer">It’s summer</string>
@@ -654,4 +673,12 @@
     <string name="library_own_biography_goes">Your text will be deleted.</string>
     <string name="library_no_picture_found">No picture of this author was found.</string>
     <string name="library_no_biography_found">No biography of this author was found.</string>
+    <string name="library_chapters_correct">Correct chapters…</string>
+    <string name="library_chapters_reason">Correct the chapters of a recording</string>
+    <string name="library_chapters_note">Everyone who can open this recording sees these chapters. The audio file stays as it is.</string>
+    <string name="library_chapters_here">You’re here, at %1$s</string>
+    <string name="library_chapters_rename">Rename…</string>
+    <string name="library_chapters_name">Chapter name</string>
+    <string name="library_chapters_start">Start where I am</string>
+    <string name="library_chapters_changed">The chapters were changed somewhere else. This is how they are now.</string>
 </resources>

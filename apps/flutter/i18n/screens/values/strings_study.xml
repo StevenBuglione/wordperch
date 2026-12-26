@@ -47,7 +47,6 @@
     <string name="study_finding_place">Finding where you left off…</string>
     <string name="study_resume_title">Continue your last quiz?</string>
     <string name="study_resume_progress">You’ve answered %1$d of %2$d. A new quiz replaces this one.</string>
-    <string name="study_progress_ollama">Ollama · %1$s</string>
     <string name="study_preparing_ai">Preparing with AI…</string>
     <string name="study_progress_local">Local · %1$s · Free</string>
     <string name="study_stop_description">Stop generation and use passages</string>

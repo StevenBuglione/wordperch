@@ -5,11 +5,11 @@ import 'package:cupertino_ui/cupertino_ui.dart'
         CupertinoActivityIndicator,
         CupertinoSliverRefreshControl,
         CupertinoAlertDialog,
-        CupertinoDialogAction,
         showCupertinoDialog;
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/dialog_choice.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -156,6 +156,8 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
         constraints: BoxConstraints(
           maxWidth: displayOf(context).couch
               ? 960
+              : SettingsPane.holds(context)
+              ? double.infinity
               : settingsColumn(context, 760),
         ),
         child: Column(
@@ -258,12 +260,12 @@ Future<bool> confirmChange(
             title: dialogWords(title),
             content: dialogWords(detail),
             actions: [
-              CupertinoDialogAction(
+              DialogChoice(
                 isDefaultAction: true,
                 onPressed: () => Navigator.of(c).pop(false),
                 child: dialogWords(context.words.commonCancel),
               ),
-              CupertinoDialogAction(
+              DialogChoice(
                 isDestructiveAction: true,
                 onPressed: () => Navigator.of(c).pop(true),
                 child: dialogWords(accept),

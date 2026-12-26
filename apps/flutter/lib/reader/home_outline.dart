@@ -10,15 +10,15 @@ import 'front/parts.dart';
 import 'i18n/language.dart';
 import 'library_notice.dart';
 import 'page_top.dart';
+import 'wide/opening.dart';
+import 'wide/parts.dart';
+import 'wide/room.dart';
 
 class HomeOutline extends StatelessWidget {
   const HomeOutline(this.shape, {super.key});
   final HomeShape shape;
 
-  static bool fits(BuildContext context) {
-    final d = displayOf(context);
-    return d.mobile && !d.short;
-  }
+  static bool fits(BuildContext context) => displayOf(context).mobile;
 
   @override
   Widget build(BuildContext context) {
@@ -30,29 +30,35 @@ class HomeOutline extends StatelessWidget {
         child: ExcludeSemantics(
           child: IgnorePointer(
             child: ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.topCenter,
-                minHeight: 0,
-                maxHeight: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(height: status > 0 ? status : top),
-                    const PhoneHomeTitle(),
-                    _Settling(
-                      key: style == null
-                          ? null
-                          : GlobalObjectKey((HomeOutline, style)),
-                      child: shape.empty
-                          ? const Padding(
-                              padding: EdgeInsets.only(top: 220),
-                              child: Center(
-                                child: CircularProgressIndicator.adaptive(),
-                              ),
-                            )
-                          : Shimmer(_Blocks(shape)),
-                    ),
-                  ],
+              child: SafeArea(
+                top: false,
+                bottom: false,
+                child: OverflowBox(
+                  alignment: Alignment.topCenter,
+                  minHeight: 0,
+                  maxHeight: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(height: status > 0 ? status : top),
+                      displayOf(context).short
+                          ? WideTitle(context.words.appTabHome)
+                          : const PhoneHomeTitle(),
+                      _Settling(
+                        key: style == null
+                            ? null
+                            : GlobalObjectKey((HomeOutline, style)),
+                        child: shape.empty
+                            ? const Padding(
+                                padding: EdgeInsets.only(top: 220),
+                                child: Center(
+                                  child: CircularProgressIndicator.adaptive(),
+                                ),
+                              )
+                            : Shimmer(_Blocks(shape)),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -130,7 +136,38 @@ class _Blocks extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (shape.book)
+        if (shape.book && displayOf(context).short)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              WideRoom.sideOf(context),
+              WideOpening.above(context),
+              WideRoom.sideOf(context),
+              46,
+            ),
+            child: Row(
+              spacing: WideOpening.gapBeside(context),
+              children: [
+                block(
+                  WideOpening.coverHeight(context) * 2 / 3,
+                  WideOpening.coverHeight(context),
+                  UiCorner.small,
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    line(PhoneText.title, 196),
+                    gap(8),
+                    line(PhoneText.body, 230),
+                    gap(16),
+                    block(330, 3, 2),
+                    gap(14),
+                    block(330, 50, UiCorner.floating),
+                  ],
+                ),
+              ],
+            ),
+          )
+        else if (shape.book)
           Column(
             children: [
               gap(12),
@@ -148,7 +185,12 @@ class _Blocks extends StatelessWidget {
           ),
         for (var i = 0; i < shape.shelves; i++)
           Padding(
-            padding: const EdgeInsets.fromLTRB(UiEdge.page, 0, 0, 46),
+            padding: EdgeInsets.fromLTRB(
+              displayOf(context).short ? WideRoom.sideOf(context) : UiEdge.page,
+              0,
+              0,
+              46,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -160,7 +202,11 @@ class _Blocks extends StatelessWidget {
                   child: Row(
                     spacing: 18,
                     children: [
-                      for (var book = 0; book < 4; book++)
+                      for (
+                        var book = 0;
+                        book < (displayOf(context).short ? 9 : 4);
+                        book++
+                      )
                         block(112, 168, UiCorner.small),
                     ],
                   ),

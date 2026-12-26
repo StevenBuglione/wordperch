@@ -6,6 +6,7 @@ import '../../ui/hold_menu.dart';
 import '../../ui/menu_source.dart';
 import '../../ui/row_ring.dart';
 import '../../ui/wp_glyph.dart';
+import '../settings/pane.dart';
 import '../settings/phone_rows.dart' show CountBadge;
 import '../settings/phone_switch.dart';
 import '../settings/route.dart';
@@ -15,6 +16,8 @@ abstract final class ListMeasure {
   static const start = 18.0, beside = 15.0, end = 22.0, lineEnd = 20.0;
   static const between = 35.0, corner = 26.0;
   static const text = start + tile + beside;
+  static double after(BuildContext context) =>
+      SettingsPane.holds(context) ? 20 : between;
 }
 
 class SettingsGroup extends StatelessWidget {
@@ -54,7 +57,7 @@ class SettingsGroup extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: ListMeasure.between),
+      padding: EdgeInsets.only(bottom: ListMeasure.after(context)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -315,7 +315,7 @@ class _AddMenu extends StatelessWidget {
           ),
           if (desk.session.reader.helpers && !desk.offline)
             PanelLine(
-              title: context.words.helpersMake,
+              title: context.words.helpersTitle,
               leading: icon(Icons.lightbulb_outline),
               run: () => then(() => openHelpers(navigator, desk.session)),
             ),

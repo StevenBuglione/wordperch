@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/readable_text.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
@@ -120,7 +121,7 @@ class _SandboxDetails extends StatelessWidget {
             for (final h in all)
               for (final image in [h['image'], h['previous']])
                 if (image case final Json image)
-                  SelectableText('${h['label']} · ${imageLabel(image)}'),
+                  ReadableText('${h['label']} · ${imageLabel(image)}'),
           ]),
         if (recipes != null && page.api.powers.browse)
           AgentRegistry(recipes['registry'] as Json?, page),

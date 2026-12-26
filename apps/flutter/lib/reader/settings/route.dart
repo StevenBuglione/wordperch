@@ -6,6 +6,7 @@ import '../../kit.dart';
 import '../../ui/full_sheet.dart';
 import '../../ui/ground.dart';
 import '../../ui/reader_sheet.dart';
+import 'pane.dart';
 
 bool inSettingsSheet(BuildContext context) {
   final route = ModalRoute.of(context);
@@ -85,7 +86,7 @@ class SettingsDetail<T> extends PageRoute<T>
 
   @override
   Widget buildContent(BuildContext context) => !sheet
-      ? ToneGround(Tones.of(context).canvas, child: builder(context))
+      ? ToneGround(Tones.of(context).canvas, child: PanePlace(builder(context)))
       : SafeArea(bottom: false, child: settingsBounds(builder(context)));
 
   @override

@@ -6,7 +6,9 @@ This record decides where a reader's own ChatGPT plan may fund a WordPerch reque
 
 **Update · December 17, 2026 · [#260](https://github.com/StevenBuglione/wordperch/issues/260).** The Linux desktop text route, the paired-TV companion practice and their loopback switches were retired with the device-side connector. ChatGPT plan explanations now run through server Codex with model picking ([#241](https://github.com/StevenBuglione/wordperch/issues/241)). The Linux desktop text record below is kept as history. See [Device-side runtime retired](implementation.md#device-side-runtime-retired-2026-12-17).
 
-## Decision
+**What applies today · December 26, 2026.** A reader's plan runs on the household server, in the provider's own program and in a sandbox, on a sign-in the server keeps in that reader's vault. ChatGPT runs this way through Codex, for text and live voice, only for the admin who installs it and signs in with their own plan ([#170](https://github.com/StevenBuglione/wordperch/issues/170), [record](providers.md#chatgpt-and-codex-on-the-household-server)). For every other reader it stays denied, and the server refuses them. Claude runs for each reader who signs in ([record](#each-readers-claude-plan-on-the-household-server)). Phones, browsers and TVs ask the server and hold no plan. The decision below is the one of December 13, kept as history. Where it says that ChatGPT runs only on the reader's own desktop, this paragraph replaces it. Its other denials stand: no plan token in a browser or on a shared screen, and no plan that serves someone else.
+
+## Decision of December 13, 2026
 
 1. **Only the reader's own desktop may hold the credential and send the request.** The one permitted route is Explain on one placed highlight in the opt-in Linux personal preview, on a standalone loopback server with a disposable library. Everyday use on a real library is deferred to [#48](https://github.com/StevenBuglione/wordperch/issues/48) and [#46](https://github.com/StevenBuglione/wordperch/issues/46). This preview was retired in #260.
 2. **The household server, shared screens and browser storage never hold a ChatGPT credential.** Plan-funded requests from or through the household server are **denied**, including server-held plan tokens as proposed in [#96](https://github.com/StevenBuglione/wordperch/issues/96) and [#101](https://github.com/StevenBuglione/wordperch/issues/101). Those proposals may still apply to other providers, local models or API billing, each with its own decision. The one exception is the server's operator: on December 14, 2026 the owner allowed their own ChatGPT plan through the Codex CLI route of [#170](https://github.com/StevenBuglione/wordperch/issues/170), on their own server, behind a switch that is off by default. Every other reader stays denied. The [record](providers.md#chatgpt-and-codex-on-the-household-server) gives the reading and what would lift the denial for them. A reader's own OpenAI API key is API billing, not a plan.
@@ -109,22 +111,11 @@ Added December 13, 2026 by [#69](https://github.com/StevenBuglione/wordperch/iss
 
 ### Native Android and iPhone
 
-| Field | Record |
-| --- | --- |
-| Distribution | Android debug APK only: `accounts()` is null unless `BuildConfig.DEBUG`, and always null on TV. The household build type is not debuggable. iOS requires both `DEBUG` and `WORDPERCH_ACCOUNT_PREVIEW`. The household iPhone update refuses a binary carrying the preview. |
-| Official integration | None qualified. The open-source plan flow documents a `127.0.0.1` callback for desktops, CLIs and the user's own VMs. OpenAI's native mobile sign-in is identity-only for reviewed partner clients. |
-| Account eligibility | Same as desktop text for the account controls. No inference eligibility is claimed. |
-| Request origin | None. The previews list models and manage sessions without generating. |
-| Credential owner | The reader. Android uses an AES-GCM vault wrapped by Keystore and excluded from backups. iOS uses a device-only Keychain item. Neither crosses to the server. |
-| Payment boundary | None, because nothing generates. Listing models sends no reading content. |
-| Revoke path | **Sign out and revoke** in the preview, then ChatGPT **Login connections** if unconfirmed. |
-| Route | **Deferred.** Continue account-only work in [#49](https://github.com/StevenBuglione/wordperch/issues/49) and [#50](https://github.com/StevenBuglione/wordperch/issues/50). A phone may become a requester to the reader's desktop under [#51](https://github.com/StevenBuglione/wordperch/issues/51). |
-| Default-off controls | Build type and compile flags. Release, household and store builds contain no account manager. |
-| Private book | Not applicable. Source-only study is unchanged. |
-| Support wording | “Phones and tablets: account preview in development builds only. No ChatGPT requests.” |
-| Rollback | Revoke each session, then remove or replace the debug build. There is no server migration. |
+No AI sign-in is kept on a phone or tablet, and none sends a request to a provider itself. Its questions go to the household server, like the web reader's. The trials that kept one on the device never reached a release build and are [retired](implementation.md#device-side-runtime-retired-2026-12-17).
 
 ### Household web reader
+
+**History.** This record is about a plan the browser itself would use, which stays denied. A request the web reader sends through the server follows [what applies today](#where-personal-chatgpt-requests-may-run).
 
 | Field | Record |
 | --- | --- |
@@ -138,7 +129,7 @@ Added December 13, 2026 by [#69](https://github.com/StevenBuglione/wordperch/iss
 | Route | **Denied:** server-held or browser-held plan tokens, and plan requests from the household server. **Deferred:** the tab as a requester to the reader's own desktop ([#51](https://github.com/StevenBuglione/wordperch/issues/51)). |
 | Default-off controls | No switch exists. The loopback trial switches were removed in #260. `WORDPERCH_VOICE_TRIAL` is refused with a public origin, path prefix or non-loopback bind. |
 | Private book | **Keep this book private** limits a reader to sources. No model sees the book, wherever it runs. |
-| Support wording | “The website can't use your ChatGPT plan.” |
+| Support wording | None. The earlier wording, “The website can't use your ChatGPT plan”, is no longer true for the admin who installed ChatGPT. |
 | Rollback | Nothing to roll back. Reading and source-only study are unaffected. |
 
 ### Paired TV
@@ -188,6 +179,8 @@ None of these pages addresses a kept developer test profile specifically. This e
 - **Key.** It is a personal key made by OAuth PKCE, with a USD 0.01 limit and no reset. The limit is read back on every run. It can reach only `meta/muse-ember-1.1:free` through the `meta` endpoint, and send only the fixed fictional sentence.
 - **Sign-out.** Delete the profile folder to erase the local key. Disabling or deleting it at [OpenRouter keys](https://openrouter.ai/settings/keys) is a separate step for the owner. Local erasure is not revocation.
 
+**Live chat lab.** Added December 23, 2026 for [#227](https://github.com/StevenBuglione/wordperch/issues/227). The [live chat lab](provider-lab.md#live-chat-lab) keeps its Claude and ChatGPT sign-ins the way any WordPerch server does, inside a server of its own: ChatGPT's in that server's vault, Claude's in a volume of the lab's own Podman store, all under `~/.local/state/wordperch/lab/chat`. The owner makes each one in the lab's `setup`. The Codex lab profile above is never given to it. `sign-out` is a separate step. The refusals are tested in [`test_chat_lab.py`](../../../tools/dev/test_chat_lab.py).
+
 **Claude lab.** The Claude reader lab is not part of the current server. It kept one lab reader's Claude sign-in in that reader's own volume. The volume was named with a key kept under `~/.local/state/wordperch/lab`, exactly as a server names reader volumes. Anthropic's installer placed the binary in `~/.local/state/wordperch/lab/claude-install`, so the developer's own `~/.local/bin`, `~/.claude` and `PATH` stayed untouched. Every lab step ran Claude only on the [agent runtime](../platform/agent-runtime.md#claude-on-the-runtime), in rootless Podman or Docker, behind the Anthropic-only egress proxy container. Its `--check` proved this without an account: a probe stood in for Claude in the same container, then Claude reported its status in an empty volume. Its `--sign-out` ran Claude's own `claude auth logout`, then required a signed-out status and a failed Explain before removing the volume and the kept folder. If a kept lab sign-in remains, sign out at claude.ai.
 
 ## Denied combinations and their tests
@@ -200,12 +193,10 @@ None of these pages addresses a kept developer test profile specifically. This e
 | Antigravity before the owner approves it, before the reader agrees, for someone under 18, or with a tool that isn't WordPerch's. | [`harness_plugin/antigravity.rs`](../../../crates/server/tests/harness_plugin/antigravity.rs) |
 | Antigravity live voice before the owner agrees to its points, for any other reader or administrator, twice at once, or after it is turned off. | [`harness_plugin/antigravity_voice.rs`](../../../crates/server/tests/harness_plugin/antigravity_voice.rs) |
 | A Claude binary that is wrapped, patched or unpublished, a shared or ambient profile, an API key or Console sign-in, any tool, MCP server, hook, skill or plugin source in the session, a passage on the command line, or an answer after cancellation. One reader finishing, redeeming or using another reader's sign-in or profile. A TV starting Claude's sign-in. | [`providers_claude.rs`](../../../crates/server/tests/intelligence_providers_claude.rs) `only_anthropics_unmodified_program_is_accepted`, `the_process_boundary_is_fixed`, `a_stopped_explain_kills_its_container`; [`readers.rs`](../../../crates/providers/tests/readers.rs) |
-| A debug or account-preview binary reaching the household iPhone, or any preview reaching a household release. | [`test_household.py`](../../../tests/integration/test_household.py) `test_phone_rejects_simulator_debug_and_account_preview_binaries`, `test_rejects_mixed_incomplete_or_preview_flutter_packages_before_selection` |
+| A debug binary reaching the household iPhone, or any preview reaching a household release. | [`test_household.py`](../../../tests/integration/test_household.py) `test_phone_rejects_simulator_and_debug_binaries`, `test_rejects_mixed_incomplete_or_preview_flutter_packages_before_selection` |
 | A kept developer lab sign-in reaching a server, release or household build. Lab servers get a temporary `HOME`. The server ignores a host Codex CLI. Voice is off without its loopback switch. The household update refuses previews. | The server's `voice_trial` switch, [`test_household.py`](../../../tests/integration/test_household.py). Profile refusal and `--sign-out` tests arrive with the #54 profile. |
 
 The rows for real passages, the plan trial, the desktop account bridge and study after switching the personal route off were removed with their tests in #260. The voice opt-in and per-session grant rows went with the voice lab.
-
-**Retired gates.** The account previews' release-build and TV gate and the browser offer check belonged to the earlier clients. They are not part of the Flutter clients.
 
 ## Needs provider clarification
 

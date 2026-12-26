@@ -5,7 +5,8 @@ use rusqlite::Connection;
 
 use crate::fitting::NATIVE;
 
-use super::{BOOK_COLUMNS, Book, JOINED, View, added, marks, placements, read_book, scoped};
+use super::visible::view_allows;
+use super::{BOOK_COLUMNS, Book, JOINED, PREFERENCE, View, added, marks, placements, read_book, scoped};
 
 const PRIVATE: &str =
     "(b.connection_id='native-folders' AND EXISTS(SELECT 1 FROM private_copy own WHERE own.id=b.copy_id))";
@@ -81,6 +82,28 @@ pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Opt
         |r| read_book(r, 21),
     )
     .optional()
+}
+
+pub(super) fn copies_open_to(db: &Connection, person: &str, id: &str) -> rusqlite::Result<Vec<(String, Book)>> {
+    db.prepare_cached(&format!(
+        "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=?
+         AND b.copy_id NOT IN (SELECT own.id FROM private_copy own WHERE own.owner_id<>?) ORDER BY {PREFERENCE}"
+    ))?
+    .query_map([id, person], |r| Ok((r.get(19)?, read_book(r, 21)?)))?
+    .collect()
+}
+
+pub fn book_of(db: &Connection, person: &str, id: &str) -> rusqlite::Result<Option<Book>> {
+    Ok(copies_open_to(db, person, id)?.into_iter().next().map(|(_, book)| book))
+}
+
+pub fn view_book(this: &View, db: &Connection, person: &str, id: &str) -> rusqlite::Result<Option<Book>> {
+    for (_, copy) in copies_open_to(db, person, id)? {
+        if view_allows(this, db, &copy)? {
+            return Ok(Some(copy));
+        }
+    }
+    Ok(None)
 }
 
 pub fn book_by_copy(db: &Connection, id: &str, copy: &str) -> rusqlite::Result<Option<Book>> {

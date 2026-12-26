@@ -132,7 +132,7 @@ sentence is all the editing most people need.
 Nobody looks for a word they don't know, so there are three doors, each naming what a reader gets:
 
 - **Home, once.** After the third finished book, a quiet card: "A short book every Sunday?" Closing it closes it for good.
-- **A chat's plus menu**: "Make a helper", next to "Talk about a book".
+- **A chat's plus menu**: "Helpers", next to "Talk about a book".
 - **Settings**: "Helpers", next to Inbox.
 
 The Helpers page starts with the reader's own, each with its newest result or the question it's waiting on. More to try follow.
@@ -216,7 +216,7 @@ away gives one missed run, never a pile. Times are in the reader's own time zone
 
 ## What is stored
 
-This is the design. `V145` has the tables as built.
+This is the design. `V147` has the tables as built.
 
 | Table | Holds | Kept |
 |---|---|---|
@@ -302,6 +302,7 @@ AI was asked.
 | There was no timer for a reader, only for a plugin. | Closed: helpers have one of their own, `helper_due`. `schedule.fired` can come from it when automations join. |
 | The length of some books isn't known until the server has read them. | They're left out and counted: "12 books have no known length yet." A plugin can fill it in. |
 | A date or a length in a message comes out bare: "about 120 minutes". | The value keeps its kind, and the app or the message writer says it in the reader's language. Before the first piece ships. |
+| A helper can neither add a note nor add a book to a collection, and no piece below had it. | Both go with piece 2: they need the same collection choice. Each is listed under Changes and can be undone. |
 | Nothing finds the places in a book today. People are found without an AI, places aren't. | Built with piece 4, and tried on real books before The journey is offered. |
 | Places have an order in the story and no position on a map. | The journey is drawn as a path. A real map would need outside facts, and a plugin can offer that. |
 
@@ -312,7 +313,7 @@ Each piece is something a reader can use by itself.
 | # | What a reader gets | What it takes | Size |
 |---|---|---|---|
 | 1 | **Helpers without an AI**: Sunday pick, A line for the morning, Nearly done, and with them A year of books and Waiting the longest. The sentence with tappable words, preview, changes, undo, pause, remove. The page, the door on Home and in Settings, rows on Home for phone, web and TV. | Tables and one migration, the library behind the proof's `Library` trait, the timer, messages, the API, five screens. | Large |
-| 2 | **Helpers that notice**: Read in order, More by writers I like. Automations join the page. | The outbox target, the collection choice, a waiting helper's question. | Small |
+| 2 | **Helpers that notice**: Read in order, More by writers I like. A helper can add a note, or a book to a collection. Automations join the page. | The outbox target, the collection choice, notes and collections with undo, a waiting helper's question. | Small |
 | 3 | **Make your own by talking**, and change one by talking. | The five tools, the card in a chat, the plus menu. Needs a look at how often drafts are right, with the owner's yes for live requests. | Medium |
 | 4 | **Suspects and The journey**: a book's page, a chapter's end, the TV's pause view. | Asking through the gate, the second check, the place rule in SQL, the one pill. A finder of place names for The journey, which can come later than Suspects. | Large |
 | 5 | **Word cards and Book club page.** | The record of looked-up words, forms, connections. | Medium |

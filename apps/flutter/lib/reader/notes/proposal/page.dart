@@ -7,9 +7,11 @@ import '../../../domain/proposal/local.dart';
 import '../../../domain/proposal/validation.dart';
 import '../../../domain/study_entry.dart';
 import '../../../kit.dart';
+import '../../../ui/readable_text.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
+import '../placed.dart';
 import 'card.dart';
 import 'words.dart';
 
@@ -236,7 +238,7 @@ class _Review extends State<ProposalPage> {
                                   child: text(status!, 15, height: 1.4),
                                 ),
                               if (asText)
-                                SelectableText(
+                                ReadableText(
                                   w.plainProposal(widget.selection, result),
                                   style: type(
                                     onPhone(context, 17, 16),
@@ -335,7 +337,10 @@ class _Selected extends StatelessWidget {
         spacing: 6,
         children: [
           text(
-            [if (n.location.isNotEmpty) n.location, kind].join('  ·  '),
+            [
+              if (n.location.isNotEmpty) n.placeIn(context.words),
+              kind,
+            ].join('  ·  '),
             13,
             color: muted,
           ),

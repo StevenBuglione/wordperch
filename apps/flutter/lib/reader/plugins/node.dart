@@ -1,12 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/api.dart';
 import '../../data/discovery.dart' show items;
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
-import '../i18n/language.dart';
+import '../leaving.dart';
 
 typedef PluginAction = void Function(Json node, {bool? on, String? value});
 
@@ -84,12 +85,10 @@ class ViewPart extends StatelessWidget {
         );
       case 'link':
         final raw = node['url'] as String;
-        final target = Uri.tryParse(raw);
+        final target = outsideAddress(raw);
         if (tv ||
             target == null ||
             !target.isScheme('https') ||
-            target.host.isEmpty ||
-            target.userInfo.isNotEmpty ||
             raw.length > 2000) {
           return const SizedBox.shrink();
         }
@@ -98,19 +97,7 @@ class ViewPart extends StatelessWidget {
           child: OutlinedButton.icon(
             icon: const WpGlyph(Icons.open_in_new),
             label: Text(label, semanticsLabel: 'Open $label in browser'),
-            onPressed: () async {
-              try {
-                if (await launchUrl(
-                  target,
-                  mode: LaunchMode.externalApplication,
-                )) {
-                  return;
-                }
-              } on Object catch (_) {}
-              if (context.mounted) {
-                toast(context, context.words.clientCouldnTOpenTheLink);
-              }
-            },
+            onPressed: () => unawaited(leaveFor(context, target)),
           ),
         );
       case 'progress':

@@ -23,7 +23,6 @@
     <string name="helpers_door_ask">¿Un libro corto cada domingo?</string>
     <string name="helpers_door_note">Un ayudante puede elegir uno de tus estantes.</string>
     <string name="helpers_door_close">No, gracias</string>
-    <string name="helpers_make">Crear un ayudante</string>
     <string name="helpers_alerts">Mensajes de ayudantes</string>
     <string name="helpers_pause_one">Poner en pausa %1$s</string>
     <string name="helpers_paused_one">%1$s está en pausa</string>

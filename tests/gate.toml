@@ -103,6 +103,7 @@ files = [
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",
   "tests/integration/voice_peer.js",
+  "tests/integration/wording.py",
 ]
 
 # Checks a person starts, and why the gate doesn't.
@@ -192,8 +193,8 @@ files = ["tests/integration/music_files_upgrade.py"]
 [[by_hand]]
 why = "needs an Android emulator, a simulator, a TV or an iPhone"
 files = [
-  "apps/flutter/ios/AccountsTests/PlanChecks.swift",
   "apps/flutter/ios/RunnerTests/RunnerTests.swift",
+  "apps/flutter/ios/SoundsTests/SoundChecks.swift",
   "apps/flutter/ios/VoiceTests/CallChecks.swift",
   "tests/integration/flutter_android_editor.py",
   "tests/integration/flutter_android_focus.py",

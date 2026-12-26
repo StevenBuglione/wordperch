@@ -14,6 +14,7 @@ import '../../../kit.dart';
 import '../../../ui/notebook/visuals/finished_book_body.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
+import '../../intelligence/connect_here.dart';
 import '../doors.dart';
 import '../rows.dart';
 import '../visual_words.dart';
@@ -100,7 +101,7 @@ class _WholeBookViewState extends State<WholeBookView> {
   Future<void> _again() async {
     final failed = context.words.pagesWholeFailed;
     final made = await making.make();
-    if (!made && mounted) toast(context, making.trouble ?? failed);
+    if (!made && mounted) tellUnmade(context, making, failed);
   }
 
   Future<void> _from(List<NoteSource> sources) async {
@@ -117,7 +118,12 @@ class _WholeBookViewState extends State<WholeBookView> {
         widget.open(id);
       case {'href': final String href} when href.isNotEmpty:
         final book = origin['book'] as String? ?? about;
-        final opened = await widget.doors.passage(book, href, null);
+        final opened = await widget.doors.passage(
+          book,
+          href,
+          null,
+          at: (origin['start'] as num?)?.toInt(),
+        );
         if (!opened && mounted) toast(context, context.words.pagesPassageAway);
       case {'kind': 'message', 'thread': final String thread}:
         widget.doors.chat?.call(thread);

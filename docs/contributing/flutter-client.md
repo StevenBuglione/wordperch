@@ -214,7 +214,7 @@ Tablets, wide browser windows and TV keep `ReaderAskHost`, `AskPage`, `AskWorksp
 `ChatRooms` holds what the page shows and `ChatStage` moves between the list, a book's page and the open chat. `PaneStack` in `lib/ui` does the sliding, the edge swipes and the covers and titles that belong to two pages at once.
 
 - **Player.** The bar above the tabs is always the book being read, from the same `shelfPlayer` and `ScrollingPhoneBar` as the other tabs. `ChatDesk.fold` carries how far it has folded, so the round button beside it can take the place Search has elsewhere. Nothing else belongs in that bar.
-- **Thinking.** `lib/reader/thinking` shows what a model does before it answers ([#218](https://github.com/StevenBuglione/wordperch/issues/218)). One quiet line waits above the answer, opens in place and stays as "Thought for 10 s · Read 3 chapters". The rules are in `lib/domain/thinking.dart`: `ThinkingLog` collects the live events, `Thinking.saved` reads a stored answer, and `ThinkingPace` holds each thing in the line long enough to read. The server decides what may be shown. The app adds nothing and hides nothing. `words.dart` puts the server's step labels in the reader's language and shows a label it doesn't know as sent, so add a phrase there when the server gets a new step. With no thinking and no steps, the line has nothing to open and the answer takes its place.
+- **Thinking.** `lib/reader/thinking` shows what a model does before it answers ([#218](https://github.com/StevenBuglione/wordperch/issues/218)). One quiet line waits above the answer, opens in place and stays as "Thought for 10 s · Read 3 chapters". The rules are in `lib/domain/thinking.dart`: `ThinkingLog` collects the live events, `Thinking.saved` reads a stored answer, and `ThinkingPace` holds each thing in the line long enough to read. The server decides what may be shown. The app adds nothing and hides nothing. `words.dart` puts the server's step labels in the reader's language and shows a label it doesn't know as sent, so add a phrase there when the server gets a new step. With no thinking and no steps, the line has nothing to open and the answer takes its place. A TV shows no thinking. `one_line.dart` gives it the step that runs now, or that the answer waits its turn.
 - **Place in a chat.** `ChatPlace` in `lib/reader/composer/place.dart` keeps the page where the reader left it. A new question starts at the top. While the reader is scrolled up, or has opened the thinking of an answer, growth below doesn't move the page. The events carry no history, so after a lost connection the app stops adding to an answer it has only part of and shows the whole answer when it is saved.
 - **Write button.** `lib/reader/composer/write_button.dart` is the round button beside the tabs. It goes back to the chat just left when that chat has unsent text, then to an unsent new chat, then to an empty one. During a call it shows the voice and returns to the call.
 - **Swipe.** A swipe from the trailing edge brings back the chat just left, with or without text. Android can claim that edge for its own Back, so the write button and the row have to be enough without it.
@@ -241,7 +241,7 @@ Run `lib/chat_preview.dart` to review it. The `heavy` states hold 65 chats, 47 o
 flutter run -d web-server --target=lib/chat_preview.dart
 ```
 
-The states that start with Thinking replay a scripted model from `lib/studio/chat_preview/thinking` through the same events a server sends, so they show the real chat and call screens. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-failed`, `think-voice` and `think-picture`. Add `:wait` to send the question yourself and `:lead` for a chat that already has an answer.
+The states that start with Thinking replay a scripted model from `lib/studio/chat_preview/thinking` through the same events a server sends, so they show the real chat and call screens. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-failed`, `think-voice` and `think-picture`. Add `:wait` to send the question yourself and `:lead` for a chat that already has an answer. The preview opens as a phone. Add `view=tablet`, `view=web` or `view=tv` for the other layouts. A TV names each step in one line and shows no thinking.
 
 Three things need work outside the app before they are real. Photos and files need an upload in the chat API, so the app doesn't offer them. The thinking level needs a field in the AI model choice, so it stays hidden. The server keeps no voice conversation, so ending a call only adds it to the chat in the preview.
 
@@ -282,16 +282,6 @@ Run `tests/integration/flutter_activity.py` with the release build. A synthetic 
 Open Settings → Intelligence or connect from the chat model menu. The server supplies available providers and sign-in methods. A paired screen can request a phone link. Only the signed-in reader can redeem it, submit a code or disconnect an account. The browser removes the reference from the address before showing the confirmation. Closing a pending sign-in cancels its flow, including when the initial response arrives late.
 
 Run `tests/integration/flutter_accounts.py` against the release build. It reads a real empty catalog from the temporary server, then uses a browser double for one-time handoff and cancellation. Service workers are blocked in this check so interception also covers repeat visits in WebKit. The offline suite runs with service workers enabled. `test/reader_accounts_test.dart` exercises connection methods and paired screen restrictions. These checks do not qualify any live provider.
-
-### Local account controls
-
-Before signing out, changing servers or reviewing profile deletion, the reader checks device accounts by slot. The entire status check has three seconds. Unchecked accounts stay visible. If the initial check finds nothing to review, the reader continues immediately. Opening an account limits the controls to disconnection and reminders. Returning from that detail always requires the reader to decide whether to continue, even after the last connection is gone.
-
-Model capabilities distinguishes what the connection allows from the access granted to the reader. Opening the disclosure makes no model request. `test/reader_personal_test.dart` and `test/reader_personal_controls_test.dart` check rejected actions, model choice and revocation warnings with a simulated local account. `test/reader_departure_test.dart` exercises partial and stalled responses, Back, cancellation and removal across the handheld, tablet and web sizes.
-
-The three ChatGPT slots keep their own model preferences. Only the current menu’s opaque choices can be submitted. Switching slots discards the old list. Removing an OpenRouter key from a device leaves provider access unchanged. An unconfirmed revocation stays visible until the reader explicitly dismisses its warning.
-
-The device accounts come from the native account preview on Android and iOS. The desktop connector, WordPerch Personal, its practice launchers, the passage approval window and the paired-computer pages were retired in #260. See the [implementation record](../v2.0/intelligence/implementation.md#device-side-runtime-retired-2026-12-17).
 
 ## Model selection and free models
 
@@ -487,6 +477,8 @@ Home shows an active TV. Open Remote from Devices or a live TV, or use Read on i
 
 Run `python3 tests/integration/flutter_owner.py` after building the release web bundle and packaged server. It uses a temporary owner and synthetic reader on loopback, changes one download permission, freezes the temporary Home layout, verifies a storage limit and opens invitation sign-in in a separate guest context. Other administration writes, including plugin approval and preparation requests, use test doubles. Do not use a household session for these tests.
 
+Run `python3 tests/integration/flutter_settings_wide.py` the same way for Settings on wide screens. At 1440, 1194 and 834 points wide it opens every row and every page of Your server, goes back with Escape and with the browser, reloads pages by their address, searches by keyboard, closes the sheets, and connects a sample TV with its AI switch. It also checks that the offer to open Your server without a code shows only to a reader who has the admin open.
+
 ## Listen
 
 The reader starts paused. Speech follows the current chapter in short ranges, using the existing voice and rate preferences. Android and Apple clients use platform channels to their system synthesizers. The browser uses Web Speech. Word events only advance the checkpoint for the active utterance. Canceled speech cannot advance the position.
@@ -664,10 +656,13 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 
 With a screen reader's tree on, each text field is a real input that the browser focuses at once. Flutter 3.50.3 starts to listen a few frames later and then writes the field's old text back. On a busy computer that erased the first letters of about one try in ten at a person's speed in Chromium, up to 0.6 seconds after focus, and about half of what a password manager filled in. In Playwright's WebKit 27.2 it erased them in nearly every try that began at the moment of focus, and in none that began 0.1 seconds later. In Safari on the iPhone simulator, with its own keyboard, 16 of 34 tries lost everything without the script and none of 35 with it. Without the tree Flutter makes the input itself, and nothing was lost.
 
-`web_reader/typing.js` refuses that one write and tells Flutter what the field holds. It watches a single field from focus until Flutter listens, the field loses focus or 3 seconds pass. The typed text can be a password. What is typed stays in the field. The script remembers only the text from before the focus, in memory, to recognise that write, and drops it when the watch ends. It never stores, logs or sends anything. Writes after Flutter listens always go through, so the app can clear or change a field. One case stays open: text filled into a field that loses focus again before Flutter listens to it. Flutter never opens that field, so it keeps its old text.
+`web_reader/typing.js` refuses that one write and tells Flutter what the field holds. It watches a single field from focus until Flutter listens, the field loses focus or 3 seconds pass. The typed text can be a password. What is typed goes to its own field and nowhere else. The script remembers only the text from before the focus, in memory, to recognise that write, and drops it when the watch ends. It never stores, logs or sends anything. Writes after Flutter listens always go through, so the app can clear or change a field.
 
-- `python3 tests/integration/typing_handover.py` plays Flutter's part, with no server or built reader. It covers early keys, deleting, clearing on purpose, composing accents and Japanese, and moving between fields.
+A program can also fill a field and go on to the next one, or press a button, before Flutter listens. Flutter never opens a field that has lost focus, so it would keep its old text. The script then hands the text to the app at once, with the middle of the field, the text from before and whether it is a password field. `takeLeftText` in `lib/ui/left_text.dart` finds the field at that place and fills it as if someone had typed, without moving the focus. It refuses when no field is there, when something covers it, when it can't be edited, when only one of the two hides its text, and when the app has changed its text meanwhile. Filling both sign-in fields in one go lost 8 of 8 usernames in WebKit 27.2 before this ([#366](https://github.com/StevenBuglione/wordperch/issues/366)), and pressing Sign in at once lost both texts every time.
+
+- `python3 tests/integration/typing_handover.py` plays Flutter's part, with no server or built reader. It covers early keys, deleting, clearing on purpose, composing accents and Japanese, leaving a field at once, and moving between fields. `test/left_text_test.dart` covers the app's part.
 - `python3 tests/integration/flutter_typing.py` types into the reader's sign-in page with and without the script.
+- `flutter_safari.py --typing` fills both sign-in fields in the iPhone simulator's Safari, run like the [Safari launch check](#safari-launch-on-apple-simulators). A script in the page fills them the way a password manager does, after tapping the middle of the screen as VoiceOver does to turn the tree on. It fills both fields before Flutter gets a turn, once with **Sign in** pressed later and once in the same go, and once with a turn between the fields. In Safari on iOS 27.2, on December 26, 2026, none of 60 fields lost its text with the script and all 60 did without it. No real password manager and no VoiceOver took part.
 
 Run both in Chromium and with `--engine webkit` after changing the script and on every Flutter upgrade. `flutter_typing.py` fails when nothing is lost without the script: then remove `typing.js` and both tests. `test_typing_workaround.py` runs in the gate and fails when the pinned Flutter version changes, until the version in `typing.js` says it was tested again.
 
@@ -730,26 +725,6 @@ Practice uses a temporary list. Again puts a prompt at the end. Only the separat
 - `ask_controller.dart` uses the server’s conversation service. An unprompted page open requests no generation. Qualification of provider sign-in, model execution, voice and rich answers remains separate.
 
 
-## Apple account preview
-
-The Apple account sources live in the [iOS host](../../apps/flutter/ios). `tools/dev/flutter-native` builds them into the app. `tools/dev/verify-ios-accounts` runs the synthetic Swift checks, which stay out of the app target.
-
-The Flutter target matches the existing iOS 17 minimum. The debug simulator supports the optional ChatGPT account controls, browser callback and Keychain slots. Both the native module and Dart entry point require the preview flag. Ordinary debug and unsigned release builds leave it off. Use the Mac through the approved remote workflow.
-
-```sh
-tools/dev/verify-ios-accounts
-WORDPERCH_ACCOUNT_PREVIEW=1 tools/dev/flutter-native simulator
-python3 tests/integration/flutter_apple.py
-```
-
-The first check uses signed synthetic identities. The simulator rehearsal restores reader state and checks Inbox delivery. Neither check spends an allowance or qualifies real Apple sign-in.
-
-## Android account preview
-
-Android phone and tablet debug builds reuse the existing account runtime, Android Keystore and external browser. The Flutter channel carries the server origin, reader, account command and a bounded reply. Credentials stay in the native vault. Signing out of the reader does not transfer an account to the next reader. TV hides the preview, and release and profile builds omit the runtime.
-
-Run the phone check below to check ChatGPT slot switching, OpenRouter visibility and Back without starting authorization. It uses a disposable emulator and synthetic server. This does not qualify real sign-in or personal inference.
-
 ## Native checks
 
 The default mobile entry point delegates to `lib/native_main.dart`. Studio starts from `lib/studio.dart` on the web. The production builds stage an isolated copy without synthetic jackets. Read the beta version from the repository and set `WORDPERCH_BUILD_NUMBER` explicitly for a planned release. The local test default is 201. These commands build candidates only.
@@ -765,7 +740,7 @@ tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_focus
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
-Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the account preview, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The focus check presses Tab on the welcome page of the emulator build and fails if most of the screen changes: Android lays a light highlight over a focused view, and here that view is the whole app, so `MainActivity` turns it off. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the language choice, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The focus check presses Tab on the welcome page of the emulator build and fails if most of the screen changes: Android lays a light highlight over a focused view, and here that view is the whole app, so `MainActivity` turns it off. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
 
 ### Android TV compatibility
 
@@ -895,6 +870,6 @@ Reject results with a `failure` field. Report the sample count and the 95th perc
 
 The native host keeps the session cookie in protected storage bound to the server origin. A fresh iOS install uses its own Keychain namespace. The standard release requires HTTPS. The `tv-household` release allows HTTP only to `127.0.0.1` or `localhost`, with no subdomains, and only on Leanback displays, for the household TV's port forward. A phone, a background refresh or a stored address cannot enable this exception. Debug builds use their own development policy.
 
-Run `tools/dev/flutter-native tv-household` for the separate unsigned TV build. It uses the released application ID and excludes the account preview. Do not distribute the TV build publicly. The normal Android release remains `tools/dev/flutter-native android`. Neither command signs, installs or changes a running device.
+Run `tools/dev/flutter-native tv-household` for the separate unsigned TV build. It uses the released application ID. Do not distribute the TV build publicly. The normal Android release remains `tools/dev/flutter-native android`. Neither command signs, installs or changes a running device.
 
 Keep native plugin dependencies under review. The AppFlowy dependency tree includes a keyboard plugin that still requires CocoaPods. Neither native host contains a second reader UI.

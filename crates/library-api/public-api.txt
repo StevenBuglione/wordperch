@@ -39,6 +39,7 @@ catalog::query::pub type Writers = HashMap < String , Vec < (String , String) > 
 catalog::query::trait QueryCalls< D : Db >
 catalog::query::trait QueryCalls< D : Db >::fn book (db : & D :: Conn , connection : & str , id : & str) -> Result < Option < Book > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn book_by_copy (db : & D :: Conn , id : & str , copy : & str) -> Result < Option < Book > , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn book_of (db : & D :: Conn , person : & str , id : & str) -> Result < Option < Book > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn fts_query (text : & str , columns : Option < & str >) -> Option < String >
 catalog::query::trait QueryCalls< D : Db >::fn genre_spellings (db : & D :: Conn , name : & str) -> Result < Vec < String > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn keep_series_total (db : & D :: Conn , connection : & str , upstream : & str , total : Option < i32 > , summary : Option < & str > , now : i64 ,) -> Result < () , D :: Error >
@@ -49,8 +50,9 @@ catalog::query::trait QueryCalls< D : Db >::fn series_of (this : & View , db : &
 catalog::query::trait QueryCalls< D : Db >::fn series_total (db : & D :: Conn , connection : & str , id : & str , now : i64) -> Result < Option < SeriesTotal > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_allows (this : & View , db : & D :: Conn , book : & Book) -> Result < bool , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_authors (this : & View , db : & D :: Conn) -> Result < Vec < Author > , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn view_book (this : & View , db : & D :: Conn , person : & str , id : & str) -> Result < Option < Book > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_books (this : & View , db : & D :: Conn , query : & Query) -> Result < Page , D :: Error >
-catalog::query::trait QueryCalls< D : Db >::fn view_borrows (this : & View , db : & D :: Conn , connection : & str , book : & str) -> Result < bool , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn view_borrows (this : & View , db : & D :: Conn , lender : & str , book : & str) -> Result < bool , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_briefs (this : & View , db : & D :: Conn , books : & [& str]) -> Result < HashMap < String , Brief > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_counts (this : & View , db : & D :: Conn , query : & Query , groups : & [& [String]]) -> Result < Vec < i64 > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_genres (this : & View , db : & D :: Conn) -> Result < Vec < Genre > , D :: Error >
@@ -60,6 +62,7 @@ catalog::query::trait QueryCalls< D : Db >::fn view_permits (this : & View , boo
 catalog::query::trait QueryCalls< D : Db >::fn view_series (this : & View , db : & D :: Conn , matched : Option < & str >) -> Result < Vec < Series > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_shown (this : & View , db : & D :: Conn) -> Result < Shown , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_visible_books (this : & View , db : & D :: Conn , ids : & [String]) -> Result < Vec < String > , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn view_whole_books (this : & View , db : & D :: Conn , ids : & [String]) -> Result < Vec < String > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_writers (this : & View , db : & D :: Conn , books : & [& str]) -> Result < Writers , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn writers_of (this : & View , db : & D :: Conn , books : & [String]) -> Result < HashMap < String , Vec < String > > , D :: Error >
 catalog::search::trait Search< D : Db >
@@ -67,8 +70,9 @@ catalog::search::trait Search< D : Db >::fn nearest_spelling (query : & str , na
 catalog::search::trait Search< D : Db >::fn view_authors_matching (this : & View , db : & D :: Conn , text : & str) -> Result < Vec < Author > , D :: Error >
 catalog::search::trait Search< D : Db >::fn view_names (this : & View , db : & D :: Conn) -> Result < Vec < String > , D :: Error >
 catalog::states::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Position { pub percent : i32 , pub chapter : Option < i32 > , pub chapters : i32 , pub minutes_left : i32 , pub minutes : i32 , pub words_left : i32 , pub words : i32 , pub chapter_words_left : Option < i32 > , }
+catalog::states::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct WordCount { pub whole : i32 , pub left : i32 , }
 catalog::states::# [derive (Debug , Clone , Copy)] pub struct LivePlace < 'a > { pub connection : & 'a str , pub place : & 'a ProgressLocator , }
-catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct BookState { pub status : & 'static str , pub percent : i32 , pub recency : i64 , pub started_in : Option < String > , pub estimate : bool , }
+catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct BookState { pub status : & 'static str , pub percent : i32 , pub recency : i64 , pub started_in : Option < String > , pub estimate : bool , pub words : Option < WordCount > , }
 catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct LibraryProgress { pub library : String , pub percent : i32 , pub finished : bool , pub at : i64 , pub found : Option < Located > , }
 catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Located { pub place : ReadPlace , pub reach : i64 , pub position : Position , }
 catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SectionWords { pub href : String , pub length : i64 , pub words : i64 , }
@@ -76,6 +80,7 @@ catalog::states::# [derive (Debug , Clone)] pub struct Summary { pub edition : S
 catalog::states::const CHAPTER_MIN_CHARS: i64
 catalog::states::impl LibraryProgress::fn estimate (& self) -> bool
 catalog::states::impl LibraryProgress::fn started_in (& self) -> Option < String >
+catalog::states::impl Position::fn word_count (& self) -> Option < WordCount >
 catalog::states::pub type OrderedStates = (HashMap < String , BookState > , Vec < String >) ;
 catalog::states::trait States< D : Db >
 catalog::states::trait States< D : Db >::fn keep_library_place (db : & D :: Conn , principal : & str , book : & str , chapter : & str , live : LivePlace < '_ > ,) -> Result < () , D :: Error >
@@ -103,6 +108,7 @@ catalog::sync::trait Sync< D : Db >::fn browsable (db : & D :: Conn , principal 
 catalog::sync::trait Sync< D : Db >::fn done (db : & D :: Conn , principal : & str , connection : & str , done : usize) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn fill_isbn13 (db : & D :: Conn , connection : & str) -> Result < usize , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn finish (db : & D :: Conn , sync : Finish < '_ > , now : i64) -> Result < () , D :: Error >
+catalog::sync::trait Sync< D : Db >::fn libraries (db : & D :: Conn , principal : & str , connection : & str) -> Result < Option < Vec < String > > , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn listed (db : & D :: Conn , principal : & str , connection : & str , series : & [SeriesListing] , limit : Option < AgeLimit > ,) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn outdated (db : & D :: Conn , connection : & str) -> Result < bool , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn ready (db : & D :: Conn , principal : & str , connection : & str) -> Result < bool , D :: Error >
@@ -150,13 +156,16 @@ copies::trait Copies< D : Db >::fn open_to_all (db : & D :: Conn , book : & str)
 copies::trait Copies< D : Db >::fn open_to_sources (db : & D :: Conn , connection : & str , chapter : & str) -> Result < bool , D :: Error >
 copies::trait Copies< D : Db >::fn private (db : & D :: Conn , work : & str) -> Result < bool , D :: Error >
 cover_checks::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum CoverState { None , Replaced , Original , }
+cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Cut { pub book : String , pub series : String , pub chapter : String , pub file : Option < String > , pub shown : Shown , }
 cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Due { pub copy : String , pub series : String , pub chapter : String , pub changed : String , }
 cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Judged { pub copy : String , pub digest : Vec < u8 > , pub borrowed : bool , }
 cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Printed { pub copy : String , pub digest : Vec < u8 > , pub print : Vec < u8 > , pub borrowed : bool , pub author : String , pub series : Option < String > , }
 cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Seen { pub digest : Vec < u8 > , pub checked : Option < Checked > , }
+cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Shown { pub copy : String , pub digest : Vec < u8 > , pub changed : String , }
 cover_checks::fn judged_anew (printed : Vec < Printed >) -> Vec < Judged >
 cover_checks::impl CoverState::const fn name (self) -> & 'static str
 cover_checks::trait CoverChecks< D : Db >
+cover_checks::trait CoverChecks< D : Db >::fn all_shown (db : & D :: Conn) -> Result < Vec < Shown > , D :: Error >
 cover_checks::trait CoverChecks< D : Db >::fn choose_cover (db : & D :: Conn , principal : & str , book : & str , original : bool , now : i64) -> Result < () , D :: Error >
 cover_checks::trait CoverChecks< D : Db >::fn cover_states (db : & D :: Conn , principal : & str , books : & [& str]) -> Result < HashMap < String , CoverState > , D :: Error >
 cover_checks::trait CoverChecks< D : Db >::fn due (db : & D :: Conn , view : & View , after : Option < & str > , limit : usize , now : i64) -> Result < Vec < Due > , D :: Error >
@@ -164,6 +173,7 @@ cover_checks::trait CoverChecks< D : Db >::fn due_count (db : & D :: Conn , view
 cover_checks::trait CoverChecks< D : Db >::fn ever_seen (db : & D :: Conn , view : & View) -> Result < bool , D :: Error >
 cover_checks::trait CoverChecks< D : Db >::fn keep (db : & D :: Conn , book : & Due , seen : Option < & Seen > , now : i64) -> Result < () , D :: Error >
 cover_checks::trait CoverChecks< D : Db >::fn keep_borrowed (db : & D :: Conn , judged : & [Judged]) -> Result < usize , D :: Error >
+cover_checks::trait CoverChecks< D : Db >::fn perhaps_cut (db : & D :: Conn , view : & View) -> Result < Vec < Cut > , D :: Error >
 cover_checks::trait CoverChecks< D : Db >::fn printed (db : & D :: Conn) -> Result < Vec < Printed > , D :: Error >
 cover_checks::trait CoverChecks< D : Db >::fn replaced_file (db : & D :: Conn , copy : & str , digest : & [u8]) -> Result < Option < Due > , D :: Error >
 events::# [derive (Debug , Clone , Copy)] pub struct Event < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub subject : & 'a str , pub book : & 'a str , pub data : & 'a str , }
@@ -285,7 +295,7 @@ home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Stopped { pub href : String , pub offset : i32 , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Writer { pub id : serde_json :: Value , pub name : String , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Summary { pub edition : String , pub author : Option < String > , pub href : Option < String > , pub percent : i32 , pub checkpoint : bool , pub position : Position , pub recency : i64 , pub offset : i32 , pub saved_at : i64 , }
-home::cinema::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Home { pub device_name : Option < String > , pub reader_name : String , pub can_read : bool , pub featured : Option < Book > , pub books : Vec < Book > , pub notes : Vec < Entry > , pub presentation : Option < () > , pub reading : Vec < Book > , pub up_next : Vec < Book > , pub catch_up : Vec < CatchUp > , pub passage : Option < Passage > , pub shelves : Vec < Shelf > , # [serde (skip_serializing_if = "Option::is_none")] pub highlight : Option < BroughtBack > , pub library_offline : bool , pub no_library : bool , # [serde (skip_serializing_if = "Option::is_none")] pub arriving : Option < Arriving > , # [serde (skip_serializing_if = "Vec::is_empty")] pub arriving_from : Vec < String > , }
+home::cinema::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] # [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] pub struct Home { pub device_name : Option < String > , pub reader_name : String , pub can_read : bool , pub featured : Option < Book > , pub books : Vec < Book > , pub notes : Vec < Entry > , pub presentation : Option < () > , pub reading : Vec < Book > , pub up_next : Vec < Book > , pub catch_up : Vec < CatchUp > , pub passage : Option < Passage > , pub shelves : Vec < Shelf > , # [serde (skip_serializing_if = "Option::is_none")] pub highlight : Option < BroughtBack > , pub library_offline : bool , pub no_library : bool , # [serde (skip_serializing_if = "Option::is_none")] pub arriving : Option < Arriving > , # [serde (skip_serializing_if = "Vec::is_empty")] pub arriving_from : Vec < String > , # [serde (skip_serializing_if = "std::ops::Not::not")] pub silent_for_a_while : bool , }
 home::cinema::impl Book::fn cinema (id : & str , title : & str , library : & str , summary : Option < & Summary > , cover_path : String) -> Self
 home::cinema::impl Book::fn from_library (self , progress : LibraryProgress) -> Self
 home::cinema::impl Book::fn recorded (self , recording : Recording) -> Self
@@ -378,13 +388,13 @@ members::trait Members< D : Db >::fn unlink_account (db : & D :: Conn , reader :
 notebook::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Span < 'a > { pub limit : i64 , pub before : i64 , pub after : & 'a str , }
 notebook::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Grade { pub review_id : String , pub revision : i32 , pub recalled : bool , pub operation_id : String , }
 notebook::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Review { pub id : String , pub revision : i32 , pub streak : i32 , pub due_at : i64 , pub due : bool , }
+notebook::# [derive (Debug , Clone , PartialEq , Eq)] pub struct NoteText { pub quote : String , pub body : String , pub chapter : Option < i32 > , pub edition : String , pub href : String , pub start : i32 , }
 notebook::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Noted { pub book : String , pub edition : String , }
 notebook::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Entry { pub id : String , pub title : String , pub book_title : String , pub chapter : String , pub body : String , pub created_at : i64 , pub kind : & 'static str , pub quote : Option < String > , pub book_id : Option < String > , pub href : Option < String > , pub revision : Option < i32 > , pub review : Option < Review > , pub placement : Option < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub author : Option < String > , }
 notebook::# [derive (Debug , Clone , Serialize)] pub struct Page { pub notes : Vec < Entry > , pub more : bool , pub forms : serde_json :: Value , }
 notebook::impl Entry::fn own (n : Note , book_title : String , review : Option < Review >) -> Self
 notebook::impl Entry::fn study (id : String , title : String , book_title : String , chapter : String , body : String , created_at : i64 ,) -> Self
 notebook::pub type Card = (String , String , Option < i32 > , String , String , i32 , i64) ;
-notebook::pub type NoteText = (String , String , Option < i32 >) ;
 notebook::pub type Within < 'a > = Option < & 'a [String] > ;
 notebook::trait Notebook< D : Db >
 notebook::trait Notebook< D : Db >::fn book_of_review (db : & D :: Conn , principal : & str , review : & str) -> Result < Option < String > , D :: Failure >
@@ -404,11 +414,13 @@ notes::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] 
 notes::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Note { pub id : String , pub book_id : String , pub href : String , pub start : i32 , pub end : i32 , pub quote : String , pub body : String , # [serde (default)] pub chapter : Option < i32 > , pub created_at : i64 , pub updated_at : i64 , # [serde (default)] pub placement : Option < String > , # [serde (default = "first_revision")] pub revision : i32 , # [serde (default , skip_serializing_if = "Option::is_none")] pub author : Option < String > , }
 notes::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Spot { pub href : String , pub start : i32 , pub end : i32 , pub text : String , pub chapter : Option < i32 > , }
 notes::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Noted { pub book : String , pub notes : i64 , pub updated_at : i64 , }
-notes::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Draft { pub id : String , pub book_id : String , pub href : String , pub start : i32 , pub end : i32 , pub quote : String , pub body : String , pub chapter : Option < i32 > , pub from_device : Option < String > , pub created_at : i64 , }
+notes::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Draft { pub id : String , pub book_id : String , # [serde (skip)] pub edition : String , pub href : String , pub start : i32 , pub end : i32 , pub quote : String , pub body : String , pub chapter : Option < i32 > , pub from_device : Option < String > , pub created_at : i64 , }
 notes::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Revision { pub revision : i32 , pub body : String , pub quote : String , pub chapter : Option < i32 > , pub reason : String , pub created_at : i64 , pub current : bool , pub merged : Option < String > , }
 notes::# [derive (Debug , Clone , Serialize)] pub struct Review { pub note : Note , pub spot : Option < Spot > , }
 notes::# [derive (Debug , Clone , Serialize)] pub struct Revisions { pub revisions : Vec < Revision > , }
 notes::const fn first_revision () -> i32
+notes::fn called (number : Option < i32 > , title : Option < & str >) -> Option < String >
+notes::fn only_a_number (title : & str) -> bool
 notes::impl Note::fn stored (& self) -> serde_json :: Value
 notes::trait Notes< D : Db >
 notes::trait Notes< D : Db >::fn book_of (db : & D :: Conn , note : & str) -> Result < String , D :: Failure >

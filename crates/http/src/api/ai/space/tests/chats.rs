@@ -300,3 +300,18 @@ async fn an_old_chat_with_a_step_of_a_tool_that_is_gone_still_opens() {
         "[Used Show a card: A quiz card]\n\nHere is a quiz."
     );
 }
+
+#[tokio::test]
+async fn an_open_chat_readies_its_own_account_for_its_own_reader_and_asks_nothing() {
+    let world = World::new();
+    let ready = async |reader: &str, body: Value| world.send(reader, Method::POST, "me/ai/ready", Some(&body)).await.0;
+    let chosen = json!({"account": "account:large", "model": "any"});
+    assert_eq!(ready(ANN, chosen).await, 204);
+    assert_eq!(*world.script.readied.lock().unwrap(), [format!("large for {ANN}")]);
+    assert_eq!(ready(ANN, json!({"account": "account:nobody"})).await, 204);
+    assert_eq!(ready(ANN, json!({"account": "auto"})).await, 204);
+    assert_eq!(ready(ANN, json!({"reader": "someone else"})).await, 400);
+    assert_eq!(world.script.readied.lock().unwrap().len(), 1);
+    assert_eq!(world.requests(), 0);
+    assert_eq!(world.count("SELECT count(*) FROM ai_thread"), 0);
+}

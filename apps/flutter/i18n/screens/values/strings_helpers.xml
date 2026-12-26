@@ -23,7 +23,6 @@
     <string name="helpers_door_ask">A short book every Sunday?</string>
     <string name="helpers_door_note">A helper can pick one from your shelves.</string>
     <string name="helpers_door_close">No, thanks</string>
-    <string name="helpers_make">Make a helper</string>
     <string name="helpers_alerts">Messages from helpers</string>
     <string name="helpers_pause_one">Pause %1$s</string>
     <string name="helpers_paused_one">%1$s is paused</string>

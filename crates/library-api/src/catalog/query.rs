@@ -243,6 +243,7 @@ pub trait QueryCalls<D: Db> {
     fn qualify(id: &str) -> String;
     fn parse(id: &str) -> Option<&str>;
     fn view_visible_books(this: &View, db: &D::Conn, ids: &[String]) -> Result<Vec<String>, D::Error>;
+    fn view_whole_books(this: &View, db: &D::Conn, ids: &[String]) -> Result<Vec<String>, D::Error>;
     fn fts_query(text: &str, columns: Option<&str>) -> Option<String>;
     fn view_books(this: &View, db: &D::Conn, query: &Query) -> Result<Page, D::Error>;
     fn view_counts(this: &View, db: &D::Conn, query: &Query, groups: &[&[String]]) -> Result<Vec<i64>, D::Error>;
@@ -257,7 +258,8 @@ pub trait QueryCalls<D: Db> {
     fn view_permits(this: &View, book: &Book) -> bool;
     fn view_allows(this: &View, db: &D::Conn, book: &Book) -> Result<bool, D::Error>;
     fn view_shown(this: &View, db: &D::Conn) -> Result<Shown, D::Error>;
-    fn view_borrows(this: &View, db: &D::Conn, connection: &str, book: &str) -> Result<bool, D::Error>;
+    fn view_borrows(this: &View, db: &D::Conn, lender: &str, book: &str) -> Result<bool, D::Error>;
+    fn view_book(this: &View, db: &D::Conn, person: &str, id: &str) -> Result<Option<Book>, D::Error>;
     fn series_of(
         this: &View,
         db: &D::Conn,
@@ -266,6 +268,7 @@ pub trait QueryCalls<D: Db> {
     ) -> Result<Vec<(String, String)>, D::Error>;
     fn writers_of(this: &View, db: &D::Conn, books: &[String]) -> Result<HashMap<String, Vec<String>>, D::Error>;
     fn book(db: &D::Conn, connection: &str, id: &str) -> Result<Option<Book>, D::Error>;
+    fn book_of(db: &D::Conn, person: &str, id: &str) -> Result<Option<Book>, D::Error>;
     fn book_by_copy(db: &D::Conn, id: &str, copy: &str) -> Result<Option<Book>, D::Error>;
     fn rule_condition(rules: &crate::shelves::Rules, connection: &str, reader: &str, wpm: i64, today: i64)
     -> Condition;

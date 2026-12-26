@@ -55,6 +55,7 @@ class SampleTalk {
         {'id': 'alto', 'name': 'Alto'},
         {'id': 'bass', 'name': 'Bass'},
       ],
+      more: {'answeredBy': 'Claude'},
     ),
     _agent(
       'codex',

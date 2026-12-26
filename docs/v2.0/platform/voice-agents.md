@@ -325,7 +325,7 @@ ChatGPT's voice runs in a sandbox with a home folder of its own, made fresh for 
 
 What is made early is the empty home, the network, the proxy and the tools bridge. The program doesn't start. The home holds no sign-in, no tools token is made, nothing is sent to OpenAI, and none of the reader's allowance is used. Those still wait for the call.
 
-Nothing is made for a reader who couldn't call right now: Talk is off, they haven't agreed, the voice is the owner's alone, it is switched off, or they are signed out. There is at most one home per reader. One call uses it, and it goes with that call. An unused one goes after two minutes, or at once when the reader signs out or starts another Codex task that takes it. If it can't be filled, the call makes another.
+Nothing is made for a reader who couldn't call right now: Talk is off, they haven't agreed, the voice is the owner's alone, it is switched off, or they are signed out. There is at most one home per reader, shared with [a chat that opens](../intelligence/providers.md#ready-before-the-first-question). One call or answer uses it, and it goes with that. An unused one goes after two minutes, or at once when the reader signs out or starts another Codex task that takes it. If it can't be filled, the call makes another.
 
 The log has one line for each opening, `a call with ChatGPT opened`, with the time spent on the tools, the container, the program and the sound.
 
@@ -651,8 +651,10 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 
 - **Spoken actions are tested with typed-out sentences only.** How well a real service hears them, and whether it
   proposes the right name, needs a live check. They work by voice, not in the text field.
-- **Nothing here has run against a real service.** Every test uses stand-ins and synthetic audio. The realtime
-  translator accepts both common spellings of the events, but each service needs its own check.
+- **Only Antigravity's voice has a real call on record**, from December 24, 2026
+  ([what it showed](../intelligence/providers.md#antigravity-in-real-calls)). ChatGPT's voice and an owner's own service
+  have none. Every automated test uses stand-ins and synthetic audio. The realtime translator accepts both common
+  spellings of the events, but each service needs its own check.
 - **No real voice has opened a conversation yet.** Speaking first, picking up the story after a question and ending on a
   yes are tested with scripted voices only.
 - **Text messages only.** A service that sends audio as binary WebSocket messages isn't supported.

@@ -16,8 +16,6 @@ class EdgePicture extends StatefulWidget {
     required this.people,
     required this.moments,
     required this.left,
-    this.deeds = const [],
-    this.lit = 0,
     this.open,
     this.title,
     super.key,
@@ -25,8 +23,6 @@ class EdgePicture extends StatefulWidget {
   final List<EdgeChapter> chapters;
   final List<EdgePerson> people;
   final List<EdgeMoment> moments;
-  final List<EdgeDeed> deeds;
-  final int lit;
   final String? open, title;
   final double left;
 
@@ -56,7 +52,7 @@ class _EdgePictureState extends State<EdgePicture>
 
   int? get chapter => switch (held) {
     final slice? => layout.slices[slice].chapter,
-    _ => moment?.chapter ?? (widget.lit > 0 ? widget.lit : null),
+    _ => moment?.chapter,
   };
 
   @override
@@ -101,8 +97,7 @@ class _EdgePictureState extends State<EdgePicture>
       layout = EdgeLayout(widget.chapters);
       held = null;
     }
-    if (oldWidget.lit != widget.lit ||
-        oldWidget.open != widget.open ||
+    if (oldWidget.open != widget.open ||
         oldWidget.people.map((p) => p.id).join() !=
             widget.people.map((p) => p.id).join()) {
       held = null;
@@ -176,19 +171,11 @@ class _EdgePictureState extends State<EdgePicture>
     if (held case final slice?) {
       final number = layout.slices[slice].chapter;
       final title = layout.chapters.firstWhere((c) => c.number == number).title;
-      final deed = _deed(number);
-      if (deed != null && presence[slice] > 0) {
-        return (words: deed, quoted: false);
-      }
       return title.isEmpty ? null : (words: title, quoted: false);
     }
-    if (moment case final open?) return (words: open.quote, quoted: true);
-    final deed = _deed(widget.lit);
-    return deed == null ? null : (words: deed, quoted: false);
+    final open = moment;
+    return open == null ? null : (words: open.quote, quoted: true);
   }
-
-  String? _deed(int number) =>
-      widget.deeds.where((d) => d.chapter == number).firstOrNull?.words;
 
   void _hold(Offset at, EdgeGeometry geometry) {
     if (layout.slices.isEmpty) return;
@@ -252,8 +239,7 @@ class _EdgePictureState extends State<EdgePicture>
     final scope = StageScope.of(context);
     final scaler = MediaQuery.textScalerOf(context);
     final least = scaler.scale(42) + scaler.scale(17) * 1.4 + 40;
-    final speaks =
-        widget.deeds.isNotEmpty || widget.open != null || held != null;
+    final speaks = widget.open != null || held != null;
     final needed = least + (speaks ? scaler.scale(66) + 26 : 0);
     final room = whole.height - needed;
     final crowded = speaks && room < 100;
@@ -281,12 +267,7 @@ class _EdgePictureState extends State<EdgePicture>
         setSaying(saying, free, scope.look, scaler);
     final said = _saying;
     final set = said == null ? null : put(said);
-    final deepest = [
-      set?.tall ?? 0,
-      if (moment == null)
-        for (final deed in widget.deeds)
-          put((words: deed.words, quoted: false)).tall,
-    ].fold(0.0, math.max);
+    final deepest = set?.tall ?? 0;
     final alone = math.max(0.0, above - least - 14) * .86;
     final told = math.max(0.0, free.height - deepest) * .5;
     return AnimatedBuilder(
@@ -314,6 +295,7 @@ class _EdgePictureState extends State<EdgePicture>
                       layout: layout,
                       people: widget.people,
                       title: widget.title,
+                      low: whole.height < 430,
                       chapter: number == null
                           ? null
                           : scope.copy.chapter(number),

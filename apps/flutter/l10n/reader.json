@@ -347,10 +347,6 @@
     "en": "Edit provider",
     "es": "Editar proveedor"
   },
-  "clientEligibleModelsCanReadImagesAndReply": {
-    "en": "Eligible models can read images and reply in text. Live voice and image generation are unavailable through this sign-in.",
-    "es": "Los modelos compatibles pueden leer imágenes y responder con texto. Este inicio de sesión no permite conversar por voz en directo ni generar imágenes."
-  },
   "clientEnableTheOperatorPlanFirst": {
     "en": "Enable the operator plan first.",
     "es": "Activa primero el plan del operador."
@@ -783,10 +779,6 @@
     "en": "Passage sent to Notebook.",
     "es": "Pasaje enviado al cuaderno."
   },
-  "clientPersonalCredits": {
-    "en": "Personal credits",
-    "es": "Créditos personales"
-  },
   "clientPluginPackagesCanBeUpTo64MB": {
     "en": "Plugin packages can be up to 64 MB.",
     "es": "Los paquetes de complementos pueden ocupar hasta 64 MB."
@@ -910,10 +902,6 @@
   "clientRestoreThisVersion": {
     "en": "Restore this version?",
     "es": "¿Restaurar esta versión?"
-  },
-  "clientRestricted": {
-    "en": "Restricted",
-    "es": "Restringido"
   },
   "clientRetryThisGrade": {
     "en": "Retry this grade",
@@ -1062,14 +1050,6 @@
   "clientTTFOTFWOFFOrWOFF2UpTo": {
     "en": "TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. Your server keeps them private to your account.",
     "es": "TTF, OTF, WOFF o WOFF2 de hasta 10 MB cada una. Añade solo fuentes que tengas derecho a usar. Se guardan en tu servidor y solo tú tienes acceso a ellas."
-  },
-  "clientTestedForExplain": {
-    "en": "Tested for Explain",
-    "es": "Probado para Explicar"
-  },
-  "clientTextImagesAndRecordedAudioDependOn": {
-    "en": "Text, images and recorded audio depend on the model and route. Live conversation requires separate support.",
-    "es": "El texto, las imágenes y el audio grabado dependen del modelo y la ruta. La conversación en directo requiere compatibilidad adicional."
   },
   "clientTextView": {
     "en": "Text view",
@@ -1787,6 +1767,10 @@
     "en": "Back to where you were",
     "es": "Volver a donde estabas"
   },
+  "liveGoBack": {
+    "en": "Go back",
+    "es": "Volver"
+  },
   "voiceMoved": {
     "en": "Moved in the book.",
     "es": "Has cambiado de lugar en el libro."
@@ -2491,13 +2475,29 @@
     "en": "Get a code",
     "es": "Obtener un código"
   },
+  "ownerCodeProgram": {
+    "en": "With the wordperch command",
+    "es": "Con el comando wordperch"
+  },
   "ownerCodeDocker": {
     "en": "With Docker",
     "es": "Con Docker"
   },
   "ownerCodeFolder": {
-    "en": "Or in the server’s folder",
-    "es": "O en la carpeta del servidor"
+    "en": "With the start script in the server’s folder",
+    "es": "Con el script start en la carpeta del servidor"
+  },
+  "adminOwnerAccessNote": {
+    "en": "If nobody can open Your server any more, run this on the computer that runs it and enter the code on the sign-in page.",
+    "es": "Si ya nadie puede abrir Tu servidor, ejecuta esto en el equipo donde está y escribe el código en la página de inicio de sesión."
+  },
+  "setupPhoneOwnerRun": {
+    "en": "For a new code, run this on the computer that runs your server:",
+    "es": "Para obtener un código nuevo, ejecuta esto en el equipo donde está tu servidor:"
+  },
+  "setupPhoneOwnerRunOne": {
+    "en": "For a new code, run the one that fits on the computer that runs your server:",
+    "es": "Para obtener un código nuevo, ejecuta el que corresponda en el equipo donde está tu servidor:"
   },
   "ownerCodeCopy": {
     "en": "Copy command",
@@ -6227,6 +6227,10 @@
     "en": "When you talk, your voice and passages you’ve read go to %1$s.",
     "es": "Cuando hablas, tu voz y pasajes que ya leíste se envían a %1$s."
   },
+  "talkAnsweredBy": {
+    "en": "Questions about your books are answered by your %1$s account.",
+    "es": "Las preguntas sobre tus libros las responde tu cuenta de %1$s."
+  },
   "talkService": {
     "en": "Voice service",
     "es": "Servicio de voz"
@@ -6378,6 +6382,22 @@
   "libraryLoadingFrom": {
     "en": "Loading books from %1$s",
     "es": "Cargando libros de %1$s"
+  },
+  "librarySilent": {
+    "en": "Your library isn’t answering",
+    "es": "Tu biblioteca no responde"
+  },
+  "librarySilentOne": {
+    "en": "%1$s isn’t answering",
+    "es": "%1$s no responde"
+  },
+  "librarySilentTwo": {
+    "en": "%1$s and %2$s aren’t answering",
+    "es": "%1$s y %2$s no responden"
+  },
+  "librarySilentSome": {
+    "en": "Some libraries aren’t answering",
+    "es": "Algunas bibliotecas no responden"
   },
   "librarySlowOne": {
     "en": "%1$s is slow to answer",
@@ -6938,6 +6958,66 @@
   "ownerLibraryMoveNote": {
     "en": "You check the new one first. Until then, everything stays as it is.",
     "es": "Primero compruebas el nuevo. Hasta entonces, todo sigue igual."
+  },
+  "ownerLibraryMoveCheck": {
+    "en": "Check the new Kavita",
+    "es": "Comprobar el nuevo Kavita"
+  },
+  "ownerLibraryMoveOther": {
+    "en": "This looks like a different Kavita from the one you use now.",
+    "es": "Parece un Kavita distinto del que usas ahora."
+  },
+  "ownerLibraryMoveSame": {
+    "en": "This is the Kavita you already use.",
+    "es": "Este es el Kavita que ya usas."
+  },
+  "ownerLibraryMoveChanges": {
+    "en": "What changes",
+    "es": "Qué cambia"
+  },
+  "ownerLibraryMoveBooks": {
+    "en": "Books come from this Kavita",
+    "es": "Los libros vienen de este Kavita"
+  },
+  "ownerLibraryMovePeople": {
+    "en": "Everyone signs in to Kavita again",
+    "es": "Todos vuelven a iniciar sesión en Kavita"
+  },
+  "ownerLibraryMovePeopleNote": {
+    "en": "Until they do, they can’t open its books.",
+    "es": "Hasta entonces, no pueden abrir sus libros."
+  },
+  "ownerLibraryMoveKept": {
+    "en": "What your server keeps",
+    "es": "Qué conserva tu servidor"
+  },
+  "ownerLibraryMoveOldBooks": {
+    "en": "Its list of your books",
+    "es": "La lista de tus libros"
+  },
+  "ownerLibraryMovePlaces": {
+    "en": "Places in those books",
+    "es": "Puntos de lectura en esos libros"
+  },
+  "ownerLibraryMoveKeptNote": {
+    "en": "Places, notes and highlights stay with those books. They don’t show up in the new Kavita’s books by themselves.",
+    "es": "Los puntos de lectura, las notas y los subrayados se quedan con esos libros. No aparecen solos en los libros del nuevo Kavita."
+  },
+  "ownerLibraryMoveNow": {
+    "en": "Move to this Kavita",
+    "es": "Cambiar a este Kavita"
+  },
+  "ownerLibraryMoveFinal": {
+    "en": "You can’t undo this.",
+    "es": "No se puede deshacer."
+  },
+  "ownerLibraryMoveAgain": {
+    "en": "Something changed since you checked. Check the new Kavita again.",
+    "es": "Algo cambió desde la comprobación. Vuelve a comprobar el nuevo Kavita."
+  },
+  "ownerLibraryMoved": {
+    "en": "You’ve moved to the new Kavita. Everyone signs in to it again.",
+    "es": "Ya usas el nuevo Kavita. Todos vuelven a iniciar sesión en él."
   },
   "ownerLibraryLend": {
     "en": "For 21 days, renewed once. They’re read on this server, never downloaded. Turning this off ends every loan at once, and notes and places stay.",
@@ -7607,10 +7687,6 @@
     "en": "Find an author",
     "es": "Buscar un autor"
   },
-  "tvFindBook": {
-    "en": "Find a book",
-    "es": "Buscar un libro"
-  },
   "tvFindSeries": {
     "en": "Find a series",
     "es": "Buscar una serie"
@@ -7722,6 +7798,14 @@
   "placeTwoBody": {
     "en": "Another device is at “%1$s”. Here you are at “%2$s”.",
     "es": "Otro dispositivo está en «%1$s». Aquí estás en «%2$s»."
+  },
+  "placeUnsentBody": {
+    "en": "This device has a place at “%1$s” that was never sent to your server. Your own is at “%2$s”.",
+    "es": "Este dispositivo tiene un lugar en «%1$s» que nunca se envió a tu servidor. El tuyo está en «%2$s»."
+  },
+  "placeUnsentHere": {
+    "en": "This device has a place further on in this chapter that was never sent to your server.",
+    "es": "Este dispositivo tiene un lugar más adelante en este capítulo que nunca se envió a tu servidor."
   },
   "placeKeepThere": {
     "en": "Keep the further place",
@@ -8218,10 +8302,6 @@
   "remoteHighlighted": {
     "en": "Highlighted",
     "es": "Resaltado"
-  },
-  "remoteNoDefinition": {
-    "en": "No definition for this word.",
-    "es": "No hay definición para esta palabra."
   },
   "remotePeopleSoFar": {
     "en": "People so far",
@@ -9015,6 +9095,30 @@
     "en": "When someone switches to you, this phone asks if it’s you.",
     "es": "Cuando alguien cambie a ti, este teléfono preguntará si eres tú."
   },
+  "tvUseAi": {
+    "en": "Use my AI on this TV",
+    "es": "Usar mi IA en esta tele"
+  },
+  "tvUseAiOn": {
+    "en": "This TV can use your AI account. If you pay by use, what’s asked there costs you money.",
+    "es": "Esta tele puede usar tu cuenta de IA. Si pagas por uso, lo que se pregunte allí te costará dinero."
+  },
+  "tvUseAiOff": {
+    "en": "This TV can’t use your AI account. You can turn this on later under Devices.",
+    "es": "Esta tele no puede usar tu cuenta de IA. Puedes activarlo más tarde en Dispositivos."
+  },
+  "tvUseAiNote": {
+    "en": "When this is on, questions asked at this TV use your AI account. If you pay by use, they cost you money.",
+    "es": "Si está activado, lo que se pregunte en esta tele usará tu cuenta de IA. Si pagas por uso, te costará dinero."
+  },
+  "tvAiOff": {
+    "en": "Turn this on from your phone.",
+    "es": "Actívalo desde tu teléfono."
+  },
+  "tvAiOffHow": {
+    "en": "Open Settings, Devices, then this TV, and turn on “Use my AI on this TV”. If it isn’t there, update WordPerch on your phone.",
+    "es": "Abre Ajustes, Dispositivos, esta tele y activa «Usar mi IA en esta tele». Si no aparece, actualiza WordPerch en tu teléfono."
+  },
   "tvAskFirstNote": {
     "en": "When someone at this TV switches to you, your phone asks if it’s you. Without it, anyone there can switch to you.",
     "es": "Cuando alguien ante esta tele cambie a ti, tu teléfono preguntará si eres tú. Si no, cualquiera podrá cambiar a ti."
@@ -9034,5 +9138,321 @@
   "tvTurnNo": {
     "en": "Not now",
     "es": "Ahora no"
+  },
+  "readerWordSaved": {
+    "en": "“%1$s” is in your notebook",
+    "es": "«%1$s» está en tu cuaderno"
+  },
+  "readerWordAnswers": {
+    "en": "%1$s answers. It gets this sentence.",
+    "es": "Responde %1$s. Recibe esta frase."
+  },
+  "readerWordBookPrivate": {
+    "en": "You keep this book private from AI. Nothing is sent.",
+    "es": "Mantienes este libro privado para la IA. No se envía nada."
+  },
+  "readerXrayNoPassage": {
+    "en": "The description didn’t point to a passage you’ve read, so it isn’t shown. Here is where the name comes up.",
+    "es": "La descripción no señalaba un pasaje que hayas leído, así que no se muestra. Aquí ves dónde aparece el nombre."
+  },
+  "readerXrayAnswers": {
+    "en": "%1$s answers. It gets passages you’ve already read.",
+    "es": "Responde %1$s. Recibe pasajes que ya has leído."
+  },
+  "wideSettingsLeave": {
+    "en": "Back to your books",
+    "es": "Volver a tus libros"
+  },
+  "wideSettingsFind": {
+    "en": "Find a setting",
+    "es": "Buscar un ajuste"
+  },
+  "wideSettingsNone": {
+    "en": "No setting is called “%1$s”.",
+    "es": "Ningún ajuste se llama «%1$s»."
+  },
+  "wideThemePreviewTitle": {
+    "en": "The Harbour Lamps",
+    "es": "Las luces del puerto"
+  },
+  "wideThemePreviewPage": {
+    "en": "The harbour lamps came on one by one, and the boats rocked at their ropes. Nell counted them from the kitchen window, as she had every evening since the ferry stopped running.\n\nTonight there was one lamp too many.\n\nShe put on her father’s coat, the one with the torn pocket, and went down the hill without a light of her own. The tide was out. Somebody had left a small boat on the stones, and in it lay a book, wrapped in oilcloth and quite dry.\n\nInside the cover was her name, in a hand she knew, and a date that had not come yet.",
+    "es": "Las luces del puerto se encendieron una a una y las barcas se mecían en sus amarras. Nell las contaba desde la ventana de la cocina, como cada tarde desde que el ferri dejó de pasar.\n\nEsta noche había una luz de más.\n\nSe puso el abrigo de su padre, el del bolsillo roto, y bajó la cuesta sin llevar luz. La marea estaba baja. Alguien había dejado una barca pequeña sobre las piedras, y dentro había un libro envuelto en hule y completamente seco.\n\nEn la cubierta estaba su nombre, con una letra que conocía, y una fecha que aún no había llegado."
+  },
+  "wideAccountPasswordNote": {
+    "en": "For this account on any device",
+    "es": "Para esta cuenta en cualquier dispositivo"
+  },
+  "wideAccountPasskeysNote": {
+    "en": "Sign in with your face, finger or screen lock",
+    "es": "Entra con tu cara, tu huella o el bloqueo de pantalla"
+  },
+  "wideAccountChange": {
+    "en": "Change",
+    "es": "Cambiar"
+  },
+  "wideAccountManage": {
+    "en": "Manage",
+    "es": "Gestionar"
+  },
+  "wideAccountEverywhereNote": {
+    "en": "Leaves every phone, TV and browser",
+    "es": "Cierra la sesión en todos los teléfonos, teles y navegadores"
+  },
+  "wideAccountDataNote": {
+    "en": "Export, import, forget a book or delete",
+    "es": "Exporta, importa, olvida un libro o borra"
+  },
+  "wideAccountAdvancedNote": {
+    "en": "Automations and your scripts",
+    "es": "Automatizaciones y tus scripts"
+  },
+  "wideServerMore": {
+    "en": "%1$s more to look at",
+    "es": "%1$s cosas más por revisar"
+  },
+  "wideFindAccount": {
+    "en": "password, sign in, log in, log out, name, profile, user, my data, export, delete, import",
+    "es": "contraseña, iniciar sesión, entrar, salir, nombre, perfil, usuario, mis datos, exportar, borrar, importar"
+  },
+  "wideFindInbox": {
+    "en": "messages, mail, news, replies",
+    "es": "mensajes, correo, novedades, respuestas"
+  },
+  "wideFindActivity": {
+    "en": "statistics, time read, streak, goals, history, minutes",
+    "es": "estadísticas, tiempo leído, racha, metas, historial, minutos"
+  },
+  "wideFindAiActivity": {
+    "en": "history, usage, tasks, questions",
+    "es": "historial, uso, tareas, preguntas"
+  },
+  "wideFindTheme": {
+    "en": "dark mode, light mode, night, colors, colours, white, black, contrast, bigger letters, font, accessibility, appearance, language",
+    "es": "modo oscuro, modo claro, noche, colores, blanco, negro, contraste, letra más grande, fuente, accesibilidad, apariencia, idioma"
+  },
+  "wideFindAi": {
+    "en": "artificial intelligence, assistant, chat, Claude, ChatGPT, OpenRouter, talk, speak, live voice",
+    "es": "inteligencia artificial, asistente, chat, Claude, ChatGPT, OpenRouter, hablar, voz en directo"
+  },
+  "wideFindDevices": {
+    "en": "phone, tablet, TV, computer, browser, connect, pair, code",
+    "es": "teléfono, tableta, tele, televisor, ordenador, navegador, conectar, vincular, código"
+  },
+  "wideFindNotifications": {
+    "en": "alerts, reminder, new books, sounds, quiet, push",
+    "es": "avisos, recordatorio, libros nuevos, sonidos, silencio"
+  },
+  "wideFindHelpers": {
+    "en": "Sunday pick, suggestions, automatic, regular, assistant",
+    "es": "sugerencias, automático, cada semana, asistente"
+  },
+  "wideFindLibrary": {
+    "en": "books, offline, saved, storage, Kavita, OPDS, Kindle, KOReader, plugins",
+    "es": "libros, sin conexión, guardados, espacio, Kavita, OPDS, Kindle, KOReader, complementos"
+  },
+  "wideFindServer": {
+    "en": "admin, administration, manage, setup, household",
+    "es": "administrador, administración, gestionar, configuración, casa"
+  },
+  "wideFindHelp": {
+    "en": "support, contact, question, version, about, shortcuts, licenses",
+    "es": "soporte, contacto, pregunta, versión, acerca de, atajos, licencias"
+  },
+  "wideFindPeople": {
+    "en": "users, readers, invite, family, permissions, accounts",
+    "es": "usuarios, lectores, invitar, familia, permisos, cuentas"
+  },
+  "wideFindLibraries": {
+    "en": "books, folders, add books, authors, upload, covers",
+    "es": "libros, carpetas, añadir libros, autores, subir, portadas"
+  },
+  "wideFindBackups": {
+    "en": "save, copy, restore, recovery",
+    "es": "guardar, copia, restaurar, recuperación"
+  },
+  "wideFindUpdates": {
+    "en": "version, upgrade, new",
+    "es": "versión, actualizar, nueva"
+  },
+  "wideFindProblems": {
+    "en": "errors, log, broken, diagnostics",
+    "es": "errores, registro, roto, diagnóstico"
+  },
+  "wideFindAddress": {
+    "en": "https, link, internet, Tailscale, outside, domain",
+    "es": "https, enlace, internet, Tailscale, fuera de casa, dominio"
+  },
+  "wideAccountQuestions": {
+    "en": "Questions",
+    "es": "Preguntas"
+  },
+  "wideAdminOffer": {
+    "en": "Open without a code next time",
+    "es": "Abrir sin código la próxima vez"
+  },
+  "wideAiAllAccounts": {
+    "en": "All AI accounts",
+    "es": "Todas las cuentas de IA"
+  },
+  "wideVoiceChoose": {
+    "en": "Choose a voice",
+    "es": "Elegir una voz"
+  },
+  "wideModelPicked": {
+    "en": "%1$s, picked for you",
+    "es": "%1$s, elegido para ti"
+  },
+  "wideNewsBook": {
+    "en": "The Harbour Lamps is in your library",
+    "es": "Las luces del puerto está en tu biblioteca"
+  },
+  "wideNewsGuide": {
+    "en": "The guide to The Harbour Lamps is ready",
+    "es": "La guía de Las luces del puerto está lista"
+  },
+  "wideNewsReply": {
+    "en": "I added the book you asked for",
+    "es": "He añadido el libro que pediste"
+  },
+  "wideNewsReminder": {
+    "en": "Time for a few pages?",
+    "es": "¿Lees unas páginas?"
+  },
+  "wideLibrariesNote": {
+    "en": "Where your books come from",
+    "es": "De dónde vienen tus libros"
+  },
+  "wideKavitaNote": {
+    "en": "Sign in to see your Kavita books here",
+    "es": "Entra para ver aquí tus libros de Kavita"
+  },
+  "wideAppsNote": {
+    "en": "Read your books in another app",
+    "es": "Lee tus libros en otra aplicación"
+  },
+  "widePluginsNote": {
+    "en": "What plugins may see of yours",
+    "es": "Qué pueden ver de ti los complementos"
+  },
+  "wideSavedSize": {
+    "en": "%1$s on this device",
+    "es": "%1$s en este dispositivo"
+  },
+  "wideSavedNone": {
+    "en": "None on this device yet",
+    "es": "Ninguno en este dispositivo todavía"
+  },
+  "widePluginUpdates": {
+    "en": "Updates ready: %1$d",
+    "es": "Actualizaciones listas: %1$d"
+  },
+  "widePluginUpdatesSee": {
+    "en": "See updates",
+    "es": "Ver actualizaciones"
+  },
+  "findTheseBooks": {
+    "en": "Search these books",
+    "es": "Busca en estos libros"
+  },
+  "findTheseCollections": {
+    "en": "Search these collections",
+    "es": "Busca en estas colecciones"
+  },
+  "findEverywhere": {
+    "en": "Look for “%1$s” in books, notes and chats",
+    "es": "Buscar “%1$s” en libros, notas y chats"
+  },
+  "findKindCollection": {
+    "en": "Collection",
+    "es": "Colección"
+  },
+  "findOnThisPhone": {
+    "en": "No connection. Showing the books on this phone.",
+    "es": "Sin conexión. Se muestran los libros de este teléfono."
+  },
+  "findOnThisDevice": {
+    "en": "No connection. Showing the books on this device.",
+    "es": "Sin conexión. Se muestran los libros de este dispositivo."
+  },
+  "aiAccountConnected": {
+    "en": "Connected",
+    "es": "Conectada"
+  },
+  "aiAccountOther": {
+    "en": "A different account is connected",
+    "es": "Hay otra cuenta conectada"
+  },
+  "aiAccountAgain": {
+    "en": "Sign in again",
+    "es": "Inicia sesión de nuevo"
+  },
+  "aiAccountKeyAgain": {
+    "en": "Replace the key",
+    "es": "Cambia la clave"
+  },
+  "aiAccountOut": {
+    "en": "Not connected",
+    "es": "Sin conectar"
+  },
+  "aiAccountNotYours": {
+    "en": "Not available to this reader",
+    "es": "No disponible para este lector"
+  },
+  "aiAccountUnavailable": {
+    "en": "Unavailable",
+    "es": "No disponible"
+  },
+  "aiAccountGone": {
+    "en": "This account isn’t available.",
+    "es": "Esta cuenta no está disponible."
+  },
+  "aiAccountReplaceKey": {
+    "en": "Replace key",
+    "es": "Cambiar la clave"
+  },
+  "aiAccountAddKey": {
+    "en": "Add key",
+    "es": "Añadir clave"
+  },
+  "aiAccountSignIn": {
+    "en": "Sign in",
+    "es": "Iniciar sesión"
+  },
+  "aiAccountRemoveKey": {
+    "en": "Remove key",
+    "es": "Quitar la clave"
+  },
+  "aiAccountSignOut": {
+    "en": "Sign out",
+    "es": "Cerrar sesión"
+  },
+  "aiAccountDisconnect": {
+    "en": "Disconnect",
+    "es": "Desconectar"
+  },
+  "aiAccountRemoveKeyNote": {
+    "en": "Remove the key from WordPerch on all your devices? To disable it at the provider, visit %1$s.",
+    "es": "¿Quitar la clave de WordPerch en todos tus dispositivos? Para desactivarla en el proveedor, visita %1$s."
+  },
+  "aiAccountDisconnectNote": {
+    "en": "Disconnect this account from WordPerch on all your devices? You can check access at %1$s.",
+    "es": "¿Desconectar esta cuenta de WordPerch en todos tus dispositivos? Puedes comprobar el acceso en %1$s."
+  },
+  "aiAccountUnsure": {
+    "en": "Couldn’t confirm removal. Check access at %1$s.",
+    "es": "No se pudo confirmar que se quitó. Comprueba el acceso en %1$s."
+  },
+  "wideTvAskFirst": {
+    "en": "Ask me first",
+    "es": "Preguntarme antes"
+  },
+  "wideTvAskFirstOn": {
+    "en": "When someone switches to you, your own devices ask if it’s you.",
+    "es": "Cuando alguien cambie a ti, tus dispositivos preguntarán si eres tú."
+  },
+  "wideTvAskFirstNote": {
+    "en": "When someone at this TV switches to you, your own devices ask if it’s you. Without it, anyone there can switch to you.",
+    "es": "Cuando alguien ante esta tele cambie a ti, tus dispositivos preguntarán si eres tú. Si no, cualquiera podrá cambiar a ti."
   }
 }

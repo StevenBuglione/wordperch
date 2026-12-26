@@ -16,6 +16,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'notebook_index.dart';
 import 'notes/hold.dart';
+import 'notes/placed.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
 
@@ -140,7 +141,7 @@ class NoteList extends StatelessWidget {
           checked: chosen?.contains(note.id),
           child: Builder(
             builder: (row) => Press(
-              '${note.name} ${note.place}',
+              '${note.name} ${note.shelfIn(context.words)}',
               () => open(n),
               face(),
               onLongPress: deeds != null
@@ -305,7 +306,7 @@ class _NoteRow extends StatelessWidget {
                       child: text(
                         [
                           n.book,
-                          if (n.location.isNotEmpty) n.location,
+                          if (n.location.isNotEmpty) n.placeIn(context.words),
                         ].join('  ·  '),
                         tv ? 22 : 13,
                         lines: 1,
@@ -347,7 +348,6 @@ class _NoteRow extends StatelessWidget {
                   text(
                     context.words.notesAnchoredElsewhere,
                     tv ? 22 : 13,
-                    lines: 2,
                     color: muted,
                   ),
               ],
@@ -475,7 +475,7 @@ class _RecentNote extends StatelessWidget {
                   lines: 2,
                 ),
                 text(
-                  note.place,
+                  note.shelfIn(context.words),
                   tv
                       ? 25
                       : d.mobile && !compact
@@ -497,7 +497,6 @@ class _RecentNote extends StatelessWidget {
                   text(
                     context.words.notesAnchoredElsewhere,
                     tv ? 22 : 14,
-                    lines: 2,
                     color: muted,
                     phone: PhoneText.second,
                   ),

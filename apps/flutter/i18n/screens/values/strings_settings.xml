@@ -378,8 +378,6 @@
     <string name="settings_models_restricted">Ask the server owner for model access.</string>
     <string name="settings_models_offline">The model is offline. You can still use sources.</string>
     <string name="settings_models_unconfigured">Your server owner can connect a model.</string>
-    <string name="settings_server_models_note">Your books and questions stay on this server. AI accounts are separate.</string>
-    <string name="settings_server_models">Server models</string>
     <string name="settings_check_again">Check again</string>
     <string name="settings_use_default">Use default</string>
     <string name="settings_favorites">Favorites</string>
@@ -450,6 +448,7 @@
     <string name="settings_saved_books">Saved books</string>
     <string name="settings_none_books">None</string>
     <string name="settings_saved_books_tv">A TV reads from your server and keeps no books of its own.</string>
+    <string name="settings_downloads_dropped">Some downloads were removed. Download them again to keep them here.</string>
     <string name="settings_downloads_none_note">Turn on Keep on this device in a book's Details to read it without your server.</string>
     <string name="settings_downloads_note">The book you're reading keeps its current and next chapter here automatically.</string>
     <string name="settings_downloads">Downloads</string>
@@ -650,9 +649,6 @@
     <string name="settings_help_back_menu">Back or Menu</string>
     <string name="settings_help_play_pause">Play/Pause</string>
     <string name="settings_help_play_pause_note">In Focus, pause or carry on.</string>
-    <string name="settings_chatgpt_connected">ChatGPT connected</string>
-    <string name="settings_chatgpt_connected_note">Eligible requests use your ChatGPT plan or credits. You can manage usage in ChatGPT settings. This preview only connects your account.</string>
-    <string name="settings_got_it">Got it</string>
     <string name="settings_working">Working…</string>
     <string name="settings_kavita_auth_key">Kavita Auth Key</string>
     <string name="settings_api_key">API key</string>

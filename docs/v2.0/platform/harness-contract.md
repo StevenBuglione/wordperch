@@ -120,13 +120,22 @@ What WordPerch's own plugins declare, and where the message shapes come from:
 
 | Program | Form | Source |
 | --- | --- | --- |
-| Claude Code | `SUMMARY`, tasks | `stream_event` lines with `thinking_delta`, from Claude Code's [headless](https://code.claude.com/docs/en/headless) and streaming pages. The API documents a thinking block as a summary, or as empty. The plugin starts the program with `--include-partial-messages` and `showThinkingSummaries`. Redacted and empty thinking is ignored. |
+| Claude Code | `SUMMARY`, tasks | `stream_event` lines with `thinking_delta`, from Claude Code's [headless](https://code.claude.com/docs/en/headless) and streaming pages. The API documents a thinking block as a summary, or as empty. The plugin starts the program with `--include-partial-messages`. From 2.1.312 on, the server adds `--thinking-display summarized`, because newer models otherwise send thinking without its words. The plugin's setting `showThinkingSummaries` is documented for interactive sessions only. Redacted and empty thinking is ignored. |
 | Codex | `SUMMARY`, tasks and voice | The `reasoning` item of `codex exec --json`, whole, and `item/reasoning/summaryTextDelta` of the app server, in pieces, both from Codex 0.180.0's source. `item/reasoning/textDelta` is the raw reasoning and is never passed on. |
 | Antigravity | `SUMMARY`, tasks | `agent_thought_chunk` of the Agent Client Protocol. Google documents what its models return as thought summaries. |
 | OpenCode | Not declared, so `FULL` | `agent_thought_chunk`, which the protocol calls the agent's internal reasoning |
 
-**None of this has run with a real account.** One approved run for each program has to confirm that the text arrives in
-the mode WordPerch uses, and that it is what the table says.
+**No real program has shown its thinking yet.** In the live chats of December 26, 2026 Claude Code 2.1.337 thought and
+sent empty text, before the server added the option. ChatGPT didn't think at all. The next live run the owner approves
+has to confirm that the text arrives, and that it is what the table says.
+
+**Why the server adds Claude's option, not the plugin.** A plugin's arguments can't depend on the program's version, and a
+program refuses an option it doesn't know. The server knows the version it is about to start
+([`session.rs`](../../../crates/providers/src/claude/session.rs)). A plugin that names the option itself keeps its own value.
+
+**What it costs.** Anthropic says the setting changes neither what the model generates nor what is billed. It also says an
+answer starts sooner when the words are left out, and gives no figure. Claude Sonnet 5.6 and Opus 5.6 send a summary only
+once that stretch of thinking has ended.
 
 ### A program that talks only in its terminal
 
@@ -182,6 +191,22 @@ transcript lines mean.
 `points` to agree to. The server refuses everyone except the reader who turned it on with
 `PUT /api/v2/admin/voice/owner/{agent}`, records which points were agreed to and turns the voice off if they change.
 
+### How a new helper reaches an installed program
+
+The helper ships with the server and is copied into the program's image,
+whose label records its checksum. When a server starts and its own helper has another checksum, it builds the image again
+from the vendor's file it already verified. It downloads that same file again only if the saved one is gone. The admin does
+nothing, and Claude's launcher is brought the same way.
+
+- The program's version, download and plugin must be the installed ones. If a newer version waits for the admin, the helper
+  comes with that update.
+- If someone is using the program, the server tries again every 15 minutes. A running talk or chat keeps its image.
+- The new image must pass its check first. If it fails, the working image stays, and the server tries again a day later or
+  at its next start.
+- Sign-ins, answers to the vendor and voice permissions aren't in the image, so they stay.
+- An admin who went back to the image before keeps it until they choose **Update**.
+- With `WORDPERCH_AGENT_UPDATES=manual` nothing is rebuilt by itself. **Update** brings the helper.
+
 ### How much of the plan is used
 
 Some programs say how full the signed-in plan is. A translator can pass that on with a second, optional interface, [`plugins/wit/plan.wit`](../../../plugins/wit/plan.wit):
@@ -220,8 +245,8 @@ plain message, and the server's log gets the page's name and the check that fail
 A button with the focus may lose its brackets: Antigravity shows `[Done]` as ` Done ` in reverse. So the server tells the
 helper to look for `button` and `others` by the word inside the brackets. If the focus can't be confirmed, a newer helper
 also reports what each key changed, and the server logs it as `after down box-changed other-signed`. The names are `box`,
-`other` and `button`, with `gone`, `changed` or `signed`. An installed program keeps the helper its image was built with
-([#365](https://github.com/StevenBuglione/wordperch/issues/365)), so an older one logs only the failed check.
+`other` and `button`, with `gone`, `changed` or `signed`. Until an installed program has
+[the newer helper](#how-a-new-helper-reaches-an-installed-program), it logs only the failed check.
 
 | State | Meaning |
 | --- | --- |

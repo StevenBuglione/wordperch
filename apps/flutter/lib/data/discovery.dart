@@ -27,7 +27,11 @@ class Discovery {
       readerName = result.readerName,
       deviceName = result.deviceName,
       noLibrary = result.noLibrary ?? false,
-      arriving = Arrival.of(result.arriving, result.arrivingFrom),
+      arriving = Arrival.of(
+        result.arriving,
+        result.arrivingFrom,
+        result.silentForAWhile,
+      ),
       notes = [for (final n in result.notes) n.toJson()],
       catchUp = [
         for (final c in result.catchUp ?? const <wire.CatchUp>[]) c.toJson(),

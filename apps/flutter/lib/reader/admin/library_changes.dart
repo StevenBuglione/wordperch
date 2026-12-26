@@ -3,8 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/marketplace.dart';
 import '../i18n/language.dart';
 import '../market/part.dart';
+import '../settings/heading.dart';
+import '../setup/problem.dart';
 import 'common.dart';
 import 'folders.dart';
+import 'kavita_move.dart';
 
 PluginNeed? libraryNeed(Json? row) => switch (row?['plugin']) {
   final Json need => PluginNeed.fromJson(need),
@@ -24,51 +27,45 @@ class LibraryChanges {
     if (!await addPart(c, api, need) || !c.mounted) return;
     final fields = await ownerForm(
       c,
-      replace ? c.words.adminReplaceKavita : c.words.adminConnectKavita,
+      replace ? c.words.ownerLibraryMove : c.words.adminConnectKavita,
       [
         OwnerField('origin', c.words.setupKavitaAddress),
         OwnerField('authKey', c.words.adminReplaceKey, secret: true),
       ],
-      ok: replace ? c.words.adminReplaceReview : c.words.adminAttentionConnect,
+      ok: replace
+          ? c.words.ownerLibraryMoveCheck
+          : c.words.adminAttentionConnect,
+      detail: replace ? c.words.ownerLibraryMoveNote : null,
     );
     if (fields == null || !c.mounted) return;
     if (!replace) {
       await page.send(Operation.connectKavita, body: fields);
       return;
     }
+    Json? review;
     await page.change(() async {
-      final review = await api.get(
-        Operation.previewSourceReplacement,
-        body: fields,
-      );
-      if (!c.mounted) return;
-      final archive = review['archived'] as Json;
-      final yes = await confirm(
-        c,
-        c.words.adminReplaceReview,
-        [
-          '${review['origin']} · ${review['availableLibraries']} libraries',
-          review['matchesCurrentInstallation'] == true
-              ? 'Kavita reports the current installation ID.'
-              : 'Kavita reports a new or unverified installation ID.',
-          'Switch from generation ${review['currentGeneration']} to ${review['nextGeneration']}.',
-          'Archives ${archive['readers']} reader links, ${archive['titles']} titles and ${archive['checkpoints']} reading positions. Readers will need to sign in again.',
-        ].join('\n\n'),
-        c.words.adminReplaceActivate,
-        destructive: true,
-      );
-      if (!yes || !c.mounted) return;
-      final result = await api.get(
-        Operation.activateSourceReplacement,
-        body: {'reviewId': review['reviewId'], 'authKey': fields['authKey']},
-      );
-      if (c.mounted) {
-        toast(
-          c,
-          'Kavita replaced. Generation ${result['generation']} is active.',
+      try {
+        review = await api.get(
+          Operation.previewSourceReplacement,
+          body: fields,
         );
+      } on ApiFailure catch (failure) {
+        if (c.mounted) toast(c, setupProblem(c.words, failure));
       }
     });
+    final found = review;
+    if (found == null || !c.mounted) return;
+    final outcome = await openPreference<MoveOutcome>(
+      c,
+      KavitaMove(api, found, fields['authKey']!),
+    );
+    if (outcome == null || !page.mounted) return;
+    final w = page.context.words;
+    toast(page.context, switch (outcome) {
+      MoveOutcome.moved => w.ownerLibraryMoved,
+      MoveOutcome.outdated => w.ownerLibraryMoveAgain,
+    });
+    await page.reload();
   }
 
   Future<void> add(
