@@ -91,10 +91,18 @@ class SeriesFace extends StatelessWidget {
     final page = MediaQuery.sizeOf(context);
     final about = _about(context, order);
     final told = [
-      ?about,
-      if (about != null && facts.length > 1) gap(28),
-      if (facts.length > 1) FactStrip(facts),
+      if (about != null) ...[
+        about,
+        if (facts.length > 1) ...[gap(28), FactStrip(facts)],
+      ],
     ];
+    final opening = _Opening(
+      session,
+      series,
+      order,
+      open,
+      large: WideOpening.name(context),
+    );
     final side = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: told,
@@ -108,13 +116,12 @@ class SeriesFace extends StatelessWidget {
           tall: WideOpening.coverHeight(page) * .8,
           wide: (page.width - 2 * WideRoom.side(page.width)) * .45,
         ),
-        _Opening(
-          session,
-          series,
-          order,
-          open,
-          large: WideOpening.name(context),
-        ),
+        about != null || facts.length < 2
+            ? opening
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [opening, gap(26), FactStrip(facts)],
+              ),
       ),
       gap(44),
       if (told.isEmpty)

@@ -8,6 +8,7 @@ import 'package:wordperch_playground/reader/collection_page.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/front/author_page.dart';
 import 'package:wordperch_playground/reader/front/authors_list.dart';
+import 'package:wordperch_playground/reader/front/fact_strip.dart';
 import 'package:wordperch_playground/reader/front/groups_page.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
 import 'package:wordperch_playground/reader/front/pushed_page.dart';
@@ -155,6 +156,34 @@ void main() {
           }),
     );
   }
+
+  testWidgets(
+    'the facts of a series start where its name starts',
+    (tester) => PhoneTour.run(
+      tester,
+      screen: const Size(1440, 900),
+      replies: {
+        '*': FrontServer([
+          for (var id = 1; id < 7; id++) {..._book(id), 'words': 105000},
+        ]).call,
+      },
+      (tour) async {
+        await _group(tester, tour, GroupType.series);
+        final label = find.descendant(
+          of: find.byType(FactStrip),
+          matching: find.byType(Text),
+        );
+        final name = find.descendant(
+          of: find.byType(SeriesFace),
+          matching: find.text('The Harbour', findRichText: true),
+        );
+        expect(
+          tester.getTopLeft(label.first).dx,
+          moreOrLessEquals(tester.getTopLeft(name.first).dx, epsilon: 2),
+        );
+      },
+    ),
+  );
 
   testWidgets(
     'authors stand two abreast where there is room',
