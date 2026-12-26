@@ -414,3 +414,26 @@ async fn a_tv_knows_whether_a_phone_can_be_its_input() {
     let other = room.house.call("GET", "display/phone", &room.phone, Value::Null).await;
     assert_eq!(other.status, 401, "{}", other.body);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_reads_the_chapter_its_tv_says_and_none_where_it_says_none() {
+    let (room, tv) = Room::new().await;
+    room.house
+        .db
+        .execute_batch(
+            "INSERT INTO library_series(id) VALUES('harbour');
+             INSERT INTO reading_edition(id,series_id,source_sha256,text_version) VALUES('e1','harbour','e1','v');
+             INSERT INTO reading_resource VALUES('e1','one','The harbour woke slowly that morning.','x');
+             UPDATE display_now SET book_id='harbour';",
+        )
+        .unwrap();
+    let at = |chapter: Value| {
+        json!({ "mode": "pages", "bookId": "harbour", "editionId": "e1", "title": "The Harbour", "chapter": chapter,
+                "section": 6, "href": "one", "offset": 0, "can": [] })
+    };
+    for chapter in [json!("Chapter 24"), Value::Null] {
+        room.shows(&tv, at(chapter.clone())).await;
+        let seen = room.screens(&room.phone, "").await;
+        assert_eq!(seen.body["devices"][0]["chapter"], chapter, "{}", seen.body);
+    }
+}

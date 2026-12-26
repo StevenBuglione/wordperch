@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use wordperch_intelligence_api::rules::debrief::Part;
 use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::printed::{Printed as _, Stretch, files_hold_several};
 
@@ -65,9 +66,26 @@ impl Chapters {
         })
     }
 
-    pub(super) fn at(&self, href: &str, offset: i32) -> Option<Here> {
+    fn stretch(&self, href: &str, offset: i32) -> Option<usize> {
         let holds = |one: &Stretch| one.offset <= offset && one.href == href;
-        let at = self.stretches.iter().rposition(holds)?;
+        self.stretches.iter().rposition(holds)
+    }
+
+    pub(super) fn around(&self, href: &str, offset: i32) -> Option<(Option<i32>, Vec<Part>)> {
+        let at = self.stretch(href, offset)?;
+        let first = self.stretches.get(..=at)?.iter().rposition(|one| one.starts)?;
+        let (begins, after) = self.stretches.get(first..)?.split_first()?;
+        let going_on = after.iter().take_while(|one| !one.starts);
+        let parts = std::iter::once(begins).chain(going_on).map(|one| Part {
+            href: one.href.clone(),
+            start: one.offset,
+            end: one.ends,
+        });
+        Some((begins.number, parts.collect()))
+    }
+
+    pub(super) fn at(&self, href: &str, offset: i32) -> Option<Here> {
+        let at = self.stretch(href, offset)?;
         let (stretch, after) = self.stretches.get(at..)?.split_first()?;
         let going_on = after.iter().take_while(|one| !one.starts).map(|one| one.words);
         Some(Here {

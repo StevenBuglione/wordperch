@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/reading_settings.dart' show ReadingWay;
+import '../../domain/focus_turn.dart';
+import '../../domain/printed_chapters.dart';
 import '../../domain/test_me.dart';
 import '../chapter_end.dart';
 import '../chapter_reading.dart';
@@ -14,9 +16,11 @@ import '../i18n/language.dart';
 import '../kept_place.dart';
 import '../library_session.dart';
 import '../listen_controller.dart';
+import '../past_chapter.dart';
 import '../reading_session.dart';
 import '../test_me/open.dart';
 import '../tv_controls.dart';
+import '../words_ahead.dart';
 
 class TvEnds {
   TvEnds(
@@ -28,6 +32,7 @@ class TvEnds {
     required this.close,
   }) {
     tv.onEnd = reached;
+    r.playback.endAfter = r.chapterEndAfter;
   }
   final BuildContext context;
   final LibrarySession session;
@@ -43,10 +48,14 @@ class TvEnds {
   bool reached({bool stops = false}) {
     if (!context.mounted || r.original) return false;
     if (stage.active) return true;
-    if (r.chapterGoesOn) return false;
     final at = r.section, way = tv.way;
-    final last = at + 1 >= r.edition.chapters.length;
-    if (!last && !stops && r.chapter(r.href) == null) return false;
+    final to = r.nextChapter, inFile = to.section == at;
+    final last = !inFile && r.following == null;
+    if (!inFile &&
+        !last &&
+        (r.chapterGoesOn || !stops && r.chapter(r.href) == null)) {
+      return false;
+    }
     final waits =
         stops ||
         way == ReadingWay.focus && r.stretch.finishedChapter() ||
@@ -60,7 +69,7 @@ class TvEnds {
     stage.show(
       turn,
       TurnActs(
-        advance: () => last ? Future.value(false) : _next(at, way, turn.title),
+        advance: () => last ? Future.value(false) : _next(at, to, way, turn),
         begin: () => _begin(way),
         leave: _leave,
       ),
@@ -82,12 +91,22 @@ class TvEnds {
     stage.offerTest();
   }
 
-  Future<bool> _next(int at, ReadingWay way, String title) async {
+  Future<bool> _next(
+    int at,
+    BookPoint to,
+    ReadingWay way,
+    FocusTurn turn,
+  ) async {
     if (!context.mounted || r.section != at) return false;
-    unawaited(r.complete(way.name, automatic: true));
-    await load(at + 1, 0);
-    if (!context.mounted || r.section != at + 1) return false;
-    if (way == ReadingWay.focus) passTitle(r, title);
+    if (to.section == at) {
+      unawaited(r.journal.observe(r.href, r.text, r.offset, to.offset));
+      r.seek(to.offset);
+    } else {
+      unawaited(r.complete(way.name, automatic: true));
+      await load(to.section, 0);
+    }
+    if (!context.mounted || r.section != to.section) return false;
+    if (way == ReadingWay.focus) passTitle(r, turn);
     return true;
   }
 
@@ -105,13 +124,13 @@ class TvEnds {
   }
 
   void _leave(TurnChoice choice) {
-    final number = r.closing, round = _round;
+    final past = r.pastHere, round = _round;
     switch (choice) {
       case TurnChoice.close:
         stage.clear();
         close();
-      case TurnChoice.review when number != null:
-        unawaited(_visit(() => lookBack(context, session, book, r, number)));
+      case TurnChoice.review when past != null:
+        unawaited(_visit(() => lookBack(context, session, book, r, past)));
       case TurnChoice.test when round != null:
         unawaited(_visit(() => _test(round)));
       case TurnChoice.proceed:

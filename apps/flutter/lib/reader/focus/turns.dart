@@ -1,19 +1,20 @@
 import 'dart:async';
 
+import '../../domain/book_outline.dart';
 import '../../domain/focus_turn.dart';
 import '../../domain/reading_pace.dart';
-import '../chapter_name.dart';
+import '../chapter_reading.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../past_chapter.dart';
 import '../reading_session.dart';
-import '../words_ahead.dart';
 
 List<int> _lengths(ReadingSession r) => [
   for (final href in r.edition.chapters) r.edition.lengthOf(href) ?? 1,
 ];
 
-bool _looksBack(LibrarySession session) =>
-    !session.offline && session.reader.canAsk;
+bool _looksBack(LibrarySession session, ReadingSession r) =>
+    r.pastHere != null && !session.offline && session.reader.canAsk;
 
 FocusTurn turnToNext(
   ReaderStrings words,
@@ -22,33 +23,31 @@ FocusTurn turnToNext(
   required int pace,
   bool waits = false,
 }) {
-  final at = r.following ?? r.section + 1, next = r.edition.chapters[at];
+  final to = r.nextChapter, next = r.edition.chapters[to.section];
   final facts = r.sections.where((s) => s['href'] == next).firstOrNull;
-  final printed = r.printed, begun = printed?.at(at + 1, 0);
-  final chapter = switch (begun) {
+  final printed = r.printed, begins = printed?.at(to.section, to.offset);
+  final heading = begins?.title, said = chapterHeading(heading ?? '');
+  final chapter = switch (begins) {
     null => facts?['chapter'] as int?,
-    _ => chapterNumber(r, (at + 1, 0)),
+    final begins => begins.number,
   };
-  final named = begun == null
-      ? (facts?['title'] as String?)?.trim() ?? ''
-      : chapterTitleOf(r, (at + 1, 0));
+  final named =
+      said?.name ?? heading ?? (facts?['title'] as String?)?.trim() ?? '';
   final count = chapter == null ? null : words.libraryChapter(chapter);
   final title = named.isEmpty ? count ?? words.readerChapterNext : named;
   return FocusTurn(
-    section: at,
+    section: to.section,
     lengths: _lengths(r),
     title: title,
     label: title == count ? null : count,
-    minutes: switch (begun) {
-      final begun? => switch (printed!.between(begun.from, begun.to)) {
-        (:final words, :final minutes, letters: _) => ReadingPace(
-          pace,
-        ).minutes(words, minutes),
-      },
-      null => ReadingPace(pace).section(facts),
-    },
+    heading: heading,
+    minutes: begins == null
+        ? ReadingPace(pace).section(facts)
+        : ReadingPace.voice(
+            pace,
+          ).minutes(printed!.between(begins.from, begins.to).words, null),
     waits: waits,
-    canLookBack: r.closing != null && _looksBack(session),
+    canLookBack: _looksBack(session, r),
   );
 }
 
@@ -63,12 +62,16 @@ FocusTurn turnToEnd(
   title: words.focusTurnEnd,
   label: book,
   ending: true,
-  canLookBack: r.closing != null && _looksBack(session),
+  canLookBack: _looksBack(session, r),
 );
 
-void passTitle(ReadingSession r, String title) {
-  final skip = openingAfterTitle(r.text, title);
+void passTitle(ReadingSession r, FocusTurn turn) {
+  final from = r.offset;
+  final skip = openingAfterTitle(
+    r.text.substring(from),
+    turn.heading ?? turn.title,
+  );
   if (skip == 0) return;
-  unawaited(r.journal.observe(r.href, r.text, 0, skip));
-  r.seek(skip);
+  unawaited(r.journal.observe(r.href, r.text, from, from + skip));
+  r.seek(from + skip);
 }

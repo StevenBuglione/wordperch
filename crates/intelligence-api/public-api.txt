@@ -261,7 +261,9 @@ rules::conversation::fn conversation_message (messages : & [Message] , number : 
 rules::conversation::fn message_text (message : & Message) -> String
 rules::debrief::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct ChapterDebrief { pub chapter : i32 , pub moments : Vec < DebriefMoment > , pub met : Vec < String > , pub notes : i32 , }
 rules::debrief::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct DebriefMoment { pub kind : & 'static str , pub title : String , pub quote : String , pub href : String , pub start : i32 , pub end : i32 , pub names : Vec < String > , }
+rules::debrief::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Part { pub href : String , pub start : i32 , pub end : i32 , }
 rules::debrief::fn chapter_debrief (scope : & Scope , chapter : i32) -> ChapterDebrief
+rules::debrief::fn printed_debrief (scope : & Scope , chapter : i32 , parts : & [Part]) -> ChapterDebrief
 rules::debrief::fn sentence_around (text : & [u16] , at : usize) -> Vec < u16 >
 rules::history::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct History { pub turns : Vec < Turn > , pub left_out : usize , }
 rules::history::const LONGEST: usize

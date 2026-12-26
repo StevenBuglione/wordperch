@@ -57,6 +57,7 @@ import 'page_body.dart';
 import 'page_controls.dart';
 import 'page_heading.dart';
 import 'page_room.dart';
+import 'past_chapter.dart';
 import 'places.dart';
 import 'player_pull.dart';
 import 'plugins/views.dart';
@@ -613,8 +614,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   TvEnds? _ends;
 
-  void turnChapter(ReadingSession r, int number, bool Function() current) {
-    final at = r.section;
+  void turnChapter(ReadingSession r, bool Function() current) {
+    final at = r.section, past = r.pastHere;
     final next = turnToNext(
       context.words,
       widget.session,
@@ -630,7 +631,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           unawaited(r.complete('focus', automatic: true));
           await load(next.section, 0);
           if (!mounted || r.section != next.section) return false;
-          passTitle(r, next.title);
+          passTitle(r, next);
           return true;
         },
         begin: () {
@@ -638,7 +639,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           r.turns.clear();
           if (here && !r.playing) r.start();
         },
-        leave: (choice) => leaveTurn(r, number, choice),
+        leave: (choice) => leaveTurn(r, past, choice),
       ),
     );
   }
@@ -646,26 +647,26 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   void endFocus(ReadingSession r) {
     if (!mounted || reader != r || !r.focus || busy) return;
     if (_ends?.reached() ?? false) return;
-    final number = r.closing;
+    final past = r.pastHere;
     r.turns.show(
       turnToEnd(context.words, widget.session, r, book: widget.book.title),
       TurnActs(
         advance: () async => false,
         begin: () {},
-        leave: (choice) => leaveTurn(r, number, choice),
+        leave: (choice) => leaveTurn(r, past, choice),
       ),
     );
   }
 
-  void leaveTurn(ReadingSession r, int? number, TurnChoice choice) {
+  void leaveTurn(ReadingSession r, PastChapter? past, TurnChoice choice) {
     final ending = r.turns.turn?.ending ?? false;
     r.turns.clear();
     if (choice != TurnChoice.close) r.seek(r.playback.position);
     switch (choice) {
       case TurnChoice.close:
         unawaited(close());
-      case TurnChoice.review when number != null:
-        unawaited(lookBack(context, widget.session, widget.book, r, number));
+      case TurnChoice.review when past != null:
+        unawaited(lookBack(context, widget.session, widget.book, r, past));
       case TurnChoice.proceed when ending:
         unawaited(finishBook(context, widget.session, widget.book));
       case _:
@@ -683,11 +684,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ModalRoute.of(context)?.isCurrent == true;
     if (!current() || busy) return;
     if (_ends?.reached() ?? false) return;
-    final number = r.chapterGoesOn || r.chapter(r.href) == null
-        ? null
-        : r.closing;
+    final goesOn = r.chapterGoesOn;
+    final number = goesOn || r.chapter(r.href) == null ? null : r.closing;
+    final past = r.pastFile;
+    if (goesOn) unawaited(r.complete('focus', automatic: true));
     if (number != null && mobilePace) {
-      turnChapter(r, number, current);
+      turnChapter(r, current);
       return;
     }
     if (number != null) {
@@ -695,10 +697,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         context: context,
         barrierColor: base.withValues(alpha: .94),
         transitionDuration: motion(context, 150),
-        pageBuilder: (c, _, _) => FocusNext(
-          number,
-          review: !widget.session.offline && widget.session.reader.canAsk,
-        ),
+        pageBuilder: (c, _, _) =>
+            FocusNext(number, review: past != null && _canAsk),
       );
       if (!mounted ||
           !current() ||
@@ -710,8 +710,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (result != NextChoice.proceed) {
         r.seek(r.playback.position);
       }
-      if (result == NextChoice.review) {
-        await lookBack(context, widget.session, widget.book, r, number);
+      if (result == NextChoice.review && past != null) {
+        await lookBack(context, widget.session, widget.book, r, past);
         return;
       }
       if (result != NextChoice.proceed) return;
@@ -1224,11 +1224,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       context,
       r,
       places,
-      reviewed: _canAsk ? (number) => hasReview(session, book, number) : null,
+      reviewed: _canAsk ? (past) => hasReview(session, book, past) : null,
     );
     if (place == null || !mounted) return carryOn();
-    if (place.review case final number?) {
-      await lookBack(context, session, book, r, number);
+    if (place.review case final past?) {
+      await lookBack(context, session, book, r, past);
       return carryOn();
     }
     await load(place.section, place.offset);
@@ -1488,6 +1488,16 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           bookmark: () => unawaited(_mark(tv)),
           ask: canAsk ? () => paused(ask) : null,
           xray: canAsk ? () => paused(() => tools.xray(c)) : null,
+          music: switch (r.music) {
+            final music? when music.offered => () => unawaited(
+              openCouchMusic(c, music),
+            ),
+            _ => null,
+          },
+          about: widget.about == null
+              ? null
+              : () => close(destination: widget.about),
+          read: (next) => unawaited(close(next: next)),
           themes: () {
             hide();
             if (!r.listening) quieten(r);

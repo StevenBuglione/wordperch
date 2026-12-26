@@ -5,25 +5,41 @@ import 'reading_session.dart';
 import 'words_ahead.dart';
 
 extension ChapterReading on ReadingSession {
-  int get _place => focus && offset < text.length ? playback.position : offset;
+  int get reachedAt =>
+      focus && offset < text.length ? playback.position : offset;
 
-  ChapterSpan get _span => ChapterSpan.letters(
+  ChapterSpan get chapterSpan => ChapterSpan.letters(
     printed,
-    printed?.at(section, _place),
+    printed?.at(section, reachedAt),
     section,
     text.length,
   );
 
-  bool get chapterGoesOn {
-    final next = following;
-    final begun = next == null ? null : printed?.at(next, 0)?.from.section;
-    return begun != null && begun <= section;
-  }
+  int? get chapterEnded => printed == null
+      ? chapter(href)
+      : chapterGoesOn
+      ? null
+      : printed!.at(section, text.length - 1)?.number;
 
-  double get chapterShare => _span.share(section, _place);
+  int get nextFile => following ?? section + 1;
+
+  BookPoint get nextChapter => switch (printed?.at(section, reachedAt)?.to) {
+    final to? when to.section == section => to,
+    _ => (section: nextFile, offset: 0),
+  };
+
+  int? chapterEndAfter(int offset) =>
+      switch (printed?.at(section, offset)?.to) {
+        (section: final at, offset: final end) when at == section => end,
+        _ => null,
+      };
+
+  bool get chapterGoesOn => printed?.runsInto(nextFile) ?? false;
+
+  double get chapterShare => chapterSpan.share(section, reachedAt);
 
   SpanPlace placeAt(double share) {
-    final span = _span;
+    final span = chapterSpan;
     return span.place((share * span.total).round());
   }
 
@@ -53,10 +69,10 @@ extension ChapterReading on ReadingSession {
   }
 
   Duration focusLeft({double? preview}) {
-    final end = printed?.at(section, _place)?.to;
+    final end = printed?.at(section, reachedAt)?.to;
     if (end == null) return playback.timeLeft(preview: preview);
     final at = preview == null
-        ? (section: section, unit: _place)
+        ? (section: section, unit: reachedAt)
         : placeAt(preview);
     if (at.section != section) {
       return _reading((section: at.section, offset: at.unit), end);

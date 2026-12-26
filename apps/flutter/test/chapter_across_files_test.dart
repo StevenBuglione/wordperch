@@ -192,7 +192,7 @@ void main() {
           return true;
         },
       );
-      expect(cards, 0);
+      expect(cards, 1);
       expect(r.section, 1);
       expect(r.printed!.at(r.section, r.offset)?.number, 2);
       expect(r.text.substring(r.offset, second.to.offset).trim(), isEmpty);

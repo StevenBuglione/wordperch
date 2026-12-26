@@ -6942,7 +6942,14 @@
         "summary": "A chapter's debrief for the reader shown on this TV, up to their confirmed reading.",
         "parameters": [
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}}
+          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}},
+          {
+            "name": "href",
+            "in": "query",
+            "description": "With at, a place inside the chapter. A book whose files hold several chapters is then told by its printed chapter.",
+            "schema": {"type": "string"}
+          },
+          {"name": "at", "in": "query", "description": "The place in the text of href.", "schema": {"type": "integer"}}
         ],
         "responses": {
           "200": {
@@ -8631,7 +8638,14 @@
         "operationId": "getBooksIdDebrief",
         "parameters": [
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}}
+          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}},
+          {
+            "name": "href",
+            "in": "query",
+            "description": "With at, a place inside the chapter. A book whose files hold several chapters is then told by its printed chapter.",
+            "schema": {"type": "string"}
+          },
+          {"name": "at", "in": "query", "description": "The place in the text of href.", "schema": {"type": "integer"}}
         ],
         "responses": {
           "200": {

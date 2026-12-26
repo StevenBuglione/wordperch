@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use wordperch_content::contents::{Contents, VERSION};
 use wordperch_content::{comic, ebooks, epub, pdf};
+use wordperch_intelligence_api::rules::debrief::Part;
 use wordperch_library_api::offline::Offline as _;
 use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::printed::{Printed as _, Stretch};
@@ -332,6 +333,15 @@ pub(in crate::api) async fn printed<S: Services>(api: &Arc<Api<S>>, edition: &st
         })
     });
     read.await.unwrap_or_default()
+}
+
+pub(in crate::api) async fn chapter_around<S: Services>(
+    api: &Arc<Api<S>>,
+    edition: &str,
+    href: &str,
+    at: i32,
+) -> Option<(Option<i32>, Vec<Part>)> {
+    Chapters::of(printed(api, edition).await)?.around(href, at)
 }
 
 pub(in crate::api) async fn titles<S: Services>(api: &Arc<Api<S>>, places: Vec<Option<Place>>) -> Vec<Option<String>> {
