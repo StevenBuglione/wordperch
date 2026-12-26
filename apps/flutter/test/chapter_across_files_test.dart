@@ -129,6 +129,7 @@ void main() {
       r.seek(r.printed!.all[1].from.offset);
       expect(player.position, 0);
       final whole = player.chapterMinutes;
+      expect(player.minutesLeft, whole.round());
       player.seek(.9);
       await tour.settle(20);
       expect(r.section, 1);

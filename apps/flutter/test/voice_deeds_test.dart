@@ -18,7 +18,7 @@ class Hands implements ReaderHands {
   @override
   int chapter = 1;
   @override
-  int? chapterAt(String href) => 1;
+  int? chapterAt(ReaderPlace place) => 1;
   @override
   bool playing = false;
   bool stuck = false;

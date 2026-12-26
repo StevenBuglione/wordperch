@@ -946,7 +946,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         widget.session.notebook,
         widget.book.id,
         r.href,
-        r.section + 1,
+        r.asked((r.section, range.start)),
         range.start,
         r.text.substring(range.start, range.end),
         speak: speak,
@@ -977,7 +977,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 text: r.text,
                 start: range.start,
                 end: range.end,
-                chapter: r.section + 1,
+                chapter: r.asked((r.section, range.start)),
               ),
       ),
     );
