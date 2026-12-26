@@ -6,6 +6,7 @@ import '../data/offline/saved_copy.dart';
 import '../ui/row_ring.dart';
 import 'account_controls.dart';
 import 'book_keep.dart';
+import 'book_overview.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'note_history.dart';
@@ -93,7 +94,9 @@ class _KeepBook extends State<KeepBook> {
           change,
           subtitle: label,
         );
-        return widget.look == KeepLook.card ? PhoneGroup([row], after: 0) : row;
+        return widget.look == KeepLook.card
+            ? DecoratedBox(decoration: factsPane(context), child: row)
+            : row;
       }
       return RowRing(
         beyond: 12,
