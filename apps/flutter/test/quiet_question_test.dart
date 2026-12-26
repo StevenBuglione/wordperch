@@ -112,6 +112,26 @@ void main() {
     });
   });
 
+  for (final (screen, facing) in const [
+    (Size(1440, 900), true),
+    (Size(1920, 1080), true),
+    (Size(1920, 1440), false),
+  ]) {
+    testWidgets('It finds room on two pages at $screen', (tester) async {
+      final quiet = SampleQuiet(_asked);
+      await read(tester, quiet, screen: screen, (tour, r) async {
+        await toEnd(tour, r);
+        await picture(tour, 'two-${screen.width}-${screen.height}');
+        final words = tester.getRect(find.text(_asked.words));
+        final middle =
+            tester.view.physicalSize.width / tester.view.devicePixelRatio / 2;
+        expect(words.left > middle, facing);
+        expect(find.text('He knows').hitTestable(), findsOneWidget);
+        expect(quiet.told, ['q1 shown']);
+      });
+    });
+  }
+
   testWidgets('The same tap takes the answer back, the other changes it', (
     tester,
   ) async {

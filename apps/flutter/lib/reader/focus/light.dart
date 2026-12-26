@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/cover_size.dart';
 import '../../kit.dart';
 import '../device_style.dart';
 import '../library_session.dart';
@@ -48,7 +49,7 @@ class PlayerLight extends StatelessWidget {
         StyleScope.of(context)?.settings.chrome.enabled('ambient') == false) {
       return const SizedBox.shrink();
     }
-    final cover = session.cover(bookId);
+    final cover = session.cover(bookId, CoverSize.tint);
     final opacity = Tones.of(context).isDark ? .25 : .11;
     return IgnorePointer(
       child: FutureBuilder<Color?>(

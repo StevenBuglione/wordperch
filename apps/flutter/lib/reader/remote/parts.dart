@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../data/cover_size.dart';
 import '../../data/reading_settings.dart';
 import '../../data/remote.dart';
 import '../../data/word_lookup.dart';
@@ -307,7 +308,7 @@ class RemoteLight extends StatelessWidget {
     final book? when Tones.of(context).isDark => FutureBuilder(
       key: ValueKey(book.id),
       initialData: session.lastCover(book.id)?.imageProvider,
-      future: session.cover(book.id),
+      future: session.cover(book.id, CoverSize.tint),
       builder: (context, cover) => BookLight(
         session,
         book,

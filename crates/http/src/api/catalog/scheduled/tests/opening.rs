@@ -38,7 +38,9 @@ impl Shelves {
     async fn same(&self, name: &str, cookie: &str) -> Vec<String> {
         let app = self.in_the_app(cookie).await;
         assert_eq!(self.on_schedule(&self.id(name)).await, app, "{name}");
-        app.unwrap().0.into_iter().map(|(_, library)| library).collect()
+        let mut names: Vec<String> = app.unwrap().0.into_iter().map(|(_, library)| library).collect();
+        names.sort();
+        names
     }
 }
 

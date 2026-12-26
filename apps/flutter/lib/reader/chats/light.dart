@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../data/cover_size.dart';
 import '../../kit.dart';
 import '../../ui/ground.dart';
 import '../../ui/paper_glow.dart';
@@ -97,7 +98,7 @@ class _ChatsLightState extends State<ChatsLight> {
   Future<void> _look() async {
     final turn = ++request;
     for (final book in widget.books) {
-      final cover = await widget.session.cover(book);
+      final cover = await widget.session.cover(book, CoverSize.tint);
       if (!mounted || turn != request) return;
       if (cover == null) continue;
       if (book != shown) setState(() => shown = book);

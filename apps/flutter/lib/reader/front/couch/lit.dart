@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
+import '../../../data/cover_size.dart';
 import '../../../ui/book_cloth.dart';
 import '../../../ui/couch/glow.dart';
 import '../../../ui/cover_colors.dart';
@@ -30,7 +31,9 @@ abstract final class BookGlow {
     LibrarySession session,
     CoverRef book,
   ) async {
-    final cover = book.drawn ? null : await session.cover(book.id);
+    final cover = book.drawn
+        ? null
+        : await session.cover(book.id, CoverSize.tint);
     final cloth = GlowSource.cloth(BookCloth.of(book.title).ground);
     if (cover == null) return cloth;
     final done = Completer<GlowSource>();
