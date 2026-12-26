@@ -213,6 +213,8 @@
     <string name="address_off">Turn off</string>
     <string name="address_off_title">Turn off the secure address?</string>
     <string name="address_off_body">Phones and browsers that use it lose the server until you connect them another way. WordPerch forgets the Tailscale sign-in.</string>
+    <string name="address_left">Your server is signed out of Tailscale, and nobody can reach it there. Tailscale keeps it in your list of machines as expired until you remove it.</string>
+    <string name="address_left_open">Open Tailscale’s list</string>
     <string name="address_own">You set this address up yourself. WordPerch keeps it and never changes it.</string>
     <string name="address_away">Your server isn’t answering</string>
     <string name="address_away_note">It may be restarting. This page keeps looking.</string>

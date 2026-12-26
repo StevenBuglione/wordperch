@@ -245,6 +245,47 @@ void main() {
     });
   });
 
+  testWidgets('after turning it off the page leads to Tailscale’s list', (
+    tester,
+  ) async {
+    for (final (before, stays) in [
+      (addressReady(), true),
+      (addressTrouble('tailscale_sign_in_ended'), true),
+      (addressTrouble('tailscale_removed'), false),
+    ]) {
+      final server = FakeAddress(before);
+      await _on(tester, server, (tour) async {
+        expect(find.text('Open Tailscale’s list'), findsNothing);
+        await tour.tap('Turn off');
+        server.state = addressOff;
+        await tour.tap('Turn off');
+        expect(
+          find.text('Open Tailscale’s list'),
+          stays ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.textContaining('list of machines as expired'),
+          stays ? findsOneWidget : findsNothing,
+        );
+        if (_pictures == null || !stays) return;
+        await tour.loadPictures();
+        await tour.photograph('$_pictures/left-in-the-list.png');
+      });
+    }
+  });
+
+  testWidgets('a sign-in that was stopped leaves nothing to tidy', (
+    tester,
+  ) async {
+    final server = FakeAddress(addressSignIn);
+    await _on(tester, server, (tour) async {
+      server.state = addressOff;
+      await tour.tap('Stop');
+      expect(find.text('Make a secure address'), findsOneWidget);
+      expect(find.text('Open Tailscale’s list'), findsNothing);
+    });
+  });
+
   testWidgets('a server without the part does not mention it', (tester) async {
     final able = FakeAddress(addressOff);
     await _on(tester, able, (tour) async {
