@@ -140,7 +140,7 @@ A backup restored without its key starts. Readers sign in with their passwords, 
 
 ## What is proven
 
-Checked on 26 December 2026 with `tests/integration/server_takeover.py`, from `84b4f2f05` with this change. The machines were throwaway virtual ones with Debian 12 and with NixOS, x86-64. Each ran a Nix-built server in the old folder's layout with 4 invented readers, 24 public-domain books, 3 paired TVs, 2 keys and about 360 MB of data (427 MB in one run). Everything below passed on both.
+Checked on 26 December 2026 with `tests/integration/server_takeover.py`, from `84b4f2f05` with this change. The machines were throwaway virtual ones with Debian 12 and with NixOS, x86-64. Each ran a Nix-built server in the old folder's layout with 4 invented readers, 24 public-domain books, 3 paired TVs, 2 keys and about 360 MB of data (427 MB in one run). Everything below passed on both, except where a row names only NixOS.
 
 | What | Result |
 | --- | --- |
@@ -157,5 +157,10 @@ Checked on 26 December 2026 with `tests/integration/server_takeover.py`, from `8
 | The nightly backup | Made by itself, verified and restored on another machine. Readers sign in and find their books and places. Without the key, `wordperch doctor` says so |
 | `household takeover`, `--go-back` and the refused old steps | As described above |
 | An AI program in Podman, on NixOS: a stand-in with an invented sign-in | It answers a question and a spoken one before the switch, after it, after a power cut and after going back. Each time it has the same sign-in, image, volume, limits, capabilities, network rules and tools, and nothing was built or downloaded |
+| `household update --wait` after the switch, on NixOS | Builds the bundle from `origin/main`, installs it, lists the AI programs `ai.json` names and leaves the data and pairings as they were |
+| The same with a build that stops on real data | The last good build runs again by itself, with its AI settings. The iPhone isn't touched |
+| Which build the iPhone and the TV get | The one the server runs, at its own commit, after an update, after `wordperch rollback` and with `push-iphone`, `push-tv` and `status --iphone` |
 
-Not checked: a real Tailscale address, iPhone or TV, a household's own AI programs, `household update` building a bundle after the switch, and ARM.
+In the last three rows a script stood in for the Mac, one for the TV's tools and one for the build of the TV's app, and another computer did what `nix` was asked for. Everything else was the real tool in a real checkout.
+
+Not checked: a real Tailscale address, iPhone or TV, the vendors' own AI programs with a real account, and ARM.
