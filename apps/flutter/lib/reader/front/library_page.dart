@@ -18,9 +18,9 @@ import '../collection_page.dart';
 import '../collections/shelf_index.dart';
 import '../components.dart';
 import '../i18n/language.dart';
-import '../library_grid.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
+import '../library_shelf_page.dart';
 import '../looks_again.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
@@ -144,22 +144,13 @@ class _FrontLibraryState extends State<FrontLibrary>
     }
   }
 
-  void _browse(String filter) => unawaited(
-    showPage<void>(
+  void _browse(String shelf) => unawaited(
+    showLibraryShelf(
       context,
-      CollectionDock.browse(
-        context,
-        LibraryGrid.only(
-          widget.session,
-          widget.open,
-          filter,
-          read: widget.read,
-        ),
-      ),
-      location: ReaderLocation([
-        'library',
-        filter,
-      ], filter == 'all' ? 'Books' : filter),
+      widget.session,
+      widget.open,
+      shelf,
+      read: widget.read,
     ),
   );
 

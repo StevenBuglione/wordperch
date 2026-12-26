@@ -22,6 +22,7 @@ import 'i18n/language.dart';
 import 'library_controls.dart';
 import 'library_notice.dart';
 import 'library_session.dart';
+import 'library_shelf_page.dart';
 import 'looks_again.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
@@ -329,16 +330,14 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     ], t == GroupType.author ? 'Authors' : 'Series'),
   );
 
-  void browse(String filter) => showPage<void>(
-    context,
-    CollectionDock.browse(
+  void browse(String shelf) => unawaited(
+    showLibraryShelf(
       context,
-      LibraryGrid.only(widget.session, widget.open, filter, read: widget.read),
+      widget.session,
+      widget.open,
+      shelf,
+      read: widget.read,
     ),
-    location: ReaderLocation([
-      'library',
-      filter,
-    ], filter == 'all' ? 'Books' : filter),
   );
 
   void choose(String id) {
