@@ -911,10 +911,6 @@
     "en": "Restore this version?",
     "es": "¿Restaurar esta versión?"
   },
-  "clientRestricted": {
-    "en": "Restricted",
-    "es": "Restringido"
-  },
   "clientRetryThisGrade": {
     "en": "Retry this grade",
     "es": "Volver a enviar esta calificación"
@@ -1062,10 +1058,6 @@
   "clientTTFOTFWOFFOrWOFF2UpTo": {
     "en": "TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. Your server keeps them private to your account.",
     "es": "TTF, OTF, WOFF o WOFF2 de hasta 10 MB cada una. Añade solo fuentes que tengas derecho a usar. Se guardan en tu servidor y solo tú tienes acceso a ellas."
-  },
-  "clientTestedForExplain": {
-    "en": "Tested for Explain",
-    "es": "Probado para Explicar"
   },
   "clientTextImagesAndRecordedAudioDependOn": {
     "en": "Text, images and recorded audio depend on the model and route. Live conversation requires separate support.",

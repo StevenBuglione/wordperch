@@ -19,12 +19,11 @@ class ModelOverview extends StatelessWidget {
     required this.choose,
     required this.features,
     required this.save,
-    required this.reload,
     super.key,
   });
   final ModelSettings state;
   final bool shared;
-  final VoidCallback choose, features, reload;
+  final VoidCallback choose, features;
   final Future<bool> Function(Json, {required bool reset}) save;
   Future<void> clear(BuildContext context) async {
     final confirmed = await confirmChange(
@@ -62,7 +61,7 @@ class ModelOverview extends StatelessWidget {
         : available
         ? model!.label
         : 'Model unavailable';
-    final place = model?.server == true ? 'On this server' : model?.service;
+    final place = model?.service;
     final detail = source
         ? 'Read directly from the book'
         : empty
@@ -131,20 +130,7 @@ class ModelOverview extends StatelessWidget {
           ),
         ] else if (!displayOf(context).mobile) ...[
           SettingsList([
-            if ({'restricted', 'offline'}.contains(state.localState))
-              SettingsItem(
-                context.words.settingsServerModels,
-                value: state.localState == 'offline'
-                    ? context.words.settingsOffline
-                    : context.words.clientRestricted,
-                onTap: reload,
-              ),
-            if (!{
-                  'restricted',
-                  'offline',
-                  'unconfigured',
-                }.contains(state.localState) ||
-                state.tasks.isNotEmpty ||
+            if (state.tasks.isNotEmpty ||
                 state.models.any((m) => m.id.startsWith('account:')))
               SettingsItem(
                 context.words.settingsByFeature,

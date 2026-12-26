@@ -228,8 +228,6 @@
     <string name="admin_job_download_denied">⟦Ķåʋîţå đöéšñ'ţ åļļöŵ ţĥîš ŕéåđéŕ ţö đöŵñļöåđ îţ ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="admin_job_stopped_reason">⟦Šţöþþéđ: %1$s ŏñé⟧</string>
     <string name="admin_local_not_ready">⟦Ýöûŕ šéŕʋéŕ'š ÅÎ ɱöđéļ îšñ'ţ ŕéåđý. ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="admin_local_unreachable">⟦Öļļåɱå îšñ'ţ åñšŵéŕîñĝ öñ ýöûŕ šéŕʋéŕ. Šţåŕţ îţ, ţĥéñ ŕéƒŕéšĥ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
-    <string name="admin_local_model_missing">⟦Öļļåɱå îš ŕûññîñĝ, ƀûţ îţ đöéšñ'ţ ĥåʋé ţĥé þîññéđ ɱöđéļ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="admin_local_not_ready_reason">⟦Ýöûŕ šéŕʋéŕ'š ÅÎ ɱöđéļ îšñ'ţ ŕéåđý: %1$s ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="admin_job_waiting">⟦Ŵåîţîñĝ ŏñ⟧</string>
     <string name="admin_job_starting">⟦Šţåŕţîñĝ ŏñ⟧</string>

@@ -39,7 +39,7 @@ The Playground uses synthetic state only and stays separate from any real librar
 
 A disconnected favorite retains its position and can be removed without identifying a revoked account. A pinned revision stays unavailable until access to that same revision returns. **Reset model choices** asks for confirmation, clears favorites and overrides and selects **Sources only**. Connections, reading progress and saved answers are independent.
 
-When at least two authorized revisions pass the [same Explain review](qualification.md#reviewed-model-suggestions), the picker shows measured speed and quality. **Fast** uses the shortest warm response time at the 95th percentile. **Quality** uses the most useful answers. **Balanced** gives equal weight to the fraction of best quality and the ratio of fastest to actual warm time. A tie hides that suggestion. Tapping a priority only previews a model. **Use** selects its exact revision for the chosen scope. These scores never change **Automatic** or authorize a comparison. Recent activity lists requests. The provider alone can report plan usage or charges.
+The picker suggests no model by measured speed or quality. That suggestion compared local models, which are [gone](#local-models-retired). Recent activity lists requests. The provider alone can report plan usage or charges.
 
 ## Reader accounts on the study routes
 
