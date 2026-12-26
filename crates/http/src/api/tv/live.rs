@@ -26,7 +26,7 @@ impl Closing {
         self.0.send_replace(true);
     }
 
-    pub(super) async fn begun(&self) {
+    pub(in crate::api) async fn begun(&self) {
         let mut told = self.0.subscribe();
         drop(told.wait_for(|closing| *closing).await);
     }

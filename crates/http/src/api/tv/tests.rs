@@ -279,6 +279,7 @@ async fn a_stopping_server_answers_everyone_who_waits() {
     let waiting = [
         room.waits("display/commands?wait=15", &tv),
         room.waits(&format!("devices/now?after={version}&wait=25"), &room.phone),
+        room.waits("me/ai/tasks/events", &room.phone),
     ];
     settled().await;
     let quiet = room.house.server.activity.quiet_since(now() + 1);
