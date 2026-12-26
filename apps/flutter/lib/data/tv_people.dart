@@ -199,10 +199,13 @@ class TvPeople extends ChangeNotifier {
     _owed
       ..remove(_at)
       ..addAll([if (_whoIs(from) != null) from]);
-    await clear();
-    await _save();
-    _tell();
-    unawaited(_settle());
+    try {
+      await _save();
+    } finally {
+      await clear();
+      _tell();
+      unawaited(_settle());
+    }
   }
 
   Future<void> add() async {
@@ -247,11 +250,12 @@ class TvPeople extends ChangeNotifier {
     _put(place, turn);
     final from = _from;
     _from = null;
-    if (from != null) {
-      await clear();
-      if (_whoIs(from) != null) _owed.add(from);
+    if (from != null && _whoIs(from) != null) _owed.add(from);
+    try {
+      await _save();
+    } finally {
+      if (from != null) await clear();
     }
-    await _save();
     for (final twin in [
       for (final one in _all)
         if (one.place != place && one.id == turn.readerId) one,

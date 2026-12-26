@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
@@ -117,6 +119,65 @@ void main() {
     house.reachable = true;
     await Future<void>.delayed(const Duration(milliseconds: 80));
     expect(house.log, ['Sam left']);
+  });
+
+  test(
+    'a lock holds although its reader left while the server was away',
+    () async {
+      final people = await start();
+      await people.met();
+      await pair(people, sam);
+      alex.asks = true;
+      await people.take(people.all.first);
+      await people.show(people.all.first);
+      await people.take(people.all.last);
+      house.reachable = false;
+      await people.show(people.all.last);
+      expect(people.now?.name, 'Sam');
+      await expectLater(
+        people.take(people.all.first),
+        throwsA(isA<ApiFailure>()),
+        reason: 'no answer is no yes',
+      );
+      expect(people.now?.name, 'Sam');
+
+      final again = await start();
+      expect(again.now?.name, 'Sam');
+      await expectLater(
+        again.take(again.all.first),
+        throwsA(isA<ApiFailure>()),
+      );
+      house
+        ..log.clear()
+        ..reachable = true;
+      expect(await again.take(again.all.first), TurnReply.asks);
+      expect(house.log.take(2), ['Alex left', 'Alex asked']);
+    },
+  );
+
+  test('a TV switched off in the middle of a switch has left Alex', () async {
+    late TvPeople people;
+    final stopped = Completer<void>();
+    var off = false;
+    people = await start(clear: () => off ? stopped.future : Future.value());
+    await people.met();
+    await pair(people, sam);
+    alex.asks = true;
+    await people.take(people.all.first);
+    await people.show(people.all.first);
+    await people.take(people.all.last);
+    house.reachable = false;
+    off = true;
+    unawaited(people.show(people.all.last));
+    await Future<void>.delayed(Duration.zero);
+
+    final again = await start();
+    expect(again.now?.name, 'Sam');
+    house
+      ..log.clear()
+      ..reachable = true;
+    expect(await again.take(again.all.first), TurnReply.asks);
+    expect(house.log.take(2), ['Alex left', 'Alex asked']);
   });
 
   test('someone with a lock comes in only after their yes', () async {
