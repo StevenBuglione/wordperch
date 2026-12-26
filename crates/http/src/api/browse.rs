@@ -174,9 +174,12 @@ impl ShelfBook {
             year: self.year,
             status: self.status,
             progress_percent: self.progress_percent,
-            format: self.recording.as_ref().map(|recording| match recording.alone {
-                true => "audiobook",
-                false => "text and audiobook",
+            format: self.recording.as_ref().map(|recording| {
+                if recording.alone {
+                    "audiobook"
+                } else {
+                    "text and audiobook"
+                }
             }),
         };
         serde_json::to_string(&book).unwrap_or_default()

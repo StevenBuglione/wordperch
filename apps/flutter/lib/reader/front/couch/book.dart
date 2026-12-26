@@ -14,6 +14,7 @@ import '../../book_overview.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../listening/recorded_line.dart';
 import '../../plugins/views.dart';
 import '../../reading_spot.dart';
 import '../../shelves.dart';
@@ -184,7 +185,10 @@ class _CouchBookState extends State<CouchBook> {
           if (tale.year case final year?) '$year',
           if (tale.words case final count?)
             words.composerPastedWords(grouped(context, count)),
-          ?tale.aloud(words),
+          if (shown.recording case final copy?)
+            ...RecordedLine.facts(context, copy)
+          else
+            ?tale.aloud(words),
         ],
         ways: CouchWays(
           session,
@@ -244,7 +248,7 @@ class _CouchBookState extends State<CouchBook> {
     final all = series.isEmpty ? null : widget.series?.call(details);
     final parts = partsOf(details);
     const between = SizedBox(height: 78);
-    final chapters = details.chapters.isNotEmpty && details.canRead;
+    final chapters = details.chapters.isNotEmpty && details.opens;
     _room = parts.isEmpty ? _chapters : _tabbed;
     final below = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

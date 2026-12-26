@@ -24,6 +24,7 @@ class ShelfTiles extends StatelessWidget {
       'reading': words.libraryFilterReading,
       'unread': words.libraryUnreadShort,
       'finished': words.libraryFilterFinished,
+      'listening': words.libraryFilterListening,
       'saved': words.libraryOnThisPhone,
     };
     return TilePairs([
@@ -205,7 +206,7 @@ class NameRow extends StatelessWidget {
               spacing: 5,
               children: [
                 for (final book in books.take(2))
-                  SeatedCover(session, book, 44),
+                  SeatedCover(session, book, 44, marked: false),
               ],
             ),
           if (count case final n?)

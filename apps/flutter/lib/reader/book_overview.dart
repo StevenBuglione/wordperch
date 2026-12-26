@@ -53,10 +53,9 @@ extension BookSummary on Details {
   String facts(BuildContext context, [ReadingPace? told]) {
     final w = context.words;
     final genre = genres.firstOrNull;
-    final m = (told ?? StyleScope.pace(context)).minutes(
-      book.words,
-      book.minutes,
-    );
+    final m = book.recorded
+        ? null
+        : (told ?? StyleScope.pace(context)).minutes(book.words, book.minutes);
     final h = m == null ? 0 : (m + 30) ~/ 60;
     final kind = [
       if (genre != null) genre[0].toUpperCase() + genre.substring(1),

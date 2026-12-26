@@ -12,6 +12,7 @@ import '../../corners/icons.dart' show CornerIcons;
 import '../../couch/book_notes.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../listening/recorded_line.dart';
 import '../../previously/open.dart';
 import '../../shelves.dart';
 import '../../test_me/open.dart';
@@ -174,7 +175,10 @@ class _HomeHeroState extends State<HomeHero> {
                   first: (_, tale) => [?book.author, ...tale.genres],
                   second: (context, tale) => [
                     if (tale.year case final year?) '$year',
-                    ?tale.aloud(context.words),
+                    if (book.recording case final copy?)
+                      ...RecordedLine.facts(context, copy)
+                    else
+                      ?tale.aloud(context.words),
                     ?tale.place(context.words),
                   ],
                   ways: Focus(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/reading_settings.dart';
+import '../../data/recorded_copy.dart';
 import '../../domain/cover_shape.dart';
 import '../../kit.dart';
 import '../../ui/text_ruler.dart';
@@ -15,6 +16,7 @@ import '../chapter_name.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../listening/heard_ways.dart';
 import '../reading_spot.dart';
 import '../shelves.dart';
 import 'author_page.dart';
@@ -55,6 +57,9 @@ class HomeOpening extends StatelessWidget {
     String? Function(int? chapter, String? title)? named,
   }) {
     final words = context.words;
+    if (book.recording case RecordedCopy(latest: true)) {
+      return [?placeStanding(context, book)];
+    }
     final chapter = saved == null ? book.chapter : saved.chapter;
     final percent = saved?.percent ?? book.percent;
     if (percent <= 0 && saved == null) {
@@ -196,6 +201,15 @@ class _Ways extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
+    if (book.heard case final copy?) {
+      return HeardWays(
+        session,
+        book,
+        copy,
+        read: read,
+        room: pageRoom(context),
+      );
+    }
     final aloud = listen;
     final alone = aloud == null || book.percent <= 0 || giantText(context);
     final resume = ReadingButton(

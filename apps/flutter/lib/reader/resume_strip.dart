@@ -14,6 +14,7 @@ import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'front/reading_length.dart';
 import 'held_bar.dart';
 import 'held_book.dart';
 import 'i18n/language.dart';
@@ -33,6 +34,7 @@ class ResumeStrip extends ShelfPlayer {
     this.open,
     this.dismiss, {
     required this.choose,
+    required this.play,
     this.ask,
     this.tv,
     this.collapse = 0,
@@ -42,7 +44,7 @@ class ResumeStrip extends ShelfPlayer {
   final LibrarySession session;
   final ReadingSpot spot;
   final ValueChanged<ReadingLaunch> open;
-  final VoidCallback dismiss;
+  final VoidCallback dismiss, play;
   final ValueChanged<HeldMove> choose;
   final void Function(CatalogBook?, String?)? ask;
   final TvBeside? tv;
@@ -57,6 +59,7 @@ class ResumeStrip extends ShelfPlayer {
     open,
     dismiss,
     choose: choose,
+    play: play,
     ask: ask,
     tv: tv,
     collapse: fraction,
@@ -77,21 +80,30 @@ class ResumeStrip extends ShelfPlayer {
   @override
   Widget build(BuildContext context) {
     final on = tv?.here ?? false ? tv!.tv : null;
-    if (on == null) ReadingStill.preparePage(context, session, spot);
     final w = context.words;
     final book = spot.book;
-    final mode = switch (spot.way) {
-      ReadingWay.page => w.settingsPage,
-      ReadingWay.focus => w.settingsFocus,
-      ReadingWay.listen => w.settingsListen,
-    };
-    final chapter = namedChapter(w, spot.chapter, spot.chapterTitle);
-    final pace = [
-      if (spot.wpm case final speed?)
-        w.readerWpm(speed)
-      else if (spot.percent > 0 || chapter == null)
-        spot.here ? '${spot.percent}%' : w.readSoFarShort(book),
-    ].join();
+    final aloud = tv == null && book.heard != null;
+    if (on == null && !aloud) {
+      ReadingStill.preparePage(context, session, spot);
+    }
+    final mode = aloud
+        ? w.settingsListen
+        : switch (spot.way) {
+            ReadingWay.page => w.settingsPage,
+            ReadingWay.focus => w.settingsFocus,
+            ReadingWay.listen => w.settingsListen,
+          };
+    final chapter = aloud
+        ? null
+        : namedChapter(w, spot.chapter, spot.chapterTitle);
+    final pace = aloud
+        ? placeStanding(context, book) ?? ''
+        : [
+            if (spot.wpm case final speed?)
+              w.readerWpm(speed)
+            else if (spot.percent > 0 || chapter == null)
+              spot.here ? '${spot.percent}%' : w.readSoFarShort(book),
+          ].join();
     final description = on != null
         ? [on.name, ?on.chapter].join(' · ')
         : [?chapter, if (pace.isNotEmpty) pace].join(' · ');
@@ -112,6 +124,7 @@ class ResumeStrip extends ShelfPlayer {
     );
     void launch([Rect? release]) {
       if (on != null) return tv!.open();
+      if (aloud) return play();
       final render = context.findRenderObject();
       if (render is RenderBox && render.hasSize) {
         final dock = render.localToGlobal(Offset.zero) & render.size;
@@ -197,7 +210,7 @@ class ResumeStrip extends ShelfPlayer {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (plays && !roomy) onTv(20),
-                          if (tv == null && collapse < 1 && roomy)
+                          if (tv == null && !aloud && collapse < 1 && roomy)
                             ClipRect(
                               child: Align(
                                 alignment: AlignmentDirectional.centerEnd,
@@ -224,7 +237,7 @@ class ResumeStrip extends ShelfPlayer {
                                 ),
                               ),
                             ),
-                          if (tv == null)
+                          if (tv == null && !aloud)
                             WpGlyph(
                               Icons.keyboard_arrow_up,
                               color: Tones.of(context).ink,
@@ -261,6 +274,13 @@ class ResumeStrip extends ShelfPlayer {
                   ),
                 ),
                 feel: true,
+              )
+            else if (aloud)
+              PhoneTransport(
+                w.settingsPlay,
+                TransportMark.play,
+                play,
+                mini: true,
               ),
             if (extra != null && collapse < 1)
               IgnorePointer(
@@ -276,6 +296,7 @@ class ResumeStrip extends ShelfPlayer {
         ),
       ),
     );
+    if (aloud) return GlassSurface.dock(child: row());
     return HeldBar(
       HeldBook.spot(session, spot, StyleScope.pace(context)),
       inset: 12,

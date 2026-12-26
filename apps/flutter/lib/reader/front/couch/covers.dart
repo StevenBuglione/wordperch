@@ -192,6 +192,7 @@ String? posterLine(
     context,
     book,
   ),
+  CoverWords.author when book.recorded => readingLength(context, book),
   CoverWords.author => BookTales.of(session).now(book).aloud(context.words),
 };
 

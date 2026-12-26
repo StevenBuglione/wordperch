@@ -56,6 +56,7 @@ import 'intelligence/activity_button.dart';
 import 'library_session.dart';
 import 'listening/heard_book.dart';
 import 'listening/heard_door.dart';
+import 'listening/play_book.dart';
 import 'listening_dock.dart';
 import 'live/call_strip.dart';
 import 'lock/scope.dart';
@@ -196,7 +197,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           resumes: true,
           opened: rememberChat,
           read: read,
-          listen: (book) => unawaited(read(book, null, null, true)),
+          listen: (book) => unawaited(hear(book)),
         )
         ..live.on.addListener(called)
         ..desk.writing.addListener(wrote);
@@ -816,6 +817,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       (launch) => read(spot.book, null, null, false, null, key, null, launch),
       () => session.rememberReading(null),
       choose: (move) => held(move, spot.book, key, ready: spot.ready),
+      play: () => unawaited(hear(spot.book)),
       tv: offer?.beside(spot.book.id, withTv),
       ask:
           widget.reader.canAsk &&
@@ -935,18 +937,21 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Future<void> catchUp(CatalogBook book) =>
       read(book, null, null, true, null, null, null, null, null, false, true);
 
-  Future<void> hear(CatalogBook book, [GlobalKey? dock]) => read(
-    book,
-    null,
-    null,
-    true,
-    null,
-    dock,
-    null,
-    null,
-    null,
-    displayOf(context).couch,
-  );
+  Future<void> hear(CatalogBook book, [GlobalKey? dock]) =>
+      book.recording?.playable ?? false
+      ? playBook(context, session, book)
+      : read(
+          book,
+          null,
+          null,
+          true,
+          null,
+          dock,
+          null,
+          null,
+          null,
+          displayOf(context).couch,
+        );
 
   Rect? _boundsOf(GlobalKey? dock) =>
       switch ((dock ?? dockKey).currentContext?.findRenderObject()) {
@@ -1004,6 +1009,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     bool recalls = false,
   ]) async {
     if (listening.saving) return;
+    if (book.recorded) return playBook(context, session, book);
     final parked = listening.item;
     final same =
         parked != null &&
@@ -1110,7 +1116,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Future<void> openOnTv(String id, ReadingWay? way) async {
     final raw = await session.catalog.details(id);
     final book = CatalogBook.fromJson(raw['book'] as Json);
-    if (!mounted || book.id != id || raw['canRead'] == false) return;
+    if (!mounted ||
+        book.id != id ||
+        raw['canRead'] == false && !book.recorded) {
+      return;
+    }
     final reading = session.tv?.current;
     if (reading == null) {
       session.readFrom?.call(book, way: HeldMove.of(way));

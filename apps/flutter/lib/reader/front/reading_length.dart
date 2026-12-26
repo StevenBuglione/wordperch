@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../data/recorded_copy.dart';
 import '../../domain/reading_pace.dart';
 import '../book_standing.dart';
 import '../device_style.dart';
@@ -19,11 +20,23 @@ String? spellMinutes(BuildContext context, int? minutes) {
   return giant ? time.replaceAll(' ', '\u00a0') : time;
 }
 
+int heardMinutes(BuildContext context, Duration time) =>
+    (time.inSeconds / (StyleScope.of(context)?.settings.recordedRate ?? 1) / 60)
+        .round()
+        .clamp(1, 99999);
+
 int? readingMinutes(BuildContext context, CatalogBook book) =>
-    StyleScope.pace(context).minutes(book.words, book.minutes);
+    switch (book.recording) {
+      RecordedCopy(alone: true, :final length) =>
+        length == null ? null : heardMinutes(context, length),
+      _ => StyleScope.pace(context).minutes(book.words, book.minutes),
+    };
 
 int? minutesLeft(BuildContext context, CatalogBook book, [ReadingPace? told]) {
   if (book.status == 'finished') return 0;
+  if (book.heard case RecordedCopy(:final left)) {
+    return left == null ? null : heardMinutes(context, left);
+  }
   final pace = told ?? StyleScope.pace(context);
   return book.wordsLeft != null || book.minutesLeft != null
       ? pace.minutes(book.wordsLeft, book.minutesLeft)
@@ -36,6 +49,13 @@ String? readingLength(BuildContext context, CatalogBook book) =>
 String? placeStanding(BuildContext context, CatalogBook book) =>
     switch (book.status) {
       'finished' => context.words.libraryFilterFinished,
+      _ when book.heard?.percent != null => switch (spellMinutes(
+        context,
+        minutesLeft(context, book),
+      )) {
+        final time? => context.words.libraryTimeLeft(time),
+        null => null,
+      },
       'reading' when book.startedIn != null => context.words.readSoFar(book),
       'reading' => switch (spellMinutes(context, minutesLeft(context, book))) {
         final time? => context.words.libraryTimeLeft(time),

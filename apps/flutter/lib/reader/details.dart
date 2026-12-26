@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/audiobooks.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
+import '../data/recorded_details.dart';
 import '../data/remote.dart';
 import '../domain/reader_citation.dart';
 import '../kit.dart';
@@ -29,6 +31,7 @@ import 'collection_page.dart';
 import 'components.dart';
 import 'cover_stage.dart';
 import 'desktop_escape.dart';
+import 'device_style.dart';
 import 'dock_scroll.dart';
 import 'download_controls.dart';
 import 'finished_book.dart';
@@ -36,6 +39,7 @@ import 'front/couch/book.dart';
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'library_session.dart';
+import 'listening/play_book.dart';
 import 'music/rows.dart';
 import 'nested_phone_bar.dart';
 import 'original_file.dart';
@@ -84,9 +88,20 @@ class _BookDetails extends State<BookDetails> {
   late Future<Details> view = load();
   Future<Details> load() async {
     await widget.saved;
-    final details = Details.fromJson(
-      await widget.session.catalog.details(widget.book.id),
-    );
+    final session = widget.session;
+    final rate = mounted
+        ? StyleScope.of(context)?.settings.recordedRate ?? 1
+        : 1.0;
+    final found = await session.catalog.details(widget.book.id);
+    var details = Details.fromJson(found);
+    if (details.book case CatalogBook(recorded: true, :final recording?)) {
+      final shelf = AudiobookShelf(session.api, session.reader.id);
+      details = RecordedDetails.of(
+        found,
+        await shelf.details(recording.id),
+        rate,
+      );
+    }
     shared = details.shared;
     if (mounted) setState(() => now = details.book);
     awaitChapters(details);
@@ -122,6 +137,14 @@ class _BookDetails extends State<BookDetails> {
       if (mounted) setState(() {});
     }
   }
+
+  void go(CatalogBook book, String? href, [ReaderCitation? citation]) =>
+      switch (RecordedDetails.chapterOf(href)) {
+        final chapter? => unawaited(
+          playBook(context, widget.session, book, chapter: chapter),
+        ),
+        null => widget.read(book, href, citation),
+      };
 
   late final answers = BookMenuAnswers(widget.session, widget.book);
   bool asked = false;
@@ -273,7 +296,7 @@ class _BookDetails extends State<BookDetails> {
         view,
         read: (book) => widget.read(book, null),
         listen: widget.listen,
-        section: (href) => widget.read(widget.book, href),
+        section: (href) => go(now, href),
         more: (button, doors) => unawaited(menu(button, doors)),
         open: widget.open,
         retry: refresh,
@@ -356,6 +379,7 @@ class _BookDetails extends State<BookDetails> {
                                         d.coverHeight(context, detail: true),
                                         cut: CoverCut.whole,
                                         lifted: true,
+                                        marked: false,
                                       ),
                                       key: jacketKey,
                                     ),
@@ -601,7 +625,7 @@ class _BookDetails extends State<BookDetails> {
         ),
         PhoneChapters(
           v,
-          (href) => widget.read(v.book, href),
+          (href) => go(v.book, href),
           preparing: preparing(v),
           heading: BookTabs(v, 0, select, 0),
           whole: wholeChapters,
@@ -691,7 +715,7 @@ class _BookDetails extends State<BookDetails> {
             BookChapters(
               v,
               inset,
-              (href) => widget.read(v.book, href),
+              (href) => go(v.book, href),
               preparing: preparing(v),
               heading: BookTabs(v, selected, select, 0),
             )

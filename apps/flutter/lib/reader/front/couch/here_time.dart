@@ -35,7 +35,9 @@ class HereTime {
     final done = percent ?? book.percent;
     if (done <= 0 || done >= 100) return null;
     final pace = voicePace(context);
-    final minutes = book.estimate
+    final minutes = book.heard != null
+        ? minutesLeft(context, book)
+        : book.estimate
         ? null
         : switch (book.chapterWordsLeft) {
             final words? => pace.minutes(words, null),

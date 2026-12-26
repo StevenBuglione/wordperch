@@ -6,6 +6,7 @@ tools/dev/look starts it and ends it by closing its input.
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import sys
 import threading
@@ -122,6 +123,41 @@ class Library(demo.ComparisonBooks):
         self.wfile.write(payload)
 
 
+def shelve_recordings(wp, owner):
+    """The made-up audiobooks in library/recordings, if there are any, in a folder library of their own.
+
+    shelf.json there says, by title, how far each has been heard ("heard": 0.4) and whether it is the same book as a
+    text of that title ("joins": true).
+    """
+    files = SAMPLE / "library/recordings"
+    if not (files / "shelf.json").is_file():
+        return
+    made = dict(name="Audiobooks", provider="managed", location="Audiobooks")
+    libraries, _ = wp.request("admin/libraries", session=owner, body=made, status=201)
+    folder = next(one["id"] for one in libraries["libraries"] if one["name"] == made["name"])
+    for file in sorted(files.glob("*.m4b")):
+        shutil.copy(file, wp.state / "db/library-files/Audiobooks" / file.name)
+    wp.request(f"admin/libraries/{folder}/scan", session=owner, body={})
+    reader = wp.reader_session
+    wp.request("books?limit=1", session=reader)
+    profile = wp.request("me", session=reader)[0]["id"]
+    shelf = json.loads((files / "shelf.json").read_text())
+    listed = {one["title"]: one["id"] for one in wp.request("me/audiobooks", session=reader)[0]["audiobooks"]}
+    for title, how in shelf.items():
+        if "heard" not in how:
+            continue
+        book = wp.request("me/audiobooks/" + listed[title], session=reader)[0]
+        at = int(book["audiobook"]["lengthMs"] * how["heard"])
+        wp.request(f"me/audiobooks/{listed[title]}/place", method="PUT", session=reader,
+                   body=dict(version=book["version"], part=0, atMs=at),
+                   extra_headers={"WordPerch-Reader": profile, "Idempotency-Key": f"sample-place-{listed[title][:20]}",
+                                  "If-None-Match": "*"})
+    for pair in wp.request("admin/works/matches", session=owner)[0]["suggestions"]:
+        if shelf.get(pair["a"]["title"], {}).get("joins") and pair["a"].get("recording") != pair["b"].get("recording"):
+            wp.request("admin/works/decisions", session=owner, status=204,
+                       body=dict(a=pair["a"]["work"], b=pair["b"]["work"], same=True))
+
+
 demo.ComparisonBooks = Library
 demo.numbered_library = reply
 made = demo.sample_publication
@@ -140,6 +176,7 @@ def until_input_ends():
 
 threading.Thread(target=until_input_ends, daemon=True).start()
 with flutter_contract.reading_server(owner=True, web_root=SAMPLE / "checkout/apps/flutter/build/reader", series=len(SERIES)) as (wp, book, owner):
+    shelve_recordings(wp, owner)
     found = dict(origin=wp.origin, port=int(wp.origin.rsplit(":", 1)[1]), book=book, username="reader",
                  password=flutter_contract.PASSPHRASE, pid=os.getpid(), reader=wp.reader_session, owner=owner)
     part = OUT.with_suffix(".part")

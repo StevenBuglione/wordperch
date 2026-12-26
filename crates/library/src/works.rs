@@ -70,11 +70,7 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
             first.len() - 1
         });
     }
-    let texts: HashSet<&str> = all
-        .iter()
-        .filter(|row| !row.recorded)
-        .map(|row| row.work.as_str())
-        .collect();
+    let texts = with_text(&all);
     let mut libraries: HashMap<&str, HashSet<&str>> = HashMap::new();
     for row in &all {
         libraries.entry(&row.work).or_default().insert(&row.connection);
@@ -135,6 +131,10 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
         links,
         decisions,
     })
+}
+
+fn with_text(rows: &[Row]) -> HashSet<&str> {
+    rows.iter().filter(|row| !row.recorded).map(|row| row.work.as_str()).collect()
 }
 
 fn same_files(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {

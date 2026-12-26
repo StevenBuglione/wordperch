@@ -8,7 +8,7 @@ abstract final class CoverShape {
   static const _same = .01;
 
   static double frame(double? shape, {double most = widest}) => math.min(
-    (shape ?? unknown).clamp(narrowest, widest),
+    (shape ?? unknown).clamp(narrowest, math.max(widest, most)),
     math.max(most, narrowest),
   );
 
@@ -28,8 +28,8 @@ abstract final class CoverShape {
       ? inside(shape!, room)
       : whole(shape, room.height, most: room.aspectRatio);
 
-  static Size seated(double? shape, double height) {
-    final own = frame(shape);
+  static Size seated(double? shape, double height, {double most = widest}) {
+    final own = frame(shape, most: most);
     final width = height * math.min(own, seat);
     return Size(width, width / own);
   }

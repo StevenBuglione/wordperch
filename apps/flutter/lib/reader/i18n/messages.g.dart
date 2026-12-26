@@ -2404,6 +2404,7 @@ class ReaderStrings {
   String get libraryAlsoOnShelf => _language == 'es' ? "También en tu estantería" : kDebugMode && _language == 'en-XA' ? "⟦Åļšö öñ ýöûŕ šĥéļƒ ŏñé ţ⟧" : "Also on your shelf";
   String get libraryAlsoOpen => _language == 'es' ? "También abiertos" : kDebugMode && _language == 'en-XA' ? "⟦Åļšö öþéñ ŏñé⟧" : "Also open";
   String get libraryAsk => _language == 'es' ? "Preguntar" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ ŏ⟧" : "Ask";
+  String get libraryAudiobook => _language == 'es' ? "Audiolibro" : kDebugMode && _language == 'en-XA' ? "⟦Åûđîöƀööķ ŏñé⟧" : "Audiobook";
   String libraryAuthorAsk(Object? v1) => _language == 'es' ? "Preguntar sobre $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ $v1 ŏñé⟧" : "Ask about $v1";
   String get libraryAuthorAskHeading => _language == 'es' ? "Pregunta sobre sus libros" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ ţĥéîŕ ƀööķš ŏñé ţŵ⟧" : "Ask about their books";
   String libraryAuthorAskQuestion(Object? v1) => _language == 'es' ? "¿Qué debería saber de los libros de $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ šĥöûļđ Î ķñöŵ åƀöûţ $v1'š ƀööķš? ŏñé ţŵŏ ţĥ⟧" : "What should I know about $v1's books?";
@@ -2500,6 +2501,7 @@ class ReaderStrings {
   String get libraryFailedSome => _language == 'es' ? "Algunos de tus libros no se cargaron" : kDebugMode && _language == 'en-XA' ? "⟦Šöɱé öƒ ýöûŕ ƀööķš đîđñ’ţ ļöåđ ŏñé ţŵŏ ţ⟧" : "Some of your books didn’t load";
   String get libraryFilterAll => _language == 'es' ? "Todos" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ ŏ⟧" : "All";
   String get libraryFilterFinished => _language == 'es' ? "Terminados" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥéđ ŏñ⟧" : "Finished";
+  String get libraryFilterListening => _language == 'es' ? "Para escuchar" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ ŏñé⟧" : "Listening";
   String get libraryFilterLists => _language == 'es' ? "Listas" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţš ŏñ⟧" : "Lists";
   String get libraryFilterReading => _language == 'es' ? "Leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ ŏñ⟧" : "Reading";
   String get libraryFilterSaved => _language == 'es' ? "Guardados" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋéđ ŏñ⟧" : "Saved";

@@ -48,7 +48,13 @@ class HomeHero extends StatelessWidget {
     final pair = (d.readerChrome && !d.short) && read != null && listen != null;
     final cover = linkedJacket(
       context,
-      BookCover(session, book, d.coverHeight(context), lifted: true),
+      BookCover(
+        session,
+        book,
+        d.coverHeight(context),
+        lifted: true,
+        marked: false,
+      ),
     );
     final art = d.couch
         ? cover
