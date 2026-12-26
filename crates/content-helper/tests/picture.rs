@@ -2,7 +2,7 @@ use std::io::Cursor;
 
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
 use wordperch_content::helper::{Helper, Limits};
-use wordperch_content::picture::{Drawn, Sizes, portrait, sizes};
+use wordperch_content::picture::{Drawn, Sizes, fitted, media_type, portrait, sizes};
 
 type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -90,5 +90,76 @@ fn a_cover_is_made_small_and_medium_and_never_enlarged_or_heavier() -> Outcome<(
     assert_eq!(sides(&found.small)?, (240, 341));
     assert_eq!(found.medium, source, "a light picture that already fits stays as it is");
     assert_eq!(sized(b"no picture")?, None);
+    Ok(())
+}
+
+fn fit(bytes: &[u8], width: u32) -> Outcome<Option<Vec<u8>>> {
+    let helper = Helper::new(env!("CARGO_BIN_EXE_wordperch-content-helper"), Limits::default());
+    Ok(fitted(&helper, bytes, width)?)
+}
+
+fn noisy(width: u32, height: u32) -> DynamicImage {
+    let mut seed = 7_u32;
+    DynamicImage::ImageRgb8(RgbImage::from_fn(width, height, |_, _| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let [_, r, g, b] = seed.to_be_bytes();
+        Rgb([r, g, b])
+    }))
+}
+
+#[test]
+fn a_picture_is_fitted_to_a_width_and_weighs_less() -> Outcome<()> {
+    let source = encoded(&noisy(1500, 1000), ImageFormat::Png)?;
+    let small = fit(&source, 480)?.ok_or("a fitted picture")?;
+    assert_eq!(media_type(&small), Some("image/jpeg"));
+    assert_eq!(sides(&small)?, (480, 320));
+    let tall = encoded(&noisy(400, 2000), ImageFormat::Png)?;
+    assert_eq!(sides(&fit(&tall, 480)?.ok_or("a tall picture")?)?, (192, 960));
+    let same = fit(&source, 2160)?.ok_or("a picture that already fits")?;
+    assert_eq!(sides(&same)?, (1500, 1000));
+    assert!(same.len() < source.len());
+    Ok(())
+}
+
+#[test]
+fn a_picture_is_kept_as_it_is_when_drawing_it_again_would_not_help() -> Outcome<()> {
+    let plain = DynamicImage::ImageRgb8(RgbImage::from_pixel(600, 400, Rgb([250, 250, 250])));
+    let source = encoded(&plain, ImageFormat::Png)?;
+    assert_eq!(fit(&source, 720)?.as_ref(), Some(&source));
+    let light = encoded(&noisy(600, 400).blur(9.0), ImageFormat::Jpeg)?;
+    let drawn = fit(&light, 480)?.ok_or("a fitted picture")?;
+    assert!(drawn.len() <= light.len());
+    Ok(())
+}
+
+#[test]
+fn clear_parts_of_a_fitted_picture_stay_clear() -> Outcome<()> {
+    let mut clear = noisy(1200, 600).to_rgba8();
+    for (x, _, pixel) in clear.enumerate_pixels_mut() {
+        pixel.0[3] = if x < 600 { 0 } else { u8::MAX };
+    }
+    let source = encoded(&DynamicImage::ImageRgba8(clear), ImageFormat::Png)?;
+    let small = fit(&source, 480)?.ok_or("a fitted picture")?;
+    assert_eq!(media_type(&small), Some("image/png"));
+    let shown = image::load_from_memory(&small)?.to_rgba8();
+    assert_eq!((shown.dimensions(), shown.get_pixel(5, 5).0[3]), ((480, 240), 0));
+    let same = fit(&source, 1440)?.ok_or("a picture that fits")?;
+    assert_eq!(media_type(&same), Some("image/png"));
+    assert!(same.len() <= source.len());
+    Ok(())
+}
+
+#[test]
+fn what_cannot_be_fitted_is_left_to_the_book() -> Outcome<()> {
+    let dot = DynamicImage::ImageRgb8(RgbImage::from_pixel(8, 8, Rgb([1, 2, 3])));
+    let moving = encoded(&noisy(900, 600), ImageFormat::Gif)?;
+    for bytes in [
+        Vec::new(),
+        b"no picture".to_vec(),
+        encoded(&dot, ImageFormat::Png)?,
+        moving,
+    ] {
+        assert_eq!(fit(&bytes, 480)?, None);
+    }
     Ok(())
 }
