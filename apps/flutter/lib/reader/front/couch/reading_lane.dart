@@ -60,8 +60,10 @@ class ReadingLane extends StatelessWidget {
               [books[i].title, ?(why?[i] ?? books[i].author)].join(', '),
           open: (i) => start(books[i]),
           hold: (cell, i) => showHoldMenu(cell, session, books[i], open),
-          cell: (context, i) =>
-              HoldHint(child: ReadingCard(session, books[i], why: why?[i])),
+          cell: (context, i) => HoldHint(
+            session,
+            child: ReadingCard(session, books[i], why: why?[i]),
+          ),
         ),
       ],
     ),
