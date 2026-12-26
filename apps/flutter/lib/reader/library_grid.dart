@@ -25,6 +25,7 @@ import 'library_session.dart';
 import 'looks_again.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
+import 'rereads.dart';
 import 'search_groups.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
@@ -47,7 +48,12 @@ class LibraryGrid extends StatefulWidget {
   State<LibraryGrid> createState() => _LibraryGrid();
 }
 
-class _LibraryGrid extends State<LibraryGrid> {
+class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => refresh();
+
   int facetsVersion = 0;
   int? shelfCount, listCount, savedCount;
   Map<String, int> counts = {};
@@ -100,7 +106,6 @@ class _LibraryGrid extends State<LibraryGrid> {
   @override
   void initState() {
     super.initState();
-    widget.session.addListener(refresh);
     scroll.addListener(more);
     unawaited(facets());
     unawaited(load());
@@ -108,7 +113,6 @@ class _LibraryGrid extends State<LibraryGrid> {
 
   @override
   void dispose() {
-    widget.session.removeListener(refresh);
     scroll.dispose();
     super.dispose();
   }

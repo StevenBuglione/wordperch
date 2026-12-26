@@ -11,6 +11,7 @@ import '../collection_page.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../rereads.dart';
 import '../shelves.dart';
 import '../wide/parts.dart';
 import 'authors_list.dart';
@@ -81,7 +82,12 @@ class FrontGroups extends StatefulWidget {
   State<FrontGroups> createState() => _FrontGroupsState();
 }
 
-class _FrontGroupsState extends State<FrontGroups> {
+class _FrontGroupsState extends State<FrontGroups> with Rereads<FrontGroups> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => unawaited(_load());
+
   static const _readingMost = 12, _openMost = 6, _manyMost = 6;
   List<CollectionRef>? groups;
   List<LetteredRow<CollectionRef>> rows = const [];
@@ -94,14 +100,7 @@ class _FrontGroupsState extends State<FrontGroups> {
   @override
   void initState() {
     super.initState();
-    widget.session.addListener(_load);
     unawaited(_load());
-  }
-
-  @override
-  void dispose() {
-    widget.session.removeListener(_load);
-    super.dispose();
   }
 
   Future<void> _load() async {

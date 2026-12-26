@@ -45,6 +45,7 @@ import 'plugins/views.dart';
 import 'portrait_dock.dart';
 import 'primary_bar.dart';
 import 'remote_screen.dart';
+import 'rereads.dart';
 import 'search_groups.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
@@ -74,7 +75,12 @@ class BookDetails extends StatefulWidget {
   State<BookDetails> createState() => _BookDetails();
 }
 
-class _BookDetails extends State<BookDetails> {
+class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => refresh();
+
   int menuRevision = 0, tab = 0;
   bool wholeSynopsis = false, wholeChapters = false, shared = false;
   final scroll = ScrollController();
@@ -138,20 +144,13 @@ class _BookDetails extends State<BookDetails> {
       ..askMarks().ignore();
   }
 
-  @override
-  void initState() {
-    super.initState();
-    widget.session.addListener(refresh);
-  }
-
   void refresh() => setState(() {
-    view = load();
+    view = orKept(load(), view);
   });
   @override
   void dispose() {
     chapterTimer?.cancel();
     answers.dispose();
-    widget.session.removeListener(refresh);
     scroll.dispose();
     super.dispose();
   }
@@ -238,7 +237,7 @@ class _BookDetails extends State<BookDetails> {
     );
     if (!mounted) return;
     if (tv == BookMenuResult.returned) {
-      widget.session.removeListener(refresh);
+      stopRereading();
       Navigator.pop(context);
       widget.session.refresh();
     } else if (tv == BookMenuResult.finish) {

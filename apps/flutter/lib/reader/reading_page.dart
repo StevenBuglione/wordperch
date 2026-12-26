@@ -82,8 +82,10 @@ import 'tv/ends.dart';
 import 'tv/more.dart';
 import 'tv/print.dart';
 import 'tv/themes.dart';
+import 'tv/two_places.dart';
 import 'tv_controls.dart';
 import 'tv_places.dart';
+import 'two_places.dart';
 import 'voice/deeds.dart';
 import 'voice/talk.dart';
 import 'wide/room.dart';
@@ -439,6 +441,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.turns.acts?.leave(TurnChoice.stay);
       return;
     }
+    if (tvPlaces?.goBack() ?? false) return;
     if (r?.cancelSeek case final cancel?) {
       cancel();
       return;
@@ -561,8 +564,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         tvPlaces = TvPlaces(
           r,
           active,
-          () => offerFurther(context, r),
+          (there) => askWhichOfTwo(context, r, there),
           followed: (place) => sayFollowed(context, r, place),
+          went: () => toast(context, context.words.tvPlaceBackReturns),
+          failed: (e) => toast(context, humanError(e)),
         );
         final tv = tvControls = TvControls(
           r,
@@ -570,6 +575,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           places: places,
           voice: listener,
         );
+        tvPlaces!.goOn = tv.play;
         _ends = TvEnds(
           context,
           widget.session,
@@ -766,7 +772,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _returned?.resumed();
+    if (state == AppLifecycleState.resumed) {
+      _returned?.resumed();
+      unawaited(places.refresh());
+      unawaited(reader?.refreshMarks());
+    }
     if (state != AppLifecycleState.resumed) {
       _activity++;
       if (transferred) return;
@@ -816,27 +826,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (!keepLocal) {
         if (!mounted) return;
         restorePull();
-        final decision = await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            title: Text(context.words.clientYourPlaceChanged),
-            content: Text(
-              context.words.clientAnotherDeviceSavedADifferentPlaceWhich,
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: Text(context.words.clientOtherDevice),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: Text(context.words.clientThisDevice),
-              ),
-            ],
-          ),
-        );
+        final decision = await askWhichPlace(context, r);
         if (!mounted || decision == null) return;
-        if (decision) {
+        if (decision == WhichPlace.here) {
           keepLocal = true;
           r.journal.acceptRevision();
           if (!await r.save()) {

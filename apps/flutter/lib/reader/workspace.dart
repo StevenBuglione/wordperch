@@ -574,6 +574,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     super.initState();
     if (!session.api.isDisplay) recallMenu();
     session.readingSpot.addListener(changedSpot);
+    session.elsewhere.watch();
+    session.api.onChanged = session.elsewhere.made;
+    _back = AppLifecycleListener(
+      onHide: session.elsewhere.left,
+      onShow: () => unawaited(session.elsewhere.returned()),
+    );
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
     session.resumePending((message) {
@@ -646,7 +652,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         openOnTv,
         shows: widget.reader.canAsk && !session.offline,
         goHome: () => unawaited(homeOnTv()),
-      )..start();
+      );
+      tv
+        ..known = (() => session.elsewhere.marks.known)
+        ..changed = session.elsewhere.heard
+        ..start();
       guests = GuestHost(
         session,
         tv.guest,
@@ -666,6 +676,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
   }
 
+  late final AppLifecycleListener _back;
   TvTypeHint? typeHint;
   GuestHost? guests;
   final used = {Destination.home};
@@ -673,6 +684,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   void dispose() {
     if (!session.api.isDisplay) const SystemShelf().stop();
+    _back.dispose();
     homeScroll.dispose();
     search.dispose();
     resume.dispose();
@@ -1081,6 +1093,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (!mounted || book.id != id || raw['canRead'] == false) return;
     final reading = session.tv?.current;
     if (reading == null) {
+      if (way == ReadingWay.listen) return unawaited(hear(book));
       session.readFrom?.call(book, way: HeldMove.of(way));
       return;
     }
@@ -1090,7 +1103,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         _ => route.isFirst,
       },
     );
-    if (way != null) session.onTv.once(id, (tv) => tv.setMode(way));
+    if (way != null) session.onTv.once(id, (tv) => tv.turnTo(way));
     await reading.openAnother?.call(book);
   }
 
@@ -1148,6 +1161,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       selected = next;
       used.add(next);
     });
+    session.elsewhere.turned();
   }
 
   Widget settings({String? initial, SettingsStart? start}) => ReaderSettings(
@@ -1581,7 +1595,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           select: selectTab,
           find: findBooks,
           step: couchStep,
-          name: widget.reader.name,
           profile: () => unawaited(profile()),
           settings: () => unawaited(couchSettings()),
           activity: activity,

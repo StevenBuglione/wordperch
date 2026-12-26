@@ -24,6 +24,7 @@ import '../library_session.dart';
 import '../looks_again.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../rereads.dart';
 import '../search_groups.dart';
 import '../shelves.dart';
 import '../wide/library.dart';
@@ -53,7 +54,13 @@ class FrontLibrary extends StatefulWidget {
   State<FrontLibrary> createState() => _FrontLibraryState();
 }
 
-class _FrontLibraryState extends State<FrontLibrary> {
+class _FrontLibraryState extends State<FrontLibrary>
+    with Rereads<FrontLibrary> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => unawaited(_load());
+
   String sort = 'added', shown = 'added';
   bool listed = false;
   LibraryShelf? shelf;
@@ -63,14 +70,7 @@ class _FrontLibraryState extends State<FrontLibrary> {
   @override
   void initState() {
     super.initState();
-    widget.session.addListener(_load);
     unawaited(_load());
-  }
-
-  @override
-  void dispose() {
-    widget.session.removeListener(_load);
-    super.dispose();
   }
 
   Future<void> _load() async {

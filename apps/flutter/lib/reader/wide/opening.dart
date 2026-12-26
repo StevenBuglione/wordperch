@@ -8,6 +8,7 @@ import '../../domain/study_entry.dart' show withoutGaps;
 import '../../kit.dart';
 import '../../ui/whole_words.dart';
 import '../front/author_page.dart';
+import '../front/held_by_tv.dart';
 import '../front/home_opening.dart';
 import '../front/parts.dart';
 import '../front/resume_watch.dart';
@@ -57,9 +58,12 @@ class WideOpening extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 620),
                 child: LayoutBuilder(
-                  builder: (context, box) => ValueListenableBuilder(
-                    valueListenable: session.readingSpot,
-                    builder: (context, spot, _) => _words(
+                  builder: (context, box) => ListenableBuilder(
+                    listenable: Listenable.merge([
+                      session.readingSpot,
+                      session.tvOffer,
+                    ]),
+                    builder: (context, _) => _words(
                       context,
                       box.maxWidth,
                       large: large,
@@ -83,10 +87,13 @@ class WideOpening extends StatelessWidget {
   }) {
     final spot = session.readingSpot.value;
     final saved = spot?.book.id == book.id ? spot : null;
-    final share = saved == null ? book.share : saved.share;
-    final said = HomeOpening.standing(context, book, saved);
+    final tv = session.tvOffer.holding(book.id);
+    final share = tv?.percent ?? (saved == null ? book.share : saved.share);
+    final said = tv == null
+        ? HomeOpening.standing(context, book, saved)
+        : <String>[];
     final stopped = switch (passage) {
-      final words? when share != null && share > 0 => lastWords(
+      final words? when tv == null && share != null && share > 0 => lastWords(
         withoutGaps(words),
         said,
       ),
@@ -116,6 +123,7 @@ class WideOpening extends StatelessWidget {
           tracking: -.35,
           color: Tones.of(context).coverCaption,
         ),
+        if (tv != null) ...[gap(8), OnTheTv(tv, centered: false)],
         if (stopped case final words? when words.isNotEmpty) ...[
           gap(large ? 26 : 22),
           text(
@@ -147,7 +155,9 @@ class WideOpening extends StatelessWidget {
                         MediaQuery.sizeOf(context).height,
                       ),
                     ),
-                    child: OpeningWays(session, book, run, listen),
+                    child: tv == null
+                        ? OpeningWays(session, book, run, listen)
+                        : TakeOver(session, tv),
                   ),
                 ),
             ],

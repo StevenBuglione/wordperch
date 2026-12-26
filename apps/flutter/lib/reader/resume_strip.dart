@@ -241,7 +241,7 @@ class ResumeStrip extends ShelfPlayer {
             ),
             if (on != null && plays)
               PhoneTransport(
-                on.playing ? w.readerPlaybackPause : w.settingsPlay,
+                on.playing ? w.withTvPauseOn(on.name) : w.withTvPlayOn(on.name),
                 on.playing ? TransportMark.pause : TransportMark.play,
                 () => unawaited(_playPause(context, on)),
                 mini: true,

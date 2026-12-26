@@ -135,6 +135,17 @@ pub fn id_of(db: &Connection, session: &[u8; 32]) -> Result<Option<String>> {
         .optional()?)
 }
 
+pub fn name_of(db: &Connection, session: &[u8; 32]) -> Result<Option<String>> {
+    Ok(db
+        .query_row_cached(
+            "SELECT COALESCE(chosen_name,reported_name) FROM session_device WHERE verifier=?",
+            [session.as_slice()],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten())
+}
+
 pub fn session_of(db: &Connection, principal: &str, id: &str, now: i64) -> Result<Option<[u8; 32]>> {
     Ok(db
         .query_row_cached(

@@ -89,7 +89,7 @@ fn privately(stop: Stop) -> Stop {
 }
 
 async fn principal<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
-    if !api.serves_library().await {
+    if !api.serves_books().await {
         return Err(Stop::Fail(Error::Failure("reader_unavailable")));
     }
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
@@ -308,7 +308,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     let api = Arc::clone(api);
     tokio::spawn(async move {
         loop {
-            if api.serves_library().await && diagnostics::round("automations", round(&api)).await.is_err() {
+            if api.serves_books().await && diagnostics::round("automations", round(&api)).await.is_err() {
                 tracing::warn!("automation delivery round failed");
             }
             tokio::time::sleep(Duration::from_secs(2)).await;

@@ -19,6 +19,7 @@ import '../reading_spot.dart';
 import '../shelves.dart';
 import 'author_page.dart';
 import 'cover_faces.dart';
+import 'held_by_tv.dart';
 import 'parts.dart';
 import 'reading_button.dart';
 import 'reading_length.dart';
@@ -131,14 +132,20 @@ class HomeOpening extends StatelessWidget {
             ),
           ),
         ),
-        ValueListenableBuilder(
-          valueListenable: session.readingSpot,
-          builder: (context, spot, _) {
+        ListenableBuilder(
+          listenable: Listenable.merge([session.readingSpot, session.tvOffer]),
+          builder: (context, _) {
+            final spot = session.readingSpot.value;
+            final tv = session.tvOffer.holding(book.id);
             final saved = spot?.book.id == book.id ? spot : null;
-            final said = _together(context, standing(context, book, saved));
-            final share = saved == null ? book.share : saved.share;
+            final said = tv == null
+                ? _together(context, standing(context, book, saved))
+                : '';
+            final share =
+                tv?.percent ?? (saved == null ? book.share : saved.share);
             return Column(
               children: [
+                if (tv != null) ...[gap(5), OnTheTv(tv)],
                 if (said.isNotEmpty) ...[
                   gap(5),
                   Padding(
@@ -170,7 +177,9 @@ class HomeOpening extends StatelessWidget {
                             ResumeWatch(
                               session,
                               book.id,
-                              child: OpeningWays(session, book, run, listen),
+                              child: tv == null
+                                  ? OpeningWays(session, book, run, listen)
+                                  : TakeOver(session, tv),
                             ),
                         ],
                       ),

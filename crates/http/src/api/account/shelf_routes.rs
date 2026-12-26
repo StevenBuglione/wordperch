@@ -131,10 +131,35 @@ async fn order_shelf_books<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: 
 async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
     shelf_id(&id)?;
     let token = token(api, parts, display).await?;
-    let shelf = act(api, token, display, false, move |db, g, _| {
-        let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+    let shelf = act(api, token, display, false, move |db, g, now| {
+        let connection = S::AccountsReader::source_for(db, g, now)?.ok_or(Error::Failure("sign_in_required"))?;
         S::LibraryShelves::get(db, &g.id, &connection, &id)
     })
     .await?;
     Ok(ok(&shelf))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use crate::api::signed_in::tests::{From, House};
+
+    #[tokio::test]
+    async fn a_collection_opens_on_a_server_with_only_its_own_books() {
+        let house = House::new();
+        house.library();
+        let phone = house.enroll("ada", From::App("phone", "iPhone")).await;
+        let made = house
+            .call(
+                "POST",
+                "me/shelves",
+                &phone,
+                json!({ "name": "By the sea", "kind": "collection" }),
+            )
+            .await;
+        let path = format!("me/shelves/{}", made.body["id"].as_str().unwrap());
+        let opened = house.call("GET", &path, &phone, Value::Null).await;
+        assert_eq!((opened.status, &opened.body["name"]), (200, &json!("By the sea")));
+    }
 }

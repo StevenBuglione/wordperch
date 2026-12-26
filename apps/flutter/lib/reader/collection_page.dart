@@ -19,6 +19,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'phone_collection.dart';
 import 'phone_collection_light.dart';
+import 'rereads.dart';
 import 'shelves.dart';
 import 'volume_row.dart';
 
@@ -88,7 +89,13 @@ class CollectionPage extends StatefulWidget {
   State<CollectionPage> createState() => _CollectionPage();
 }
 
-class _CollectionPage extends State<CollectionPage> {
+class _CollectionPage extends State<CollectionPage>
+    with Rereads<CollectionPage> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => refresh();
+
   late Future<CollectionDetail> request;
   String? language;
   bool get series => widget.type == GroupType.series;
@@ -105,12 +112,6 @@ class _CollectionPage extends State<CollectionPage> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    widget.session.addListener(refresh);
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final now = Localizations.localeOf(context).languageCode;
@@ -122,11 +123,10 @@ class _CollectionPage extends State<CollectionPage> {
   Future<CollectionDetail> fetch() =>
       widget.session.browse.group(widget.type, widget.id, language: language);
   void refresh() => setState(() {
-    request = fetch();
+    request = orKept(fetch(), request);
   });
   @override
   void dispose() {
-    widget.session.removeListener(refresh);
     scroll.dispose();
     filterFocus.dispose();
     filter.dispose();

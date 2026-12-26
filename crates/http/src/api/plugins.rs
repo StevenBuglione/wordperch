@@ -472,7 +472,7 @@ impl Visitor {
 async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Reader, Stop> {
     let token = cookie(&parts.headers, READER_COOKIE).map(|t| Token::of(parts, t.to_owned()));
     let tv = cookie(&parts.headers, DISPLAY_COOKIE).map(|t| Token::of(parts, t.to_owned()));
-    if (token.is_none() && tv.is_none()) || !api.serves_library().await {
+    if (token.is_none() && tv.is_none()) || !api.serves_books().await {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     }
     match token {
@@ -482,7 +482,7 @@ async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
 }
 
 async fn reader_token<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<Token>, Stop> {
-    if api.serves_library().await {
+    if api.serves_books().await {
         Ok(cookie(&parts.headers, READER_COOKIE).map(|t| Token::of(parts, t.to_owned())))
     } else {
         Err(Stop::Fail(Error::Failure("reader_unavailable")))
