@@ -46,6 +46,7 @@ class QuietDesk extends ChangeNotifier {
 
   int? get chosen => _chosen;
   bool get stopped => _stopped;
+  bool get told => _told;
 
   QuietLine? under(int section) => switch (_place) {
     final place? => section == place ? _line : null,

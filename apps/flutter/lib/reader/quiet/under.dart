@@ -37,12 +37,12 @@ class _QuietUnderState extends State<QuietUnder> {
   bool _fits = false;
   QuietDesk get desk => widget.desk;
 
-  ScrollPosition? _scroll;
+  static const _every = Duration(milliseconds: 250);
+  Timer? _watch;
 
   bool get _inView {
-    final box = context.findRenderObject(),
-        scroll = Scrollable.maybeOf(context);
-    final view = scroll?.context.findRenderObject();
+    final box = context.findRenderObject();
+    final view = Scrollable.maybeOf(context)?.context.findRenderObject();
     if (box is! RenderBox || !box.hasSize || view is! RenderBox) return true;
     final from = box.localToGlobal(Offset.zero, ancestor: view).dy;
     return from >= 0 && from + box.size.height <= view.size.height;
@@ -50,16 +50,14 @@ class _QuietUnderState extends State<QuietUnder> {
 
   void _look() {
     if (!mounted) return;
-    desk.seen(widget.section, on: widget.here && _fits && _inView);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final scroll = Scrollable.maybeOf(context)?.position;
-    if (scroll == _scroll) return;
-    _scroll?.removeListener(_look);
-    _scroll = scroll?..addListener(_look);
+    final may = widget.here && _fits && !desk.told;
+    desk.seen(widget.section, on: may && _inView);
+    if (may) {
+      _watch ??= Timer.periodic(_every, (_) => _look());
+    } else {
+      _watch?.cancel();
+      _watch = null;
+    }
   }
 
   @override
@@ -72,7 +70,7 @@ class _QuietUnderState extends State<QuietUnder> {
 
   @override
   void dispose() {
-    _scroll?.removeListener(_look);
+    _watch?.cancel();
     if (widget.here) desk.seen(widget.section, on: false);
     super.dispose();
   }
