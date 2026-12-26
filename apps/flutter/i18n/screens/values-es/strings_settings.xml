@@ -378,8 +378,6 @@
     <string name="settings_models_restricted">Pide acceso a los modelos al propietario del servidor.</string>
     <string name="settings_models_offline">El modelo está desconectado. Aún puedes usar las fuentes.</string>
     <string name="settings_models_unconfigured">El propietario de tu servidor puede conectar un modelo.</string>
-    <string name="settings_server_models_note">Tus libros y preguntas se quedan en este servidor. Las cuentas de IA son aparte.</string>
-    <string name="settings_server_models">Modelos del servidor</string>
     <string name="settings_check_again">Volver a comprobar</string>
     <string name="settings_use_default">Usar el predeterminado</string>
     <string name="settings_favorites">Favoritos</string>

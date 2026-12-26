@@ -92,11 +92,10 @@ def remote(page, wp, display, book):
     page.wait_for_timeout(350)
     assert poll() == ["pause"]
     click(page, WORDS.remoteContinue)
-    # The local reader opens at the passage. Next page belongs to the phone
-    # remote above. The default reader uses continuous scrolling.
-    expect(button(page, WORDS.clientReadingMode)).to_be_visible()
-    expect(page.get_by_role("group", name=re.compile("^The Lantern"))).to_be_visible()
-    expect(page.get_by_text(re.compile("The lantern by the quay")).first).to_be_visible()
+    # The local reader opens the way the book was being read, at its place.
+    expect(page.get_by_role("button", name=re.compile(f"^{WORDS.clientReadingMode} {WORDS.readerChromeModeFocus}"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("^The Lantern, Chapter 1"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile(f"^{WORDS.readerChromePlay}"))).to_be_attached()
 
 
 if __name__ == "__main__":

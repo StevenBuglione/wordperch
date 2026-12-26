@@ -70,6 +70,39 @@ async fn claudes_summary_of_its_thinking_arrives_in_pieces_marked_as_a_summary()
     );
 }
 
+async fn asked_with(version: &str) -> Vec<String> {
+    let world = world_running(version).await;
+    let provider = world.provider();
+    world.volume("ann").await;
+    world.status(true, "claude.ai");
+    let output = json!({"answer": "The letter asked her to."});
+    let spoken = answered(&output).replace(VERSION, version);
+    let transcript = Transcript::new(0).input().stdout(&spoken);
+    world.engine.queue(&world.image, transcript);
+    let mut request = asking(&Told::default());
+    request.prose = true;
+    provider.run(request).await.unwrap();
+    let command = world.claude_runs().last().unwrap()["Cmd"].clone();
+    serde_json::from_value(command).unwrap()
+}
+
+#[tokio::test]
+async fn the_text_of_the_thinking_is_asked_for_once_and_only_from_a_program_that_knows_the_option() {
+    for version in ["2.1.312", VERSION, "2.2.0", "3.0.0"] {
+        let command = asked_with(version).await;
+        let asked: Vec<&[String]> = command
+            .windows(2)
+            .filter(|pair| pair[0] == "--thinking-display")
+            .collect();
+        assert_eq!(asked, [["--thinking-display", "summarized"]], "{version}");
+    }
+    for version in ["2.1.311", "2.0.76", "1.9.400"] {
+        let command = asked_with(version).await;
+        let about = |argument: &String| argument.contains("thinking-display");
+        assert!(!command.iter().any(about), "{version}: {command:?}");
+    }
+}
+
 #[tokio::test]
 async fn thinking_behind_an_answer_that_is_not_a_chats_goes_nowhere() {
     let world = world().await;

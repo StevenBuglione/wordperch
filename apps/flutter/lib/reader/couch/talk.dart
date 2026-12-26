@@ -17,6 +17,7 @@ import '../guest/hand_panel.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_page.dart';
+import '../thinking/one_line.dart';
 import 'answer.dart';
 import 'ask_bar.dart';
 import 'opening.dart';
@@ -242,8 +243,6 @@ class CouchTalkState extends State<CouchTalk> {
       final from = _startOf(turns);
       final newest = turns.lastIndexWhere((m) => m['role'] == 'assistant');
       final question = turns.lastIndexWhere((m) => m['role'] == 'reader');
-      final task =
-          widget.session.activity?.state.tasks[chat.thread?['liveTask']];
       return SingleChildScrollView(
         controller: _scroll,
         padding: EdgeInsets.only(
@@ -281,7 +280,12 @@ class CouchTalkState extends State<CouchTalk> {
             if (chat.responding || chat.busy && _answering)
               Padding(
                 padding: const EdgeInsets.all(ReadStep.inset),
-                child: _Thinking(task),
+                child: StepsLine(
+                  words.workingOn(
+                    widget.session.activity,
+                    chat.thread?['liveTask'] as String?,
+                  ),
+                ),
               ),
             if (chat.error case final problem?)
               Padding(
@@ -360,21 +364,6 @@ class _Heading extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _Thinking extends StatelessWidget {
-  const _Thinking(this.task);
-  final Json? task;
-
-  @override
-  Widget build(BuildContext context) {
-    final live = task;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    return StepsLine(
-      (live == null ? null : stepsLine(live, now)) ??
-          context.words.couchThinking,
-    );
-  }
 }
 
 class _Waiting extends StatelessWidget {

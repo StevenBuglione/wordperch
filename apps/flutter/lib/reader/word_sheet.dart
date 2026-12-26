@@ -18,6 +18,7 @@ import 'composer/open_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
+import 'word_help.dart';
 
 typedef _Choice = ({String action, String? href, int? start});
 
@@ -84,7 +85,7 @@ class _Word extends StatefulWidget {
 }
 
 class _WordState extends State<_Word> {
-  late final definition = widget.lookup.fetch();
+  late final help = WordHelp(widget.lookup);
   final languageSearch = TextEditingController();
   late String? language = wordLanguages.contains(widget.reader.look.translateTo)
       ? widget.reader.look.translateTo
@@ -93,24 +94,9 @@ class _WordState extends State<_Word> {
   int tab = 0;
   bool busy = false;
   String? error;
-  Json? result;
-  @override
-  void initState() {
-    super.initState();
-    unawaited(
-      definition.then(
-        (data) {
-          if (mounted) setState(() => result = data);
-        },
-        onError: (Object e) {
-          if (mounted) setState(() => error = humanError(e));
-        },
-      ),
-    );
-  }
-
   @override
   void dispose() {
+    help.dispose();
     languageSearch.dispose();
     super.dispose();
   }
@@ -128,7 +114,7 @@ class _WordState extends State<_Word> {
         text: widget.reader.text,
         start: w.range.start,
         end: w.range.end,
-        body: w.savedBody(result),
+        body: w.savedBody(help.found),
         chapter: widget.reader.asked(),
         id: const Uuid().v4(),
       );
@@ -145,7 +131,7 @@ class _WordState extends State<_Word> {
     languageSearch.clear();
     setState(() {
       if (language != code || translation == null) {
-        translation = widget.lookup.fetch(code);
+        translation = help.translate(code);
       }
       language = code;
       widget.reader.look.setTranslateTo(code);
@@ -153,8 +139,13 @@ class _WordState extends State<_Word> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final data = result;
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: help, builder: _sheet);
+
+  Widget _sheet(BuildContext context, Widget? _) {
+    final data = help.found;
+    final failed =
+        error ?? (help.failure == null ? null : humanError(help.failure!));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,20 +193,21 @@ class _WordState extends State<_Word> {
             setState(() {
               tab = v.single;
               if (tab == 1 && language != null) {
-                translation ??= widget.lookup.fetch(language);
+                translation ??= help.translate(language!);
               }
             });
           },
         ),
         gap(14),
-        if (error != null)
+        if (failed != null)
           Semantics(
             liveRegion: true,
-            child: text(error!, 16, color: muted, phone: PhoneText.second),
+            child: text(failed, 16, color: muted, phone: PhoneText.second),
           ),
+        if (tab < 2) WordRecipient(tab == 1 ? help.translates : help.defines),
         if (tab == 1)
           _translation()
-        else if (data == null && error == null)
+        else if (data == null && failed == null)
           const LinearProgressIndicator()
         else if (data != null)
           Semantics(
@@ -262,12 +254,11 @@ class _WordState extends State<_Word> {
           13,
           color: muted,
         ),
-      ] else
+      ] else if (help.waiting)
+        const LinearProgressIndicator()
+      else if (help.failure == null)
         text(
-          data['defineReason'] as String? ??
-              (data['needsAccount'] == true
-                  ? context.words.readerWordDefineNeedsAccount
-                  : context.words.readerWordNoDefinition),
+          help.undefined(context.words),
           16,
           color: muted,
           phone: PhoneText.second,
@@ -344,17 +335,13 @@ class _WordState extends State<_Word> {
                     color: muted,
                   ),
                 ] else
-                  text(
-                    data['translateReason'] as String? ??
-                        context.words.readerWordNotTranslated,
-                    15,
-                  ),
+                  text(help.untranslated(context.words, data), 15),
               ],
             ),
           ),
           retry: () {
             setState(() {
-              translation = widget.lookup.fetch(language);
+              translation = help.translate(language!);
             });
           },
         )

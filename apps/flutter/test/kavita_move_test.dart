@@ -6,20 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/reader/admin/kavita_move.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
 
+import 'support/kavita_move.dart';
 import 'support/phone_tour.dart';
 import 'support/server_libraries.dart';
-
-const _review = {
-  'reviewId': '7d0d6fb6-6d3a-4a7e-9d3a-0c7d1f6a2b11',
-  'currentGeneration': 3,
-  'nextGeneration': 4,
-  'origin': 'https://new-kavita.example.test',
-  'version': 'v0.8.7',
-  'availableLibraries': 3,
-  'archived': {'readers': 5, 'titles': 1284, 'checkpoints': 46},
-  'expiresAt': 1767216000,
-  'matchesCurrentInstallation': false,
-};
 
 http.Response _moved() => http.Response('{"generation":4}', 200);
 
@@ -29,7 +18,7 @@ void main() {
   Future<List<String>> move(
     WidgetTester tester,
     Future<void> Function(PhoneTour tour) body, {
-    Map<String, Object> review = _review,
+    Map<String, Object> review = kavitaReview,
     http.Response Function() answer = _moved,
     Size screen = const Size(402, 1200),
     double scale = 1,
@@ -46,15 +35,7 @@ void main() {
         StyleScope.of(tour.context)!.change((s) => s.setLanguage(language));
         await tour.settle();
         await tour.tap(open);
-        for (final (key, words) in const [
-          ('origin', 'https://new-kavita.example.test'),
-          ('authKey', 'synthetic-key'),
-        ]) {
-          await tester.enterText(find.byKey(ValueKey(key)), words);
-        }
-        await tour.settle();
-        await tour.tap(check);
-        await tour.settle(40);
+        await reviewNewKavita(tour, check);
         await body(tour);
       },
       screen: screen,
@@ -116,14 +97,14 @@ void main() {
     });
     expect(sent, [
       'preview {"origin":"https://new-kavita.example.test","authKey":"synthetic-key"}',
-      'activate {"reviewId":"${_review['reviewId']}","authKey":"synthetic-key"}',
+      'activate {"reviewId":"${kavitaReview['reviewId']}","authKey":"synthetic-key"}',
     ]);
   });
 
   testWidgets('going back moves nothing', (tester) async {
     final sent = await move(
       tester,
-      review: {..._review, 'matchesCurrentInstallation': true},
+      review: {...kavitaReview, 'matchesCurrentInstallation': true},
       (tour) async {
         expect(find.text('This is the Kavita you already use.'), findsOne);
         await tour.tap('Back');

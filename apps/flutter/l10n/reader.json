@@ -911,10 +911,6 @@
     "en": "Restore this version?",
     "es": "¿Restaurar esta versión?"
   },
-  "clientRestricted": {
-    "en": "Restricted",
-    "es": "Restringido"
-  },
   "clientRetryThisGrade": {
     "en": "Retry this grade",
     "es": "Volver a enviar esta calificación"
@@ -1062,10 +1058,6 @@
   "clientTTFOTFWOFFOrWOFF2UpTo": {
     "en": "TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. Your server keeps them private to your account.",
     "es": "TTF, OTF, WOFF o WOFF2 de hasta 10 MB cada una. Añade solo fuentes que tengas derecho a usar. Se guardan en tu servidor y solo tú tienes acceso a ellas."
-  },
-  "clientTestedForExplain": {
-    "en": "Tested for Explain",
-    "es": "Probado para Explicar"
   },
   "clientTextImagesAndRecordedAudioDependOn": {
     "en": "Text, images and recorded audio depend on the model and route. Live conversation requires separate support.",
@@ -1786,6 +1778,10 @@
   "voiceBackHere": {
     "en": "Back to where you were",
     "es": "Volver a donde estabas"
+  },
+  "liveGoBack": {
+    "en": "Go back",
+    "es": "Volver"
   },
   "voiceMoved": {
     "en": "Moved in the book.",
@@ -8299,10 +8295,6 @@
     "en": "Highlighted",
     "es": "Resaltado"
   },
-  "remoteNoDefinition": {
-    "en": "No definition for this word.",
-    "es": "No hay definición para esta palabra."
-  },
   "remotePeopleSoFar": {
     "en": "People so far",
     "es": "Personas hasta ahora"
@@ -9118,5 +9110,21 @@
   "readerWordSaved": {
     "en": "“%1$s” is in your notebook",
     "es": "«%1$s» está en tu cuaderno"
+  },
+  "readerWordAnswers": {
+    "en": "%1$s answers. It gets this sentence.",
+    "es": "Responde %1$s. Recibe esta frase."
+  },
+  "readerWordBookPrivate": {
+    "en": "You keep this book private from AI. Nothing is sent.",
+    "es": "Mantienes este libro privado para la IA. No se envía nada."
+  },
+  "readerXrayNoPassage": {
+    "en": "The description didn’t point to a passage you’ve read, so it isn’t shown. Here is where the name comes up.",
+    "es": "La descripción no señalaba un pasaje que hayas leído, así que no se muestra. Aquí ves dónde aparece el nombre."
+  },
+  "readerXrayAnswers": {
+    "en": "%1$s answers. It gets passages you’ve already read.",
+    "es": "Responde %1$s. Recibe pasajes que ya has leído."
   }
 }

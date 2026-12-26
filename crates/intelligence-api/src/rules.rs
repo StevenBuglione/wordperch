@@ -20,6 +20,7 @@ pub mod recap;
 pub mod returning;
 pub mod scope;
 pub mod spaces;
+mod story;
 pub mod study;
 pub mod test_me;
 mod text;

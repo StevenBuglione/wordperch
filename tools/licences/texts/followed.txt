@@ -4,6 +4,8 @@ Parts of WordPerch's own code were written from these projects, or to give the s
 OpenUI Lang, by Thesys - https://github.com/thesysdev/openui
 The parser in crates/openui is ported from it, under the MIT License.
 
+Copyright (c) 2011-2024 Thesys Inc.
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights

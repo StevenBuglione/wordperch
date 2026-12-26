@@ -20,7 +20,7 @@
     <string name="language_title">Language</string>
     <string name="language_device">Device language</string>
     <string name="language_device_detail">Follows this device: %1$s</string>
-    <string name="language_note">Your books, notes and AI answers stay in their own language.</string>
+    <string name="language_note">Your books, notes and AI answers stay in their own language. The Spanish is a draft made by a machine, and no Spanish speaker has checked it yet.</string>
 
     <!-- Dates. %1$s is a month from the lists below, %2$d the day, %3$d the year. -->
     <string-array name="months_short">
