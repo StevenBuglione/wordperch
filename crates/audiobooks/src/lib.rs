@@ -50,6 +50,11 @@ impl wordperch_audiobooks_api::Audiobooks<Sqlite> for Audiobooks {
     }
 
     #[inline]
+    fn forget(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<()> {
+        places::forget(db, reader, audiobooks)
+    }
+
+    #[inline]
     fn is_one(db: &Connection, id: &str) -> rusqlite::Result<bool> {
         entries::is_one(db, id)
     }

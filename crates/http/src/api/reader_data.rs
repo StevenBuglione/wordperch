@@ -2,8 +2,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_intelligence_api::assistant::history::HistoryCalls as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_library_api::recordings::Recordings as _;
 use wordperch_notebook_api::Notebook as _;
 use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::forget::Forget as _;
@@ -72,6 +74,8 @@ pub(in crate::api) fn forgotten<S: Services>(
     now: i64,
 ) -> wordperch_store::Result<Vec<(String, i64)>> {
     let pages = S::Notebook::forget_tidied::<Ports<S>>(db, reader, book, now * 1_000)?;
+    let recorded = S::LibraryRecordings::audiobooks_of(db, book)?;
+    S::Audiobooks::forget(db, reader, &recorded)?;
     S::ReadingForget::forget_book(db, reader, book)?;
     Ok(pages)
 }

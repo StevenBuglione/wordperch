@@ -238,6 +238,29 @@ async fn an_audiobook_in_progress_is_read_like_a_book() {
 }
 
 #[tokio::test]
+async fn forgetting_a_book_forgets_its_recording_too() {
+    let shelf = Shelf::new(None).await;
+    let tide = shelf.only().await;
+    let (id, recording) = (tide["id"].as_str().unwrap(), tide["recording"]["id"].as_str().unwrap());
+    shelf.listen(1, 30_000).await;
+    let quiet = json!({"on": true, "set": "none"});
+    let music = format!("me/books/{recording}/music");
+    let kept = shelf.ask(&shelf.ann, "PUT", &music, quiet).await;
+    assert_eq!((kept.status, &kept.body["on"]), (200, &json!(true)), "{}", kept.body);
+    let gone = shelf
+        .ask(&shelf.ann, "DELETE", &format!("me/books/{id}"), Value::Null)
+        .await;
+    assert_eq!(gone.status, 204, "{}", gone.body);
+    let after = shelf.only().await;
+    assert_eq!(
+        (&after["status"], &after["recording"]["percent"]),
+        (&json!("unread"), &Value::Null)
+    );
+    let left = shelf.get(&music).await;
+    assert_eq!((&left["on"], &left["book"]), (&json!(false), &Value::Null), "{left}");
+}
+
+#[tokio::test]
 async fn a_text_and_its_recording_are_one_book_when_their_isbn_is_the_same() {
     let shelf = Shelf::new(Some(ISBN)).await;
     let first = shelf.only().await["id"].clone();

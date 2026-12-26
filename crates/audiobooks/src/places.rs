@@ -110,9 +110,21 @@ fn outdated(guard: Guard<'_>, current: Option<&Place>) -> bool {
     }
 }
 
+const PLACES: [&str; 2] = ["audiobook_place_receipt", "audiobook_place"];
+const MUSIC: [&str; 2] = ["audiobook_music", "audiobook_music_on"];
+
 pub(crate) fn start_over(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<()> {
+    erase(db, &PLACES, reader, audiobooks)
+}
+
+pub(crate) fn forget(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<()> {
+    erase(db, &PLACES, reader, audiobooks)?;
+    erase(db, &MUSIC, reader, audiobooks)
+}
+
+fn erase(db: &Connection, tables: &[&str], reader: &str, audiobooks: &[String]) -> rusqlite::Result<()> {
     for audiobook in audiobooks {
-        for table in ["audiobook_place_receipt", "audiobook_place"] {
+        for table in tables {
             db.execute(
                 &format!(
                     "DELETE FROM {table} WHERE principal_id=?

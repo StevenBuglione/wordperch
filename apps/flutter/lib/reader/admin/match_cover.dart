@@ -6,6 +6,8 @@ import '../artwork.dart';
 import '../listening/heard_mark.dart';
 import 'common.dart';
 
+const _large = 120.0;
+
 class MatchCover extends StatefulWidget {
   const MatchCover(this.api, this.book, this.room, {super.key});
   final Api api;
@@ -63,7 +65,7 @@ class _MatchCoverState extends State<MatchCover> {
                       gaplessPlayback: true,
                       errorBuilder: (_, _, _) => plain,
                     ),
-                    if (recorded && width >= 40)
+                    if (recorded && width >= 40 && width < _large)
                       PositionedDirectional(
                         end: width * .05,
                         bottom: width * .05,
