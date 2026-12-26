@@ -464,19 +464,15 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                             ),
                           ),
                         ),
-                        title: portrait
-                            ? BookRoute.tools(
-                                context,
-                                BesideGlass(
-                                  ArrivingTitle(
-                                    under:
-                                        ClearTop.status(context) +
-                                        kToolbarHeight,
-                                    SmallTitle(now.title),
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
+                        title: BookRoute.tools(
+                          context,
+                          BesideGlass(
+                            ArrivingTitle(
+                              under: ClearTop.status(context) + kToolbarHeight,
+                              SmallTitle(now.title),
+                            ),
+                          ),
+                        ),
                         trailing: BookRoute.tools(
                           context,
                           PhoneBookTools(menu, () => select(2)),

@@ -99,7 +99,9 @@ class AuthorOpening extends StatelessWidget {
   };
 
   Widget _wide(BuildContext context, List<Widget> more, double size) => Padding(
-    padding: EdgeInsets.only(top: status + 22, bottom: 36),
+    padding: displayOf(context).short
+        ? EdgeInsets.only(top: status, bottom: 18)
+        : EdgeInsets.only(top: status + 22, bottom: 36),
     child: FrontBeside(
       switch (portrait.place) {
         PortraitPlace.across => _framed(context),

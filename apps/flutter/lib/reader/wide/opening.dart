@@ -35,7 +35,7 @@ class WideOpening extends StatelessWidget {
 
   static double coverHeight(BuildContext context) {
     final page = MediaQuery.sizeOf(context);
-    if (displayOf(context).short) return (page.height * .53).clamp(150, 250);
+    if (displayOf(context).short) return (page.height * .47).clamp(150, 230);
     return page.height > page.width
         ? 372
         : (page.height * .475).clamp(300.0, 470.0);

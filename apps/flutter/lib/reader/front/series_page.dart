@@ -49,7 +49,11 @@ class SeriesFace extends StatelessWidget {
           key: PageStorageKey(('front-series', series.id)),
           clipBehavior: Clip.none,
           padding: EdgeInsets.only(
-            top: roomy ? status + 22 : status - 36,
+            top: roomy
+                ? displayOf(context).short
+                      ? status + 2
+                      : status + 22
+                : status - 36,
             bottom: PhoneChrome.clearanceOf(context) + 24,
           ),
           children: roomy
@@ -117,7 +121,7 @@ class SeriesFace extends StatelessWidget {
                 children: [opening, gap(26), FactStrip(facts)],
               ),
       ),
-      gap(44),
+      gap(displayOf(context).short ? 26 : 44),
       if (about != null && !said) ...[WideRow(about), gap(30)],
       WideRow(_steps(order, tells: true)),
     ];

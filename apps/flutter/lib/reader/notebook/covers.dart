@@ -8,6 +8,7 @@ import '../../ui/haptics.dart';
 import '../../ui/pane_stack.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../phone_chrome.dart';
 import 'page_cover.dart';
 
 class JournalCovers extends StatefulWidget {
@@ -17,6 +18,7 @@ class JournalCovers extends StatefulWidget {
     required this.chosen,
     required this.choose,
     required this.open,
+    this.wide = large,
     super.key,
   });
   final LibrarySession session;
@@ -24,13 +26,19 @@ class JournalCovers extends StatefulWidget {
   final int chosen;
   final ValueChanged<int> choose;
   final ValueChanged<BookNotes> open;
+  final double wide;
+
+  static const large = 208.0, gapped = 18.0, small = .8;
+  static double height(double wide) => wide * 1.5 * 1.04 + 8;
 
   @override
   State<JournalCovers> createState() => _JournalCoversState();
 }
 
 class _JournalCoversState extends State<JournalCovers> {
-  static const wide = 208.0, gapped = 18.0, tall = wide * 1.5;
+  static const gapped = JournalCovers.gapped;
+  double get wide => widget.wide;
+  double get tall => wide * 1.5;
   PageController? pages;
   double fraction = 0;
 
@@ -84,7 +92,7 @@ class _JournalCoversState extends State<JournalCovers> {
     builder: (context, box) {
       final controller = _controller(box.maxWidth);
       return SizedBox(
-        height: tall * 1.04 + 8,
+        height: JournalCovers.height(wide),
         child: PageView.builder(
           controller: controller,
           clipBehavior: Clip.none,
@@ -97,7 +105,10 @@ class _JournalCoversState extends State<JournalCovers> {
             animation: controller,
             builder: (context, child) => Center(
               child: Transform.scale(
-                scale: math.max(.8, 1.04 - _away(controller, i) / 900),
+                scale: math.max(
+                  JournalCovers.small,
+                  1.04 - _away(controller, i) / 900,
+                ),
                 child: child,
               ),
             ),
@@ -186,4 +197,69 @@ class _CoverShade extends CustomPainter {
 
   @override
   bool shouldRepaint(_CoverShade old) => old.strength != strength;
+}
+
+class CoversBeside extends StatelessWidget {
+  const CoversBeside(this.covers, {required this.child, super.key});
+  final JournalCovers covers;
+  final Widget child;
+
+  static const across = 128.0;
+
+  static const least = 300.0;
+
+  @override
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _row(context, box.maxWidth));
+
+  Widget _row(BuildContext context, double width) {
+    final edge = PhoneChrome.backgroundOf(context).left;
+    const middle = UiEdge.page + across / 2;
+    const step = across + JournalCovers.gapped;
+    const pair = middle + step + across * JournalCovers.small / 2;
+    final letters = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final next =
+        covers.books.length > 1 && width - pair - 46 >= least * letters;
+    final end = next ? pair : middle + across * 1.04 / 2;
+    return Row(
+      children: [
+        SizedBox(
+          width: end + 26,
+          height: JournalCovers.height(across),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: -edge,
+                width: edge + end + 10,
+                top: 0,
+                bottom: 0,
+                child: ClipRect(
+                  clipper: const _RightEdge(),
+                  child: OverflowBox(
+                    alignment: Alignment.centerLeft,
+                    minWidth: 2 * (edge + middle),
+                    maxWidth: 2 * (edge + middle),
+                    child: covers,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+}
+
+class _RightEdge extends CustomClipper<Rect> {
+  const _RightEdge();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-size.width, -size.height, size.width, size.height * 2);
+
+  @override
+  bool shouldReclip(_RightEdge old) => false;
 }

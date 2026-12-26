@@ -88,7 +88,14 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).short && !largeText(context)) {
+    final short = displayOf(context).short;
+    if (short && largeText(context)) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(UiEdge.page, 6, UiEdge.page, 0),
+        child: _words(context, TextAlign.start),
+      );
+    }
+    if (short) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(UiEdge.page, 34, UiEdge.page, 0),
         child: Row(
