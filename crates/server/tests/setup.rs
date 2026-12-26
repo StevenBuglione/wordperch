@@ -176,3 +176,19 @@ fn the_servers_own_folder_is_refused_and_nothing_is_added() {
         .unwrap();
     assert_eq!(kept, 0, "a refused folder leaves no library behind");
 }
+
+#[test]
+fn a_folder_with_only_audiobooks_is_not_called_empty() {
+    let desk = Desk::clean();
+    let folder = desk.path("ada/Listening");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("The Tide.m4b"), b"sound").unwrap();
+    let request = Setup {
+        books: Some(Books::Folder(folder)),
+        waits: false,
+        ..begin(&desk)
+    };
+    let state = desk.sets_up(&request, &()).unwrap();
+    let said: Vec<&str> = state.parts.iter().map(|part| part.message.as_str()).collect();
+    assert!(said.iter().any(|said| said.contains("with audiobooks.")), "{said:?}");
+}

@@ -79,6 +79,7 @@ impl Computer {
                 BooksAnswer::Added {
                     name: "Novels".to_owned(),
                     books: 3,
+                    audiobooks: false,
                 }
             }
         };

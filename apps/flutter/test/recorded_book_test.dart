@@ -256,6 +256,84 @@ void main() {
     expect(book.error, contains('won’t play here'));
   });
 
+  for (final web in [false, true]) {
+    final server = AudiobookServer();
+    recorded('A file that was just updated plays by itself once it is read, '
+        '${web ? 'on the web' : 'in the app'}', (t, book, ear) async {
+      await play(t, book);
+      ear.hear(12);
+      server.renews = true;
+      ear.loads = !web;
+      ear.signal(MusicSignal.failed);
+      await t.pump();
+      await t.pump();
+      expect((book.renewing, book.playing, book.error), (true, true, null));
+      await t.pump(RecordedBook.lookAgain * 3);
+      expect((book.renewing, book.error), (true, null));
+      server
+        ..renews = false
+        ..version = 'v2'
+        ..title = 'The Night Ferry, again';
+      ear.loads = true;
+      await t.pump(RecordedBook.lookAgain);
+      await t.pump();
+      expect((book.renewing, book.playing, book.error), (false, true, null));
+      expect((book.title, ear.at), ('The Night Ferry, again', 12.0));
+    }, on: server);
+  }
+
+  final touched = AudiobookServer();
+  recorded('An update that changes nothing goes on as well', (
+    t,
+    book,
+    ear,
+  ) async {
+    touched.renews = true;
+    ear.loads = false;
+    await play(t, book);
+    expect(book.renewing, isTrue);
+    touched.renews = false;
+    ear.loads = true;
+    await t.pump(RecordedBook.lookAgain);
+    await t.pump();
+    expect((book.renewing, book.playing, book.error), (false, true, null));
+  }, on: touched);
+
+  final paused = AudiobookServer();
+  recorded('Pausing while an update is read leaves it paused', (
+    t,
+    book,
+    ear,
+  ) async {
+    paused.renews = true;
+    ear.loads = false;
+    await play(t, book);
+    book.pause();
+    expect(book.renewing, isFalse);
+    paused.renews = false;
+    ear.loads = true;
+    await t.pump(RecordedBook.patience);
+    expect((book.playing, book.error), (false, null));
+    await play(t, book);
+    expect((book.playing, book.error), (true, null));
+  }, on: paused);
+
+  final slow = AudiobookServer()..renews = true;
+  recorded('An update that takes too long says when to come back', (
+    t,
+    book,
+    ear,
+  ) async {
+    ear.loads = false;
+    await play(t, book);
+    await t.pump(RecordedBook.patience);
+    for (var i = 0; i < 100 && book.renewing; i++) {
+      await t.pump(RecordedBook.lookAgain);
+    }
+    expect((book.renewing, book.playing), (false, false));
+    expect(book.error, contains('just updated'));
+  }, on: slow);
+
   final gone = AudiobookServer();
   recorded('A lost connection is named as one', (t, book, ear) async {
     await play(t, book);

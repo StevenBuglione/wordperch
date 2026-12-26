@@ -302,14 +302,17 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
             short: layout.short && !layout.landscape,
             gapY: layout.gapY,
           );
+    final said = book.renewing
+        ? Notice(context.words.readerListenRecordingUpdated)
+        : switch (book.error) {
+            final error? => Notice(error, retry: book.toggle),
+            null => Center(child: cover),
+          };
     final body = layout.landscape
         ? Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(
-                width: math.min(box.maxWidth * .36, 260),
-                child: Center(child: cover),
-              ),
+              SizedBox(width: math.min(box.maxWidth * .36, 260), child: said),
               SizedBox(width: box.maxWidth * .045),
               SizedBox(
                 width: math.min(348, box.maxWidth * .49),
@@ -324,16 +327,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (book.error case final error?)
-                  SizedBox(
-                    height: layout.height,
-                    child: Notice(error, retry: book.toggle),
-                  )
-                else
-                  SizedBox(
-                    height: layout.height,
-                    child: Center(child: cover),
-                  ),
+                SizedBox(height: layout.height, child: said),
                 SizedBox(height: layout.gapY),
                 if (route != null &&
                     flight != null &&

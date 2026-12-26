@@ -112,7 +112,11 @@ class TvHeardPicture extends StatelessWidget {
                 lines: 1,
               ),
             ],
-            if (book.refused(context.words) ?? book.error case final why?) ...[
+            if (book.refused(context.words) ??
+                    (book.renewing
+                        ? context.words.readerListenRecordingUpdated
+                        : book.error)
+                case final why?) ...[
               gap(28),
               text(why, 30, height: 1.35, lines: 4),
             ],

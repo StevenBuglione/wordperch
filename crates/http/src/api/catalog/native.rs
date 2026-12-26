@@ -17,7 +17,6 @@ use crate::api::prepare::still;
 
 const EVERY: Duration = Duration::from_secs(60);
 const SOON: Duration = Duration::from_secs(2);
-const AUDIOBOOK_RESTS: u32 = 4;
 const PEOPLE_HELD: usize = 16;
 
 #[derive(Debug)]
@@ -224,41 +223,18 @@ pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
     let current = Arc::downgrade(api);
     tokio::spawn(async move {
         let mut delay = Duration::from_secs(3);
-        let mut audiobooks = Audiobooks::default();
+        let mut audiobooks = scanning::Rounds::default();
         loop {
             tokio::time::sleep(delay).await;
             let Some(api) = current.upgrade() else {
                 return;
             };
-            delay = scan(&api).await.min(audiobooks.look(&api).await);
+            delay = scan(&api).await;
+            if audiobooks.look(&api).await {
+                delay = SOON;
+            }
         }
     });
-}
-
-#[derive(Default)]
-struct Audiobooks {
-    rests: u32,
-}
-
-impl Audiobooks {
-    async fn look<S: Services>(&mut self, api: &Arc<Api<S>>) -> Duration {
-        if let Some(rests) = self.rests.checked_sub(1) {
-            self.rests = rests;
-            return EVERY;
-        }
-        let Ok(sections) = api.db(|store| store.read(S::Folders::sections)).await else {
-            return EVERY;
-        };
-        let mut more = false;
-        for section in sections {
-            more |= scanning::look(api, section.id).await;
-        }
-        if more {
-            return SOON;
-        }
-        self.rests = AUDIOBOOK_RESTS;
-        EVERY
-    }
 }
 
 async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {

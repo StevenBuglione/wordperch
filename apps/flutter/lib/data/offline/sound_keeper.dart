@@ -122,7 +122,9 @@ class SoundKeeper extends ChangeNotifier {
         tries = 0;
         if (await kept.of(next.id) == null) await kept.files.remove(next.id);
       } on ApiFailure catch (failure) {
-        if (!failure.unavailable && failure.status != 429) {
+        if (!failure.unavailable &&
+            failure.status != 429 &&
+            failure.code != 'audiobook_changed') {
           await _giveUp(next, SoundTrouble.failed);
           continue;
         }

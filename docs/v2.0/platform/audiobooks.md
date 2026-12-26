@@ -35,11 +35,13 @@ MP3, M4A, M4B, FLAC, Ogg, Opus and WAV are read. [The content helper](rust-serve
 
 Files play in the order of their disc and track numbers if every file has one and no two are the same. Otherwise they play in the order of their names, with 2 before 10. A file without chapter marks is one chapter.
 
+If the names of all chapters begin with a number that counts through them in order from 0 or 1, as in "01 Down the Rabbit Hole", the number is left out. Any other number stays. `audiobook_chapter` keeps the names as the file has them.
+
 The author is the author tag, or else the album artist, or else the artist. The narrator is the narrator tag, or the composer or writer if that is someone other than the author. Many audiobooks name the narrator there. The description is kept as plain text, without its HTML.
 
 ## When folders are read
 
-A folder's audiobooks are looked at on every fifth pass of the folder worker, about every five minutes, and with **Scan now**. Only files that are new or changed are opened. While more files wait, the next look comes after two seconds. Removed books leave the list. A reader's place is kept in case the book comes back.
+A folder's audiobooks are looked at on every fifth pass of the folder worker, about every five minutes, and with **Scan now**. A folder the worker hasn't met since the server started is looked at on its next pass, within a minute. If a reader plays a file that has changed or gone since the last look, the answer is `audiobook_changed` and that library is looked at right away, at most once every five seconds. Only files that are new or changed are opened. While more files wait, the next look comes after two seconds. Removed books leave the list. A reader's place is kept in case the book comes back.
 
 ## Listening
 
@@ -75,6 +77,8 @@ It saves the place every 30 seconds while it plays, on pause, after a move and w
 If another device is more than 30 seconds further on, the player says which device and when. It stays where it is and saves nothing until the reader chooses. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
 
 If the server answers `audiobook_changed`, the player loads the file list again. If the file being played is still in the same position, it goes on without a break. If it moved, it is loaded again at the same second. If it is gone, the player goes to the server's place.
+
+A file that changed since the server's last look can't be played until it is read again. The player then says that the audiobook was just updated, asks every two seconds, and goes on at the same place by itself. After three minutes, or when the reader pauses, it stops asking. A download waits in the same way.
 
 On Android the book is shown in the notification area while it plays, on an iPhone on the lock screen. `playBook` asks for that with `showOutside` when it opens the book.
 

@@ -38,7 +38,7 @@ class AudiobookServer {
   ];
   Json? place;
   int leftOut = 0;
-  bool away = false, losesReply = false, hidesDetails = false;
+  bool away = false, losesReply = false, hidesDetails = false, renews = false;
   final saves = <http.Request>[];
   final asked = <({int part, int from, int to})>[];
   int breaksAfter = -1;
@@ -50,6 +50,7 @@ class AudiobookServer {
   ]);
 
   http.Response _part(http.Request request, int part) {
+    if (renews) return _json({'code': 'audiobook_changed'}, 409);
     if (breaksAfter == 0) throw http.ClientException('broken');
     breaksAfter--;
     final span = RegExp(

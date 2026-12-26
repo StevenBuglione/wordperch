@@ -118,6 +118,21 @@ void main() {
     next.downloads.dispose();
   });
 
+  phone('A file that was just updated is waited for', (t, server, p) async {
+    server.renews = true;
+    await p.keep();
+    await t.pump(const Duration(seconds: 1));
+    expect(p.keeper.waitsFor(_id), SoundWait.server);
+    expect(p.keeper.troubleOf(_id), isNull);
+    server
+      ..renews = false
+      ..version = 'v2';
+    await t.pump(const Duration(seconds: 30));
+    await t.pumpAndSettle();
+    expect((await p.keeper.kept.details(_id))?.version, 'v2');
+    expect(await p.keeper.kept.whole(_id), isNotNull);
+  });
+
   phone('Mobile data is used only after a yes', (t, server, p) async {
     p.network.free = false;
     await p.keep();

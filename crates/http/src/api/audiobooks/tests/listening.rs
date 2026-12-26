@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 
 use super::world::{ANN, BOB, TV, World};
+use crate::api::audiobooks::scanning::Rounds;
 
 #[tokio::test]
 async fn an_audiobook_is_listed_with_its_parts_and_chapters() {
@@ -75,11 +76,38 @@ async fn a_file_that_changed_is_not_played_as_the_old_one() {
     let path = format!("me/audiobooks/{id}/parts/1");
     let answer = world.ask(ANN, &path).await;
     assert_eq!(answer.code(), (409, "audiobook_changed".to_owned()));
-    world.scan().await;
-    let (same, new) = world.book().await;
+    let (same, new) = world.renewed(&old).await;
     assert_eq!(same, id);
     assert_ne!(new["version"], old["version"]);
     assert_eq!(world.ask(ANN, &path).await.bytes, b"another recording");
+}
+
+#[tokio::test]
+async fn a_file_that_went_away_has_its_library_looked_at_when_someone_plays_it() {
+    let world = World::new().await;
+    let (id, old) = world.book().await;
+    world.take("Tide/2.mp3");
+    let answer = world.ask(ANN, &format!("me/audiobooks/{id}/parts/1")).await;
+    assert_eq!(answer.code(), (409, "audiobook_changed".to_owned()));
+    let (_, new) = world.renewed(&old).await;
+    assert_eq!(new["parts"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_new_library_is_looked_at_on_the_next_round() {
+    let world = World::new().await;
+    let mut rounds = Rounds::default();
+    assert!(!rounds.look(&world.api).await);
+    let before = world.get(ANN, "me/audiobooks").await["total"].clone();
+    world.put("Ice/1.mp3", &[3; 1000]);
+    world.connect("More", "Lamps/1.mp3", &[4; 1000]);
+    assert!(!rounds.look(&world.api).await);
+    let after = world.get(ANN, "me/audiobooks").await["total"].clone();
+    assert_eq!((before, after), (json!(1), json!(2)));
+    for _ in 0..4 {
+        assert!(!rounds.look(&world.api).await);
+    }
+    assert_eq!(world.get(ANN, "me/audiobooks").await["total"], json!(3));
 }
 
 #[tokio::test]

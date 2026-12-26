@@ -66,10 +66,17 @@ class Recording extends ChangeNotifier with HeardBook {
   @override
   bool get preparing => false;
   @override
+  bool renewing = false;
+  @override
   String? get error => null;
   @override
   void toggle() {
     playing = !playing;
+    notifyListeners();
+  }
+
+  void renew({required bool on}) {
+    renewing = on;
     notifyListeners();
   }
 

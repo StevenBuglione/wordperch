@@ -25,6 +25,25 @@ Recording _recording() => Recording(
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
+  const updated = 'This audiobook was just updated. Getting it ready…';
+  for (final size in const [_phone, _web, Size(874, 402)]) {
+    testWidgets(
+      'the page says that an update is being read at $size',
+      (tester) => PhoneTour.run(tester, screen: size, (tour) async {
+        final book = _recording()..playing = true;
+        await tour.show(HeardPage(tour.session, book, close: () {}));
+        expect(find.text(updated), findsNothing);
+        book.renew(on: true);
+        await tour.settle();
+        expect(find.text(updated).hitTestable(), findsOneWidget);
+        expect(find.text('Try again'), findsNothing);
+        book.renew(on: false);
+        await tour.settle();
+        expect(find.text(updated), findsNothing);
+      }),
+    );
+  }
+
   for (final (device, size) in const [('phone', _phone), ('web', _web)]) {
     testWidgets(
       'the page plays, moves and closes on $device',
@@ -150,6 +169,15 @@ void main() {
           matching: find.byType(FittedBox),
         )
         .first,
+  );
+
+  testWidgets(
+    'a TV says so too',
+    (tester) => tv(tester, (sofa, book, closed) async {
+      book.renew(on: true);
+      await sofa.tour.settle();
+      expect(find.text(updated), findsOneWidget);
+    }),
   );
 
   testWidgets(

@@ -68,6 +68,9 @@ class RecordedBook extends ChangeNotifier
   static const recordedRates = [.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0];
   static const saveEvery = Duration(seconds: 30);
   static const slow = Duration(milliseconds: 1200);
+  static const lookAgain = Duration(seconds: 2);
+  static const patience = Duration(minutes: 3);
+  static const _updated = ApiFailure(409, 'audiobook_changed');
   static const _unplayable = ApiFailure(415, 'audio_unplayable');
   static const _landing = Duration(seconds: 3);
 
@@ -111,6 +114,8 @@ class RecordedBook extends ChangeNotifier
   bool get canPause => _on;
   @override
   bool preparing = false;
+  @override
+  bool renewing = false;
   @override
   String? error;
   @override
@@ -223,7 +228,7 @@ class RecordedBook extends ChangeNotifier
   }
 
   void _rest() {
-    _on = _interrupted = speaking.value = false;
+    _on = _interrupted = renewing = speaking.value = false;
     _saving?.cancel();
     _saving = null;
     _stop?.cancel();
@@ -240,16 +245,19 @@ class RecordedBook extends ChangeNotifier
       final ready = await output.load(shelf.sound(id, part, _journal.version));
       if (turn != _turn || _closed) return;
       _loading = null;
-      if (!ready) return _fail(_unplayable);
+      if (!ready) return await _settle(_unplayable);
     } on ApiFailure catch (failure) {
       if (turn != _turn || _closed) return;
       _loading = null;
       if (failure.code == 'music_changed') {
-        return _reload(otherwise: () => _fail(_unplayable));
+        return _reload(otherwise: () => unawaited(_settle(_unplayable)));
       }
-      return _fail(failure);
+      return failure.code == _updated.code
+          ? await _settle(failure)
+          : _fail(failure);
     }
     _loaded = part;
+    renewing = false;
     output
       ..volume(1)
       ..rate(rate);
@@ -267,12 +275,46 @@ class RecordedBook extends ChangeNotifier
     _notify();
   }
 
+  Future<ApiFailure?> _refusal(int part) async {
+    try {
+      await shelf.part(id, part, 0, 1);
+      return null;
+    } on ApiFailure catch (failure) {
+      return failure;
+    }
+  }
+
+  Future<void> _settle(ApiFailure failure) async {
+    _drop();
+    final turn = _turn, part = _at.part;
+    var waited = false;
+    for (var left = patience; left > Duration.zero; left -= lookAgain) {
+      final refusal = await _refusal(part);
+      if (turn != _turn || _closed) return;
+      final updated = refusal?.code == _updated.code;
+      final away = refusal?.unavailable ?? false;
+      if (!updated && !waited) return _fail(away ? refusal! : failure);
+      if (!updated && !away) {
+        return _reload(otherwise: _again);
+      }
+      if (!_on) return;
+      waited = true;
+      if (!renewing) {
+        renewing = true;
+        _notify();
+      }
+      await Future<void>.delayed(lookAgain);
+      if (turn != _turn || _closed || !_on) return;
+    }
+    _fail(_updated);
+  }
+
   Future<void> _broke() async {
     if (_loaded == null) return;
     final turn = _turn;
     await _reload(
       otherwise: () {
-        if (turn == _turn) _fail(_unplayable);
+        if (turn == _turn) unawaited(_settle(_unplayable));
       },
     );
   }

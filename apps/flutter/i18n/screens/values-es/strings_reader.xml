@@ -472,4 +472,5 @@
     <string name="reader_hold_open">Abrir %1$s</string>
     <string name="reader_hold_read">Leer desde aquí</string>
     <string name="reader_hold_listen">Escuchar desde aquí</string>
+    <string name="reader_listen_recording_updated">Este audiolibro se acaba de actualizar. Preparándolo…</string>
 </resources>

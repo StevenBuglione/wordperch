@@ -456,4 +456,5 @@
     <string name="reader_hold_open">⟦Öþéñ %1$s ŏñ⟧</string>
     <string name="reader_hold_read">⟦Ŕéåđ ƒŕöɱ ĥéŕé ŏñé⟧</string>
     <string name="reader_hold_listen">⟦Ļîšţéñ ƒŕöɱ ĥéŕé ŏñé ţ⟧</string>
+    <string name="reader_listen_recording_updated">⟦Ţĥîš åûđîöƀööķ ŵåš ĵûšţ ûþđåţéđ. Ĝéţţîñĝ îţ ŕéåđý… ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
 </resources>
