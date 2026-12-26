@@ -7,6 +7,7 @@ mod owner;
 mod play;
 mod shown;
 mod streaming;
+mod subtitles;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
@@ -49,6 +50,7 @@ pub(super) enum Route {
     Play { display: bool, work: String },
     Watch(Watch),
     Part(String),
+    Subtitles(String),
 }
 
 fn administered(method: &Method, rest: &str) -> Option<Route> {
@@ -99,6 +101,10 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         return administered(method, rest);
     }
     if let Some(part) = local.strip_prefix("play/") {
+        if let Some(part) = part.strip_suffix("/subtitles") {
+            let part = super::segment(part)?;
+            return (*method == Method::GET).then_some(Route::Subtitles(part));
+        }
         let part = super::segment(part)?;
         return (*method == Method::GET).then_some(Route::Part(part));
     }
@@ -124,6 +130,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Play { display, work } => play::start(api, &mut call, display, work).await,
         Route::Watch(route) => watching::serve(api, &mut call, route).await,
         Route::Part(part) => streaming::part(api, &call.parts, &part).await,
+        Route::Subtitles(part) => subtitles::whole(api, &call.parts, &part).await,
     };
     Ok(finish(Private::Before, result))
 }

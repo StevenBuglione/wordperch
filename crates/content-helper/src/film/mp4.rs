@@ -3,6 +3,12 @@ use wordperch_content::film::{Film, MOST_MARKS, Mark};
 use super::bytes::{Source, part};
 use super::mark;
 
+mod lines;
+mod samples;
+
+pub(super) use lines::subtitles;
+use samples::samples;
+
 const MOST_TRACKS: usize = 100;
 const LONGEST_NAME: u64 = 1_024;
 const NERO_UNIT: u64 = 10_000;
@@ -185,54 +191,6 @@ fn nero(source: &mut Source, movie: Space) -> Option<Vec<Mark>> {
     Some(marks)
 }
 
-fn row(bytes: &[u8], head: usize, wide: usize, index: usize) -> Option<u64> {
-    part(bytes, index.checked_mul(wide)?.checked_add(head)?, wide.min(8))
-}
-
-fn starts(times: &[u8]) -> Option<Vec<u64>> {
-    let (mut starts, mut now) = (Vec::new(), 0_u64);
-    for index in 0..usize::try_from(part(times, 4, 4)?).ok()? {
-        let pair = row(times, 8, 8, index)?;
-        for _ in 0..pair >> 32 {
-            if starts.len() >= MOST_MARKS {
-                return Some(starts);
-            }
-            starts.push(now);
-            now = now.checked_add(pair & 0xFFFF_FFFF)?;
-        }
-    }
-    Some(starts)
-}
-
-fn sizes(bytes: &[u8], count: usize) -> Option<Vec<u64>> {
-    let same = part(bytes, 4, 4)?;
-    if same > 0 {
-        return Some(vec![same; count]);
-    }
-    (0..count).map(|index| row(bytes, 12, 4, index)).collect()
-}
-
-fn places(pieces: &[u8], runs: &[u8], wide: usize, sizes: &[u64]) -> Option<Vec<u64>> {
-    let mut places = Vec::new();
-    let runs_there = usize::try_from(part(runs, 4, 4)?).ok()?;
-    let mut run = 0;
-    for piece in 0..usize::try_from(part(pieces, 4, 4)?).ok()? {
-        let number = u64::try_from(piece).ok()? + 1;
-        while run + 1 < runs_there && part(runs, 8 + (run + 1) * 12, 4)? <= number {
-            run += 1;
-        }
-        let mut place = row(pieces, 8, wide, piece)?;
-        for _ in 0..part(runs, 12 + run * 12, 4)? {
-            let Some(size) = sizes.get(places.len()) else {
-                return Some(places);
-            };
-            places.push(place);
-            place = place.checked_add(*size)?;
-        }
-    }
-    Some(places)
-}
-
 fn words(sample: &[u8]) -> Option<String> {
     let length = usize::try_from(part(sample, 0, 2)?).ok()?;
     let text = sample.get(2..2 + length)?;
@@ -249,42 +207,35 @@ fn words(sample: &[u8]) -> Option<String> {
 }
 
 fn told(source: &mut Source, track: &Track) -> Option<Vec<Mark>> {
-    let clock = deep(source, track.space, &[*b"mdia", *b"mdhd"])?;
-    let clock = Clock::read(source, clock)?;
-    let table = deep(source, track.space, &TABLE)?;
-    let mut part_of = |kind| {
-        let space = first(source, table, kind)?;
-        whole(source, space)
-    };
-    let starts = starts(&part_of(*b"stts")?)?;
-    let sizes = sizes(&part_of(*b"stsz")?, starts.len())?;
-    let runs = part_of(*b"stsc")?;
-    let (pieces, wide) = match part_of(*b"stco") {
-        Some(pieces) => (pieces, 4),
-        None => (part_of(*b"co64")?, 8),
-    };
-    let places = places(&pieces, &runs, wide, &sizes)?;
     let mut marks = Vec::new();
-    for ((start, size), place) in starts.into_iter().zip(sizes).zip(places) {
-        let sample = source.at(place, size.min(LONGEST_NAME))?;
-        marks.push(mark(clock.ms(start)?, &words(&sample).unwrap_or_default()));
+    for one in samples(source, track, MOST_MARKS)? {
+        let sample = source.at(one.place, one.size.min(LONGEST_NAME))?;
+        marks.push(mark(one.start_ms, &words(&sample).unwrap_or_default()));
     }
     Some(marks)
 }
 
-pub(super) fn read(source: &mut Source) -> Option<Film> {
+fn tracks(source: &mut Source, movie: Space) -> Vec<Track> {
+    let spaces = parts(source, movie).into_iter().filter(|part| part.kind == *b"trak");
+    let spaces: Vec<Space> = spaces.take(MOST_TRACKS).map(|part| part.inside).collect();
+    spaces.into_iter().filter_map(|space| track(source, space)).collect()
+}
+
+fn movie(source: &mut Source) -> Option<Space> {
     let all = Space {
         from: 0,
         to: source.size(),
     };
-    let movie = first(source, all, *b"moov")?;
+    first(source, all, *b"moov")
+}
+
+pub(super) fn read(source: &mut Source) -> Option<Film> {
+    let movie = movie(source)?;
     let mut film = Film::default();
     if let Some(clock) = first(source, movie, *b"mvhd").and_then(|space| Clock::read(source, space)) {
         film.duration_ms = clock.ms(clock.length);
     }
-    let spaces = parts(source, movie).into_iter().filter(|part| part.kind == *b"trak");
-    let spaces: Vec<Space> = spaces.take(MOST_TRACKS).map(|part| part.inside).collect();
-    let tracks: Vec<Track> = spaces.into_iter().filter_map(|space| track(source, space)).collect();
+    let tracks = tracks(source, movie);
     for track in &tracks {
         describe(source, track, &mut film);
     }

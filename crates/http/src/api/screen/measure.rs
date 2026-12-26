@@ -16,7 +16,7 @@ use crate::api::plugins::blocking;
 
 const MOST_A_ROUND: u32 = 256;
 const AT_ONCE: usize = 16;
-const LIMITS: Limits = Limits {
+pub(super) const LIMITS: Limits = Limits {
     timeout: Duration::from_secs(30),
     memory_bytes: 512 << 20,
     cpu_seconds: 30,
@@ -56,7 +56,7 @@ fn contents(film: Option<Film>) -> Contents {
     }
 }
 
-fn shared(file: &File) -> PathBuf {
+pub(super) fn shared(file: &File) -> PathBuf {
     PathBuf::from(format!("/proc/{}/fd/{}", std::process::id(), file.as_raw_fd()))
 }
 

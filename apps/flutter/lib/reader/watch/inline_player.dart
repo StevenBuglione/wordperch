@@ -1,15 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../data/films.dart';
 import '../../data/tv_film_player.dart';
 import '../../data/watching.dart';
 
+typedef FilmWords = Future<List<VideoSubtitleTrack>> Function(Uri film);
+
 class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
+  InlineFilmPlayer(this._words);
+  final FilmWords _words;
   VideoPlayerController? _film;
   bool _failed = false, _closed = false;
   List<FilmTrack> _sounds = const [];
   String? _sound;
+  List<VideoSubtitleTrack> _spoken = const [];
+  String? _subtitle;
 
   VideoPlayerController? get film => _film;
   VideoPlayerValue? get _now => _film?.value;
@@ -41,11 +50,22 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   @override
   String? get sound => _sound;
   @override
-  List<FilmTrack> get subtitles => const [];
+  List<FilmTrack> get subtitles => [
+    for (final one in _spoken)
+      (id: one.id, name: one.name_, language: one.language),
+  ];
   @override
-  String? get subtitle => null;
+  String? get subtitle => _subtitle;
   @override
-  String? get line => null;
+  String? get line {
+    final now = at.inMilliseconds;
+    final chosen = _spoken.where((one) => one.id == _subtitle).firstOrNull;
+    final said = [
+      for (final line in chosen?.lines ?? const <VideoLine>[])
+        if (line.startMs <= now && now < line.endMs) line.text,
+    ];
+    return said.isEmpty ? null : said.join('\n');
+  }
 
   @override
   Future<void> open(Uri address, {required Duration start}) async {
@@ -54,6 +74,7 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
     final film = VideoPlayerController.networkUrl(address);
     _film = film..addListener(notifyListeners);
     notifyListeners();
+    unawaited(_readWords(address, film));
     try {
       await film.initialize();
       if (_film != film) return;
@@ -66,6 +87,13 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
       _failed = true;
       notifyListeners();
     }
+  }
+
+  Future<void> _readWords(Uri address, VideoPlayerController film) async {
+    final found = await _words(address);
+    if (_film != film || found.isEmpty) return;
+    _spoken = found;
+    notifyListeners();
   }
 
   Future<void> _hearSounds(VideoPlayerController film) async {
@@ -91,7 +119,10 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   @override
   Future<void> seek(Duration at) async => _film?.seekTo(at);
   @override
-  Future<void> chooseSubtitles(String? id) async {}
+  Future<void> chooseSubtitles(String? id) async {
+    _subtitle = id;
+    notifyListeners();
+  }
 
   @override
   Future<void> chooseSound(String id) async {
@@ -108,6 +139,8 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
     _failed = false;
     _sounds = const [];
     _sound = null;
+    _spoken = const [];
+    _subtitle = null;
     if (film == null) return;
     film.removeListener(notifyListeners);
     notifyListeners();
@@ -126,7 +159,7 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   }
 }
 
-FilmPlayer makeFilmPlayer({required bool couch}) =>
+FilmPlayer makeFilmPlayer(FilmWords words, {required bool couch}) =>
     couch && !kIsWeb && defaultTargetPlatform == TargetPlatform.android
     ? TvFilmPlayer()
-    : InlineFilmPlayer();
+    : InlineFilmPlayer(words);

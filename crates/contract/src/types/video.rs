@@ -234,6 +234,36 @@ pub struct VideoPlayRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct VideoLine {
+    #[wire(minimum = 0)]
+    pub start_ms: i64,
+    #[wire(minimum = 0)]
+    pub end_ms: i64,
+    #[wire(description = "Plain text. A new row starts at a line break.")]
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct VideoSubtitleTrack {
+    pub id: String,
+    #[wire(optional, description = "The file's own code, usually three letters.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    #[wire(optional)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub lines: Vec<VideoLine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct VideoSubtitles {
+    pub tracks: Vec<VideoSubtitleTrack>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VideoPlay {
     #[wire(description = "Names what plays when the app reports its place. It opens nothing by itself.")]
     pub play: String,
@@ -329,6 +359,7 @@ pub(super) fn register(registry: &mut Registry) {
     registry.include::<VideoFile>();
     registry.include::<VideoHistory>();
     registry.include::<VideoKind>();
+    registry.include::<VideoLine>();
     registry.include::<VideoMark>();
     registry.include::<VideoOffTvChange>();
     registry.include::<VideoPart>();
@@ -341,6 +372,8 @@ pub(super) fn register(registry: &mut Registry) {
     registry.include::<VideoReport>();
     registry.include::<VideoSeason>();
     registry.include::<VideoShelf>();
+    registry.include::<VideoSubtitleTrack>();
+    registry.include::<VideoSubtitles>();
     registry.include::<VideoWatched>();
     registry.include::<VideoWatchedChange>();
     registry.include::<VideoWithin>();

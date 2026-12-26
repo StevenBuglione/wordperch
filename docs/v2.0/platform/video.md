@@ -686,8 +686,11 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **Progress** is white for films. Gold stays for the place in a book. A poster shows a thin bar, and the time left
   stands in the line of facts.
 - **Players.** Phone, iPad and web play inside the app. The TV uses Media3 on the same surface beneath the app as the
-  trailers, so our own controls lie over it on every device. Embedded subtitles and a choice of sound work on the TV.
-  The phone has the choice of sound where its system offers it, and no subtitles yet.
+  trailers, so our own controls lie over it on every device. The phone offers a choice of sound where its system does.
+- **Subtitles.** The TV shows those Media3 finds in the file. For phone, iPad and web the server reads the text tracks
+  of an MP4 or MOV file (`tx3g` and `text`) in its isolated helper, and `GET /api/v2/play/{part}/subtitles` sends them
+  for the ticket of the film that plays, never longer than it plays. Other kinds, and Matroska and WebM files, have no
+  subtitles there yet. They are off until chosen, for each film and episode.
 - **The pause view** has *Info*, *Scenes* and *Continue Watching*. Scenes are the chapters in the file. One the reader
   hasn't reached shows its number and time, without a picture or a name.
 - **No spoilers from a film.** On the page of an unfinished book, its film shows a picture and title only. The film's

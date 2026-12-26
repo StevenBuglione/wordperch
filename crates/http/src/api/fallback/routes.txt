@@ -1306,6 +1306,8 @@ health
       play
         {part}
           (method:GET) *
+          subtitles
+            (method:GET) *
   (RateLimit reader-sign-in)
     api
       v2

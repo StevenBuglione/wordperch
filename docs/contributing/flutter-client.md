@@ -98,6 +98,16 @@ python tests/integration/flutter_reader.py
 
 The output must say `browser: webkit` and its version. If WebKit stops with `Unknown option --use-gl=angle`, the Python environment has a `sitecustomize.py` that adds Chromium's graphics options to every browser. Those options belong to Chromium only: add them there when `browser_type.name` is `chromium`, or use an environment without that file.
 
+`tests/integration/flutter_films.py PLUGIN PICTURES` plays a made-up film with subtitles, seeks, and goes on with it in the other browser: from Chromium to WebKit at phone size and back in a desktop window. `PLUGIN` is a Video Files package that `plugins/draft/allowed.sha256` lists. WebKit on NixOS stops at the first film or sound because it doesn't find its decoders. Name the plugin folders of the GStreamer version it is linked to, from the same nixpkgs:
+
+```bash
+folders=
+for part in gstreamer.out gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav; do
+  folders="$folders:$(nix build --no-link --print-out-paths "nixpkgs#gst_all_1.$part")/lib/gstreamer-1.0"
+done
+export GST_PLUGIN_SYSTEM_PATH_1_0="${folders#:}"
+```
+
 `tests/integration/flutter_stays_drawn.py` starts the release reader in Chromium and WebKit at phone size and leaves it alone for 15 seconds. It fails if Home, Library, a book's page, its menu, a page of the book or a turned page is one flat colour.
 
 Enable worker rendering for other supported browsers on the private HTTPS host. Scope isolation to the reader and its worker assets. In Caddy, place the following inside the authorized route before proxying, adjusting the public path if needed.

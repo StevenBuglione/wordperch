@@ -70,6 +70,9 @@ pub enum Job {
     FilmRead {
         files: Vec<PathBuf>,
     },
+    FilmSubtitles {
+        file: PathBuf,
+    },
     Audiobook {
         files: Vec<PathBuf>,
     },
@@ -123,6 +126,9 @@ pub enum JobResult {
     Audio(crate::audio::Answer),
     Films {
         films: Vec<Option<crate::film::Film>>,
+    },
+    FilmSubtitles {
+        tracks: Vec<crate::film::Subtitles>,
     },
     Audiobook {
         recordings: Vec<Option<crate::audiobook::Recording>>,

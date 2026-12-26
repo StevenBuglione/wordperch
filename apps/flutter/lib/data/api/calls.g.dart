@@ -2926,6 +2926,11 @@ final class ApiCalls {
     return api.call(Operation.playPart, path: {'part': part}, query: {'ticket': ?ticket}, reader: reader);
   }
 
+  Future<VideoSubtitles> playSubtitles({required String part, String? ticket, String? reader}) async {
+    final reply = await api.call(Operation.playSubtitles, path: {'part': part}, query: {'ticket': ?ticket}, reader: reader);
+    return _decode(() => VideoSubtitles.fromJson(_json(reply) as Json));
+  }
+
   Future<VideoShelf> displayVideo({String? kind, String? order, String? after, int? limit, String? reader}) async {
     final reply = await api.call(Operation.displayVideo, query: {'kind': ?kind, 'order': ?order, 'after': ?after, 'limit': ?limit?.toString()}, reader: reader);
     return _decode(() => VideoShelf.fromJson(_json(reply) as Json));
@@ -3750,6 +3755,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.getVideoWork, 200) => VideoWork.fromJson(json as Json),
     (Operation.playVideo, 200) => VideoPlay.fromJson(json as Json),
     (Operation.getVideoHistory, 200) => VideoHistory.fromJson(json as Json),
+    (Operation.playSubtitles, 200) => VideoSubtitles.fromJson(json as Json),
     (Operation.displayVideo, 200) => VideoShelf.fromJson(json as Json),
     (Operation.displayVideoContinue, 200) => VideoCards.fromJson(json as Json),
     (Operation.displayVideoWork, 200) => VideoWork.fromJson(json as Json),

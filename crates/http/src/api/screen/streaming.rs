@@ -107,17 +107,22 @@ fn span(parts: &Parts, tag: &str, size: u64) -> (StatusCode, Option<(u64, u64)>)
     }
 }
 
-pub(super) async fn part<S: Services>(api: &Arc<Api<S>>, parts: &Parts, part: &str) -> Result<Response, Stop> {
+pub(super) async fn admitted<S: Services>(api: &Arc<Api<S>>, parts: &Parts, part: &str) -> Result<Sending, Stop> {
     let ticket = crate::api::access::ticket(&parts.uri).ok_or_else(not_found)?;
     if part != WHOLE {
         return Err(not_found());
     }
     let sending = api.screen.playing.send(&ticket)?;
-    let play = Arc::clone(&sending.play);
-    if let Err(stop) = may_go_on(api, &play).await {
+    if let Err(stop) = may_go_on(api, &sending.play).await {
         sending.end();
         return Err(stop);
     }
+    Ok(sending)
+}
+
+pub(super) async fn part<S: Services>(api: &Arc<Api<S>>, parts: &Parts, part: &str) -> Result<Response, Stop> {
+    let sending = admitted(api, parts, part).await?;
+    let play = Arc::clone(&sending.play);
     let file = opened(api, &play.watcher, &play.video.source, &play.video.file.place).await?;
     let size = file.size;
     let stamp = Sha256::digest(play.video.file.place.stamp.as_bytes());

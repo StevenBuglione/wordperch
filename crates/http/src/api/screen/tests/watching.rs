@@ -252,3 +252,32 @@ async fn a_film_kept_off_the_tv_is_gone_from_it_and_a_folder_from_whom_it_is_kep
     index::everything(&world.api).await.ok().unwrap();
     assert_eq!(titles(&world.get(BOB, "me/video").await).len(), 2);
 }
+
+const READS_LINES: &str = r#"#!/bin/sh
+read -r asked
+case $asked in
+*film-subtitles*) printf '{"status":"done","result":{"kind":"film-subtitles","tracks":[{"track":3,"language":"eng","name":null,"lines":[{"start_ms":1000,"end_ms":2500,"text":"Is that the ferry?"}]}]}}' ;;
+*) printf '{"status":"done","result":{"kind":"films","films":[null]}}' ;;
+esac
+"#;
+
+#[tokio::test]
+async fn the_subtitles_of_what_plays_are_sent_with_its_ticket_and_end_with_it() {
+    let (world, work) = world().await;
+    let program = world.api.prepare.helper.as_ref().unwrap().program().to_owned();
+    std::fs::write(program, READS_LINES).unwrap();
+    let playing = play(&world, ANN, &work).await;
+    let whole = playing["address"].as_str().unwrap().strip_prefix("api/v2/").unwrap();
+    let address = &whole.replace("main?", "main/subtitles?");
+    let lines = json!([{"startMs": 1000, "endMs": 2500, "text": "Is that the ferry?"}]);
+    assert_eq!(
+        world.get("", address).await,
+        json!({"tracks": [{"id": "3", "language": "eng", "lines": lines}]})
+    );
+    assert_eq!(world.send("", "GET", "play/main/subtitles", &Value::Null).await.0, 401);
+    let other = address.replace("main", "other");
+    assert_eq!(world.send("", "GET", &other, &Value::Null).await.0, 404);
+    let ended = format!("me/video/plays/{}", playing["play"].as_str().unwrap());
+    assert_eq!(world.send(ANN, "DELETE", &ended, &Value::Null).await.0, 204);
+    assert_eq!(world.send("", "GET", address, &Value::Null).await.0, 404);
+}

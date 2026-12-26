@@ -25099,6 +25099,30 @@ enum VideoKind {
   String toJson() => wire;
 }
 
+final class VideoLine {
+  const VideoLine({
+    required this.startMs,
+    required this.endMs,
+    required this.text,
+  });
+
+  factory VideoLine.fromJson(Json json) => VideoLine(
+    startMs: switch (json['startMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('startMs') },
+    endMs: switch (json['endMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('endMs') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+  );
+
+  final int startMs;
+  final int endMs;
+  final String text;
+
+  Json toJson() => {
+    'startMs': startMs,
+    'endMs': endMs,
+    'text': text,
+  };
+}
+
 final class VideoMark {
   const VideoMark({
     required this.startMs,
@@ -25375,6 +25399,50 @@ final class VideoShelf {
     'series': series,
     'works': [for (final e in works) e.toJson()],
     if (after != null) 'after': after!,
+  };
+}
+
+final class VideoSubtitleTrack {
+  const VideoSubtitleTrack({
+    required this.id,
+    this.language,
+    this.name_,
+    required this.lines,
+  });
+
+  factory VideoSubtitleTrack.fromJson(Json json) => VideoSubtitleTrack(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    language: switch (json['language']) { null => null, final v => v as String },
+    name_: switch (json['name']) { null => null, final v => v as String },
+    lines: switch (json['lines']) { final v? => [for (final e in v as List) VideoLine.fromJson(e as Json)], _ => throw const FormatException('lines') },
+  );
+
+  final String id;
+  final String? language;
+  final String? name_;
+  final List<VideoLine> lines;
+
+  Json toJson() => {
+    'id': id,
+    if (language != null) 'language': language!,
+    if (name_ != null) 'name': name_!,
+    'lines': [for (final e in lines) e.toJson()],
+  };
+}
+
+final class VideoSubtitles {
+  const VideoSubtitles({
+    required this.tracks,
+  });
+
+  factory VideoSubtitles.fromJson(Json json) => VideoSubtitles(
+    tracks: switch (json['tracks']) { final v? => [for (final e in v as List) VideoSubtitleTrack.fromJson(e as Json)], _ => throw const FormatException('tracks') },
+  );
+
+  final List<VideoSubtitleTrack> tracks;
+
+  Json toJson() => {
+    'tracks': [for (final e in tracks) e.toJson()],
   };
 }
 

@@ -5,7 +5,7 @@ mod mp4;
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 
-use wordperch_content::film::{Film, LONGEST_MARK, MOST_FILMS, MOST_MARKS, Mark};
+use wordperch_content::film::{Film, LONGEST_LINE, LONGEST_MARK, MOST_FILMS, MOST_MARKS, Mark, Subtitles};
 use wordperch_content::helper::{JobResult, Reply};
 
 use bytes::Source;
@@ -22,6 +22,17 @@ fn title(text: &str) -> Option<String> {
     let clean: String = clean.take(LONGEST_MARK).collect();
     let clean = clean.trim();
     (!clean.is_empty()).then(|| clean.to_owned())
+}
+
+fn spoken(text: &str) -> Option<String> {
+    let clean = text.chars().take(LONGEST_LINE).map(|letter| match letter {
+        '\n' => '\n',
+        letter if letter.is_control() => ' ',
+        letter => letter,
+    });
+    let clean: String = clean.collect();
+    let rows: Vec<&str> = clean.lines().map(str::trim).filter(|row| !row.is_empty()).collect();
+    (!rows.is_empty()).then(|| rows.join("\n"))
 }
 
 fn codec(name: String) -> Option<String> {
@@ -73,6 +84,24 @@ pub(crate) fn read(files: &[PathBuf]) -> Reply {
     Reply::Done {
         result: JobResult::Films {
             films: files.iter().map(one).collect(),
+        },
+    }
+}
+
+fn written(path: &Path) -> Option<Vec<Subtitles>> {
+    let mut source = Source::open(path)?;
+    let head = source.at(0, 12)?;
+    if head.starts_with(&matroska::START) {
+        return Some(Vec::new());
+    }
+    mp4::subtitles(&mut source)
+}
+
+pub(crate) fn subtitles(path: &Path) -> Reply {
+    let found = std::panic::catch_unwind(AssertUnwindSafe(|| written(path))).unwrap_or(None);
+    Reply::Done {
+        result: JobResult::FilmSubtitles {
+            tracks: found.unwrap_or_default(),
         },
     }
 }

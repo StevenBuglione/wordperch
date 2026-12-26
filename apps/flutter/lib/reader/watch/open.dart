@@ -52,7 +52,9 @@ Future<void> playFilm(
   String? on,
 }) async {
   final couch = displayOf(context).couch;
-  final player = session.films.player?.call() ?? makeFilmPlayer(couch: couch);
+  final player =
+      session.films.player?.call() ??
+      makeFilmPlayer(session.films.subtitlesOf, couch: couch);
   final watching = Watching(session.films, player);
   Widget page(BuildContext _) => couch
       ? CouchPlayer(

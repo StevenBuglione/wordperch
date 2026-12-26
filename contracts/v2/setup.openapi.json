@@ -13184,6 +13184,40 @@
         }
       }
     },
+    "/api/v2/play/{part}/subtitles": {
+      "parameters": [
+        {
+          "name": "part",
+          "in": "path",
+          "required": true,
+          "description": "The part to send. A file has only main.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "get": {
+        "operationId": "playSubtitles",
+        "summary": "The subtitles inside what is playing, whole.",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket that is part of the address the video plays from.",
+            "schema": {"type": "string", "minLength": 43, "maxLength": 43}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every track whose text can be read",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoSubtitles"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/me/video": {
       "get": {
         "operationId": "displayVideo",
@@ -25621,6 +25655,16 @@
         }
       },
       "VideoKind": {"type": "string", "enum": ["film", "series", "season", "episode"]},
+      "VideoLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["startMs", "endMs", "text"],
+        "properties": {
+          "startMs": {"type": "integer", "minimum": 0},
+          "endMs": {"type": "integer", "minimum": 0},
+          "text": {"type": "string", "description": "Plain text. A new row starts at a line break."}
+        }
+      },
       "VideoMark": {
         "type": "object",
         "additionalProperties": false,
@@ -25751,6 +25795,23 @@
           "works": {"type": "array", "items": {"$ref": "#/components/schemas/VideoCard"}},
           "after": {"type": "string", "description": "Where the next page starts. Absent on the last one."}
         }
+      },
+      "VideoSubtitleTrack": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "lines"],
+        "properties": {
+          "id": {"type": "string"},
+          "language": {"type": "string", "description": "The file's own code, usually three letters."},
+          "name": {"type": "string"},
+          "lines": {"type": "array", "items": {"$ref": "#/components/schemas/VideoLine"}}
+        }
+      },
+      "VideoSubtitles": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tracks"],
+        "properties": {"tracks": {"type": "array", "items": {"$ref": "#/components/schemas/VideoSubtitleTrack"}}}
       },
       "VideoWatched": {
         "type": "object",

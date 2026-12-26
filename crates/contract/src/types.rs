@@ -238,9 +238,9 @@ pub use tidy::{
 };
 pub use video::{
     AdminVideo, AdminVideoSection, AdminVideoSource, VideoBook, VideoCard, VideoCards, VideoFile, VideoHistory,
-    VideoKind, VideoMark, VideoOffTvChange, VideoPart, VideoPicture, VideoPictureKind, VideoPlace, VideoPlay,
-    VideoPlayRequest, VideoReaders, VideoReport, VideoSeason, VideoShelf, VideoWatched, VideoWatchedChange,
-    VideoWithin, VideoWork,
+    VideoKind, VideoLine, VideoMark, VideoOffTvChange, VideoPart, VideoPicture, VideoPictureKind, VideoPlace,
+    VideoPlay, VideoPlayRequest, VideoReaders, VideoReport, VideoSeason, VideoShelf, VideoSubtitleTrack,
+    VideoSubtitles, VideoWatched, VideoWatchedChange, VideoWithin, VideoWork,
 };
 pub use voice::agents::{
     OwnerVoice, OwnerVoiceChange, VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent,

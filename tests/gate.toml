@@ -118,6 +118,7 @@ files = [
   "tests/integration/flutter_dictation.py",
   "tests/integration/flutter_editor.py",
   "tests/integration/flutter_evidence.py",
+  "tests/integration/flutter_films.py",
   "tests/integration/flutter_finish.py",
   "tests/integration/flutter_firefox.py",
   "tests/integration/flutter_focus.py",

@@ -340,6 +340,26 @@ pub(super) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/play/{part}/subtitles",
+        parameters: &[PART],
+        operations: &[Operation {
+            summary: Some("The subtitles inside what is playing, whole."),
+            parameters: &[TICKET],
+            ..operation(
+                Method::Get,
+                "playSubtitles",
+                Needs::Ticketed(Permission::ReadOwn, None),
+                &[
+                    reply("200", "Every track whose text can be read", json!(t::VideoSubtitles)),
+                    error("401"),
+                    error("404"),
+                    error("409"),
+                    error("503"),
+                ],
+            )
+        }],
+    },
+    PathItem {
         path: "/api/v2/display/me/video",
         parameters: &[],
         operations: &[Operation {

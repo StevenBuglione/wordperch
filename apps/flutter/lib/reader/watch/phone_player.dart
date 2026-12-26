@@ -15,6 +15,7 @@ import '../../ui/symbol_view.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../live/clear.dart' show Measured;
 import 'film_screen.dart';
 import 'next_card.dart';
 import 'play_on_tv.dart';
@@ -48,6 +49,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
   bool _shown = true;
   Timer? _rest;
   bool _held = false;
+  final _footHeight = ValueNotifier<double>(0);
 
   static const _patience = Duration(seconds: 4);
   static const _soft = Color(0xccffffff);
@@ -77,6 +79,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
       ..removeListener(_changed)
       ..dispose();
     _node.dispose();
+    _footHeight.dispose();
     super.dispose();
   }
 
@@ -121,6 +124,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
   }
 
   void _tap() {
+    if (_shown && MediaQuery.accessibleNavigationOf(context)) return;
     setState(() => _shown = !_shown);
     if (_shown) _wait();
   }
@@ -230,6 +234,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
         close,
       ];
     }
+    final low = edge.bottom + (wide ? 10.0 : 22.0);
     return [
       if (state == FilmState.opening || state == FilmState.waiting)
         const IgnorePointer(child: FilmWaits(44)),
@@ -257,14 +262,28 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
                 Positioned(
                   left: side,
                   right: wide ? edge.right + 20 : 16,
-                  bottom: edge.bottom + (wide ? 10 : 22),
-                  child: _foot(context),
+                  bottom: low,
+                  child: Measured(_footHeight, child: _foot(context)),
                 ),
               ],
             ),
           ),
         ),
       ),
+      if (watching.player.line case final line?)
+        ValueListenableBuilder(
+          valueListenable: _footHeight,
+          builder: (context, height, child) => AnimatedPositioned(
+            duration: motion(context, 220),
+            left: side + 8,
+            right: side + 8,
+            bottom: low + (_shown ? height + 14 : 8),
+            child: child!,
+          ),
+          child: IgnorePointer(
+            child: Center(child: FilmLine(line, wide ? 22 : 19)),
+          ),
+        ),
     ];
   }
 
@@ -307,6 +326,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
   Widget _foot(BuildContext context) {
     final words = context.words, card = watching.card ?? widget.card;
     final sounds = watching.player.sounds;
+    final subtitles = watching.player.subtitles;
     final genre = watching.about?.genres.firstOrNull;
     final within = card.within;
     final lead = within == null
@@ -339,6 +359,14 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
                 ),
               ),
             ),
+            if (subtitles.isNotEmpty)
+              Builder(
+                builder: (anchor) => RoundKey(
+                  words.watchSubtitles,
+                  Icons.subtitles_outlined,
+                  () => unawaited(_subtitles(anchor)),
+                ),
+              ),
             if (sounds.length > 1)
               Builder(
                 builder: (anchor) => RoundKey(
@@ -364,21 +392,49 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
 
   Future<void> _sound(BuildContext anchor) async {
     final player = watching.player;
-    final names = trackNames(anchor.words, player.sounds);
-    final chosen = await showGlassMenu<String>(
+    final chosen = await _choose(
       anchor,
-      dismiss: anchor.words.commonClose,
-      heading: anchor.words.watchSound,
-      items: [
-        for (final (i, one) in player.sounds.indexed)
-          GlassMenuItem(
-            one.id,
-            names[i],
-            Icons.volume_up_outlined,
-            checked: one.id == player.sound,
-          ),
-      ],
+      anchor.words.watchSound,
+      Icons.volume_up_outlined,
+      player.sounds,
+      player.sound,
     );
     if (chosen != null) await player.chooseSound(chosen);
+  }
+
+  Future<void> _subtitles(BuildContext anchor) async {
+    final player = watching.player;
+    final chosen = await _choose(
+      anchor,
+      anchor.words.watchSubtitles,
+      Icons.subtitles_outlined,
+      player.subtitles,
+      player.subtitle,
+      off: anchor.words.watchSubtitlesOff,
+    );
+    if (chosen != null) {
+      await player.chooseSubtitles(chosen.isEmpty ? null : chosen);
+    }
+  }
+
+  Future<String?> _choose(
+    BuildContext anchor,
+    String heading,
+    IconData icon,
+    List<FilmTrack> tracks,
+    String? now, {
+    String? off,
+  }) {
+    final names = trackNames(anchor.words, tracks);
+    return showGlassMenu<String>(
+      anchor,
+      dismiss: anchor.words.commonClose,
+      heading: heading,
+      items: [
+        if (off != null) GlassMenuItem('', off, icon, checked: now == null),
+        for (final (i, one) in tracks.indexed)
+          GlassMenuItem(one.id, names[i], icon, checked: one.id == now),
+      ],
+    );
   }
 }

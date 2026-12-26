@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use wordperch_content::film::{Film, MOST_FILMS, read};
+use wordperch_content::film::{Film, MOST_FILMS, Subtitles, read, subtitles};
 use wordperch_content::helper::{Helper, Limits};
 
 type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
@@ -64,6 +64,53 @@ fn every_kind_of_film_tells_its_length_codecs_and_chapters() -> Outcome<()> {
 fn either_list_of_chapters_an_mp4_can_have_is_enough() -> Outcome<()> {
     assert_eq!(marks(&without(b"tref")?), CHAPTERS);
     assert_eq!(marks(&without(b"chpl")?), CHAPTERS.get(..2).ok_or("the named ones")?);
+    Ok(())
+}
+
+fn rows(track: &Subtitles) -> Vec<(u64, u64, &str)> {
+    let lines = track.lines.iter();
+    lines
+        .map(|line| (line.start_ms, line.end_ms, line.text.as_str()))
+        .collect()
+}
+
+#[test]
+fn the_subtitles_inside_an_mp4_are_read_and_its_chapters_are_none() -> Outcome<()> {
+    let films = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/films");
+    let found = subtitles(&helper(), films.join("tide-lines.mp4"))?;
+    let named: Vec<_> = found
+        .iter()
+        .map(|track| (track.language.as_deref(), track.name.as_deref()))
+        .collect();
+    assert_eq!(named, [(Some("eng"), None), (Some("spa"), Some("Para el mar"))]);
+    let english = found.first().ok_or("the first track")?;
+    assert_eq!(
+        rows(english),
+        [(1000, 2500, "Is that the ferry?"), (3000, 4000, "No.\nIt’s a lamp.")]
+    );
+    for suffix in ["mp4", "mkv", "webm"] {
+        assert_eq!(subtitles(&helper(), drawn(suffix))?, [], "{suffix}");
+    }
+    Ok(())
+}
+
+#[test]
+fn damaged_subtitles_still_get_an_answer() -> Outcome<()> {
+    let films = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/films");
+    let whole = std::fs::read(films.join("tide-lines.mp4"))?;
+    let changed = tempfile::NamedTempFile::new()?;
+    let start = whole
+        .windows(4)
+        .position(|some| some == b"sbtl")
+        .ok_or("the subtitles")?;
+    for place in (start..(start + 1_200).min(whole.len())).step_by(61) {
+        let mut bytes = whole.clone();
+        for byte in bytes.iter_mut().skip(place).take(4) {
+            *byte = 0xFF;
+        }
+        std::fs::write(changed.path(), bytes)?;
+        assert!(subtitles(&helper(), changed.path().to_owned())?.len() <= 2);
+    }
     Ok(())
 }
 

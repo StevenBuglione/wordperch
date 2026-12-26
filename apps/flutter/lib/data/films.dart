@@ -15,6 +15,7 @@ export 'api/models.g.dart'
         VideoCard,
         VideoFile,
         VideoKind,
+        VideoLine,
         VideoMark,
         VideoPicture,
         VideoPictureKind,
@@ -22,6 +23,7 @@ export 'api/models.g.dart'
         VideoPlay,
         VideoSeason,
         VideoShelf,
+        VideoSubtitleTrack,
         VideoWithin,
         VideoWork;
 
@@ -128,6 +130,18 @@ class Films extends ChangeNotifier {
   }
 
   Uri addressOf(VideoPlay play) => api.server.resolve(play.address);
+
+  Future<List<VideoSubtitleTrack>> subtitlesOf(Uri film) async {
+    try {
+      final found = await _calls.playSubtitles(
+        part: film.pathSegments.last,
+        ticket: film.queryParameters['ticket'],
+      );
+      return found.tracks;
+    } on ApiFailure catch (_) {
+      return const [];
+    }
+  }
 
   Future<Told> report(String play, Duration at, Duration? length) async {
     final body = VideoReport(

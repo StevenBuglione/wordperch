@@ -434,6 +434,62 @@ void main() {
   });
 
   group('the phone', () {
+    _visit(
+      'shows the subtitles of a film above its buttons',
+      plays: () => PretendPlayer(
+        subtitles: const [
+          (id: '0', name: null, language: 'eng'),
+          (id: '1', name: 'Para el mar', language: 'spa'),
+        ],
+      ),
+      (scene) async {
+        await scene.play('lamp');
+        scene.player.becomes(FilmState.playing);
+        await scene.tour.settle();
+        await scene.tour.tap('Subtitles');
+        expect(find.text('Off'), findsOneWidget);
+        expect(find.text('English'), findsOneWidget);
+        await scene.tour.tap('Spanish · Para el mar');
+        expect(scene.player.subtitle, '1');
+
+        const said = 'Quién encendió la lámpara?';
+        scene.player.becomes(FilmState.paused, line: said);
+        await scene.tour.settle();
+        final line = scene.tester.getRect(find.text(said));
+        final title = scene.tester.getRect(find.text('The Lamp Room').last);
+        expect(line.bottom, lessThan(title.top));
+
+        await scene.tour.tap('Subtitles');
+        await scene.tour.tap('Off');
+        expect(scene.player.subtitle, isNull);
+      },
+    );
+
+    for (final aloud in [true, false]) {
+      _visit('a tap ${aloud ? 'keeps' : 'hides'} the buttons, '
+          '${aloud ? 'with' : 'without'} a screen reader', (scene) async {
+        final device = scene.tester.platformDispatcher
+          ..accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+            accessibleNavigation: aloud,
+          );
+        addTearDown(device.clearAccessibilityFeaturesTestValue);
+        await scene.play('lamp');
+        scene.player.becomes(FilmState.paused);
+        await scene.tour.settle();
+        final close = find.bySemanticsLabel('Close').hitTestable();
+        expect(close, findsOneWidget);
+        await scene.tester.tapAt(const Offset(200, 260));
+        await scene.tour.settle();
+        expect(close, aloud ? findsOneWidget : findsNothing);
+      });
+    }
+
+    _visit('offers no subtitles where the film has none', (scene) async {
+      await scene.play('lamp');
+      expect(find.bySemanticsLabel('Pause'), findsOneWidget);
+      expect(find.bySemanticsLabel('Subtitles'), findsNothing);
+    });
+
     _visit('keeps watching from Home', (scene) async {
       await scene.tour.tapStarting('The Lamp Room, ');
       expect(scene.player.opened.single.path, endsWith('lamp.mp4'));
