@@ -32,23 +32,36 @@ import 'shelves.dart';
 
 class LibraryGrid extends StatefulWidget {
   const LibraryGrid(this.session, this.open, {super.key, this.read})
-    : only = null;
+    : only = null,
+      seed = null,
+      frame = null;
   const LibraryGrid.only(
     this.session,
     this.open,
     String this.only, {
     super.key,
     this.read,
-  });
+  }) : seed = null,
+       frame = null;
+  const LibraryGrid.framed(
+    this.session,
+    this.open, {
+    required Widget Function(LibraryGridState grid) this.frame,
+    this.seed,
+    this.read,
+    super.key,
+  }) : only = null;
   final LibrarySession session;
   final BookAction open;
   final BookAction? read;
   final String? only;
+  final ShelfPage? seed;
+  final Widget Function(LibraryGridState grid)? frame;
   @override
-  State<LibraryGrid> createState() => _LibraryGrid();
+  State<LibraryGrid> createState() => LibraryGridState();
 }
 
-class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
+class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
   @override
   LibrarySession get source => widget.session;
   @override
@@ -93,10 +106,13 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
 
   final scroll = ScrollController();
   late String status = widget.only ?? 'all';
-  String sort = 'added';
-  final pages = LoadedPages<CatalogBook>((book) => book.id);
+  String sort = 'added', query = '';
+  LoadedPages<CatalogBook> pages = LoadedPages((book) => book.id);
+  ({LoadedPages<CatalogBook> pages, String? cursor, int? listed, double at})?
+  _left;
   List<CatalogBook> get books => pages.items;
   Json? index;
+  bool get whole => status == 'all' && query.isEmpty;
   bool get grouping => status == 'lists' || status == 'shelves';
   List<SavedEntry> saved = [];
   String? cursor;
@@ -108,6 +124,15 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     super.initState();
     scroll.addListener(more);
     unawaited(facets());
+    if (widget.seed case final seed?) {
+      pages.add(null, seed.books);
+      cursor = seed.cursor;
+      total = listed = seed.total;
+      counts = seed.counts;
+      syncing = seed.syncing;
+      arriving = seed.arriving;
+      return;
+    }
     unawaited(load());
   }
 
@@ -168,17 +193,18 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
       while (next != null) {
         final page = await widget.session.catalog.page(
           cursor: pages.cursorOf(next),
+          query: query,
           status: status,
           sort: sort,
         );
         if (!mounted || generation != version) return;
-        final moved = next == 0 && status == 'all' && page.total != total;
+        final moved = next == 0 && whole && page.total != total;
         if (moved || !pages.renew(next, page.books)) {
           return startOver();
         }
         setState(() {
           if (next == 0) {
-            if (page.counts.isNotEmpty) counts = page.counts;
+            if (query.isEmpty && page.counts.isNotEmpty) counts = page.counts;
             syncing = page.syncing;
             arriving = page.arriving;
           }
@@ -197,7 +223,11 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     final version = generation;
     final ShelfPage page;
     try {
-      page = await widget.session.catalog.page(status: status, sort: sort);
+      page = await widget.session.catalog.page(
+        query: query,
+        status: status,
+        sort: sort,
+      );
     } on Object catch (_) {
       return;
     }
@@ -209,8 +239,8 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
       cursor = page.cursor;
       problem = null;
       listed = page.total;
-      if (status == 'all') total = page.total;
-      if (page.counts.isNotEmpty) counts = page.counts;
+      if (whole) total = page.total;
+      if (query.isEmpty && page.counts.isNotEmpty) counts = page.counts;
     }
     setState(() {
       syncing = page.syncing;
@@ -232,6 +262,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   void reset() {
     generation++;
     cursor = null;
+    _left = null;
     renewing = false;
     pages.clear();
     saved = [];
@@ -241,7 +272,57 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     unawaited(load());
   }
 
-  Future<void> load({bool replace = false}) async {
+  void turn({String? status, String? sort, String? query}) {
+    final same =
+        (status ?? this.status) == this.status &&
+        (sort ?? this.sort) == this.sort &&
+        (query ?? this.query) == this.query;
+    if (same) return;
+    final only =
+        (status ?? this.status) == this.status &&
+        (sort ?? this.sort) == this.sort;
+    final left = _left;
+    if (!only) _left = null;
+    if (only && this.query.isEmpty && books.isNotEmpty) {
+      _left = (
+        pages: pages.copy(),
+        cursor: cursor,
+        listed: listed,
+        at: scroll.hasClients ? scroll.offset : 0,
+      );
+    } else if (only && query == '' && left != null) {
+      return _return(left);
+    }
+    this.status = status ?? this.status;
+    this.sort = sort ?? this.sort;
+    this.query = query ?? this.query;
+    generation++;
+    renewing = false;
+    unawaited(load(replace: true, first: true));
+  }
+
+  void _return(
+    ({LoadedPages<CatalogBook> pages, String? cursor, int? listed, double at})
+    left,
+  ) {
+    generation++;
+    setState(() {
+      _left = null;
+      query = '';
+      renewing = loading = false;
+      problem = null;
+      pages = left.pages..age();
+      cursor = left.cursor;
+      listed = left.listed;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scroll.hasClients || query.isNotEmpty) return;
+      scroll.jumpTo(left.at.clamp(0, scroll.position.maxScrollExtent));
+      unawaited(renew(first: true));
+    });
+  }
+
+  Future<void> load({bool replace = false, bool first = false}) async {
     final version = generation;
     setState(() {
       loading = true;
@@ -276,19 +357,20 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
       do {
         final page = await widget.session.catalog.page(
           cursor: next,
+          query: query,
           status: status,
           sort: sort,
         );
         if (!mounted || generation != version) return;
         if (next == null) {
-          if (replace && shrinks(page)) {
+          if (replace && !first && shrinks(page)) {
             syncing = page.syncing;
             arriving = page.arriving;
             return;
           }
           listed = page.total;
-          if (status == 'all') total = page.total;
-          if (page.counts.isNotEmpty) counts = page.counts;
+          if (whole) total = page.total;
+          if (query.isEmpty && page.counts.isNotEmpty) counts = page.counts;
           syncing = page.syncing;
           arriving = page.arriving;
         }
@@ -299,8 +381,9 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
           break;
         }
         next = page.cursor;
-      } while (replace && next != null && read < books.length);
+      } while (replace && !first && next != null && read < books.length);
       if (replace) pages.clear();
+      if (first && scroll.hasClients) scroll.jumpTo(0);
       for (final (cursor, books) in replacement) {
         pages.add(cursor, books);
       }
@@ -424,7 +507,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     arriving: widget.session.offline ? null : arriving,
     shown: (books.length, syncing?['done']),
     look: lookAgain,
-    child: Builder(builder: page),
+    child: widget.frame?.call(this) ?? Builder(builder: page),
   );
 
   Widget page(BuildContext context) {

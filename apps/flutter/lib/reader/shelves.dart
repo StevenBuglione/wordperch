@@ -294,7 +294,9 @@ class _BookShelf extends State<BookShelf> {
     final stride = width + gap;
     final extent = edge * 2 + books.length * stride - gap - viewport;
     if (index <= 0 || extent <= 0) return 0;
-    return (edge + index * stride - (viewport - width) / 2).clamp(0.0, extent);
+    final middle = edge + index * stride - (viewport - width) / 2;
+    final from = widget.fromEdge ? (middle / stride).floor() * stride : middle;
+    return from.clamp(0.0, extent);
   }
 
   @override

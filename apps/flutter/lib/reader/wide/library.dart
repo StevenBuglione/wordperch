@@ -1,38 +1,458 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
+import '../../ui/browse_layout.dart';
+import '../../ui/glass_menu.dart';
+import '../../ui/text_ruler.dart';
+import '../../ui/top_middle.dart';
+import '../../ui/wp_glyph.dart';
+import '../front/book_shelf.dart';
+import '../front/parts.dart';
+import '../i18n/language.dart';
+import '../library_grid.dart';
+import '../library_session.dart';
+import '../page_top.dart';
+import '../phone_chrome.dart';
+import '../shelves.dart';
+import 'arrows.dart';
+import 'find_field.dart';
 import 'parts.dart';
+import 'room.dart';
+
+typedef LibraryDoor = ({String name, IconData icon, VoidCallback open});
 
 class WideLibrary extends StatelessWidget {
-  const WideLibrary({
-    required this.tiles,
-    required this.series,
-    required this.names,
-    required this.books,
+  const WideLibrary(
+    this.session,
+    this.grid,
+    this.open, {
+    required this.tools,
+    required this.doors,
+    required this.listed,
+    this.toolRoom = 0,
+    this.above,
+    this.note,
     super.key,
   });
-  final Widget tiles;
-  final Widget? series;
-  final List<Widget> names;
-  final Widget Function(int across) books;
+  final LibrarySession session;
+  final LibraryGridState grid;
+  final BookAction open;
+  final Widget tools;
+  final double toolRoom;
+  final List<LibraryDoor> doors;
+  final bool listed;
+  final Widget? above, note;
 
-  static int across(double width) => (width / 158).floor().clamp(4, 12);
+  static const _cover = 138.0, _line = 400.0;
+  static const _field = 280.0, _least = 210.0;
+
+  static int across(double width) => (width / _cover).floor().clamp(4, 14);
+
+  static bool fits(BuildContext context) {
+    final display = displayOf(context);
+    return display.roomy &&
+        MediaQuery.sizeOf(context).width >= 600 &&
+        MediaQuery.textScalerOf(context).scale(17) < 30;
+  }
+
+  double _besideTitle(BuildContext context) {
+    final whole =
+        MediaQuery.sizeOf(context).width - 2 * WideRoom.sideOf(context);
+    final middle = TopMiddle.of(context);
+    final free = middle > 0 ? TopMiddle.beside(whole, middle) : whole - 180;
+    final account = PhoneChrome.accountOf(context) == null ? 0.0 : 54.0;
+    return math.min(free - toolRoom - account - 10, _field);
+  }
+
+  Widget _find(BuildContext context, {required bool glass}) => FindField(
+    context.words.wideFindBooks,
+    key: const ValueKey('find books'),
+    wait: const Duration(milliseconds: 220),
+    glass: glass,
+    changed: (words) =>
+        grid.turn(query: words, status: grid.status == 'saved' ? 'all' : null),
+    entered: () {
+      if (!grid.loading && grid.books.isNotEmpty) open(grid.books.first);
+    },
+  );
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      gap(14),
-      WideRow(tiles),
-      if (series case final piles?) ...[gap(44), WideRow(piles, bleeds: true)],
-      if (names.isNotEmpty) ...[gap(44), SideBySide(names, gap: 24)],
-      gap(44),
-      WideRow(
-        Builder(
-          builder: (context) =>
-              books(across(MediaQuery.sizeOf(context).width - UiEdge.page * 2)),
+  Widget build(BuildContext context) {
+    final beside = _besideTitle(context);
+    final inBar = beside >= _least;
+    final alone = !inBar && MediaQuery.sizeOf(context).width < WideRoom.columns;
+    return ReachTop(
+      heading: WideTitle(
+        context.words.libraryLibrary,
+        tools: [
+          if (inBar)
+            SizedBox(width: beside, child: _find(context, glass: true)),
+          tools,
+        ],
+      ),
+      (context, status) => CustomScrollView(
+        key: const PageStorageKey('wide-library'),
+        controller: grid.scroll,
+        clipBehavior: Clip.none,
+        slivers: [
+          SliverToBoxAdapter(child: SizedBox(height: status + 12)),
+          if (above case final card?)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: WideRow(card),
+              ),
+            ),
+          if (alone)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  WideRoom.sideOf(context),
+                  0,
+                  WideRoom.sideOf(context),
+                  14,
+                ),
+                child: _find(context, glass: false),
+              ),
+            ),
+          SliverToBoxAdapter(child: _controls(context, inBar: inBar || alone)),
+          ?_noted(context),
+          ..._books(context),
+          grid.footing(PhoneChrome.clearanceOf(context) + 24, more: false),
+        ],
+      ),
+    );
+  }
+
+  Widget? _noted(BuildContext context) => note == null
+      ? null
+      : SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: WideRow(note!),
+          ),
+        );
+
+  Widget _controls(BuildContext context, {required bool inBar}) {
+    final side = WideRoom.sideOf(context);
+    final words = context.words;
+    final names = {
+      'all': words.libraryFilterAll,
+      'reading': words.libraryFilterReading,
+      'unread': words.libraryUnreadShort,
+      'finished': words.libraryFilterFinished,
+      'listening': words.libraryFilterListening,
+      'saved': words.wideLibraryOnThisPhone,
+    };
+    final counts = grid.tally(displayOf(context));
+    final pills = [
+      for (final MapEntry(:key, :value) in names.entries)
+        if (counts.containsKey(key) &&
+            ((counts[key] ?? 0) > 0 || grid.status == key))
+          _Pill(
+            value,
+            count: counts[key],
+            chosen: grid.status == key,
+            run: () => grid.turn(status: key),
+          ),
+    ];
+    final ruler = TextRuler(context);
+    final asked =
+        pills.fold(0.0, (sum, pill) => sum + pill.measure(context, ruler)) +
+        8 * (pills.length - 1);
+    final named = doors.fold(
+      0.0,
+      (sum, door) => sum + _Door.measure(ruler, door.name) + _apart,
+    );
+    ruler.dispose();
+    final room =
+        MediaQuery.sizeOf(context).width -
+        2 * side -
+        (inBar ? 0 : _short + _apart);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: ArrowReach(
+        Row(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                key: const ValueKey('library pills'),
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsetsDirectional.only(start: side, end: _apart),
+                child: Row(spacing: 8, children: pills),
+              ),
+            ),
+            if (asked + named <= room)
+              for (final door in doors)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: _apart),
+                  child: _Door(door),
+                )
+            else
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: _apart),
+                child: _Doors(doors),
+              ),
+            if (!inBar)
+              SizedBox(width: _short, child: _find(context, glass: false)),
+            SizedBox(width: inBar ? side - _apart : side),
+          ],
         ),
       ),
-    ],
+    );
+  }
+
+  static const _short = 240.0, _apart = 8.0;
+
+  List<Widget> _books(BuildContext context) {
+    if (grid.books.isEmpty && grid.query.isNotEmpty && !grid.loading) {
+      return [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 90),
+            child: Semantics(
+              liveRegion: true,
+              child: text(
+                context.words.wideNothingMatches(grid.query),
+                PhoneText.lead.size,
+                align: TextAlign.center,
+                color: Tones.of(context).coverCaption,
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
+    if (listed && grid.status != 'saved') return [_lines(context, grid.books)];
+    return [ArrowReach(grid.results(displayOf(context)))];
+  }
+
+  Widget _lines(BuildContext context, List<CatalogBook> books) {
+    final side = WideRoom.sideOf(context) - UiEdge.page;
+    final room = MediaQuery.sizeOf(context).width - 2 * side;
+    final columns = (room / _line).floor().clamp(1, 3);
+    final rows = (books.length / columns).ceil();
+    return SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: side),
+      sliver: SliverList.builder(
+        itemCount: rows,
+        itemBuilder: (context, row) => ArrowReach(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = row * columns; i < (row + 1) * columns; i++)
+                Expanded(
+                  child: i < books.length
+                      ? Measured(
+                          ShelfRow(
+                            session,
+                            books[i],
+                            open,
+                            last: row == rows - 1,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class WideLibraryWaiting extends StatelessWidget {
+  const WideLibraryWaiting({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = tabFill(Tones.of(context));
+    final side = WideRoom.sideOf(context);
+    final gap = displayOf(context).spacing;
+    final width = MediaQuery.sizeOf(context).width - 2 * side;
+    final across = WideLibrary.across(width);
+    final cover = (width - (across - 1) * gap) / across;
+    Widget shape(double wide, double tall, double corner) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(corner),
+      ),
+      child: SizedBox(width: wide, height: tall),
+    );
+    return Semantics(
+      label: context.words.commonLoading,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: side),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              spacing: 8,
+              children: [
+                for (final wide in const [70.0, 100.0, 100.0, 100.0])
+                  shape(wide, 35, 20),
+              ],
+            ),
+            const SizedBox(height: 22),
+            for (var row = 0; row < 2; row++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 74),
+                child: Row(
+                  spacing: gap,
+                  children: [
+                    for (var i = 0; i < across; i++)
+                      shape(cover, cover / .68, UiCorner.small),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill(
+    this.name, {
+    required this.count,
+    required this.chosen,
+    required this.run,
+  });
+  final String name;
+  final int? count;
+  final bool chosen;
+  final VoidCallback run;
+
+  double measure(BuildContext context, TextRuler ruler) {
+    double long(String words, [FontWeight weight = FontWeight.w400]) => ruler
+        .width(words, PhoneText.second.size, weight: weight, tracking: -.2);
+    return 30 +
+        long(name, FontWeight.w600) +
+        (count == null ? 0 : 7 + long(grouped(context, count!)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    final ink = chosen ? tone.navigationCanvas : tone.ink;
+    final said = count == null ? null : grouped(context, count!);
+    return Semantics(
+      selected: chosen,
+      child: Press(
+        [name, ?said].join(', '),
+        run,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: chosen ? tone.ink : tabFill(tone),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 7,
+              children: [
+                text(
+                  name,
+                  PhoneText.second.size,
+                  weight: FontWeight.w600,
+                  tracking: -.2,
+                  color: ink,
+                ),
+                if (said != null)
+                  text(
+                    said,
+                    PhoneText.second.size,
+                    tracking: -.2,
+                    color: chosen ? ink : quiet(context),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        radius: 20,
+        grow: false,
+      ),
+    );
+  }
+}
+
+class _Door extends StatelessWidget {
+  const _Door(this.door);
+  final LibraryDoor door;
+
+  static double measure(TextRuler ruler, String name) =>
+      68 +
+      ruler.width(
+        name,
+        PhoneText.second.size,
+        weight: FontWeight.w600,
+        tracking: -.2,
+      );
+
+  @override
+  Widget build(BuildContext context) => Press(
+    door.name,
+    door.open,
+    _face(context, door.name, Icons.chevron_right, sign: door.icon),
+    radius: 20,
+    grow: false,
   );
+
+  static Widget _face(
+    BuildContext context,
+    String name,
+    IconData end, {
+    IconData? sign,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 7,
+      children: [
+        if (sign != null) WpGlyph(sign, size: 19, color: Tones.of(context).ink),
+        text(
+          name,
+          PhoneText.second.size,
+          weight: FontWeight.w600,
+          tracking: -.2,
+        ),
+        WpGlyph(end, size: 15, color: quiet(context)),
+      ],
+    ),
+  );
+}
+
+class _Doors extends StatelessWidget {
+  const _Doors(this.doors);
+  final List<LibraryDoor> doors;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    return Builder(
+      builder: (anchor) => Press(
+        words.wideBrowse,
+        () async {
+          final chosen = await showGlassMenu<VoidCallback>(
+            anchor,
+            dismiss: words.wideBrowse,
+            items: [
+              for (final door in doors)
+                GlassMenuItem(door.open, door.name, door.icon),
+            ],
+          );
+          chosen?.call();
+        },
+        _Door._face(context, words.wideBrowse, Icons.keyboard_arrow_down),
+        radius: 20,
+        grow: false,
+      ),
+    );
+  }
 }

@@ -12,6 +12,16 @@ class LoadedPages<T> {
 
   String? cursorOf(int page) => _pages[page].cursor;
 
+  LoadedPages<T> copy() {
+    final other = LoadedPages<T>(id);
+    for (final page in _pages) {
+      other._pages.add(_LoadedPage(page.cursor, [...page.ids], page.start));
+    }
+    other.items.addAll(items);
+    other._places.addAll(_places);
+    return other;
+  }
+
   void clear() {
     items.clear();
     _places.clear();

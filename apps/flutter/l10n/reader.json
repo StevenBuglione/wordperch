@@ -9126,5 +9126,37 @@
   "readerXrayAnswers": {
     "en": "%1$s answers. It gets passages you’ve already read.",
     "es": "Responde %1$s. Recibe pasajes que ya has leído."
+  },
+  "wideFindBooks": {
+    "en": "Search your library",
+    "es": "Busca en tu biblioteca"
+  },
+  "wideFindAuthors": {
+    "en": "Filter authors",
+    "es": "Filtrar autores"
+  },
+  "wideFindSeries": {
+    "en": "Filter series",
+    "es": "Filtrar series"
+  },
+  "wideBrowse": {
+    "en": "Browse",
+    "es": "Explorar"
+  },
+  "wideFindClear": {
+    "en": "Clear",
+    "es": "Borrar"
+  },
+  "wideNothingMatches": {
+    "en": "Nothing matches “%1$s”.",
+    "es": "Nada coincide con “%1$s”."
+  },
+  "wideNoNotesYet": {
+    "en": "No notes yet",
+    "es": "Aún no hay notas"
+  },
+  "wideShortcutFilter": {
+    "en": "Search on this page",
+    "es": "Buscar en esta página"
   }
 }

@@ -26,6 +26,7 @@ import '../../components.dart';
 import '../../composer/book_tint.dart';
 import '../../i18n/language.dart';
 import '../../live/talk.dart';
+import '../../wide/beside.dart';
 import '../doors.dart';
 import '../light.dart';
 import '../titles.dart';
@@ -1433,7 +1434,9 @@ class NotePageViewState extends State<NotePageView>
         if (left) focus.unfocus();
       },
       child: Scaffold(
-        backgroundColor: look.tone.navigationCanvas,
+        backgroundColor: BesideList.of(context) == null
+            ? look.tone.navigationCanvas
+            : Colors.transparent,
         resizeToAvoidBottomInset: false,
         body: Stack(
           fit: StackFit.expand,
