@@ -89,8 +89,10 @@ class NarrationTrack {
       ? 0
       : words[(fraction * words.length).floor().clamp(0, words.length - 1)]
             .start;
-  String clock(int count, double rate) {
-    final seconds = (60 * count / (170 * rate)).floor();
-    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-  }
+}
+
+String spokenClock(Duration time, double rate) {
+  final seconds =
+      (time.inMicroseconds / (Duration.microsecondsPerSecond * rate)).floor();
+  return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 }

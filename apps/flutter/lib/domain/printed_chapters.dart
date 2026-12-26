@@ -10,11 +10,12 @@ class PrintedChapter {
     required this.title,
     required this.number,
     required this.from,
+    required this.heading,
     required this.to,
   });
   final String title;
   final int? number;
-  final BookPoint from, to;
+  final BookPoint from, heading, to;
 
   bool holds(BookPoint point) => !_before(point, from) && _before(point, to);
 }
@@ -28,28 +29,34 @@ class PrintedChapters {
     required List<String> files,
   }) {
     final outline = outlineOf(contents, files);
-    if (!chaptersShareFiles(outline)) return null;
     final starts = _starts(outline);
     if (starts.isEmpty) return null;
     final end = (section: files.length, offset: 0);
+    final from = _openings(outline, starts);
     final spans = [
-      if (_before(_beginning, _pointOf(starts.first)))
+      if (_before(_beginning, from.first))
         PrintedChapter(
           title: '',
           number: null,
           from: _beginning,
-          to: _pointOf(starts.first),
+          heading: _beginning,
+          to: from.first,
         ),
       for (final (i, entry) in starts.indexed)
         PrintedChapter(
           title: entry.title,
           number: numberSaidBy(entry),
-          from: _pointOf(entry),
-          to: i + 1 < starts.length ? _pointOf(starts[i + 1]) : end,
+          from: from[i],
+          heading: _pointOf(entry),
+          to: i + 1 < starts.length ? from[i + 1] : end,
         ),
     ];
-    final numbered = spans.any((span) => span.number != null);
     final known = {for (final facts in sections) facts['href']: facts};
+    if (!chaptersShareFiles(outline) &&
+        !_goOn(spans, [for (final href in files) known[href]])) {
+      return null;
+    }
+    final numbered = spans.any((span) => span.number != null);
     return PrintedChapters._(
       spans,
       [
@@ -91,7 +98,7 @@ class PrintedChapters {
     );
   }
 
-  String placeOf(PrintedChapter chapter) => switch (chapter.from) {
+  String placeOf(PrintedChapter chapter) => switch (chapter.heading) {
     (:final section, offset: 0) => _hrefs[section],
     (:final section, :final offset) => '${_hrefs[section]}#$offset',
   };
@@ -128,13 +135,15 @@ class PrintedChapters {
       (
         title: entry.title,
         depth: entry.depth,
-        section: all.where((one) => _before(one.from, _pointOf(entry))).length,
+        section: all
+            .where((one) => _before(one.heading, _pointOf(entry)))
+            .length,
         offset: 0,
       ),
   ];
 
   int named(String title, int section) => all.lastIndexWhere(
-    (one) => one.title == title && one.from.section <= section,
+    (one) => one.title == title && one.heading.section <= section,
   );
 
   double shareRead(PrintedChapter chapter, BookPoint here) {
@@ -177,6 +186,34 @@ BookPoint _pointOf(OutlineEntry entry) =>
 bool _before(BookPoint one, BookPoint other) =>
     one.section < other.section ||
     one.section == other.section && one.offset < other.offset;
+
+List<BookPoint> _openings(
+  List<OutlineEntry> outline,
+  List<OutlineEntry> starts,
+) {
+  final divisions = [
+    for (final entry in outline)
+      if (namesADivision(entry)) _pointOf(entry),
+  ];
+  return [
+    for (final (i, start) in starts.indexed)
+      divisions
+          .where((one) => i == 0 || _before(_pointOf(starts[i - 1]), one))
+          .fold(_pointOf(start), (at, one) => _before(one, at) ? one : at),
+  ];
+}
+
+bool _goOn(List<PrintedChapter> spans, List<Map<String, dynamic>?> files) {
+  for (final (i, next) in spans.skip(1).indexed) {
+    final PrintedChapter(:number, :heading, :to) = spans[i];
+    if (number == null || (next.number ?? number + 1) != number + 1) continue;
+    final last = to.offset > 0 ? to.section : to.section - 1;
+    for (var at = heading.section + 1; at <= last; at++) {
+      if ((files[at]?['length'] as int? ?? 0) > 0) return true;
+    }
+  }
+  return false;
+}
 
 List<OutlineEntry> _starts(List<OutlineEntry> outline) {
   final starts = <BookPoint, OutlineEntry>{};

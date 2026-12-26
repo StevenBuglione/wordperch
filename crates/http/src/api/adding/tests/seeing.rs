@@ -211,3 +211,37 @@ async fn the_admin_page_never_names_a_private_library() {
     let shown = libraries["libraries"].as_array().unwrap();
     assert_eq!((shown.len(), text(&shown[0], "name")), (1, "Added books"));
 }
+
+#[tokio::test]
+async fn a_private_books_picture_is_refused_at_every_size_as_it_is_whole() {
+    let home = Home::new().await;
+    home.add(&home.ada, "shared.epub", &lantern()).await;
+    let item = home
+        .add(
+            &home.bea,
+            "lit.epub",
+            &book::illustrated("<dc:title>Lit</dc:title>", "A lamp."),
+        )
+        .await;
+    let id = text(&item["book"], "id");
+    home.reads(id).await;
+    let edition: String = home
+        .house
+        .db
+        .query_row("SELECT edition_id FROM reader_note WHERE id='n1'", [], |r| r.get(0))
+        .unwrap();
+    let whole = format!("editions/{edition}/image?path=cover.gif");
+    let sized = [480, 720, 1080, 1440, 2160].map(|width| format!("{whole}&width={width}"));
+    for path in std::iter::once(&whole).chain(&sized) {
+        let hers = home.ask(&home.bea, "GET", path, Value::Null).await;
+        assert_eq!(hers.status, 200, "{path}: {}", hers.body);
+    }
+    for who in [&home.carl, &home.ada] {
+        let online = home.ask(who, "GET", &whole, Value::Null).await;
+        assert_eq!((online.status, text(&online.body, "code")), (404, "book_not_found"));
+        for path in &sized {
+            let refused = home.ask(who, "GET", path, Value::Null).await;
+            assert_eq!((refused.status, &refused.body), (online.status, &online.body), "{path}");
+        }
+    }
+}

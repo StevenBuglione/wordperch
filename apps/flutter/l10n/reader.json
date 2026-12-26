@@ -7551,6 +7551,10 @@
     "en": "Back 15 seconds",
     "es": "15 segundos atrás"
   },
+  "listenAheadSeconds": {
+    "en": "Forward 30 seconds",
+    "es": "30 segundos adelante"
+  },
   "remoteOnSeconds": {
     "en": "On 15 seconds",
     "es": "15 segundos adelante"

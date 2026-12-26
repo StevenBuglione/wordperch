@@ -153,7 +153,7 @@ class _Check {
   Future<void> listen() async {
     final listen = ListenController(r);
     listen.showOutside(
-      () => NowPlaying(listen, book, (_) => 'A chapter', () async => null),
+      () => NowPlaying(listen, () => 'A chapter', () async => null),
     );
     listen.toggle();
     await _until(() => r.speaking.value, 'reading aloud');
