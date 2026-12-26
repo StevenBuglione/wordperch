@@ -128,3 +128,60 @@ async fn a_comparison_is_priced_confirmed_and_named_on_its_receipt() {
         .unwrap();
     assert_eq!(named.as_deref(), Some(OP));
 }
+
+#[tokio::test]
+async fn a_comparison_whose_model_or_book_changed_is_not_sent_and_keeps_the_first_answer() {
+    for changed in [
+        "INSERT INTO ai_preference(principal_id, revision, settings) VALUES('ann',1,'{}')",
+        "INSERT INTO ai_book_policy(principal_id, book_id, private, revision) VALUES('ann','b1',1,1)",
+    ] {
+        let (_dir, store) = store();
+        let now = wordperch_store::now();
+        a_paid_first_answer(&store, now);
+        let cost = store
+            .read(|db| gate::quote(db, "ann", "openrouter", "recap", now - gate::DAY, OP))
+            .unwrap();
+        let (token, ticket) = a_priced_comparison(cost);
+        ticket.confirm(Some(&token), 100).unwrap();
+        store.write(|tx| Ok::<_, Error>(tx.execute_batch(changed)?)).unwrap();
+
+        let tasks = Tasks::new(Arc::clone(&store));
+        let gated = gate::Gated {
+            tasks: &tasks,
+            current: None,
+            link: None,
+            library: &Open,
+            runs: true,
+        };
+        let task = model::task_request("ann", &comparison(), &[], &[]);
+        let second = Call {
+            operation: Some(SECOND.into()),
+            compares: Some((
+                OP.into(),
+                gate::Ticket {
+                    needs_confirmation: true,
+                    confirmed: true,
+                },
+            )),
+            study: Some(Arc::<wordperch_intelligence::study::operations::Ticket>::clone(&ticket)),
+            ..paid(call())
+        };
+        let refused = model::written::<Domains>(&gated, &Writing, second, task).await;
+        assert!(
+            matches!(refused, Err(Error::Failure("provider_grant_required"))),
+            "{changed}"
+        );
+        assert!(!ticket.dispatched(), "{changed}");
+        let (first, spent): (String, i64) = store
+            .read(|db| {
+                Ok::<_, Error>(db.query_row(
+                    "SELECT (SELECT state FROM ai_operation WHERE id=?1),
+                        (SELECT coalesce(sum(cost),0) FROM ai_operation WHERE id=?2)",
+                    [OP, SECOND],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )?)
+            })
+            .unwrap();
+        assert_eq!((first.as_str(), spent), ("completed", 0), "{changed}");
+    }
+}

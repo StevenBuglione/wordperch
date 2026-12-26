@@ -9034,5 +9034,25 @@
   "tvTurnNo": {
     "en": "Not now",
     "es": "Ahora no"
+  },
+  "studyCompareService": {
+    "en": "Compare with %1$s",
+    "es": "Comparar con %1$s"
+  },
+  "studyComparePaysShared": {
+    "en": "Your server’s owner provides it, so it costs you nothing.",
+    "es": "Lo ofrece quien administra tu servidor, así que no te cuesta nada."
+  },
+  "studyCompareDetailShared": {
+    "en": "Sends the same passages to %1$s. %2$s Your first answer isn’t asked again.",
+    "es": "Envía los mismos pasajes a %1$s. %2$s Tu primera respuesta no se vuelve a pedir."
+  },
+  "studyCompareSends": {
+    "en": "What is sent",
+    "es": "Qué se envía"
+  },
+  "studyCompareKept": {
+    "en": "%1$s Your original is still here.",
+    "es": "%1$s Tu original sigue aquí."
   }
 }

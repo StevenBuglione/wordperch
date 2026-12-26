@@ -81,24 +81,27 @@ class _ComparisonState extends State<Comparison> {
       }
     } on StudyFailed catch (e) {
       if (mounted) {
-        setState(() => problem = '${e.message} Your original is still here.');
+        setState(() => problem = context.words.studyCompareKept(e.message));
       }
     } on Object catch (e) {
       if (mounted) {
-        final known = e is ApiFailure ? aiRefusal(e.code) : null;
-        setState(
-          () => problem = switch (e is ApiFailure ? e.code : '') {
-            'intelligence_confirmation_required' =>
-              'Not compared. Your original is still here.',
-            'intelligence_limit_spend' =>
-              'Comparing would pass your spending limit. Your original is still here.',
-            _ when known != null => '$known Your original is still here.',
-            _ =>
-              'Couldn’t verify a second answer. Your original is still here.',
-          },
-        );
+        setState(() => problem = _why(e is ApiFailure ? e.code : ''));
       }
     }
+  }
+
+  String _why(String code) {
+    final words = context.words;
+    final known = aiRefusal(code);
+    return switch (code) {
+      'intelligence_confirmation_required' => words.studyCompareNotCompared,
+      'intelligence_comparison_used' => words.studyCompareUsed,
+      'intelligence_comparison_limit' => words.studyCompareRequestLimit,
+      'intelligence_limit_spend' => words.studyCompareDailyLimit,
+      'remote_provider_consent_required' => words.studyCompareConsent,
+      _ when known != null => words.studyCompareKept(known),
+      _ => words.studyCompareFailed,
+    };
   }
 
   @override
@@ -259,7 +262,7 @@ class _AnswerState extends State<_Answer> {
                 widget.plan,
                 i,
                 'note',
-                'Save to Notes',
+                context.words.studySaveToNotes,
                 widget.kept,
                 key: ValueKey(i),
               ),
@@ -286,33 +289,41 @@ class _Cost extends StatelessWidget {
         estimate = plan.cost?['estimate'] as int?,
         currency = plan.cost?['currency'] as String?;
     final service = plan.recipient;
+    final words = context.words;
+    final sent = plan.preview?.sources.take(plan.excerpts) ?? const <Json>[];
     final button = shared
-        ? 'Compare with $service'
+        ? words.studyCompareService(service)
         : !credit
-        ? 'Uses your $service plan'
+        ? words.studyCompareUsesPlan(service)
         : currency == null
-        ? 'Compare on your $service account'
+        ? words.studyCompareOnAccount(service)
         : estimate != null
         ? (estimate > 0 && estimate < 50
-              ? 'Compare for under ${spendText(50, currency)}'
-              : 'Compare for ~${spendText(estimate, currency)}')
+              ? words.studyCompareForUnder(spendText(50, currency))
+              : words.studyCompareForAbout(spendText(estimate, currency)))
         : ceiling != null
-        ? 'Compare for up to ${spendText(ceiling, currency)}'
-        : 'Compare on your $service account';
+        ? words.studyCompareForUpTo(spendText(ceiling, currency))
+        : words.studyCompareOnAccount(service);
     final pays = shared
-        ? 'Your server’s owner provides it, so it costs you nothing.'
+        ? words.studyComparePaysShared
         : !credit
-        ? 'It counts toward your $service plan’s limits.'
+        ? words.studyComparePaysPlan(service)
         : ceiling != null && currency != null
-        ? 'Your $service credits pay for it, never more than ${spendText(ceiling, currency)} with your first answer.'
-        : 'Your $service account pays for it at its own rates.';
+        ? words.studyComparePaysCredits(service, spendText(ceiling, currency))
+        : words.studyComparePaysAccount(service);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        text('Compare with ${plan.answerLabel}?', tv ? 29 : 20, bold: true),
+        text(
+          words.studyCompareWith(plan.answerLabel),
+          tv ? 29 : 20,
+          bold: true,
+        ),
         gap(12),
         text(
-          'Sends the same passages to $service${shared ? '' : ' on your account'}. $pays Your first answer isn’t asked again.',
+          shared
+              ? words.studyCompareDetailShared(service, pays)
+              : words.studyCompareDetail(service, pays),
           tv ? 23 : 16,
           height: 1.4,
           phone: PhoneText.body,
@@ -323,7 +334,7 @@ class _Cost extends StatelessWidget {
           runSpacing: 8,
           children: [
             action(
-              context.words.studyCompareNotNow,
+              words.studyCompareNotNow,
               null,
               () => answer(false),
               tv: tv,
@@ -332,6 +343,20 @@ class _Cost extends StatelessWidget {
             action(button, null, () => answer(true), tv: tv, primary: true),
           ],
         ),
+        if (sent.isNotEmpty) ...[
+          gap(22),
+          text(words.studyCompareSends, tv ? 23 : 16, bold: true),
+          for (final passage in sent) ...[
+            gap(10),
+            text(
+              passage['quote'] as String? ?? '',
+              tv ? 23 : 16,
+              book: true,
+              height: 1.45,
+              phone: PhoneText.body,
+            ),
+          ],
+        ],
       ],
     );
   }
