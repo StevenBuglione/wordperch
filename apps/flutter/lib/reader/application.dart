@@ -10,6 +10,7 @@ import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/diagnostics/reports.dart';
+import '../data/offline/kept_covers.dart';
 import '../data/offline/storage.dart' show ownerKey;
 import '../data/page_opening.dart';
 import '../data/reader_account.dart';
@@ -219,6 +220,7 @@ class _ReaderApplication extends State<ReaderApplication>
     }
     _belongs(identity?.id);
     if (identity == null) {
+      if (widget.api.isDisplay) await forgetKeptCovers();
       unawaited(const SystemShelf().clear());
       widget.style?.settings.rememberHome(null);
     }

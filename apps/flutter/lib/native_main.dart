@@ -15,6 +15,7 @@ import 'data/diagnostics/store_host.dart';
 import 'data/lock_device.dart';
 import 'data/native_session.dart';
 import 'data/offline/book_files_host.dart';
+import 'data/offline/kept_covers.dart';
 import 'data/offline/platform_store.dart';
 import 'data/offline/storage.dart';
 import 'data/reader_link.dart';
@@ -66,6 +67,7 @@ void main() {
           removeSaved: () async {
             await reports.signedOut();
             await DeviceFiles().clear();
+            await forgetKeptCovers();
             await forgetAddingFiles();
             await PlatformReports().clear();
           },
@@ -325,6 +327,7 @@ class _NativeReader extends State<NativeReader> {
 
   Future<void> change() async {
     try {
+      await forgetKeptCovers();
       await installations.vault.write(api!.server.origin, null);
       await installations.remember(null);
     } on Object catch (_) {
