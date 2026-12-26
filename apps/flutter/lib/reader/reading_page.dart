@@ -1266,6 +1266,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             returning: _returned,
             shown: controls,
             acts: CornerActs(
+              stage: _pageKeys,
               close: () => _leaveBook(r),
               reveal: reveal,
               hide: hide,

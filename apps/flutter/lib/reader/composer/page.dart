@@ -93,6 +93,7 @@ class ChatPage extends StatelessWidget {
             ),
             GestureDetector(
               behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
               onTap: desk.focus.unfocus,
               child: ValueListenableBuilder(
                 valueListenable: desk.height,

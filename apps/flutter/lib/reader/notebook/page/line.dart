@@ -12,6 +12,7 @@ import '../../library_session.dart';
 import '../page_cover.dart';
 import 'look.dart';
 import 'picture.dart';
+import 'reach.dart';
 
 class PageLine extends StatelessWidget {
   const PageLine({
@@ -133,35 +134,38 @@ class PageLine extends StatelessWidget {
                 minHeight: 44,
                 minWidth: 44,
                 alignment: Alignment.centerLeft,
-                child: Semantics(
-                  checked: checked,
-                  label: block.text,
-                  onTap: check,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                child: LineReach(
+                  write: check,
+                  child: Semantics(
+                    checked: checked,
+                    label: block.text,
                     onTap: check,
-                    child: Center(
-                      child: AnimatedContainer(
-                        duration: motion(context, 180),
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: checked ? look.accent : null,
-                          border: Border.all(
-                            color: checked
-                                ? look.accent
-                                : look.tone.ink.withValues(alpha: .5),
-                            width: 2,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: check,
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: motion(context, 180),
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: checked ? look.accent : null,
+                            border: Border.all(
+                              color: checked
+                                  ? look.accent
+                                  : look.tone.ink.withValues(alpha: .5),
+                              width: 2,
+                            ),
                           ),
+                          child: checked
+                              ? WpGlyph(
+                                  Icons.check,
+                                  size: 15,
+                                  color: look.tone.navigationCanvas,
+                                )
+                              : null,
                         ),
-                        child: checked
-                            ? WpGlyph(
-                                Icons.check,
-                                size: 15,
-                                color: look.tone.navigationCanvas,
-                              )
-                            : null,
                       ),
                     ),
                   ),

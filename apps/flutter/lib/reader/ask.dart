@@ -353,6 +353,7 @@ class AskPageState extends State<AskPage> {
                     else ...[
                       Expanded(
                         child: GestureDetector(
+                          excludeFromSemantics: true,
                           onTap: () =>
                               FocusManager.instance.primaryFocus?.unfocus(),
                           behavior: HitTestBehavior.translucent,

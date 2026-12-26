@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -191,6 +192,32 @@ void main() {
         });
       });
     }
+
+    testWidgets('after Focus is chosen, Space starts and stops it', (
+      tester,
+    ) async {
+      await PhoneTour.run(tester, screen: const Size(1194, 834), (tour) async {
+        await tour.visit(['reader', tour.book.id]);
+        await tour.settle(40);
+        final r = tester.widget<CornersHost>(find.byType(CornersHost)).r;
+        Future<void> press(String name) async {
+          final button = find.semantics.byLabel(name);
+          tester.semantics.performAction(button, SemanticsAction.focus);
+          await tour.settle(2);
+          tester.semantics.tap(button);
+          await tour.settle(40);
+        }
+
+        await press('Reading mode');
+        await press('Focus');
+        expect(r.focus, isTrue);
+        for (final reads in [true, false]) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.space);
+          await tour.settle(6);
+          expect(r.playing, reads);
+        }
+      });
+    });
 
     for (final (name, part) in const [
       ('view button', ViewButton),

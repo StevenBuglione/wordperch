@@ -41,7 +41,9 @@ class CornerActs {
     this.ask,
     this.talk,
     this.notebook,
+    this.stage,
   });
+  final FocusNode? stage;
   final VoidCallback close, reveal, hide, contents, places, find;
   final VoidCallback? ask, talk, notebook;
   final ValueChanged<Growth?>? look;
@@ -182,6 +184,8 @@ class CornersHost extends StatelessWidget {
   );
 
   void _choose(ReadingWay next) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (next != ReadingWay.listen) acts.stage?.requestFocus();
     switch (next) {
       case ReadingWay.focus:
         r.mode(true);
