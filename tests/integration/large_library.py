@@ -50,6 +50,10 @@ PATHS = tuple(CEILINGS)
 # are counted on their own: a slow machine makes more of them.
 CHECKED_BY = ("Series/volumes", "Download/chapter")
 CHECKED_EVERY = 10
+# The server also asks by itself whether Kavita can be reached, at most this often (PROBE_REST in crates/http's alerts).
+# It is the only call without a reader's key, so the stand-in counts it under a name of its own.
+REACHED_BY = "Account without a key"
+REACHED_EVERY = 240
 STARTED_BOOKS = 5
 # The server chooses the day's Home this long after its libraries last changed, and hourly after that (crates/http's
 # home::spawn). On this library that costs as much as six requests for Home.
@@ -209,6 +213,11 @@ def replayed(reply):
     return json.loads(reply.stdout.strip().splitlines()[-1])
 
 
+def caused(calls):
+    """The calls the requests caused, by route, without those the server makes by the clock."""
+    return {route: count for route, count in sorted(calls.items()) if route not in (*CHECKED_BY, REACHED_BY)}
+
+
 def count(install, passes):
     """Each path's user-space instructions and Kavita calls per request, and how often kept copies were compared."""
     perf = os.environ.get("PERF") or "perf"
@@ -222,7 +231,7 @@ def count(install, passes):
         install.settle()
         install.calls()
         # The tool's own first look finds its pages and books: a run of no passes costs only that.
-        spent, compared, begun = [], 0, time.monotonic()
+        spent, compared, reached, begun = [], 0, 0, time.monotonic()
         for turns in (0, passes):
             reply = install.ask(*ask, str(turns), before=(perf, "stat", "-x", ",", "-e", "instructions:u", "-p",
                                                           str(install.process.pid), "--"))
@@ -231,11 +240,13 @@ def count(install, passes):
                                 if "instructions" in line and line.split(",")[0].isdigit())
             calls = install.calls()
             compared = max(compared, *(calls.get(route, 0) for route in CHECKED_BY))
-            routes = {route: count for route, count in sorted(calls.items()) if route not in CHECKED_BY}
-            spent.append((requests, instructions, sum(calls.values()) - sum(calls.get(route, 0) for route in CHECKED_BY)))
+            reached += calls.get(REACHED_BY, 0)
+            routes = caused(calls)
+            spent.append((requests, instructions, sum(routes.values())))
         (_, idle, idle_calls), (requests, instructions, calls) = spent
         found[path] = {"requests": requests, "instructions": round((instructions - idle) / requests),
-                       "kavita_calls": round((calls - idle_calls) / requests, 2), "copies_compared": compared, "routes": routes,
+                       "kavita_calls": round((calls - idle_calls) / requests, 2), "copies_compared": compared,
+                       "reached": reached, "routes": routes,
                        "seconds": round(time.monotonic() - begun, 1)}
     return found
 
@@ -250,6 +261,10 @@ def over(paths):
         if took["copies_compared"] > most:
             said.append(f"{path}: kept copies were compared {took['copies_compared']} times in {took['seconds']} seconds, "
                         f"more than {most}")
+        most = 1 + int(took["seconds"] // REACHED_EVERY)
+        if took["reached"] > most:
+            said.append(f"{path}: the server asked {took['reached']} times in {took['seconds']} seconds whether Kavita can be "
+                        f"reached, more than {most}")
     return said
 
 
