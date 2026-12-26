@@ -10,7 +10,9 @@ use wordperch_contract::types::{
     PluginUpdateKind,
 };
 use wordperch_plugins_api::folders::{Lent, Overview};
-use wordperch_plugins_api::host::{Inspected, NextChange, Plugged, PluginPlayer, PluginSpeaker, VoiceFormat};
+use wordperch_plugins_api::host::{
+    Inspected, NextChange, Plugged, PluginPlayer, PluginSpeaker, PluginVideo, VoiceFormat,
+};
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::market::{Changed, Connector, Decision, Offers, Setup, ShelfSource};
 use wordperch_plugins_api::registry::Gate;
@@ -98,6 +100,10 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
             .iter()
             .filter_map(|running| running.player(reader))
             .collect()
+    }
+
+    fn video(&self) -> Vec<PluginVideo> {
+        self.running().iter().filter_map(Running::video).collect()
     }
     type Services = Services;
 

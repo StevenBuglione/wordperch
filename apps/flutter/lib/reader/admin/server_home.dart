@@ -26,6 +26,7 @@ import 'server_update.dart';
 import 'server_watch.dart';
 import 'server_words.dart';
 import 'update_words.dart';
+import 'video.dart';
 
 class ServerHome extends StatefulWidget {
   const ServerHome(
@@ -62,6 +63,7 @@ class _ServerHomeState extends State<ServerHome>
     expired: () => const OwnerExpired().dispatch(context),
   );
   late bool _music = OwnerMusic.known(api) ?? false;
+  late bool _video = OwnerVideo.known(api) ?? false;
   late bool _address = SecureAddress.known(api) ?? false;
   bool _reviewing = false, _wasUpdating = false;
 
@@ -97,13 +99,17 @@ class _ServerHomeState extends State<ServerHome>
       Future.wait([watch.look(), updates.look(), _lookForPlaces()]);
 
   Future<void> _lookForPlaces() async {
-    final (music, address) = await (
+    final (music, video, address) = await (
       OwnerMusic.offered(api),
+      OwnerVideo.offered(api),
       SecureAddress.offered(api),
     ).wait;
-    if (!mounted || (music, address) == (_music, _address)) return;
+    if (!mounted || (music, video, address) == (_music, _video, _address)) {
+      return;
+    }
     setState(() {
       _music = music;
+      _video = video;
       _address = address;
     });
   }
@@ -369,6 +375,7 @@ class _ServerHomeState extends State<ServerHome>
                 ? w.serverNoneYet
                 : _counted(watch.musicFolders, w.serverMusicFolders),
           ),
+        if (_video) _line(ServerPlace.video, OwnerPlace.video),
         _line(
           ServerPlace.plugins,
           OwnerPlace.plugins,

@@ -2,6 +2,7 @@ mod admin;
 mod endpoints;
 mod folders;
 pub(super) mod library;
+mod opening;
 mod providers;
 pub(super) mod registries;
 mod suggestions;
@@ -9,9 +10,12 @@ mod supplied;
 mod views;
 
 pub(super) use admin::host_failure;
+pub(super) use opening::lent;
+#[cfg(test)]
+pub(super) use opening::with_drafts;
 use std::sync::Arc;
 use std::time::Duration;
-pub(super) use supplied::{music, speakers, voice_format, voices};
+pub(super) use supplied::{music, speakers, video, voice_format, voices};
 
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
@@ -20,10 +24,8 @@ use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::de::DeserializeOwned;
 use wordperch_permissions_api::Permission;
-use wordperch_plugins_api::folders::Lent;
 use wordperch_plugins_api::host::{Host as _, HostError};
-use wordperch_plugins_api::library::{Caller, Library};
-use wordperch_plugins_api::market::Market as _;
+use wordperch_plugins_api::library::Caller;
 use wordperch_plugins_api::registry::{self, Gate, Registries as _};
 use wordperch_plugins_api::types::Access;
 use wordperch_store::Error;
@@ -76,7 +78,7 @@ impl<S: Services> Api<S> {
     }
 
     pub(super) async fn running_plugins(self: &Arc<Self>) -> Option<Plugins<S>> {
-        match self.plugins.0.get_or_try_init(|| Box::pin(build(self))).await {
+        match self.plugins.0.get_or_try_init(|| Box::pin(opening::build(self))).await {
             Ok(plugins) => Some(plugins.clone()),
             Err(why) => {
                 tracing::warn!(%why, "the plugin host could not be built");
@@ -94,48 +96,6 @@ impl<S: Services> Api<S> {
             tracing::warn!("the plugins took more than ten seconds to stop");
         }
     }
-}
-
-pub(super) fn lent(config: &ApiConfig) -> Lent {
-    let mut never = vec![
-        config.state.clone(),
-        config.backups.clone(),
-        config.plugins.folder.clone(),
-    ];
-    never.extend(config.key_file.clone());
-    Lent {
-        root: config.shared.clone(),
-        never,
-    }
-}
-
-async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
-    let store = api.store().map_err(|e| e.to_string())?;
-    let books = Arc::new(library::Books::new::<S>(Arc::clone(&store)));
-    let library: Arc<dyn Library> = Arc::<library::Books>::clone(&books);
-    let services = S::PluginHost::services(Arc::clone(&store), Some(library), lent(&api.config))?;
-    let weak = Arc::downgrade(api);
-    let registries = S::PluginRegistries::new(Arc::clone(&store))
-        .map_err(|failure| failure.detail)?
-        .with_owner_key(Arc::new(move || weak.upgrade().and_then(|api| api.aead())));
-    let folder = api.config.plugins.folder.clone();
-    let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
-    let shelf = api.config.plugins.shelf.clone();
-    let market = S::PluginMarket::new(store, host.clone(), registries.clone(), shelf);
-    if let Err(why) = host.reconcile().await {
-        tracing::warn!(%why, "the plugins folder could not be read");
-    }
-    host.watch();
-    super::marketplace::adopt(api, &market).await;
-    Ok(Plugins {
-        host,
-        registries,
-        market,
-        books,
-    })
 }
 
 pub(super) async fn folders<S: Services>(

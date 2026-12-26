@@ -25,6 +25,7 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.automations => Icons.auto_awesome_outlined,
     OwnerPlace.customPlugins => Icons.extension_outlined,
     OwnerPlace.music => Icons.music_note_outlined,
+    OwnerPlace.video => Icons.movie_outlined,
     OwnerPlace.address => Icons.public_rounded,
     OwnerPlace.updates => Icons.refresh,
   };
@@ -47,6 +48,7 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.automations => w.serverAutomaticTasks,
     OwnerPlace.customPlugins => w.marketCustom,
     OwnerPlace.music => w.musicTitle,
+    OwnerPlace.video => w.screenVideo,
     OwnerPlace.address => w.addressTitle,
     OwnerPlace.updates => w.adminUpdates,
   };

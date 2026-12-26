@@ -17,9 +17,10 @@ Future<bool> removeShared(
   final words = context.words;
   var gone = false;
   await attempt(context, () async {
-    final (:opened, value: found) = await _administering(
+    final (:opened, value: found) = await administering(
       context,
       shared.door,
+      words.addingRemoveReason,
       () => shared.find(book),
     );
     if (!opened || !context.mounted) return;
@@ -35,9 +36,10 @@ Future<bool> removeShared(
       destructive: true,
     );
     if (!sure || !context.mounted) return;
-    final done = await _administering(
+    final done = await administering(
       context,
       shared.door,
+      words.addingRemoveReason,
       () => shared.remove(book),
     );
     gone = done.opened;
@@ -45,9 +47,10 @@ Future<bool> removeShared(
   return gone;
 }
 
-Future<({bool opened, T? value})> _administering<T>(
+Future<({bool opened, T? value})> administering<T>(
   BuildContext context,
   AdminDoor door,
+  String reason,
   Future<T> Function() work,
 ) async {
   try {
@@ -57,14 +60,14 @@ Future<({bool opened, T? value})> _administering<T>(
   }
   final words = context.words;
   final result = await door.reopen(
-    words.addingRemoveReason,
+    reason,
     () async =>
         context.mounted &&
         await adminPassword(
           context,
           (given) async =>
               doorProblem(words, await door.openWithPassword(given)),
-          detail: words.addingRemoveReason,
+          detail: reason,
         ),
   );
   if (result == DoorResult.opened) return (opened: true, value: await work());

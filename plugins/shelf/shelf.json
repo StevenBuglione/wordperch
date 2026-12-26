@@ -157,6 +157,25 @@
       ]
     },
     {
+      "id": "wordperch-video-files",
+      "file": "wordperch-video-files.wasm",
+      "category": "OTHER",
+      "icon": "film",
+      "name": "Video files",
+      "summary": "Trailers for the films made from your books",
+      "gets": [
+        "Trailers from folders on your server, on the TV's Home",
+        "Your own films, ready to link to their books"
+      ],
+      "know": [
+        "It finds MP4, M4V, MOV, WebM and MKV files. MP4 plays everywhere.",
+        "Name a film's folder like Tide (2020) and put trailer.mp4 inside."
+      ],
+      "sees": [
+        "The names of the files in the folders you choose. It can't change them, and nothing leaves your server."
+      ]
+    },
+    {
       "id": "wordperch-kavita",
       "file": "wordperch-kavita.wasm",
       "category": "LIBRARIES",

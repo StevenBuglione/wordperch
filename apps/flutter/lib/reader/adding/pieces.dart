@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/arrival.dart';
 import '../../kit.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/shimmer.dart';
 import '../../ui/wp_glyph.dart';
@@ -274,7 +275,7 @@ class Field extends StatelessWidget {
         hintText: hint,
         hintStyle: type(
           PhoneText.body.size,
-          color: quiet(context),
+          color: hintInk(context),
           tracking: -.35,
         ),
         prefixIcon: switch (icon) {

@@ -6,7 +6,7 @@
     "blocked.json": "1e89efe4cb4c4ead792fa98d5abc627ef8b6f0bea5edf377c718f934ecbd21d1",
     "openlibrary.wasm": "c3b7fbe756d76c374a1e673e249c894e4290a1009cb23d86321e0c6f0e6fdb2c",
     "s3-storage.wasm": "8af54c3065da965759dde9bd97c92e5fb76661a42156b71cb6686f90c450fcb9",
-    "shelf.json": "0ec4421f20b93585c9a4a80e6f8a5980d756e9ef37262d6a0c3034fb9d76d499",
+    "shelf.json": "a6bf0bbf1c027692a4b78b8b991ccd5e636bce36dc908cccbe6276e513931f3a",
     "wikipedia.wasm": "39cf289592c86d4d70a334cd5397a34e43e648af707abec3e1d6631f89f4d698",
     "wordperch-antigravity.wasm": "3713c2f9738dedee111983e8faf02952ff1f92331c74b1b0b6638f242526cb6f",
     "wordperch-claude.wasm": "d00f20914a8c4bc1e7eb29dbf3202b0835fcbbdcd6d47c99b3a76b7c4e7abd83",
@@ -15,6 +15,13 @@
     "wordperch-music-files.wasm": "0691e5056c36b9003713fd0a9c64a2c81dc903f707693790e0dc972d72c1a02c",
     "wordperch-opencode.wasm": "5c9f022fb96c475e8b198d6b81ebccb8a2f71572c582c9d4c7204c2b1bc66289",
     "wordperch-realtime.wasm": "a4a055964435328ad7588b49f0cba53e8eb4523f3e70736777028ec2a0b3afc5",
-    "wordperch-stump.wasm": "733ba5a7e7c3c4770b15d3f865616f8eb2b2a6d10bb7a31f345b28ef4d91dcf6"
+    "wordperch-stump.wasm": "733ba5a7e7c3c4770b15d3f865616f8eb2b2a6d10bb7a31f345b28ef4d91dcf6",
+    "wordperch-video-files.wasm": "12b9a663b880d647a86d31cbecfdda130ae79b410e055895852d3e9a237680f3"
+  },
+  "apart": {
+    "wordperch-video-files.wasm": {
+      "revision": "a27e5d71d5b478e7f8e37d900ae1c8c3fd7e57e4",
+      "sdk": "43a9718e1cc7c1776ab4f8c40f7fe540a7e915c1f67220fdf32bb06d4bad66e7"
+    }
   }
 }

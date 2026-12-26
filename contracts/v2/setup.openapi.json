@@ -12205,6 +12205,356 @@
         "x-wordperch-display": "displayFollowBookMusic"
       }
     },
+    "/api/v2/admin/screen/links": {
+      "get": {
+        "operationId": "adminScreenLinks",
+        "summary": "The films linked to a book, and to the series it is in.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "required": true,
+            "description": "The book the links are about.",
+            "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The links of the book as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ScreenLinks"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "adminScreenLinkAdd",
+        "summary": "Links a book, or the series it is in, to a film.",
+        "description": "The link is kept by the film's identifiers, never by a file or a plugin, so it stays when a plugin is removed.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ScreenLinkNew"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The links of the book as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ScreenLinks"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/screen/links/{link}": {
+      "parameters": [
+        {
+          "name": "link",
+          "in": "path",
+          "required": true,
+          "description": "The id of the link.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "put": {
+        "operationId": "adminScreenLinkChange",
+        "summary": "Changes which film a link is about, or how the two belong together.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "required": true,
+            "description": "The book the links are about.",
+            "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ScreenLinkChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The links of the book as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ScreenLinks"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "adminScreenLinkRemove",
+        "summary": "Removes a link. The film and its files stay as they are.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "required": true,
+            "description": "The book the links are about.",
+            "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The links of the book as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ScreenLinks"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/screen/films": {
+      "get": {
+        "operationId": "adminScreenFilms",
+        "summary": "The films and series the video plugins have, and the ones already linked.",
+        "parameters": [
+          {
+            "name": "words",
+            "in": "query",
+            "required": false,
+            "description": "Words of the title, and the year. Every film without them.",
+            "schema": {"type": "string", "maxLength": 200}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The films",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ScreenFilms"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/video": {
+      "get": {
+        "operationId": "getAdminVideo",
+        "summary": "The plugins that have videos, who may watch each, and the folders they read.",
+        "responses": {
+          "200": {
+            "description": "The video plugins and who may watch",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminVideo"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/video/sources/{source}/readers": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "put": {
+        "operationId": "setAdminVideoReaders",
+        "summary": "Says who may watch what a plugin has. A video that plays for someone else stops.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoReaders"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The video plugins and who may watch",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminVideo"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/books/{book}/screen": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "get": {
+        "operationId": "getBookScreen",
+        "summary": "The films of a book.",
+        "responses": {
+          "200": {
+            "description": "The films",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookScreen"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayBookScreen"
+      }
+    },
+    "/api/v2/me/video/works/{work}/play": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "post": {
+        "operationId": "playVideo",
+        "summary": "Starts playing a film's trailer.",
+        "description": "The plugin it comes from isn't asked and isn't told.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoPlayRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Where it plays from",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoPlay"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoPlay"
+      }
+    },
+    "/api/v2/play/{part}": {
+      "parameters": [
+        {
+          "name": "part",
+          "in": "path",
+          "required": true,
+          "description": "The part to send. A file has only main.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "get": {
+        "operationId": "playPart",
+        "summary": "The bytes of what is playing, with ranges.",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket that is part of the address the video plays from.",
+            "schema": {"type": "string", "minLength": 43, "maxLength": 43}
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "Bytes, as in RFC 9110",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole file",
+            "content": {"video/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "206": {
+            "description": "The bytes that were asked for",
+            "content": {"video/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "416": {"description": "Those bytes are not in the file"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/books/{book}/screen": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "get": {
+        "operationId": "displayBookScreen",
+        "responses": {
+          "200": {
+            "description": "The films",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookScreen"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/trailers": {
+      "get": {
+        "operationId": "displayTrailers",
+        "summary": "The books whose film has a trailer that may play by itself on this TV.",
+        "description": "A film for adults, one above the reader's age limit, and one whose age isn't known to a reader with a limit are left out.",
+        "responses": {
+          "200": {
+            "description": "The books",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookTrailers"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/works/{work}/play": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "post": {
+        "operationId": "displayVideoPlay",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoPlayRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Where it plays from",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoPlay"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/voice": {
       "get": {
         "operationId": "getAdminVoice",
@@ -14619,6 +14969,36 @@
           }
         }
       },
+      "AdminVideo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sources"],
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AdminVideoSource"},
+            "description": "The installed plugins that have videos."
+          }
+        }
+      },
+      "AdminVideoSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "readers"],
+        "properties": {
+          "id": {"type": "string", "description": "The plugin's id."},
+          "name": {"type": "string"},
+          "readers": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Who may watch what it has. Only the admins until one of them says otherwise."
+          },
+          "folders": {
+            "$ref": "#/components/schemas/PluginFolders",
+            "description": "The folders it reads. Absent for a plugin that reads none."
+          }
+        }
+      },
       "AgentActivity": {
         "type": "object",
         "required": ["tool", "summary", "at"],
@@ -16617,6 +16997,19 @@
           "quoteHref": {"type": "string"}
         }
       },
+      "BookFilm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["work", "kind", "title", "relation", "trailer"],
+        "properties": {
+          "work": {"type": "string"},
+          "kind": {"$ref": "#/components/schemas/ScreenKind"},
+          "title": {"type": "string"},
+          "year": {"type": "integer", "minimum": 1800, "maximum": 9999},
+          "relation": {"$ref": "#/components/schemas/ScreenRelation"},
+          "trailer": {"type": "boolean", "description": "There is a trailer this reader may watch here."}
+        }
+      },
       "BookFoundCover": {
         "type": "object",
         "required": ["kind"],
@@ -16784,6 +17177,12 @@
         "required": ["revision", "private"],
         "properties": {"revision": {"type": "integer"}, "private": {"type": "boolean"}}
       },
+      "BookScreen": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["films"],
+        "properties": {"films": {"type": "array", "items": {"$ref": "#/components/schemas/BookFilm"}}}
+      },
       "BookSeries": {
         "type": "object",
         "required": ["id", "name", "books"],
@@ -16792,6 +17191,27 @@
           "name": {"type": "string"},
           "number": {"type": ["number", "null"]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/ShelfBook"}}
+        }
+      },
+      "BookTrailer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["book", "work"],
+        "properties": {
+          "book": {"type": "string"},
+          "work": {"type": "string", "description": "The film to play the trailer of."}
+        }
+      },
+      "BookTrailers": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["books"],
+        "properties": {
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/BookTrailer"},
+            "description": "Every book this reader sees whose film has a trailer they may watch here."
+          }
         }
       },
       "BorrowedLoan": {
@@ -21945,6 +22365,115 @@
         "required": ["noteId"],
         "properties": {"noteId": {"type": "string"}}
       },
+      "ScreenFilm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "title", "identifiers", "copies", "trailers"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"$ref": "#/components/schemas/ScreenKind"},
+          "title": {"type": "string"},
+          "year": {"type": "integer", "minimum": 1800, "maximum": 9999},
+          "identifiers": {"type": "array", "items": {"$ref": "#/components/schemas/ScreenIdentifier"}},
+          "copies": {
+            "type": "integer",
+            "description": "How many copies the video plugins have. 0 for a film nobody has.",
+            "minimum": 0
+          },
+          "trailers": {"type": "integer", "description": "How many trailers the video plugins have.", "minimum": 0}
+        }
+      },
+      "ScreenFilmNamed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "title", "identifiers"],
+        "properties": {
+          "kind": {"$ref": "#/components/schemas/ScreenKind"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 500},
+          "year": {"type": "integer", "minimum": 1800, "maximum": 9999},
+          "identifiers": {"type": "array", "items": {"$ref": "#/components/schemas/ScreenIdentifier"}, "maxItems": 4}
+        }
+      },
+      "ScreenFilms": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["films", "more"],
+        "properties": {
+          "films": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ScreenFilm"},
+            "description": "By title, and at most 50."
+          },
+          "more": {"type": "boolean", "description": "There are more, so more words help."}
+        }
+      },
+      "ScreenIdentifier": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "value"],
+        "properties": {
+          "kind": {"$ref": "#/components/schemas/ScreenIdentifierKind"},
+          "value": {"type": "string", "minLength": 1, "maxLength": 40}
+        }
+      },
+      "ScreenIdentifierKind": {"type": "string", "enum": ["imdb", "tmdb", "tvdb", "wikidata"]},
+      "ScreenKind": {"type": "string", "enum": ["film", "series"]},
+      "ScreenLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "about", "relation", "film", "suggestions"],
+        "properties": {
+          "id": {"type": "string"},
+          "about": {
+            "$ref": "#/components/schemas/ScreenLinkAbout",
+            "description": "Whether it is about this one book or every book in its series."
+          },
+          "relation": {"$ref": "#/components/schemas/ScreenRelation"},
+          "film": {"$ref": "#/components/schemas/ScreenFilm"},
+          "suggestions": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ScreenFilm"},
+            "description": "Films the plugins have under the same title and year, when the linked film has no copy. An equal name alone never joins them, so the admin says whether one of them is it."
+          }
+        }
+      },
+      "ScreenLinkAbout": {"type": "string", "enum": ["book", "series"]},
+      "ScreenLinkChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["relation"],
+        "properties": {
+          "relation": {"$ref": "#/components/schemas/ScreenRelation"},
+          "film": {"type": "string", "description": "A film that was found, by its id. Give this or named."},
+          "named": {
+            "$ref": "#/components/schemas/ScreenFilmNamed",
+            "description": "A film typed in, whether a plugin has it or not. Give this or film."
+          }
+        }
+      },
+      "ScreenLinkNew": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["book", "about", "film"],
+        "properties": {
+          "book": {"type": "string"},
+          "about": {"$ref": "#/components/schemas/ScreenLinkAbout"},
+          "film": {"$ref": "#/components/schemas/ScreenLinkChange"}
+        }
+      },
+      "ScreenLinks": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["links"],
+        "properties": {
+          "links": {"type": "array", "items": {"$ref": "#/components/schemas/ScreenLink"}},
+          "series": {
+            "type": "string",
+            "description": "The name of the series the book is in. Absent when it isn't in one."
+          }
+        }
+      },
+      "ScreenRelation": {"type": "string", "enum": ["adaptation", "loosely_based", "novelisation", "about"]},
       "SearchResults": {
         "type": "object",
         "required": ["query"],
@@ -23896,6 +24425,31 @@
             "description": "The reader's own spend in the last 24 hours against each bound they set for a provider they pay with their own key (#17). Never shown to the owner."
           }
         }
+      },
+      "VideoPart": {"type": "string", "enum": ["trailer"]},
+      "VideoPlay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["address", "mediaType"],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Where the bytes are, below the server's address. It holds a ticket for this reader and video, so it needs no sign-in and must not be kept. It ends two minutes after the last request."
+          },
+          "mediaType": {"type": "string", "description": "Such as video/mp4."}
+        }
+      },
+      "VideoPlayRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["part"],
+        "properties": {"part": {"$ref": "#/components/schemas/VideoPart"}}
+      },
+      "VideoReaders": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["readers"],
+        "properties": {"readers": {"type": "array", "items": {"type": "string"}}}
       },
       "ViewActionInput": {
         "type": "object",

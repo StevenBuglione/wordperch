@@ -90,6 +90,10 @@ impl TestFolder {
         &self.folder.id
     }
 
+    pub(super) fn holds(&self, path: &str, stamp: &str) -> bool {
+        self.with_stamp(path, stamp).is_ok()
+    }
+
     fn file(&self, path: &str) -> Result<&File, FolderFailure> {
         self.files.get(path).ok_or(FolderFailure::NotFound)
     }

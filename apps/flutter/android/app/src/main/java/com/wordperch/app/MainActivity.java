@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
+import io.flutter.embedding.android.TransparencyMode;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
 import java.io.IOException;
@@ -23,6 +24,13 @@ public class MainActivity extends FlutterActivity {
     private AudioBridge audio;
     private MusicBridge music;
     private ParagraphBridge paragraphs;
+    private FilmBridge film;
+
+    @NonNull
+    @Override
+    public TransparencyMode getTransparencyMode() {
+        return FilmBridge.Companion.wanted(this) ? TransparencyMode.transparent : super.getTransparencyMode();
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -77,6 +85,7 @@ public class MainActivity extends FlutterActivity {
         if (speech != null) speech.away(true);
         if (voice != null) voice.stop();
         if (lock != null) lock.stopped();
+        if (film != null) film.stopped();
         super.onStop();
     }
 
@@ -100,6 +109,8 @@ public class MainActivity extends FlutterActivity {
         audio = null;
         if (music != null) music.dispose();
         music = null;
+        if (film != null) film.dispose();
+        film = null;
         if (paragraphs != null) paragraphs.dispose();
         paragraphs = null;
         if (lock != null) lock.dispose();
@@ -174,6 +185,7 @@ public class MainActivity extends FlutterActivity {
         speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());
         audio = new AudioBridge(engine.getDartExecutor().getBinaryMessenger());
         music = new MusicBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        film = new FilmBridge(this, engine.getDartExecutor().getBinaryMessenger());
         SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")
             .setMethodCallHandler((call, result) -> {

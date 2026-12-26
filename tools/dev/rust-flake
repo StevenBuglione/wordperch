@@ -19,7 +19,7 @@ stage=$root/flake/$kind-$(printf %s "$repo" | sha256sum | cut -c1-12)
 mkdir -p "$stage"
 files=(flake.nix flake.lock)
 if [[ $kind == source ]]; then
-  files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates tools/board xtask plugins/wit
+  files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates tools/board xtask plugins/wit plugins/draft plugins/draft/allowed.sha256
     # The digests of the packages this repository builds, which run without the developer setting (#309).
     plugins/fixtures/SHA256SUMS
     plugins/shelf/shelf.json plugins/shelf/blocked.json
@@ -34,6 +34,7 @@ if [[ $kind == source ]]; then
     plugins/sdk/rust/src/manifest/supply.rs
     plugins/sdk/rust/src/manifest/terminal.rs
     plugins/sdk/rust/src/manifest/thinking.rs
+    plugins/sdk/rust/src/manifest/video.rs
     plugins/sdk/rust/src/manifest/voice.rs
     plugins/sdk/rust/src/speech/places.rs
     # The live voice checks the SDK and the server share (#311).
@@ -54,7 +55,7 @@ if [[ $kind == source ]]; then
 elif [[ $kind == letters ]]; then
   files+=(tools/letters/{cut.py,table.py,table.txt,OFL.txt})
 elif [[ $kind == plugins ]]; then
-  files+=(VERSION plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
+  files+=(VERSION plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/draft plugins/sdk plugins/fixtures
     plugins/samples
     # The lints and format that `#plugin-kit-templates` holds scaffolded plugins to.
     clippy.toml rustfmt.toml LICENSE crates/plugins/src/manifest.rs

@@ -20,6 +20,7 @@ enum OwnerPlace {
   automations('automations'),
   customPlugins('custom-plugins'),
   music('music'),
+  video('video'),
   address('address'),
   updates('updates');
 
@@ -43,6 +44,7 @@ enum OwnerPlace {
     readers,
     libraries,
     music,
+    video,
     plugins,
     address,
     backups,
@@ -244,6 +246,7 @@ enum AdminTask {
     'postAdminMetadataJobsIdRetry',
   }),
   musicFolders(OwnerPlace.music, {'getAdminMusic', 'setAdminMusicReaders'}),
+  watchVideo(OwnerPlace.video, {'getAdminVideo', 'setAdminVideoReaders'}),
   activity(OwnerPlace.jobs, {'adminJobs', 'controlJob'}),
   serverDetails(OwnerPlace.settings, {
     'adminOverview',

@@ -1,12 +1,12 @@
 # The offline plugin collection
 
-[WordPerch Plugins](https://github.com/StevenBuglione/wordperch-plugins) owns the eleven implementations, their manifests, tests, listings and build locks. The [collection table](https://github.com/StevenBuglione/wordperch-plugins#the-collection) lists versions, execution requirements and default visibility. This repository owns the [SDK](plugin-kit.md), CLI, execution policy, marketplace and recovery.
+[WordPerch Plugins](https://github.com/StevenBuglione/wordperch-plugins) owns the twelve implementations, their manifests, tests, listings and build locks. The [collection table](https://github.com/StevenBuglione/wordperch-plugins#the-collection) lists versions, execution requirements and default visibility. This repository owns the [SDK](plugin-kit.md), CLI, execution policy, marketplace and recovery.
 
 ## What an installation needs
 
 The server package includes the verified files in [plugins/shelf](../../../plugins/shelf). A new server can list the collection offline. Installation and use still require the usual grants. Network services need their own connectivity. Native programs need a locally built sandbox and separate authorization. No Git checkout, compiler or catalog request is required to load the shelf.
 
-The [lock](../../../plugins/shelf.lock) binds the collection revision, the SDK archive digest, the exact packages, block list and listing. The host also embeds an independent [review ledger](../../../plugins/fixtures/SHA256SUMS). Only entries under `../shelf/` participate in the shipped-package decision. The Nix package and fixture checks compare both records. Registry credentials, login state and reader content stay out of the snapshot.
+The [lock](../../../plugins/shelf.lock) binds the collection revision, the SDK archive digest, the exact packages, block list and listing. The host also embeds an independent [review ledger](../../../plugins/fixtures/SHA256SUMS). A package built from another commit than the rest is listed under `apart` with its own revision and SDK digest. Video files is one: it needs SDK 2.9.3, which would have changed four other packages without a new version. Only entries under `../shelf/` participate in the shipped-package decision. The Nix package and fixture checks compare both records. Registry credentials, login state and reader content stay out of the snapshot.
 
 ## Verify a clean checkout
 
