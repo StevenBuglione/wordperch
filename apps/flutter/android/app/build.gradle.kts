@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("dev.flutter.flutter-gradle-plugin")
-    alias(wp.plugins.kotlin.serialization)
 }
 
 android {
@@ -22,9 +21,6 @@ android {
         versionName = flutter.versionName
     }
 
-    sourceSets.matching { it.name == "release" || it.name == "profile" }.configureEach {
-        java.srcDir("src/noPreview/java")
-    }
     providers.gradleProperty("wordperchAbi").orNull?.let { abi ->
         val supported = setOf("armeabi-v7a", "arm64-v8a", "x86_64")
         require(abi in supported)
@@ -50,11 +46,4 @@ kotlin {
 
 flutter {
     source = "../.."
-}
-
-dependencies {
-    debugImplementation(wp.nimbus.oauth)
-    debugImplementation(wp.okhttp)
-    debugImplementation(wp.kotlinx.coroutines)
-    debugImplementation(wp.kotlinx.json)
 }

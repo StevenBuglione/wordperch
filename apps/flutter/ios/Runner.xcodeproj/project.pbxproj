@@ -17,14 +17,6 @@
 		5E1D7A2B90C44F6A8B3DA131 /* MusicBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D7A2B90C44F6A8B3DA132 /* MusicBridge.swift */; };
 		5E1D7A2B90C44F6A8B3D0201 /* LibraryShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D7A2B90C44F6A8B3D0202 /* LibraryShelf.swift */; };
 		5E1D7A2B90C44F6A8B3D0103 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5E1D7A2B90C44F6A8B3D0104 /* PrivacyInfo.xcprivacy */; };
-		C4F802BA71C0FC240E7D500F /* AccountPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D500E /* AccountPreview.swift */; };
-		C4F802BA71C0FC240E7D501F /* PlanAuthorization.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D501E /* PlanAuthorization.swift */; };
-		C4F802BA71C0FC240E7D502F /* PlanBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D502E /* PlanBrowser.swift */; };
-		C4F802BA71C0FC240E7D503F /* PlanDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D503E /* PlanDevice.swift */; };
-		C4F802BA71C0FC240E7D504F /* PlanIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D504E /* PlanIdentity.swift */; };
-		C4F802BA71C0FC240E7D505F /* PlanLoopback.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D505E /* PlanLoopback.swift */; };
-		C4F802BA71C0FC240E7D506F /* PlanModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D506E /* PlanModels.swift */; };
-		C4F802BA71C0FC240E7D507F /* PlanRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D507E /* PlanRuntime.swift */; };
 		DB184ED920A3CE154C8A11CF /* InboxRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB184ED920A3CE154C8A11CE /* InboxRefresh.swift */; };
 		C7A3210120A3CE154C8A11CF /* BiometricsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3210120A3CE154C8A11CE /* BiometricsBridge.swift */; };
 		C7A3210120A3CE154C8A12CF /* DiagnosticsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3210120A3CE154C8A12CE /* DiagnosticsBridge.swift */; };
@@ -79,14 +71,6 @@
 		5E1D7A2B90C44F6A8B3DA132 /* MusicBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MusicBridge.swift; sourceTree = "<group>"; };
 		5E1D7A2B90C44F6A8B3D0202 /* LibraryShelf.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LibraryShelf.swift; sourceTree = "<group>"; };
 		5E1D7A2B90C44F6A8B3D0104 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		C4F802BA71C0FC240E7D500E /* AccountPreview.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AccountPreview.swift; sourceTree = "<group>"; };
-		C4F802BA71C0FC240E7D501E /* PlanAuthorization.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanAuthorization.swift; sourceTree = WORDPERCH_ACCOUNTS; };
-		C4F802BA71C0FC240E7D502E /* PlanBrowser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanBrowser.swift; sourceTree = WORDPERCH_ACCOUNTS; };
-		C4F802BA71C0FC240E7D503E /* PlanDevice.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanDevice.swift; sourceTree = WORDPERCH_ACCOUNTS; };
-		C4F802BA71C0FC240E7D504E /* PlanIdentity.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanIdentity.swift; sourceTree = WORDPERCH_ACCOUNTS; };
-		C4F802BA71C0FC240E7D505E /* PlanLoopback.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanLoopback.swift; sourceTree = WORDPERCH_ACCOUNTS; };
-		C4F802BA71C0FC240E7D506E /* PlanModels.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanModels.swift; sourceTree = WORDPERCH_ACCOUNTS; };
-		C4F802BA71C0FC240E7D507E /* PlanRuntime.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanRuntime.swift; sourceTree = WORDPERCH_ACCOUNTS; };
 		DB184ED920A3CE154C8A11CE /* InboxRefresh.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = InboxRefresh.swift; sourceTree = "<group>"; };
 		C7A3210120A3CE154C8A11CE /* BiometricsBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BiometricsBridge.swift; sourceTree = "<group>"; };
 		C7A3210120A3CE154C8A12CE /* DiagnosticsBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DiagnosticsBridge.swift; sourceTree = "<group>"; };
@@ -177,14 +161,6 @@
 				5E1D7A2B90C44F6A8B3DA132 /* MusicBridge.swift */,
 				5E1D7A2B90C44F6A8B3D0202 /* LibraryShelf.swift */,
 				5E1D7A2B90C44F6A8B3D0104 /* PrivacyInfo.xcprivacy */,
-				C4F802BA71C0FC240E7D500E /* AccountPreview.swift */,
-				C4F802BA71C0FC240E7D501E /* PlanAuthorization.swift */,
-				C4F802BA71C0FC240E7D502E /* PlanBrowser.swift */,
-				C4F802BA71C0FC240E7D503E /* PlanDevice.swift */,
-				C4F802BA71C0FC240E7D504E /* PlanIdentity.swift */,
-				C4F802BA71C0FC240E7D505E /* PlanLoopback.swift */,
-				C4F802BA71C0FC240E7D506E /* PlanModels.swift */,
-				C4F802BA71C0FC240E7D507E /* PlanRuntime.swift */,
 				DB184ED920A3CE154C8A11CE /* InboxRefresh.swift */,
 				C7A3210120A3CE154C8A11CE /* BiometricsBridge.swift */,
 				C7A3210120A3CE154C8A12CE /* DiagnosticsBridge.swift */,
@@ -363,14 +339,6 @@
 				5E1D7A2B90C44F6A8B3D0101 /* PlaybackBridge.swift in Sources */,
 				5E1D7A2B90C44F6A8B3DA131 /* MusicBridge.swift in Sources */,
 				5E1D7A2B90C44F6A8B3D0201 /* LibraryShelf.swift in Sources */,
-				C4F802BA71C0FC240E7D500F /* AccountPreview.swift in Sources */,
-				C4F802BA71C0FC240E7D501F /* PlanAuthorization.swift in Sources */,
-				C4F802BA71C0FC240E7D502F /* PlanBrowser.swift in Sources */,
-				C4F802BA71C0FC240E7D503F /* PlanDevice.swift in Sources */,
-				C4F802BA71C0FC240E7D504F /* PlanIdentity.swift in Sources */,
-				C4F802BA71C0FC240E7D505F /* PlanLoopback.swift in Sources */,
-				C4F802BA71C0FC240E7D506F /* PlanModels.swift in Sources */,
-				C4F802BA71C0FC240E7D507F /* PlanRuntime.swift in Sources */,
 				DB184ED920A3CE154C8A11CF /* InboxRefresh.swift in Sources */,
 				C7A3210120A3CE154C8A11CF /* BiometricsBridge.swift in Sources */,
 				C7A3210120A3CE154C8A12CF /* DiagnosticsBridge.swift in Sources */,
