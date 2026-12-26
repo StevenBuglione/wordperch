@@ -4,17 +4,25 @@
     tools/dev/remote run mac --role ios -- python3 tools/release/ios-folders
     tools/dev/remote run mac --role ios -- python3 tools/release/ios-folders --delete --installed 241
 
-Runs on the Mac and contacts no phone. It looks at two places:
+    tools/dev/remote run mac --role ios -- python3 tools/release/ios-folders --copy old-task --copy older-task
+
+Runs on the Mac and contacts no phone. It looks at three places:
 
 - releases in ~/WordPerchReleases, named by commit and build number. The newest finished release, the build given
   with --installed, anything touched in the last day and an unfinished signing job always stay.
-- Xcode's folders for WordPerch builds whose temporary source folder no longer exists.
+- Xcode's Runner folders for WordPerch builds whose temporary source folder, or whose copy in ~/wordperch-remote, no
+  longer exists, and those that never became a build and hold only Xcode's logs and index. Anything used in the last
+  day stays.
+- the source copies tools/dev/remote made in ~/wordperch-remote. One that no job has used for three days is finished,
+  and is removable only when named with --copy. ~/wordperch-remote/wordperch-v2 always stays.
 
-Everything else there, including ~/WordPerchReleases/reuse.noindex, is left alone. --delete can't be undone. Take the
-installed build number from `tools/release/household status --iphone`.
+Everything else, including ~/WordPerchReleases/reuse.noindex, is left alone. --delete removes everything the list marks
+as removable and can't be undone. Take the installed build number from `tools/release/household status --iphone`.
 """
 import argparse
 from dataclasses import dataclass
+from datetime import timezone
+import os
 from pathlib import Path
 import plistlib
 import re
@@ -26,6 +34,13 @@ import time
 RELEASE = re.compile(r"[0-9a-f]{40}(?:-([1-9][0-9]{0,8}))?(?:\.(?:failed|interrupted)-[0-9]+)?")
 TEMPORARY = re.compile(r"/apps/flutter/build/(?:host\.[A-Za-z0-9]{6}|frames/[a-z]+\.[A-Za-z0-9]{8})/ios/Runner\.xcworkspace")
 DAY = 24 * 60 * 60
+FINISHED = 3 * DAY
+COPIES = "wordperch-remote"
+OWNERS_COPY = "wordperch-v2"
+# What tools/dev/remote writes in a copy it makes. It writes the list of files again at every run.
+MANIFEST, CHECKOUT = ".wordperch-remote-files", ".wordperch-remote-checkout"
+# What Xcode makes in a folder for a project it only looked at.
+NO_BUILD = {"Logs", "Index.noindex", "Index", ".DS_Store"}
 
 
 @dataclass
@@ -35,6 +50,7 @@ class Folder:
     changed: float
     finished: bool
     keep: str = ""
+    about: str = ""
 
 
 def releases(home, installed, now):
@@ -60,18 +76,87 @@ def releases(home, installed, now):
     return found
 
 
+def newest(*paths):
+    return max((p.lstat().st_mtime for p in paths if os.path.lexists(p)), default=0)
+
+
+def source_gone(home, workspace):
+    """Whether this is the project of a WordPerch build whose sources are gone, so Xcode's results serve nobody."""
+    if os.path.lexists(workspace) or ".." in Path(workspace).parts:
+        return False
+    copies = home / COPIES
+    if TEMPORARY.search(workspace):
+        return True
+    return Path(workspace).is_relative_to(copies) and not Path(workspace).is_relative_to(copies / OWNERS_COPY)
+
+
 def leftovers(home, now):
     root = home / "Library/Developer/Xcode/DerivedData"
-    found = []
+    found, unknown = [], []
     for path in sorted(root.glob("Runner-*")):
-        try:
-            workspace = plistlib.loads((path / "info.plist").read_bytes())["WorkspacePath"]
-        except (OSError, KeyError, plistlib.InvalidFileException):
+        if path.is_symlink() or not path.is_dir():
             continue
-        if path.is_symlink() or not TEMPORARY.search(workspace) or Path(workspace).exists():
+        inside, about = sorted(path.iterdir()), path / "info.plist"
+        changed = newest(path, *inside)
+        if os.path.lexists(about):
+            try:
+                known = plistlib.loads(about.read_bytes())
+                workspace = known["WorkspacePath"]
+                if used := known.get("LastAccessedDate"):
+                    changed = max(changed, used.replace(tzinfo=timezone.utc).timestamp())
+            except (OSError, KeyError, AttributeError, ValueError, plistlib.InvalidFileException):
+                continue
+            if not source_gone(home, workspace):
+                continue
+            about = "built from " + workspace.removeprefix(f"{home}/").split("/apps/flutter/")[0]
+        else:
+            changed = newest(path, *path.rglob("*"))
+            about = "only logs and an index"
+            if any(p.is_symlink() or p.name not in NO_BUILD for p in inside):
+                unknown.append(path)
+                continue
+        keep = "changed in the last day" if now - changed < DAY else ""
+        found.append(Folder(path, 0, changed, True, keep, about))
+    return found, unknown
+
+
+def working():
+    """The folders this user's programs work in, or nothing when the machine can't tell."""
+    if Path("/proc/self").is_dir():
+        found = []
+        for process in Path("/proc").glob("[0-9]*/cwd"):
+            try:
+                found.append(os.readlink(process))
+            except OSError:
+                continue
+        return found
+    try:
+        seen = subprocess.run(["lsof", "-a", "-u", str(os.getuid()), "-d", "cwd", "-Fn"], text=True, capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [line[1:] for line in seen.stdout.splitlines() if line.startswith("n")]
+
+
+def copies(home, named, now, cwds):
+    root = home / COPIES
+    found = []
+    for path in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
+        if path.is_symlink() or not path.is_dir() or not ((path / MANIFEST).is_file() or (path / CHECKOUT).is_file()):
             continue
-        changed = path.stat().st_mtime
-        found.append(Folder(path, 0, changed, True, "changed in the last day" if now - changed < DAY else ""))
+        changed = newest(path, *path.iterdir())
+        folder = Folder(path, 0, changed, True)
+        real = str(path.resolve())
+        if path.name == OWNERS_COPY:
+            folder.keep = "always stays"
+        elif (path / ".git").exists():
+            folder.keep = "holds a Git repository"
+        elif not cwds or any(cwd == real or cwd.startswith(real + "/") for cwd in cwds):
+            folder.keep = "a job is running there" if cwds else "can't tell whether a job is running there"
+        elif now - changed < FINISHED:
+            folder.keep = "used in the last three days"
+        elif path.name not in named:
+            folder.keep = f"finished. Add --copy {path.name} to remove it"
+        found.append(folder)
     return found
 
 
@@ -82,17 +167,25 @@ def size(path):
 def main(argv=None, home=None, now=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--installed", type=int, help="Build number installed on the iPhone, which always stays")
+    parser.add_argument("--copy", action="append", default=[], metavar="NAME",
+                        help="A finished source copy in ~/wordperch-remote to mark as removable. Repeat it for each one")
     parser.add_argument("--delete", action="store_true", help="Remove what the list marks as removable, for good")
     arg = parser.parse_args(argv)
     home, now = home or Path.home(), now or time.time()
-    old = releases(home, arg.installed, now)
+    old, sources = releases(home, arg.installed, now), copies(home, arg.copy, now, working())
+    builds, unknown = leftovers(home, now)
+    for name in arg.copy:
+        copy = next((c for c in sources if c.path.name == name), None)
+        if not copy or copy.keep:
+            sys.exit(f"--copy {name}: {copy.keep if copy else 'there is no such copy made by tools/dev/remote'}. Nothing was removed.")
     if arg.delete:
         if arg.installed is None:
             sys.exit("Give the build installed on the iPhone with --installed. Nothing was removed.")
         if not any(f.finished and f.number == arg.installed for f in old):
             sys.exit(f"There is no finished release {arg.installed} here, so the number may be wrong. Nothing was removed.")
     freed = 0
-    for title, folders in (("Releases", old), ("Xcode folders of builds that are gone", leftovers(home, now))):
+    for title, folders in (("Releases", old), ("Xcode folders of builds that are gone", builds),
+                           ("Source copies in ~/wordperch-remote", sources)):
         print(title)
         for folder in sorted(folders, key=lambda f: (f.number, f.changed)):
             bytes_used = size(folder.path)
@@ -102,7 +195,9 @@ def main(argv=None, home=None, now=None):
                     shutil.rmtree(folder.path)
                 freed += bytes_used
             print(f"  {bytes_used / 1e9:6.2f} GB  {time.strftime('%Y-%m-%d', time.localtime(folder.changed))}  "
-                  f"{folder.path.name}  {state}", flush=True)
+                  f"{folder.path.name}  {state}{f' ({folder.about})' if folder.about else ''}", flush=True)
+    if unknown:
+        print(f"Kept without a closer look: {len(unknown)} Xcode folders that don't say what they were built from")
     print(f"{'Removed' if arg.delete else 'Removable:'} {freed / 1e9:.1f} GB"
           + ("" if arg.delete else ". Nothing was removed. See --help for how to remove it."))
 
