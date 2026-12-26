@@ -13,7 +13,10 @@ import 'package:wordperch_playground/data/offline/kept_covers.dart';
 import 'package:wordperch_playground/data/offline/kept_covers_host.dart';
 import 'package:wordperch_playground/data/offline/storage.dart' show ownerKey;
 import 'package:wordperch_playground/data/tv_covers.dart';
+import 'package:wordperch_playground/data/tv_people.dart';
 import 'package:wordperch_playground/reader/application.dart';
+
+import 'support/tv_household.dart';
 
 class _Server {
   final pictures = <String, String>{'one': 'first', 'two': 'second'};
@@ -167,6 +170,43 @@ void main() {
     await kept.keep('one', 'small', (tag: '"s"', bytes: Uint8List(3)));
     expect(await kept.read('one', 'medium'), isNull);
     expect((await kept.read('one', 'small'))?.tag, '"s"');
+  });
+
+  testWidgets('covers stay on the TV while someone else is added', (
+    tester,
+  ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async => caches.path,
+        );
+    final address = Uri.parse('https://books.example');
+    final vault = Shelf()
+      ..values['https://books.example#people'] = jsonEncode({
+        'at': 0,
+        'people': [
+          const TvPerson(0, 'alex', 'Alex', device: 'tv', asks: false).saved,
+        ],
+        'owed': <int>[],
+      });
+    Api at(SessionCookies cookies) => Api(
+      address,
+      client: MockClient((request) async => http.Response('{}', 401)),
+      isDisplay: true,
+    );
+    await tester.runAsync(() async {
+      final kept = folder(ownerKey(address, 'alex', display: true));
+      await kept.keep('one', 'medium', (tag: '"t"', bytes: Uint8List(3)));
+      final people = TvPeople(vault, address, open: at, clear: () async {});
+      await people.restore();
+      await people.add();
+      await tester.pumpWidget(
+        ReaderApplication(at(people.cookies(people.place)), people: people),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(files(), 1);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   testWidgets('a TV whose pairing ended keeps no cover', (tester) async {

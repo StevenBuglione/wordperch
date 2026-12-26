@@ -236,7 +236,8 @@ class _ReaderApplication extends State<ReaderApplication>
     }
     _belongs(identity?.id);
     if (identity == null) {
-      if (widget.api.isDisplay && !who) await forgetKeptCovers();
+      final empty = widget.people?.all.isEmpty ?? true;
+      if (widget.api.isDisplay && empty) await forgetKeptCovers();
       unawaited(const SystemShelf().clear());
       widget.style?.settings.rememberHome(null);
     }
