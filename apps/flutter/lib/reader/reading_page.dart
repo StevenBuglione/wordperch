@@ -720,7 +720,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _returned?.resumed();
+    if (state == AppLifecycleState.resumed) {
+      _returned?.resumed();
+      unawaited(places.refresh());
+      unawaited(reader?.refreshMarks());
+    }
     if (state != AppLifecycleState.resumed) {
       _activity++;
       if (transferred) return;

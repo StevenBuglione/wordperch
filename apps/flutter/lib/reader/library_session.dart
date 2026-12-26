@@ -266,6 +266,33 @@ class LibrarySession extends ChangeNotifier {
     );
   }
 
+  Future<bool> _unsent(ReadingSpot? spot) async {
+    final book = spot?.book.id;
+    if (book == null) return false;
+    try {
+      return await waiting?.of(book) != null ||
+          (await downloads?.books.open(book))?.waiting == true;
+    } on Object catch (_) {
+      return true;
+    }
+  }
+
+  Future<void> returned() async {
+    if (_disposed || offline || _home == null) return;
+    if (_pages.isEmpty && !await _unsent(readingSpot.value)) {
+      hasOpenedBook = false;
+    }
+    await lookAgain();
+  }
+
+  bool _holds(CatalogBook book) => switch (readingSpot.value) {
+    final spot? =>
+      spot.book.id == book.id &&
+          spot.chapter == book.chapter &&
+          spot.percent == book.percent,
+    null => false,
+  };
+
   Future<void> lookAgain() async {
     final before = _home;
     final Discovery found;
@@ -300,10 +327,15 @@ class LibrarySession extends ChangeNotifier {
       if (request == _home && !_disposed) {
         if (result.hasBooks) _filled = result;
         unawaited(_shelve(result));
+        _readingOrder = List.unmodifiable({
+          ?result.featured?.id,
+          for (final book in result.reading) book.id,
+        });
         if (!result.canRead) {
           readingSpot.value = null;
         } else if (!hasOpenedBook) {
           final book = result.askBook;
+          if (book != null && _holds(book)) return result;
           if (book != null && book.percent < 100) {
             final settings = ReadingSettings.open(book.id, reader: reader.id);
             _ways.putIfAbsent(book.id, () => settings.then((s) => s.way));
@@ -341,10 +373,6 @@ class LibrarySession extends ChangeNotifier {
             readingSpot.value = null;
           }
         }
-        _readingOrder = List.unmodifiable({
-          ?result.featured?.id,
-          for (final book in result.reading) book.id,
-        });
       }
       return result;
     });

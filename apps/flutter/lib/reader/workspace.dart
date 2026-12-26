@@ -565,6 +565,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void initState() {
     super.initState();
     session.readingSpot.addListener(changedSpot);
+    _back = AppLifecycleListener(onShow: () => unawaited(session.returned()));
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
     session.resumePending((message) {
@@ -657,6 +658,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
   }
 
+  late final AppLifecycleListener _back;
   TvTypeHint? typeHint;
   GuestHost? guests;
   final used = {Destination.home};
@@ -664,6 +666,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   void dispose() {
     if (!session.api.isDisplay) const SystemShelf().stop();
+    _back.dispose();
     homeScroll.dispose();
     search.dispose();
     resume.dispose();
