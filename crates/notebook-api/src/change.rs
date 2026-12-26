@@ -3,7 +3,7 @@ use wordperch_contract::types::{
     NoteBlockInput, NoteOperation, NotePageChange, NotePageChangeOrigin, NotePageConflict,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Place {
     pub book: String,
     pub edition: String,

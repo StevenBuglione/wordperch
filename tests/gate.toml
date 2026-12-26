@@ -82,6 +82,9 @@ files = [
   "tests/integration/server_requests.py",
   "tests/integration/server_secure.py",
   "tests/integration/server_setup.py",
+  "tests/integration/server_takeover.nix",
+  "tests/integration/server_takeover_home.py",
+  "tests/integration/server_takeover_parts.py",
   "tests/integration/servers.py",
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",
@@ -218,4 +221,8 @@ files = ["tests/integration/preview_checks.py"]
 
 [[by_hand]]
 why = "needs QEMU, two built bundles and the cloud images of Debian, Ubuntu and Fedora"
-files = ["tests/integration/server_agent.py", "tests/integration/server_manager.py"]
+files = [
+  "tests/integration/server_agent.py",
+  "tests/integration/server_manager.py",
+  "tests/integration/server_takeover.py",
+]

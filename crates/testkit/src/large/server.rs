@@ -171,12 +171,18 @@ impl Shared {
         *lock(&self.waiting) -= 1;
     }
 
-    fn count(&self, route: &str) {
+    fn count(&self, key: Option<&str>, route: &str) {
         let known = route
             .split('/')
             .map(|part| if part.parse::<i32>().is_ok() { "{id}" } else { part })
             .collect::<Vec<_>>()
             .join("/");
+        let keyless = key.is_none_or(str::is_empty);
+        let known = if keyless {
+            format!("{known} without a key")
+        } else {
+            known
+        };
         *lock(&self.calls).entry(known).or_default() += 1;
     }
 
@@ -197,7 +203,7 @@ impl Shared {
         if asked.route.starts_with("control/") {
             return self.control(asked);
         }
-        self.count(&asked.route);
+        self.count(key, &asked.route);
         let Some(reader) = key.and_then(|key| Reader::of(key, *lock(&self.limit))) else {
             return status(401);
         };
@@ -313,5 +319,17 @@ mod tests {
             stream.read_exact(&mut status).unwrap();
             assert_eq!(status[..9], *b"HTTP/1.1 ");
         }
+    }
+
+    #[test]
+    fn a_call_without_a_readers_key_is_counted_apart() {
+        let shared = Shared::default();
+        shared.count(Some("reader-key"), "Account");
+        shared.count(Some("reader-key"), "Series/42");
+        shared.count(Some(""), "Account");
+        shared.count(None, "Account");
+        let calls = lock(&shared.calls).clone();
+        let expected = [("Account", 1), ("Account without a key", 2), ("Series/{id}", 1)];
+        assert_eq!(calls, expected.map(|(route, times)| (route.to_owned(), times)).into());
     }
 }

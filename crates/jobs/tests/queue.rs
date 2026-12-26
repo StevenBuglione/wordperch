@@ -254,6 +254,28 @@ fn finished_jobs_are_kept_a_week_and_failures_a_month() {
 }
 
 #[test]
+fn jobs_that_end_in_the_same_second_keep_one_order() {
+    let ended = |ids: [(&str, i64); 4]| {
+        let (_dir, store) = store();
+        for (id, created) in ids {
+            w(&store, |tx| {
+                tx.execute(
+                    "INSERT INTO server_job(id, kind, subject, title, state, position, created_at, finished_at)
+                         VALUES(?1, 'steps', ?1, ?1, 'done', 1, ?2, 900)",
+                    rusqlite::params![id, created],
+                )
+            });
+        }
+        let listed = r(&store, |db| list(db, ALL, 1_000)).into_iter().map(|job| job.id);
+        listed.collect::<Vec<_>>()
+    };
+    let order = ["newest", "newer", "older", "oldest"];
+    assert_eq!(ended([("oldest", 1), ("older", 2), ("newer", 3), ("newest", 4)]), order);
+    assert_eq!(ended([("newer", 3), ("oldest", 1), ("newest", 4), ("older", 2)]), order);
+    assert_eq!(ended([("oldest", 1), ("older", 1), ("newer", 1), ("newest", 1)]), order);
+}
+
+#[test]
 fn a_backup_job_writes_a_verified_snapshot_and_a_superseded_one_leaves_nothing() {
     let (dir, store) = store();
     let backups = dir.path().join("backups");

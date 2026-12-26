@@ -1,6 +1,7 @@
 mod annotations;
 mod ask;
 pub(super) mod catch_up;
+pub(super) mod chapter_question;
 mod printed;
 mod study;
 pub(super) mod test_me;
@@ -17,6 +18,9 @@ pub use ask::{
 pub use catch_up::{
     BookCatchUp, CatchUpAsk, CatchUpChapter, CatchUpLine, CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark,
     CatchUpState, CatchUpTold,
+};
+pub use chapter_question::{
+    ChapterQuestion, ChapterQuestionAnswer, ChapterQuestionBack, ChapterQuestionShown, ChapterQuestions,
 };
 pub use printed::PrintedStart;
 pub use study::{
