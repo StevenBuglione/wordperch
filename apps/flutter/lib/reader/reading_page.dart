@@ -31,6 +31,7 @@ import 'composer/hub.dart';
 import 'composer/open_book.dart';
 import 'composer/switch.dart';
 import 'corners/host.dart';
+import 'corners/room.dart';
 import 'couch/music.dart';
 import 'device_style.dart';
 import 'finished_book.dart';
@@ -1670,11 +1671,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     opened = open();
   });
 
-  Widget cancelOpening(BuildContext context) => Positioned(
-    top: 6,
-    left: 12,
-    child: SafeArea(
-      child: circle(context.words.clientCloseBook, Icons.close, close),
-    ),
-  );
+  Widget cancelOpening(BuildContext context) {
+    final button = circle(context.words.clientCloseBook, Icons.close, close);
+    if (displayOf(context).short) {
+      return Positioned.fromRect(
+        rect: CornerRoom.of(context).close,
+        child: button,
+      );
+    }
+    return Positioned(top: 6, left: 12, child: SafeArea(child: button));
+  }
 }

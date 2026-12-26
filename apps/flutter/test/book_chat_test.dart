@@ -69,13 +69,11 @@ void main() {
       await reading(tester, screen: screen, (tour, reader) async {
         await photograph(tour, 'reader-$shape');
         final place = (reader.href, reader.offset);
-        if (shape == 'sideways') await tour.tap('Reading mode');
-        await photograph(tour, 'panel-$shape');
         await tour.tap('More');
         await photograph(tour, 'menu-$shape');
         await tester.binding.handlePopRoute();
         await tour.settle();
-        await tour.tap(shape == 'sideways' ? 'Reading mode' : 'More');
+        await tour.tap('More');
         await tour.tap('Ask');
         expect(find.byType(ChatRoute), findsOneWidget);
         await photograph(tour, 'ask-$shape');
@@ -91,7 +89,6 @@ void main() {
     ) async {
       await reading(tester, screen: screen, (tour, reader) async {
         final place = (reader.href, reader.offset);
-        if (shape == 'sideways') await tour.tap('Reading mode');
         await tour.tap('More');
         await tour.tap('Talk');
         await tour.settle(20);
@@ -105,11 +102,6 @@ void main() {
         expect((reader.href, reader.offset), place);
       });
     });
-  }
-
-  Future<void> tapPage(PhoneTour tour) async {
-    await tour.tester.tapAt(tour.tester.getCenter(find.byType(ReadingPage)));
-    await tour.settle();
   }
 
   String draftOf(WidgetTester tester) =>
@@ -203,9 +195,7 @@ void main() {
       tester,
     ) async {
       await reading(tester, screen: screen, (tour, reader) async {
-        final resting = screen == sideways;
         Future<void> openMara() async {
-          if (resting) await tapPage(tour);
           await tour.tap('More');
           await tour.tap('X-Ray');
           await tour.tap('Mara');
