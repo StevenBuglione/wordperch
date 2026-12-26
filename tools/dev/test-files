@@ -7,10 +7,13 @@
     tools/dev/test-files run --server   # the checks of a built server (tools/dev/rust-gate server-run calls this)
     tools/dev/test-files run --browser  # the built web reader and the Flutter browser tests in Chromium, which the
                                         # builders don't have
+    tools/dev/test-files run --pages    # the reader's pages at phone and wide sizes, in Chromium and WebKit from Nix
+    tools/dev/test-files run --daily    # the other checks of those pages, once a day
+    tools/dev/test-files run --pages tests/integration/flutter_listen.py    # only the named ones
 
 `run` starts the tests side by side and prints how long each took and how many it skipped. It finds test_*.py, *.test.mjs
 and Go tests by name, so a new one runs without being listed. With --clone a skipped test fails, because no other part of
-the gate can run it. Node and Go come from Nix where they aren't installed; on a
+the gate can run it. A check of the pages that prints "NOT RUN: reason" is counted as not run. Node and Go come from Nix where they aren't installed; on a
 builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the plain and --server ones, and
 tools/dev/main-gate the --clone and --browser ones.
 """
@@ -35,6 +38,7 @@ NAMED = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.(py|go|dart)|[^/]+\.test\.
                    r"|^tests/integration/")
 BUILT = {".git", ".dart_tool", "build", "node_modules", "target", "__pycache__", ".gradle", "Pods"}
 LIMIT = 900
+PAGES = ("pages", "daily")
 DART = "apps/flutter/test/"
 # tests/integration/flutter_browser.py runs the tests in this folder in Chromium.
 BROWSER = "apps/flutter/test/browser/"
@@ -77,12 +81,14 @@ class Tests:
         self.table = tomllib.loads((root / TABLE).read_text())
         every = files(root)
         self.all = [name for name in every if NAMED.search(name)]
+        self.opens_browser = {name for name in self.all if name.startswith("tests/integration/") and name.endswith(".py")
+                              and re.search(r"^from browser import .*sync_playwright", (root / name).read_text(), re.MULTILINE)}
         self.dart = {name: why for name in every if name.startswith(DART) and name.endswith(".dart")
                      and (why := left_out(name, (root / name).read_text()))}
         listed = [*self.groups("elsewhere", "by"), *self.groups("helper", "why"), *self.groups("by_hand", "why")]
         self.reasons = [(pattern, reason) for reason, patterns in listed for pattern in patterns]
         self.named = [*self.table.get("clone", []), *self.table.get("server", []),
-                      *self.table.get("browser", [])]
+                      *self.table.get("browser", []), *self.table.get("pages", []), *self.table.get("daily", [])]
         self.reasons += [(name, "tools/dev/test-files") for name in self.named]
 
     def groups(self, kind, reason):
@@ -110,6 +116,11 @@ class Tests:
         for name, why in self.dart.items():
             if name not in {pattern for pattern, _ in self.reasons}:
                 yield f"{name} {why}, so nothing runs it. Change that, or say in {TABLE} who runs it."
+        for reason, patterns in self.groups("by_hand", "why"):
+            for name in patterns:
+                # One that also needs a phone or a container still can't run here, and its reason says so.
+                if name in self.opens_browser and not reason.startswith("needs "):
+                    yield f"{name} opens a browser, which the gate has. List it under pages or daily in {TABLE}."
         for pattern, reason in self.reasons:
             if not reason.strip():
                 yield f"{pattern} has no reason in {TABLE}."
@@ -165,7 +176,18 @@ def go_skips(output):
     return found and "; ".join([str(len(found)), *(f"{name}: {why}" for why, name in found)])
 
 
+def in_browsers():
+    """Runs this again in the Nix shell that has Chromium and WebKit. Returns only on a machine without Nix."""
+    if os.environ.get("WORDPERCH_BROWSERS") or not shutil.which("nix"):
+        return
+    flake = subprocess.run([ROOT / "tools/dev/rust-flake", "shell"], capture_output=True, text=True, check=True).stdout.strip()
+    os.execvp("nix", ["nix", "develop", "--quiet", f"{flake}#browsers", "--command", "python3", *sys.argv])
+
+
 def jobs(tests, group, home):
+    if group in PAGES:
+        os.environ.setdefault("BROWSER_PATIENCE", "3")
+        return [(name, [sys.executable, name], ROOT, None) for name in tests.table.get(group, [])], []
     if group == "server":
         if not shutil.which("flutter"):
             cache = Path.home() / ".cache/wordperch"
@@ -195,7 +217,12 @@ def main():
     where.add_argument("--clone", dest="group", action="store_const", const="clone", default="builder")
     where.add_argument("--server", dest="group", action="store_const", const="server")
     where.add_argument("--browser", dest="group", action="store_const", const="browser")
+    where.add_argument("--pages", dest="group", action="store_const", const="pages")
+    where.add_argument("--daily", dest="group", action="store_const", const="daily")
+    parser.add_argument("only", nargs="*", help="with --pages or --daily: the checks to run")
     options = parser.parse_args()
+    if options.only and options.group not in PAGES:
+        parser.error("only --pages and --daily take names")
     tests = Tests(ROOT)
     problems = list(tests.problems())
     for problem in problems:
@@ -203,14 +230,26 @@ def main():
     if options.action == "check" or problems:
         print(f"test-files: {len(tests.all)} test files, {len(problems)} problems")
         return 1 if problems else 0
-    failed = []
+    if options.group in PAGES:
+        in_browsers()
+        if not os.environ.get("WORDPERCH_BROWSERS"):
+            print("PAGES NOT CHECKED: this machine has no Nix, so no page was opened in a browser")
+            return 0
+    failed, unrun = [], 0
     with tempfile.TemporaryDirectory(prefix="wordperch-test-files-") as home:
         work, absent = jobs(tests, options.group, home)
-        with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+        if options.only:
+            work = [(name, [sys.executable, name], ROOT, None) for name in options.only]
+        with ThreadPoolExecutor(int(os.environ.get("TEST_FILES_JOBS") or min(8, os.cpu_count() or 1))) as pool:
             for name, code, seconds, skipped, output in pool.map(run, work):
                 if skipped and options.group == "clone":
                     code, output = 1, output + "\nNo other part of the gate can run what it skipped."
                 note = ", {} skipped here{}{}".format(*skipped.partition("; ")) if skipped else ""
+                missing = re.search(r"^NOT RUN: (.*)$", output, re.MULTILINE) if options.group in PAGES and code == 0 else None
+                if missing:
+                    unrun += 1
+                    print(f"not run         {name}: {missing[1]}", flush=True)
+                    continue
                 print(f"{'ok    ' if code == 0 else 'FAILED'} {seconds:6.1f}s  {name}{note}", flush=True)
                 if code != 0:
                     failed.append(name)
@@ -219,7 +258,7 @@ def main():
                     print("".join(f"          {line}\n" for line in output.splitlines()), end="")
     for name in absent:
         print(f"not run         {name}: this machine has neither its language nor Nix")
-    print(f"test-files: {len(work) - len(failed)} of {len(work)} passed")
+    print(f"test-files: {len(work) - len(failed) - unrun} of {len(work)} passed" + (f", {unrun} not run" if unrun else ""))
     if failed:
         print(f"test-files: failed: {' '.join(failed)}", file=sys.stderr)
     return 1 if failed else 0
