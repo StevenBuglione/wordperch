@@ -174,7 +174,7 @@ class _HomeHeroState extends State<HomeHero> {
                   first: (_, tale) => [?book.author, ...tale.genres],
                   second: (context, tale) => [
                     if (tale.year case final year?) '$year',
-                    ?tale.aloud(context.words),
+                    ?tale.length(context),
                     ?tale.place(context.words),
                   ],
                   ways: Focus(
@@ -186,7 +186,11 @@ class _HomeHeroState extends State<HomeHero> {
                       book,
                       read: widget.read,
                       listen: widget.listen,
-                      here: HereTime.of(context, book, percent: saved?.percent),
+                      here: HereTime.listening(
+                        context,
+                        book,
+                        percent: saved?.percent,
+                      ),
                       stopped: false,
                       about: () => widget.details(book),
                       evening: _choices(context, book),

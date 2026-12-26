@@ -6395,6 +6395,14 @@
     "en": "%1$d min left in chapter",
     "es": "Quedan %1$d min del capítulo"
   },
+  "readerListeningLeft": {
+    "en": "%1$d min of listening left",
+    "es": "Quedan %1$d min de escucha"
+  },
+  "readerPillBookListening": {
+    "en": "%1$s of listening left in the book",
+    "es": "Quedan %1$s de escucha del libro"
+  },
   "readerFocusFirstTime": {
     "en": "Tap to start. Swipe to go back.",
     "es": "Toca para empezar. Desliza para volver atrás."

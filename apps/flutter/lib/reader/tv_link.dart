@@ -398,7 +398,7 @@ class TvLink {
           'bookId': now.book,
           'editionId': now.edition,
           'title': now.title,
-          'chapter': 'Chapter ${now.section + 1}',
+          'chapter': ?now.chapter,
           'href': now.href,
           'offset': now.offset,
           if (now.way != ReadingWay.page) 'playing': now.playing,

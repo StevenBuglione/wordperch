@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../domain/focus_line.dart';
+import '../../domain/reading_pace.dart';
 import '../../kit.dart';
 import '../chapter_name.dart';
 import '../chapter_reading.dart';
@@ -47,7 +48,7 @@ class TvWord extends StatelessWidget {
                   share: r.chapterShare,
                   lead: chapterLine(context.words, r),
                   left: context.words.readerHoldMinutesLeft(
-                    (r.focusLeft().inSeconds / 60).round().clamp(1, 9999),
+                    ReadingPace.told(r.focusLeft().inSeconds / 60),
                   ),
                   right: context.words.settingsWordsAMinute(r.wpm),
                   ink: ink,

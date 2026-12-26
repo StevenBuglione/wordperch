@@ -4679,6 +4679,7 @@ class ReaderStrings {
   String get readerListenVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
   String get readerListenVoicesHere => _language == 'es' ? "Voces de este dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçéš öñ ţĥîš đéʋîçé ŏñé ţŵ⟧" : "Voices on this device";
   String get readerListenVoicesNote => _language == 'es' ? "Las voces vienen de este dispositivo. Las voces de tu servidor y los narradores de audiolibros aún no están disponibles." : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçéš çöɱé ƒŕöɱ ţĥîš đéʋîçé. Ṽöîçéš öñ ýöûŕ šéŕʋéŕ åñđ åûđîöƀööķ ñåŕŕåţöŕš åŕé ñöţ åʋåîļåƀļé ýéţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧" : "Voices come from this device. Voices on your server and audiobook narrators are not available yet.";
+  String readerListeningLeft(Object? v1) => _language == 'es' ? "Quedan $v1 min de escucha" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîñ öƒ ļîšţéñîñĝ ļéƒţ ŏñé ţŵŏ⟧" : "$v1 min of listening left";
   String get readerLoadChapterFailed => _language == 'es' ? "No se pudo cargar este capítulo. Vuelve a intentarlo desde la página." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ļöåđ ţĥîš çĥåþţéŕ. Ţŕý åĝåîñ ƒŕöɱ ţĥé þåĝé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Couldn’t load this chapter. Try again from the page.";
   String get readerLoadPassageFailed => _language == 'es' ? "No se pudo cargar este pasaje. Pulsa Reproducir para reintentarlo." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ļöåđ ţĥîš þåššåĝé. Þŕéšš Þļåý ţö ŕéţŕý. ŏñé ţŵŏ ţĥŕéé⟧" : "Couldn’t load this passage. Press Play to retry.";
   String get readerMatchDevice => _language == 'es' ? "Igual que el dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåţçĥ ţĥé đéʋîçé ŏñé ţ⟧" : "Match the device";
@@ -4730,6 +4731,7 @@ class ReaderStrings {
   String readerPercent(Object? v1) => _language == 'es' ? "$v1 %" : kDebugMode && _language == 'en-XA' ? "⟦$v1% ŏ⟧" : "$v1%";
   String get readerPicture => _language == 'es' ? "Imagen" : kDebugMode && _language == 'en-XA' ? "⟦Þîçţûŕé ŏñ⟧" : "Picture";
   String readerPillBook(Object? v1) => _language == 'es' ? "Quedan $v1 del libro" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ļéƒţ îñ ţĥé ƀööķ ŏñé ţ⟧" : "$v1 left in the book";
+  String readerPillBookListening(Object? v1) => _language == 'es' ? "Quedan $v1 de escucha del libro" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ ļîšţéñîñĝ ļéƒţ îñ ţĥé ƀööķ ŏñé ţŵŏ ţ⟧" : "$v1 of listening left in the book";
   String get readerPillLastPage => _language == 'es' ? "Última página" : kDebugMode && _language == 'en-XA' ? "⟦Ļåšţ þåĝé ŏñé⟧" : "Last page";
   String get readerPillOnePage => _language == 'es' ? "Queda 1 página" : kDebugMode && _language == 'en-XA' ? "⟦1 þåĝé ļéƒţ ŏñé⟧" : "1 page left";
   String readerPillPages(Object? v1) => _language == 'es' ? "Quedan $v1 páginas" : kDebugMode && _language == 'en-XA' ? "⟦$v1 þåĝéš ļéƒţ ŏñé⟧" : "$v1 pages left";

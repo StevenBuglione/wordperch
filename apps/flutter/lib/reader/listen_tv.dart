@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
@@ -48,11 +46,11 @@ class TvListen extends StatelessWidget {
 
   Widget _foot(BuildContext context) {
     final words = context.words;
-    final minutes = math.max(1, player.chapterMinutes.round());
+    final minutes = player.minutesLeft;
     final ends = DateTime.now().add(Duration(minutes: minutes));
     return TvFoot(
       share: player.position,
-      left: words.readerMinutesLeftInChapter(minutes),
+      left: words.readerListeningLeft(minutes),
       right: player.preparing
           ? words.tvListenGettingReady
           : player.canPause

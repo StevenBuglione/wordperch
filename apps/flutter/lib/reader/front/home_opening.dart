@@ -70,7 +70,7 @@ class HomeOpening extends StatelessWidget {
       _ when guessed => null,
       final ready? =>
         ready.look.pace
-            .remaining(ready.sections, ready.href, ready.offset)
+            .remaining(ready.sections, ready.href, ready.offset, ready.printed)
             .chapter,
       null when moved || (book.chapterWordsLeft ?? 0) <= 0 => null,
       null => StyleScope.pace(context).minutes(book.chapterWordsLeft, null),

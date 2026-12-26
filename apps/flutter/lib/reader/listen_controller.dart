@@ -4,9 +4,9 @@ import 'package:flutter/widgets.dart';
 
 import '../data/api.dart' show ApiFailure;
 import '../data/server_speech.dart';
-import '../domain/aloud_time.dart';
 import '../domain/chapter_span.dart';
 import '../domain/narration.dart';
+import '../domain/reading_pace.dart';
 import '../domain/server_voice.dart';
 import '../domain/text_anchor.dart';
 import '../speech/audio.dart';
@@ -169,11 +169,11 @@ class ListenController extends ChangeNotifier implements Speaks {
     return total == 0 ? 1 : (170 * rate / (6 * total)).clamp(1 / total, 1.0);
   }
 
-  static const wordsAMinute = AloudTime.wordsAMinute;
+  static const wordsAMinute = ReadingPace.voice;
   double get chapterMinutes => _wordsLeft / (wordsAMinute * rate);
   int get _wordsLeft => span.total - wordsHeard;
 
-  int get minutesLeft => chapterMinutes.floor();
+  int get minutesLeft => ReadingPace.told(chapterMinutes);
   String seekLabel(double f) {
     final total = span.total;
     return '${track.clock((total * f).floor(), rate)} / ${track.clock(total, rate)}';
