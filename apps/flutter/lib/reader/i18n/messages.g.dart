@@ -2967,6 +2967,7 @@ class ReaderStrings {
   String get listenPreviousChapter => _language == 'es' ? "Capítulo anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš çĥåþţéŕ ŏñé ţ⟧" : "Previous chapter";
   String get listenProtected => _language == 'es' ? "Este audiolibro tiene protección anticopia, así que no se puede reproducir aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš åûđîöƀööķ îš çöþý-þŕöţéçţéđ, šö îţ çåñ’ţ ƀé þļåýéđ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "This audiobook is copy-protected, so it can’t be played here.";
   String listenReadBy(Object? v1) => _language == 'es' ? "Leído por $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ƀý $v1 ŏñ⟧" : "Read by $v1";
+  String get listenReadInstead => _language == 'es' ? "Leer en su lugar" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ îñšţéåđ ŏñé⟧" : "Read instead";
   String get listenServerAllow => _language == 'es' ? "Permitir estas voces" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥéšé ʋöîçéš ŏñé ţ⟧" : "Allow these voices";
   String get listenServerElsewhere => _language == 'es' ? "Permite primero estas voces en WordPerch desde tu teléfono o un navegador." : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥéšé ʋöîçéš îñ ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé öŕ îñ å ƀŕöŵšéŕ ƒîŕšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Allow these voices in WordPerch on your phone or in a browser first.";
   String listenServerKept(Object? v1) => _language == 'es' ? "Qué ocurre con ellos: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ĥåþþéñš ţö ţĥéɱ: $v1 ŏñé ţŵŏ⟧" : "What happens to them: $v1";
@@ -6897,6 +6898,7 @@ class ReaderStrings {
   String get tvPauseRest => _language == 'es' ? "Todo lo demás" : kDebugMode && _language == 'en-XA' ? "⟦Éʋéŕýţĥîñĝ éļšé ŏñé⟧" : "Everything else";
   String tvPauseTimeLeft(Object? v1) => _language == 'es' ? "−$v1" : kDebugMode && _language == 'en-XA' ? "⟦−$v1 ŏ⟧" : "−$v1";
   String get tvPlaceAnother => _language == 'es' ? "Otro dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Åñöţĥéŕ đéʋîçé ŏñé⟧" : "Another device";
+  String tvPlaceAtTime(Object? v1, Object? v2) => _language == 'es' ? "$v1 va por $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš åţ $v2 ŏñ⟧" : "$v1 is at $v2";
   String get tvPlaceBackReturns => _language == 'es' ? "Pulsa Atrás para volver a donde estabas" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéšš Ɓåçķ ţö ŕéţûŕñ ţö ŵĥéŕé ýöû ŵéŕé ŏñé ţŵŏ ţĥŕ⟧" : "Press Back to return to where you were";
   String tvPlaceFollowed(Object? v1) => _language == 'es' ? "Seguimos desde otro dispositivo · $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûîñĝ ƒŕöɱ åñöţĥéŕ đéʋîçé · $v1 ŏñé ţŵŏ ţĥ⟧" : "Continuing from another device · $v1";
   String tvPlaceFollowedNamed(Object? v1, Object? v2) => _language == 'es' ? "Seguimos desde $v2 · $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûîñĝ ƒŕöɱ $v2 · $v1 ŏñé ţŵ⟧" : "Continuing from $v2 · $v1";

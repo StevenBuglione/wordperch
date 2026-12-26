@@ -7723,6 +7723,10 @@
     "en": "%1$s is in chapter %2$s",
     "es": "%1$s está en el capítulo %2$s"
   },
+  "tvPlaceAtTime": {
+    "en": "%1$s is at %2$s",
+    "es": "%1$s va por %2$s"
+  },
   "tvPlaceFurtherOn": {
     "en": "%1$s is further on",
     "es": "%1$s va más adelante"
@@ -8586,6 +8590,10 @@
   "listenElsewhereNamed": {
     "en": "%1$s is further on in this book.",
     "es": "%1$s va más adelante en este libro."
+  },
+  "listenReadInstead": {
+    "en": "Read instead",
+    "es": "Leer en su lugar"
   },
   "listenElsewhere": {
     "en": "Another device is further on in this book.",

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/catalog.dart';
 import '../../domain/narration.dart';
 import '../i18n/language.dart';
 import '../music/reading_music.dart';
@@ -11,7 +12,12 @@ typedef HeardTime = ({
   Duration whole,
 });
 typedef HeardChapter = ({int number, String? name, Duration? length});
-typedef HeardElsewhere = ({String? device, DateTime at});
+typedef HeardElsewhere = ({
+  String? device,
+  DateTime at,
+  int? chapter,
+  Duration? gone,
+});
 
 enum HeardMoves { sentences, seconds }
 
@@ -24,6 +30,7 @@ mixin HeardBook implements Listenable {
   String? get author;
   String? get readBy => null;
   String? get about => null;
+  CatalogBook? get written => null;
   int? get year => null;
   Duration? get bookLength => null;
   String? chapterIn(ReaderStrings words);
@@ -63,6 +70,7 @@ mixin HeardBook implements Listenable {
 
   HeardElsewhere? get elsewhere => null;
   Future<void> goThere() async {}
+  Future<void> goBack() async {}
   void stayHere() {}
   Future<bool> save();
 

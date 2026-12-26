@@ -759,18 +759,26 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         (frame) => item.heard
             ? playRecording(item.player, dock: key, lifted: frame)
             : read(item.book, null, null, true, null, key, frame),
-        choose: (move) => item.heard
-            ? unawaited(
-                playRecording(
-                  item.player,
-                  dock: key,
-                  contents: move == HeldMove.contents,
-                ),
-              )
-            : held(move, item.book, key, listening: item.voice!.r),
+        choose: (move) => switch (item.voice) {
+          final voice? => held(move, item.book, key, listening: voice.r),
+          null => heldRecording(move, item.player, key),
+        },
         key: key,
         collapse: collapse,
       );
+
+  void heldRecording(HeldMove move, HeardBook book, GlobalKey? dock) {
+    switch (move) {
+      case HeldMove.tv:
+        withTv();
+      case HeldMove.about:
+        session.aboutRecording?.call(book.id);
+      case _:
+        unawaited(
+          playRecording(book, dock: dock, contents: move == HeldMove.contents),
+        );
+    }
+  }
 
   void held(
     HeldMove move,
@@ -991,7 +999,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
     final from = same ? _boundsOf(dock) : null;
     atBook = true;
-    await door.show(
+    final instead = await door.show(
       context,
       book,
       from: from,
@@ -999,7 +1007,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       contents: contents,
     );
     atBook = false;
-    if (mounted) session.refresh();
+    if (!mounted) return;
+    session.refresh();
+    if (instead != null) await read(instead);
   }
 
   Future<void> read(

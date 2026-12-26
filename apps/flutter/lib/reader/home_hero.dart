@@ -15,6 +15,7 @@ import 'components.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'device_style.dart';
+import 'facts.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'phone_book_actions.dart';
@@ -279,7 +280,14 @@ class _PositionLabel extends StatelessWidget {
     final minutes = StyleScope.pace(
       context,
     ).minutes(book.wordsLeft, book.minutesLeft);
-    final time = minutes == null ? null : bookTimeLeft(words, minutes);
+    final size = d.couch
+        ? 27.0
+        : d.mobile
+        ? 16.0
+        : 18.0;
+    final time = minutes == null
+        ? null
+        : keptTogether(context, bookTimeLeft(words, minutes), size);
     final chapter = book.chapter;
     final name = chapter == null
         ? shortChapter(words, null, book.chapterTitle)
@@ -306,11 +314,7 @@ class _PositionLabel extends StatelessWidget {
       padding: EdgeInsets.only(top: d.sidePanels ? 12 : d.homeGap * .42),
       child: text(
         caption,
-        d.couch
-            ? 27
-            : d.mobile
-            ? 16
-            : 18,
+        size,
         lines: d.readerChrome ? null : 1,
         color: Tones.of(context).coverCaption,
         align: d.sideTitle ? TextAlign.start : TextAlign.center,

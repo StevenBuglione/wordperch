@@ -1,6 +1,7 @@
 import '../chapter_name.dart';
 import '../i18n/language.dart';
 import '../reading_time.dart';
+import '../tv/two_places.dart' show placeAge;
 import 'heard_book.dart';
 
 extension HeardWords on HeardBook {
@@ -36,7 +37,7 @@ extension HeardWords on HeardBook {
     null => null,
   };
 
-  String? whereNow(ReaderStrings words) => [
+  List<String> whereNow(ReaderStrings words) => [
     ?chapterIn(words) ?? bookLeft(words),
     if (chapterIn(words) != null)
       if (timeAt() case final time?)
@@ -44,7 +45,30 @@ extension HeardWords on HeardBook {
           < 1 => words.readerHoldAlmost,
           final minutes => words.readerHoldMinutesLeft(minutes),
         },
-  ].join(' · ').nullIfEmpty;
+  ];
+
+  bool _has(int chapter) => chapter >= 0 && chapter < chapters.length;
+
+  String furtherOn(ReaderStrings words, HeardElsewhere there) {
+    final who = there.device ?? words.tvPlaceAnother;
+    final chapter = there.chapter, gone = there.gone;
+    if (chapter != null && chapter != chapterHere && _has(chapter)) {
+      return words.tvPlaceInChapter(who, chapters[chapter].number);
+    }
+    return chapter == null && gone != null
+        ? words.tvPlaceAtTime(who, spelledTime(words, _minutes(gone)))
+        : words.tvPlaceFurtherOn(who);
+  }
+
+  List<String> furtherDetail(
+    ReaderStrings words,
+    HeardElsewhere there, {
+    required DateTime now,
+  }) => [
+    if (there.chapter case final chapter? when _has(chapter))
+      ?chapters[chapter].name,
+    placeAge(words, now.difference(there.at)),
+  ];
 
   String? refused(ReaderStrings words) => switch (refusal) {
     HeardRefusal.protected => words.listenProtected,

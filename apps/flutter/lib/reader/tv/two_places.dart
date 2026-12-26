@@ -8,34 +8,52 @@ import '../../ui/couch/button.dart';
 import '../../ui/couch/glass.dart';
 import '../../ui/symbol_view.dart';
 import '../chapter_name.dart';
+import '../facts.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 import '../returning/words.dart';
+
+Future<bool?> showTwoPlaces(
+  BuildContext context,
+  TwoPlaces card, {
+  required bool dims,
+}) => showGeneralDialog<bool>(
+  context: context,
+  barrierColor: Color(dims ? 0x66000000 : 0x00000000),
+  transitionDuration: motion(context, 300),
+  pageBuilder: (context, _, _) => ToneScope(
+    Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
+    child: card,
+  ),
+  transitionBuilder: (context, animation, _, child) => FadeTransition(
+    opacity: animation,
+    child: SlideTransition(
+      position: Tween(
+        begin: const Offset(0, -.03),
+        end: Offset.zero,
+      ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(animation),
+      child: child,
+    ),
+  ),
+);
 
 Future<bool?> askWhichOfTwo(
   BuildContext context,
   ReadingSession r,
   Checkpoint there,
 ) async {
+  final words = context.words;
   r.openOver.asking.value = true;
   try {
-    return await showGeneralDialog<bool>(
-      context: context,
-      barrierColor: Color(r.focus || r.listening ? 0x00000000 : 0x66000000),
-      transitionDuration: motion(context, 300),
-      pageBuilder: (context, _, _) => ToneScope(
-        Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
-        child: TwoPlaces(r, there),
-      ),
-      transitionBuilder: (context, animation, _, child) => FadeTransition(
-        opacity: animation,
-        child: SlideTransition(
-          position: Tween(
-            begin: const Offset(0, -.03),
-            end: Offset.zero,
-          ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(animation),
-          child: child,
-        ),
+    return await showTwoPlaces(
+      context,
+      dims: !r.focus && !r.listening,
+      TwoPlaces(
+        placeTitle(words, r, there),
+        placeDetail(words, r, there, now: DateTime.now()),
+        ahead: r.ahead(there),
+        changes: Listenable.merge([r, r.speaking]),
+        goesOn: () => r.playing || r.speaking.value,
       ),
     );
   } finally {
@@ -55,7 +73,7 @@ String placeTitle(ReaderStrings words, ReadingSession r, Checkpoint there) {
       : words.tvPlaceFurtherBack(who);
 }
 
-String placeDetail(
+List<String> placeDetail(
   ReaderStrings words,
   ReadingSession r,
   Checkpoint there, {
@@ -64,16 +82,16 @@ String placeDetail(
   final place = (r.edition.chapters.indexOf(there.href), there.offset);
   final name = place.$1 < 0 ? '' : chapterTitleOf(r, place);
   final age = switch (there.at) {
-    final at? => _ago(
+    final at? => placeAge(
       words,
       now.difference(DateTime.fromMillisecondsSinceEpoch(at * 1000)),
     ),
     null => null,
   };
-  return [if (name.isNotEmpty) name, ?age].join(' · ');
+  return [if (name.isNotEmpty) name, ?age];
 }
 
-String _ago(ReaderStrings words, Duration away) => switch (away) {
+String placeAge(ReaderStrings words, Duration away) => switch (away) {
   < const Duration(minutes: 1) => words.settingsAgoNow,
   < const Duration(hours: 1) => words.settingsAgoMinutes(away.inMinutes),
   < const Duration(days: 1) => words.settingsAgoHours(away.inHours),
@@ -81,9 +99,19 @@ String _ago(ReaderStrings words, Duration away) => switch (away) {
 };
 
 class TwoPlaces extends StatefulWidget {
-  const TwoPlaces(this.r, this.there, {super.key});
-  final ReadingSession r;
-  final Checkpoint there;
+  const TwoPlaces(
+    this.title,
+    this.detail, {
+    required this.ahead,
+    required this.changes,
+    required this.goesOn,
+    super.key,
+  });
+  final String title;
+  final List<String> detail;
+  final bool ahead;
+  final Listenable changes;
+  final bool Function() goesOn;
 
   static const patience = Duration(seconds: 20);
   static const width = 544.0;
@@ -93,16 +121,13 @@ class TwoPlaces extends StatefulWidget {
 }
 
 class _TwoPlacesState extends State<TwoPlaces> {
-  late final ReadingSession r = widget.r;
-  late final bool ahead = r.ahead(widget.there);
   Timer? _patience;
   bool _answered = false;
 
   @override
   void initState() {
     super.initState();
-    r.addListener(_goesOn);
-    r.speaking.addListener(_goesOn);
+    widget.changes.addListener(_goesOn);
   }
 
   @override
@@ -117,13 +142,12 @@ class _TwoPlacesState extends State<TwoPlaces> {
   @override
   void dispose() {
     _patience?.cancel();
-    r.removeListener(_goesOn);
-    r.speaking.removeListener(_goesOn);
+    widget.changes.removeListener(_goesOn);
     super.dispose();
   }
 
   void _goesOn() {
-    if (r.playing || r.speaking.value) _answer(null);
+    if (widget.goesOn()) _answer(null);
   }
 
   void _answer(bool? goes) {
@@ -154,7 +178,7 @@ class _TwoPlacesState extends State<TwoPlaces> {
                   padding: const EdgeInsets.fromLTRB(30, 28, 30, 30),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: [_said(words), gap(26), _choices(words)],
+                    children: [_said, gap(26), _choices(words)],
                   ),
                 ),
               ),
@@ -165,7 +189,7 @@ class _TwoPlacesState extends State<TwoPlaces> {
     );
   }
 
-  Widget _said(ReaderStrings words) => MergeSemantics(
+  Widget get _said => MergeSemantics(
     child: Semantics(
       liveRegion: true,
       child: Row(
@@ -186,19 +210,14 @@ class _TwoPlacesState extends State<TwoPlaces> {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 5,
               children: [
-                text(
-                  placeTitle(words, r, widget.there),
-                  29,
-                  bold: true,
-                  tracking: -.6,
-                  lines: 2,
-                ),
-                text(
-                  placeDetail(words, r, widget.there, now: DateTime.now()),
-                  24,
-                  color: white.withValues(alpha: .7),
-                  lines: 1,
-                ),
+                text(widget.title, 29, bold: true, tracking: -.6, lines: 2),
+                if (widget.detail.isNotEmpty)
+                  Facts(
+                    widget.detail,
+                    24,
+                    color: white.withValues(alpha: .7),
+                    lines: 1,
+                  ),
               ],
             ),
           ),
@@ -220,7 +239,7 @@ class _TwoPlacesState extends State<TwoPlaces> {
             null,
             () => _answer(goes),
             wide: true,
-            first: goes == ahead,
+            first: goes == widget.ahead,
           ),
         ),
     ],

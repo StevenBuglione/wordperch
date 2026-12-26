@@ -10,6 +10,7 @@ import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'facts.dart';
 import 'front/reading_length.dart';
 import 'i18n/language.dart';
 import 'reading_time.dart';
@@ -165,7 +166,7 @@ class BookProgress extends StatelessWidget {
     final label = [
       if (ended != null) finishedOn(context, ended),
       w.readSoFar(book),
-      if (time != null) bookTimeLeft(w, time),
+      if (time != null) keptTogether(context, bookTimeLeft(w, time), 15),
     ].join(', ');
     if (d.panelLayout) {
       return text(

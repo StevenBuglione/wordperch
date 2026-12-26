@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/reader/chapter_name.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/listening/heard_book.dart';
@@ -146,8 +147,22 @@ class Recording extends ChangeNotifier with HeardBook {
     notifyListeners();
   }
 
-  void furtherOn(String? device) {
-    elsewhere = (device: device, at: DateTime(2026));
+  @override
+  Future<void> goBack() async {
+    asked.add('back');
+    notifyListeners();
+  }
+
+  @override
+  CatalogBook? written;
+
+  void furtherOn(String? device, {int? chapter, Duration? gone, DateTime? at}) {
+    elsewhere = (
+      device: device,
+      at: at ?? DateTime(2026),
+      chapter: chapter,
+      gone: gone,
+    );
     notifyListeners();
   }
 
