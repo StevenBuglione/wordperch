@@ -138,5 +138,8 @@ class TvEnds {
     await keepPlace(context, r);
     if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
     await finishBook(context, session, book);
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    stage.clear();
+    close();
   }
 }
