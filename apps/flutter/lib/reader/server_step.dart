@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/readable_text.dart';
 import '../ui/scan_code.dart';
 import 'front/couch/connect.dart';
 import 'i18n/language.dart';
@@ -172,7 +173,7 @@ class FinishOnWeb extends StatelessWidget {
               spacing: 10,
               children: [
                 ScanCode(link, w.setupFinishWebQr, side: 168),
-                SelectableText(
+                ReadableText(
                   link,
                   style: type(
                     onPhone(context, 17, 16),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import '../settings/phone_disclosure.dart';
 import '../settings/phone_rows.dart';
@@ -71,7 +72,7 @@ class _Copyable extends StatelessWidget {
       children: [
         text(label, PhoneType.row),
         gap(2),
-        SelectableText(
+        ReadableText(
           value,
           style: type(PhoneType.detail, color: Tones.of(context).secondary),
         ),

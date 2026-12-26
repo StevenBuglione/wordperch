@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/readable_text.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -41,7 +42,7 @@ class CopyValue extends StatelessWidget {
           ),
         ],
       ),
-      SelectableText(value),
+      ReadableText(value),
       const SizedBox(height: 12),
     ],
   );

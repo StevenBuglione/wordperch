@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/progress.dart';
 import '../ui/adaptive.dart';
+import '../ui/dialog_choice.dart';
 import '../ui/typography.dart' show dialogWords;
 import 'contents/names.dart';
 import 'i18n/language.dart';
@@ -49,7 +50,7 @@ Future<WhichPlace?> askPlace(
         content: dialogWords(said),
         actions: [
           for (final (label, choice) in choices)
-            CupertinoDialogAction(
+            DialogChoice(
               isDefaultAction: choice == WhichPlace.there,
               onPressed: () => Navigator.of(c).pop(choice),
               child: dialogWords(label),
