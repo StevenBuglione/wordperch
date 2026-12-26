@@ -9,9 +9,11 @@ import 'download_controls.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 
-String _date(BuildContext context, int seconds) => MaterialLocalizations.of(
-  context,
-).formatMediumDate(DateTime.fromMillisecondsSinceEpoch(seconds * 1000));
+String _date(BuildContext context, int seconds) =>
+    _day(MaterialLocalizations.of(context), seconds);
+
+String _day(MaterialLocalizations dates, int seconds) =>
+    dates.formatMediumDate(DateTime.fromMillisecondsSinceEpoch(seconds * 1000));
 
 String loanLabel(BuildContext context, BookLoans? loans) {
   final w = context.words;
@@ -128,93 +130,106 @@ class _LoanPageState extends State<LoanPage> {
       );
 
   @override
-  Widget build(BuildContext context) => Subpage.flowing(
-    borrowed == null
-        ? context.words.libraryMenuLend
-        : context.words.libraryMenuBorrowed,
-    (context) => Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 700),
-        child: ListView(
-          padding: flowInsets(
-            context,
-            EdgeInsets.all(onPhone(context, UiEdge.page, 22)),
-          ),
-          children: [
-            if (borrowed case final loan?) ...[
-              text(
-                '${loan.lender} lent you this book until ${_date(context, loan.dueAt)}. Your place, notes and highlights stay yours after you give it back.',
-                17,
-                height: 1.5,
-              ),
-              gap(16),
-              if (loan.canRenew)
-                row(Icons.update, 'Renew for 21 more days', () async {
-                  final next = await widget.lending.renew(loan.id);
-                  borrowed = next;
-                  return mounted
-                      ? 'Renewed until ${_date(this.context, next.dueAt)}.'
-                      : 'Renewed.';
-                })
-              else
+  Widget build(BuildContext context) {
+    final words = context.words, dates = MaterialLocalizations.of(context);
+    return Subpage.flowing(
+      borrowed == null ? words.libraryMenuLend : words.libraryMenuBorrowed,
+      (context) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: ListView(
+            padding: flowInsets(
+              context,
+              EdgeInsets.all(onPhone(context, UiEdge.page, 22)),
+            ),
+            children: [
+              if (borrowed case final loan?) ...[
                 text(
-                  context.words.clientYouVeRenewedItOnceAlready,
-                  15,
-                  color: muted,
+                  words.libraryMenuBorrowedNote(
+                    loan.lender,
+                    _day(dates, loan.dueAt),
+                  ),
+                  17,
+                  height: 1.5,
                 ),
-              row(Icons.undo, 'Give it back to ${loan.lender}', () async {
-                await widget.lending.end(loan.id);
-                return null;
-              }),
-            ] else ...[
-              text(
-                data.enabled
-                    ? context.words.clientLendItToSomeoneInYourHousehold
-                    : context.words.clientYourServerSOwnerHasTurnedLending,
-                17,
-                height: 1.5,
-              ),
-              gap(16),
-              for (final copy in data.lent)
+                gap(16),
+                if (loan.canRenew)
+                  row(Icons.update, words.libraryMenuRenew, () async {
+                    final next = await widget.lending.renew(loan.id);
+                    borrowed = next;
+                    return words.libraryMenuRenewed(_day(dates, next.dueAt));
+                  })
+                else
+                  text(
+                    context.words.clientYouVeRenewedItOnceAlready,
+                    15,
+                    color: muted,
+                  ),
                 row(
-                  Icons.person_outline,
-                  'Ask ${copy.borrower} for it back, due ${_date(context, copy.dueAt)}',
+                  Icons.undo,
+                  words.libraryMenuGiveBack(loan.lender),
                   () async {
-                    await widget.lending.end(copy.id);
-                    data = await widget.lending.load();
-                    return 'Asked ${copy.borrower} for it back.';
+                    await widget.lending.end(loan.id);
+                    return null;
                   },
                 ),
-              if (data.enabled)
-                for (final reader in data.candidates)
-                  row(Icons.people_outline, 'Lend to ${reader.name}', () async {
-                    final words = context.words;
-                    data = await widget.lending.lend(reader.id);
-                    final copy = data.lent
-                        .where((c) => c.borrower == reader.name)
-                        .firstOrNull;
-                    if (copy == null || !mounted) {
-                      return words.libraryMenuLentTo(reader.name);
-                    }
-                    return this.context.words.libraryMenuLentUntil(
-                      reader.name,
-                      _date(this.context, copy.dueAt),
-                    );
-                  }),
-              if (data.enabled && data.lent.isEmpty && data.candidates.isEmpty)
+              ] else ...[
                 text(
-                  context.words.clientThereSNoOneElseInYour,
-                  15,
-                  color: muted,
+                  data.enabled
+                      ? context.words.clientLendItToSomeoneInYourHousehold
+                      : context.words.clientYourServerSOwnerHasTurnedLending,
+                  17,
+                  height: 1.5,
                 ),
+                gap(16),
+                for (final copy in data.lent)
+                  row(
+                    Icons.person_outline,
+                    words.libraryMenuAskBack(
+                      copy.borrower,
+                      _day(dates, copy.dueAt),
+                    ),
+                    () async {
+                      await widget.lending.end(copy.id);
+                      data = await widget.lending.load();
+                      return words.libraryMenuAskedBack(copy.borrower);
+                    },
+                  ),
+                if (data.enabled)
+                  for (final reader in data.candidates)
+                    row(
+                      Icons.people_outline,
+                      words.libraryMenuLendTo(reader.name),
+                      () async {
+                        data = await widget.lending.lend(reader.id);
+                        final copy = data.lent
+                            .where((c) => c.borrower == reader.name)
+                            .firstOrNull;
+                        return copy == null
+                            ? words.libraryMenuLentTo(reader.name)
+                            : words.libraryMenuLentUntil(
+                                reader.name,
+                                _day(dates, copy.dueAt),
+                              );
+                      },
+                    ),
+                if (data.enabled &&
+                    data.lent.isEmpty &&
+                    data.candidates.isEmpty)
+                  text(
+                    context.words.clientThereSNoOneElseInYour,
+                    15,
+                    color: muted,
+                  ),
+              ],
+              if (busy) const LinearProgressIndicator(),
+              if (message != null)
+                Semantics(liveRegion: true, child: Text(message!)),
             ],
-            if (busy) const LinearProgressIndicator(),
-            if (message != null)
-              Semantics(liveRegion: true, child: Text(message!)),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

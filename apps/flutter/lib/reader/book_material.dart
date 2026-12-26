@@ -12,6 +12,7 @@ import 'front/about_sheet.dart';
 import 'front/series_order.dart';
 import 'i18n/language.dart';
 import 'i18n/language_names.dart';
+import 'notes/placed.dart';
 
 class BookSynopsis extends StatelessWidget {
   const BookSynopsis(
@@ -333,7 +334,10 @@ class BookNotes extends StatelessWidget {
         for (final note in detail.notes)
           Builder(
             builder: (c) {
-              final chapter = note['chapter'] as String? ?? '';
+              final chapter = placeLabel(
+                c.words,
+                note['chapter'] as String? ?? '',
+              );
               final quote = note['quote'] as String?;
               final raw = note['body'] as String? ?? '';
               final words = raw == quote ? null : noteWords(raw);

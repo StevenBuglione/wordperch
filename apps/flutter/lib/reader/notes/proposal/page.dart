@@ -11,6 +11,7 @@ import '../../../ui/readable_text.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
+import '../placed.dart';
 import 'card.dart';
 import 'words.dart';
 
@@ -336,7 +337,10 @@ class _Selected extends StatelessWidget {
         spacing: 6,
         children: [
           text(
-            [if (n.location.isNotEmpty) n.location, kind].join('  ·  '),
+            [
+              if (n.location.isNotEmpty) n.placeIn(context.words),
+              kind,
+            ].join('  ·  '),
             13,
             color: muted,
           ),

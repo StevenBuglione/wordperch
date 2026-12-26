@@ -11,6 +11,7 @@ import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../notes/placed.dart';
 import '../search/result_tiles.dart';
 import '../search/results_model.dart';
 import '../shelves.dart';
@@ -388,13 +389,10 @@ class _FoundNote extends StatelessWidget {
       previewed(withoutGaps(said.front)),
       previewed(withoutGaps(said.back)),
     ].where((line) => line.isNotEmpty).join('\n');
-    final chapter = note['chapter']?.toString() ?? '';
+    final chapter = notePlace(context.words, note);
     final place = [
       ?note['bookTitle'] as String?,
-      if (chapter.isNotEmpty &&
-          !chapter.contains('/') &&
-          !chapter.contains('.htm'))
-        chapter,
+      if (chapter.isNotEmpty) chapter,
     ].join(', ');
     final marked = quote.isEmpty ? '' : '“$quote”';
     final title = note['title'] as String? ?? '';
