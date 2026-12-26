@@ -13,15 +13,14 @@ pub(super) async fn name<S: Services>(api: &Arc<Api<S>>, detail: &mut BookDetail
     let Some(edition) = detail.book.edition_id.clone() else {
         return;
     };
-    let Some(contents) = contents::of_edition(api, &edition).await else {
-        return;
-    };
-    name_sections(&contents, &mut detail.sections);
-    detail.contents = rows(&contents, &detail.sections);
-    detail.book.chapter_title = detail.book.section_href.as_ref().and_then(|href| {
-        let offset = usize::try_from(detail.book.offset).unwrap_or(0);
-        Some(contents.at(href, offset)?.title.clone())
-    });
+    if let Some(contents) = contents::of_edition(api, &edition).await {
+        name_sections(&contents, &mut detail.sections);
+        detail.contents = rows(&contents, &detail.sections);
+        detail.book.chapter_title = detail.book.section_href.as_ref().and_then(|href| {
+            let offset = usize::try_from(detail.book.offset).unwrap_or(0);
+            Some(contents.at(href, offset)?.title.clone())
+        });
+    }
     let printed = contents::printed(api, &edition).await;
     detail.printed_chapters = printed.iter().filter_map(start).collect();
     say_printed(&edition, printed, &mut detail.book);

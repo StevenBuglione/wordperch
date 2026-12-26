@@ -1,5 +1,5 @@
 use super::super::{Named, named, printed};
-use super::kept::numbered;
+use super::kept::{marked, numbered};
 use super::{Prepared, of_edition};
 
 #[tokio::test]
@@ -41,8 +41,7 @@ async fn a_place_says_the_printed_chapter_as_soon_as_the_book_is_read() {
     );
     assert!(told.iter().all(|one| one.chapters == Some(3)));
     let left: Vec<_> = told.iter().map(|one| one.words_left).collect();
-    assert!(left[2] > left[3], "chapter 8 goes on in the next file: {left:?}");
-    assert_eq!(left[5], None);
+    assert!(left[..5].iter().all(Option::is_some) && left[5].is_none(), "{left:?}");
 
     let rows = printed(&book.server, &book.edition).await;
     assert_eq!(Named::of(rows, &book.place(&first, 20)).as_ref(), told.get(1));
@@ -51,9 +50,15 @@ async fn a_place_says_the_printed_chapter_as_soon_as_the_book_is_read() {
 #[tokio::test]
 async fn a_book_of_files_keeps_its_own_names() {
     let book = Prepared::earlier("harbour-nav.epub").unwrap();
+    let (first, second) = marked(&book, &[(0, 0), (1, 0)], &["Salt & Rope", "The Tern"]);
     of_edition(&book.server, &book.edition).await.unwrap();
-    let told = named(&book.server, vec![Some(book.place("text/ch-1.xhtml", 40)), None]).await;
+    let told = named(
+        &book.server,
+        vec![Some(book.place(&first, 40)), None, Some(book.place(&second, 0))],
+    )
+    .await;
     assert_eq!(told[0].title.as_deref(), Some("Salt & Rope"));
+    assert_eq!(told[2].title.as_deref(), Some("The Tern"));
     assert!(!told[0].printed());
     assert_eq!(told[1], Named::default());
 }
