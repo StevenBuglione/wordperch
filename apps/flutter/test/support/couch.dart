@@ -45,6 +45,7 @@ class Couch {
     Map<String, Object> replies = const {},
     Map<String, String> settings = const {},
     double textScale = 1,
+    void Function(StudioLibrary library)? before,
   }) async {
     screen(tester);
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -55,7 +56,9 @@ class Couch {
       ...settings,
     });
     await storage.isolate(() async {
-      final Api api = StudioLibrary('standard').open(
+      final library = StudioLibrary('standard');
+      before?.call(library);
+      final Api api = library.open(
         tv: true,
         wrap: (inner) => SampleReplies(inner, {
           for (final MapEntry(:key, :value) in replies.entries) key: value,

@@ -31,47 +31,50 @@ class HelperShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = helper.card;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FrontHeading(helper.name_, open: () => _page(context)),
-        if (card.quote case final quote?)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-            child: Press(
-              [quote.text, ?quote.book?.title].join(', '),
-              () => switch (quote.book) {
-                final book? => _book(context, book),
-                null => _page(context),
-              },
-              SizedBox(
-                width: double.infinity,
-                child: HelperQuoteFace(quote.text, quote.book),
+    return Padding(
+      padding: const EdgeInsets.only(top: 46),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FrontHeading(helper.name_, open: () => _page(context)),
+          if (card.quote case final quote?)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+              child: Press(
+                [quote.text, ?quote.book?.title].join(', '),
+                () => switch (quote.book) {
+                  final book? => _book(context, book),
+                  null => _page(context),
+                },
+                SizedBox(
+                  width: double.infinity,
+                  child: HelperQuoteFace(quote.text, quote.book),
+                ),
+                radius: UiCorner.group,
+                grow: false,
               ),
-              radius: UiCorner.group,
-              grow: false,
+            )
+          else if (card.books.isNotEmpty)
+            HelperCovers(
+              session,
+              card.books,
+              (book) => _book(context, book),
+              height: 168,
+              named: true,
+              keep: ('home', helper.id),
+            )
+          else if (card.empty case final words?)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+              child: text(
+                words,
+                PhoneText.body.size,
+                height: 1.35,
+                color: quiet(context),
+              ),
             ),
-          )
-        else if (card.books.isNotEmpty)
-          HelperCovers(
-            session,
-            card.books,
-            (book) => _book(context, book),
-            height: 168,
-            named: true,
-            keep: ('home', helper.id),
-          )
-        else if (card.empty case final words?)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-            child: text(
-              words,
-              PhoneText.body.size,
-              height: 1.35,
-              color: quiet(context),
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

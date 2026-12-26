@@ -70,7 +70,7 @@ class _HelpersPageState extends State<HelpersPage> {
   @override
   Widget build(BuildContext context) => PushedPage(
     ReachTop(
-      heading: GroupTop(context.words.helpersTitle),
+      heading: HelperTop(GroupTop(context.words.helpersTitle)),
       (context, status) => RefreshIndicator(
         edgeOffset: status,
         onRefresh: _load,

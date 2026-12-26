@@ -74,7 +74,10 @@ class _CouchHelperState extends State<CouchHelper> {
     };
     return room == null
         ? const SizedBox.shrink()
-        : Padding(padding: const EdgeInsets.only(bottom: 80), child: room);
+        : Padding(
+            padding: EdgeInsets.only(bottom: _card.quote == null ? 80 : 0),
+            child: room,
+          );
   }
 
   Widget _quote(HelperQuote quote) {
@@ -90,17 +93,29 @@ class _CouchHelperState extends State<CouchHelper> {
       least: 300,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 70, vertical: 50),
-        child: SizedBox(
-          width: double.infinity,
-          child: SaidByBook(said, switch (said.length) {
-            <= 130 => 50,
-            <= 300 => 42,
-            _ => 34,
-          }, from),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: SaidByBook(said, switch (said.length) {
+                <= 130 => 50,
+                <= 300 => 42,
+                _ => 34,
+              }, from),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  String? _under(BuildContext context, HelperBook book) =>
+      switch (book.progressPercent) {
+        final percent? => context.words.libraryPercentRead(percent),
+        null => book.day ?? book.length,
+      };
 
   Widget _books(BuildContext context) {
     final books = _card.books;
@@ -130,12 +145,7 @@ class _CouchHelperState extends State<CouchHelper> {
             height: cover.height,
             name: (i) => presses(i)
                 ? '$name, ${press!.words}'
-                : [
-                    at(i).title,
-                    ?at(i).author,
-                    ?at(i).day,
-                    ?at(i).length,
-                  ].join(', '),
+                : helperBookName(context, at(i)),
             open: (i) => presses(i) ? unawaited(_press(press!)) : _book(at(i)),
             cell: (context, i) => presses(i)
                 ? AllCell(press!.words)
@@ -143,7 +153,7 @@ class _CouchHelperState extends State<CouchHelper> {
                     widget.session,
                     coverOf(at(i)),
                     cover.width,
-                    says: at(i).day ?? at(i).length,
+                    says: _under(context, at(i)),
                   ),
           ),
         ],

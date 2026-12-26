@@ -159,7 +159,7 @@ class _HelperPageState extends State<HelperPage> {
   @override
   Widget build(BuildContext context) => PushedPage(
     ReachTop(
-      heading: GroupTop(_helper?.name_ ?? ''),
+      heading: HelperTop(GroupTop(_helper?.name_ ?? '')),
       (context, status) => switch (_helper) {
         final helper? => _shown(context, helper, status),
         null => Padding(
@@ -439,7 +439,7 @@ class _First extends StatelessWidget {
       ],
     );
     return Press(
-      [?book.day, book.title, ?book.author, ?book.length].join(', '),
+      helperBookName(context, book),
       open,
       giant
           ? Column(

@@ -101,16 +101,19 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
   @override
   Widget build(BuildContext context) => PushedPage(
     ReachTop(
-      heading: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 3),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: GlassSurface(
-            child: circle(
-              context.words.commonClose,
-              Icons.close_rounded,
-              () => Navigator.maybePop(context),
-              flat: true,
+      heading: HelperTop(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 3),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            heightFactor: 1,
+            child: GlassSurface(
+              child: circle(
+                context.words.commonClose,
+                Icons.close_rounded,
+                () => Navigator.maybePop(context),
+                flat: true,
+              ),
             ),
           ),
         ),
@@ -296,12 +299,16 @@ class _Three extends StatelessWidget {
   final LibrarySession session;
   final List<HelperBook> books;
 
-  Widget _side(int at) => Expanded(
+  Widget _side(BuildContext context, int at) => Expanded(
     child: books.length > at
         ? Align(
             alignment: at == 1 ? Alignment.centerRight : Alignment.centerLeft,
-            child: Opacity(
-              opacity: .5,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                color: Tones.of(context).canvas.withValues(alpha: .5),
+                borderRadius: BorderRadius.circular(3),
+              ),
               child: SeatedCover(session, coverOf(books[at]), 120, widest: 84),
             ),
           )
@@ -314,9 +321,9 @@ class _Three extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: 22,
       children: [
-        _side(1),
+        _side(context, 1),
         SeatedCover(session, coverOf(books.first), 226, widest: 170),
-        _side(2),
+        _side(context, 2),
       ],
     ),
   );

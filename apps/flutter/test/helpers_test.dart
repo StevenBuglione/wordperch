@@ -1,0 +1,263 @@
+import 'dart:convert';
+
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/helpers/list_page.dart';
+import 'package:wordperch_playground/reader/helpers/on_home.dart';
+import 'package:wordperch_playground/reader/helpers/page.dart';
+import 'package:wordperch_playground/studio/sample_helpers.dart';
+
+import 'support/helpers.dart';
+import 'support/phone_tour.dart';
+
+const _phone = Size(402, 874);
+
+void _tour(
+  String says,
+  Future<void> Function(PhoneTour tour, SampleHelpers helpers) body, {
+  Map<String, Object> replies = const {},
+  double textScale = 1,
+  String state = 'standard',
+}) => testWidgets(says, (tester) async {
+  deviceIn(tester, 'America/New_York');
+  await PhoneTour.run(
+    tester,
+    screen: _phone,
+    replies: replies,
+    textScale: textScale,
+    state: state,
+    (tour) => body(tour, tour.library.helpers),
+  );
+});
+
+Future<void> _list(PhoneTour tour) async {
+  tour.start(openHelpers(tour.context, tour.session));
+  await tour.settle();
+}
+
+Future<void> _back(PhoneTour tour) async {
+  Navigator.pop(tour.context);
+  await tour.settle();
+}
+
+List<String> _ofMe(Object? sent) => [
+  for (final change in (sent! as Map)['changes'] as List)
+    '${(change as Map)['place']}=${change['value']}',
+];
+
+void main() {
+  _tour('an example is previewed, turned and kept', (tour, helpers) async {
+    await _list(tour);
+    await tour.tap('Sunday pick');
+    expect(tour.labels, contains('Nothing happens until you keep it'));
+    expect(helpers.home!['cards'], isEmpty);
+    await tour.tap('How long an evening is: three hours');
+    await tour.tap('four hours');
+    await tour.tap('Which collection: your books');
+    await tour.tap('Rainy days, 6 books');
+    expect(helpers.home!['cards'], isEmpty);
+    await tour.tap('Keep');
+    expect(find.byType(HelperPage), findsOneWidget);
+    expect(tour.labels, contains('Which collection: Rainy days'));
+    expect(tour.labels, contains('How long an evening is: four hours'));
+    expect(helpers.home!['cards'], hasLength(1));
+    await _back(tour);
+    expect(find.byType(HelpersPage), findsOneWidget);
+    expect(tour.labels, contains('More to try'));
+  });
+
+  _tour('a helper is pressed, taken back, paused and removed', (
+    tour,
+    helpers,
+  ) async {
+    final id = helpers.keep('sunday-pick');
+    await _list(tour);
+    await tour.tapStarting('Sunday pick');
+    await tour.tap('Pick another');
+    expect(tour.labels, contains('Sundays before'));
+    await tour.tap('Changes');
+    await tour.tap('Take it back');
+    expect(tour.labels, contains('Taken back'));
+    await _back(tour);
+    await tour.tap('Remove');
+    await tour.tap('Pause it instead');
+    expect(tour.labels, contains('Paused'));
+    await tour.tap('Remove');
+    expect(tour.labels, isNot(contains('Pause it instead')));
+    await tour.tap('Cancel');
+    expect(
+      (helpers.reply('GET', 'me/helpers/$id', {})! as Map)['state'],
+      'paused',
+    );
+    await tour.tap('Remove');
+    await tour.tap('Remove');
+    expect(find.byType(HelpersPage), findsOneWidget);
+    expect(helpers.reply('GET', 'me/helpers/$id', {}), isNull);
+  });
+
+  _tour('a changed word can go back to how it was', (tour, helpers) async {
+    helpers.keep('sunday-pick');
+    await _list(tour);
+    await tour.tapStarting('Sunday pick');
+    await tour.tap('Which day: Sunday');
+    await tour.tap('Friday');
+    expect(tour.labels, contains('Which day: Friday'));
+    await tour.tap('Changes');
+    await tour.tap('Use this again');
+    await _back(tour);
+    expect(tour.labels, contains('Which day: Sunday'));
+  });
+
+  _tour('a helper that lost its collection asks for another', (
+    tour,
+    helpers,
+  ) async {
+    helpers
+      ..keep('sunday-pick')
+      ..loses = true;
+    await _list(tour);
+    expect(tour.labels, contains('Which collection now?'));
+    await tour.tapStarting('Sunday pick');
+    expect(tour.labels, contains('Sunday pick is waiting for you'));
+    expect(tour.labels, isNot(contains('Pick another')));
+    helpers.loses = false;
+    await tour.tap('Short and strange, 3 books');
+    expect(tour.labels, contains('Which collection: Short and strange'));
+    expect(tour.labels, contains('Pick another'));
+  });
+
+  _tour('Home asks once and remembers the answer', (tour, helpers) async {
+    helpers.offered = true;
+    await tour.session.lookAgain();
+    await tour.settle();
+    expect(find.byType(HelperOffer), findsOneWidget);
+    await tour.tap('No, thanks');
+    expect(helpers.home!['offer'], false);
+    await tour.session.lookAgain();
+    await tour.settle();
+    expect(tour.labels, isNot(contains('A short book every Sunday?')));
+  });
+
+  _tour('Home shows what a helper found and opens its page', (
+    tour,
+    helpers,
+  ) async {
+    helpers.keep('nearly-done');
+    await tour.session.lookAgain();
+    await tour.settle();
+    await tour.tap('Nearly done');
+    expect(find.byType(HelperPage), findsOneWidget);
+  });
+
+  _tour('Settings leads to them', (tour, helpers) async {
+    await tour.tap('Account');
+    await tour.tapStarting('Helpers');
+    expect(find.byType(HelpersPage), findsOneWidget);
+  });
+
+  _tour(
+    'an account without helpers sees no way to them',
+    (tour, _) async {
+      await tour.tap('Account');
+      expect(tour.labels, contains('Theme & text'));
+      expect(tour.labels, isNot(contains('Helpers')));
+    },
+    replies: {
+      'me': {
+        'id': 'u',
+        'name': 'Reader',
+        'role': 'reader',
+        'permissions': {'intelligence': true},
+      },
+    },
+  );
+
+  final sent = <Object?>[];
+  _tour(
+    'a preview that no longer holds is looked at again',
+    (tour, _) async {
+      await _list(tour);
+      await tour.tap('Sunday pick');
+      await tour.tap('Which day: Sunday');
+      await tour.tap('Friday');
+      await tour.tap('Keep');
+      expect(find.byType(HelperPage), findsNothing);
+      expect(tour.labels, contains('Keep'));
+      expect(_ofMe(sent.single), ['day=friday']);
+      expect((sent.single! as Map)['zone'], 'America/New_York');
+    },
+    replies: {
+      'POST me/helpers': (http.BaseRequest request) {
+        sent.add(jsonDecode((request as http.Request).body));
+        return http.Response('{"code":"helper_changed"}', 409);
+      },
+    },
+  );
+
+  _tour('a message opens its helper and can pause it', (tour, helpers) async {
+    await tour.visit(['inbox']);
+    await tour.tap('Pause Sunday pick');
+    expect(
+      (helpers.reply('GET', 'me/helpers/sample-helper-1', {})! as Map)['state'],
+      'paused',
+    );
+    await tour.tapStarting('Sunday pick');
+    expect(find.byType(HelperPage), findsOneWidget);
+  }, state: 'helped');
+
+  _tour('the admin turns them off for everybody', (tour, helpers) async {
+    await tour.visit(['admin', 'helpers']);
+    await tour.tap('Readers can have helpers');
+    expect(helpers.on, isFalse);
+    expect(tour.labels, isNot(contains('Alex Reader')));
+  }, state: 'owner');
+
+  testWidgets('a sentence is read whole, then word by word', (tester) async {
+    final handle = tester.ensureSemantics();
+    deviceIn(tester, 'UTC');
+    await PhoneTour.run(tester, screen: _phone, state: 'standard', (
+      tour,
+    ) async {
+      await _list(tour);
+      await tour.tap('Sunday pick');
+      final sentence = tester.getSemantics(
+        find.bySemanticsLabel(RegExp('^Every Sunday at')),
+      );
+      final words = <String>[];
+      sentence.visitChildren((word) {
+        words.add(word.label);
+        expect(word.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        return true;
+      });
+      expect(words, [
+        'Which day: Sunday',
+        'What time: 4:00 PM',
+        'Which collection: your books',
+        'How long an evening is: three hours',
+      ]);
+    });
+    handle.dispose();
+  });
+
+  for (final scale in [2.0, 3.1]) {
+    _tour('the largest letters keep every page whole at $scale', (
+      tour,
+      helpers,
+    ) async {
+      for (final one in ['sunday-pick', 'morning-line', 'nearly-done']) {
+        helpers.keep(one);
+      }
+      await _list(tour);
+      for (final name in ['Sunday pick', 'A line', 'Nearly done']) {
+        await tour.tapStarting(name);
+        await tour.tap('Changes');
+        await _back(tour);
+        await tour.tap('Remove');
+        await tour.tap('Cancel');
+        await _back(tour);
+      }
+    }, textScale: scale);
+  }
+}

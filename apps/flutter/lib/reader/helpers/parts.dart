@@ -19,6 +19,15 @@ CoverRef coverOf(HelperBook book) => CoverRef(
   percent: book.progressPercent ?? 0,
 );
 
+String helperBookName(BuildContext context, HelperBook book) => [
+  ?book.day,
+  book.title,
+  ?book.author,
+  ?book.length,
+  if (book.progressPercent case final percent?)
+    context.words.libraryPercentRead(percent),
+].join(', ');
+
 String helperProblem(BuildContext context, Object error) => switch (error) {
   ApiFailure(code: 'helpers_off') => context.words.helpersTurnedOff,
   ApiFailure(code: 'helpers_full') => context.words.helpersEnough,
@@ -30,10 +39,9 @@ Future<T?> pushHelper<T>(
   Widget page, {
   bool instead = false,
 }) {
-  final route = ModalRoute.of(context);
   final next = SettingsDetail<T>(
     builder: (_) => page,
-    sheet: route is SettingsDetail && route.sheet,
+    sheet: staysInSettingsSheet(context),
     reduced: MediaQuery.disableAnimationsOf(context),
   );
   final navigator = Navigator.of(context);
@@ -56,6 +64,17 @@ Future<void> openHelperBook(
   } on Object catch (error) {
     if (context.mounted) toast(context, helperProblem(context, error));
   }
+}
+
+class HelperTop extends StatelessWidget {
+  const HelperTop(this.row, {super.key});
+  final Widget row;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: inSettingsSheet(context) ? 10 : 0),
+    child: row,
+  );
 }
 
 class HelperButton extends StatelessWidget {
@@ -124,7 +143,7 @@ class HelperButton extends StatelessWidget {
             enabled: false,
             label: name,
             excludeSemantics: true,
-            child: face,
+            child: busy ? face : Opacity(opacity: .4, child: face),
           )
         : Press(name, act, face, radius: 27, grow: false);
   }
@@ -212,7 +231,7 @@ class HelperCovers extends StatelessWidget {
       children: [
         for (final book in books)
           Press(
-            [book.title, ?book.author, ?book.length, ?book.day].join(', '),
+            helperBookName(context, book),
             () => open(book),
             named ? _named(context, book) : _cover(book),
             radius: UiCorner.small,
