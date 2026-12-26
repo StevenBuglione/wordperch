@@ -115,7 +115,7 @@ class NoteDetail extends StatelessWidget {
     final page = ReachTop(
       fades: !d.mobile,
       (context, status) => ColoredBox(
-        color: split || d.roomy
+        color: split || d.abreast
             ? Colors.transparent
             : d.mobile
             ? t.navigationCanvas
@@ -236,7 +236,7 @@ class NoteDetail extends StatelessWidget {
             return NoteTabs(
               session,
               note.note,
-              preview,
+              d.abreast ? StudyMotion(preview) : preview,
               heading: d.roomy && !tiny
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -264,7 +264,7 @@ class NoteDetail extends StatelessWidget {
         ),
       ),
     );
-    return d.mobile ? StudyMotion(page) : page;
+    return d.mobile && !d.abreast ? StudyMotion(page) : page;
   }
 }
 
