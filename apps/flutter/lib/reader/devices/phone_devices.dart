@@ -101,6 +101,7 @@ class _PhoneDevices extends State<PhoneDevices> {
     final connected = await openSettingsForm<bool>(
       context,
       ConnectTvPage(widget.session.api, code: code),
+      height: 340,
     );
     if (connected != true || !mounted) return;
     refresh();

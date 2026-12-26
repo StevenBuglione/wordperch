@@ -10,6 +10,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../perch/look.dart';
 import '../perch/pieces.dart' show PerchGroup;
+import 'pane.dart';
 import 'phone_switch.dart';
 import 'route.dart';
 
@@ -55,13 +56,19 @@ class PhoneGroup extends StatelessWidget {
         children: [
           if (title case final heading?)
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 18, 8),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                20,
+                SettingsPane.holds(context) ? 0 : 4,
+                18,
+                8,
+              ),
               child: Semantics(
                 header: true,
                 container: true,
                 child: text(
                   heading,
                   PhoneType.heading,
+                  height: SettingsPane.holds(context) ? 1.3 : 1.26,
                   weight: FontWeight.w500,
                   tracking: -.2,
                   color: muted,

@@ -9306,5 +9306,13 @@
   "wideSavedNone": {
     "en": "None on this device yet",
     "es": "Ninguno en este dispositivo todavía"
+  },
+  "widePluginUpdates": {
+    "en": "Updates ready: %1$d",
+    "es": "Actualizaciones listas: %1$d"
+  },
+  "widePluginUpdatesSee": {
+    "en": "See updates",
+    "es": "Ver actualizaciones"
   }
 }

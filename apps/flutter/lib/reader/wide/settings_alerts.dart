@@ -108,7 +108,7 @@ class _News extends StatelessWidget {
     final paper = Tones.of(context) == Tones.paper;
     final ink = paper ? const Color(0xff1c1c1e) : Colors.white;
     return AnimatedOpacity(
-      opacity: on ? 1 : .34,
+      opacity: on ? 1 : .42,
       duration: motion(context, 260),
       child: AnimatedScale(
         scale: on ? 1 : .96,

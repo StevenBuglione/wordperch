@@ -212,7 +212,9 @@ class PhoneSettingsPage extends StatelessWidget {
     final d = displayOf(context);
     final short = d.short;
     final paned = SettingsPane.holds(context);
-    final edge = d.roomy && !paned ? math.max(16.0, (d.w - 760) / 2) : 16.0;
+    final edge = d.roomy && !paned && !SettingsForm.holds(context)
+        ? math.max(16.0, (d.w - 760) / 2)
+        : 16.0;
     final base = preferenceBackground(context, sheet: sheet);
     return Scaffold(
       backgroundColor: base,
@@ -273,10 +275,13 @@ class SettingsHeading extends StatelessWidget {
 
   Widget _back(BuildContext context, String label) {
     if (SettingsPane.startsAt(context)) return const SizedBox(width: 44);
+    final form =
+        SettingsForm.holds(context) &&
+        ModalRoute.of(context) is! SettingsDetail;
     final button = GlassSurface(
       child: circle(
-        label,
-        Icons.arrow_back_ios_new,
+        form ? context.words.commonClose : label,
+        form ? Icons.close_rounded : Icons.arrow_back_ios_new,
         () => Navigator.maybePop(context),
         flat: true,
       ),

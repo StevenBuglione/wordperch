@@ -7,7 +7,6 @@ import '../../data/ai_accounts.dart';
 import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../../ui/orb_light.dart' show OrbColors;
-import '../../ui/wp_symbol.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../i18n/language_names.dart';
@@ -92,7 +91,7 @@ class _AiAccountsCardState extends State<AiAccountsCard> {
           found.data?.all.isEmpty ?? true
               ? w.phoneAiAccounts
               : w.wideAiAllAccounts,
-          leading: const PlainTile(WpSymbol.plus, Color(0xff787880)),
+          leading: const LiveTile(ServerPlace.ai),
           open: () => unawaited(_open(aiAccountsPage(widget.session))),
         ),
       ], title: w.phoneAiAccounts),

@@ -44,6 +44,16 @@ class SettingsPane extends InheritedWidget {
       old.width != width;
 }
 
+class SettingsForm extends InheritedWidget {
+  const SettingsForm({required super.child, super.key});
+
+  static bool holds(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<SettingsForm>() != null;
+
+  @override
+  bool updateShouldNotify(SettingsForm old) => false;
+}
+
 class PanePlace extends StatelessWidget {
   const PanePlace(this.page, {super.key});
   final Widget page;
@@ -94,13 +104,18 @@ class PaneColumns extends StatelessWidget {
     this.second, {
     this.shares = (1, 1),
     this.apart = 24,
+    this.untitled = (false, false),
     super.key,
   });
   final List<Widget> first, second;
+  final (bool, bool) untitled;
   final (int, int) shares;
   final double apart;
 
   static const _least = 330.0;
+
+  static double titleRoom(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(15) * 1.3 + 8;
 
   static bool fit(BuildContext context, double width) =>
       width >=
@@ -109,9 +124,12 @@ class PaneColumns extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      Widget column(List<Widget> parts) => Column(
+      Widget column(List<Widget> parts, {bool lower = false}) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: parts,
+        children: [
+          if (lower) SizedBox(height: titleRoom(context)),
+          ...parts,
+        ],
       );
       if (!fit(context, box.maxWidth)) return column([...first, ...second]);
       return Row(
@@ -120,14 +138,45 @@ class PaneColumns extends StatelessWidget {
         children: [
           Expanded(
             flex: shares.$1,
-            child: FocusTraversalGroup(child: column(first)),
+            child: FocusTraversalGroup(
+              child: column(
+                first.isEmpty ? second : first,
+                lower: untitled.$1 && first.isNotEmpty,
+              ),
+            ),
           ),
           Expanded(
             flex: shares.$2,
-            child: FocusTraversalGroup(child: column(second)),
+            child: FocusTraversalGroup(
+              child: column(
+                first.isEmpty ? const [] : second,
+                lower: untitled.$2,
+              ),
+            ),
           ),
         ],
       );
     },
+  );
+}
+
+class PaneFlow extends StatelessWidget {
+  const PaneFlow(
+    this.usual, {
+    required this.head,
+    required this.first,
+    required this.second,
+    this.untitled = (false, false),
+    super.key,
+  });
+  final (bool, bool) untitled;
+  final List<Widget> usual, head, first, second;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: SettingsPane.holds(context)
+        ? [...head, PaneColumns(first, second, untitled: untitled)]
+        : usual,
   );
 }

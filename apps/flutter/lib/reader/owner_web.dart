@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
+import 'admin/place.dart';
 import 'components.dart';
 import 'owner_page.dart' deferred as admin;
 import 'settings/pane.dart';
@@ -18,7 +19,7 @@ class OwnerPage extends StatefulWidget implements BroadSettings {
   final String? initial;
 
   @override
-  bool get broad => initial == null;
+  bool get broad => broadPlace(initial);
 
   @override
   State<OwnerPage> createState() => _OwnerPageState();

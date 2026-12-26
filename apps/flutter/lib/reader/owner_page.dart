@@ -58,7 +58,7 @@ class OwnerPage extends StatefulWidget implements BroadSettings {
   final String? initial;
 
   @override
-  bool get broad => initial == null;
+  bool get broad => broadPlace(initial);
   @override
   State<OwnerPage> createState() => _OwnerPage();
 }
