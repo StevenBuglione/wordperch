@@ -10,6 +10,7 @@ mod claude_harness {
     mod early;
     mod image;
     mod kept_check;
+    mod launcher;
     mod plan;
     mod refusals;
     mod sign_in;
