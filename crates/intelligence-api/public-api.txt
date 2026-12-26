@@ -196,7 +196,7 @@ returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn standing (about 
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn whole < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < bool , D :: Failure >
 rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , Chinese , Japanese , WithoutSpaces , }
 rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub said : & 'a str , pub opens : bool , }
-rules::ahead::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : HashSet < String > , pub capital_nouns : bool , pub runs : Arc < HashSet < u64 > > , pub writing : Writing , forms : Arc < Forms > , }
+rules::ahead::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : HashSet < String > , pub capital_nouns : bool , pub runs : Arc < HashSet < u64 > > , pub writing : Writing , pub size : usize , forms : Arc < Forms > , }
 rules::ahead::# [derive (Debug , Clone , Default)] pub struct Met { words : HashSet < String > , aside : HashSet < String > , runs : HashSet < u64 > , forms : Arc < Forms > , up_to : i32 , }
 rules::ahead::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Past { Chapter (i32) , Words , Name (String) , Script (Option < String >) , Unsure (Option < String >) , Form (String) , Stranger (String) , }
 rules::ahead::const RUN: usize
@@ -306,6 +306,7 @@ rules::pages::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Chap
 rules::pages::# [derive (Debug , Clone , Default)] pub struct Pages { starts : Vec < usize > , chapters : BTreeMap < (i32 , bool) , ChapterSize > , whole : usize , }
 rules::pages::# [derive (Debug , Clone , PartialEq)] pub struct Slice { pub chapter : i32 , pub at : f64 , pub much : f64 , }
 rules::pages::impl Pages::fn chapters (& self) -> impl Iterator < Item = & ChapterSize >
+rules::pages::impl Pages::fn left (& self , ahead : usize) -> f64
 rules::pages::impl Pages::fn new (scope : & Scope) -> Self
 rules::pages::impl Pages::fn of (& self , scope : & Scope , names : & BookNames , wanted : impl Fn (& str) -> bool) -> Vec < Slice >
 rules::pages::impl Pages::fn place (& self , scope : & Scope , passage : usize , at : usize) -> Option < (i32 , f64) >
