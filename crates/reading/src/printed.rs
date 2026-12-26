@@ -98,6 +98,18 @@ fn stretches(db: &Connection, editions: &[String]) -> Result<HashMap<String, Vec
     Ok(found)
 }
 
+pub(crate) fn reached(db: &Connection, edition: &str, (href, offset): (&str, i32)) -> Result<Option<i32>> {
+    let chapters = chapters(db, edition)?;
+    if chapters.iter().all(|one| one.number.is_none()) {
+        return Ok(None);
+    }
+    let here = chapters
+        .iter()
+        .rposition(|one| one.href == href && one.offset <= offset);
+    let begun = here.and_then(|here| chapters.get(..=here)).unwrap_or_default();
+    Ok(Some(begun.iter().rev().find_map(|one| one.number).unwrap_or(0)))
+}
+
 pub(crate) fn chapter_at(db: &Connection, edition: &str, href: &str, offset: i32) -> rusqlite::Result<Option<i32>> {
     let number = db
         .query_row_cached(
