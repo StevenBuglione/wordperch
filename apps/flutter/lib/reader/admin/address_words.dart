@@ -55,3 +55,7 @@ bool asksForSignIn(ServerFault problem) =>
     note: w.addressStartingNote,
   ),
 };
+
+bool staysListed(ServerAddress found) =>
+    found.problem?.code != 'tailscale_removed' &&
+    (found.signedInUntil != null || found.origin != null);
