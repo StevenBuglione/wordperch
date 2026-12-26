@@ -15,41 +15,51 @@ use crate::Services;
 
 const FINISHED_PERCENT: i32 = 99;
 
-fn credited<S: Services>(
-    db: &Connection,
-    state: &State,
-    ask: &Ask,
-    books: &[&str],
-) -> wordperch_store::Result<(Writers, HashSet<String>)> {
+#[derive(Default)]
+struct Listed {
+    writers: Writers,
+    moved: HashSet<String>,
+    words: HashMap<String, i64>,
+}
+
+fn listed<S: Services>(db: &Connection, state: &State, ask: &Ask, books: &[&str]) -> wordperch_store::Result<Listed> {
     if !ask.source.ready() {
-        let found = S::LibraryCatalogQuery::view_writers(&ask.view, db, books)?;
-        return Ok((found, HashSet::new()));
+        return Ok(Listed {
+            writers: S::LibraryCatalogQuery::view_writers(&ask.view, db, books)?,
+            ..Listed::default()
+        });
     }
     let every = curated::every::<S>(state, db, ask.keeps)?;
     let libraries = ask.library_ids();
-    let mut found = Writers::new();
+    let mut found = Listed::default();
     let mut several = Vec::new();
-    let mut moved = HashSet::new();
     for id in books {
         let mut copies = every
             .copies(id)
-            .filter(|book| book.allowed(&libraries, ask.age, &ask.shown));
+            .filter(|book| book.allowed(&libraries, ask.age, &ask.shown))
+            .inspect(|book| {
+                if book.word_count > 0 {
+                    found.words.entry(book.id.clone()).or_insert(book.word_count);
+                }
+            });
         match (copies.next(), copies.next()) {
             (Some(_), Some(_)) => several.push(*id),
             (Some(only), None) if !only.credited.is_empty() => {
                 several.push(*id);
-                moved.insert(only.id.clone());
+                found.moved.insert(only.id.clone());
             }
             (Some(only), None) => {
-                found.insert(only.id.clone(), only.writers.clone());
+                found.writers.insert(only.id.clone(), only.writers.clone());
             }
             _ => {}
         }
     }
     if !several.is_empty() {
-        found.extend(S::LibraryCatalogQuery::view_writers(&ask.view, db, &several)?);
+        found
+            .writers
+            .extend(S::LibraryCatalogQuery::view_writers(&ask.view, db, &several)?);
     }
-    Ok((found, moved))
+    Ok(found)
 }
 
 pub(super) fn with_facts<S: Services>(
@@ -74,17 +84,22 @@ pub(super) fn with_facts<S: Services>(
             }
         }
     }
-    let (writers, moved) = match catalog {
-        Some((state, ask)) => credited::<S>(db, state, ask, &ids)?,
-        None => (HashMap::new(), HashSet::new()),
+    let listed = match catalog {
+        Some((state, ask)) => listed::<S>(db, state, ask, &ids)?,
+        None => Listed::default(),
     };
     let published = S::LibraryFirstPublished::first_published(db, &ids)?;
     for book in home.each_book() {
-        book.authors = writers
+        book.authors = listed
+            .writers
             .get(&book.id)
             .map_or_else(Vec::new, |writers| book_authors(writers));
-        if let Some(shown) = book.authors.first().filter(|_| moved.contains(&book.id)) {
+        if let Some(shown) = book.authors.first().filter(|_| listed.moved.contains(&book.id)) {
             book.author = Some(shown.name.clone());
+        }
+        if book.words.is_none_or(|words| words <= 0) {
+            let known = listed.words.get(&book.id);
+            book.words = known.and_then(|words| i32::try_from(*words).ok()).or(book.words);
         }
         book.first_published = published.get(&book.id).copied();
     }
