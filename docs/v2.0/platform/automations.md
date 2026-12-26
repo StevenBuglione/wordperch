@@ -68,8 +68,10 @@ Settings → Automations. A plugin can offer more targets as hooks.
   nothing goes beyond what the reader marked.
 - **Chapter names.** A webhook gets the name from the book's contents beside the number: `chapter.name` for a finished
   chapter, `highlight.chapterName` for a note. A Markdown export puts it above the notes. The names are only of chapters
-  the reader marked or finished, and a private book's finished chapter has none. A plugin's hook still gets the number
-  alone, because its event is part of the plugin contract.
+  the reader marked or finished, and a private book's finished chapter has none. A plugin's hook hears the name
+  when it exports `event-chapters` (plugin API 2.10): the host calls `named` just before `deliver`. The event itself is
+  as it was, so a plugin built before that works unchanged.
+  In Rust, write `wordperch_plugin::export!(MyPlugin, chapter_names)` and ask `wordperch_plugin::chapter_name(&event)`.
 - **Visibility.** Each event's book is checked again when it is sent, against the reader's libraries, the owner's
   narrowing and their age limit, as for an agent. A `book.added` goes only to readers who can see that book; the rest
   skip it.
