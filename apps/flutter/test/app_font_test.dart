@@ -75,10 +75,6 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await PhoneTour.run(tester, screen: phone, state: 'standard', (tour) async {
       await recap(tour);
-      final begin = find.text('Recap').last;
-      await tester.ensureVisible(begin);
-      await tester.tap(begin);
-      await tour.settle(40);
       expect(_bookWords(tester), isNotEmpty);
     });
   });

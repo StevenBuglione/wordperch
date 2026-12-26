@@ -409,23 +409,13 @@
     <string name="study_voice_device_speaker">El altavoz de este dispositivo</string>
     <!-- The personal recap's setup (#61). -->
     <string name="study_recap_looking">Revisando lo que has leído…</string>
-    <string name="study_recap_cover">Qué incluir</string>
-    <string name="study_recap_scope_chapter">Este capítulo</string>
-    <string name="study_recap_scope_since">Desde tu última lectura</string>
-    <string name="study_recap_scope_all">Todo hasta ahora</string>
-    <string name="study_recap_length">Extensión</string>
     <string name="study_recap_brief">Breve</string>
     <string name="study_recap_detailed">Detallado</string>
-    <string name="study_recap_perspective">Perspectiva</string>
-    <string name="study_recap_book_order">El orden del libro</string>
-    <string name="study_recap_privacy">Los resúmenes usan solo lo que has leído. No se envía nada hasta que eliges Resumen.</string>
     <!-- Where a recap ends: the reader's place. %1$d is a chapter number; %2$s is its title. -->
     <string name="study_recap_up_to">Hasta el capítulo %1$d</string>
     <string name="study_recap_up_to_titled">Hasta el capítulo %1$d, «%2$s»</string>
     <!-- %1$d is a chapter number; %2$s is its title. -->
-    <string name="study_chapter_titled">Capítulo %1$d, «%2$s»</string>
     <!-- A range of chapters, such as Chapters 3–5. -->
-    <string name="study_chapters_range">Capítulos %1$d–%2$d</string>
     <!-- What a model wrote that no passage supports is left out, and only counted. -->
     <plurals name="study_withheld">
         <item quantity="one">No se muestra: %1$d línea que los pasajes no respaldan</item>

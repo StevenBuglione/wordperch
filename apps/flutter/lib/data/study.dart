@@ -33,8 +33,6 @@ class Study {
   final String reader, book;
   Map<String, String> get _path => {'id': book};
   StudyRun start() => StudyRun._(this);
-  Future<Json> scopes() =>
-      api.get(Operation.readerRecapScopes, path: _path, reader: reader);
   Future<String> save(StudyPlan plan, int block, String format) async {
     final result = await ApiCalls(api).readerSaveParagraph(
       reader: reader,

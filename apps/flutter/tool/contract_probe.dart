@@ -257,7 +257,10 @@ Future<void> _probe(Uri server, String id) async {
     check(!(await notes.all(id)).any((i) => i.id == edit.id), 'deleted');
     stage = 'source-only study';
     final study = Study(api, user.id, id);
-    check((await study.scopes())['upTo'] == 1, 'recap fence');
+    final scopes = await ApiCalls(
+      api,
+    ).readerRecapScopes(id: id, reader: user.id);
+    check(scopes.upTo == 1, 'recap fence');
     final savedNote = (await notes.all(id)).first;
     for (final request in [
       {'mode': 'explain', 'noteId': savedNote.id, 'choice': 'source'},

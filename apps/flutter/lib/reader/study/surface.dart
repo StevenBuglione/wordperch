@@ -17,7 +17,6 @@ import '../settings/heading.dart';
 import 'layout.dart';
 import 'note_answer.dart';
 import 'place.dart';
-import 'recap.dart';
 import 'story.dart';
 
 class StudySurface extends StatefulWidget {
@@ -28,13 +27,9 @@ class StudySurface extends StatefulWidget {
     this.initial, {
     required this.onClose,
     this.note,
-    this.recapIntro,
-    this.onUnserved,
     super.key,
   });
   final Json? note;
-  final Widget? recapIntro;
-  final VoidCallback? onUnserved;
   final LibrarySession session;
   final String book, title;
   final Json initial;
@@ -54,7 +49,6 @@ class _StudySurfaceState extends State<StudySurface> {
   StudyPage? result;
   StudyRun? active;
   StudyPlan? plan;
-  Json? scopes;
   String? error;
   bool opening = false;
   bool originalNote = false;
@@ -65,18 +59,7 @@ class _StudySurfaceState extends State<StudySurface> {
   @override
   void initState() {
     super.initState();
-    if (request['mode'] == 'recap' &&
-        ![
-          'noteId',
-          'from',
-          'person',
-          'compareTo',
-          'operationId',
-        ].any((k) => request[k] != null)) {
-      unawaited(loadChoices());
-    } else {
-      unawaited(change(request));
-    }
+    unawaited(change(request));
   }
 
   @override
@@ -88,19 +71,6 @@ class _StudySurfaceState extends State<StudySurface> {
 
   void reset() {
     if (scroll.hasClients) scroll.jumpTo(0);
-  }
-
-  Future<void> loadChoices() async {
-    Json? choices;
-    try {
-      choices = await study.scopes();
-    } on ApiFailure catch (_) {}
-    if (!mounted) return;
-    if (choices?['upTo'] == null) {
-      await change(request);
-    } else {
-      setState(() => scopes = choices);
-    }
   }
 
   Future<void> change(
@@ -117,7 +87,6 @@ class _StudySurfaceState extends State<StudySurface> {
       returning = restore;
       canRestore = false;
       error = null;
-      scopes = null;
       result = null;
       plan = null;
       active = run;
@@ -145,14 +114,6 @@ class _StudySurfaceState extends State<StudySurface> {
       });
     } on Object catch (e) {
       if (!current()) return;
-      if (run.unserved &&
-          widget.onUnserved != null &&
-          restore == null &&
-          next == widget.initial &&
-          next['choice'] == null) {
-        widget.onUnserved!();
-        return;
-      }
       setState(() {
         result = null;
         originalNote =
@@ -261,20 +222,10 @@ class _StudySurfaceState extends State<StudySurface> {
 
   Widget content(bool tv) {
     final page = result;
-    final scope = scopes;
     final size = tv ? 25.0 : 17.0;
     void source() => change({...request, 'choice': 'source', 'restart': false});
     if (originalNote) {
       return NoteAnswer(widget.session, widget.note!, read, widget.onClose);
-    }
-    if (scope != null) {
-      return RecapSetup(
-        request,
-        scope,
-        change,
-        title: widget.title,
-        intro: widget.recapIntro,
-      );
     }
     final failed = error != null || page?.failed == true;
     if (failed || page?.message != null) {

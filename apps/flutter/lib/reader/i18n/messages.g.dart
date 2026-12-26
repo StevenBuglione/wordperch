@@ -6435,9 +6435,7 @@ class ReaderStrings {
   String get studyChapterComplete => _language == 'es' ? "Capítulo terminado" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ çöɱþļéţé ŏñé ţ⟧" : "Chapter complete";
   String studyChapterCompleteN(Object? v1) => _language == 'es' ? "Capítulo $v1 terminado" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1 çöɱþļéţé ŏñé ţ⟧" : "Chapter $v1 complete";
   String studyChapterOriginal(Object? v1) => _language == 'es' ? "Capítulo $v1 · Pasaje original" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1 · Öŕîĝîñåļ þåššåĝé ŏñé ţŵŏ⟧" : "Chapter $v1 · Original passage";
-  String studyChapterTitled(Object? v1, Object? v2) => _language == 'es' ? "Capítulo $v1, «$v2»" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1, ‘$v2’ ŏñé⟧" : "Chapter $v1, ‘$v2’";
   String studyChapterYourHighlight(Object? v1) => _language == 'es' ? "Capítulo $v1  ·  Tu resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1  ·  Ýöûŕ ĥîĝĥļîĝĥţ ŏñé ţŵŏ⟧" : "Chapter $v1  ·  Your highlight";
-  String studyChaptersRange(Object? v1, Object? v2) => _language == 'es' ? "Capítulos $v1–$v2" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕš $v1–$v2 ŏñé⟧" : "Chapters $v1–$v2";
   String studyCharactersCount(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2 caracteres" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 çĥåŕåçţéŕš ŏñé⟧" : "$v1 of $v2 characters";
   String get studyCheckAgain => _language == 'es' ? "Comprobar de nuevo" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ åĝåîñ ŏñé⟧" : "Check again";
   String get studyChecking => _language == 'es' ? "Comprobando…" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķîñĝ… ŏñé⟧" : "Checking…";
@@ -6602,17 +6600,9 @@ class ReaderStrings {
   String get studyReadingPassage => _language == 'es' ? "Leyendo tu pasaje…" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ ýöûŕ þåššåĝé… ŏñé ţŵ⟧" : "Reading your passage…";
   String studyRecallPassage(Object? v1) => _language == 'es' ? "Recuerda el pasaje del capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçåļļ ţĥé þåššåĝé ƒŕöɱ Çĥåþţéŕ $v1 ŏñé ţŵŏ ţĥ⟧" : "Recall the passage from Chapter $v1";
   String get studyRecap => _language == 'es' ? "Resumen" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçåþ ŏñ⟧" : "Recap";
-  String get studyRecapBookOrder => _language == 'es' ? "El orden del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƀööķ’š öŕđéŕ ŏñé ţ⟧" : "The book’s order";
   String get studyRecapBrief => _language == 'es' ? "Breve" : kDebugMode && _language == 'en-XA' ? "⟦Ɓŕîéƒ ŏñ⟧" : "Brief";
-  String get studyRecapCover => _language == 'es' ? "Qué incluir" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ţö çöʋéŕ ŏñé⟧" : "What to cover";
   String get studyRecapDetailed => _language == 'es' ? "Detallado" : kDebugMode && _language == 'en-XA' ? "⟦Đéţåîļéđ ŏñ⟧" : "Detailed";
-  String get studyRecapLength => _language == 'es' ? "Extensión" : kDebugMode && _language == 'en-XA' ? "⟦Ļéñĝţĥ ŏñ⟧" : "Length";
   String get studyRecapLooking => _language == 'es' ? "Revisando lo que has leído…" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķîñĝ åţ ŵĥåţ ýöû’ʋé ŕéåđ… ŏñé ţŵŏ⟧" : "Looking at what you’ve read…";
-  String get studyRecapPerspective => _language == 'es' ? "Perspectiva" : kDebugMode && _language == 'en-XA' ? "⟦Þéŕšþéçţîʋé ŏñé⟧" : "Perspective";
-  String get studyRecapPrivacy => _language == 'es' ? "Los resúmenes usan solo lo que has leído. No se envía nada hasta que eliges Resumen." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçåþš ûšé öñļý ŵĥåţ ýöû’ʋé ŕéåđ. Ñöţĥîñĝ îš šéñţ ûñţîļ ýöû çĥööšé Ŕéçåþ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "Recaps use only what you’ve read. Nothing is sent until you choose Recap.";
-  String get studyRecapScopeAll => _language == 'es' ? "Todo hasta ahora" : kDebugMode && _language == 'en-XA' ? "⟦Éʋéŕýţĥîñĝ šö ƒåŕ ŏñé ţ⟧" : "Everything so far";
-  String get studyRecapScopeChapter => _language == 'es' ? "Este capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš çĥåþţéŕ ŏñé⟧" : "This chapter";
-  String get studyRecapScopeSince => _language == 'es' ? "Desde tu última lectura" : kDebugMode && _language == 'en-XA' ? "⟦Šîñçé ýöû ļåšţ ŕéåđ ŏñé ţŵ⟧" : "Since you last read";
   String studyRecapUpTo(Object? v1) => _language == 'es' ? "Hasta el capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ûþ ţö Çĥåþţéŕ $v1 ŏñé⟧" : "Up to Chapter $v1";
   String studyRecapUpToTitled(Object? v1, Object? v2) => _language == 'es' ? "Hasta el capítulo $v1, «$v2»" : kDebugMode && _language == 'en-XA' ? "⟦Ûþ ţö Çĥåþţéŕ $v1, ‘$v2’ ŏñé ţ⟧" : "Up to Chapter $v1, ‘$v2’";
   String get studyRecaps => _language == 'es' ? "Resúmenes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçåþš ŏñ⟧" : "Recaps";

@@ -791,9 +791,7 @@ class StudioLibrary {
       if (path == 'books/test/catch-up' && returns != null) {
         return returns!.reply(r.method, body);
       }
-      if (path.contains('/intelligence/') ||
-          path.endsWith('/study') ||
-          path.endsWith('/recap-scopes')) {
+      if (path.contains('/intelligence/') || path.endsWith('/study')) {
         if (state == 'restricted') return http.Response('{}', 403);
         final value = study.reply(path, body, i);
         if (value != null) return jsonReply(value);

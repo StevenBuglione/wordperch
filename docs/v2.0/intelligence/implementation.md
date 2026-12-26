@@ -165,19 +165,9 @@ The server passes on what an account's program shows of its thinking, in pieces,
 
 ### Personal recap (#61)
 
-A recap starts with a setup that sends nothing. `GET books/{id}/recap-scopes` reads the reader's own history and asks no model. The reader then makes three choices:
+[Catch me up](catch-up.md) took the place of the recap and its set-up, so the app no longer has either. A recap saved in the notebook still opens as a note. The server keeps `GET books/{id}/recap-scopes` and the recap task for older apps. The first asks no model.
 
-- **What to cover:** **This chapter**, **Since you last read** or **Everything so far**. The line beneath shows the boundary, for example "Chapters 4–7 · Up to Chapter 7, ‘The Doorway’".
-- **Length:** **Brief** or **Detailed**.
-- **Perspective:** **The book’s order**, or one of the people named at least twice so far.
-
-Only **Recap** prepares and runs the request. On TV the remote meets the scope, the length, the perspective and then **Recap**, in that order.
-
-**Since you last read** starts at the lowest chapter of the latest sitting. A sitting is the chapters completed within six hours of each other, counted back from the latest. Completion times can be out of chapter order. A completion past the reader's place is ignored. The request carries that first chapter as `from`, and the server keeps every source between it and the confirmed position. Following one person keeps only passages that name them as a whole word, in the book's order. A person never met in the range gets a plain message and no request to a model.
-
-The result names its scope above the title, for example "Since you last read · Chapters 4–7 · Duncan". A line the model wrote that no cited passage supports is left out. It is counted under **Not shown** and its text is never displayed. **Save moment** keeps the scope with the note, for example "Recap of chapters 4–7, following Duncan". Home shows it as **Saved recap**, and reopening it sends nothing. An older server without the scopes route runs the recap at once, as before.
-
-Select **People** on a recap or explanation to follow a name through its cited passages. Use the arrows to move through the matches in reading order. The count covers only passages in this answer. Highlighting marks the selected name in the original wording. **Together** shows names in the same passage without inferring a relationship.
+Select **People** on an explanation to follow a name through its cited passages. Use the arrows to move through the matches in reading order. The count covers only passages in this answer. Highlighting marks the selected name in the original wording. **Together** shows names in the same passage without inferring a relationship.
 
 Choose **Read passage** to open the book. Back returns to the selected person and passage or the moment you chose in Timeline. WordPerch [checks the original answer](qualification.md#returning-to-a-person-or-timeline) before restoring that view. Browsing passages leaves narration at its own position.
 

@@ -7,15 +7,6 @@ class SampleStudy {
   Object? reply(String path, Json request, int index) {
     final op =
         (request['operationId'] ?? request['session'] ?? 'sample') as String;
-    if (path.endsWith('/recap-scopes')) {
-      return {
-        'upTo': 1,
-        'current': {'from': 1, 'to': 1, 'title': 'The crossing'},
-        'people': [
-          if (index == 0) ...['Mara', 'Jory'],
-        ],
-      };
-    }
     if (path.endsWith('/intelligence/prepare')) {
       final mode = request['mode'] as String;
       _sessions[op] = request;

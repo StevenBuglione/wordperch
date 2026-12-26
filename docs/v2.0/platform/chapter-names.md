@@ -51,7 +51,7 @@ Three kinds of name are left out because they say nothing: a name without a lett
 | Contents and the reading screens | `contents`, `sections[].title` and `sections[].depth` in book detail. A TV gets the section names when it opens a book. |
 | The book's page and Home | `chapterTitle` beside `chapter` |
 | Bookmarks and highlights | `chapterTitle` beside `chapter` |
-| Recaps | The `title` of `recap-scopes`. Without a name it is still taken from the chapter's heading, as before. |
+| Recaps in older apps | The `title` of `recap-scopes`. Without a name it is still taken from the chapter's heading, as before. |
 
 All of these fields are optional, so an older app ignores them. These use the [printed number](#printed-numbers) only: highlight exports, automations, voice answers, notebook notes, and what WordPerch Intelligence is told about a book's sections. Names of chapters the reader hasn't reached can give the story away, so they aren't sent to a model.
 
