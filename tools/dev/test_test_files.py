@@ -60,6 +60,28 @@ class TestFilesTests(unittest.TestCase):
                 self.assertEqual(1, self.call("run")[0])
                 (self.root / name).unlink()
 
+    def test_a_dart_test_that_flutter_passes_over_is_refused(self):
+        flutter = '[[elsewhere]]\nby = "flutter test"\nfiles = ["apps/flutter/test/**"]\n'
+        self.table(flutter)
+        self.write("apps/flutter/test/one_test.dart", "void main() {}\n")
+        self.write("apps/flutter/test/glass_test.dart", "@Tags(['impeller'])\nlibrary;\nvoid main() {}\n")
+        self.write("apps/flutter/test/support/helper.dart", "void helps() {}\n")
+        self.assertEqual(0, self.call("check")[0])
+        for name, text, said in (("apps/flutter/test/spare.dart", "void main() {}\n", "named *_test.dart"),
+                                 ("apps/flutter/test/web_test.dart", "@TestOn('browser')\nlibrary;\n", "only for a browser"),
+                                 ("apps/flutter/test/shade_test.dart", '@Tags(["impeller"])\nlibrary;\n', "impeller tag"),
+                                 ("apps/flutter/test/tag_test.dart", "test('a', () {}, tags: 'impeller');\n", "impeller tag")):
+            with self.subTest(name=name):
+                self.write(name, text)
+                code, output = self.call("check")
+                self.assertEqual(1, code)
+                self.assertIn(name, output)
+                self.assertIn(said, output)
+                (self.root / name).unlink()
+        self.write("apps/flutter/test/web_test.dart", "@TestOn('browser')\nlibrary;\n")
+        self.table(flutter + '[[by_hand]]\nwhy = "needs a browser"\nfiles = ["apps/flutter/test/web_test.dart"]\n')
+        self.assertEqual(0, self.call("check")[0])
+
     def test_a_list_needs_reasons_and_real_files_and_no_repeats(self):
         self.write("tests/integration/phone.py", "")
         listed = '[[by_hand]]\nwhy = "%s"\nfiles = ["tests/integration/phone.py"%s]\n'

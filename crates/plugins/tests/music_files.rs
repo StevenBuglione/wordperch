@@ -15,6 +15,7 @@ use wordperch_music_api::contract::{ALBUM, Bench, PLAYLIST, Provider, SONGS, Tro
 use wordperch_music_api::{Failure, View, music_contract};
 
 const WAITS: Option<Failure> = Some(Failure::Busy(Some(60)));
+const REBUILDS: Option<Failure> = Some(Failure::Busy(Some(5)));
 
 fn open_inside(dir: &Path) -> usize {
     let open = fs::read_dir("/proc/self/fd").unwrap();
@@ -377,15 +378,29 @@ async fn emptied(home: &Home, view: View) {
     }
 }
 
+async fn gone(home: &Home, id: &str) {
+    let end = tokio::time::Instant::now() + Duration::from_secs(10);
+    loop {
+        let answer = refused(home, id).await;
+        if answer == Some(Failure::NotFound) {
+            return;
+        }
+        assert_eq!(answer, REBUILDS, "the albums are being put in order");
+        assert!(tokio::time::Instant::now() < end, "{id} is still busy");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
 #[tokio::test]
 async fn a_folder_taken_away_takes_its_songs_along() {
     let home = shelf().await;
     let track = home.named("Tide").await;
     home.lab.host.remove_folder(MUSIC, &home.folder().id).unwrap();
-    assert_eq!(refused(&home, &track.id).await, Some(Failure::NotFound));
+    gone(&home, &track.id).await;
     for view in [View::Tracks, View::Albums, View::Playlists] {
         emptied(&home, view).await;
     }
+    gone(&home, &track.id).await;
     assert!(home.root().join("Quiet/harbour/tide.wav").exists());
 }
 
