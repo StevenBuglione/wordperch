@@ -33,15 +33,18 @@ def verify(engine, width, height):
             page.on("request", record)
             click(page, WORDS.notesPin)
             expect(button(page, WORDS.notesUnpin)).to_be_visible()
-            expect(button(page, WORDS.appTabHome)).to_have_count(0)
-            click(page, WORDS.notesBackToList)
+            # A phone gives an open note the whole screen. A wide window keeps its sections in reach.
+            expect(button(page, WORDS.appTabHome)).to_have_count(0 if width < 600 else 1)
+            if width < 600:
+                click(page, WORDS.notesBackToList)
             page.reload()
             accessible(page)
             older_notes(page)
             click(page, "Chapter 1 The Lantern")
             expect(button(page, WORDS.notesUnpin)).to_be_visible()
             click(page, WORDS.notesUnpin)
-            click(page, WORDS.notesBackToList)
+            if width < 600:
+                click(page, WORDS.notesBackToList)
             click(page, WORDS.notesNewNote)
             click(page, "The Lantern")
             # Empty Flutter fields include the localized hint in their accessible name.
@@ -116,6 +119,14 @@ def verify(engine, width, height):
             expect(button(page, WORDS.notesSelect)).to_be_visible()
             page.keyboard.press("Escape")
             expect(button(page, WORDS.notesSelect)).to_have_count(0)
+            # An Escape too many leaves the page as it is, and the next menu still listens to the key.
+            for _ in range(3):
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(300)
+                click(page, WORDS.clientNotebookTools)
+                expect(button(page, WORDS.notesSelect)).to_be_visible()
+                page.keyboard.press("Escape")
+                expect(button(page, WORDS.notesSelect)).to_have_count(0)
             assert not errors, errors
             print(engine.name, "pin reload, saved paragraph, exact tag, local suggestion, apply and undo passed", flush=True)
         except Exception:
