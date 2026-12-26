@@ -491,6 +491,7 @@ class LibrarySession extends ChangeNotifier {
 
   void refresh() {
     if (_disposed) return;
+    elsewhere.marks.caughtUp();
     _ways.clear();
     _home = null;
     _readingOrder = const [];

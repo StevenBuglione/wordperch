@@ -35,6 +35,17 @@ void main() {
     expect(marks.heard('boot-6-10'), Elsewhere.changed);
   });
 
+  test('a change made here stays known when the page is read before it is '
+      'heard', () {
+    final marks = ChangeMarks()..heard('boot-4-9');
+    marks
+      ..made('boot-5-')
+      ..made('boot--10')
+      ..caughtUp();
+    expect(marks.heard('boot-5-10'), Elsewhere.nothing);
+    expect(marks.heard('boot-6-10'), Elsewhere.changed);
+  });
+
   test('a server that started again is always news', () {
     final marks = ChangeMarks()..heard('boot-40-9');
     expect(marks.heard('again-0-0'), Elsewhere.restarted);

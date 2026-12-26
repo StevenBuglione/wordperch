@@ -68,7 +68,12 @@ class ChangeMarks {
   }
 
   void caughtUp() {
-    _read = _latest;
-    _mine.clear();
+    final read = _read = _latest;
+    _mine.removeWhere(
+      (mark) =>
+          mark.start != read?.start ||
+          (mark.changes ?? 0) <= read!.changes &&
+              (mark.places ?? 0) <= read.places,
+    );
   }
 }
