@@ -21,29 +21,30 @@ pub struct Stretch {
     pub words: i64,
 }
 
+const fn begins(one: &Stretch) -> bool {
+    one.starts && one.listed
+}
+
 fn files_hold_several(chapters: &[Stretch]) -> bool {
     let mut holding = HashSet::new();
-    let listed = chapters.iter().filter(|one| one.starts && one.listed);
+    let listed = chapters.iter().filter(|one| begins(one));
     listed.map(|one| &one.href).any(|href| !holding.insert(href))
 }
 
-fn one_goes_on(chapters: &[Stretch]) -> bool {
-    let begins = |one: &Stretch| one.starts && one.listed;
+fn a_number_is_missing(chapters: &[Stretch]) -> bool {
     chapters.iter().enumerate().any(|(at, first)| {
-        let Some(number) = first.number.filter(|_| begins(first)) else {
-            return false;
-        };
         let after = chapters.get(at + 1..).unwrap_or_default();
-        let next = after.iter().find(|one| begins(one));
-        let follows = |next: &Stretch| next.number.is_none_or(|next| next == number + 1);
         let mut own = after.iter().take_while(|one| !one.starts);
-        next.is_some_and(follows) && own.any(|one| one.href != first.href && one.ends > one.offset)
+        let next = after.iter().find(|one| begins(one)).and_then(|next| next.number);
+        let known = first.number.filter(|_| begins(first)).zip(next);
+        known.is_some_and(|(number, next)| next != number + 1) && own.any(|one| one.ends > one.offset)
     })
 }
 
 #[must_use]
-pub fn chapters_leave_files(chapters: &[Stretch]) -> bool {
-    files_hold_several(chapters) || one_goes_on(chapters)
+pub fn chapters_are_printed(chapters: &[Stretch]) -> bool {
+    let numbered = chapters.iter().filter(|one| begins(one) && one.number.is_some());
+    files_hold_several(chapters) || numbered.count() > 1 && !a_number_is_missing(chapters)
 }
 
 pub trait Printed<D: Db> {

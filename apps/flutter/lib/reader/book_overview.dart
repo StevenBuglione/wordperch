@@ -170,7 +170,7 @@ class BookProgress extends StatelessWidget {
     if (d.panelLayout) {
       return text(
         [
-          ?namedChapter(w, book.chapter, book.chapterTitle),
+          ?namedChapter(w, book.chapterSaid, book.chapterTitle),
           label,
         ].join('  ·  '),
         17,

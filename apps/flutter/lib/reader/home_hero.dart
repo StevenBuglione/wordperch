@@ -280,7 +280,7 @@ class _PositionLabel extends StatelessWidget {
       context,
     ).minutes(book.wordsLeft, book.minutesLeft);
     final time = minutes == null ? null : bookTimeLeft(words, minutes);
-    final chapter = book.chapter;
+    final chapter = book.chapterSaid;
     final name = chapter == null
         ? shortChapter(words, null, book.chapterTitle)
         : null;

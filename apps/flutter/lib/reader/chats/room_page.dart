@@ -10,6 +10,7 @@ import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
 import '../../ui/wp_glyph.dart';
 import '../book_standing.dart';
+import '../chapter_name.dart';
 import '../composer/panels.dart' show pickHighlight;
 import '../i18n/language.dart';
 import '../page_top.dart';
@@ -337,12 +338,14 @@ class RoomPageState extends State<RoomPage> {
     if (book == null || book.id != here) return placed;
     if (book.percent <= 0) return placed = null;
     final spot = rooms.desk.session.readingSpot.value;
-    final chapter = spot?.book.id == here
-        ? spot?.chapter
-        : book.chapter ?? rooms.desk.chapter;
     final w = context.words;
+    final (chapter, title) = spot?.book.id == here
+        ? (spot!.chapterSaid, spot.chapterTitle)
+        : book.chapter == null
+        ? (rooms.desk.chapter, null)
+        : (book.chapterSaid, book.chapterTitle);
     return placed = [
-      if (chapter != null) w.aiBookChapter(chapter),
+      ?shortChapter(w, chapter, title),
       w.readSoFar(book),
     ].join(' · ');
   }

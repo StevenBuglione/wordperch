@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use wordperch_intelligence_api::rules::debrief::Part;
 use wordperch_reading_api::edition::Edition as _;
-use wordperch_reading_api::printed::{Printed as _, Stretch, chapters_leave_files};
+use wordperch_reading_api::printed::{Printed as _, Stretch, chapters_are_printed};
 
 use super::super::lock;
 use super::super::pages::Lru;
@@ -58,7 +58,7 @@ fn left(stretch: &Stretch, offset: i32) -> i64 {
 
 impl Chapters {
     pub(super) fn of(stretches: Vec<Stretch>) -> Option<Self> {
-        let several = chapters_leave_files(&stretches);
+        let several = chapters_are_printed(&stretches);
         let count = stretches.iter().filter(|one| one.starts && one.listed).count();
         several.then(|| Self {
             stretches,
@@ -192,12 +192,15 @@ mod tests {
     }
 
     #[test]
-    fn a_book_with_a_chapter_in_each_file_is_left_alone() {
-        let rows = vec![
-            stretch("one", (0, 1000), 1, true, 200),
-            stretch("two", (0, 1000), 2, true, 200),
-        ];
-        assert!(Chapters::of(rows).is_none());
+    fn numbers_that_begin_after_an_introduction_are_not_the_files_count() {
+        let mut opening = stretch("one", (0, 1000), 1, true, 200);
+        (opening.number, opening.listed) = (None, false);
+        let first = stretch("two", (0, 1000), 1, true, 200);
+        let second = stretch("three", (0, 1000), 2, true, 200);
+        let chapters = Chapters::of(vec![opening.clone(), first, second]).unwrap();
+        assert_eq!(chapters.at("one", 5).unwrap().number, None);
+        assert_eq!((chapters.at("three", 5).unwrap().number, chapters.count), (Some(2), 2));
+        assert!(Chapters::of(vec![opening]).is_none(), "nothing is numbered");
         assert!(Chapters::of(Vec::new()).is_none());
     }
 

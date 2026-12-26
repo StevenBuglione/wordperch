@@ -151,6 +151,13 @@ int? numberSaidBy(OutlineEntry entry) =>
         ? null
         : _numberOf(_leading.firstMatch(entry.title), spoken: false));
 
+int? saidNumber(int? counted, String? title) {
+  final name = title?.trim() ?? '';
+  return name.isEmpty
+      ? counted
+      : numberSaidBy((title: name, depth: 0, section: 0, offset: 0));
+}
+
 final _division = RegExp(
   r'^(?:part|parte|book|libro|volume|volumen)\b',
   caseSensitive: false,

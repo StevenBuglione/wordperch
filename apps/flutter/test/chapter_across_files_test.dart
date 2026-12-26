@@ -90,13 +90,13 @@ Future<void> _shareFiles(ReadingSession r) async {
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
-  testWidgets('A book of files counts the file as before', (tester) async {
+  testWidgets('A chapter that is a whole file runs as long as its file', (tester) async {
     await _open(tester, (tour, r) async {
       r.contents = [
         for (final (i, href) in r.edition.chapters.indexed)
           {'title': 'Chapter ${i + 1}', 'href': href, 'offset': 0, 'depth': 0},
       ];
-      expect(r.printed, isNull);
+      expect(r.printed, isNotNull);
       final player = ListenController(r, engine: _Quiet());
       final words = player.track.words.length;
       expect(player.span.total, words);

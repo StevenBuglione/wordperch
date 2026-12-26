@@ -22,7 +22,7 @@ void main() {
   for (final one in cases) {
     test('The server and the app say the same: ${one['name']}', () {
       final files = _rows(one, 'files'), rows = _rows(one, 'chapters');
-      final several = one['several'] == true;
+      final several = one['printed'] == true;
       final printed = PrintedChapters.of(
         contents: _rows(one, 'contents'),
         sections: files,

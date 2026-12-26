@@ -300,7 +300,7 @@ class _PlacePillState extends State<PlacePill> {
       fit: BoxFit.scaleDown,
       child: Text(line, maxLines: 1, style: style),
     );
-    if (chapter == null || left == null || chapterNumber(r) != null) {
+    if (chapter == null || left == null || chapterSaid(r) != null) {
       return whole([?chapter, ?left].join(' · '));
     }
     final room = CornerRoom.of(context).topWidth - 2 * _side;
