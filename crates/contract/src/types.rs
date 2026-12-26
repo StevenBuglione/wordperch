@@ -262,6 +262,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     notebook::register(registry);
     speech::register(registry);
     music::register(registry);
+    plugin_views::register(registry);
     setup::register(registry);
     signed_in::register(registry);
     screen::register(registry);
@@ -456,8 +457,6 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginRegistryList>();
     registry.include::<PluginRegistryListing>();
     registry.include::<PluginStatus>();
-    registry.include::<PluginViewOut>();
-    registry.include::<PluginViews>();
     registry.include::<PreparedStudy>();
     registry.include::<ProviderDescriptor>();
     registry.include::<ProviderId>();
@@ -593,7 +592,6 @@ fn register_sr_to_wo(registry: &mut crate::wire::Registry) {
     registry.include::<UpNextOrder>();
     registry.include::<UsageSpend>();
     registry.include::<UsageSummary>();
-    registry.include::<ViewActionInput>();
     registry.include::<VoiceAvailability>();
     registry.include::<WorkMatches>();
     registry.include::<WorkPair>();
