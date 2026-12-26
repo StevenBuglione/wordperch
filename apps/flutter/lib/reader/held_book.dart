@@ -119,7 +119,7 @@ class HeldBook {
         moves: item.heard
             ? {
                 if (session.tvOffer.on) HeldMove.tv,
-                if (session.aboutRecording != null) HeldMove.about,
+                if (item.player.shelved != null) HeldMove.about,
                 if (item.player.chapters.length > 1) HeldMove.contents,
               }
             : _moves(session),

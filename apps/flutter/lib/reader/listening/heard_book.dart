@@ -31,7 +31,11 @@ mixin HeardBook implements Listenable {
   String? get author;
   String? get readBy => null;
   String? get about => null;
-  CatalogBook? get written => null;
+  CatalogBook? get shelved => null;
+  CatalogBook? get written => switch (shelved?.recording) {
+    final copy? when !copy.alone => shelved,
+    _ => null,
+  };
   int? get year => null;
   Duration? get bookLength => null;
   String? chapterIn(ReaderStrings words);

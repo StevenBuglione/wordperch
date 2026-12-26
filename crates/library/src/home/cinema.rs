@@ -154,6 +154,9 @@ fn passage(t: &[u16], offset: i32) -> Option<String> {
     while start > 0 && !is_end(start - 1) {
         start -= 1;
     }
+    while start > 0 && start < at && t.get(start).is_some_and(|u| sentences::closes(*u)) {
+        start += 1;
+    }
     let mut end = at;
     while end < n && (end - start < 40 || !is_end(end)) {
         end += 1;
@@ -232,6 +235,15 @@ mod tests {
         for near in ["She had", "famous", "Pell", "Marsh"] {
             assert_eq!(last_words(text, near).as_deref(), Some(whole), "from {near}");
         }
+    }
+
+    #[test]
+    fn a_closing_mark_stays_with_the_words_before_it() {
+        let text = "“I must go.” She waited beside the old harbour wall all day.";
+        assert_eq!(
+            last_words(text, "waited").as_deref(),
+            Some("She waited beside the old harbour wall all day.")
+        );
     }
 
     #[test]

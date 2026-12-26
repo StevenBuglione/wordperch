@@ -57,7 +57,6 @@ import 'library_session.dart';
 import 'listening/heard_book.dart';
 import 'listening/heard_door.dart';
 import 'listening/play_book.dart';
-import 'listening/recorded_book.dart';
 import 'listening_dock.dart';
 import 'live/call_strip.dart';
 import 'lock/scope.dart';
@@ -634,11 +633,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.takeHanded = (tv) =>
         unawaited(openHanded(context, session, tv, notesDoors()));
     session.playRecording = (book) => unawaited(playRecording(book));
-    session.aboutRecording = (id) {
-      final now = session.heard.value;
-      if (now is! RecordedBook || now.id != id) return;
-      if (now.shelved case final book?) open(book);
-    };
     session.catchUpOn = (book) => unawaited(catchUp(book));
     session.keepDocked = (book) async {
       final player = listening.item?.voice;
@@ -779,7 +773,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       case HeldMove.tv:
         withTv();
       case HeldMove.about:
-        session.aboutRecording?.call(book.id);
+        if (book.shelved case final shelved?) open(shelved);
       case _:
         unawaited(
           playRecording(book, dock: dock, contents: move == HeldMove.contents),

@@ -15,7 +15,7 @@ use printed::printed;
 pub use stretches::Size;
 use stretches::beside;
 
-pub const RULE: i64 = 2;
+pub const RULE: i64 = 3;
 const DEEPEST: u8 = 2;
 const FEWEST: usize = 2;
 const SHORTEST: usize = 2;
@@ -142,6 +142,12 @@ impl<'a> Numbers<'a> {
         whole
             .and_then(|division| division.chapter.as_ref())
             .map_or(0, |chapter| chapter.number)
+    }
+
+    pub(super) fn begins_within(&self, href: &str, start: i32, end: i32) -> Option<i32> {
+        let last = self.division(href, end - 1)?;
+        let begins = int(last.at.1);
+        (self.contents?.section(href) == Some(last.at.0) && begins >= start).then_some(begins)
     }
 
     pub fn put(&self, spot: &mut Spot) {

@@ -4,7 +4,9 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoAlertDialog;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/domain/cover_shape.dart';
+import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/held_bar.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
 import 'package:wordperch_playground/reader/held_row.dart';
@@ -170,8 +172,11 @@ void main() {
         ),
       },
       (tour, session) async {
-        String? about;
-        session.aboutRecording = (id) => about = id;
+        book.shelved = CatalogBook.fromJson({
+          'id': '1',
+          'title': 'Salt Roads',
+          'library': '1',
+        });
         await leave(tour);
         await hold(tour);
         final card = find.byType(HeldCard);
@@ -191,7 +196,8 @@ void main() {
         }
         await tester.tap(find.text('About the book'));
         await tour.settle(12);
-        expect(about, book.id);
+        expect(find.byType(BookDetails), findsOneWidget);
+        await tour.tap('Back');
         await hold(tour);
         await tester.tap(find.text('With your TV').last);
         await tour.settle(20);

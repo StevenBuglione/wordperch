@@ -133,6 +133,7 @@ async fn a_task_runs_streams_and_ends_done() {
             | Event::Reasoning { .. }
             | Event::Tool { .. }
             | Event::Ping
+            | Event::Marked(_)
             | Event::Thread(_)
             | Event::Message(_)
             | Event::Space(_)

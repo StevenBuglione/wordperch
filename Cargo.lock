@@ -6674,6 +6674,7 @@ dependencies = [
  "wordperch-core",
  "wordperch-folders-api",
  "wordperch-library-provider-api",
+ "wordperch-reading-api",
  "wordperch-store",
  "workspace-hack",
 ]
@@ -6685,6 +6686,7 @@ dependencies = [
  "wordperch-content",
  "wordperch-core",
  "wordperch-folders-api",
+ "wordperch-reading-api",
  "workspace-hack",
 ]
 

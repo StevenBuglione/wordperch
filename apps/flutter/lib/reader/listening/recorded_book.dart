@@ -72,12 +72,8 @@ class RecordedBook extends ChangeNotifier
   final AudiobookShelf shelf;
   @override
   final ReadingSettings look;
-  final CatalogBook? shelved;
   @override
-  CatalogBook? get written => switch (shelved?.recording) {
-    final copy? when !copy.alone => shelved,
-    _ => null,
-  };
+  final CatalogBook? shelved;
   final MusicOutput output;
   final AudiobookJournal _journal;
   late final AppLifecycleListener _life;

@@ -19,6 +19,7 @@ mod later;
 mod looking;
 mod namesakes;
 mod pages;
+mod places;
 mod seeing;
 mod sending;
 mod sizes;

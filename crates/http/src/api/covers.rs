@@ -148,7 +148,7 @@ fn wall_on<S: Services>(db: &Connection) -> wordperch_store::Result<bool> {
 }
 
 async fn wall<S: Services>(api: &Arc<Api<S>>) -> Result<Option<S::LibraryShowcase>, Stop> {
-    if !api.serves_library().await {
+    if !api.serves_books().await {
         return Ok(None);
     }
     let assets = api.config.assets.clone();

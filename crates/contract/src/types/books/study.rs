@@ -37,6 +37,12 @@ pub struct DebriefMoment {
     pub kind: String,
     pub title: String,
     pub quote: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The quote as a reader should see it, when that differs from the book's own letters: an opening in small capitals in normal letters, or an ellipsis where it begins inside a sentence."
+    )]
+    pub shown: Option<String>,
     pub href: String,
     pub start: i64,
     pub end: i64,

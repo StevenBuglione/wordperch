@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use super::book_names::BookNames;
-use super::debrief::quoted;
+use super::debrief::begun;
 use super::recap::chapter_title;
 use super::scope::{Passage, Scope};
 use super::text::{is_space, string};
@@ -175,7 +175,7 @@ pub(super) fn people(scope: &Scope, page: std::ops::Range<usize>, most: usize) -
         if let Some(other) = beside(one, &all) {
             let _ = write!(out, ", often with {other}");
         }
-        let line = string(&quoted(first, one.first.1, QUOTE).0).replace('\n', " ");
+        let line = begun(&first.text, one.first.1, QUOTE).replace('\n', " ");
         let _ = writeln!(out, ". First: “{line}”");
     }
     (!out.is_empty()).then(|| out.trim_end().to_owned())

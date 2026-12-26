@@ -85,6 +85,7 @@ void main() {
     ear.hear(12);
     expect(await book.save(), isFalse);
     expect(book.elsewhere?.device, 'Living room TV');
+    expect(book.elsewhere?.chapter, 2);
     expect((book.playing, ear.part, ear.at), (true, 0, 12.0));
     await t.pump(RecordedBook.saveEvery);
     expect(server.saves, hasLength(1));
@@ -95,6 +96,13 @@ void main() {
     ear.hear(22);
     expect(await book.save(), isTrue);
     expect(sent()['part'], 1);
+    await book.goBack();
+    await settle(t);
+    expect((ear.part, ear.at), (0, 12.0));
+    expect((sent()['part'], sent()['atMs']), (0, 12000));
+    final saves = server.saves.length;
+    await book.goBack();
+    expect(server.saves, hasLength(saves));
     await close(t, book);
   });
 

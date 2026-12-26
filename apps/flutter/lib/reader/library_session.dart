@@ -213,7 +213,6 @@ class LibrarySession extends ChangeNotifier {
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
   void Function(RemoteNow tv)? takeHanded;
   void Function(HeardBook book)? playRecording;
-  void Function(String id)? aboutRecording;
   final heard = ValueNotifier<HeardBook?>(null);
   ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;

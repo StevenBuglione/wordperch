@@ -2,12 +2,18 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use super::ask::sentences;
 use super::book_names::{BookNames, Hit};
+use super::numbers::in_paragraphs;
 use super::scope::{Passage, Scope};
-use super::text::{int, string, take, trim_end};
+use super::study::clipped;
+use super::text::int;
 use super::xray::tally;
 use wordperch_core::utf16;
+
+mod quote;
+
+pub(crate) use quote::begun;
+use quote::{Quote, Written, listed};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -15,6 +21,8 @@ pub struct DebriefMoment {
     pub kind: &'static str,
     pub title: String,
     pub quote: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
     pub href: String,
     pub start: i32,
     pub end: i32,
@@ -30,45 +38,39 @@ pub struct ChapterDebrief {
     pub notes: i32,
 }
 
-const ELLIPSIS: u16 = 0x2026;
-const MARKS: [u16; 3] = [0x22, 0x201C, 0x201D];
+const LONGEST: usize = 200;
 
-fn bare(text: &[u16], (mut from, mut to): (usize, usize)) -> (usize, usize) {
-    let mark = |at: usize| text.get(at).is_some_and(|unit| MARKS.contains(unit));
-    if to < from + 2 || (from + 1..to - 1).any(mark) {
-        return (from, to);
-    }
-    from += usize::from(mark(from));
-    to -= usize::from(mark(to - 1));
-    (from, to)
+struct Told<'a> {
+    kind: &'static str,
+    title: String,
+    names: Vec<&'a str>,
+    passage: usize,
 }
 
-pub(crate) fn quoted(p: &Passage, at: usize, limit: usize) -> (Vec<u16>, i32, i32) {
-    let own = sentences(&p.text).into_iter().find(|&(_, to)| at < to);
-    let (from, to) = bare(&p.text, own.unwrap_or((0, p.text.len())));
-    let whole = p.text.get(from..to).unwrap_or_default();
-    let (line, kept) = if whole.len() <= limit {
-        (whole.to_vec(), whole.len())
-    } else {
-        let short = trim_end(take(whole, limit - 1));
-        ([short, &[ELLIPSIS]].concat(), short.len())
-    };
-    let start = p.start + int(from);
-    (line, start, (start + int(kept)).min(p.end))
-}
-
-fn moment(scope: &Scope, kind: &'static str, title: String, h: &Hit, names: Vec<String>) -> Option<DebriefMoment> {
-    let p = scope.passages.get(h.passage)?;
-    let (line, start, end) = quoted(p, h.at, 200);
+fn moment(scope: &Scope, told: Told<'_>, quote: Quote) -> Option<DebriefMoment> {
+    let passage = scope.passages.get(told.passage)?;
+    let (start, end) = quote.places(passage);
     Some(DebriefMoment {
-        kind,
-        title,
-        quote: string(&line),
-        href: p.href.clone(),
+        kind: told.kind,
+        title: told.title,
+        shown: quote.shown(&scope.passages),
+        quote: quote.line,
+        href: passage.href.clone(),
         start,
         end,
-        names,
+        names: told.names.into_iter().map(str::to_owned).collect(),
     })
+}
+
+fn met_first(scope: &Scope, written: &Written<'_>, hit: &Hit) -> Option<DebriefMoment> {
+    let text = &scope.passages.get(hit.passage)?.text;
+    let told = Told {
+        kind: "first",
+        title: format!("First time we meet {}", hit.name),
+        names: vec![&hit.name],
+        passage: hit.passage,
+    };
+    moment(scope, told, Quote::around(text, written.span(hit, text), LONGEST))
 }
 
 fn empty(chapter: i32) -> ChapterDebrief {
@@ -100,7 +102,9 @@ pub fn printed_debrief(scope: &Scope, chapter: i32, parts: &[Part]) -> ChapterDe
 }
 
 fn debrief(scope: &Scope, chapter: i32, inside: &dyn Fn(&Passage) -> bool) -> ChapterDebrief {
+    let scope = &in_paragraphs(scope);
     let book = BookNames::new(scope);
+    let written = Written::of(&book);
     let counts: HashMap<&str, i32> = tally(book.hits.iter().map(|h| h.name.as_str())).into_iter().collect();
     let count = |name: &str| counts.get(name).copied().unwrap_or(0);
     let hits: Vec<&Hit> = book.people().collect();
@@ -124,17 +128,9 @@ fn debrief(scope: &Scope, chapter: i32, inside: &dyn Fn(&Passage) -> bool) -> Ch
     let mut moments: Vec<DebriefMoment> = met
         .iter()
         .take(2)
-        .filter_map(|h| {
-            moment(
-                scope,
-                "first",
-                format!("First time we meet {}", h.name),
-                h,
-                vec![h.name.clone()],
-            )
-        })
+        .filter_map(|h| met_first(scope, &written, h))
         .collect();
-    if let Some(together) = together(scope, &hits, &here) {
+    if let Some(together) = together(scope, &written, &hits, &here, &moments) {
         moments.push(together);
     }
     let within = |note: &super::scope::Note| {
@@ -148,12 +144,13 @@ fn debrief(scope: &Scope, chapter: i32, inside: &dyn Fn(&Passage) -> bool) -> Ch
         let title = if utf16::is_blank(&n.body) {
             "You highlighted this".to_owned()
         } else {
-            format!("You wrote: {}", utf16::take(&n.body, 80))
+            format!("You wrote: {}", clipped(&n.body, 80))
         };
         moments.push(DebriefMoment {
             kind: "note",
             title,
-            quote: utf16::take(&n.quote, 200).into_owned(),
+            shown: None,
+            quote: clipped(&n.quote, LONGEST),
             href: n.href.clone(),
             start: n.start,
             end: n.end,
@@ -169,27 +166,63 @@ fn debrief(scope: &Scope, chapter: i32, inside: &dyn Fn(&Passage) -> bool) -> Ch
     }
 }
 
-fn together(scope: &Scope, hits: &[&Hit], here: &dyn Fn(&Hit) -> bool) -> Option<DebriefMoment> {
-    let mut spans: HashMap<usize, Vec<(usize, usize)>> = HashMap::new();
-    let mut told: Vec<((usize, usize), &Hit, Vec<&str>)> = Vec::new();
-    for &hit in hits.iter().filter(|hit| here(hit)) {
-        let passage = scope.passages.get(hit.passage)?;
-        let own = spans.entry(hit.passage).or_insert_with(|| sentences(&passage.text));
-        let sentence = (hit.passage, own.partition_point(|&(_, end)| end <= hit.at));
-        match told.last_mut().filter(|(at, _, _)| *at == sentence) {
-            Some((_, _, names)) if names.contains(&hit.name.as_str()) => {}
-            Some((_, _, names)) => names.push(&hit.name),
-            None => told.push((sentence, hit, vec![&hit.name])),
+fn held<'a>(spans: &[(&'a str, (usize, usize))], quote: &Quote) -> Vec<&'a str> {
+    let mut names = Vec::new();
+    for (name, _) in spans.iter().filter(|(_, span)| quote.holds(*span)) {
+        if !names.contains(name) {
+            names.push(*name);
         }
     }
-    let shared = told.into_iter().rev().filter(|(_, _, names)| names.len() >= 2);
-    let (_, hit, names) = shared.max_by_key(|(_, _, names)| names.len())?;
-    let mut title = names.iter().take(3).copied().collect::<Vec<_>>().join(" and ");
-    if names.len() > 3 {
-        title.push_str(", together");
+    names
+}
+
+fn together(
+    scope: &Scope,
+    written: &Written<'_>,
+    hits: &[&Hit],
+    here: &dyn Fn(&Hit) -> bool,
+    shown: &[DebriefMoment],
+) -> Option<DebriefMoment> {
+    let mut found: Vec<(usize, Quote, Vec<&str>)> = Vec::new();
+    let own: Vec<&Hit> = hits.iter().copied().filter(|hit| here(hit)).collect();
+    for within in own.chunk_by(|one, other| one.passage == other.passage) {
+        let Some(passage) = within.first().and_then(|hit| scope.passages.get(hit.passage)) else {
+            continue;
+        };
+        let spans: Vec<_> = within
+            .iter()
+            .map(|hit| (hit.name.as_str(), written.span(hit, &passage.text)))
+            .collect();
+        for (hit, (_, span)) in within.iter().zip(&spans) {
+            if found
+                .last()
+                .is_some_and(|(at, quote, _)| *at == hit.passage && quote.holds(*span))
+            {
+                continue;
+            }
+            let quote = Quote::around(&passage.text, *span, LONGEST);
+            let names = held(&spans, &quote);
+            found.push((hit.passage, quote, names));
+        }
     }
-    let names = names.iter().map(|n| (*n).to_owned()).collect();
-    moment(scope, "together", title, hit, names)
+    let new = |at: usize, quote: &Quote| {
+        let place = scope
+            .passages
+            .get(at)
+            .map(|passage| (passage.href.as_str(), quote.places(passage).0));
+        !shown.iter().any(|one| Some((one.href.as_str(), one.start)) == place)
+    };
+    let shared = found.into_iter().rev();
+    let shared = shared.filter(|(at, quote, names)| names.len() >= 2 && new(*at, quote));
+    let (passage, quote, names) =
+        shared.max_by_key(|(_, quote, names)| (names.len().min(3), quote.whole, names.len()))?;
+    let told = Told {
+        kind: "together",
+        title: listed(names.get(..3).unwrap_or(&names)),
+        names,
+        passage,
+    };
+    moment(scope, told, quote)
 }
 
 #[cfg(test)]

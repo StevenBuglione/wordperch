@@ -105,10 +105,6 @@ pub(in crate::api) async fn with_book_titled<S: Services>(
     any_copy(api, reader, book).await.map(|own| own.title)
 }
 
-pub(super) async fn series_name<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<String, Stop> {
-    any_copy(api, reader, book).await.map(|own| own.series.name)
-}
-
 pub(super) async fn any_copy<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,

@@ -9,6 +9,9 @@ use wordperch_store::now;
 
 const SMALL: [&str; 4] = ["text/", "image/", "application/json", "application/problem+json"];
 
+#[derive(Debug, Clone, Copy)]
+pub(super) struct OnlyNews;
+
 #[derive(Debug, Clone)]
 pub(super) struct Activity(Arc<Counts>);
 
@@ -66,7 +69,8 @@ impl Activity {
     pub(super) fn sends(&self, reply: Response) -> Response {
         let kind = reply.headers().get(header::CONTENT_TYPE);
         let kind = kind.and_then(|kind| kind.to_str().ok()).unwrap_or("text/");
-        if SMALL.iter().any(|small| kind.starts_with(small)) || reply.body().is_end_stream() {
+        let news = reply.extensions().get::<OnlyNews>().is_some();
+        if news || SMALL.iter().any(|small| kind.starts_with(small)) || reply.body().is_end_stream() {
             return reply;
         }
         let in_use = self.begin(true);
@@ -134,7 +138,10 @@ mod tests {
     fn an_app_that_only_asks_for_news_keeps_nobody_waiting() {
         let activity = Activity::default();
         since(&activity, 5);
+        let mut news = reply("application/x-ndjson", music());
+        news.extensions_mut().insert(OnlyNews);
         let sent = [
+            activity.sends(news),
             activity.sends(reply("application/json", music())),
             activity.sends(reply("text/event-stream", music())),
             activity.sends(reply("image/png", music())),
