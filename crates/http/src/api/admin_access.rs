@@ -23,7 +23,7 @@ use wordperch_contract::types::{
 };
 use wordperch_crypto::tokens::verifier;
 use wordperch_notify_api::push::{Device, Message, Push as _};
-use wordperch_permissions_api::{Permission, Role};
+use wordperch_permissions_api::Permission;
 use wordperch_store::{Error, Store, now};
 use zeroize::Zeroizing;
 
@@ -526,17 +526,16 @@ async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
     Ok(no_content())
 }
 
-fn admin_here(parts: &Parts) -> Result<Option<String>, Stop> {
-    let person = access::of(parts)?.who().person.as_ref();
-    Ok(person
-        .filter(|person| person.role == Role::Admin)
-        .map(|person| person.id.clone()))
+fn admin_here<S: Services>(parts: &Parts) -> Result<Option<String>, Stop> {
+    let who = access::of(parts)?;
+    let admin = who.may::<S>(Permission::OpenAdministration);
+    Ok(who.who().id().filter(|_| admin).map(str::to_owned))
 }
 
 pub(super) async fn trusted<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<Vec<Trusted>>, Stop> {
     let Some(token) = session_token::<S>(parts)
         .ok()
-        .filter(|_| admin_here(parts).is_ok_and(|me| me.is_some()))
+        .filter(|_| admin_here::<S>(parts).is_ok_and(|me| me.is_some()))
     else {
         return Ok(None);
     };
@@ -547,7 +546,7 @@ pub(super) async fn trusted<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
 }
 
 async fn trusted_devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    let me = admin_here(parts)?;
+    let me = admin_here::<S>(parts)?;
     let trusted = trusted(api, parts).await?.unwrap_or_default();
     let account = api
         .db(move |store| {

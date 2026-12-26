@@ -5,7 +5,7 @@ use crate::{Administration, Ask, Of, Permission, Permissions, Person, Role, Scop
 const ANN: &str = "ann";
 const BOB: &str = "bob";
 
-const READING: [Permission; 9] = [
+const READING: [Permission; 10] = [
     Permission::ReadLibrary,
     Permission::ReadOwn,
     Permission::ChangeOwn,
@@ -14,6 +14,7 @@ const READING: [Permission; 9] = [
     Permission::Download,
     Permission::Upload,
     Permission::EditDetails,
+    Permission::ShareBooks,
     Permission::UseAi,
 ];
 
@@ -200,10 +201,16 @@ pub fn a_switch_turns_off_one_thing_for_everyone<T: Permissions>() {
                 through: Through::App,
                 administration: Administration::Confirmed,
             };
+            let shares = role == Role::Admin || (switches.upload && switches.details);
             for permission in READING {
+                let expected = if permission == Permission::ShareBooks {
+                    shares
+                } else {
+                    permission != switched
+                };
                 assert_eq!(
                     T::allows(&Ask::own(&who, permission)),
-                    permission != switched,
+                    expected,
                     "{permission:?} for {who:?}"
                 );
             }
