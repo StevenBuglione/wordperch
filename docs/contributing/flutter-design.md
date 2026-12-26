@@ -161,3 +161,9 @@ Review the 402 × 874 iPhone first. Finish one interaction in the shared Flutter
 | 8 · #294 | Is it ready for a decision? | Keep before and after, a normal-speed recording, interrupted gesture and reduced-motion alternative. Record unmatched references. Check accessibility, physical input, rendering and performance separately. |
 
 Review the 360 × 800 phone next, then 874 × 402 landscape. Follow with the other presets individually. A shared widget change may require regression checks elsewhere. Those checks do not confer visual approval. Batch engineering checks after meaningful changes and keep real library artwork, device captures and host addresses private.
+
+## Light from a cover
+
+The light behind a page is one soft field. [`LightMesh`](../../apps/flutter/lib/ui/light_mesh.dart) mixes all its layers into one mesh, because stacked gradients each add the same dither pattern: together they show as a fine grid, with an upright edge where the graphics chip loses precision. [`SoftFall`](../../apps/flutter/lib/ui/soft_fall.dart) joins gradient stops with a smooth curve, so no band shows where the slope changes.
+
+The phone, tablet and web paint the two colours picked from the cover. On the TV a recording uses the same two colours. A book's TV light is its blurred cover. Dimming turns yellow greenish, so a gold cover loses some green there, in proportion to how yellow each part is. Grey and white parts keep their colour.
