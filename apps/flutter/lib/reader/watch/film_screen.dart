@@ -84,9 +84,10 @@ class FilmWaits extends StatelessWidget {
 }
 
 class FilmStops extends StatelessWidget {
-  const FilmStops(this.trouble, this.size, {super.key});
+  const FilmStops(this.trouble, this.size, {this.again, super.key});
   final FilmTrouble? trouble;
   final double size;
+  final Widget? again;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +116,10 @@ class FilmStops extends StatelessWidget {
                 color: Colors.white,
               ),
             ),
+            if (again case final button? when trouble == FilmTrouble.away) ...[
+              SizedBox(height: size * 1.2),
+              button,
+            ],
           ],
         ),
       ),

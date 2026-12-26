@@ -297,6 +297,75 @@ void main() {
       expect(scene.player.opened.last.path, endsWith('brass-5.mp4'));
     });
 
+    _visit('goes on where it was when the server comes back', tv: true, (
+      scene,
+    ) async {
+      await scene.play('lamp');
+      scene.player.becomes(FilmState.playing, at: const Duration(minutes: 70));
+      scene.server
+        ..refuses = 'internal_error'
+        ..refusesWith = 502;
+      final said = scene.server.reports.length;
+      scene.player.becomes(FilmState.failed, at: Duration.zero);
+      await scene.tester.pump(const Duration(seconds: 4));
+      expect(scene.player.opened, hasLength(1));
+      expect(find.textContaining('can’t'), findsNothing);
+      expect(
+        scene.server.reports.skip(said).map((one) => one.$2['positionMs']),
+        isNot(contains(0)),
+      );
+      scene.server.refuses = null;
+      await scene.tester.pump(const Duration(seconds: 9));
+      await scene.tour.settle();
+      expect(scene.player.opened, hasLength(2));
+      expect(scene.player.at, const Duration(minutes: 70));
+      expect(scene.player.state, FilmState.playing);
+    });
+
+    _visit('keeps the place of a film whose file is gone', tv: true, (
+      scene,
+    ) async {
+      await scene.play('lamp');
+      scene.player.becomes(FilmState.playing, at: const Duration(minutes: 70));
+      scene.server
+        ..refuses = 'video_unreachable'
+        ..refusesWith = 503;
+      scene.player.becomes(FilmState.failed, at: Duration.zero);
+      await scene.tester.pump(const Duration(seconds: 2));
+      await scene.tester.pump(const Duration(seconds: 3));
+      await scene.tester.pump(const Duration(seconds: 5));
+      await scene.tour.settle();
+      expect(find.text('The film can’t be reached right now.'), findsOneWidget);
+      expect(
+        scene.server.reports.map((one) => one.$2['positionMs']),
+        isNot(contains(0)),
+      );
+      scene.server.refuses = null;
+      await scene.press(LogicalKeyboardKey.select);
+      expect(scene.player.at, const Duration(minutes: 70));
+      expect(scene.player.state, FilmState.playing);
+      scene.server.refuses = 'video_unreachable';
+      scene.player.becomes(FilmState.failed, at: Duration.zero);
+      for (var i = 0; i < 4; i++) {
+        await scene.tester.pump(const Duration(seconds: 4));
+      }
+      await scene.tour.settle();
+      await scene.press(LogicalKeyboardKey.escape);
+      expect(find.text('Continue Watching'), findsOneWidget);
+    });
+
+    _visit('stays paused through a break', tv: true, (scene) async {
+      await scene.play('lamp');
+      await scene.press(LogicalKeyboardKey.select);
+      expect(scene.player.state, FilmState.paused);
+      scene.player.becomes(FilmState.failed, at: Duration.zero);
+      await scene.tester.pump(const Duration(seconds: 2));
+      await scene.tour.settle();
+      expect(scene.player.opened, hasLength(2));
+      expect(scene.player.state, FilmState.paused);
+      expect(scene.player.at, const Duration(minutes: 64));
+    });
+
     _visit(
       'says so when the TV cannot play it',
       tv: true,

@@ -192,7 +192,17 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
       child: RoundKey(context.words.commonClose, Icons.close, _leave),
     );
     if (state == FilmState.failed) {
-      return [FilmStops(watching.trouble, 17), close];
+      return [
+        FilmStops(
+          watching.trouble,
+          17,
+          again: FrontButton(
+            context.words.commonTryAgain,
+            () => _does(watching.again),
+          ),
+        ),
+        close,
+      ];
     }
     if (watching.over && next != null) {
       return [

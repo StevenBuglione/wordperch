@@ -121,8 +121,9 @@ class _CouchPlayerState extends State<CouchPlayer>
   void _changed() {
     if (!mounted) return;
     if (watching.over && watching.next == null) return _leave();
-    if (_offers != _nextShown) {
-      _offers = _nextShown;
+    final offers = _nextShown || watching.trouble == FilmTrouble.away;
+    if (_offers != offers) {
+      _offers = offers;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) (_offers ? _nextNode : _node).requestFocus();
       });
@@ -194,7 +195,7 @@ class _CouchPlayerState extends State<CouchPlayer>
       if (event is KeyDownEvent) _back();
       return KeyEventResult.handled;
     }
-    if (_nextShown) return KeyEventResult.ignored;
+    if (_offers) return KeyEventResult.ignored;
     return _does(key, event) ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
@@ -238,9 +239,7 @@ class _CouchPlayerState extends State<CouchPlayer>
   void _toggle() => _paused ? _resume() : unawaited(watching.toggle());
 
   void _press() {
-    if (watching.trouble != null) {
-      return unawaited(watching.start(widget.card, trailer: widget.trailer));
-    }
+    if (watching.trouble != null) return unawaited(watching.again());
     if (!_paused || desk.onLine) return _toggle();
     desk.press();
   }
@@ -282,7 +281,19 @@ class _CouchPlayerState extends State<CouchPlayer>
     if (state == FilmState.failed) {
       return ColoredBox(
         color: Colors.black,
-        child: FilmStops(watching.trouble, 34),
+        child: FilmStops(
+          watching.trouble,
+          34,
+          again: FocusScope(
+            node: _nextNode,
+            child: CouchButton(
+              context.words.commonTryAgain,
+              null,
+              () => unawaited(watching.again()),
+              first: true,
+            ),
+          ),
+        ),
       );
     }
     final brief = _way != 0 && !_paused && !_nextShown;

@@ -14,6 +14,7 @@ class FilmServer {
   final String? art;
   bool offTv = false;
   String? refuses;
+  int refusesWith = 409;
   final asked = <String>[];
   final reports = <(String, Json)>[];
   final states = <Json>[];
@@ -339,7 +340,7 @@ class FilmServer {
 
   http.Response _play(String work, Json sent) {
     if (refuses case final code?) {
-      return _say({'error': code, 'code': code, 'message': code}, 409);
+      return _say({'error': code, 'code': code, 'message': code}, refusesWith);
     }
     final trailer = sent['part'] == 'trailer';
     final number = work.startsWith('brass-') && work.split('-').length == 2
