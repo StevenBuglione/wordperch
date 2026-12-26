@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/haptics.dart';
+import '../ui/spread_end.dart';
 import 'components.dart';
 import 'diagnostics/turn_frames.dart';
 import 'display_options.dart';
@@ -233,6 +234,15 @@ class BookTurnerState extends State<BookTurner> {
       return _side(leaf, layout, leaf.start, end);
     }
     final cut = layout.page(leaf.start).end;
+    final under = cut < end ? null : _under(leaf, layout, end);
+    if (under != null) {
+      return SpreadEnd(
+        text: _side(leaf, layout, leaf.start, cut, ends: false),
+        under: under,
+        gutter: widget.gutter,
+        most: math.max(1, layout.size.height),
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -247,7 +257,13 @@ class BookTurnerState extends State<BookTurner> {
     );
   }
 
-  Widget _side(_Leaf leaf, PageLayout layout, int start, int end) {
+  Widget _side(
+    _Leaf leaf,
+    PageLayout layout,
+    int start,
+    int end, {
+    bool ends = true,
+  }) {
     final here = leaf == _here;
     final text = ReaderPullRegion(
       enabled: here && !widget.writing.selecting,
@@ -279,30 +295,26 @@ class BookTurnerState extends State<BookTurner> {
       physics: const NeverScrollableScrollPhysics(),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: math.max(1, layout.size.height)),
-        child: _withUnder(text, leaf, layout, end, here: here),
+        child: _withUnder(text, ends ? _under(leaf, layout, end) : null),
       ),
     );
   }
 
-  Widget _withUnder(
-    Widget text,
-    _Leaf leaf,
-    PageLayout layout,
-    int end, {
-    required bool here,
-  }) {
-    if (end < layout.source.length || layout.pictureOnly) return text;
-    final under = widget.under?.call(leaf.section, here: here);
-    if (under == null) return text;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        text,
-        Flexible(child: under),
-      ],
-    );
-  }
+  Widget? _under(_Leaf leaf, PageLayout layout, int end) =>
+      end < layout.source.length || layout.pictureOnly
+      ? null
+      : widget.under?.call(leaf.section, here: leaf == _here);
+
+  Widget _withUnder(Widget text, Widget? under) => under == null
+      ? text
+      : Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            text,
+            Flexible(child: under),
+          ],
+        );
 
   @override
   Widget build(BuildContext context) {
