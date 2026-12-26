@@ -61,7 +61,7 @@ impl<'a> Replaying<'a> {
                 let why = format!("{}: this build has nowhere to keep them", kind.name);
                 add(&mut self.counts.skipped, why, total);
             } else if kind.only_withdrawn {
-                self.withdraw(kind, changes)?;
+                self.withdraw(kind, changes, &kind.carried(&columns))?;
             } else {
                 known.push((kind, changes, kind.carried(&columns)));
             }
@@ -89,15 +89,18 @@ impl<'a> Replaying<'a> {
         Ok((self.counts, self.replaced))
     }
 
-    fn withdraw(&mut self, kind: &Kind, changes: &Changes) -> Result<(), WritesError> {
+    fn withdraw(&mut self, kind: &Kind, changes: &Changes, columns: &[String]) -> Result<(), WritesError> {
         let why = format!("{}: given or changed since, so it has to be given again", kind.name);
         add(&mut self.counts.skipped, why, changes.changed.len());
         if self.wins == Wins::Incoming {
             let sql = format!("DELETE FROM {} WHERE {}", kind.table, matching(kind.key));
             let mut delete = self.db.prepare(&sql)?;
-            for row in changes.changed.iter().chain(&changes.removed) {
+            for row in &changes.changed {
                 delete.execute(params_from_iter(bound(key_of(kind.key, row)?)?))?;
             }
+        }
+        for row in &changes.removed {
+            self.remove(kind, &only(row, columns))?;
         }
         Ok(())
     }

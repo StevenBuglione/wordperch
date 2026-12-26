@@ -9,6 +9,7 @@ use super::export::{Scope, changes, publish, side_by_side};
 use super::replay::{Defaults, Replaying, Wins};
 use super::{WritesError, WritesSince, books, kinds, query};
 use crate::migrate::Migrator;
+use crate::snapshot::KEPT_TODAY;
 use crate::store::DATABASE_FILE;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,13 +65,46 @@ pub(crate) fn bring_back(written: &Written<'_>, staged: &Path) -> Result<Brought
     let (brought, _) = Replaying::new(&tx, Wins::Incoming)
         .with_defaults(defaults)
         .run(&kinds)?;
+    let mut left_out = brought.left_out();
+    left_out.extend(choices_without_a_place(&tx)?);
     tx.commit()?;
     db.execute_batch("DETACH DATABASE today")?;
     Ok(Brought {
         written: count,
         brought: brought.brought(),
-        left_out: brought.left_out(),
+        left_out,
     })
+}
+
+fn choices_without_a_place(db: &Connection) -> Result<Vec<String>, WritesError> {
+    let mut named = Vec::new();
+    for table in KEPT_TODAY {
+        let held = query::columns_of(db, "main", table)?;
+        let lost: Vec<String> = db
+            .prepare("SELECT name, coalesce(dflt_value,'NULL') FROM pragma_table_info(?,'today')")?
+            .query_map([table], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?
+            .filter(|column| !matches!(column, Ok((name, _)) if held.contains(name)))
+            .map(|column| column.map(|(name, usual)| format!("{name} IS NOT ({usual})")))
+            .collect::<Result<_, _>>()?;
+        if held.is_empty() || lost.is_empty() {
+            continue;
+        }
+        let sql = format!("SELECT count(*) FROM today.{table} WHERE {}", lost.join(" OR "));
+        let count: i64 = db.query_row(&sql, [], |row| row.get(0))?;
+        if count > 0 {
+            let whose = match table {
+                "display_device" => "TVs",
+                "push_device" => "devices with notifications",
+                "backup_storage" | "backup_storage_former" | "telemetry_collector" => "places backups and reports go",
+                "server_alert" | "server_release" | "plugin_block_list" => "notices about this server",
+                _ => "sign-ins",
+            };
+            named.push(format!(
+                "{whose}: a choice made for them has no place in this version, so check what they may do ({count})"
+            ));
+        }
+    }
+    Ok(named)
 }
 
 fn defaults(db: &Connection) -> Result<Defaults, WritesError> {

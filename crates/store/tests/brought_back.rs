@@ -386,6 +386,41 @@ fn open_file(file: &Path) -> Connection {
 }
 
 #[test]
+fn a_choice_about_a_tv_that_the_older_version_lacks_is_named() {
+    let trip = Trip::new(newest(), Written::Everything).upgraded();
+    let live = open(&trip.at("live"));
+    live.execute_batch(
+        "ALTER TABLE display_device ADD COLUMN later INTEGER NOT NULL DEFAULT 1;
+         INSERT INTO display_device(id,principal_id,name,verifier,expires_at,later)
+             VALUES('tv-off','alice','Den','verifier-1',9999999999,0),('tv-on','alice','Hall','verifier-2',9999999999,1)",
+    )
+    .unwrap();
+    drop(live);
+    let brought = trip.back().writes.unwrap();
+    assert_eq!(
+        brought.left_out,
+        ["TVs: a choice made for them has no place in this version, so check what they may do (1)"]
+    );
+    assert_eq!(
+        asked(&open(&trip.at("ready")), "SELECT count(*) FROM display_device"),
+        "2"
+    );
+}
+
+#[test]
+fn a_consent_withdrawn_since_is_withdrawn_when_the_file_is_added_by_hand() {
+    let trip = Trip::new(newest(), Written::Everything).upgraded();
+    open(&trip.at("live"))
+        .execute_batch("DELETE FROM voice_consent WHERE principal_id='alice'")
+        .unwrap();
+    trip.back().writes.unwrap();
+    let older = trip.at("ready").join(WITHOUT_WRITES);
+    let consents = "SELECT count(*) FROM voice_consent WHERE principal_id='alice'";
+    let imported = import_writes(&Store::open(older.clone()).unwrap(), &trip.at("writes.json")).unwrap();
+    assert_eq!(asked(&open_file(&older), consents), "0", "{imported:?}");
+}
+
+#[test]
 fn when_it_fails_the_older_data_is_as_it_was_and_the_way_back_goes_on() {
     let trip = Trip::new(newest(), Written::Everything).upgraded();
     open(&trip.at("live")).execute_batch(SINCE_THE_UPDATE[0]).unwrap();
