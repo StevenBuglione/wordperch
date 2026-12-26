@@ -365,6 +365,40 @@ fn books_the_owner_grouped_share_places_and_notes() {
 }
 
 #[test]
+fn bookmarks_of_grouped_books_move_to_the_text_they_are_found_in() {
+    let shelf = shelf();
+    shelf
+        .store
+        .write(|db| {
+            let twin = stored(db, "twin-edition", "twin", &shelf.old);
+            let new = stored(db, "new", "book", &shelf.new);
+            open(db, "twin", &twin, NOW);
+            db.execute(
+                "INSERT INTO reader_bookmark VALUES('found','ann','twin',?1,'old-2.xhtml',12,'A ledger',2,1),
+                                                   ('gone','ann','twin',?1,'old-3.xhtml',10,'gone',3,1)",
+                [&twin],
+            )?;
+            db.execute("INSERT INTO work_alias(alias, work_id) VALUES('twin', 'book')", [])?;
+            open(db, "book", &new, NOW + 1);
+            let kept: Vec<(String, String, String, i32)> = db
+                .prepare("SELECT id, edition_id, href, utf16_offset FROM reader_bookmark ORDER BY id")?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+                .collect::<rusqlite::Result<_>>()?;
+            let mark =
+                |id: &str, edition: &str, href: &str, at| (id.to_owned(), edition.to_owned(), href.to_owned(), at);
+            assert_eq!(
+                kept,
+                [
+                    mark("found", &new, "chapter-2.xhtml", 12),
+                    mark("gone", &twin, "old-3.xhtml", 10)
+                ]
+            );
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
 fn notes_left_before_editions_were_remembered_stay_left() {
     let dir = tempfile::tempdir().unwrap();
     let db = Connection::open(dir.path().join(DATABASE_FILE)).unwrap();
