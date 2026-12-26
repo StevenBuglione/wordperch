@@ -113,6 +113,10 @@ class WideKeys extends StatefulWidget {
     super.key,
   });
   final List<WideKey> keys;
+
+  static VoidCallback? listOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_KeyList>()?.show;
+
   final VoidCallback back;
   final Widget child;
 
@@ -151,8 +155,19 @@ class _WideKeysState extends State<WideKeys> {
       for (final key in widget.keys)
         for (final press in key.keys) press: key.run,
     },
-    child: FocusScope(node: _scope, autofocus: true, child: widget.child),
+    child: _KeyList(
+      widget.keys.lastOrNull?.run,
+      child: FocusScope(node: _scope, autofocus: true, child: widget.child),
+    ),
   );
+}
+
+class _KeyList extends InheritedWidget {
+  const _KeyList(this.show, {required super.child});
+  final VoidCallback? show;
+
+  @override
+  bool updateShouldNotify(_KeyList old) => false;
 }
 
 Future<void> showShortcuts(BuildContext context, PrimaryBar nav) {

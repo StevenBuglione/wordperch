@@ -7,6 +7,7 @@ import '../../ui/navigation_mark.dart';
 import '../../ui/wp_glyph.dart';
 import '../destinations.dart';
 import '../i18n/language.dart';
+import '../navigation.dart';
 import '../primary_bar.dart';
 import 'room.dart';
 
@@ -18,6 +19,12 @@ class WideTabs extends StatelessWidget {
   static const height = 48.0;
   static const _most = 1.35, _narrow = 760.0, _tools = 146.0;
   static const _talk = 250.0;
+
+  static bool settled(BuildContext context) =>
+      switch (ModalRoute.of(context)?.settings.arguments) {
+        ReaderLocation(:final key) => ReaderNavigation.settled(key),
+        _ => false,
+      };
 
   static double _pad(BuildContext context, {required bool mark}) =>
       MediaQuery.sizeOf(context).width < _narrow ? 11 : (mark ? 13 : 17);
@@ -83,6 +90,7 @@ class WideTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
+    final away = settled(context);
     final tabs = Destination.visible(nav.prefs, phone: true, chats: nav.chats);
     return GlassSurface(
       child: MediaQuery.withClampedTextScaling(
@@ -104,14 +112,14 @@ class WideTabs extends StatelessWidget {
                   _Tab(
                     tab.title(words),
                     () => nav.select(tab),
-                    chosen: !nav.searching && tab == nav.selected,
+                    chosen: !away && !nav.searching && tab == nav.selected,
                   ),
                 if (nav.search case final find?)
                   _Tab(
                     words.appTabSearch,
                     find,
                     mark: Icons.search,
-                    chosen: nav.searching,
+                    chosen: !away && nav.searching,
                   ),
               ],
             ),
@@ -174,13 +182,14 @@ class WideMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
+    final away = WideTabs.settled(context);
     final tabs = Destination.visible(nav.prefs, phone: true, chats: nav.chats);
     Widget door(Destination tab, {bool under = false}) => WideMenuRow(
       tab.title(words),
       () => nav.select(tab),
       icon: tab.icon,
       under: under,
-      chosen: !nav.searching && tab == nav.selected,
+      chosen: !away && !nav.searching && tab == nav.selected,
     );
     return GlassSurface(
       radius: UiCorner.menu,
@@ -208,7 +217,7 @@ class WideMenu extends StatelessWidget {
                       words.appTabSearch,
                       find,
                       icon: Icons.search,
-                      chosen: nav.searching,
+                      chosen: !away && nav.searching,
                     ),
                   for (final tab in tabs) ...[
                     door(tab),
@@ -225,8 +234,14 @@ class WideMenu extends StatelessWidget {
             Press(
               words.settingsAccount,
               () => nav.account?.call(),
-              Padding(
+              Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                decoration: BoxDecoration(
+                  color: away
+                      ? Tones.of(context).ink.withValues(alpha: .12)
+                      : null,
+                  borderRadius: BorderRadius.circular(UiCorner.card),
+                ),
                 child: Row(
                   spacing: 11,
                   children: [
@@ -237,6 +252,10 @@ class WideMenu extends StatelessWidget {
                         PhoneText.body.size,
                         lines: 1,
                         tracking: -.3,
+                        weight: away ? FontWeight.w600 : null,
+                        color: away
+                            ? GlassSurface.selection(context)
+                            : Tones.of(context).ink,
                       ),
                     ),
                   ],

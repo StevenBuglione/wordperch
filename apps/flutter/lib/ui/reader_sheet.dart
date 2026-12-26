@@ -55,6 +55,7 @@ Future<T?> showReaderSheet<T>({
   }
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: true,
     routeSettings: routeSettings,
     isScrollControlled: true,
     useSafeArea: !edgeToEdge,

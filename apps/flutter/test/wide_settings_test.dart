@@ -1,0 +1,114 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/reader/inbox.dart';
+import 'package:wordperch_playground/reader/owner_page.dart';
+import 'package:wordperch_playground/reader/settings/phone_account_page.dart';
+import 'package:wordperch_playground/reader/settings/phone_notifications.dart';
+import 'package:wordperch_playground/reader/settings/phone_theme.dart';
+import 'package:wordperch_playground/reader/typefaces.dart';
+import 'package:wordperch_playground/reader/wide/settings.dart';
+
+import 'support/phone_tour.dart';
+
+const _side = Size(1194, 834), _up = Size(834, 1194), _web = Size(1440, 900);
+
+Future<void> _in(
+  WidgetTester tester,
+  Size window,
+  Future<void> Function(PhoneTour tour) body, {
+  List<String> path = const ['settings'],
+  double scale = 1,
+}) => PhoneTour.run(tester, screen: window, textScale: scale, (tour) async {
+  await tour.visit(path);
+  await tour.settle(20);
+  await body(tour);
+});
+
+Finder _row(String name) =>
+    find.descendant(of: find.byType(SettingsIndex), matching: find.text(name));
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  for (final window in [_side, _web]) {
+    testWidgets('the list stays while its pages change at $window', (
+      tester,
+    ) async {
+      await _in(tester, window, (tour) async {
+        expect(find.byType(PhoneAccountPage), findsOneWidget);
+        final list = tester.getRect(find.byType(SettingsIndex));
+        await tester.tap(_row('Theme & text'));
+        await tour.settle(20);
+        expect(find.byType(PhoneThemePage), findsOneWidget);
+        expect(tester.getRect(find.byType(SettingsIndex)), list);
+        final page = tester.getRect(find.byType(PhoneThemePage));
+        expect(page.left, greaterThanOrEqualTo(list.right));
+        expect(find.bySemanticsLabel('Back'), findsNothing);
+        await tester.tap(_row('Notifications'));
+        await tour.settle(20);
+        expect(find.byType(PhoneNotificationsPage), findsOneWidget);
+        expect(find.byType(PhoneThemePage), findsNothing);
+      });
+    });
+  }
+
+  testWidgets('an upright iPad has one column and a way back', (tester) async {
+    await _in(tester, _up, (tour) async {
+      expect(find.byType(PhoneAccountPage), findsNothing);
+      await tester.tap(_row('Theme & text'));
+      await tour.settle(20);
+      expect(find.byType(PhoneThemePage), findsOneWidget);
+      expect(_row('Devices').hitTestable(), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Back').hitTestable());
+      await tour.settle(20);
+      expect(_row('Devices').hitTestable(), findsOneWidget);
+    });
+  });
+
+  testWidgets('a link opens its page with the list beside it', (tester) async {
+    await _in(tester, _side, path: const ['inbox'], (tour) async {
+      expect(find.byType(Inbox), findsOneWidget);
+      expect(find.byType(SettingsIndex), findsOneWidget);
+    });
+  });
+
+  testWidgets('Escape goes back one page, then leaves', (tester) async {
+    await _in(tester, _side, path: const ['settings', 'fonts'], (tour) async {
+      expect(find.byType(Typefaces), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tour.settle(20);
+      expect(find.byType(Typefaces), findsNothing);
+      expect(find.byType(PhoneThemePage), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tour.settle(20);
+      expect(find.byType(WideSettings), findsNothing);
+    });
+  });
+
+  testWidgets('the page stays when the window is turned', (tester) async {
+    await _in(tester, _side, (tour) async {
+      await tester.tap(_row('Your server'));
+      await tour.settle(20);
+      expect(find.byType(OwnerPage), findsOneWidget);
+      tester.view.physicalSize = _up;
+      await tour.settle(20);
+      expect(find.byType(OwnerPage), findsOneWidget);
+      expect(_row('Devices').hitTestable(), findsNothing);
+      tester.view.physicalSize = _side;
+      await tour.settle(20);
+      expect(find.byType(OwnerPage), findsOneWidget);
+      expect(_row('Devices').hitTestable(), findsOneWidget);
+    });
+  });
+
+  for (final window in [_side, _up]) {
+    testWidgets('large letters fit at $window', (tester) async {
+      await _in(tester, window, scale: 1.9, (tour) async {
+        expect(tester.takeException(), isNull);
+        await tester.tap(_row('Account'));
+        await tour.settle(20);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+}

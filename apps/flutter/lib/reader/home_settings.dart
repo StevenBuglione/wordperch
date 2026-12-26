@@ -5,6 +5,7 @@ import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
+import 'settings/pane.dart';
 
 class HomeSettings extends StatelessWidget {
   const HomeSettings({super.key});
@@ -36,7 +37,9 @@ class HomeSettings extends StatelessWidget {
       (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: tv ? 990 : 720),
+          constraints: BoxConstraints(
+            maxWidth: tv ? 990 : settingsColumn(context, 720),
+          ),
           child: ListView(
             padding: flowInsets(
               context,

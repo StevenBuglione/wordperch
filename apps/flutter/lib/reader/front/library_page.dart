@@ -209,7 +209,11 @@ class _FrontLibraryState extends State<FrontLibrary> {
     ..._above,
     Notice(humanError(problem), retry: _load),
     gap(28),
-    FrontHeading(context.words.libraryOnThisPhone),
+    FrontHeading(
+      displayOf(context).roomy
+          ? context.words.wideLibraryOnThisPhone
+          : context.words.libraryOnThisPhone,
+    ),
     ..._books(shelf, widget.read ?? widget.open),
   ];
 

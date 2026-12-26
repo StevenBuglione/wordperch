@@ -39,6 +39,8 @@ import 'settings/reading.dart';
 import 'shelves.dart';
 import 'slots.dart';
 import 'typefaces.dart';
+import 'wide/settings.dart';
+import 'wide/settings_start.dart';
 
 class WorkspaceLinks {
   WorkspaceLinks(
@@ -49,6 +51,7 @@ class WorkspaceLinks {
     this.select,
     this.ask,
     this.settings,
+    this.framed,
     this.collectionBar,
   );
   final WidgetBuilder collectionBar;
@@ -59,6 +62,7 @@ class WorkspaceLinks {
   final void Function(ReaderLocation) select;
   final void Function(ReaderLocation, CatalogBook?) ask;
   final Widget Function({String? initial}) settings;
+  final Widget Function([SettingsStart? start]) framed;
   int _generation = 0;
 
   void cancel() => _generation++;
@@ -88,18 +92,25 @@ class WorkspaceLinks {
     final version = ++_generation;
     bool active() => context.mounted && version == _generation;
     final id = route.id;
-    void page(Widget content, String title) {
+    void page(Widget content, String title, {bool still = false}) {
       if (active()) {
         unawaited(
           showPage<void>(
             context,
             content,
+            allowSnapshotting: !still,
             location: ReaderLocation(route.parts, title),
           ),
         );
       }
     }
 
+    if (displayOf(context).roomy && !session.api.isDisplay) {
+      if (settingsStart(session, open, route, scan: scan, handoff: handoff)
+          case final start?) {
+        return page(framed(start), 'Settings', still: true);
+      }
+    }
     try {
       switch (route.key) {
         case 'home':
@@ -215,7 +226,11 @@ class WorkspaceLinks {
           } else if (id == 'openrouter' &&
               session.reader.canAsk &&
               !session.api.isDisplay) {
-            page(settings(), 'Settings');
+            page(
+              displayOf(context).roomy ? framed() : settings(),
+              'Settings',
+              still: displayOf(context).roomy,
+            );
             await WidgetsBinding.instance.endOfFrame;
             if (context.mounted && active()) {
               await reviewTerms(

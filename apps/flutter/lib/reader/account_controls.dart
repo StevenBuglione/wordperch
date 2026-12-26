@@ -14,6 +14,7 @@ import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'settings/heading.dart';
+import 'settings/pane.dart';
 import 'settings/phone_rows.dart';
 
 EdgeInsets accountInsets(BuildContext context, {double other = 20}) =>
@@ -153,7 +154,9 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: displayOf(context).couch ? 960 : 760,
+          maxWidth: displayOf(context).couch
+              ? 960
+              : settingsColumn(context, 760),
         ),
         child: Column(
           children: [

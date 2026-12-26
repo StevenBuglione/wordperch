@@ -97,6 +97,7 @@ import 'wide/column.dart';
 import 'wide/composer_turn.dart';
 import 'wide/frame.dart';
 import 'wide/room.dart';
+import 'wide/settings.dart';
 import 'workspace_control.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
@@ -161,6 +162,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     selectLink,
     askLink,
     settings,
+    framedSettings,
     collectionBar,
   );
   final search = SearchRoute();
@@ -1147,8 +1149,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
   }
 
-  Widget settings({String? initial}) => ReaderSettings(
+  Widget settings({String? initial, SettingsStart? start}) => ReaderSettings(
     initial: initial,
+    start: start,
     session,
     open: open,
     notebook: () {
@@ -1169,7 +1172,22 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Future<void> couchSettings() =>
       showPage<void>(context, CouchSettings(session, leave: widget.exit));
 
+  Widget framedSettings([SettingsStart? start]) => CollectionDock.browse(
+    context,
+    settings(start: start),
+    bar: collectionBar,
+  );
+
   Future<void> profile() async {
+    if (displayOf(context).roomy && !session.api.isDisplay) {
+      if (routes?.inSettings ?? false) return;
+      return showPage<void>(
+        context,
+        framedSettings(),
+        location: const ReaderLocation(['settings'], 'Settings'),
+        allowSnapshotting: false,
+      );
+    }
     if (displayOf(context).mobile && !session.api.isDisplay) {
       return openSettingsMenu(
         context,

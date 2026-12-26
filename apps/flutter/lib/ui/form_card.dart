@@ -24,7 +24,6 @@ Future<T?> showFormCard<T>({
   RouteSettings? settings,
 }) => showGeneralDialog<T>(
   context: context,
-  useRootNavigator: false,
   routeSettings: settings,
   barrierDismissible: true,
   barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
