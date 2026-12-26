@@ -21,6 +21,7 @@ import 'now_playing.dart';
 import 'passage_player.dart';
 import 'reading_session.dart';
 import 'voice/sound_floor.dart';
+import 'words_ahead.dart';
 
 class ListenController extends ChangeNotifier implements Speaks {
   ListenController(this.r, {Speaker? engine, AudioOutput? output})
@@ -440,6 +441,7 @@ class ListenController extends ChangeNotifier implements Speaks {
   }
 
   Future<void> _play({bool carriesOn = false}) async {
+    if (r.text.isEmpty) await r.toWords();
     if (playing || track.sentences.isEmpty || _closed) return;
     SoundFloor.shared.take(this);
     final heard = carriesOn || _heard;
@@ -500,7 +502,7 @@ class ListenController extends ChangeNotifier implements Speaks {
       final stops = sleep == -1;
       if (atEnd?.call(stops: stops) ?? false) {
         if (stops) setTimer(0);
-      } else if (r.section + 1 >= r.edition.chapters.length) {
+      } else if (r.following == null) {
         ended = true;
         setTimer(0);
         await _complete();
@@ -544,7 +546,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     try {
       await _complete();
       if (!current(turn)) return;
-      await r.load(r.section + 1, 0);
+      await r.load(r.following ?? r.section + 1, 0);
       if (_closed) return;
       if (current(turn)) await _play();
     } on Object catch (e) {
