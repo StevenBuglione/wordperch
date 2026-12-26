@@ -49,11 +49,7 @@ class PhoneNotificationsPage extends StatelessWidget {
             PhoneToggle(
               label,
               alerts(values[key], phone: phone),
-              (on) => save(
-                key,
-                alertRoute(on: on, phone: phone),
-                alerting: on,
-              ),
+              (on) => save(key, alertRoute(on: on), alerting: on),
               key: ValueKey(setting),
             );
         final reminder = values['notify.reminder'];
