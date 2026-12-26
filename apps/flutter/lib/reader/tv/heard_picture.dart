@@ -103,20 +103,17 @@ class TvHeardPicture extends StatelessWidget {
             gap(20),
             if (book.author case final author?)
               text(author, 36, weight: FontWeight.w500, lines: 1),
-            if (book.readBy case final reader?) ...[
+            if (book.renewing
+                    ? context.words.readerListenRecordingUpdated
+                    : switch (book.readBy) {
+                        final reader? => context.words.listenReadBy(reader),
+                        null => null,
+                      }
+                case final line?) ...[
               gap(6),
-              text(
-                context.words.listenReadBy(reader),
-                30,
-                color: white.withValues(alpha: .84),
-                lines: 1,
-              ),
+              text(line, 30, color: white.withValues(alpha: .84), lines: 1),
             ],
-            if (book.refused(context.words) ??
-                    (book.renewing
-                        ? context.words.readerListenRecordingUpdated
-                        : book.error)
-                case final why?) ...[
+            if (book.refused(context.words) ?? book.error case final why?) ...[
               gap(28),
               text(why, 30, height: 1.35, lines: 4),
             ],

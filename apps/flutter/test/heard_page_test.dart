@@ -25,7 +25,7 @@ Recording _recording() => Recording(
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
-  const updated = 'This audiobook was just updated. Getting it ready…';
+  const updated = 'Just updated. Getting it ready…';
   for (final size in const [_phone, _web, Size(874, 402)]) {
     testWidgets(
       'the page says that an update is being read at $size',
@@ -33,10 +33,28 @@ void main() {
         final book = _recording()..playing = true;
         await tour.show(HeardPage(tour.session, book, close: () {}));
         expect(find.text(updated), findsNothing);
+        List<Rect> places() => [
+          for (final one in [
+            find.byType(HeardCover),
+            find.text('The Night Ferry').last,
+            find.text('Mara Ellison · Read by Jonah Reed'),
+            find.bySemanticsLabel('Pause'),
+          ])
+            tester.getRect(one),
+        ];
+        final before = places();
         book.renew(on: true);
         await tour.settle();
         expect(find.text(updated).hitTestable(), findsOneWidget);
         expect(find.text('Try again'), findsNothing);
+        expect(places(), before, reason: 'nothing jumps');
+        final line = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(updated),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(line.didExceedMaxLines, isFalse);
         book.renew(on: false);
         await tour.settle();
         expect(find.text(updated), findsNothing);
@@ -174,9 +192,13 @@ void main() {
   testWidgets(
     'a TV says so too',
     (tester) => tv(tester, (sofa, book, closed) async {
+      final title = tester.getRect(find.text('The Night Ferry').last);
+      final large = tester.getRect(find.byType(HeardCover).first);
       book.renew(on: true);
       await sofa.tour.settle();
       expect(find.text(updated), findsOneWidget);
+      expect(tester.getRect(find.text('The Night Ferry').last), title);
+      expect(tester.getRect(find.byType(HeardCover).first), large);
     }),
   );
 

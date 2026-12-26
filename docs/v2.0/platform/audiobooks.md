@@ -78,7 +78,7 @@ If another device is more than 30 seconds further on, the player says which devi
 
 If the server answers `audiobook_changed`, the player loads the file list again. If the file being played is still in the same position, it goes on without a break. If it moved, it is loaded again at the same second. If it is gone, the player goes to the server's place.
 
-A file that changed since the server's last look can't be played until it is read again. The player then says that the audiobook was just updated, asks every two seconds, and goes on at the same place by itself. After three minutes, or when the reader pauses, it stops asking. A download waits in the same way.
+A file that changed since the server's last look can't be played until it is read again. The player then says so in the line of the chapter, keeps the cover, asks every two seconds, and goes on at the same place by itself. After three minutes, or when the reader pauses, it stops asking. A download waits in the same way.
 
 On Android the book is shown in the notification area while it plays, on an iPhone on the lock screen. `playBook` asks for that with `showOutside` when it opens the book.
 

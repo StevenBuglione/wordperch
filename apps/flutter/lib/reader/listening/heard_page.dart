@@ -302,12 +302,10 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
             short: layout.short && !layout.landscape,
             gapY: layout.gapY,
           );
-    final said = book.renewing
-        ? Notice(context.words.readerListenRecordingUpdated)
-        : switch (book.error) {
-            final error? => Notice(error, retry: book.toggle),
-            null => Center(child: cover),
-          };
+    final said = switch (book.error) {
+      final error? => Notice(error, retry: book.toggle),
+      null => Center(child: cover),
+    };
     final body = layout.landscape
         ? Row(
             mainAxisAlignment: MainAxisAlignment.center,
