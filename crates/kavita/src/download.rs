@@ -5,7 +5,7 @@ use reqwest::StatusCode;
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt as _;
 
-use wordperch_library_provider_api::{Call, ContentSink, LibraryFailure};
+use wordperch_library_provider_api::{Call, ContentSink, LibraryFailure, Part, Placed, Span};
 
 use crate::catalog::id;
 use crate::{Failure, Kavita};
@@ -57,18 +57,44 @@ impl Kavita {
         pump(response, limit, sink).await
     }
 
+    pub async fn part(&self, key: &str, chapter: &str, span: Span) -> Result<Part, Failure> {
+        let mut response = self.answered(key, chapter, Some(span)).await?;
+        let placed = response
+            .headers()
+            .get(reqwest::header::CONTENT_RANGE)
+            .and_then(|said| said.to_str().ok())
+            .and_then(Placed::read)
+            .filter(|placed| response.status() == StatusCode::PARTIAL_CONTENT && placed.answers(span))
+            .ok_or(Failure("upstream_unsupported"))?;
+        let (mut bytes, mut total) = (Vec::new(), 0);
+        while let Some(chunk) = response.chunk().await.map_err(|_| Failure("upstream_unavailable"))? {
+            total = within(total, &chunk, placed.size)?;
+            bytes.extend_from_slice(&chunk);
+        }
+        if total != placed.size {
+            return Err(Failure("incomplete_epub"));
+        }
+        Ok(Part { placed, bytes })
+    }
+
     async fn fetch(&self, key: &str, chapter: &str) -> Result<reqwest::Response, Failure> {
+        self.answered(key, chapter, None).await
+    }
+
+    async fn answered(&self, key: &str, chapter: &str, span: Option<Span>) -> Result<reqwest::Response, Failure> {
         let chapter = id(chapter)?;
         let url = format!("{}?chapterId={chapter}", self.endpoint("Download/chapter"));
-        let response = self
-            .http
-            .get(url)
-            .header("x-api-key", key)
+        let mut request = self.http.get(url).header("x-api-key", key);
+        if let Some(span) = span {
+            request = request.header(reqwest::header::RANGE, span.asked());
+        }
+        let response = request
             .asked("fetch")
             .await
             .map_err(|_| Failure("upstream_unavailable"))?;
         match response.status() {
             StatusCode::OK => Ok(response),
+            StatusCode::PARTIAL_CONTENT if span.is_some() => Ok(response),
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(Failure("download_denied")),
             StatusCode::NOT_FOUND => Err(Failure("book_not_found")),
             _ => Err(Failure("upstream_unavailable")),
@@ -234,6 +260,32 @@ mod tests {
             short == Failure("incomplete_epub") || short == Failure("upstream_unavailable"),
             "{short:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_part_is_taken_only_when_it_is_the_part_asked_for() {
+        let part = async |head: String, body: &[u8]| {
+            let (kavita, server) = stand_in(leak(head), body.to_vec()).await;
+            let part = kavita.part("key-12345", "9", Span::From(5, 5)).await;
+            (part, server.await.unwrap().to_ascii_lowercase())
+        };
+        let head = |status: &str, placed: &str, length: usize| {
+            format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {length}\r\nContent-Range: {placed}\r\nConnection: close\r\n\r\n"
+            )
+        };
+        let (found, request) = part(head("206 Partial Content", "bytes 5-9/20", 5), b"books").await;
+        assert_eq!(found.unwrap().bytes, b"books");
+        assert!(request.contains("range: bytes=5-9\r\n"), "{request}");
+        for (head, body) in [
+            (head("200 OK", "bytes 5-9/20", 5), b"books".as_slice()),
+            (head("206 Partial Content", "bytes 6-9/20", 4), b"book"),
+            (head("206 Partial Content", "elsewhere", 5), b"books"),
+        ] {
+            assert_eq!(part(head, body).await.0, Err(Failure("upstream_unsupported")));
+        }
+        let long = part(head("206 Partial Content", "bytes 5-6/20", 5), b"books").await.0;
+        assert_eq!(long, Err(Failure("epub_size_limit")));
     }
 
     #[tokio::test]

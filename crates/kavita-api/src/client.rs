@@ -2,8 +2,8 @@ use std::future::Future;
 use std::path::Path;
 
 use wordperch_library_provider_api::{
-    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Person, PersonDetail, ProgressLocator,
-    SeriesMetadata, SeriesRef,
+    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Part, Person, PersonDetail,
+    ProgressLocator, SeriesMetadata, SeriesRef, Span,
 };
 
 use crate::browse::{Filter, SeriesPage};
@@ -85,6 +85,7 @@ pub trait Client: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
         limit: u64,
         sink: &mut dyn ContentSink,
     ) -> impl Future<Output = Result<Receipt, Failure>> + Send;
+    fn part(&self, key: &str, chapter: &str, span: Span) -> impl Future<Output = Result<Part, Failure>> + Send;
     fn account(&self, key: &str) -> impl Future<Output = Result<Account, Failure>> + Send;
     fn login(&self, username: &str, password: &str) -> impl Future<Output = Result<String, Failure>> + Send;
     fn installation(&self, key: &str) -> impl Future<Output = Result<Installation, Failure>> + Send;

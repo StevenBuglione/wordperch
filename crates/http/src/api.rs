@@ -105,6 +105,7 @@ mod upkeep;
 pub use tv::live::Closing;
 pub use upkeep::{Restart, Upkeep, command_here};
 mod voice;
+mod whole_covers;
 mod writer;
 
 use crate::Services;

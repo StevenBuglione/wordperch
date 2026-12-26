@@ -1,5 +1,6 @@
 use wordperch_library_api::catalog::states::States as _;
 pub(super) mod access;
+pub(in crate::api) mod busy;
 pub(in crate::api) mod contents;
 mod copies;
 pub(in crate::api) mod covers;
@@ -97,6 +98,8 @@ pub(in crate::api) struct State {
     converting: Mutex<()>,
     evicting: tokio::sync::Mutex<()>,
     prefetching: Mutex<HashSet<String>>,
+    pub(in crate::api) busy: Arc<busy::Busy>,
+    pub(in crate::api) waiting: super::whole_covers::Waiting,
     pub(in crate::api) covering: tokio::sync::Semaphore,
     pub(in crate::api) sized: sized::Sized,
     pub(in crate::api) comparing: super::cover_checks::Comparing,
@@ -125,6 +128,8 @@ impl State {
             converting: Mutex::default(),
             evicting: tokio::sync::Mutex::default(),
             prefetching: Mutex::default(),
+            busy: Arc::default(),
+            waiting: super::whole_covers::Waiting::default(),
             covering: tokio::sync::Semaphore::new(COVERS_AT_ONCE),
             comparing: super::cover_checks::Comparing::default(),
             pages: pages::Caches::default(),
@@ -142,7 +147,7 @@ impl std::fmt::Debug for Reader {
     }
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(in crate::api) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -163,6 +168,7 @@ pub(in crate::api) async fn prepare<S: Services>(
     book: &str,
     purpose: Purpose,
 ) -> Result<ReadingCopy, Stop> {
+    let _reading = api.prepare.busy.reading();
     let (staged, selected, source) = match Box::pin(diagnostics::job(
         "prepare_book",
         stage(api, reader, book),

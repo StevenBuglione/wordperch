@@ -2,8 +2,8 @@ use std::future::Future;
 use std::path::Path;
 
 use wordperch_library_provider_api::{
-    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Person, PersonDetail, ProgressLocator,
-    SeriesMetadata, SeriesRef,
+    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Part, Person, PersonDetail,
+    ProgressLocator, SeriesMetadata, SeriesRef, Span,
 };
 
 use crate::browse::{Filter, SeriesPage};
@@ -183,6 +183,11 @@ impl wordperch_kavita_api::client::Client for Kavita {
         sink: &mut dyn ContentSink,
     ) -> impl Future<Output = Result<Receipt, Failure>> + Send {
         Self::stream(self, key, chapter, limit, sink)
+    }
+
+    #[inline]
+    fn part(&self, key: &str, chapter: &str, span: Span) -> impl Future<Output = Result<Part, Failure>> + Send {
+        Self::part(self, key, chapter, span)
     }
 
     #[inline]
