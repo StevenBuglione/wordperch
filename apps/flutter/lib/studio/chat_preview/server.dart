@@ -452,7 +452,9 @@ class ChatPreviewClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    final path = request.url.path.replaceFirst('/api/v2/', '');
+    final path = request.url.path
+        .replaceFirst('/api/v2/', '')
+        .replaceFirst('display/me/ai/', 'me/ai/');
     if (path.endsWith('books/test/cover')) {
       if (state.lateCovers) {
         await Future<void>.delayed(const Duration(seconds: 6));
