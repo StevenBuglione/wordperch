@@ -13,6 +13,7 @@ use serde::Deserialize;
 use super::pattern::contains_ignoring_case;
 use super::scope::Scope;
 use super::text::u;
+use wordperch_core::reading::sentences::ends_shortened;
 use wordperch_core::utf16;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -328,11 +329,17 @@ pub fn clipped(text: &str, max: usize) -> String {
     while cut.last().is_some_and(|c| (0xD800..=0xDBFF).contains(c)) {
         cut.pop();
     }
-    let word = match cut.iter().rposition(|&c| c == u16::from(b' ')) {
-        Some(at) if at >= max / 2 => cut.get(..at).unwrap_or_default().to_vec(),
-        _ => cut.clone(),
+    let between = |line: &[u16]| line.iter().rposition(|&c| c == u16::from(b' '));
+    let mut word = match between(&cut) {
+        Some(at) if at >= max / 2 => cut.get(..at).unwrap_or_default(),
+        _ => &cut,
     };
-    let end = super::text::trim_end_by(&word, super::text::any_of(" ,;:—–-"));
+    while word.strip_suffix(&[0x2E]).is_some_and(ends_shortened)
+        && let Some(at) = between(word)
+    {
+        word = word.get(..at).unwrap_or_default();
+    }
+    let end = super::text::trim_end_by(word, super::text::any_of(" ,;:—–-"));
     let mut out = super::text::string(end);
     out.push('…');
     out

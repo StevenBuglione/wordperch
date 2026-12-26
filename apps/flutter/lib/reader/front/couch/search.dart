@@ -25,6 +25,7 @@ import 'find_entry.dart';
 import 'search_field.dart';
 import 'search_found.dart';
 import 'search_start.dart';
+import 'unreached.dart';
 
 typedef VisitPassage =
     void Function(CatalogBook book, String href, String? quote);
@@ -185,7 +186,7 @@ class _CouchSearchState extends State<CouchSearch> {
     final words = context.words;
     return switch (_model) {
       ResultsModel(:final error?) => Center(
-        child: Notice(humanError(error), retry: _refresh),
+        child: CouchFailure(session.api, error, _refresh),
       ),
       ResultsModel(:final result?) => CouchFound(
         session,

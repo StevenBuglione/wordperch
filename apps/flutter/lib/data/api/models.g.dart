@@ -11983,7 +11983,7 @@ final class IntelligencePreferences {
     this.openRouterFreeAcceptedAt,
     this.chatFavorites,
     this.keepNotes = true,
-    this.askAboutChapters = true,
+    this.askAboutChapters,
   });
 
   factory IntelligencePreferences.fromJson(Json json) => IntelligencePreferences(
@@ -11997,7 +11997,7 @@ final class IntelligencePreferences {
     openRouterFreeAcceptedAt: switch (json['openRouterFreeAcceptedAt']) { null => null, final v => (v as num).toInt() },
     chatFavorites: switch (json['chatFavorites']) { null => null, final v => [for (final e in v as List) AiModelChoice.fromJson(e as Json)] },
     keepNotes: switch (json['keepNotes']) { null => true, final v => v as bool },
-    askAboutChapters: switch (json['askAboutChapters']) { null => true, final v => v as bool },
+    askAboutChapters: switch (json['askAboutChapters']) { null => null, final v => v as bool },
   );
 
   final String? defaultModel;
@@ -12010,7 +12010,7 @@ final class IntelligencePreferences {
   final int? openRouterFreeAcceptedAt;
   final List<AiModelChoice>? chatFavorites;
   final bool keepNotes;
-  final bool askAboutChapters;
+  final bool? askAboutChapters;
 
   Json toJson() => {
     if (defaultModel != null) 'defaultModel': defaultModel!,
@@ -12023,7 +12023,7 @@ final class IntelligencePreferences {
     if (openRouterFreeAcceptedAt != null) 'openRouterFreeAcceptedAt': openRouterFreeAcceptedAt!,
     if (chatFavorites != null) 'chatFavorites': [for (final e in chatFavorites!) e.toJson()],
     'keepNotes': keepNotes,
-    'askAboutChapters': askAboutChapters,
+    if (askAboutChapters != null) 'askAboutChapters': askAboutChapters!,
   };
 }
 

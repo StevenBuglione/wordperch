@@ -57,7 +57,7 @@ impl Preferences {
     }
 
     pub fn asks_about_chapters(&self) -> bool {
-        self.ask_about_chapters != Some(false)
+        self.ask_about_chapters == Some(true)
     }
 
     pub fn encode(&self) -> String {
@@ -92,8 +92,8 @@ impl Preferences {
         if !self.keeps_notes() {
             out.insert("keepNotes".into(), Value::Bool(false));
         }
-        if !self.asks_about_chapters() {
-            out.insert("askAboutChapters".into(), Value::Bool(false));
+        if let Some(chosen) = self.ask_about_chapters {
+            out.insert("askAboutChapters".into(), Value::Bool(chosen));
         }
         Value::Object(out).to_string()
     }

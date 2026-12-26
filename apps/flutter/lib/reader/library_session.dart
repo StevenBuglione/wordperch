@@ -27,6 +27,7 @@ import '../data/notes.dart';
 import '../data/offline/cards.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/font_cache.dart';
+import '../data/offline/kept_covers.dart';
 import '../data/offline/notes.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
@@ -39,6 +40,7 @@ import '../data/shelf_repository.dart';
 import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
 import '../data/test_rounds.dart';
+import '../data/tv_covers.dart';
 import '../data/waiting_places.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
@@ -193,6 +195,10 @@ class LibrarySession extends ChangeNotifier {
   final _covers = <String, Future<MemoryImage?>>{};
   final _coverWeights = <String, int>{};
   late final _coverLine = CoverLine<Uint8List?>();
+  late final _tvCovers = TvCovers(
+    catalog,
+    keptCovers(ownerKey(api.server, reader.id, display: true)),
+  );
   static const _coversOnTv = 40 << 20;
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>
@@ -440,7 +446,7 @@ class LibrarySession extends ChangeNotifier {
       final bytes = await (offline
           ? downloads?.books.cover(id) ?? Future<Uint8List?>.value()
           : api.isDisplay
-          ? _coverLine.ask(() => catalog.cover(id))
+          ? _coverLine.ask(() => _tvCovers.cover(id))
           : catalog.cover(id));
       if (_covers.containsKey(id)) _coverWeights[id] = bytes?.length ?? 0;
       return bytes == null || bytes.isEmpty ? null : MemoryImage(bytes);
@@ -476,6 +482,7 @@ class LibrarySession extends ChangeNotifier {
     _onTv.dispose();
     notebook.reviews?.dispose();
     notes.queue?.dispose();
+    if (api.isDisplay) _tvCovers.close();
     _covers.clear();
     _visibleCovers.clear();
     super.dispose();

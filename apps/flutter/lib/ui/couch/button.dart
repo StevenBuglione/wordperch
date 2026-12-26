@@ -16,6 +16,7 @@ class CouchButton extends StatelessWidget {
     this.first = false,
     this.round = false,
     this.edge = false,
+    this.wide = false,
     this.value,
     this.face,
     this.node,
@@ -25,7 +26,7 @@ class CouchButton extends StatelessWidget {
   final IconData? icon;
   final VoidCallback run;
   final VoidCallback? hold;
-  final bool first, round, edge;
+  final bool first, round, edge, wide;
   final String? value;
   final Widget? face;
   final FocusNode? node;
@@ -50,7 +51,18 @@ class CouchButton extends StatelessWidget {
               CouchGlass(
                 radius: height / 2,
                 presence: up ? 0 : 1,
-                child: SizedBox(height: height, child: _face(context, height)),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(height / 2),
+                    color: wide && !up
+                        ? Tones.of(context).ink.withValues(alpha: .12)
+                        : null,
+                  ),
+                  child: SizedBox(
+                    height: height,
+                    child: _face(context, height),
+                  ),
+                ),
               ),
               if (round && up) _name(context, height),
             ],
@@ -83,7 +95,7 @@ class CouchButton extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 36),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 14,
           children: [
