@@ -958,6 +958,10 @@ const unopened = <String, String>{
   'CollectionPage': _wide,
   '_Detail': _wide,
   'WideBook': _wide,
+  'WideLibrary': _wide,
+  'WideGroups': _wide,
+  'WideNotebook': _wide,
+  'FoundBeside': _wide,
   'WideNested': _wide,
   'WideSettings': _wide,
 };
