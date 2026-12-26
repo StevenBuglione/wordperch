@@ -55,6 +55,7 @@ The library is generated from a seed, and served by a stand-in Kavita (`large` i
   - the server forgets these notes when it restarts, so the first open after a restart always fetches the file.
   - a reopen that uses the verified copy skips the background work of a full open. The open that verified the copy already fetched the next book in the series, and no new file needs older ones evicted.
 - **Resuming reads Kavita's place in the same check.** Reading where a reader left off asks Kavita for its live place in the book while it confirms the reader may read it. Before, it confirmed the reader twice: once to read Kavita's place, then again for the edition.
+- **What is being read is found without walking past the rest.** Every page asks which books have a page read. An index holds only those rows (`catalog_progress_read`, V143), so the answer no longer costs a look at every unread book. Home, a catalog page and a search each take about 32 million instructions less.
 - **Database connections are kept.** Opening a SQLite connection costs several milliseconds, and resuming a book reads many times. `wordperch-store` keeps one writer connection on its own thread and a pool of reader connections.
 - **People in search.** Search also finds people in the books a reader has started. It now checks those books against the catalog, as it does the books it lists, and searches them all at once. Before, it asked Kavita about each book in turn.
 - **Long replies are compressed.** See [Compressed replies](rust-server.md#compressed-replies).

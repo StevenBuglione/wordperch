@@ -133,7 +133,7 @@ Nobody looks for a word they don't know, so there are three doors, each naming w
 
 - **Home, once.** After the third finished book, a quiet card: "A short book every Sunday?" Closing it closes it for good.
 - **A chat's plus menu**: "Make a helper", next to "Talk about a book".
-- **Settings**: "Helpers. Little things done for you."
+- **Settings**: "Helpers", next to Inbox.
 
 The Helpers page starts with the reader's own, each with its newest result or the question it's waiting on. More to try follow.
 
@@ -261,11 +261,13 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 | | |
 |---|---|
 | **The three helpers** | Sunday pick, A line for the morning and Nearly done, from the server's own files. A request names an example and the words chosen. It can't send a helper of its own yet. |
-| **Where** | A phone, and rows on the TV's Home. The iPad and the web show the phone's pages until their own are drawn. |
+| **Where** | A phone, the iPad and the web, and rows on the TV's Home. On a wide window the pages open beside the list in Settings. |
+| **The name** | Until the reader gives it one, it follows the words: "Saturday pick" after Sunday became Saturday, and "A line for the evening" after the hour moved to six. A name of the reader's own never changes. |
+| **How long a book is** | A new book says how long it takes. A book being read says what is left, the same number as everywhere else on Home. |
 | **The doors** | Settings, the plus menu in a chat, and the card on Home after the third finished book. All three go when an admin turns helpers off. |
 | **The timer** | One look every 30 seconds, with one question to the database for every reader's helpers together. Each due day has a name of its own in the history, so a restart in the middle can't do it twice. |
 | **The clock** | The phone tells the server its time zone when helpers are opened or shown on Home. When clocks go forward over a helper's time it runs at the first minute that exists. When they go back it runs once. |
-| **Messages** | Through the inbox and the push that is there, as the kind `helper`, with its own row under Notifications. An app from before helpers gets the same message as the kind it already knows. |
+| **Messages** | Through the inbox and the push that is there, as the kind `helper`, with its own row under Notifications. The message can pause its helper, and then says so. An app from before helpers gets the same message as the kind it already knows. |
 | **Books** | Title, writer, series, language, pages, words, minutes, state and progress. Highlights with their book. Everything else a helper could look at has no answer yet, so no example that needs it is offered. |
 
 `crates/helpers-api` and `crates/helpers` keep them, and [`crates/http/src/api/helpers`](../../../crates/http/src/api/helpers)

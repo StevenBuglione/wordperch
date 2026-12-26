@@ -216,6 +216,17 @@ The server from before the work fails this check for Home and search.
 
 On that builder, with a load average of 28 to 48, the same server before the work had a p95 of 299 ms for Home in one run and 237 ms in the next, and 228 ms and 81 ms for a resume. That is why the gate counts instructions instead of time.
 
+Later, the index over the books being read (V143), counted on the development workstation. The ceilings stay as they were.
+
+| Path | Before | After |
+| --- | ---: | ---: |
+| Home | 156 M | 122 M |
+| Catalog page | 392 M | 361 M |
+| Search | 240 M | 208 M |
+| Resume | 36 M | 36 M |
+
+What a reader's three helpers cost there: Home 135 M, their list 16 M, a page 15 M, a preview 346 M and a press 359 M. A press and a preview choose from every book, as a catalog page does.
+
 ### Compressed replies
 
 Bytes and the shortest of 15 timings for each gzip level, on the 16-thread builder. The server uses level 4.
