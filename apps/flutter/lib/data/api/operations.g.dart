@@ -205,6 +205,10 @@ enum Operation {
   approveDisplayPairing('POST', '/api/v2/pairings/{id}/approve'),
   cancelDisplayPairing('POST', '/api/v2/pairings/{id}/cancel'),
   exchangeDisplayPairing('POST', '/api/v2/pairings/{id}/exchange'),
+  takeDisplayTurn('POST', '/api/v2/display/turn'),
+  leaveDisplayTurn('DELETE', '/api/v2/display/turn'),
+  answerDisplayTurn('PUT', '/api/v2/devices/{id}/turn'),
+  setDisplayAskFirst('PUT', '/api/v2/devices/{id}/ask-first'),
   askForAgentAccess('POST', '/api/v2/agent-requests'),
   exchangeAgentAccess('POST', '/api/v2/agent-requests/{id}/exchange'),
   reviewAgentAccess('POST', '/api/v2/admin/agent-requests/review'),
@@ -658,6 +662,8 @@ Operation forDisplay(Operation operation) {
     Operation.requestDisplayPairing ||
     Operation.cancelDisplayPairing ||
     Operation.exchangeDisplayPairing ||
+    Operation.takeDisplayTurn ||
+    Operation.leaveDisplayTurn ||
     Operation.showcase ||
     Operation.showcaseCover ||
     Operation.release ||

@@ -700,6 +700,9 @@ health
               (method:POST) *
       display
         (method:GET) *
+        turn
+          (method:POST) *
+          (method:DELETE) *
         reading
           (method:GET) *
         phone
@@ -949,6 +952,10 @@ health
             (method:GET) *
           commands
             (method:POST) *
+          turn
+            (method:PUT) *
+          ask-first
+            (method:PUT) *
           (method:DELETE) *
         (method:GET) *
       editions

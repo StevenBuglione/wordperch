@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use wordperch_store::{Connection, holds_sealed_data, migrations, sealed_columns};
 
-const UNSEALED: [(&str, &str); 51] = [
+const UNSEALED: [(&str, &str); 52] = [
     ("account_invitation", "verifier"),
     ("account_session", "verifier"),
     ("admin_approval", "verifier"),
@@ -24,6 +24,7 @@ const UNSEALED: [(&str, &str); 51] = [
     ("checkpoint_recovery", "verifier"),
     ("cover_check", "digest"),
     ("cover_check", "print"),
+    ("display_device", "resting"),
     ("display_device", "verifier"),
     ("display_pairing", "code_digest"),
     ("display_pairing", "proof_digest"),

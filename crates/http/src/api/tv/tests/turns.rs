@@ -1,0 +1,145 @@
+use serde_json::{Value, json};
+
+use super::{ATTIC, DEN, PHONE, Room, pair, searching};
+use crate::api::signed_in::tests::Reply;
+
+const BOOKS: &str = "display/books";
+
+impl Room {
+    async fn take(&self, tv: &str) -> Value {
+        let reply = self.house.call("POST", "display/turn", tv, Value::Null).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        reply.body
+    }
+
+    async fn leave(&self, tv: &str) {
+        assert_eq!(
+            self.house.call("DELETE", "display/turn", tv, Value::Null).await.status,
+            204
+        );
+    }
+
+    async fn ask_first(&self, who: &str, device: &str, on: bool) -> Reply {
+        let path = format!("devices/{device}/ask-first");
+        self.house.call("PUT", &path, who, json!({ "on": on })).await
+    }
+
+    async fn answers(&self, who: &str, device: &str, yes: bool) -> u16 {
+        let path = format!("devices/{device}/turn");
+        self.house.call("PUT", &path, who, json!({ "yes": yes })).await.status
+    }
+
+    async fn asked(&self, who: &str) -> bool {
+        self.screens(who, "").await.body["devices"][0]["asks"] == true
+    }
+
+    async fn reads(&self, tv: &str) -> u16 {
+        self.house.call("GET", BOOKS, tv, Value::Null).await.status
+    }
+}
+
+#[tokio::test]
+async fn someone_who_wants_to_be_asked_shows_nothing_until_their_phone_says_yes() {
+    let (room, ada) = Room::new().await;
+    let bob = room.house.enroll("bob", PHONE).await;
+    let bobs = pair(&room.house, &bob, (ATTIC, "Den", 'u'));
+    assert_eq!((room.reads(&ada).await, room.reads(&bobs).await), (200, 200));
+
+    assert_eq!(
+        room.ask_first(&room.phone, ATTIC, true).await.status,
+        404,
+        "only bob may choose for bob"
+    );
+    assert_eq!(room.ask_first(&bob, ATTIC, true).await.status, 204);
+    assert_eq!(
+        room.reads(&bobs).await,
+        401,
+        "bob isn't on the TV now, so it rests at once"
+    );
+    assert_eq!(room.house.call("GET", "display", &bobs, Value::Null).await.status, 401);
+    assert_eq!(room.reads(&ada).await, 200);
+
+    let turn = room.take(&bobs).await;
+    assert_eq!(
+        (&turn["open"], &turn["refused"], &turn["askFirst"], &turn["reader"]),
+        (&json!(false), &json!(false), &json!(true), &json!("bob"))
+    );
+    assert!(room.asked(&bob).await);
+    assert!(!room.asked(&room.phone).await);
+    assert_eq!(
+        room.answers(&room.phone, ATTIC, true).await,
+        404,
+        "nobody answers for bob"
+    );
+    assert_eq!(room.answers(&bob, ATTIC, false).await, 204);
+    assert!(!room.asked(&bob).await);
+    assert_eq!(room.take(&bobs).await["refused"], true);
+    assert_eq!(
+        room.answers(&bob, ATTIC, true).await,
+        404,
+        "an old question can't be answered"
+    );
+
+    assert_eq!(room.take(&bobs).await["open"], false);
+    assert_eq!(room.answers(&bob, ATTIC, true).await, 204);
+    assert_eq!(room.take(&bobs).await["open"], true);
+    assert_eq!(room.reads(&bobs).await, 200);
+
+    room.leave(&bobs).await;
+    assert_eq!(room.reads(&bobs).await, 401);
+}
+
+#[tokio::test]
+async fn leaving_the_tv_shows_on_the_phone_at_once_and_needs_no_phone_to_return() {
+    let (room, ada) = Room::new().await;
+    room.shows(&ada, searching("")).await;
+    assert_eq!(room.screens(&room.phone, "").await.body["devices"][0]["live"], true);
+    room.leave(&ada).await;
+    assert_eq!(room.screens(&room.phone, "").await.body["devices"][0]["live"], false);
+    assert_eq!(room.take(&ada).await["open"], true);
+    assert_eq!(room.reads(&ada).await, 200);
+}
+
+#[tokio::test]
+async fn the_wish_waits_while_the_tv_still_shows_that_person() {
+    let (room, ada) = Room::new().await;
+    assert_eq!(room.ask_first(&room.phone, DEN, true).await.status, 204);
+    assert_eq!(room.reads(&ada).await, 200);
+    assert_eq!(room.screens(&room.phone, "").await.body["devices"][0]["askFirst"], true);
+    room.leave(&ada).await;
+    assert_eq!(room.reads(&ada).await, 401);
+    assert_eq!(room.ask_first(&room.phone, DEN, false).await.status, 204);
+    assert_eq!(room.reads(&ada).await, 200);
+}
+
+#[tokio::test]
+async fn saying_yes_on_a_phone_adds_only_the_person_whose_phone_it_is() {
+    let (room, _) = Room::new().await;
+    let bob = room.house.enroll("bob", PHONE).await;
+    let code = room
+        .house
+        .call("POST", "pairings", "", json!({ "name": "Den" }))
+        .await
+        .body;
+    let (id, proof) = (code["id"].as_str().unwrap(), code["proof"].as_str().unwrap());
+    let approve = format!("pairings/{id}/approve");
+    let other = json!({ "code": code["code"], "reader": "ada" });
+    assert_eq!(room.house.call("POST", &approve, &bob, other).await.status, 400);
+    let yes = json!({ "code": code["code"], "askFirst": true });
+    assert_eq!(room.house.call("POST", &approve, &bob, yes).await.status, 204);
+    let exchange = format!("pairings/{id}/exchange");
+    assert_eq!(
+        room.house
+            .call("POST", &exchange, "", json!({ "proof": proof }))
+            .await
+            .status,
+        200
+    );
+    let bobs = room.screens(&bob, "").await.body;
+    assert_eq!(
+        (&bobs["devices"][0]["deviceId"], &bobs["devices"][0]["askFirst"]),
+        (&json!(id), &json!(true))
+    );
+    let adas = room.screens(&room.phone, "").await.body;
+    assert_eq!(adas["devices"].as_array().unwrap().len(), 1);
+}

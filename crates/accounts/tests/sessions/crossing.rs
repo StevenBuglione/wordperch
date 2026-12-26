@@ -76,7 +76,7 @@ fn a_library_reader_finishes_an_account_and_keeps_this_device_and_their_tv() {
     let tv = store
         .write(|tx| {
             let code = display::create(tx, "TV", NOW)?;
-            display::approve(tx, "r1", &code.id, &code.code, NOW)?;
+            display::approve(tx, "r1", &code.id, &code.code, false, NOW)?;
             display::redeem(tx, &code.id, &code.proof, NOW)
         })
         .unwrap()
