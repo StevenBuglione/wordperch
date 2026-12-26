@@ -120,20 +120,22 @@ macro_rules! export {
         $crate::__export_music!(music);
         $($crate::__export_music!($capability);)*
     };
-    ($plugin:ty, video, file) => {
+    ($plugin:ty, video $(, $part:ident)*) => {
         $crate::export!($plugin);
+        $crate::__export_video!(listing);
+        $($crate::__export_video!($part);)*
+    };
+}
 
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __export_video {
+    ($part:ident) => {
         #[cfg(target_arch = "wasm32")]
-        const _: () = {
-            $crate::draft::video::listing::bindings::export_part!(__WordPerchExports with_types_in $crate::draft::video::listing::bindings);
-            $crate::draft::video::file::bindings::export_part!(__WordPerchExports with_types_in $crate::draft::video::file::bindings);
-        };
+        $crate::draft::video::$part::bindings::export_part!(__WordPerchExports with_types_in $crate::draft::video::$part::bindings);
 
         #[cfg(not(target_arch = "wasm32"))]
-        const _: fn() = || {
-            $crate::draft::video::listing::exported::<__WordPerchExports>();
-            $crate::draft::video::file::exported::<__WordPerchExports>();
-        };
+        const _: fn() = || $crate::draft::video::$part::exported::<__WordPerchExports>();
     };
 }
 

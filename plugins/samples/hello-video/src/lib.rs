@@ -1,12 +1,15 @@
 use wordperch_plugin::draft::video::{
-    ClipKind, FILE, FilePlace, Item, Kind, Listed, Listing, MOST_LISTED, Section, Version, Video, VideoFailure,
-    VideoFile,
+    ClipKind, Description, Drawn, FILE, FilePlace, Item, Kind, Listed, Listing, MOST_LISTED, Picture, PictureKind,
+    PicturePlace, Section, Version, Video, VideoArtwork, VideoDetails, VideoFailure, VideoFile,
 };
 use wordperch_plugin::folders::{self, FolderFailure, Problem, Progress};
 use wordperch_plugin::records::{self, Change, Entry};
 use wordperch_plugin::{Contributions, Plugin, Schedule, sha256};
 
 const FILES: &str = "files";
+const PICTURES: &str = "pictures";
+const STORIES: &str = "stories";
+const LONGEST_STORY: usize = 20_000;
 const TRAILER: &str = "-trailer.mp4";
 
 #[derive(Default)]
@@ -17,19 +20,25 @@ fn id(folder: &str, path: &str) -> String {
 }
 
 fn kept(folder: &str, path: &str, stamp: &str) -> Change {
+    let (stem, ending) = path.rsplit_once('.').unwrap_or((path, ""));
+    let list = match ending {
+        "jpg" => PICTURES,
+        "txt" => STORIES,
+        _ => FILES,
+    };
     let entry = Entry {
-        id: id(folder, path),
+        id: id(folder, &format!("{stem}.mp4")),
         order: format!("{folder}/{path}"),
         words: String::new(),
         value: [folder, stamp, path].join("\n"),
     };
-    records::put(FILES, entry)
+    records::put(list, entry)
 }
 
 fn read(folder: &str) -> Result<u32, FolderFailure> {
     let write = |changes: &[Change]| records::write(changes).map_err(FolderFailure::Refused);
-    let mut walk = folders::walk(folder, &["mp4"])?;
-    write(&[records::clear(FILES, &format!("{folder}/"))])?;
+    let mut walk = folders::walk(folder, &["mp4", "jpg", "txt"])?;
+    write(&[FILES, PICTURES, STORIES].map(|list| records::clear(list, &format!("{folder}/"))))?;
     let mut ready = 0;
     loop {
         let files = walk.next_files()?;
@@ -73,6 +82,21 @@ fn parts(entry: &Entry) -> Option<(&str, &str, &str)> {
     Some((parts.next()?, parts.next()?, parts.next()?))
 }
 
+fn beside(list: &str, id: &str) -> Option<FilePlace> {
+    let entry = records::get(list, &[id.to_owned()]).pop()?;
+    let (folder, stamp, path) = parts(&entry)?;
+    Some(FilePlace {
+        folder: folder.to_owned(),
+        path: path.to_owned(),
+        stamp: stamp.to_owned(),
+    })
+}
+
+fn revision(entry: &Entry, stamp: &str) -> String {
+    let around = [PICTURES, STORIES].map(|list| beside(list, &entry.id).map_or_else(String::new, |one| one.stamp));
+    sha256::hex(format!("{stamp}\n{}", around.join("\n")).as_bytes())
+}
+
 fn item(entry: &Entry) -> Option<Item> {
     let (folder, stamp, path) = parts(entry)?;
     let trailer_of = path.strip_suffix(TRAILER);
@@ -81,7 +105,7 @@ fn item(entry: &Entry) -> Option<Item> {
     let (title, year) = name.split_once(" (").unwrap_or((name, ""));
     Some(Item {
         id: entry.id.clone(),
-        revision: sha256::hex(stamp.as_bytes()),
+        revision: revision(entry, stamp),
         kind: trailer_of.map_or(Kind::Film, |_| Kind::Clip),
         title: title.to_owned(),
         sort_title: None,
@@ -139,19 +163,47 @@ impl Video for HelloVideo {
 
 impl VideoFile for HelloVideo {
     fn file(&self, item: &str, _version: &str) -> Result<FilePlace, VideoFailure> {
-        let entry = records::get(FILES, &[item.to_owned()])
-            .pop()
-            .ok_or(VideoFailure::NotFound)?;
-        let (folder, stamp, path) = parts(&entry).ok_or(VideoFailure::NotFound)?;
-        Ok(FilePlace {
-            folder: folder.to_owned(),
-            path: path.to_owned(),
-            stamp: stamp.to_owned(),
-        })
+        beside(FILES, item).ok_or(VideoFailure::NotFound)
     }
 }
 
-wordperch_plugin::export!(HelloVideo, video, file);
+impl VideoDetails for HelloVideo {
+    fn details(&self, ids: &[String]) -> Result<Vec<Description>, VideoFailure> {
+        let mut found = Vec::new();
+        for id in ids {
+            let Some(place) = beside(STORIES, id) else {
+                continue;
+            };
+            let story = folders::open(&place.folder, &place.path, &place.stamp, 0)?.all(LONGEST_STORY)?;
+            let story = String::from_utf8_lossy(&story).into_owned();
+            let (genre, summary) = story.split_once('\n').unwrap_or(("", &story));
+            found.push(Description {
+                id: id.clone(),
+                summary: Some(summary.trim().to_owned()),
+                genres: vec![genre.trim().to_owned()],
+            });
+        }
+        Ok(found)
+    }
+}
+
+impl VideoArtwork for HelloVideo {
+    fn artwork(&self, ids: &[String]) -> Result<Vec<Drawn>, VideoFailure> {
+        let drawn = ids.iter().filter_map(|id| {
+            let place = PicturePlace::File(beside(PICTURES, id)?);
+            Some(Drawn {
+                id: id.clone(),
+                pictures: vec![Picture {
+                    kind: PictureKind::Backdrop,
+                    place,
+                }],
+            })
+        });
+        Ok(drawn.collect())
+    }
+}
+
+wordperch_plugin::export!(HelloVideo, video, file, details, artwork);
 
 #[cfg(test)]
 mod tests {
@@ -164,13 +216,19 @@ mod tests {
         let folder = TestFolder::new("films", "Films")
             .with_file("The Lamp Room (2021).mp4", "1", b"a film")
             .with_file("The Lamp Room (2021)-trailer.mp4", "2", b"a trailer")
-            .with_file("notes.txt", "3", b"not a film");
+            .with_file("The Lamp Room (2021).jpg", "4", b"a picture")
+            .with_file(
+                "The Lamp Room (2021).txt",
+                "5",
+                "Mystery\nA keeper’s daughter comes back.".as_bytes(),
+            )
+            .with_file("notes.md", "3", b"not a film");
         let host = TestHost::new(include_str!("../plugin.json")).with_folder(folder);
         host.tick("read").expect("a look at the folder");
         host
     }
 
-    wordperch_plugin::video_contract!(host, file);
+    wordperch_plugin::video_contract!(host, file, details, artwork);
 
     #[test]
     fn a_trailer_belongs_to_the_film_beside_it() {

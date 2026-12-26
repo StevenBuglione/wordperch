@@ -1921,6 +1921,17 @@
             ]
           },
           "description": "How its videos play. FILE is a file in a folder the owner chose, which WordPerch opens and sends itself."
+        },
+        "has": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "DETAILS",
+              "ARTWORK"
+            ]
+          },
+          "description": "What else it can tell. DETAILS is what a film is about and its genres, ARTWORK its posters and pictures."
         }
       }
     }
