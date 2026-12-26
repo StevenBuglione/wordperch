@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
+import '../data/cover_size.dart';
 import '../domain/cover_shape.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
@@ -391,7 +392,7 @@ class CoverImage extends StatelessWidget {
         MediaQuery.devicePixelRatioOf(context) * CoverDetail.of(context);
     return FutureBuilder(
       key: ValueKey((session, id)),
-      future: session.cover(id),
+      future: session.cover(id, (width * pixels).ceil().clamp(1, 1536)),
       builder: (c, s) {
         final previous = session.lastCover(id);
         final provider = s.data == null
@@ -514,7 +515,7 @@ class BookLight extends StatelessWidget {
             final MemoryImage source => source,
             _ => null,
           },
-          future: session.cover(book!.id),
+          future: session.cover(book!.id, CoverSize.tint),
           builder: (c, s) => s.data == null
               ? s.connectionState == ConnectionState.done &&
                         !immersive &&

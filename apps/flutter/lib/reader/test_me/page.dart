@@ -64,7 +64,7 @@ class _TestPageState extends State<TestPage> {
   Future<void> _light() async {
     final cover = CoverRef.of(widget.book).drawn
         ? null
-        : await widget.session.cover(widget.book.id);
+        : await widget.session.cover(widget.book.id, 240);
     final found = cover == null ? null : await CoverAura.of(cover);
     final cloth = BookCloth.of(widget.book.title);
     final aura = found ?? await CoverAura.cloth(cloth.ground, cloth.foil);

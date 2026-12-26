@@ -247,7 +247,10 @@ class GroupMatch extends StatelessWidget {
                           )
                         : fallback
                   : FutureBuilder(
-                      future: session.cover(group.cover!),
+                      future: session.cover(
+                        group.cover!,
+                        (64 * MediaQuery.devicePixelRatioOf(context)).ceil(),
+                      ),
                       builder: (context, s) => s.data == null
                           ? fallback
                           : CoverSlot(

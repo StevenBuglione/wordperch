@@ -6,6 +6,7 @@ import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
 import 'arrival.dart';
+import 'cover_size.dart';
 import 'lending.dart';
 
 class ReaderIdentity {
@@ -280,6 +281,21 @@ class Catalog {
       allow: {404},
     );
     return result.status == 404 ? null : result.bytes;
+  }
+
+  Future<SizedCover> coverAt(String id, CoverSize size) async {
+    final asked = size.asked;
+    if (asked == null) return (bytes: await cover(id), size: size);
+    try {
+      final (:reply, :tag) = await sizedCover(id, asked);
+      return (
+        bytes: reply.status == 404 ? null : reply.bytes,
+        size: CoverSize.given(size, tag),
+      );
+    } on ApiFailure catch (failure) {
+      if (failure.status != 400 && failure.status != 422) rethrow;
+      return (bytes: await cover(id), size: CoverSize.whole);
+    }
   }
 
   Future<({Reply reply, String? tag})> sizedCover(
