@@ -34,7 +34,7 @@ class SettingsIndex extends StatefulWidget {
 }
 
 class _SettingsIndexState extends State<SettingsIndex> {
-  final _words = TextEditingController();
+  late final _words = SettingsWays.searchOf(context);
 
   @override
   void initState() {
@@ -87,7 +87,7 @@ class _SettingsIndexState extends State<SettingsIndex> {
 
   @override
   void dispose() {
-    _words.dispose();
+    _words.removeListener(_typed);
     super.dispose();
   }
 
@@ -352,7 +352,7 @@ class SettingsMenuRow extends StatelessWidget {
                       text(
                         title,
                         PhoneText.body.size,
-                        tracking: -.3,
+                        tracking: chosen ? -.6 : -.3,
                         weight: chosen ? FontWeight.w600 : null,
                       ),
                       if (subtitle case final more?)

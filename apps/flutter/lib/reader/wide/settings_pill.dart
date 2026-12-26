@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../server/settings_list.dart';
 
+bool keyFocused(BuildContext context) =>
+    (Focus.maybeOf(context)?.hasPrimaryFocus ?? false) &&
+    FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+
 class PillLook extends StatelessWidget {
   const PillLook(
     this.words, {
@@ -74,6 +78,24 @@ class PillButton extends StatelessWidget {
       ),
     );
     return switch (run) {
+      final act? when main => Press(
+        words,
+        act,
+        Builder(
+          builder: (context) => DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: keyFocused(context)
+                  ? Border.all(color: Tones.of(context).ink, width: 2.5)
+                  : null,
+            ),
+            child: shown,
+          ),
+        ),
+        radius: 22,
+        solidFocus: true,
+      ),
       final act? => Press(words, act, shown, radius: 22),
       null => Semantics(
         button: true,

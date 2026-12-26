@@ -17,6 +17,7 @@ import '../settings/pane.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
 import '../typefaces.dart';
+import 'settings_pill.dart';
 
 class WideTheme extends StatelessWidget {
   const WideTheme(this.session, this.style, this.more, {super.key});
@@ -257,10 +258,43 @@ class _Chosen extends StatelessWidget {
   final bool chosen;
   final double radius;
 
-  static const _apart = 3.0, _line = 2.5;
+  static const _apart = 3.0, _line = 2.5, _away = 4.0;
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
+  Widget build(BuildContext context) {
+    final here = keyFocused(context);
+    return Stack(
+      clipBehavior: Clip.none,
+      fit: StackFit.passthrough,
+      children: [
+        _tile(context),
+        if (here)
+          Positioned.fill(
+            left: -_away,
+            top: -_away,
+            right: -_away,
+            bottom: -_away,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(
+                      radius + _apart + _line + _away,
+                    ),
+                    side: BorderSide(
+                      width: _line,
+                      color: Tones.of(context).ink,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _tile(BuildContext context) => AnimatedContainer(
     duration: motion(context, 180),
     padding: const EdgeInsets.all(_apart),
     decoration: ShapeDecoration(
@@ -354,6 +388,7 @@ class _Swatch extends StatelessWidget {
       ),
       radius: 19,
       grow: false,
+      solidFocus: true,
     ),
   );
 }
@@ -546,14 +581,16 @@ class _FontTileState extends State<_FontTile> {
                   book: widget.choice != 'inter',
                   color: tone.ink,
                 );
-                return Text(
-                  widget.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: switch (found.data) {
-                    final family? => own.copyWith(fontFamily: family),
-                    null => own,
-                  },
+                return FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    widget.name,
+                    maxLines: 1,
+                    style: switch (found.data) {
+                      final family? => own.copyWith(fontFamily: family),
+                      null => own,
+                    },
+                  ),
                 );
               },
             ),
@@ -561,6 +598,7 @@ class _FontTileState extends State<_FontTile> {
         ),
         radius: 19,
         grow: false,
+        solidFocus: true,
       ),
     );
   }

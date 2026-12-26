@@ -9269,11 +9269,11 @@
   },
   "wideNewsBook": {
     "en": "The Harbour Lamps is in your library",
-    "es": "Las lámparas del puerto está en tu biblioteca"
+    "es": "Las luces del puerto está en tu biblioteca"
   },
   "wideNewsGuide": {
     "en": "The guide to The Harbour Lamps is ready",
-    "es": "La guía de Las lámparas del puerto está lista"
+    "es": "La guía de Las luces del puerto está lista"
   },
   "wideNewsReply": {
     "en": "I added the book you asked for",
@@ -9314,5 +9314,33 @@
   "widePluginUpdatesSee": {
     "en": "See updates",
     "es": "Ver actualizaciones"
+  },
+  "wideAiConnected": {
+    "en": "Connected",
+    "es": "Conectada"
+  },
+  "wideAiOther": {
+    "en": "A different account is connected",
+    "es": "Hay otra cuenta conectada"
+  },
+  "wideAiAgain": {
+    "en": "Sign in again",
+    "es": "Vuelve a iniciar sesión"
+  },
+  "wideAiKey": {
+    "en": "Replace the key",
+    "es": "Cambia la clave"
+  },
+  "wideAiOut": {
+    "en": "Not connected",
+    "es": "Sin conectar"
+  },
+  "wideAiNotYours": {
+    "en": "Not available to this reader",
+    "es": "No disponible para este lector"
+  },
+  "wideAiUnavailable": {
+    "en": "Unavailable",
+    "es": "No disponible"
   }
 }

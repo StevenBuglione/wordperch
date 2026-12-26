@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/settings_map.dart';
@@ -49,6 +50,7 @@ class _WideSettingsState extends State<WideSettings> {
   Route<dynamic>? _top;
   bool _beside = false, _started = false;
   final _seen = ValueNotifier<Rect?>(null);
+  final _search = TextEditingController();
   Timer? _fade;
 
   @override
@@ -69,6 +71,7 @@ class _WideSettingsState extends State<WideSettings> {
   void dispose() {
     _fade?.cancel();
     _seen.dispose();
+    _search.dispose();
     final steps = _steps;
     WidgetsBinding.instance.addPostFrameCallback((_) => steps.close());
     super.dispose();
@@ -237,8 +240,29 @@ class _WideSettingsState extends State<WideSettings> {
         _steps.outer?.deferClose(back);
         unawaited(back);
       },
-      child: SettingsWays(_leave, _reveal, child: _laid(context)),
+      child: SettingsWays(
+        _leave,
+        _reveal,
+        _search,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _key,
+          child: _laid(context),
+        ),
+      ),
     );
+  }
+
+  KeyEventResult _key(FocusNode _, KeyEvent event) {
+    if (!_beside ||
+        event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        _search.text.isEmpty) {
+      return KeyEventResult.ignored;
+    }
+    _search.clear();
+    return KeyEventResult.handled;
   }
 
   Widget _laid(BuildContext context) {
@@ -312,12 +336,17 @@ class _WideSettingsState extends State<WideSettings> {
 class SettingsWays extends InheritedWidget {
   const SettingsWays(
     this.leave,
-    this.reveal, {
+    this.reveal,
+    this.search, {
     required super.child,
     super.key,
   });
   final Future<void> Function() leave;
   final Future<void> Function(FoundSetting found) reveal;
+  final TextEditingController search;
+
+  static TextEditingController searchOf(BuildContext context) =>
+      _of(context)!.search;
 
   static SettingsWays? _of(BuildContext context) =>
       context.getInheritedWidgetOfExactType<SettingsWays>();

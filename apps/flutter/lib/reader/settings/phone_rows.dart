@@ -235,6 +235,7 @@ class PhoneRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final quiet = PerchLook.quiet(context);
+    final flush = !inset && SettingsPane.holds(context);
     final forward = onTap != null && disclosure;
     final label = text(
       title,
@@ -300,9 +301,12 @@ class PhoneRow extends StatelessWidget {
       child: HoldMenu(
         open: menu ? onTap : null,
         child: RowRing(
+          beyond: flush ? 10 : 0,
+          radius: flush ? 14 : 18,
           (focused) => InkWell(
             onTap: onTap,
             onFocusChange: focused,
+            focusColor: flush ? Colors.transparent : null,
             splashFactory: NoSplash.splashFactory,
             highlightColor: tone.ink.withValues(alpha: .1),
             child: Container(

@@ -60,16 +60,25 @@ class _AiAccountsCardState extends State<AiAccountsCard> {
             one.label,
             w.optionsAiConnectButton,
             open,
-            detail: one.status,
+            detail: _state(w, one),
             leading: mark,
           )
         : SettingsLine(
             one.label,
-            detail: one.status,
+            detail: _state(w, one),
             leading: mark,
             open: one.available ? open : null,
           );
   }
+
+  static String _state(ReaderStrings w, AiAccount one) => switch (one.state) {
+    'connected' => w.wideAiConnected,
+    'other_account' => w.wideAiOther,
+    'needs_sign_in' => one.key ? w.wideAiKey : w.wideAiAgain,
+    'signed_out' => w.wideAiOut,
+    'not_for_you' => one.reason ?? w.wideAiNotYours,
+    _ => w.wideAiUnavailable,
+  };
 
   @override
   Widget build(BuildContext context) {
