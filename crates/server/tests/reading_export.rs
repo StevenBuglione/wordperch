@@ -171,7 +171,7 @@ fn an_empty_account_exports_every_file() {
     );
 }
 
-fn print_two_chapters_in_one_file(db: &rusqlite::Connection) -> rusqlite::Result<()> {
+fn print_two_chapters_in_one_file(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
         "INSERT INTO library_series(id) VALUES('tide');
          INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('e1', 'tide', 'x', 'v1');
@@ -229,7 +229,6 @@ fn notes_export_as_markdown_and_json() {
     assert_eq!(archive.notes[0].tags, ["quote"]);
     let authors: Vec<_> = archive.notes.iter().map(|note| note.author.as_deref()).collect();
     assert_eq!(authors, [Some("Desk helper"), None]);
-
     let chapters: Vec<_> = archive.notes.iter().map(|note| note.chapter).collect();
     assert_eq!(chapters, [Some(5), Some(6)], "by place, not the number that was stored");
 

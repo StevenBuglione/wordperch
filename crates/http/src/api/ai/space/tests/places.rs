@@ -1,7 +1,9 @@
 use serde_json::{Value, json};
 
 use super::script::{Step, keep, say};
-use super::world::{ANN, World, first_text, lines};
+use super::world::{ANN, BOOK, World, first_text, lines};
+use crate::{Services, Tested};
+use wordperch_intelligence_api::spaces::{Fence, SpacesCalls as _};
 
 const LATE: &str = "Thinks Corvane stole the lantern.";
 
@@ -174,7 +176,7 @@ async fn a_later_quote_makes_its_question_late() {
     world.read(ANN, "e1", "one", 1_000);
     let thread = world.chat(ANN).await;
     let quote = "Secret 60: Mara lost the lantern to Corvane.";
-    let context = json!([{"kind": "quote", "label": "Page", "book": super::world::BOOK, "quote": quote}]);
+    let context = json!([{"kind": "quote", "label": "Page", "book": BOOK, "quote": quote}]);
     world
         .ask_with(ANN, &thread, "What is this about?", context, vec![say(&["A loss."])])
         .await;
@@ -210,4 +212,35 @@ async fn reading_the_list_first_doesnt_change_where_a_question_was_asked() {
         !page.to_string().contains("rang"),
         "an older chat is no nearer for being asked again: {page}"
     );
+}
+
+#[tokio::test]
+async fn an_answer_is_ahead_by_its_place_and_not_by_a_number() {
+    let world = World::new();
+    for (id, place) in [("near", Some(50)), ("far", Some(700)), ("nowhere", None)] {
+        world.old_chat(ANN, id, "What is the lantern for?", "For the ships.");
+        let answer = format!("{id}-2");
+        if let Some(place) = place {
+            world
+                .db
+                .execute(
+                    "INSERT INTO ai_place VALUES('message', ?, 'e1', 0, ?, 1)",
+                    rusqlite::params![answer, place],
+                )
+                .unwrap();
+        }
+    }
+    let at = |offset| Fence {
+        book: BOOK.to_owned(),
+        edition: "e1".to_owned(),
+        section: 0,
+        offset,
+    };
+    let ahead = |id: &str, offset| {
+        let found = <Tested as Services>::AiSpaces::answers_ahead(&world.db, id, &at(offset)).unwrap();
+        found.contains(&format!("{id}-2"))
+    };
+    assert_eq!((ahead("near", 100), ahead("far", 100)), (false, true));
+    assert_eq!((ahead("near", 700), ahead("far", 700)), (false, false));
+    assert!(ahead("nowhere", 700), "without a place it isn't recalled");
 }
