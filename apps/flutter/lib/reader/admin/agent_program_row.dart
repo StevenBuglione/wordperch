@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/heard_focus.dart';
+import '../../ui/row_ring.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
@@ -44,9 +46,9 @@ class ProgramRow extends StatelessWidget {
       container: true,
       label: '$label, ${program.name}',
       button: true,
-      excludeSemantics: true,
+
       onTap: run,
-      child: _Capsule(label, run!),
+      child: HeardFocus(child: _Capsule(label, run!)),
     );
   }
 
@@ -92,59 +94,62 @@ class ProgramRow extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      child: InkWell(
-        onTap: open,
-        excludeFromSemantics: true,
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: tones.ink.withValues(alpha: .1),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 18, 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: PreferenceIcon('intelligence', switch (program.id) {
-                  'claude' => Icons.auto_awesome,
-                  'codex' => Icons.chat_bubble_outline,
-                  'opencode' => Icons.link,
-                  _ => Icons.extension_outlined,
-                }),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _heading(context)),
-                        if (button == null)
-                          const _Forward()
-                        else if (!below)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              start: 10,
+      child: RowRing(
+        (focused) => InkWell(
+          onFocusChange: focused,
+          onTap: open,
+          excludeFromSemantics: true,
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: tones.ink.withValues(alpha: .1),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 18, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: PreferenceIcon('intelligence', switch (program.id) {
+                    'claude' => Icons.auto_awesome,
+                    'codex' => Icons.chat_bubble_outline,
+                    'opencode' => Icons.link,
+                    _ => Icons.extension_outlined,
+                  }),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _heading(context)),
+                          if (button == null)
+                            const _Forward()
+                          else if (!below)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 10,
+                              ),
+                              child: button,
                             ),
+                        ],
+                      ),
+                      ExcludeSemantics(child: ProgramStatus(program)),
+                      if (program.stage.busy) ProgramProgress(program),
+                      if (below && button != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
                             child: button,
                           ),
-                      ],
-                    ),
-                    ExcludeSemantics(child: ProgramStatus(program)),
-                    if (program.stage.busy) ProgramProgress(program),
-                    if (below && button != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: button,
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

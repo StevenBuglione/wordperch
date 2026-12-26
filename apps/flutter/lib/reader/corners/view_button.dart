@@ -10,6 +10,8 @@ import '../../ui/faded_glass.dart';
 import '../../ui/glass_hold.dart';
 import '../../ui/glass_pane.dart';
 import '../../ui/haptics.dart';
+import '../../ui/heard_focus.dart';
+import '../../ui/row_ring.dart';
 import '../i18n/language.dart';
 import 'icons.dart';
 import 'reach.dart';
@@ -491,17 +493,23 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
     label: label,
     value: value,
     onTap: run,
-    excludeSemantics: true,
-    child: FocusableActionDetector(
-      actions: {
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) {
-            run();
-            return null;
+
+    child: HeardFocus(
+      child: RowRing(
+        radius: 100,
+        (focused) => FocusableActionDetector(
+          onFocusChange: focused,
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                run();
+                return null;
+              },
+            ),
           },
+          child: child,
         ),
-      },
-      child: child,
+      ),
     ),
   );
 }

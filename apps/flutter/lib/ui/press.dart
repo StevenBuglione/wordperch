@@ -52,6 +52,8 @@ class Press extends StatefulWidget {
   State<Press> createState() => _PressState();
 }
 
+const _ringRoom = 20.0;
+
 class _PressState extends State<Press> {
   bool focus = false, over = false, down = false;
   bool _focused = false;
@@ -87,7 +89,6 @@ class _PressState extends State<Press> {
     return Semantics(
       button: true,
       label: widget.name,
-      excludeSemantics: true,
       onTap: widget.run,
       onLongPress: widget.onLongPress ?? widget.held,
       child: FocusableActionDetector(
@@ -107,10 +108,19 @@ class _PressState extends State<Press> {
               if (target is! RenderBox || !target.attached || !target.hasSize) {
                 return;
               }
+              final time = motion(context, UiMotion.focusScroll);
+              if (FocusManager.instance.highlightMode ==
+                  FocusHighlightMode.traditional) {
+                target.showOnScreen(
+                  rect: (Offset.zero & target.size).inflate(_ringRoom),
+                  duration: time,
+                );
+                return;
+              }
               Scrollable.ensureVisible(
                 context,
                 alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-                duration: motion(context, UiMotion.focusScroll),
+                duration: time,
               );
             });
             WidgetsBinding.instance.ensureVisualUpdate();
@@ -123,45 +133,47 @@ class _PressState extends State<Press> {
             onInvoke: _activate,
           ),
         },
-        child: HoldMenu(
-          open: widget.onLongPress ?? (widget.menu ? widget.run : null),
-          after: widget.holdAfter,
-          child: GestureDetector(
-            onTap: _tapped,
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (_) => setState(() => down = true),
-            onTapCancel: () => setState(() => down = false),
-            onTapUp: (_) => setState(() => down = false),
-            child: AnimatedScale(
-              scale: down && widget.pointerFeedback && !onGlass
-                  ? UiScale.pressed
-                  : over && widget.grow && widget.pointerFeedback
-                  ? UiScale.hovered
-                  : 1,
-              curve: curve,
-              duration: motion(context, UiMotion.press),
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  color: over && widget.pointerFeedback
-                      ? const Color(0x11ffffff)
-                      : null,
-                  borderRadius: BorderRadius.circular(widget.radius),
-                  border:
-                      focus &&
-                          (!widget.solidFocus ||
-                              AccessScope.of(context)?.boldRing == true)
-                      ? Border.all(
-                          color: Tones.of(context).accent,
-                          width: AccessScope.of(context)?.boldRing == true
-                              ? 4
-                              : 2,
-                        )
-                      : null,
+        child: ExcludeSemantics(
+          child: HoldMenu(
+            open: widget.onLongPress ?? (widget.menu ? widget.run : null),
+            after: widget.holdAfter,
+            child: GestureDetector(
+              onTap: _tapped,
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (_) => setState(() => down = true),
+              onTapCancel: () => setState(() => down = false),
+              onTapUp: (_) => setState(() => down = false),
+              child: AnimatedScale(
+                scale: down && widget.pointerFeedback && !onGlass
+                    ? UiScale.pressed
+                    : over && widget.grow && widget.pointerFeedback
+                    ? UiScale.hovered
+                    : 1,
+                curve: curve,
+                duration: motion(context, UiMotion.press),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    color: over && widget.pointerFeedback
+                        ? const Color(0x11ffffff)
+                        : null,
+                    borderRadius: BorderRadius.circular(widget.radius),
+                    border:
+                        focus &&
+                            (!widget.solidFocus ||
+                                AccessScope.of(context)?.boldRing == true)
+                        ? Border.all(
+                            color: Tones.of(context).accent,
+                            width: AccessScope.of(context)?.boldRing == true
+                                ? 4
+                                : 2,
+                          )
+                        : null,
+                  ),
+                  child: widget.menu
+                      ? MenuLabel(child: widget.child)
+                      : widget.child,
                 ),
-                child: widget.menu
-                    ? MenuLabel(child: widget.child)
-                    : widget.child,
               ),
             ),
           ),
