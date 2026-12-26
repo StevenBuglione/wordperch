@@ -17,6 +17,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../settings/route.dart';
 import 'choose.dart';
 import 'page.dart';
 import 'parts.dart';
@@ -318,7 +319,12 @@ class _Three extends StatelessWidget {
       spacing: 22,
       children: [
         _side(context, 1),
-        SeatedCover(session, coverOf(books.first), 226, widest: 170),
+        SeatedCover(
+          session,
+          coverOf(books.first),
+          inSettingsSheet(context) ? 194 : 226,
+          widest: 170,
+        ),
         _side(context, 2),
       ],
     ),

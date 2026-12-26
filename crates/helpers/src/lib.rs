@@ -5,6 +5,7 @@ mod lists;
 mod running;
 mod schedule;
 mod stored;
+mod wording;
 
 use std::marker::PhantomData;
 

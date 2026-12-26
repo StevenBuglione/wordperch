@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -51,14 +53,15 @@ class HelperDesk extends ChangeNotifier {
   void speak(String language, int wpm) {
     _language = language;
     _wpm = wpm;
+    final told = _told;
+    if (told != null && told.$1 != language) unawaited(keepTime());
   }
 
   Future<String> _zone() async => await zone() ?? 'UTC';
 
   Future<Helpers> all() async {
-    final found = await _calls.readerHelpers(language: _language, wpm: _wpm);
-    if (found.helpers.isNotEmpty) await keepTime();
-    return found;
+    await keepTime();
+    return _calls.readerHelpers(language: _language, wpm: _wpm);
   }
 
   Future<void> keepTime() async {

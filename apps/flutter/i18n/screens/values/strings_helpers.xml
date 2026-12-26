@@ -58,7 +58,7 @@
     <string name="helpers_admin_who">Readers</string>
     <string name="helpers_under_second">Under a second</string>
     <string name="helpers_forgets_one">It forgets the one it picked for you.</string>
-    <string name="helpers_forgets_all">It forgets all %1$d it picked for you.</string>
+    <string name="helpers_forgets_all">It forgets the %1$d it picked for you.</string>
     <string name="helpers_all_books">All your books</string>
     <string name="helpers_open_page">Open %1$s</string>
     <plurals name="helpers_seconds">

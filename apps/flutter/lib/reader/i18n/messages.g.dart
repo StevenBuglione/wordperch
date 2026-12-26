@@ -2387,7 +2387,7 @@ class ReaderStrings {
   String get helpersDoorNote => _language == 'es' ? "Un ayudante puede elegir uno de tus estantes." : kDebugMode && _language == 'en-XA' ? "⟦Å ĥéļþéŕ çåñ þîçķ öñé ƒŕöɱ ýöûŕ šĥéļʋéš. ŏñé ţŵŏ ţĥŕé⟧" : "A helper can pick one from your shelves.";
   String get helpersEnough => _language == 'es' ? "Ya tienes todos los ayudantes que caben. Elimina uno primero." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ĥåʋé åš ɱåñý ĥéļþéŕš åš ƒîţ. Ŕéɱöʋé öñé ƒîŕšţ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "You have as many helpers as fit. Remove one first.";
   String get helpersFailed => _language == 'es' ? "No funcionó" : kDebugMode && _language == 'en-XA' ? "⟦Îţ đîđñ’ţ ŵöŕķ ŏñé⟧" : "It didn’t work";
-  String helpersForgetsAll(Object? v1) => _language == 'es' ? "Olvida los $v1 que eligió para ti." : kDebugMode && _language == 'en-XA' ? "⟦Îţ ƒöŕĝéţš åļļ $v1 îţ þîçķéđ ƒöŕ ýöû. ŏñé ţŵŏ ţĥ⟧" : "It forgets all $v1 it picked for you.";
+  String helpersForgetsAll(Object? v1) => _language == 'es' ? "Olvida los $v1 que eligió para ti." : kDebugMode && _language == 'en-XA' ? "⟦Îţ ƒöŕĝéţš ţĥé $v1 îţ þîçķéđ ƒöŕ ýöû. ŏñé ţŵŏ ţĥ⟧" : "It forgets the $v1 it picked for you.";
   String get helpersForgetsOne => _language == 'es' ? "Olvida el que eligió para ti." : kDebugMode && _language == 'en-XA' ? "⟦Îţ ƒöŕĝéţš ţĥé öñé îţ þîçķéđ ƒöŕ ýöû. ŏñé ţŵŏ ţĥŕ⟧" : "It forgets the one it picked for you.";
   String get helpersInUse => _language == 'es' ? "En uso ahora" : kDebugMode && _language == 'en-XA' ? "⟦Îñ ûšé ñöŵ ŏñé⟧" : "In use now";
   String get helpersKeep => _language == 'es' ? "Quedármelo" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ŏ⟧" : "Keep";

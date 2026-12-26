@@ -4,9 +4,9 @@ use serde_json::Value;
 use wordperch_creations::Creations as Made;
 use wordperch_creations_api::Creations as _;
 use wordperch_creations_api::run::Language;
-use wordperch_helpers_api::Helpers as _;
+use wordperch_helpers_api::{Clock, Edit, Helpers as _, New};
 
-use crate::Kept;
+use crate::{FRIDAY_NOON, Kept, NEW_YORK, PICK, fresh};
 
 fn bones(value: &Value) -> Value {
     const WORDS: [&str; 6] = ["name", "label", "text", "empty", "press", "note"];
@@ -45,4 +45,47 @@ fn the_shipped_ones_are_the_ones_the_format_is_tried_with() {
             .join(format!("{name}.json"));
         assert_eq!(std::fs::read_to_string(fixture).unwrap(), *text, "{name}");
     }
+}
+
+#[test]
+fn a_kept_example_speaks_the_language_its_reader_changes_to() {
+    let db = fresh();
+    let mut chosen = Made::starts(&Made::read(PICK).unwrap());
+    let kept = Kept::keep(
+        &db,
+        &New {
+            principal: "alice",
+            example: Some("sunday-pick"),
+            file: PICK,
+            chosen: &chosen,
+            on_tv: false,
+            operation: "one",
+            now: FRIDAY_NOON,
+        },
+    );
+    let id = kept.unwrap().unwrap().id;
+    let friday = Made::turned(PICK, &mut chosen, "rules.pick.when.0.time.day", "friday").unwrap();
+    let words = Edit::Words {
+        file: &friday,
+        chosen: &chosen,
+    };
+    Kept::edit(&db, "alice", &id, words, FRIDAY_NOON).unwrap().unwrap();
+    let due = Kept::next(&db, &id).unwrap();
+    let speak = |language| {
+        let clock = Clock {
+            zone: NEW_YORK,
+            language,
+            pace: None,
+        };
+        assert!(Kept::set_clock(&db, "alice", &clock, FRIDAY_NOON).unwrap());
+        Kept::one(&db, "alice", &id).unwrap().unwrap()
+    };
+    let spanish = speak(Language::Spanish);
+    assert_eq!((spanish.name.as_str(), spanish.version), ("Libro del domingo", 2));
+    assert!(spanish.file.contains("Elegir otro") && spanish.file.contains("friday"));
+    assert!(!spanish.file.contains("Pick another"));
+    let first = Kept::versions(&db, "alice", &id).unwrap().pop().unwrap();
+    assert!(first.file.contains("Elegir otro") && first.file.contains("sunday"));
+    assert_eq!(Kept::next(&db, &id).unwrap(), due);
+    assert_eq!(speak(Language::English).file, friday);
 }

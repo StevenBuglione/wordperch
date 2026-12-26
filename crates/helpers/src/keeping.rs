@@ -5,7 +5,7 @@ use wordperch_helpers_api::{Allowed, Clock, Edit, Helper, New, Reader, Refused, 
 use wordperch_store::{CachedReads as _, Error, Result, uuid};
 
 use crate::schedule::{self, Next, Timed};
-use crate::stored;
+use crate::{stored, wording};
 
 const HELPER: &str =
     "id, principal_id, example, name, icon, file, chosen, version, state, on_tv, messages, created_at, changed_at";
@@ -169,6 +169,9 @@ pub(crate) fn set_clock<C: Creations>(db: &Connection, principal: &str, set: &Cl
     let same_zone = before.zone.as_deref() == Some(zone);
     if !(same_words && same_zone) {
         write_clock(db, principal, set)?;
+    }
+    if before.language != Some(set.language) {
+        wording::speak::<C>(db, principal, set.language)?;
     }
     if same_zone {
         return Ok(true);

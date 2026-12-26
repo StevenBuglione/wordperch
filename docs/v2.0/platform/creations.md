@@ -40,6 +40,8 @@ choices that part allows.
   says it. Phrases are whole pieces with places for the words that change, and a language can put those in its own order.
   English says "at most 3 hours long", and Spanish says "de 3 horas como mucho". A phrase missing from a language doesn't
   compile. The Spanish still needs a native speaker's eye, like the rest of [the translation](../../contributing/translations.md).
+- **A kept helper changes language with its reader.** When the app reports another language, the words that still match the
+  shipped example become that language's, in the helper and in its older versions. What the reader changed stays.
 - **Everything it does to anything is said.** Bookkeeping isn't: "never the same one twice" stands for the list behind it. The order
   things come in isn't said either, because the preview shows it. Nor is a button that does the same again: it's there to see.
 - **What a person typed stays as typed**: names, labels and the question for an AI. The examples that come with WordPerch have

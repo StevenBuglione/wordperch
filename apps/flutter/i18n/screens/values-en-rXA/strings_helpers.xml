@@ -58,7 +58,7 @@
     <string name="helpers_admin_who">⟦Ŕéåđéŕš ŏñ⟧</string>
     <string name="helpers_under_second">⟦Ûñđéŕ å šéçöñđ ŏñé⟧</string>
     <string name="helpers_forgets_one">⟦Îţ ƒöŕĝéţš ţĥé öñé îţ þîçķéđ ƒöŕ ýöû. ŏñé ţŵŏ ţĥŕ⟧</string>
-    <string name="helpers_forgets_all">⟦Îţ ƒöŕĝéţš åļļ %1$d îţ þîçķéđ ƒöŕ ýöû. ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="helpers_forgets_all">⟦Îţ ƒöŕĝéţš ţĥé %1$d îţ þîçķéđ ƒöŕ ýöû. ŏñé ţŵŏ ţĥ⟧</string>
     <string name="helpers_all_books">⟦Åļļ ýöûŕ ƀööķš ŏñé⟧</string>
     <string name="helpers_open_page">⟦Öþéñ %1$s ŏñ⟧</string>
     <plurals name="helpers_seconds">

@@ -12,6 +12,7 @@ These are server times at the 95th percentile on the development workstation, me
 | Catalog page | 150 ms | `GET /api/v2/books` in every order, first pages and pages deep into the shelf; `GET /api/v2/series`; `GET /api/v2/authors` |
 | Search | 200 ms | `GET /api/v2/search` for titles, series, writers, other scripts, accents and a word that matches nothing |
 | Resume | 100 ms | `POST /api/v2/books/{id}/prepare` for a prepared book, then `GET /api/v2/editions/{id}/progress` |
+| [Helpers](creations.md) | 300 ms, and 500 ms for a preview or a press | Home with three helpers, their list and a page, `POST /api/v2/me/helpers/preview` and a press. A run that comes due by itself has a second, and the server may grow by 60 MB |
 
 Two commands check a build against them, on the binaries `tools/dev/rust-gate conformance-build` makes:
 
@@ -22,7 +23,7 @@ Two commands check a build against them, on the binaries `tools/dev/rust-gate co
 
 The gate counts instructions because the builder it runs on is busy. The same request's p95 there moved several times over from one run to the next, so a check on time would fail at random or allow too much. The instructions a request takes don't depend on what else the machine is doing. Each ceiling is about a quarter above what the path took when it was set: room for a processor that picks other instruction sets, but not for one more pass over the library. Kavita calls are counted because waiting for Kavita takes no instructions. Work that follows the clock would make a slow run look different, so the measurement keeps it apart: the catalog doesn't refresh meanwhile, the server first finishes what a sync leaves it to do, and the background comparison of a kept copy with Kavita's file, at most one every ten seconds for each book, has a limit of its own. So does the server's own look whether Kavita can be reached, about once in five minutes. It carries no reader's key, so the stand-in Kavita counts it apart. Lower a ceiling after an approved improvement, and raise one only with a reason in the commit.
 
-`large-time` reports the sample size, p50, p95 and p99 of each path. It judges the slowest request by its own p95, so one slow order or query can't hide among fast ones. It then changes most of the library's series and measures again while the refresh runs. `tests/integration/conformance.py --load` still measures a reader's routes under load.
+`large-time` reports the sample size, p50, p95 and p99 of each path. Helpers are measured by `tests/integration/helpers_large.py`, which `large-time` runs after the others. A reader without helpers is what `large-run` counts, so its ceilings also hold that they cost such a reader nothing that shows. It judges the slowest request by its own p95, so one slow order or query can't hide among fast ones. It then changes most of the library's series and measures again while the refresh runs. `tests/integration/conformance.py --load` still measures a reader's routes under load.
 
 The latest figures are in [the performance baseline](rust-baseline.md#a-library-of-20000-books).
 
