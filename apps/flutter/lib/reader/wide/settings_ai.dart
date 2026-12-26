@@ -11,6 +11,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../i18n/language_names.dart';
 import '../intelligence/account_detail.dart';
+import '../intelligence/account_words.dart';
 import '../intelligence/provider_tile.dart';
 import '../library_session.dart';
 import '../live/beat.dart';
@@ -60,25 +61,16 @@ class _AiAccountsCardState extends State<AiAccountsCard> {
             one.label,
             w.optionsAiConnectButton,
             open,
-            detail: _state(w, one),
+            detail: one.status(w),
             leading: mark,
           )
         : SettingsLine(
             one.label,
-            detail: _state(w, one),
+            detail: one.status(w),
             leading: mark,
             open: one.available ? open : null,
           );
   }
-
-  static String _state(ReaderStrings w, AiAccount one) => switch (one.state) {
-    'connected' => w.wideAiConnected,
-    'other_account' => w.wideAiOther,
-    'needs_sign_in' => one.key ? w.wideAiKey : w.wideAiAgain,
-    'signed_out' => w.wideAiOut,
-    'not_for_you' => one.reason ?? w.wideAiNotYours,
-    _ => w.wideAiUnavailable,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +95,7 @@ class _AiAccountsCardState extends State<AiAccountsCard> {
           leading: const LiveTile(ServerPlace.ai),
           open: () => unawaited(_open(aiAccountsPage(widget.session))),
         ),
-      ], title: w.phoneAiAccounts),
+      ], title: found.data?.all.isEmpty ?? true ? null : w.phoneAiAccounts),
     );
   }
 }

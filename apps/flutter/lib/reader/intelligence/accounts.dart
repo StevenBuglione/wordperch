@@ -14,6 +14,7 @@ import '../settings/heading.dart';
 import '../settings/pane.dart';
 import '../settings/phone_rows.dart';
 import 'account_detail.dart';
+import 'account_words.dart';
 import 'device_accounts.dart';
 import 'model_controls.dart';
 import 'provider_tile.dart';
@@ -70,7 +71,10 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
           !account.canStart ||
           account.linked ||
           !list.personal) {
-        toast(context, account?.status ?? 'This account isn’t available.');
+        toast(
+          context,
+          account?.status(context.words) ?? context.words.aiAccountGone,
+        );
         return;
       }
       await open(list, account, link: link);
@@ -296,7 +300,9 @@ class AccountRow extends StatelessWidget {
       disclosure: false,
       onTap: open,
       trailing: text(
-        connects ? context.words.optionsAiConnectButton : a.status,
+        connects
+            ? context.words.optionsAiConnectButton
+            : a.status(context.words),
         16,
         weight: connects ? FontWeight.w600 : null,
         color: connects ? gold : muted,
@@ -315,7 +321,7 @@ class AccountRow extends StatelessWidget {
       return PhoneRow(
         a.label,
         leading: ProviderTile(a),
-        value: a.status,
+        value: a.status(context.words),
         onTap: open,
       );
     }
@@ -331,12 +337,18 @@ class AccountRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 5,
           children: [
-            text(a.status, tv ? 21 : 14, color: muted, phone: PhoneText.second),
+            text(
+              a.status(context.words),
+              tv ? 21 : 14,
+              color: muted,
+              phone: PhoneText.second,
+            ),
             if (chat && cost != null)
               text(cost, 14, color: muted, phone: PhoneText.second),
             if (chat && handling != null)
               text(handling, 14, color: muted, phone: PhoneText.second),
-            if (chat && open != null) text(a.action, 15, bold: true),
+            if (chat && open != null)
+              text(a.action(context.words), 15, bold: true),
           ],
         ),
         trailing: open == null ? null : const WpGlyph(Icons.chevron_right),

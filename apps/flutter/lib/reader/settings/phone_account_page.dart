@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/location.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/settings_map.dart';
 import '../../kit.dart';
@@ -57,8 +58,18 @@ class PhoneAccountPage extends StatelessWidget implements BroadSettings {
       _? => w.accountKind,
       null => w.clientReadingAccount,
     };
-    void data() =>
-        unawaited(openPreference<void>(context, PhoneDataPage(session)));
+    void data() => unawaited(
+      openPreference<void>(
+        context,
+        PhoneDataPage(session),
+        location: SettingsPane.holds(context)
+            ? ReaderLocation([
+                'settings',
+                dataLinks.first,
+              ], w.settingsFeatureData)
+            : null,
+      ),
+    );
     void advanced() =>
         unawaited(openPreference<void>(context, AccountAdvanced(session)));
     if (SettingsPane.holds(context)) {

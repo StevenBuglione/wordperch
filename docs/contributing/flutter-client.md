@@ -487,6 +487,8 @@ Home shows an active TV. Open Remote from Devices or a live TV, or use Read on i
 
 Run `python3 tests/integration/flutter_owner.py` after building the release web bundle and packaged server. It uses a temporary owner and synthetic reader on loopback, changes one download permission, freezes the temporary Home layout, verifies a storage limit and opens invitation sign-in in a separate guest context. Other administration writes, including plugin approval and preparation requests, use test doubles. Do not use a household session for these tests.
 
+Run `python3 tests/integration/flutter_settings_wide.py` the same way for Settings on wide screens. At 1440, 1194 and 834 points wide it opens every row and every page of Your server, goes back with Escape and with the browser, reloads pages by their address, searches by keyboard, closes the sheets, and connects a sample TV with its AI switch. It also checks that the offer to open Your server without a code shows only to a reader who has the admin open.
+
 ## Listen
 
 The reader starts paused. Speech follows the current chapter in short ranges, using the existing voice and rate preferences. Android and Apple clients use platform channels to their system synthesizers. The browser uses Web Speech. Word events only advance the checkpoint for the active utterance. Canceled speech cannot advance the position.

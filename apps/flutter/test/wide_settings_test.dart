@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/admin/server_home.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/navigation.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
@@ -17,6 +18,7 @@ import 'package:wordperch_playground/reader/wide/settings.dart';
 import 'package:wordperch_playground/reader/wide/settings_index.dart';
 
 import 'support/phone_tour.dart';
+import 'support/sample_browser.dart';
 
 const _phone = Size(402, 874);
 const _narrow = Size(680, 900);
@@ -313,6 +315,46 @@ void main() {
       await tour.settle(20);
       expect(address(), '#/settings/theme');
     });
+  });
+
+  testWidgets('a server address opened again keeps the list and its history', (
+    tester,
+  ) async {
+    final browser = SampleBrowser();
+    await PhoneTour.run(
+      tester,
+      screen: _web,
+      path: const ['admin', 'readers'],
+      history: browser,
+      browser: true,
+      (tour) async {
+        await tour.settle(40);
+        expect(find.byType(SettingsIndex), findsOneWidget);
+        expect(browser.place.hash, '#/admin/readers');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tour.settle(40);
+        expect(browser.place.hash, '#/admin');
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ServerHome),
+            matching: find.text('Libraries'),
+          ),
+        );
+        await tour.settle(40);
+        expect(browser.place.hash, '#/admin/libraries');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tour.settle(40);
+        expect(browser.place.hash, '#/admin');
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ServerHome),
+            matching: find.text('Backups'),
+          ),
+        );
+        await tour.settle(40);
+        expect(browser.place.hash, '#/admin/backups');
+      },
+    );
   });
 
   for (final window in [_side, _up, _narrow]) {
