@@ -197,7 +197,7 @@ class _PhoneFilmState extends State<PhoneFilm> {
   Widget _heading(BuildContext context, VideoWork found) {
     final words = context.words, plays = desk.plays;
     final facts = filmFacts(words, found).join(' · ');
-    return Column(
+    final heading = Column(
       children: [
         if (found.books.isNotEmpty) ...[
           FilmBadge(words.watchBadge, 13),
@@ -256,6 +256,7 @@ class _PhoneFilmState extends State<PhoneFilm> {
         ),
       ],
     );
+    return Semantics(container: true, explicitChildNodes: true, child: heading);
   }
 
   Widget _about(BuildContext context, VideoWork found) {
