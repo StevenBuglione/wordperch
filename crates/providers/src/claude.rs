@@ -294,7 +294,7 @@ impl Inner {
     }
 
     fn stand_by(self: &Arc<Self>, reader: &str) {
-        let Ok(looking) = self.checks.of(reader).looking().try_lock_owned() else {
+        let Some(looking) = self.checks.of(reader).look_early() else {
             return;
         };
         let (inner, reader) = (Arc::clone(self), reader.to_owned());
@@ -302,7 +302,7 @@ impl Inner {
             if let Ok(Some(program)) = inner.session(&reader, false).await {
                 tokio::join!(
                     inner.hosting.desk.stand_by(PROVIDER),
-                    session::look_early(&program, &inner.times)
+                    session::look_early(&program, &inner.times, &looking)
                 );
             }
             drop(looking);

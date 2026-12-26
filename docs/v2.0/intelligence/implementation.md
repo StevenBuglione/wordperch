@@ -215,10 +215,24 @@ The first question also starts the bridge to WordPerch's tools. For Claude, 2.3 
 | Whether a started program waits for its question without contacting the provider, and for how long | The same start, with the proxy's log read after ten minutes | 0 |
 | Memory of a program that waits | The same start, read from the container | 0 |
 | Whether the token, model and instructions, which are given at the start, still fit when the question comes | Read from the code, then the question below | 0 |
-| Whether `claude auth status` answers within 3 seconds without a network, and which hosts it contacts with one | One start of each kind | 0 |
+| Which hosts `claude auth status` contacts when it has a network | One start | 0 |
 | Whether a program that waited answers, and how much sooner | One question to each program that waited, compared with the times above | 2 |
 
 That is 2 requests, one for each program. A comparison on the same day needs one more question for each, 4 in all. If the proxy's log shows that a start contacts the model by itself, each of those starts counts as a request too, and starting early is ruled out. Each run needs the owner's approval.
+
+#### Claude's check without a network
+
+The early check starts the real `claude auth status`, so on December 26 it was timed with Claude Code 2.1.337. It ran in the sandbox an answer gets, with no network, no account and a Podman store made for the test. The sign-in files were invented. Each case ran five times, one after the other, on a computer at a load of 42 to 45.
+
+| Sign-in | From start to end | With making the container | Its answer |
+| --- | --- | --- | --- |
+| None | 0.8 to 1.1 s | 1.2 to 1.6 s | Signed out |
+| Invented, still valid | 1.0 to 2.0 s | 1.4 to 2.5 s | Signed in with a Claude plan |
+| Invented, expired an hour ago | 0.7 to 1.5 s | 1.0 to 2.9 s | Signed in with a Claude plan |
+
+- It answers without a network, from the file alone. It therefore shows whose plan pays, but not whether Anthropic still accepts the sign-in. The question finds that out.
+- It takes longer than anyone should wait, so [a question never waits for it](providers.md#ready-before-the-first-question).
+- The containers were made with Podman's command line, which is slower than the server's own connection to Podman.
 
 ## Using Explain, Recap and Quiz
 

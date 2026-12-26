@@ -1,16 +1,22 @@
 use super::super::*;
 use super::kept_check::{Asking, asked, login};
 
+const A_LOOKS_LIMIT: Duration = Duration::from_mins(10);
+
 async fn opened() -> Asking {
     let world = world().await;
-    let provider = world.provider();
+    let times = Times {
+        early: A_LOOKS_LIMIT,
+        ..quick()
+    };
+    let provider = ClaudeProvider::new(world.hosting.clone(), times);
     world.volume("ann").await;
     Asking { world, provider }
 }
 
 impl Asking {
     async fn looked(&self, times: usize) {
-        for _ in 0..1_000 {
+        for _ in 0..6_000 {
             if self.starts().len() == times && self.world.engine.containers() == 0 {
                 return;
             }
@@ -56,15 +62,42 @@ async fn a_reader_has_one_look_at_a_time_and_none_while_the_last_one_counts() {
 }
 
 #[tokio::test]
-async fn a_question_that_comes_during_the_look_waits_for_it() {
+async fn a_question_never_waits_for_a_look_that_is_still_running() {
+    let asking = opened().await;
+    let slow = Transcript::new(0).held();
+    asking.world.engine.queue(&asking.world.image, slow);
+    asking.provider.stand_by("ann");
+    while asking.starts().is_empty() {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    asking.world.status(true, "claude.ai");
+    asking.answers();
+    let answer = tokio::time::timeout(A_LOOKS_LIMIT / 2, asking.provider.run(asked("ann")));
+    answer.await.expect("the question didn't wait").unwrap();
+    assert_eq!(
+        asking.starts(),
+        ["auth", "auth", "--print"],
+        "it started as it always has"
+    );
+    asking.looked(3).await;
+    asking.answers();
+    asking.provider.run(asked("ann")).await.unwrap();
+    assert_eq!(asking.starts().len(), 4, "the question's own check is kept");
+}
+
+#[tokio::test]
+async fn a_look_whose_container_is_still_being_made_is_dropped_too() {
     let asking = opened().await;
     asking.world.engine.slow_to_create(Duration::from_millis(100));
-    asking.world.status(true, "claude.ai");
+    for _ in 0..2 {
+        asking.world.status(true, "claude.ai");
+    }
     asking.provider.stand_by("ann");
     tokio::task::yield_now().await;
     asking.answers();
     asking.provider.run(asked("ann")).await.unwrap();
-    assert_eq!(asking.starts(), ["auth", "--print"]);
+    assert_eq!(asking.starts().last().unwrap(), "--print");
+    asking.looked(3).await;
 }
 
 #[tokio::test]
@@ -79,28 +112,6 @@ async fn an_early_look_that_finds_no_plan_decides_nothing() {
         asking.provider.run(asked("ann")).await.unwrap();
         assert_eq!(asking.starts(), ["auth", "auth", "--print"]);
     }
-}
-
-#[tokio::test]
-async fn a_look_that_hangs_holds_no_question_for_long() {
-    let world = world().await;
-    let times = Times {
-        early: Duration::from_millis(100),
-        ..quick()
-    };
-    let provider = ClaudeProvider::new(world.hosting.clone(), times);
-    world.volume("ann").await;
-    let asking = Asking { world, provider };
-    let hangs = Transcript::new(0).held();
-    asking.world.engine.queue(&asking.world.image, hangs);
-    asking.provider.stand_by("ann");
-    while asking.starts().is_empty() {
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    asking.world.status(true, "claude.ai");
-    asking.answers();
-    asking.provider.run(asked("ann")).await.unwrap();
-    assert_eq!(asking.starts(), ["auth", "auth", "--print"]);
 }
 
 #[tokio::test]

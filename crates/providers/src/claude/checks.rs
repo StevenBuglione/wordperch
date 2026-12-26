@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
+use tokio::sync::Notify;
 use tokio::time::Instant;
 
 const KEPT: Duration = Duration::from_mins(5);
@@ -14,7 +15,7 @@ struct Account {
     changes: u64,
     changing: usize,
     connected: Option<Check>,
-    looking: Arc<tokio::sync::Mutex<()>>,
+    looking: Option<Arc<Notify>>,
 }
 
 #[derive(Default)]
@@ -51,8 +52,25 @@ impl Known {
         change(self.checks.accounts().entry(self.reader.clone()).or_default())
     }
 
-    pub(super) fn looking(&self) -> Arc<tokio::sync::Mutex<()>> {
-        self.account(|account| Arc::clone(&account.looking))
+    pub(super) fn look_early(&self) -> Option<Looking> {
+        self.account(|account| {
+            if account.looking.is_some() {
+                return None;
+            }
+            let given_up = Arc::clone(account.looking.insert(Arc::default()));
+            Some(Looking {
+                known: self.clone(),
+                given_up,
+            })
+        })
+    }
+
+    pub(super) fn give_up_looking(&self) {
+        self.account(|account| {
+            if let Some(looking) = &account.looking {
+                looking.notify_one();
+            }
+        });
     }
 
     pub(super) fn begin(&self, program: &str, plugin: &Plugin) -> Check {
@@ -93,6 +111,23 @@ impl Known {
         self.forget();
         self.account(|account| account.changing += 1);
         Changing(self.clone())
+    }
+}
+
+pub(super) struct Looking {
+    known: Known,
+    given_up: Arc<Notify>,
+}
+
+impl Looking {
+    pub(super) async fn given_up(&self) {
+        self.given_up.notified().await;
+    }
+}
+
+impl Drop for Looking {
+    fn drop(&mut self) {
+        self.known.account(|account| account.looking = None);
     }
 }
 

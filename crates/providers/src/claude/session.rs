@@ -8,7 +8,7 @@ use tokio::task::JoinHandle;
 use wordperch_agents::recipes::document::compare_versions;
 use wordperch_harness_api::{AccountState, Allowance, Launch, Task, Values};
 
-use super::checks::Known;
+use super::checks::{Check, Looking};
 use super::containers::{ClaudeRun, Program, Step, schema, sign_in_arguments, sign_out_arguments};
 use super::stream::{self, valid_authorize_url, valid_code};
 use super::{ClaudeFailure, ClaudeProblem, Times};
@@ -71,18 +71,27 @@ async fn finish<T>(
 }
 
 pub async fn account(program: &Program, times: &Times) -> Result<AccountState, ClaudeFailure> {
-    look(program, Step::Status, times.status).await
+    let arguments = arguments(program.harness.spec.account.as_ref(), Values::default())?;
+    let check = begun(program);
+    let run = program.start(Step::Status, &arguments).await?;
+    seen(program, check, &run, times.status).await
 }
 
-async fn look(program: &Program, step: Step, limit: Duration) -> Result<AccountState, ClaudeFailure> {
-    let arguments = arguments(program.harness.spec.account.as_ref(), Values::default())?;
-    let check = program
+fn begun(program: &Program) -> Option<Check> {
+    program
         .known()
-        .map(|known| (known, known.begin(&program.sha256, &program.plugin())));
-    let run = program.start(step, &arguments).await?;
-    let state = harness::account(&program.harness, driven(program, &run), limit).await;
-    let state = finish(&run, limit, state).await;
-    match (check, &state) {
+        .map(|known| known.begin(&program.sha256, &program.plugin()))
+}
+
+async fn seen(
+    program: &Program,
+    check: Option<Check>,
+    run: &ClaudeRun,
+    limit: Duration,
+) -> Result<AccountState, ClaudeFailure> {
+    let state = harness::account(&program.harness, driven(program, run), limit).await;
+    let state = finish(run, limit, state).await;
+    match (program.known().zip(check), &state) {
         (Some((known, check)), Ok(AccountState::Connected)) => known.keep(check),
         (Some((known, _)), _) => known.forget(),
         (None, _) => {}
@@ -95,12 +104,31 @@ fn known_to_be_connected(program: &Program) -> bool {
     known.is_some_and(|known| known.connected(&program.sha256, &program.plugin()))
 }
 
-pub(super) async fn look_early(program: &Program, times: &Times) {
-    if !known_to_be_connected(program)
-        && let Err(problem) = look(program, Step::EarlyStatus, times.early).await
-    {
+pub(super) async fn look_early(program: &Program, times: &Times, looking: &Looking) {
+    if known_to_be_connected(program) {
+        return;
+    }
+    if let Err(problem) = looked_early(program, times, looking).await {
         tracing::debug!(%problem, "Claude's sign-in could not be checked early");
     }
+}
+
+async fn looked_early(program: &Program, times: &Times, looking: &Looking) -> Result<(), ClaudeFailure> {
+    let arguments = arguments(program.harness.spec.account.as_ref(), Values::default())?;
+    let check = begun(program);
+    let run = program.start(Step::EarlyStatus, &arguments).await?;
+    let given_up = tokio::select! {
+        biased;
+        () = looking.given_up() => true,
+        state = seen(program, check, &run, times.early) => {
+            state?;
+            false
+        }
+    };
+    if given_up {
+        run.close().await;
+    }
+    Ok(())
 }
 
 async fn looked_connected(program: &Program, times: &Times) -> Result<(), ClaudeFailure> {
@@ -112,13 +140,11 @@ async fn looked_connected(program: &Program, times: &Times) -> Result<(), Claude
 }
 
 async fn connected(program: &Program, times: &Times) -> Result<bool, ClaudeFailure> {
-    let looking = program.known().map(Known::looking);
-    let _alone = match &looking {
-        Some(looking) => tokio::time::timeout(times.early, looking.lock()).await.ok(),
-        None => None,
-    };
     let kept = known_to_be_connected(program);
     if !kept {
+        if let Some(known) = program.known() {
+            known.give_up_looking();
+        }
         looked_connected(program, times).await?;
     }
     Ok(kept)

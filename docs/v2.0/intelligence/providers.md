@@ -315,7 +315,8 @@ When a chat comes on screen, the app names its chosen account with `POST /api/v2
 | OpenRouter, Antigravity | Nothing | |
 
 - **No request by itself.** Nothing is sent to a provider and none of the reader's allowance is used.
-- **One for each reader.** A second screen, or asking again, never starts a second one. A question that comes while Claude's check runs waits for it for at most 3 seconds. If the real program can't answer in that time, such a question starts up to 3 seconds later than without the early check. That [hasn't been measured](implementation.md#live-chats-on-december-26-2026-227).
+- **One for each reader.** A second screen, or asking again, never starts a second one.
+- **A question never waits for Claude's check.** If it comes while the check still runs, the check's result is dropped and the question makes its own, as it does without a check. The real check took [0.7 to 2 seconds](implementation.md#claudes-check-without-a-network), which is too long to wait for.
 - **Only for a reader who could ask now.** Nothing starts if the reader hasn't agreed, isn't allowed to use the account, is signed out as far as WordPerch knows, or is already getting an answer. A paired TV can't ask for it.
 - **A failure changes nothing.** The early check never says "signed out" to the reader. The question then does its own check.
 
