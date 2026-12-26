@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/contents/names.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
@@ -12,6 +13,7 @@ import 'package:wordperch_playground/reader/tv/two_places.dart';
 
 import 'support/couch.dart';
 import 'support/phone_tour.dart';
+import 'support/tv_line.dart';
 import 'support/tv_sofa.dart';
 
 const right = LogicalKeyboardKey.arrowRight;
@@ -246,6 +248,34 @@ void main() {
     expect(find.byType(TwoPlaces), findsNothing);
     expect(r.offset, greaterThan(here));
     expect((home.by, home.href, home.offset), ('TV', r.href, r.offset));
+  });
+
+  testWidgets('Play on the phone goes on here while the TV still asks', (
+    tester,
+  ) async {
+    final home = Home(), line = TvLine();
+    await TvSofa.run(tester, (sofa) async {
+      await sofa.open();
+      sofa.controls.setMode(ReadingWay.focus);
+      await sofa.tour.settle();
+      final r = sofa.controls.r;
+      sofa.controls.play();
+      await pass(sofa, 12);
+      home.phone(r.edition.chapters[1], 30);
+      for (var i = 0; i < 31 && !r.openOver.asking.value; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await sofa.tour.settle();
+      expect(find.byType(TwoPlaces), findsOneWidget);
+      expect(r.playing, isFalse);
+      line.say('play');
+      await pass(sofa, 2);
+      expect(find.byType(TwoPlaces), findsNothing);
+      expect(r.playing, isTrue);
+      expect(r.href, r.edition.chapters.first);
+      sofa.controls.pause();
+      await sofa.tour.settle();
+    }, replies: {...line.replies(const {}), '*': home.answer});
   });
 
   sofa('a lost connection: the place goes out when it is back', (

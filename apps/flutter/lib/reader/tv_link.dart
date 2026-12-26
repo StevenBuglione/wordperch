@@ -473,7 +473,9 @@ class TvLink {
       guest.leave();
     }
     final here = controls.value;
-    if (here == null || _covered) return;
+    if (here == null) return;
+    final asking = here.r.openOver.asking.value;
+    if (_covered && !(asking && word == 'play')) return;
     switch (word) {
       case 'next':
         here.nextPage();

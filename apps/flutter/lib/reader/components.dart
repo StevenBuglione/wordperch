@@ -11,6 +11,7 @@ import '../domain/chosen_files.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/couch/button.dart';
+import '../ui/couch/notice.dart';
 import '../ui/glass_notice.dart';
 import '../ui/reader_sheet.dart';
 import 'i18n/language.dart';
@@ -277,10 +278,12 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) {
 }
 
 void toast(BuildContext context, String label, {NoticeAction? action}) {
-  if (displayOf(context).mobile) {
+  final d = displayOf(context);
+  if (d.mobile) {
     showGlassNotice(context, label, action: action);
     return;
   }
+  if (d.couch && action == null) return showCouchNotice(context, label);
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
     ..showSnackBar(
