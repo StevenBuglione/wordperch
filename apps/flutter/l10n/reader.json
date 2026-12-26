@@ -1787,6 +1787,10 @@
     "en": "Back to where you were",
     "es": "Volver a donde estabas"
   },
+  "liveGoBack": {
+    "en": "Go back",
+    "es": "Volver"
+  },
   "voiceMoved": {
     "en": "Moved in the book.",
     "es": "Has cambiado de lugar en el libro."
