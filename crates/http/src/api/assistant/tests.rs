@@ -69,8 +69,8 @@ fn quotes(told: &Value) -> Vec<&str> {
 
 fn from(told: &Value, lines: &[&str]) -> Vec<bool> {
     let quotes = quotes(told);
-    let quoted = |line: &&str| quotes.iter().any(|quote| line.contains(quote));
-    lines.iter().map(quoted).collect()
+    let told_in = |line: &&str| quotes.iter().any(|quote| line.contains(quote));
+    lines.iter().map(told_in).collect()
 }
 
 #[tokio::test]
