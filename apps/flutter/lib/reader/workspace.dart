@@ -237,8 +237,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return;
     }
     if (again && !search.searching) {
-      if (next == Destination.notebook && notebookFront()) return;
-      if (climbs) climb(context);
+      final front = next == Destination.notebook && notebookFront() || !climbs;
+      if (!front) climb(context);
+      final title = next.title(context.words);
+      announce(context, front ? title : context.words.appTabTop(title));
       return;
     }
     if (next == Destination.library && search.searching) {
