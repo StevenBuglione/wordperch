@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../domain/last_words.dart';
 import '../../domain/study_entry.dart' show withoutGaps;
 import '../../kit.dart';
 import '../../ui/whole_words.dart';
@@ -80,7 +81,10 @@ class WideOpening extends StatelessWidget {
     final share = saved == null ? book.share : saved.share;
     final said = HomeOpening.standing(context, book, saved);
     final stopped = switch (passage) {
-      final words? when share != null && share > 0 => withoutGaps(words).trim(),
+      final words? when share != null && share > 0 => lastWords(
+        withoutGaps(words),
+        said,
+      ),
       _ => null,
     };
     final buttons = math.min(room, 330.0);

@@ -5,6 +5,7 @@ import '../../ui/adaptive.dart';
 import '../chat/phone_passage.dart';
 import '../composer/hub.dart';
 import '../composer/open_book.dart' show PagePassage;
+import 'leave.dart';
 import 'room.dart';
 
 class PageSpread extends InheritedWidget {
@@ -24,6 +25,7 @@ class BesideTalk extends StatefulWidget {
     required this.hub,
     required this.passage,
     required this.leave,
+    required this.turned,
     required this.paper,
     required this.child,
     super.key,
@@ -31,7 +33,7 @@ class BesideTalk extends StatefulWidget {
   final ChatHub? hub;
   final Color paper;
   final PagePassage? passage;
-  final VoidCallback leave;
+  final VoidCallback leave, turned;
   final Widget child;
 
   @override
@@ -45,6 +47,10 @@ class _BesideTalk extends State<BesideTalk> {
   void didUpdateWidget(BesideTalk old) {
     super.didUpdateWidget(old);
     if ((old.hub == null) != (widget.hub == null)) _moving = true;
+  }
+
+  void _turnToPage(ChatHub hub) {
+    if (hub.desk.focus.hasFocus) widget.turned();
   }
 
   @override
@@ -90,14 +96,17 @@ class _BesideTalk extends State<BesideTalk> {
             top: 0,
             width: page.width,
             height: page.height,
-            child: MediaQuery(
-              data: reading,
-              child: PageSpread(
-                two: open ? beside && room.spreadBesideTalk : beside,
-                child: PhoneQuestionSlot(
-                  null,
-                  passage: open ? passage : null,
-                  child: child,
+            child: Listener(
+              onPointerDown: open ? (_) => _turnToPage(hub) : null,
+              child: MediaQuery(
+                data: reading,
+                child: PageSpread(
+                  two: open ? beside && room.spreadBesideTalk : beside,
+                  child: PhoneQuestionSlot(
+                    null,
+                    passage: open ? passage : null,
+                    child: child,
+                  ),
                 ),
               ),
             ),
@@ -159,7 +168,13 @@ class _Panel extends StatelessWidget {
               padding: EdgeInsets.zero,
               viewPadding: EdgeInsets.zero,
             ),
-            child: ToneScope(tone, child: ChatRoute.within(hub, leave: leave)),
+            child: LeaveTalk(
+              leave,
+              child: ToneScope(
+                tone,
+                child: ChatRoute.within(hub, leave: leave),
+              ),
+            ),
           ),
         ),
       ),

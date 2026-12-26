@@ -294,10 +294,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     unawaited(hub.ask(question: question, passage: passage, explain: explain));
     if (displayOf(context).roomy &&
         WideRoom.talks(MediaQuery.sizeOf(context))) {
+      if (passage != null) _showAsked(r, passage);
       setState(() {
         _beside = hub;
         _asked = passage ?? _asked;
       });
+      if (!heldScreen()) hub.desk.focus.requestFocus();
       return;
     }
     await showPage<void>(
@@ -311,10 +313,28 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   ChatHub? _beside;
   PagePassage? _asked;
+  final _pageKeys = FocusNode(debugLabel: 'Page');
+  ({String href, int left, int asked})? _spot;
+
+  void _showAsked(ReadingSession r, PagePassage passage) {
+    if (passage.href != r.href) return;
+    final asked = passage.range.start;
+    _spot = (href: r.href, left: _spot?.left ?? r.offset, asked: asked);
+    r.seek(asked);
+  }
+
+  void _returnFromAsked() {
+    final spot = _spot, r = reader;
+    _spot = null;
+    if (spot == null || r == null) return;
+    if (r.href == spot.href && r.offset == spot.asked) r.seek(spot.left);
+  }
 
   void _alone() {
-    _beside?.desk.focus.unfocus();
+    _beside?.desk.turnAway();
+    _returnFromAsked();
     setState(() => _beside = _asked = null);
+    _pageKeys.requestFocus();
     carryOn();
   }
 
@@ -403,6 +423,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       live.minimise();
       return;
     }
+    if (_beside != null) return _alone();
     final r = reader, ask = askHost.currentState;
     if (ask?.minimized != true && (ask?.dismiss() ?? false)) return;
     if (r?.openOver.closeTopmost() ?? false) return;
@@ -751,6 +772,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _pageKeys.dispose();
     WidgetsBinding.instance.removeObserver(this);
     widget.session.alerts.reading = false;
     final reports = DeviceReports.of(widget.session.api);
@@ -1045,6 +1067,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           hub: _beside,
           passage: _asked,
           leave: _alone,
+          turned: _pageKeys.requestFocus,
           paper: switch (reader) {
             final r? when !r.focus && !r.playing => PageTone.of(
               context,
@@ -1601,6 +1624,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           busy: busy,
           page: pageMode ? page() : null,
           escape: back,
+          keys: _pageKeys,
         ),
       ),
     );
