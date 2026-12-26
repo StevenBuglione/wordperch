@@ -38,16 +38,16 @@ void main() {
       '4 highlights in 2 books',
       '1 highlight in 1 book',
       '4 highlights',
-      '4 matches',
+      '4 highlights found',
       'None yet',
     ),
     (
       'es',
-      '4 subrayados en 2 libros',
-      '1 subrayado en 1 libro',
-      '4 subrayados',
-      '4 resultados',
-      'Aún no hay ninguno',
+      '4 resaltados en 2 libros',
+      '1 resaltado en 1 libro',
+      '4 resaltados',
+      '4 resaltados encontrados',
+      'Aún ninguno',
     ),
   ]) {
     Future<void> opened(

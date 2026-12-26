@@ -9038,21 +9038,5 @@
   "readerWordSaved": {
     "en": "“%1$s” is in your notebook",
     "es": "«%1$s» está en tu cuaderno"
-  },
-  "notesHighlightsEverywhere": {
-    "en": "Across all your books",
-    "es": "En todos tus libros"
-  },
-  "notesHighlightsNone": {
-    "en": "None yet",
-    "es": "Aún no hay ninguno"
-  },
-  "notesHighlightsOneBook": {
-    "en": "%1$s in 1 book",
-    "es": "%1$s en 1 libro"
-  },
-  "notesHighlightsManyBooks": {
-    "en": "%1$s in %2$s books",
-    "es": "%1$s en %2$s libros"
   }
 }

@@ -9,17 +9,6 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 
-String highlightCount(
-  ReaderStrings words,
-  int count, {
-  bool matching = false,
-}) => switch ((matching, count)) {
-  (true, 1) => words.thinkingOneMatch,
-  (true, _) => words.thinkingMatches(count),
-  (false, 1) => words.couchMarkedOne,
-  (false, _) => words.couchMarkedMany(count),
-};
-
 class ExportHighlights extends StatefulWidget {
   const ExportHighlights(this.repo, this.filter, this.count, {super.key});
   final Highlights repo;
@@ -81,11 +70,9 @@ class _ExportHighlights extends State<ExportHighlights> {
       ),
       gap(12),
       Text(
-        highlightCount(
-          context.words,
-          widget.count,
-          matching: widget.filter.query.isNotEmpty,
-        ),
+        widget.filter.query.isEmpty
+            ? context.words.notesHighlightsCount(widget.count, widget.count)
+            : context.words.notesHighlightsFound(widget.count, widget.count),
       ),
       for (final md in [true, false])
         ListTile(

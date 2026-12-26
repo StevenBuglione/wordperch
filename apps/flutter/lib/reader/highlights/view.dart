@@ -99,18 +99,18 @@ class HighlightViewState extends State<HighlightView>
   String summary(BuildContext context) {
     final words = context.words;
     final count = index.total;
-    if (count == null) return words.notesHighlightsEverywhere;
+    if (count == null) return words.notesHighlightsAcross;
     if (count == 0) {
       return index.filtered
-          ? words.thinkingNoMatches
-          : words.notesHighlightsNone;
+          ? words.notesHighlightsNoMatches
+          : words.notesHighlightsNoneYet;
     }
-    if (index.filtered) return highlightCount(words, count, matching: true);
-    final marked = highlightCount(words, count);
+    if (index.filtered) return words.notesHighlightsFound(count, count);
     final books = index.books.length;
-    return books == 1
-        ? words.notesHighlightsOneBook(marked)
-        : words.notesHighlightsManyBooks(marked, books);
+    return words.notesHighlightsLine(
+      words.notesHighlightsCount(count, count),
+      words.notesHighlightsBooks(books, books),
+    );
   }
 
   @override
