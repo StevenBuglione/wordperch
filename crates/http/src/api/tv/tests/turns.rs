@@ -203,7 +203,11 @@ async fn an_open_phone_hears_of_its_first_tv_at_once_wherever_it_was_added() {
     assert_eq!(none["devices"], json!([]));
     let path = format!("devices/now?after={}&wait=25", none["version"].as_str().unwrap());
     let waiting = room.waits(&path, &bob);
-    let code = room.house.call("POST", "pairings", "", json!({ "name": "Den" })).await.body;
+    let code = room
+        .house
+        .call("POST", "pairings", "", json!({ "name": "Den" }))
+        .await
+        .body;
     let (id, proof) = (code["id"].as_str().unwrap(), code["proof"].as_str().unwrap());
     let yes = json!({ "code": code["code"], "askFirst": true });
     let approve = format!("pairings/{id}/approve");
