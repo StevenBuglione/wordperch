@@ -5,14 +5,17 @@ import '../api/calls.g.dart';
 import '../api/models.g.dart' show SessionStatus;
 import '../diagnostics/reports.dart';
 import 'book_files.dart';
+import 'kept_recordings.dart';
 import 'platform_store.dart';
 import 'saved_books.dart';
+import 'sound_files.dart';
 import 'storage.dart';
 
 Future<bool> leaveIfSignedOutRemotely(
   Api api, {
   QueueStore? Function() store = platformStore,
   BookFiles Function() files = platformFiles,
+  SoundFiles? Function() sounds = deviceSounds,
   AdminDoor? door,
   Future<void> Function() adding = forgetAddingFiles,
 }) async {
@@ -36,6 +39,13 @@ Future<bool> leaveIfSignedOutRemotely(
           files(),
           ownerKey(api.server, reader, display: false),
         ).erase();
+        if (sounds() case final heard?) {
+          await KeptRecordings(
+            saved,
+            heard,
+            ownerKey(api.server, reader, display: false),
+          ).erase();
+        }
         await adding();
       }
     }

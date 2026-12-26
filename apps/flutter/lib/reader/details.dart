@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
-import '../data/audiobooks.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
@@ -49,6 +48,7 @@ import 'phone_book_panel.dart';
 import 'plugins/views.dart';
 import 'portrait_dock.dart';
 import 'primary_bar.dart';
+import 'recording_keep.dart';
 import 'remote_screen.dart';
 import 'rereads.dart';
 import 'screen/row.dart';
@@ -105,10 +105,9 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     final found = await session.catalog.details(widget.book.id);
     var details = Details.fromJson(found);
     if (details.book case CatalogBook(recorded: true, :final recording?)) {
-      final shelf = AudiobookShelf(session.api, session.reader.id);
       details = RecordedDetails.of(
         found,
-        await shelf.details(recording.id),
+        await session.recordings.details(recording.id),
         rate,
       );
     }
@@ -634,7 +633,11 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     }
     if (displayOf(source).couch) return BookGuide(v);
     final id = v.series['id'];
-    final kept = v.canRead && v.book.loan == null && session.downloads != null
+    final kept =
+        v.canRead &&
+            !v.book.recorded &&
+            v.book.loan == null &&
+            session.downloads != null
         ? KeepBook(
             session.downloads!,
             v.book,
@@ -642,11 +645,23 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             key: ValueKey((v.book.id, menuRevision)),
           )
         : null;
+    final downloads = session.downloads;
+    final keeps =
+        downloads != null &&
+            v.book.loan == null &&
+            (v.book.recording?.playable ?? false)
+        ? KeepRecording(
+            downloads,
+            v.book,
+            keep: answers.heard,
+            key: ValueKey(('heard', v.book.id)),
+          )
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 28,
       children: [
-        if (!told) ?kept,
+        if (!told) ...[?kept, ?keeps],
         BookInformation(
           v,
           told: told,
@@ -661,7 +676,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                   providerId(id),
                 ),
         ),
-        if (told) ?kept,
+        if (told) ...[?kept, ?keeps],
         if (v.opens &&
             v.book.loan == null &&
             !session.offline &&

@@ -233,7 +233,7 @@ class RecordedBook extends ChangeNotifier
     _loading = part;
     _await();
     try {
-      final ready = await output.load(AudiobookFile(shelf, id, part));
+      final ready = await output.load(shelf.sound(id, part, _journal.version));
       if (turn != _turn || _closed) return;
       _loading = null;
       if (!ready) return _fail(_unplayable);

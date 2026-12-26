@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../../data/audiobooks.dart';
 import '../../data/catalog.dart';
 import '../components.dart';
 import '../device_style.dart';
@@ -47,7 +46,7 @@ Future<void> playBook(
   final RecordedBook opened;
   try {
     opened = await RecordedBook.open(
-      AudiobookShelf(session.api, session.reader.id),
+      session.recordings,
       copy.id,
       look,
       shelved: book,

@@ -8,6 +8,7 @@ import 'components.dart';
 import 'download_controls.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'recording_keep.dart';
 
 String _date(BuildContext context, int seconds) => MaterialLocalizations.of(
   context,
@@ -71,8 +72,12 @@ class _LoanActions extends State<LoanActions> {
             ),
           if (snapshot.connectionState == ConnectionState.done &&
               borrowed == null &&
-              widget.session.downloads != null)
-            KeepBook(widget.session.downloads!, widget.book),
+              widget.session.downloads != null) ...[
+            if (!widget.book.recorded)
+              KeepBook(widget.session.downloads!, widget.book),
+            if (widget.book.recording?.playable ?? false)
+              KeepRecording(widget.session.downloads!, widget.book),
+          ],
         ],
       );
     },

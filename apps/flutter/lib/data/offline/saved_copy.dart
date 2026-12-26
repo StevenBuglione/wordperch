@@ -8,6 +8,7 @@ import '../api/models.g.dart' as wire;
 import '../catalog.dart';
 import '../progress.dart';
 import 'book_files.dart';
+import 'kept_item.dart';
 
 const coverPath = 'cover:';
 
@@ -22,12 +23,15 @@ Set<String> picturePaths(Iterable<Json> marks) => {
       if (mark['image'] case final String path when path.isNotEmpty) path,
 };
 
-class SavedEntry {
+class SavedEntry implements KeptItem {
   SavedEntry(this.data);
   final Json data;
+  @override
   String get id => data['bookId'] as String;
   String get edition => data['editionId'] as String;
+  @override
   bool get automatic => data['automatic'] == true;
+  @override
   bool get waiting => data['placeUnsent'] == true;
   int get pages => data['pages'] as int? ?? 0;
   bool get listsPictures => data['listsPictures'] == true;
@@ -37,10 +41,13 @@ class SavedEntry {
       pictures.entries.where((e) => e.value == null).map((e) => e.key);
   bool get listed => listsPictures && pictures.containsKey(coverPath);
   bool get lacksPictures => pages == 0 && (!listed || missing.isNotEmpty);
+  @override
   int get bytes =>
       (data['bytes'] as int) +
       pictures.values.fold(0, (sum, size) => sum + (size ?? 0));
+  @override
   int get date => data['savedAt'] as int;
+  @override
   CatalogBook get book =>
       CatalogBook.fromJson({...data, 'id': id, 'library': ''});
 }

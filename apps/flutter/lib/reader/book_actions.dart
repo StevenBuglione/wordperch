@@ -84,9 +84,14 @@ class _Places {
         final keep? when _here(answers) =>
           keep.known ? keep.offered : keep.downloads.allowed,
         _ => false,
+      },
+      keepsHeard = switch (answers.heard) {
+        final keep? when _here(answers) =>
+          keep.known ? keep.offered : keep.downloads.allowed,
+        _ => false,
       };
   final List<PairedScreen> screens;
-  final bool lends, keeps;
+  final bool lends, keeps, keepsHeard;
 
   static bool _here(BookMenuAnswers answers) =>
       answers.book.loan == null && answers.loans?.borrowed == null;
@@ -275,6 +280,7 @@ class _BookActions extends State<BookActions> {
     for (final screen in places.screens) _screenRow(screen),
     if (places.lends) _loanRow(),
     if (places.keeps) ?_keepRow(),
+    if (places.keepsHeard) ?_keepHeardRow(),
   ];
 
   GlassMenuItem<VoidCallback> _screenRow(PairedScreen screen) {
@@ -328,6 +334,39 @@ class _BookActions extends State<BookActions> {
         room: words,
       ),
     };
+  }
+
+  GlassMenuItem<VoidCallback>? _keepHeardRow() {
+    final keep = answers.heard;
+    if (keep == null) return null;
+    final w = context.words;
+    final first = keep.alone ? w.libraryKeepOnDevice : w.libraryKeepRecording;
+    final last = keep.alone ? w.clientRemoveDownload : w.libraryRemoveRecording;
+    final done = keep.progress, saved = keep.saved != null;
+    return GlassMenuItem(
+      () => unawaited(keep.change(context)),
+      done != null
+          ? keep.waits == null
+                ? w.clientSavingPercent((100 * done).floor())
+                : w.libraryKeepWaiting((100 * done).floor())
+          : saved
+          ? last
+          : first,
+      saved && done == null
+          ? Icons.remove_circle_outline
+          : Icons.download_outlined,
+      answer: keep.asking
+          ? MenuAnswer.working
+          : keep.offered
+          ? MenuAnswer.ready
+          : MenuAnswer.awaited,
+      room: [
+        first,
+        w.clientSavingPercent(100),
+        w.libraryKeepWaiting(100),
+        last,
+      ],
+    );
   }
 
   Widget compact(Json marks) {

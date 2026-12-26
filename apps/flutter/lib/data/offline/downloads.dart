@@ -1,15 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../api.dart';
+import '../audiobooks.dart';
 import '../catalog.dart';
 import '../edition.dart';
 import '../network.dart';
 import '../print_pages.dart';
 import '../progress.dart';
+import 'kept_item.dart';
+import 'kept_recordings.dart';
+import 'kept_shelf.dart';
 import 'picture_keeper.dart';
 import 'saved_books.dart';
 import 'saved_copy.dart';
+import 'sound_files.dart';
+import 'sound_keeper.dart';
 
 typedef Fraction = void Function(double value);
 
@@ -22,8 +29,16 @@ class Downloads {
     this.reader, {
     required this.allowed,
     Network? network,
-  }) : network = network ?? Network();
+    SoundFiles? sounds,
+  }) : network = network ?? Network() {
+    if (sounds != null) {
+      final kept = KeptRecordings(books.store, sounds, books.owner);
+      keeper = SoundKeeper(kept, KeptShelf(api, reader, kept), this.network);
+    }
+  }
   final Network network;
+  SoundKeeper? keeper;
+  AudiobookShelf get recordings => keeper?.shelf ?? AudiobookShelf(api, reader);
   late final _pictures = PictureKeeper(books, api);
   final SavedBooks books;
   final Api api;
@@ -39,6 +54,7 @@ class Downloads {
   void dispose() {
     _active = false;
     _unwatch?.call();
+    keeper?.dispose();
   }
 
   bool get _keepsPictures => allowed && _active && !api.isDisplay;
@@ -46,9 +62,56 @@ class Downloads {
   void watchPictures(double Function() pixels) {
     if (!_keepsPictures || _unwatch != null) return;
     _pixels = pixels;
-    _unwatch = network.listen(() => unawaited(fillPictures(pixels())));
+    _unwatch = network.listen(() {
+      unawaited(fillPictures(pixels()));
+      unawaited(carryOn());
+    });
     unawaited(fillPictures(pixels()));
+    keeper?.carryOn();
   }
+
+  Future<void> carryOn() async {
+    if (!_keepsPictures) return;
+    await sendHeard();
+    keeper?.carryOn();
+  }
+
+  Future<int> sendHeard() async {
+    final shelf = keeper?.shelf;
+    if (shelf == null || api.isDisplay || !_active) return 0;
+    var sent = 0;
+    try {
+      await books.store.sendInTurn('heard', () async {
+        sent = await shelf.sendAll();
+      });
+    } on Object catch (_) {}
+    return sent;
+  }
+
+  Future<List<KeptItem>> items() async =>
+      [...await books.list(), ...?await keeper?.kept.list()]
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  Future<int> remove([KeptItem? item]) async {
+    var stayed = 0;
+    if (item is! KeptRecording) stayed += await books.remove(item?.id);
+    if (item != null && item is! KeptRecording) return stayed;
+    if (keeper case final keeper?) {
+      await sendHeard();
+      for (final one in await keeper.kept.all()) {
+        if (item != null && one.id != item.id) continue;
+        if (one.waiting) {
+          stayed++;
+        } else {
+          await keeper.stop(one.id);
+        }
+      }
+    }
+    return stayed;
+  }
+
+  Future<Uint8List?> cover(String id) async =>
+      await books.cover(id) ?? await keeper?.kept.cover(id);
 
   Future<bool> _quietly() async => _keepsPictures && await network.unmetered();
 
@@ -364,7 +427,7 @@ class Downloads {
         sent = await _sendPlaces();
       });
     } on Object catch (_) {}
-    return sent;
+    return sent + await sendHeard();
   }
 
   Future<int> _sendPlaces() async {

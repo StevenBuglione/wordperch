@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
+import '../data/offline/kept_item.dart';
+import '../data/offline/kept_recordings.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
-import '../data/offline/saved_copy.dart';
+import '../data/offline/sound_files.dart';
 import '../data/offline/storage.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
@@ -15,9 +19,12 @@ import 'download_controls.dart';
 import 'front/book_shelf.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'listening/heard_door.dart';
+import 'listening/play_book.dart';
+import 'listening_dock.dart';
 import 'reading_page.dart';
 
-typedef OfflineLibrary = ({String reader, List<SavedEntry> books});
+typedef OfflineLibrary = ({String reader, List<KeptItem> books});
 Future<OfflineLibrary?> offlineLibrary(Api api) async {
   if (api.isDisplay) return null;
   final store = platformStore();
@@ -25,11 +32,12 @@ Future<OfflineLibrary?> offlineLibrary(Api api) async {
   try {
     final id = await lastReader(store, api.server);
     if (id == null) return null;
-    final books = await SavedBooks(
-      store,
-      platformFiles(),
-      ownerKey(api.server, id, display: false),
-    ).list();
+    final owner = ownerKey(api.server, id, display: false);
+    final sounds = deviceSounds();
+    final books = <KeptItem>[
+      ...await SavedBooks(store, platformFiles(), owner).list(),
+      if (sounds != null) ...await KeptRecordings(store, sounds, owner).list(),
+    ]..sort((a, b) => b.date.compareTo(a.date));
     return books.isEmpty ? null : (reader: id, books: books);
   } on Object catch (_) {
     return null;
@@ -43,10 +51,17 @@ class _Disconnected extends http.BaseClient {
 }
 
 class OfflineHome extends StatefulWidget {
-  const OfflineHome(this.server, this.library, this.retry, {super.key});
+  const OfflineHome(
+    this.server,
+    this.library,
+    this.retry, {
+    this.prepared,
+    super.key,
+  });
   final Uri server;
   final OfflineLibrary library;
   final VoidCallback retry;
+  final ValueChanged<LibrarySession>? prepared;
   @override
   State<OfflineHome> createState() => _OfflineHome();
 }
@@ -66,19 +81,27 @@ class _OfflineHome extends State<OfflineHome> {
   @override
   void initState() {
     super.initState();
+    session.playRecording = (book) => unawaited(door.show(context, book));
     session.resumePending((value) {
       if (mounted) toast(context, value);
     });
+    widget.prepared?.call(session);
   }
+
+  late final dock = ListeningDock();
+  late final door = HeardDoor(session, dock, docks: false, parked: (_) {});
 
   @override
   void dispose() {
+    door.dispose();
+    dock.dispose();
     session.dispose();
     local.close();
     super.dispose();
   }
 
   Future<void> read(CatalogBook book) async {
+    if (book.recorded) return playBook(context, session, book);
     CatalogBook? next = book;
     while (mounted && next != null) {
       next = await showPage<CatalogBook>(
@@ -110,7 +133,9 @@ class _OfflineHome extends State<OfflineHome> {
           ),
           const SizedBox(height: 12),
           Text(
-            context.words.libraryHomeOfflineNote,
+            widget.library.books.any((e) => e.book.recorded)
+                ? context.words.libraryHomeOfflineHeard
+                : context.words.libraryHomeOfflineNote,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 18),

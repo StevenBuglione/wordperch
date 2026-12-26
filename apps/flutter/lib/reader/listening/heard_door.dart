@@ -13,12 +13,18 @@ import 'heard_jacket.dart';
 import 'heard_page.dart';
 
 class HeardDoor {
-  HeardDoor(this.session, this.dock, {required this.parked}) {
+  HeardDoor(
+    this.session,
+    this.dock, {
+    required this.parked,
+    this.docks = true,
+  }) {
     dock.addListener(_tell);
   }
   final LibrarySession session;
   final ListeningDock dock;
   final ValueChanged<ListeningItem> parked;
+  final bool docks;
   HeardBook? _open;
 
   bool get open => _open != null;
@@ -97,12 +103,14 @@ class HeardDoor {
           instead = written;
           close();
         },
-        minimize: () {
-          if (closing || !route.isCurrent) return;
-          route.docking = true;
-          _park(item);
-          navigator.pop();
-        },
+        minimize: docks
+            ? () {
+                if (closing || !route.isCurrent) return;
+                route.docking = true;
+                _park(item);
+                navigator.pop();
+              }
+            : null,
       ),
     );
     _open = heard;
@@ -110,7 +118,7 @@ class HeardDoor {
     _tell();
     await navigator.push(route);
     if (_open != heard) return null;
-    if (closing || dock.item != null || !navigator.mounted) {
+    if (closing || !docks || dock.item != null || !navigator.mounted) {
       _open = null;
       _tell();
       heard.pause();

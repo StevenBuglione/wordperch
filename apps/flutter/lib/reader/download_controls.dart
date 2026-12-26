@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
-import '../data/offline/saved_copy.dart';
+import '../data/offline/kept_item.dart';
 import '../ui/row_ring.dart';
 import 'account_controls.dart';
 import 'book_keep.dart';
@@ -20,7 +20,7 @@ String sizeLabel(int bytes) {
   return parts % 10 == 0 ? '${parts ~/ 10} MB' : '${parts / 10} MB';
 }
 
-String entryLabel(SavedEntry e) =>
+String entryLabel(KeptItem e) =>
     [?e.book.author, sizeLabel(e.bytes)].join(', ');
 const unsentPlace =
     "Your place here hasn't reached your server yet. It stays until it's sent.";
@@ -98,12 +98,12 @@ class SavedSettings extends StatefulWidget {
 }
 
 class _SavedSettings extends State<SavedSettings> {
-  late Future<List<SavedEntry>> saved = widget.downloads.books.list();
+  late Future<List<KeptItem>> saved = widget.downloads.items();
   void refresh() {
-    if (mounted) setState(() => saved = widget.downloads.books.list());
+    if (mounted) setState(() => saved = widget.downloads.items());
   }
 
-  Future<void> remove([SavedEntry? entry]) async {
+  Future<void> remove([KeptItem? entry]) async {
     if (!await confirmNote(
           context,
           entry == null
@@ -118,7 +118,7 @@ class _SavedSettings extends State<SavedSettings> {
       return;
     }
     try {
-      final stayed = await widget.downloads.books.remove(entry?.id);
+      final stayed = await widget.downloads.remove(entry);
       if (stayed > 0 && mounted) toast(context, unsentPlace);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
@@ -131,7 +131,7 @@ class _SavedSettings extends State<SavedSettings> {
     refresh();
   }
 
-  List<Widget> phoneGroups(List<SavedEntry> entries, int waiting, int total) {
+  List<Widget> phoneGroups(List<KeptItem> entries, int waiting, int total) {
     final w = context.words;
     return [
       PhoneGroup([

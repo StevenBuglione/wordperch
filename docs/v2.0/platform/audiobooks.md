@@ -88,6 +88,19 @@ What a reader chooses for a recording belongs to the recording and not to the te
 
 `python3 tests/integration/flutter_two_sounds.py` plays a generated book and generated music at once in the reader's own audio player and checks that both advance and that stopping one leaves the other playing. It also starts a second file partway in at triple speed. On 25 December 2026 it passed in Chromium 156, WebKit 27.2 on Linux, the Android phone and TV emulators, and the iPhone simulator. It has not run on a real iPhone or a real TV. WebKit on Linux needs GStreamer's base and good plugins on `GST_PLUGIN_SYSTEM_PATH_1_0`.
 
+## On this device
+
+A phone or tablet with the app can keep a recording. The book's menu has "Keep on this device", the same row as for a text. It shows "Saving… 40%" and then "Remove download". A browser can't keep that much sound, and the row says so there.
+
+- Over 200 MB, the app says the size before it starts. On mobile data, it waits for Wi-Fi unless the reader says yes for this recording. Nothing starts by itself.
+- `SoundKeeper` (`apps/flutter/lib/data/offline/sound_keeper.dart`) fetches one file at a time in pieces of 1 MB and writes each piece to the file. After a broken connection or a restart it goes on where the file ends. If the server's file changed in between, that file starts over.
+- A recording counts as kept when every file is there. Until then it plays from the server and isn't in the books shown without a connection.
+- `KeptShelf` answers for the player. It asks the server first and takes the kept details if none comes within four seconds. A kept file is always played from the device.
+- A place is written to the device first and then sent. A place that couldn't be sent is sent when the server answers again, by the rule in [The place](#the-place): if another device is more than 30 seconds further on, that place stays and the player asks.
+- If the files changed on the server, the kept copy is fetched again on Wi-Fi. The old one plays until then.
+- Files are in the app's own folder, one folder for each recording, and are left out of the phone's backup. Signing out and removing the app's data delete them. Each recording belongs to one reader. Another reader on the same phone doesn't see it.
+- An iPhone stops the download while the app is in the background and goes on when it is opened again.
+
 ## In the reader's own data
 
 - `wordperch.json` has a `recordings` list: for each recording, its place, the music chosen for all of it and for single chapters, the book it belongs to and the `version` of its files. Like for a text, whether music was on isn't in it. The export also has `recordings.csv` with the places in plain words.
@@ -98,7 +111,7 @@ What a reader chooses for a recording belongs to the recording and not to the te
 
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
-- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart` in `apps/flutter`.
+- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/keep_recording_page_test.dart` in `apps/flutter`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
 - `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and presses the buttons on its lock screen. It has not passed yet: on 26 December 2026 macOS 27.3 didn't let Xcode 26.6 start its test service, so no interface test could run there. The iPhone's lock screen is unchecked until that Mac has a newer Xcode.
 - The test files are generated tones: see [the fixtures](../../../tests/fixtures/README.md).

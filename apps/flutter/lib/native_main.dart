@@ -17,6 +17,7 @@ import 'data/native_session.dart';
 import 'data/offline/book_files_host.dart';
 import 'data/offline/kept_covers.dart';
 import 'data/offline/platform_store.dart';
+import 'data/offline/sound_files_host.dart';
 import 'data/offline/storage.dart';
 import 'data/reach.dart';
 import 'data/reader_link.dart';
@@ -70,6 +71,7 @@ void main() {
           removeSaved: () async {
             await reports.signedOut();
             await DeviceFiles().clear();
+            await DeviceSounds().clear();
             await forgetKeptCovers();
             await forgetAddingFiles();
             await PlatformReports().clear();

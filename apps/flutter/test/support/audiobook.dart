@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -37,6 +39,36 @@ class AudiobookServer {
   int leftOut = 0;
   bool away = false, losesReply = false, hidesDetails = false;
   final saves = <http.Request>[];
+  final asked = <({int part, int from, int to})>[];
+  int breaksAfter = -1;
+  String tag = '"one"';
+
+  Uint8List sound(int part) => Uint8List.fromList([
+    for (var i = 0; i < (parts[part]['bytes'] as int); i++)
+      (i * 7 + part + tag.length) % 256,
+  ]);
+
+  http.Response _part(http.Request request, int part) {
+    if (breaksAfter == 0) throw http.ClientException('broken');
+    breaksAfter--;
+    final span = RegExp(
+      r'bytes=(\d+)-(\d+)',
+    ).firstMatch(request.headers['range'] ?? request.headers['Range'] ?? '')!;
+    final whole = sound(part);
+    final from = int.parse(span[1]!);
+    final to = math.min(int.parse(span[2]!), whole.length - 1);
+    asked.add((part: part, from: from, to: to));
+    return http.Response.bytes(
+      whole.sublist(from, to + 1),
+      206,
+      headers: {
+        'content-range': 'bytes $from-$to/${whole.length}',
+        'content-type': 'audio/mpeg',
+        'etag': tag,
+      },
+    );
+  }
+
   final _receipts = <String, Json>{};
 
   late final api = Api(
@@ -86,6 +118,7 @@ class AudiobookServer {
         'chapters': chapters,
       });
     }
+    if (int.tryParse(path.last) case final part?) return _part(request, part);
     if (path.last != 'place') return http.Response('', 404);
     if (request.method == 'GET') {
       return place == null ? http.Response('', 204) : _json(place!);
