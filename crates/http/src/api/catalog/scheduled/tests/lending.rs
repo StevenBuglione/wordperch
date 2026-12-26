@@ -1,5 +1,8 @@
 use std::collections::BTreeSet;
 
+use axum::body::Body;
+use axum::extract::Request;
+use axum::http::header;
 use serde_json::{Value, json};
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{OWNER, READER, RESTRICTED};
@@ -8,7 +11,7 @@ use super::Shelves;
 use crate::api::browse::next_in_series;
 use crate::api::browse::tests::linked::{bind, connect, sync};
 use crate::api::catalog::scheduled;
-use crate::api::signed_in::tests::Reply;
+use crate::api::signed_in::tests::{ORIGIN, Reply};
 
 impl Shelves {
     pub(super) async fn lends(&self, cookie: &str, book: &str, to: &str) -> Reply {
@@ -361,4 +364,70 @@ async fn a_loan_holds_through_another_library_when_the_lender_loses_the_first() 
     }
     home.only_sees("ada", &[&cellar]);
     assert_eq!(home.prepares(&bea, &lantern).await.status, 404);
+}
+
+#[tokio::test]
+async fn the_borrowers_place_and_confirmed_reading_outlast_the_loan() {
+    let (home, _north) = Shelves::reaching(connect);
+    let cellar = home.library("Cellar", "The Iron Gate", None);
+    home.library("Attic", "The Lantern Road", None);
+    let ada = home.enroll("ada").await;
+    let bea = home.enroll("bea").await;
+    let bea_id = home.id("bea");
+    home.only_sees("bea", &[&cellar]);
+    let lantern = home.called(&ada, "The Lantern Road").await;
+    let lent = home.lends(&ada, &lantern, &bea_id).await;
+    assert_eq!(lent.status, 201, "{}", lent.body);
+    let edition = home.prepares(&bea, &lantern).await.body["editionId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let place = format!("editions/{edition}/progress");
+    let saved = Request::builder()
+        .method("PUT")
+        .uri(format!("/api/v2/{place}"))
+        .header(header::ORIGIN, ORIGIN)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::COOKIE, &bea)
+        .header("WordPerch-Reader", &bea_id)
+        .header("Idempotency-Key", "the-borrowed-place")
+        .header(header::IF_NONE_MATCH, "*")
+        .body(Body::from(json!({ "href": "one.xhtml", "offset": 40 }).to_string()))
+        .unwrap();
+    let saved = home.house.send(saved).await;
+    assert_eq!(saved.status, 200, "{}", saved.body);
+    let read = format!("books/{lantern}/read-to-place");
+    let counted = home.house.call("POST", &read, &bea, Value::Null).await;
+    assert_eq!(counted.status, 200, "{}", counted.body);
+    let confirmed = |who: String| -> Vec<(String, i64, i64)> {
+        home.house
+            .db
+            .prepare("SELECT href, start_utf16, end_utf16 FROM confirmed_reading_range WHERE principal_id=? AND edition_id=?")
+            .unwrap()
+            .query_map([&who, &edition], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let before = confirmed(bea_id.clone());
+    assert_ne!(before, []);
+    assert_eq!(confirmed(home.id("ada")), []);
+
+    let loans = home
+        .house
+        .call("GET", &format!("books/{lantern}/loans"), &bea, Value::Null)
+        .await;
+    let loan = format!("loans/{}", loans.body["borrowed"]["id"].as_str().unwrap());
+    assert_eq!(home.house.call("DELETE", &loan, &bea, Value::Null).await.status, 204);
+    assert_eq!(home.prepares(&bea, &lantern).await.status, 404);
+    assert_eq!(confirmed(bea_id.clone()), before);
+
+    let again = home.lends(&ada, &lantern, &bea_id).await;
+    assert_eq!(again.status, 201, "{}", again.body);
+    assert_eq!(home.prepares(&bea, &lantern).await.body["editionId"], edition.as_str());
+    let back = home.house.call("GET", &place, &bea, Value::Null).await;
+    assert_eq!(back.body["offset"], 40, "{}", back.body);
+    let theirs = home.house.call("GET", &place, &ada, Value::Null).await;
+    assert_ne!(theirs.body["offset"], 40, "the lender's place is their own");
+    assert_eq!(confirmed(bea_id), before);
 }
