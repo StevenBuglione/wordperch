@@ -14,7 +14,6 @@ use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
 use rusqlite::Connection;
-use tokio::sync::Semaphore;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_audiobooks_api::{self as domain, Asked, Audiobooks as _, Page, Stored};
 use wordperch_contract::types::{
@@ -26,11 +25,11 @@ use wordperch_store::{Error, Result as Kept, now};
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok};
 use super::catalog::{Reader, native};
+use super::listeners::Listeners;
 use super::reading::{param, signed_in};
 use super::support::error;
 use crate::Services;
 
-const MOST_LISTENERS: usize = 64;
 const PAGE: u32 = 50;
 const LARGEST_PAGE: u32 = 200;
 
@@ -95,19 +94,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(Private::Before, result))
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(super) struct State {
-    listeners: Arc<Semaphore>,
+    listeners: Listeners,
     asked: scanning::Asked,
-}
-
-impl Default for State {
-    fn default() -> Self {
-        Self {
-            listeners: Arc::new(Semaphore::new(MOST_LISTENERS)),
-            asked: scanning::Asked::default(),
-        }
-    }
 }
 
 pub(super) fn no_audiobook() -> Stop {

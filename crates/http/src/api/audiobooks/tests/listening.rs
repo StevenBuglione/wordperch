@@ -138,3 +138,22 @@ async fn only_readers_who_may_open_the_library_find_its_audiobooks() {
         }
     }
 }
+
+#[tokio::test]
+async fn your_own_downloads_stop_your_playing_only_on_a_busy_server() {
+    let world = World::new().await;
+    let (id, _) = world.book().await;
+    let path = format!("me/audiobooks/{id}/parts/0");
+    let places = &world.api.audiobooks.listeners;
+    let mut downloads: Vec<_> = (0..10).map(|_| places.place(ANN).unwrap()).collect();
+    assert_eq!(world.ask(ANN, &path).await.status, 200);
+    let _others: Vec<_> = (0..40).map(|at| places.place(&at.to_string()).unwrap()).collect();
+    let refused = world.ask(ANN, &path).await;
+    assert_eq!(refused.code(), (429, "audiobooks_busy".to_owned()));
+    assert_eq!(refused.header("retry-after"), "5");
+    let on_the_tv = world.ask(TV, &format!("display/{path}")).await;
+    assert_eq!(on_the_tv.status, 429, "a TV counts for the reader it is paired with");
+    assert_eq!(world.ask(BOB, &path).await.status, 200);
+    downloads.truncate(3);
+    assert_eq!(world.ask(ANN, &path).await.status, 200);
+}

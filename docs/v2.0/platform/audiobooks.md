@@ -53,7 +53,7 @@ A folder's audiobooks are looked at on every fifth pass of the folder worker, ab
 | `GET /api/v2/me/audiobooks/{id}/parts/{part}` | One file as it is. `Range` and `If-Range` work, so playing can start anywhere. |
 | `GET` and `PUT /api/v2/me/audiobooks/{id}/place` | Where the reader is |
 
-A paired TV has the same routes under `/api/v2/display/me/audiobooks`, for the reader it is paired with. Files are never converted. The server checks the reader's access again every 30 seconds while it sends one. It sends at most 64 at a time and answers `audiobooks_busy` beyond that.
+A paired TV has the same routes under `/api/v2/display/me/audiobooks`, for the reader it is paired with. Files are never converted. The server checks the reader's access again every 30 seconds while it sends one. It sends at most 64 at a time and answers `audiobooks_busy` beyond that. The last 16 places are for readers who have fewer than four files open, so one phone that downloads many files can't shut others out. [Music](background-music.md) has 64 places of its own and the same rule.
 
 ## The place
 

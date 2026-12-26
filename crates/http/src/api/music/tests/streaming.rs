@@ -201,3 +201,21 @@ async fn what_a_source_leaves_out_is_refused_without_asking_it() {
         assert_eq!(refusal, (422, "invalid_music_request".to_owned()), "{query}");
     }
 }
+
+#[tokio::test]
+async fn a_reader_with_many_tracks_open_leaves_the_last_places_to_others() {
+    let world = World::with("hello-music", &[ANN]).await;
+    let id = world.first("hello-music", "tracks").await.replace('/', "%2F");
+    let path = format!("me/music/hello-music/items/{id}/audio");
+    let places = &world.api.music.listeners;
+    let mut own: Vec<_> = (0..10).map(|_| places.place(ANN).unwrap()).collect();
+    let quiet = world.reply(ANN, "GET", &path, &Value::Null, &[]).await;
+    assert_eq!(quiet.status(), StatusCode::OK);
+    drop(quiet);
+    let _others: Vec<_> = (0..40).map(|at| places.place(&at.to_string()).unwrap()).collect();
+    let busy = world.reply(ANN, "GET", &path, &Value::Null, &[]).await;
+    assert_eq!(busy.status(), StatusCode::TOO_MANY_REQUESTS);
+    own.truncate(3);
+    let again = world.reply(ANN, "GET", &path, &Value::Null, &[]).await;
+    assert_eq!(again.status(), StatusCode::OK);
+}
