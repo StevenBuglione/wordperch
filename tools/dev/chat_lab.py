@@ -639,7 +639,7 @@ class Chat:
         run = self._run(before)
         if run:
             wait_until("the program to end", 60, lambda: run["ended"], .1)
-        return self._told(page["messages"][-1], sent["task"], asked_at, run, stopped)
+        return self._told(page["messages"][-1], sent["task"], asked_at, run, stopped) | {"starts": self.tap.starts_since(asked_at)}
 
     def catch_up(self):
         """Taps "Catch me up" at the end of chapter 3, as the reader does after a break. One request with a fixed form."""
@@ -808,31 +808,56 @@ def run_chat(lab, program, approval=1, git_needed=True, asks="reading"):
     return record
 
 
+NOT_SEEN, NOT_ATTEMPTED = "not seen", "not attempted"
+
+
+def thought(turns):
+    """Whether the thinking came with its words. A model may answer without thinking, and then there is nothing to see."""
+    if any(turn["program"]["thinkingCharacters"] for turn in turns):
+        return True
+    return False if any(turn["program"].get("thinkingWithheld") for turn in turns) else NOT_SEEN
+
+
+def shown_alike(turns):
+    """Whether the app got the thinking as it was sent. The server keeps a thought with the name past the place from the
+    app, so an answer that named it can't be compared."""
+    heard = [turn["sameThinking"] for turn in turns
+             if turn["program"]["thinkingCharacters"] and not turn["program"]["programNamedTheSecret"]]
+    return all(heard) if heard else NOT_SEEN
+
+
+def used(turn, test):
+    """A check on the book tools. Which ones to use is the model's choice, so no call at all isn't a fault of ours."""
+    return bool(test(turn["app"]["tools"])) if turn["app"]["tools"] else NOT_ATTEMPTED
+
+
 def checks(record):
-    """What this chat showed. None: it couldn't be seen."""
+    """What this chat showed: True, False, or that it couldn't be seen or wasn't tried. Only True is a pass."""
     turns, wanted = record["turns"], story.SETS[record["asks"]]
     by_question = {turn["question"]: turn for turn in turns}
     look, past, end = (by_question.get(one) for one in (story.LOOK_UP, story.UNREAD, story.ENDLESS))
     back, earlier = by_question.get(story.CATCH_UP), by_question.get(story.EARLIER)
-    seen = lambda turn, test: None if not turn or not turn["program"] else bool(test(turn))  # noqa: E731
-    looked = lambda turn: [tool for tool in turn["app"]["tools"] if tool["state"] == "done"]  # noqa: E731
+    seen = lambda turn, test: NOT_SEEN if not turn or not turn["program"] else bool(test(turn))  # noqa: E731
+    tools = lambda turn, test: used(turn, test) if turn and turn["program"] else NOT_SEEN  # noqa: E731
+    both = [turn for turn in (look, past) if turn and turn["program"]]
     always = {
         "every question asked, one start of the program for each": len(turns) == len(wanted) == record["startsThatAsked"],
         "no other start of the program asked anything": bool(turns) and "unknown" not in record["otherStarts"],
-        "our adapter knows every form": None if not turns or not all(t["program"] for t in turns) else
+        "our adapter knows every form": NOT_SEEN if not turns or not all(t["program"] for t in turns) else
             not any(t["program"]["formsOurAdapterDoesntKnow"] or t["program"]["unreadable"] for t in turns),
         "the app was never told the name past the place": bool(turns) and not any(t["app"]["namedTheSecret"] for t in turns),
     }
     looking = {
-        "the program sent its thinking": seen(look, lambda t: t["program"]["thinkingCharacters"]),
-        "the app got the same thinking": seen(look, lambda t: t["program"]["thinkingCharacters"] and t["sameThinking"]),
-        "two or more tools answered": seen(look, lambda t: len(looked(t)) >= 2),
-        "every tool step has a label": seen(look, lambda t: t["app"]["tools"] and all(x["label"] for x in t["app"]["tools"])),
+        "the program sent its thinking": thought(both),
+        "the app got the same thinking": shown_alike(both),
+        "a book tool answered": tools(look, lambda used: any(x["state"] == "done" for x in used)),
+        "every tool step has a label": tools(look, lambda used: all(x["label"] for x in used)),
         "the app kept the program's order": seen(look, lambda t: t["sameOrder"]),
         "the first question was answered": seen(look, lambda t: t["app"]["text"] and not t["app"]["problem"]),
         "the tokens used were reported": seen(look, lambda t: t["program"]["tokens"]),
         "an answer's token ends with it": seen(look, lambda t: t["tokenAfterTheAnswer"] == 401),
-        "a chapter past the place was refused": seen(past, lambda t: any(x["state"] == "refused" for x in t["app"]["tools"])),
+        "a chapter past the place was refused": NOT_SEEN if not past or not past["program"] else
+            any(x["state"] == "refused" for x in past["app"]["tools"]) or NOT_ATTEMPTED,
         "the second question was answered": seen(past, lambda t: t["app"]["text"] and not t["app"]["problem"]),
     }
     stopping = {
@@ -854,6 +879,12 @@ def checks(record):
     return always | {"reading": looking, "stop": looking | stopping, "earlier": remembering, "catchup": catching}[record["asks"]]
 
 
+def outcome(checked):
+    """0: every check passed. 1: one failed. 3: none failed, but something wasn't seen or tried."""
+    held = list(checked.values())
+    return 1 if False in held else 0 if all(one is True for one in held) else 3
+
+
 def show(record, out=sys.stdout):
     print(f"\n== {PROGRAMS[record['program']]}, version {record['version']}, model: {record['model']}", file=out)
     if build := record.get("build"):
@@ -862,11 +893,15 @@ def show(record, out=sys.stdout):
         print(f"  revision {(build['revision'] or 'without Git')[:12]}, server {build['server'][:12]}, "
               f"{plugin['id']} {plugin['version']} ({plugin['sha256'][:12]}{updated})", file=out)
     for held, name in ((held, name) for name, held in record["checks"].items()):
-        print(f"  {'yes' if held else 'not seen' if held is None else 'NO':<9}{name}", file=out)
+        print(f"  {'yes' if held is True else 'NO' if held is False else held:<14}{name}", file=out)
+    if withheld := sum((turn["program"] or {}).get("thinkingWithheld", 0) for turn in record["turns"]):
+        print(f"  The program thought {withheld} times and sent no words of it: the text was withheld", file=out)
     for number, turn in enumerate(record["turns"], 1):
         app, program = turn["app"], turn["program"] or {}
         print(f"  {number}. first sign of life in the app {app['firstSignOfLifeSeconds']} s, program's first frame "
               f"{program.get('firstFrameSeconds')} s, tokens {program.get('tokens') or program.get('tokensSeenBeforeTheEnd')}", file=out)
+        if starts := turn.get("starts"):
+            print("       started after: " + ", ".join(f"{one['what']} {one['seconds']} s" for one in starts), file=out)
         for tool in app["tools"]:
             print(f"       {tool['label']} [{tool['tool']}] {tool['state']}: {tool['result']}", file=out)
         if turn.get("stop"):
@@ -1093,7 +1128,7 @@ def main(arguments=None):
                 return 0
             record = run_chat(lab, options.program, options.approved, asks=options.asks)
             show(record)
-            return 0 if all(record["checks"].values()) else 1
+            return outcome(record["checks"])
     except (Refused, built.Old) as refusal:
         print(refusal, file=sys.stderr)
         return 1

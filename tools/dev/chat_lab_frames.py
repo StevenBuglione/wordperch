@@ -85,7 +85,7 @@ class Frames:
         self.usage, self.seen_usage = None, {}
         self.first = self.last = self.first_thinking = None
         self.count, self.unreadable, self.named_secret = 0, 0, False
-        self.thinking = ""
+        self.thinking, self.withheld = "", 0
         self.limit_notices, self.paid_extra = [], False
 
     def line(self, text, at):
@@ -143,6 +143,8 @@ class Frames:
                     self.seen_usage[name] = max(count, self.seen_usage.get(name, 0))
         elif kind == "assistant":
             for part in (frame.get("message") or {}).get("content") or []:
+                if part.get("type") == "thinking" and not str(part.get("thinking") or "").strip():
+                    self.withheld += 1
                 if part.get("type") == "tool_use" and str(part.get("name")).startswith("mcp__"):
                     self._step(f"tool {part['name'].removeprefix('mcp__wordperch__')}", at)
         elif kind == "result":
@@ -158,6 +160,7 @@ class Frames:
         return {
             "frames": self.count, "unreadable": self.unreadable, "order": self.order,
             "formsOurAdapterDoesntKnow": self.unknown, "thinkingCharacters": len(self.thinking),
+            "thinkingWithheld": self.withheld,
             "firstFrameSeconds": after(self.first), "firstThinkingSeconds": after(self.first_thinking),
             "lastFrameSeconds": after(self.last), "tokens": self.usage,
             "tokensSeenBeforeTheEnd": None if self.usage else (self.seen_usage or None),
@@ -223,6 +226,12 @@ class Tap:
         """The starts that didn't answer a question, by what they were for."""
         with self.lock:
             return dict(Counter(one["without"] or "unknown" for one in self.launched if not one["answers"]))
+
+    def starts_since(self, asked_at):
+        """Every start of a program since then, and how long after it the container ran."""
+        with self.lock:
+            return [{"what": "answer" if one["answers"] else one["without"] or "unknown", "seconds": round(one["at"] - asked_at, 2)}
+                    for one in self.launched if one["at"] >= asked_at]
 
     def close(self):
         self.on = False

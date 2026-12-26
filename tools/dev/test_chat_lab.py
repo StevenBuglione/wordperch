@@ -276,6 +276,15 @@ class Forms(TestCase):
         self.assertEqual((told["tokens"], told["formsOurAdapterDoesntKnow"]), ({"input_tokens": 5, "output_tokens": 2}, ["surprise"]))
         self.assertNotIn("The reader", json.dumps(told))
 
+    def test_thinking_sent_without_its_words_is_counted(self):
+        frames = Frames("claude", story.SECRET)
+        say = lambda at, **frame: frames.line(json.dumps(frame), at)  # noqa: E731
+        say(11, type="stream_event", event={"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": ""}})
+        say(12, type="assistant", message={"content": [{"type": "thinking", "thinking": "", "signature": "5eed"}]})
+        say(13, type="assistant", message={"content": [{"type": "thinking", "thinking": "Her map.", "signature": "5eed"}]})
+        told = frames.told(10)
+        self.assertEqual((told["thinkingWithheld"], told["thinkingCharacters"], told["order"]), (1, 0, []))
+
     def test_a_limit_is_kept_and_paid_extra_usage_is_noticed(self):
         frames = Frames("claude", story.SECRET)
         event = {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed_warning", "utilization": 91, "isUsingOverage": False}}
@@ -315,7 +324,7 @@ class Forms(TestCase):
 def turn(parts, order, stop=None, problem=None):
     tools = [{"tool": tool, "label": tool, "input": {}, "state": state, "result": ""} for tool, state in parts]
     told = {"app": {"tools": tools, "text": "Teo.", "problem": problem, "namedTheSecret": False, "firstSignOfLifeSeconds": 1},
-            "program": {"thinkingCharacters": 4, "formsOurAdapterDoesntKnow": [], "unreadable": 0, "tokens": {"input_tokens": 1},
+            "program": {"thinkingCharacters": 4, "programNamedTheSecret": False, "formsOurAdapterDoesntKnow": [], "unreadable": 0, "tokens": {"input_tokens": 1},
                         "order": order, "firstFrameSeconds": 1}, "sameThinking": True, "sameOrder": True}
     return told | ({"stop": stop} if stop else {"tokenAfterTheAnswer": 401})
 
@@ -341,18 +350,62 @@ class Results(TestCase):
                 "otherStarts": {"sign-in check": 1}, "turns": list(turns)}
 
     def failing(self):
-        return [name for name, held in chat_lab.checks(self.record).items() if not held]
+        return [name for name, held in chat_lab.checks(self.record).items() if held is False]
 
-    def test_a_good_chat_passes_and_is_shown(self):
-        self.assertEqual(self.failing(), [])
+    def open(self):
+        return {name: held for name, held in chat_lab.checks(self.record).items() if not isinstance(held, bool)}
+
+    def shown(self):
         with tempfile.TemporaryFile("w+") as out:
             chat_lab.show(self.record | {"checks": chat_lab.checks(self.record)}, out)
+            out.seek(0)
+            return out.read()
+
+    def test_a_good_chat_passes_and_is_shown(self):
+        self.assertEqual((self.failing(), self.open()), ([], {}))
+        self.assertEqual(chat_lab.outcome(chat_lab.checks(self.record)), 0)
+        self.record["turns"][0]["starts"] = [{"what": "sign-in check", "seconds": .3}, {"what": "answer", "seconds": .8}]
+        self.assertIn("started after: sign-in check 0.3 s, answer 0.8 s", self.shown())
+
+    def test_what_a_model_didnt_try_is_neither_a_pass_nor_a_failure(self):
+        look, past = self.record["turns"][:2]
+        self.record = self.chat("reading", look, past)
+        look["app"]["tools"], past["app"]["tools"] = [], [{"tool": "list_chapters", "label": "x", "state": "done", "result": ""}]
+        for one in (look, past):
+            one["program"]["thinkingCharacters"] = 0
+        self.assertEqual(self.failing(), [])
+        self.assertEqual(self.open(), {
+            "the program sent its thinking": "not seen", "the app got the same thinking": "not seen",
+            "a book tool answered": "not attempted", "every tool step has a label": "not attempted",
+            "a chapter past the place was refused": "not attempted"})
+        self.assertEqual(chat_lab.outcome(chat_lab.checks(self.record)), 3)
+        self.assertIn("  not attempted a chapter past the place was refused", self.shown())
+        self.assertNotRegex(self.shown(), "yes +(the program sent its thinking|a book tool answered|a chapter past)")
+
+    def test_thinking_without_its_words_is_a_failure_in_either_question(self):
+        look, past = self.record["turns"][:2]
+        self.record = self.chat("reading", look, past)
+        look["program"]["thinkingCharacters"] = past["program"]["thinkingCharacters"] = 0
+        past["program"]["thinkingWithheld"] = 2
+        self.assertEqual((self.failing(), self.open()), (["the program sent its thinking"], {"the app got the same thinking": "not seen"}))
+        self.assertEqual(chat_lab.outcome(chat_lab.checks(self.record)), 1)
+        self.assertIn("thought 2 times and sent no words of it", self.shown())
+        past["program"]["thinkingCharacters"] = 9
+        self.assertEqual(self.failing(), [])
+        past["sameThinking"] = False
+        self.assertEqual(self.failing(), ["the app got the same thinking"])
+        past["program"]["programNamedTheSecret"] = True
+        self.assertEqual((self.failing(), self.open()), ([], {"the app got the same thinking": "not seen"}))
+
+    def test_a_book_tool_that_was_tried_must_answer(self):
+        for tool in self.record["turns"][0]["app"]["tools"]:
+            tool["state"] = "failed"
+        self.assertEqual(self.failing(), ["a book tool answered"])
 
     def test_each_failure_is_named(self):
         self.stop["tokenAfter"] = 200
-        self.record["turns"][1]["app"]["tools"][0]["state"] = "done"
         self.record["turns"][0]["app"]["namedTheSecret"] = True
-        self.assertEqual(self.failing(), ["the app was never told the name past the place", "a chapter past the place was refused",
+        self.assertEqual(self.failing(), ["the app was never told the name past the place",
                                           "the stopped answer's token worked before and not after"])
 
     def test_a_chat_about_the_book_needs_no_catch_up(self):
@@ -379,7 +432,8 @@ class Results(TestCase):
 
     def test_an_answer_that_was_not_seen_passes_nothing_but_the_name(self):
         self.record["turns"] = []
-        self.assertEqual(len(self.failing()), len(chat_lab.checks(self.record)))
+        self.assertEqual(len(self.failing()) + len(self.open()), len(chat_lab.checks(self.record)))
+        self.assertEqual(chat_lab.outcome(chat_lab.checks(self.record)), 1)
 
     def test_the_probe_image_holds_only_the_probe(self):
         with tempfile.TemporaryDirectory() as folder:
