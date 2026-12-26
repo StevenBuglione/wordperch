@@ -33,6 +33,7 @@ import 'devices/approval_watch.dart';
 import 'diagnostics/mark.dart';
 import 'empty_library.dart';
 import 'finish_account.dart';
+import 'front/couch/unreached.dart';
 import 'home_outline.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
@@ -385,7 +386,15 @@ class _ReaderApplication extends State<ReaderApplication>
   }
 
   Widget? _opening() {
-    if (widget.api.isDisplay || !HomeOutline.fits(context)) return null;
+    if (widget.api.isDisplay) {
+      return Unreached(
+        widget.api,
+        reset,
+        other: widget.changeServer,
+        asking: true,
+      );
+    }
+    if (!HomeOutline.fits(context)) return null;
     final shape = widget.style?.settings.homeShape;
     return shape == null || link.key != 'home'
         ? const OpeningMark()
@@ -535,11 +544,18 @@ class _ReaderApplication extends State<ReaderApplication>
               ? PerchWaiting(perch)
               : _opening(),
           failure: (error) => Arrived(
-            child: Notice(
-              humanError(error),
-              retry: reset,
-              alternative: widget.changeServer,
-            ),
+            child: widget.api.isDisplay
+                ? CouchFailure(
+                    widget.api,
+                    error,
+                    reset,
+                    other: widget.changeServer,
+                  )
+                : Notice(
+                    humanError(error),
+                    retry: reset,
+                    alternative: widget.changeServer,
+                  ),
           ),
         ),
       ),

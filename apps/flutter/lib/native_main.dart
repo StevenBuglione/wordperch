@@ -18,6 +18,7 @@ import 'data/offline/book_files_host.dart';
 import 'data/offline/kept_covers.dart';
 import 'data/offline/platform_store.dart';
 import 'data/offline/storage.dart';
+import 'data/reach.dart';
 import 'data/reader_link.dart';
 import 'data/this_device.dart';
 import 'kit.dart';
@@ -32,6 +33,7 @@ import 'reader/awake.dart';
 import 'reader/cover_wall.dart';
 import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
+import 'reader/front/couch/unreached.dart';
 import 'reader/i18n/language.dart';
 import 'reader/lock/gate.dart';
 import 'reader/perch/director.dart';
@@ -255,11 +257,22 @@ class _NativeReader extends State<NativeReader> {
     try {
       await work();
     } on Object catch (e) {
-      error = trouble(e, address());
+      error = await _barrier(e, address()) ?? trouble(e, address());
     } finally {
       if (error != null) perch.refuse();
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<String Function(ReaderStrings)?> _barrier(
+    Object problem,
+    Uri? address,
+  ) async {
+    if (!tv || address == null || !CouchFailure.silent(problem)) return null;
+    final found = await Reach().barrier(address);
+    if (found == null) return null;
+    return (ReaderStrings words) =>
+        '${found.title(words)}. ${found.note(words)}';
   }
 
   String Function(ReaderStrings) trouble(Object problem, Uri? address) =>
