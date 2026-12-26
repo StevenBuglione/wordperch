@@ -338,4 +338,44 @@ pub(super) const PATHS: &[PathItem] = &[
             display: Display::No,
         }],
     },
+    PathItem {
+        path: "/api/v2/devices/{id}/ai",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Put,
+            id: "setDisplayAi",
+            summary: None,
+            description: Some(
+                "Whether this TV may use this reader's own AI account. Turned off, an answer the TV is waiting for stops too.",
+            ),
+            needs: Needs::Permission(Permission::ManageAccount),
+            parameters: &[Parameter {
+                name: "id",
+                location: Location::Path,
+                required: Some(true),
+                description: None,
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string", "format": "uuid"}"#),
+            }],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::DisplayAi>(),
+                }],
+            }),
+            responses: &[
+                reply("204", "Done", &[]),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("413"),
+                error("415"),
+                error("422"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
 ];

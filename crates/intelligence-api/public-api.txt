@@ -707,6 +707,7 @@ tasks::problems::const NOTES_UNUSABLE: & str
 tasks::problems::const NOTES_WAITED: & str
 tasks::problems::const RETRYABLE: [& str ; 15]
 tasks::problems::const STOPPED: & str
+tasks::problems::const TV_OFF: & str
 tasks::problems::const UNUSABLE: & str
 tasks::problems::fn explained (mut task : Task) -> Task
 tasks::problems::fn outcome (reason : & str) -> Status

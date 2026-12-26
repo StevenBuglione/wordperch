@@ -6,7 +6,7 @@ import '../../data/api/models.g.dart' as wire;
 import '../../data/arrival.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
-import '../../data/offline/saved_copy.dart';
+import '../../data/offline/kept_item.dart';
 import '../library_session.dart';
 
 typedef ShelfTile = ({int count, List<CoverRef> books});
@@ -213,7 +213,7 @@ class LibraryShelf {
   static Future<Map<String, ShelfTile>> _tiles(
     LibrarySession session,
     List<String> states,
-    List<SavedEntry> kept,
+    List<KeptItem> kept,
     void Function(Object) Function(String part) misses,
   ) async {
     final pages = await Future.wait([
@@ -235,11 +235,11 @@ class LibraryShelf {
     };
   }
 
-  static Future<List<SavedEntry>> _kept(LibrarySession session) async {
-    final books = session.downloads?.books;
-    if (books == null || session.api.isDisplay) return const [];
+  static Future<List<KeptItem>> _kept(LibrarySession session) async {
+    final kept = session.downloads;
+    if (kept == null || session.api.isDisplay) return const [];
     return [
-      for (final entry in await _quietly(books.list()) ?? const <SavedEntry>[])
+      for (final entry in await _quietly(kept.items()) ?? const <KeptItem>[])
         if (!entry.automatic) entry,
     ]..sort((a, b) => b.date.compareTo(a.date));
   }

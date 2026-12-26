@@ -426,6 +426,10 @@ pub struct Shelf {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub arriving_from: Option<Vec<String>>,
+    #[wire(description = "Whether the libraries `arriving` is about haven't answered for a minute or longer.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub silent_for_a_while: Option<bool>,
     #[wire(
         description = "Where each letter begins, in the list's order. Only on the first page and only when letters is asked for. Left out while the library's list isn't ready."
     )]
@@ -477,10 +481,16 @@ pub struct ShelfBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub status: Option<ShelfBookStatus>,
-    #[wire(description = "Words in the book, as the library counts them.")]
+    #[wire(
+        description = "Words in the book, as the library counts them. Counted in the book's own text once the reader has opened it."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 1)]
     pub words: Option<i64>,
+    #[wire(description = "Words after the reader's place, counted in the book's own text. Only for an opened book.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 0)]
+    pub words_left: Option<i64>,
     #[wire(description = "The signed-in reader's own rating.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

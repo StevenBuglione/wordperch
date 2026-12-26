@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -9,7 +7,6 @@ import '../corners/icons.dart';
 import '../corners/middles.dart';
 import '../corners/room.dart';
 import '../i18n/language.dart';
-import '../listen_menu.dart';
 import 'heard_book.dart';
 import 'heard_words.dart';
 
@@ -18,12 +15,14 @@ class HeardCorners extends StatelessWidget {
     this.book, {
     required this.close,
     required this.leave,
+    required this.tools,
     this.chapters,
     super.key,
   });
   final HeardBook book;
   final VoidCallback close, leave;
   final VoidCallback? chapters;
+  final ValueChanged<BuildContext> tools;
 
   @override
   Widget build(BuildContext context) {
@@ -74,9 +73,7 @@ class HeardCorners extends StatelessWidget {
               room.more,
               words.readerChromeMore,
               const CornerSymbol(WpSymbol.more),
-              (anchor) => unawaited(
-                listenTools(anchor, book, book.title, close: close),
-              ),
+              tools,
             ),
         ],
       ),

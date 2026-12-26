@@ -177,6 +177,11 @@ health
               (method:PUT) *
           {subject}
             (method:PUT) *
+        audiobooks
+          {audiobook}
+            chapters
+              (method:GET) *
+              (method:POST) *
         tidy
           (method:GET) *
           join
@@ -1010,6 +1015,8 @@ health
           turn
             (method:PUT) *
           ask-first
+            (method:PUT) *
+          ai
             (method:PUT) *
           (method:DELETE) *
         (method:GET) *

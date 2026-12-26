@@ -1,3 +1,4 @@
+mod lending;
 mod turns;
 
 use std::sync::Arc;

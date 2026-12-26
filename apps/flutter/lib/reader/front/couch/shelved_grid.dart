@@ -62,7 +62,7 @@ String? posterFacts(BuildContext context, CatalogBook book) {
   final words = context.words;
   final minutes = readingMinutes(context, book);
   final facts = [
-    ?switch (book.firstPublished ?? book.year) {
+    ?switch (book.firstPublished) {
       final year? when year > 0 => '$year',
       _ => null,
     },

@@ -64,7 +64,7 @@ class Edition {
       id = data['editionId'] as String,
       title = data['title'] as String,
       layout = data['layout'] as String?,
-      placeNotice = null {
+      placeNotice = data['placeNotice'] as String? {
     chapters = List.unmodifiable(
       (data['sections'] as List).cast<Json>().map((s) => s['href'] as String),
     );
