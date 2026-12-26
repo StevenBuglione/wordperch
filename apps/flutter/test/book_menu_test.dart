@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/cover_press.dart';
 import 'package:wordperch_playground/reader/details.dart';
@@ -35,6 +36,7 @@ void main() {
   testWidgets('The library still answers after a loan is given back', (
     tester,
   ) async {
+    var given = false, late = 0;
     await PhoneTour.run(
       tester,
       (tour) async {
@@ -45,6 +47,8 @@ void main() {
           'Give it back to Robin',
         ]);
         expect(find.byType(BookDetails), findsNothing);
+        expect(given, isTrue);
+        expect(late, 0, reason: 'The book is no longer theirs to ask about');
         await tour.tap('Library');
         expect(find.text('Authors').hitTestable(), findsOneWidget);
       },
@@ -61,7 +65,14 @@ void main() {
           'lent': <Object>[],
           'candidates': <Object>[],
         },
-        'DELETE loans/loan': <String, Object>{},
+        'GET books/test/detail': (http.BaseRequest _) {
+          if (given) late++;
+          return null;
+        },
+        'DELETE loans/loan': (http.BaseRequest _) {
+          given = true;
+          return http.Response('{}', 200);
+        },
       },
     );
   });

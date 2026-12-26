@@ -299,6 +299,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     if (!mounted) return;
     if (tv == BookMenuResult.returned) {
       stopRereading();
+      widget.session.removeListener(refresh);
       Navigator.pop(context);
       widget.session.refresh();
     } else if (tv == BookMenuResult.finish) {

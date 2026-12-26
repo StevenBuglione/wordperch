@@ -419,6 +419,10 @@ void main() {
     expect([null, 'inbox', 'off'].any(alerts), isFalse);
     expect(alertRoute(on: true), 'phone');
     expect(alertRoute(on: false), 'inbox');
+    expect(alerts('phone', phone: false), isFalse);
+    expect(alerts('every', phone: false), isTrue);
+    expect(alertRoute(on: true, phone: false), 'every');
+    expect(alertRoute(on: false, phone: false), 'inbox');
     expect(reminds('21:00'), isTrue);
     expect(reminds('off'), isFalse);
     expect(reminds(null), isFalse);
