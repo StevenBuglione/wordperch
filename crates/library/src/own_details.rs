@@ -1,4 +1,5 @@
 mod catalogue;
+mod series;
 mod service;
 mod values;
 
@@ -9,7 +10,8 @@ use wordperch_library_api::own_details::{Details, EDITABLE, Edit, Field, Place, 
 use wordperch_store::{Error, Result};
 
 use crate::works::canonical;
-use catalogue::{Listed, Row};
+use catalogue::{Listed, Numbered, Row};
+pub(crate) use series::{clear, is_ours, settle};
 
 const UNREADABLE: Error = Error::Internal("a kept detail can't be read");
 const MISSING: Error = Error::Failure("book_not_found");
@@ -92,20 +94,25 @@ fn details(db: &Connection, copy: &str) -> Result<Details> {
                 field: field.to_owned(),
                 value: changed.map_or_else(|| values::told(&row, field), |own| own.value.clone()),
                 source: changed.map_or(Source::Connection, |own| Source::Person(own.by.clone())),
-                editable: true,
             }
         })
         .collect::<Vec<_>>();
-    let place = listed.series.iter().flat_map(|series| {
-        let number = listed.number.map(|number| ("number", Value::from(number)));
-        [Some(("series", Value::from(series.clone()))), number]
-    });
-    fields.extend(place.flatten().map(|(field, value)| Field {
-        field: field.to_owned(),
-        value,
-        source: Source::Connection,
-        editable: false,
-    }));
+    if let Some(series) = fields.iter_mut().find(|field| field.field == "series") {
+        let named = match &series.source {
+            Source::Connection => listed.series,
+            Source::Person(_) if series.value.is_null() => None,
+            Source::Person(_) => series::shown_name(db, copy)?.or(listed.series),
+        };
+        if let Some(named) = named {
+            series.value = Value::from(named);
+        }
+        if series.value.is_null() && matches!(series.source, Source::Person(_)) {
+            fields
+                .iter_mut()
+                .filter(|field| field.field == "number")
+                .for_each(|number| number.value = Value::Null);
+        }
+    }
     Ok(Details {
         library: listed.library,
         isbn: listed.isbn,
@@ -118,6 +125,11 @@ fn show(db: &Connection, listed: &Listed, found: &Row, own: &[Own]) -> Result<()
     for change in own {
         values::apply(&mut row, &change.field, &change.value);
     }
+    let told = |field: &str| own.iter().find(|own| own.field == field);
+    if told("series").is_some_and(|series| series.value.is_null() || (told("number").is_none() && found.only.is_some()))
+    {
+        row.place = Some(Numbered { number: None });
+    }
     let writers = own.iter().any(|own| own.field == "authors").then_some(&found.writers);
     catalogue::write(db, listed, &row, writers)
 }
@@ -125,12 +137,20 @@ fn show(db: &Connection, listed: &Listed, found: &Row, own: &[Own]) -> Result<()
 fn edit(db: &Connection, edit: Edit<'_>) -> Result<()> {
     let value = values::accepted(edit.field, edit.value).ok_or(Error::Failure("invalid_metadata"))?;
     let listed = catalogue::listed(db, edit.copy)?.ok_or(MISSING)?;
-    let found = if let Some(found) = found(db, edit.copy)? {
-        found
-    } else {
-        let row = catalogue::row(db, &listed)?;
-        keep(db, edit.copy, &row)?;
-        row
+    let found = match found(db, edit.copy)? {
+        Some(found) if found.place.is_some() => found,
+        known => {
+            let row = catalogue::row(db, &listed)?;
+            let row = known.map_or_else(
+                || row.clone(),
+                |known| Row {
+                    place: row.place,
+                    ..known
+                },
+            );
+            keep(db, edit.copy, &row)?;
+            row
+        }
     };
     db.execute(
         "INSERT INTO own_detail(copy_id,field,value,edited_by,edited_at) VALUES(?,?,?,?,?)
@@ -138,7 +158,13 @@ fn edit(db: &Connection, edit: Edit<'_>) -> Result<()> {
             edited_at=excluded.edited_at",
         params![edit.copy, edit.field, value.to_string(), edit.by, edit.now],
     )?;
-    show(db, &listed, &found, &own(db, edit.copy)?)
+    show(db, &listed, &found, &own(db, edit.copy)?)?;
+    if edit.field == "series" {
+        series::leave(db, edit.copy)?;
+        settle(db, &listed.connection)?;
+        clear(db, &listed.connection)?;
+    }
+    Ok(())
 }
 
 fn take_back(db: &Connection, copy: &str, field: &str) -> Result<()> {
@@ -147,6 +173,11 @@ fn take_back(db: &Connection, copy: &str, field: &str) -> Result<()> {
     let own = own(db, copy)?;
     if let Some(listed) = catalogue::listed(db, copy)? {
         show(db, &listed, &found, &own)?;
+        if field == "series" {
+            series::leave(db, copy)?;
+            settle(db, &listed.connection)?;
+            clear(db, &listed.connection)?;
+        }
     }
     if own.is_empty() {
         db.execute("DELETE FROM found_detail WHERE copy_id=?", [copy])?;

@@ -260,7 +260,7 @@ home::admin::trait Admin< D : Db >
 home::admin::trait Admin< D : Db >::fn change (db : & D :: Conn , connection : & str , today : Date , change : & Change , now : i64) -> Result < () , D :: Failure >
 home::admin::trait Admin< D : Db >::fn view (db : & D :: Conn , connection : & str , today : Date , now : i64) -> Result < Home , D :: Failure >
 home::books::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Series { pub id : String , pub library_id : String , pub name : String , }
-home::books::# [derive (Debug , Clone , PartialEq)] pub struct Book { pub id : String , pub title : String , pub upstream_series : String , pub number : Option < f64 > , pub position : i64 , pub genres : Vec < String > , pub tags : Vec < String > , pub word_count : i64 , pub series_books : i64 , pub library_id : String , pub writers : Vec < (String , String) > , pub age_rating : i64 , pub connection : String , pub shown_in : Option < String > , pub credited : Vec < (String , String) > , }
+home::books::# [derive (Debug , Clone , PartialEq)] pub struct Book { pub id : String , pub title : String , pub upstream_series : String , pub number : Option < f64 > , pub position : i64 , pub genres : Vec < String > , pub tags : Vec < String > , pub word_count : i64 , pub series_books : i64 , pub library_id : String , pub writers : Vec < (String , String) > , pub age_rating : i64 , pub connection : String , pub shown_in : Option < String > , pub settled : bool , pub credited : Vec < (String , String) > , }
 home::books::# [derive (Debug , Default)] pub struct Every { books : Vec < Book > , by_id : Vec < usize > , by_series : Vec < usize > , }
 home::books::impl Book::fn allowed (& self , libraries : & [String] , age : Option < AgeLimit > , shown : & Shown) -> bool
 home::books::impl Book::fn author (& self) -> Option < & str >
@@ -471,8 +471,8 @@ own_details::# [derive (Debug , Clone , Copy)] pub struct Edit < 'a > { pub copy
 own_details::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Source { Connection , Person (Option < String >) , }
 own_details::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Place { pub copy : String , pub entry : Option < String > , pub private : bool , }
 own_details::# [derive (Debug , Clone , PartialEq)] pub struct Details { pub library : String , pub isbn : Option < String > , pub fields : Vec < Field > , }
-own_details::# [derive (Debug , Clone , PartialEq)] pub struct Field { pub field : String , pub value : Value , pub source : Source , pub editable : bool , }
-own_details::const EDITABLE: [& str ; 5]
+own_details::# [derive (Debug , Clone , PartialEq)] pub struct Field { pub field : String , pub value : Value , pub source : Source , }
+own_details::const EDITABLE: [& str ; 7]
 own_details::trait OwnDetails< D : Db >
 own_details::trait OwnDetails< D : Db >::fn copies (db : & D :: Conn , seen : Seen < '_ >) -> Result < Vec < Place > , D :: Error >
 own_details::trait OwnDetails< D : Db >::fn details (db : & D :: Conn , copy : & str) -> Result < Details , D :: Failure >

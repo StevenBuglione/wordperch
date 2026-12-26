@@ -29,7 +29,6 @@ class _Library {
     'date': '2015',
     'language': 'en',
   };
-  static const _locked = ['series', 'number'];
 
   http.Response _json(Object value) => http.Response(
     jsonEncode(value),
@@ -39,13 +38,13 @@ class _Library {
 
   Map<String, Object?> _field(String field, Object? value) => {
     'field': field,
-    'value': edits[field] ?? value,
+    'value': edits.containsKey(field) ? edits[field] : value,
     'source': edits.containsKey(field)
         ? {'kind': 'person', 'you': true}
         : field == someone
         ? {'kind': 'person'}
         : {'kind': 'connection'},
-    'editable': editable && !_locked.contains(field),
+    'editable': editable,
   };
 
   http.Response? call(http.BaseRequest request) {
@@ -181,8 +180,35 @@ void main() {
     await _open(tester, library, (tour) async {
       expect(find.bySemanticsLabel('About, Add'), findsOneWidget);
       expect(find.bySemanticsLabel('Publisher, Add'), findsNothing);
+    });
+  });
+
+  testWidgets('a connected book moves to another series and back', (
+    tester,
+  ) async {
+    final library = _Library();
+    await _open(tester, library, (tour) async {
       await tour.tap('The Quiet Coast, book 2');
-      expect(find.byType(TextField), findsNothing);
+      expect(
+        find.text('What you type stays, even when Kavita changes.'),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextField).first, 'The Loud Coast');
+      await tester.enterText(find.byType(TextField).last, '4');
+      await tour.tap('Save');
+      expect(library.edits, {'series': 'The Loud Coast', 'number': 4});
+      expect(find.text('The Loud Coast, book 4'), findsOneWidget);
+
+      await tour.tap('The Loud Coast, book 4');
+      await tester.enterText(find.byType(TextField).first, '');
+      await tour.tap('Save');
+      expect(library.edits, {'series': null, 'number': null});
+      expect(find.bySemanticsLabel('Series, Add'), findsOneWidget);
+
+      await tour.tap('Go back to the library’s own details');
+      await tour.tap('Go back');
+      expect(library.edits, isEmpty);
+      expect(find.text('The Quiet Coast, book 2'), findsOneWidget);
     });
   });
 
