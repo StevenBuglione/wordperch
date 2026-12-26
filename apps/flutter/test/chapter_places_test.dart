@@ -156,9 +156,15 @@ void main() {
         );
         await tour.settle(20);
         final strip = find.byType(ResumeStrip);
-        final named = find.descendant(of: strip, matching: find.text(name));
+        final named = find.descendant(
+          of: strip,
+          matching: find.textContaining('The Keeper Who'),
+        );
         final share = find.descendant(of: strip, matching: find.text(' · 41%'));
         expect(named, findsOneWidget);
+        final said = tester.widget<Text>(named).data!;
+        expect(said, endsWith('…'));
+        expect(name, startsWith('${said.replaceAll('…', '')} '));
         final read = tester.renderObject<RenderParagraph>(
           find.descendant(of: share, matching: find.byType(RichText)),
         );

@@ -62,7 +62,7 @@ class HeldBook {
     spot.way,
     (words) => _line(
       words,
-      namedChapter(words, spot.chapterSaid, spot.chapterTitle),
+      shortChapter(words, spot.chapterSaid, spot.chapterTitle),
       switch (spot.ready) {
         final ready? => _chapterLeft(
           words,
@@ -95,7 +95,7 @@ class HeldBook {
         ReadingWay.listen,
         (words) => _line(
           words,
-          chapterLine(words, item.player.r),
+          chapterShort(words, item.player.r),
           countsDown(item.player.r)
               ? words.readerListeningLeft(item.player.minutesLeft)
               : null,
