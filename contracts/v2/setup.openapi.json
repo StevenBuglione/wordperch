@@ -17401,6 +17401,10 @@
         "properties": {
           "kind": {"type": "string"},
           "title": {"type": "string"},
+          "written": {
+            "type": "string",
+            "description": "On a moment of kind note only: what the reader wrote, shortened, or nothing where they only highlighted."
+          },
           "quote": {"type": "string"},
           "shown": {
             "type": "string",

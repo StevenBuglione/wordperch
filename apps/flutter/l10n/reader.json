@@ -8630,5 +8630,29 @@
   "phoneAskAboutChaptersNote": {
     "en": "Now and then, one short question about a chapter you finished. It stops by itself if you leave three in a row.",
     "es": "De vez en cuando, una pregunta corta sobre un capítulo que terminaste. Se detiene sola si dejas tres seguidas."
+  },
+  "quietAboutNamed": {
+    "en": "About %1$s",
+    "es": "Sobre «%1$s»"
+  },
+  "quietThoughtNamed": {
+    "en": "After %1$s %2$s.",
+    "es": "Después de «%1$s» %2$s."
+  },
+  "studyFirstMeet": {
+    "en": "First time we meet %1$s",
+    "es": "Primera vez que aparece %1$s"
+  },
+  "studyNamesAnd": {
+    "en": "%1$s and %2$s",
+    "es": "%1$s y %2$s"
+  },
+  "studyNamesAndI": {
+    "en": "%1$s and %2$s",
+    "es": "%1$s e %2$s"
+  },
+  "studyYouHighlighted": {
+    "en": "You highlighted this",
+    "es": "Subrayaste esto"
   }
 }

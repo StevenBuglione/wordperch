@@ -14,6 +14,7 @@ import '../tv/pause/cards.dart';
 import '../tv/pause/view.dart';
 import '../tv/said.dart';
 import '../tv/side.dart';
+import 'heading.dart';
 
 typedef LookBackActs = ({
   bool Function(Json moment) kept,
@@ -131,7 +132,7 @@ class _CouchLookBackState extends State<CouchLookBack> {
     final words = context.words, moments = widget.moments;
     final title = moments.isEmpty
         ? words.studyChapterComplete
-        : moments[_at]['title'] as String;
+        : headingOf(words, moments[_at]);
     final named =
         moments.elementAtOrNull(_at)?['names'] as List? ?? const <Object?>[];
     return Row(

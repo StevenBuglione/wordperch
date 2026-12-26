@@ -8829,6 +8829,7 @@ final class DebriefMoment {
   const DebriefMoment({
     required this.kind,
     required this.title,
+    this.written,
     required this.quote,
     this.shown,
     required this.href,
@@ -8840,6 +8841,7 @@ final class DebriefMoment {
   factory DebriefMoment.fromJson(Json json) => DebriefMoment(
     kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    written: switch (json['written']) { null => null, final v => v as String },
     quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
     shown: switch (json['shown']) { null => null, final v => v as String },
     href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
@@ -8850,6 +8852,7 @@ final class DebriefMoment {
 
   final String kind;
   final String title;
+  final String? written;
   final String quote;
   final String? shown;
   final String href;
@@ -8860,6 +8863,7 @@ final class DebriefMoment {
   Json toJson() => {
     'kind': kind,
     'title': title,
+    if (written != null) 'written': written!,
     'quote': quote,
     if (shown != null) 'shown': shown!,
     'href': href,
