@@ -295,12 +295,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           )
         : await showPanel<Object>(
             context,
-            BookActions(
-              widget.session,
-              now,
-              shared: shared,
-              doors: entries,
-            ),
+            BookActions(widget.session, now, shared: shared, doors: entries),
           );
     if (!mounted) return;
     setState(() => menuRevision++);
