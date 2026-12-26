@@ -23,7 +23,7 @@ void main() {
       final kept = (shared['initials'] as String).contains(letter);
       expect(endsShortened('$letter.'), kept, reason: letter);
     }
-    for (final one in shared['cases'] as List) {
+    for (final one in (shared['cases'] as List).cast<Map<String, dynamic>>()) {
       expect(sentencesOf(one['text'] as String), one['sentences']);
     }
   });
