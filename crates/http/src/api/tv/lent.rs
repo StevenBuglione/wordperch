@@ -4,17 +4,18 @@ use std::sync::{Arc, Mutex, PoisonError};
 use axum::response::Response;
 use rusqlite::Connection;
 use wordperch_accounts_api::display::Display as _;
-use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_contract::types::DisplayAi;
 use wordperch_intelligence_api::tasks::problems::TV_OFF;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::Threads as _;
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_providers_api::AccountStatus;
 use wordperch_providers_api::readers::ReaderProviders as _;
 use wordperch_providers_api::routes::AccountRoute as _;
 use wordperch_store::{Error, now};
 
 use super::super::Api;
+use super::super::access::person_may;
 use super::super::account::{Call, Stop, no_content};
 use super::super::catalog::Reader;
 use super::super::running;
@@ -74,8 +75,8 @@ pub(in crate::api) async fn begin<S: Services>(
 
 pub(in crate::api) async fn starts_on<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Option<bool> {
     let who = reader.to_owned();
-    let permitted = api.db(move |store| store.read(|db| S::AccountsPermissions::read(db, &who)));
-    if !permitted.await.ok()?.intelligence {
+    let permitted = api.db(move |store| store.read(|db| person_may::<S>(db, &who, Through::App, Permission::UseAi)));
+    if !permitted.await.ok()? {
         return None;
     }
     Some(on_a_plan(api, reader).await)
