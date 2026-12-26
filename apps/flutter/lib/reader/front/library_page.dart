@@ -25,6 +25,8 @@ import '../looks_again.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../rereads.dart';
+import '../search/find_page.dart';
+import '../search/library_find.dart';
 import '../search_groups.dart';
 import '../shelves.dart';
 import '../wide/library.dart';
@@ -34,6 +36,7 @@ import 'book_shelf.dart';
 import 'empty_shelf.dart';
 import 'library_sections.dart';
 import 'library_shelf.dart';
+import 'library_waiting.dart';
 import 'parts.dart';
 
 class FrontLibrary extends StatefulWidget {
@@ -60,18 +63,32 @@ class _FrontLibraryState extends State<FrontLibrary>
   @override
   LibrarySession get source => widget.session;
   @override
-  void reread() => unawaited(_load());
+  void reread() {
+    unawaited(_load());
+    _find.refresh();
+  }
 
   String sort = 'added', shown = 'added';
   bool listed = false;
   LibraryShelf? shelf;
   Object? problem;
   int request = 0;
+  final _scroll = ScrollController();
+  late final _find = LibraryFind(widget.session, list: _scroll);
 
   @override
   void initState() {
     super.initState();
+    widget.session.endFind = _find.end;
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    if (widget.session.endFind == _find.end) widget.session.endFind = null;
+    _find.dispose();
+    _scroll.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -237,7 +254,7 @@ class _FrontLibraryState extends State<FrontLibrary>
       if (shelf.arriving case final late?) LateLine(late),
       if (!shelf.isSmall) ...[
         if (shelf.partial)
-          const _Waiting()
+          const LibraryWaiting()
         else
           ShelfTiles(widget.session, shelf.tiles, _browse),
         if (shelf.series.isNotEmpty) ...[
@@ -382,9 +399,9 @@ class _FrontLibraryState extends State<FrontLibrary>
         if (WideLibrary.fits(context))
           const WideLibraryWaiting()
         else if (displayOf(context).abreast)
-          const WideRow(_Waiting())
+          const WideRow(LibraryWaiting())
         else
-          const _Waiting(),
+          const LibraryWaiting(),
         gap(28),
         LateWords(
           Center(
@@ -426,14 +443,18 @@ class _FrontLibraryState extends State<FrontLibrary>
             : null,
       ),
       (context, status) => EasedText(
-        ListView(
+        FindPage(
+          widget.session,
+          _find,
+          widget.open,
           key: const PageStorageKey('front-library'),
-          clipBehavior: Clip.none,
-          padding: EdgeInsets.only(
-            top: status,
-            bottom: PhoneChrome.clearanceOf(context) + 24,
-          ),
-          children: body,
+          hint: found == null || found.total == 0
+              ? null
+              : context.words.librarySearchYourLibrary,
+          clip: Clip.none,
+          top: SizedBox(height: status),
+          bottom: SizedBox(height: PhoneChrome.clearanceOf(context) + 24),
+          slivers: [SliverList.list(children: body)],
         ),
       ),
     );
@@ -476,25 +497,6 @@ class _Collections extends StatelessWidget {
       ],
     );
   }
-}
-
-class _Waiting extends StatelessWidget {
-  const _Waiting();
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: context.words.commonLoading,
-    child: TilePairs([
-      for (var i = 0; i < (displayOf(context).abreast ? 3 : 4); i++)
-        Container(
-          height: 118,
-          decoration: BoxDecoration(
-            color: tabFill(Tones.of(context)),
-            borderRadius: BorderRadius.circular(UiCorner.lifted),
-          ),
-        ),
-    ]),
-  );
 }
 
 class _LibraryTop extends StatelessWidget {

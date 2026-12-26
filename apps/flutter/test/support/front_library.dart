@@ -31,7 +31,7 @@ class FrontServer {
   String? refusal;
   final bool covers;
   bool reachable;
-  final asked = <String>[];
+  final asked = <String>[], searched = <String>[];
 
   static List<Map<String, Object?>> shelf(int count) => [
     book(1, status: 'reading', percent: 37),
@@ -98,10 +98,20 @@ class FrontServer {
     final path = request.url.path.split('/api/v2/').last;
     final query = request.url.queryParameters;
     asked.add('$path ${query['sort'] ?? ''}'.trim());
+    if (query['query'] case final words? when path == 'books') {
+      searched.add('${query['status'] ?? 'all'} $words');
+    }
     if (!reachable && path != 'me') throw http.ClientException('No server');
     if (refusal case final code? when path == 'books') {
       return http.Response(jsonEncode({'code': code}), 503);
     }
+    final words = (query['query'] ?? '').toLowerCase();
+    final books = [
+      for (final book in this.books)
+        if (path != 'books' ||
+            '${book['title']} ${book['author']}'.toLowerCase().contains(words))
+          book,
+    ];
     int of(String status) => books.where((b) => b['status'] == status).length;
     return switch (path) {
       'books' => _json({

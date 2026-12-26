@@ -19,11 +19,12 @@ import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../rereads.dart';
+import '../search/library_answers.dart';
 import '../search/library_find.dart';
 import '../shelves.dart';
 import 'arrows.dart';
 import 'find_field.dart';
-import 'library_hits.dart';
+import 'library_find_field.dart';
 import 'parts.dart';
 import 'room.dart';
 
@@ -88,7 +89,6 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
     super.initState();
     find.addListener(_found);
     _typing.addListener(_rested);
-    grid.scroll.addListener(_more);
   }
 
   @override
@@ -101,7 +101,6 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
 
   @override
   void dispose() {
-    grid.scroll.removeListener(_more);
     grid.aside = false;
     find.dispose();
     _typing.dispose();
@@ -129,12 +128,6 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
     if (mounted) setState(() {});
   }
 
-  void _more() {
-    if (find.searching && grid.scroll.position.extentAfter < 600) {
-      unawaited(find.more());
-    }
-  }
-
   void _submit() {
     _opens = true;
     find.type(find.input.text, now: true);
@@ -148,7 +141,7 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
       return;
     }
     _opens = false;
-    LibraryHits.first(context, widget.session, open, found)?.call();
+    firstFound(context, widget.session, open, found)?.call();
   }
 
   double _besideTitle(BuildContext context) {
@@ -161,9 +154,7 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
   }
 
   Widget _find(BuildContext context, {required bool glass}) => FindField(
-    grid.status == 'all'
-        ? context.words.wideFindBooks
-        : context.words.wideFindThese,
+    findHint(context.words, find.within),
     key: const ValueKey('find books'),
     field: find.input,
     focus: _typing,
@@ -216,13 +207,7 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
             ),
           SliverToBoxAdapter(child: _controls(context, inBar: inBar || alone)),
           if (find.searching)
-            ...LibraryHits.slivers(
-              context,
-              widget.session,
-              open,
-              find,
-              widen: () => grid.turn(status: 'all'),
-            )
+            ArrowReach(LibraryAnswers(widget.session, find, open))
           else ...[
             ?_noted(context),
             ..._books(context),

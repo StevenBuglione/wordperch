@@ -65,7 +65,7 @@ void main() {
           clear(
             tester,
             wide.evaluate().isEmpty
-                ? find.text('Not started').last
+                ? find.text('Unread').last
                 : find.descendant(of: wide, matching: find.text('Library')),
           );
         }),

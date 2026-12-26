@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/reader/artwork.dart';
+import 'package:wordperch_playground/reader/front/found_row.dart';
 import 'package:wordperch_playground/reader/library_grid.dart';
-import 'package:wordperch_playground/reader/wide/beside.dart';
 import 'package:wordperch_playground/reader/wide/find_field.dart';
 import 'package:wordperch_playground/reader/wide/library.dart';
 import 'package:wordperch_playground/reader/wide/tabs.dart';
@@ -38,7 +38,7 @@ void main() {
   setUpAll(PhoneTour.loadFonts);
 
   Finder line(String name) =>
-      find.byWidgetPredicate((one) => one is ListLine && one.name == name);
+      find.byWidgetPredicate((one) => one is FoundRow && one.name == name);
 
   for (final window in const [
     Size(700, 1000),
