@@ -7,13 +7,21 @@ import '../phone_chrome.dart';
 import '../portrait_dock.dart';
 import '../wide/nested.dart';
 
-class PushedPage extends StatelessWidget {
+class PushedPage extends StatefulWidget {
   const PushedPage(this.child, {super.key});
   final Widget child;
 
   @override
+  State<PushedPage> createState() => _PushedPageState();
+}
+
+class _PushedPageState extends State<PushedPage> {
+  final _kept = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
-    if (WideBody.of(context) != null) return EasedText(child);
+    final child = EasedText(KeyedSubtree(key: _kept, child: widget.child));
+    if (WideBody.of(context) != null) return child;
     final edge = MediaQuery.paddingOf(context);
     return Scaffold(
       backgroundColor: Tones.of(context).canvas,
@@ -26,7 +34,7 @@ class PushedPage extends StatelessWidget {
           clearance: CollectionChrome.of(context) == null
               ? edge.bottom
               : PortraitDock.floor(edge.bottom) + PortraitDock.expanded,
-          child: EasedText(child),
+          child: child,
         ),
       ),
     );

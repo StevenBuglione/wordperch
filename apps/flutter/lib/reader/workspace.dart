@@ -92,6 +92,8 @@ import 'tv/dock.dart';
 import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
+import 'wide/ask_field.dart';
+import 'wide/column.dart';
 import 'wide/composer_turn.dart';
 import 'wide/frame.dart';
 import 'wide/room.dart';
@@ -838,6 +840,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   bool get expandedEditor =>
       selected == Destination.notebook && inspectingNote && !highlights;
+
+  bool get _asksHere =>
+      selected == Destination.ask &&
+      session.reader.canAsk &&
+      newChatOn(context);
 
   Widget collectionBar(BuildContext context) {
     final localDock = GlobalKey();
@@ -1588,7 +1595,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                     ),
                   )
                 : null,
-            held: player == null
+            heldWidth: _asksHere ? WideColumn.words : null,
+            held: _asksHere
+                ? AskField(hub.desk)
+                : player == null
                 ? null
                 : StepAside(
                     PlayerAside(

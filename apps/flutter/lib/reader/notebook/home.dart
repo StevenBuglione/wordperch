@@ -17,6 +17,7 @@ import '../phone_chrome.dart';
 import '../settings/heading.dart';
 import '../settings/phone_ai.dart';
 import '../wide/column.dart';
+import '../wide/notes.dart';
 import 'covers.dart';
 import 'doors.dart';
 import 'kept_lines.dart';
@@ -160,6 +161,7 @@ class _NotesHomeState extends State<NotesHome> {
                 freshLabel: w.pagesNew,
                 fresh: () => widget.write(null),
                 label: w.pagesSearch,
+                hint: w.pagesSearchShort,
                 close: w.commonClose,
                 open: widget.search.open,
                 field: widget.search.field,
@@ -208,6 +210,16 @@ class _NotesHomeState extends State<NotesHome> {
         ),
         SliverToBoxAdapter(child: _said(context, home, book, empty: empty)),
       ],
+      if (displayOf(context).roomy)
+        ...WideColumn.slivers(context, [
+          SliverToBoxAdapter(
+            child: LatestNotes(
+              shelf.cards.catalog.entries,
+              book: book?.book,
+              open: widget.note,
+            ),
+          ),
+        ]),
       ...WideColumn.slivers(context, [
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),

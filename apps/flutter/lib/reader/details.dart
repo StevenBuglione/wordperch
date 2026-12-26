@@ -542,7 +542,7 @@ class _BookDetails extends State<BookDetails> {
               FrontHeading(context.words.libraryDetails),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-                child: section(context, v, 2),
+                child: section(context, v, 2, told: true),
               ),
             ],
           ),
@@ -551,7 +551,12 @@ class _BookDetails extends State<BookDetails> {
     );
   }
 
-  Widget section(BuildContext source, Details v, int selected) {
+  Widget section(
+    BuildContext source,
+    Details v,
+    int selected, {
+    bool told = false,
+  }) {
     final session = widget.session;
     if (selected == 1) {
       return BookNotes(v, (note) {
@@ -581,6 +586,7 @@ class _BookDetails extends State<BookDetails> {
           ),
         BookInformation(
           v,
+          told: told,
           writer: (name) => author(name, source),
           series: id == null || session.offline
               ? null

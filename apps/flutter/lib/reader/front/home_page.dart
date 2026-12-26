@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/activity.dart';
 import '../../data/api/models.g.dart' show HomeHighlight;
 import '../../data/catalog.dart';
 import '../../data/discovery.dart';
@@ -226,26 +227,30 @@ class _FrontHomeState extends State<FrontHome> {
 
   Widget? _week() => switch (_feed.activity) {
     null => null,
-    final load => FutureBuilder(
-      future: load,
-      builder: (context, found) {
-        final activity = found.data;
-        if (activity == null) return const SizedBox.shrink();
-        final days = WeekOfReading.of(activity);
-        if (days.every((day) => day.minutes == 0)) {
-          return const SizedBox.shrink();
-        }
-        return _own(
-          WeekOfReading(
-            days,
-            () => unawaited(
-              showPage<void>(context, ActivityPage(session, widget.details)),
-            ),
-          ),
-        );
-      },
-    ),
+    final load => _weekOf(load, headed: displayOf(context).roomy),
   };
+
+  Widget _weekOf(Future<ReadingActivity?> load, {required bool headed}) =>
+      FutureBuilder(
+        future: load,
+        builder: (context, found) {
+          final activity = found.data;
+          if (activity == null) return const SizedBox.shrink();
+          final days = WeekOfReading.of(activity);
+          if (days.every((day) => day.minutes == 0)) {
+            return const SizedBox.shrink();
+          }
+          return _own(
+            WeekOfReading(
+              days,
+              () => unawaited(
+                showPage<void>(context, ActivityPage(session, widget.details)),
+              ),
+              headed: headed,
+            ),
+          );
+        },
+      );
 
   List<HomeSection> _wide(BuildContext context) => [
     for (final id in widget.rows.phoneLayout)

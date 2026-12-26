@@ -8,12 +8,12 @@ class WideSections extends StatelessWidget {
   const WideSections(this.sections, {super.key});
   final List<HomeSection> sections;
 
-  static const _between = 50.0, _week = 400.0;
+  static const _between = 50.0;
 
   List<Widget> _rows() {
     final cards = [
       for (final section in sections)
-        if (!section.shelf) _sized(section),
+        if (!section.shelf) section.child,
     ];
     var placed = 0;
     final rows = <Widget>[];
@@ -36,16 +36,6 @@ class WideSections extends StatelessWidget {
     }
     return rows;
   }
-
-  static Widget _sized(HomeSection section) => section.id == 'week'
-      ? Align(
-          alignment: AlignmentDirectional.topStart,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _week),
-            child: section.child,
-          ),
-        )
-      : section.child;
 
   static Widget _spaced(Widget child, double above) => Padding(
     padding: EdgeInsets.only(top: above),

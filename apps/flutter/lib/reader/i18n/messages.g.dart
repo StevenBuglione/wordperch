@@ -2945,6 +2945,7 @@ class ReaderStrings {
   String libraryYouFinished(Object? v1) => _language == 'es' ? "Terminaste $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ƒîñîšĥéđ $v1. ŏñé⟧" : "You finished $v1.";
   String libraryYouFinishedOn(Object? v1, Object? v2) => _language == 'es' ? "Terminaste $v1 el $v2." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ƒîñîšĥéđ $v1 öñ $v2. ŏñé ţ⟧" : "You finished $v1 on $v2.";
   String get libraryYourLibraries => _language == 'es' ? "Tus bibliotecas" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ļîƀŕåŕîéš ŏñé⟧" : "Your libraries";
+  String get libraryYourWeek => _language == 'es' ? "Tu semana" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ŵééķ ŏñé⟧" : "Your week";
   String get listenCarryOn => _language == 'es' ? "Seguir escuchando" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ļîšţéñîñĝ ŏñé⟧" : "Keep listening";
   String get listenFallbackConsent => _language == 'es' ? "Permite de nuevo esta voz en Voz. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥîš ʋöîçé åĝåîñ îñ Ṽöîçé. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Allow this voice again in Voice. Your device is reading for now.";
   String get listenFallbackCredit => _language == 'es' ? "El servicio de voz no tiene saldo. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ʋöîçé šéŕʋîçé îš öûţ öƒ çŕéđîţ. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "The voice service is out of credit. Your device is reading for now.";
@@ -4261,6 +4262,7 @@ class ReaderStrings {
   String get pagesKindQuestion => _language == 'es' ? "Pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûéšţîöñ ŏñ⟧" : "Question";
   String get pagesKindQuote => _language == 'es' ? "Cita" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûöţé ŏñ⟧" : "Quote";
   String get pagesKindText => _language == 'es' ? "Texto" : kDebugMode && _language == 'en-XA' ? "⟦Ţéхţ ŏ⟧" : "Text";
+  String get pagesLatest => _language == 'es' ? "Últimas notas" : kDebugMode && _language == 'en-XA' ? "⟦Ļåţéšţ ñöţéš ŏñé⟧" : "Latest notes";
   String get pagesLineDeleted => _language == 'es' ? "Línea eliminada" : kDebugMode && _language == 'en-XA' ? "⟦Ļîñé đéļéţéđ ŏñé⟧" : "Line deleted";
   String get pagesLink => _language == 'es' ? "Enlazar a una página" : kDebugMode && _language == 'en-XA' ? "⟦Ļîñķ ţö å þåĝé ŏñé⟧" : "Link to a page";
   String get pagesLinkedFrom => _language == 'es' ? "Enlazada desde" : kDebugMode && _language == 'en-XA' ? "⟦Ļîñķéđ ƒŕöɱ ŏñé⟧" : "Linked from";
@@ -4304,6 +4306,7 @@ class ReaderStrings {
   String get pagesRestPlan => _language == 'es' ? "Queda poco de tu plan de IA, así que las notas nuevas esperan. No se pierde nada." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéŕé’š ļîţţļé ļéƒţ öƒ ýöûŕ ÅÎ þļåñ, šö ñéŵ ñöţéš åŕé ŵåîţîñĝ. Ñöţĥîñĝ îš ļöšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "There’s little left of your AI plan, so new notes are waiting. Nothing is lost.";
   String get pagesSavedHere => _language == 'es' ? "Guardado en este teléfono. Llegará a tu servidor cuando vuelvas a tener conexión." : kDebugMode && _language == 'en-XA' ? "⟦Šåʋéđ öñ ţĥîš þĥöñé. Îţ ŵîļļ ŕéåçĥ ýöûŕ šéŕʋéŕ ŵĥéñ ýöû’ŕé ƀåçķ öñļîñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "Saved on this phone. It will reach your server when you’re back online.";
   String get pagesSearch => _language == 'es' ? "Buscar en tu cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ ýöûŕ ñöţéƀööķ ŏñé ţŵ⟧" : "Search your notebook";
+  String get pagesSearchShort => _language == 'es' ? "Buscar notas" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ ñöţéš ŏñé⟧" : "Search notes";
   String get pagesTalk => _language == 'es' ? "Hablar de esto" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ åƀöûţ îţ ŏñé⟧" : "Talk about it";
   String pagesTalkAbout(Object? v1) => _language == 'es' ? "Hablemos de mis notas sobre «$v1»." : kDebugMode && _language == 'en-XA' ? "⟦Ļéţ’š ţåļķ åƀöûţ ɱý ñöţéš öñ “$v1”. ŏñé ţŵŏ ţĥ⟧" : "Let’s talk about my notes on “$v1”.";
   String get pagesTalkHere => _language == 'es' ? "Hablar de esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ åƀöûţ ţĥîš þåĝé ŏñé ţŵ⟧" : "Talk about this page";

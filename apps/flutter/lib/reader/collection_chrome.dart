@@ -92,6 +92,7 @@ class _CollectionDockState extends State<CollectionDock> {
     if (display.roomy) {
       return CollectionChrome(
         bar,
+        jacketSource: ModalRoute.settingsOf(context)?.arguments,
         child: WideBody(child, child: Builder(builder: bar)),
       );
     }

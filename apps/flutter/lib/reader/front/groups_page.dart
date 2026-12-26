@@ -202,7 +202,7 @@ class _FrontGroupsState extends State<FrontGroups> {
     );
   }
 
-  List<Widget> _lead(String title) {
+  List<Widget> _lead(String? title) {
     final words = context.words;
     final all = groups;
     return [
@@ -231,10 +231,13 @@ class _FrontGroupsState extends State<FrontGroups> {
   Widget build(BuildContext context) {
     final words = context.words;
     final title = authors ? words.libraryAuthors : words.librarySeries;
+    final onTop = widget.tab && displayOf(context).roomy;
     final list = Builder(
       builder: (context) => LetteredList<CollectionRef>(
-        heading: GroupTop(title, back: !widget.tab, trailing: _sorts()),
-        lead: _lead(title),
+        heading: onTop
+            ? WideTitle(title, tools: [?_sorts()])
+            : GroupTop(title, back: !widget.tab, trailing: _sorts()),
+        lead: _lead(onTop ? null : title),
         rows: rows,
         row: (group, {required last}) => authors
             ? WriterRow(widget.session, group, () => _open(group), last: last)

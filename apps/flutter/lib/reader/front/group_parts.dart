@@ -69,7 +69,7 @@ class SortMenu<T> extends StatelessWidget {
 
 class ListTitle extends StatelessWidget {
   const ListTitle(this.title, this.note, {super.key});
-  final String title;
+  final String? title;
   final String? note;
 
   @override
@@ -78,17 +78,18 @@ class ListTitle extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LargeTitle(
-          Semantics(
-            header: true,
-            child: text(
-              title,
-              PhoneText.page.size,
-              weight: FontWeight.w700,
-              tracking: -.9,
+        if (title case final name?)
+          LargeTitle(
+            Semantics(
+              header: true,
+              child: text(
+                name,
+                PhoneText.page.size,
+                weight: FontWeight.w700,
+                tracking: -.9,
+              ),
             ),
           ),
-        ),
         if (note case final line?)
           text(
             line,

@@ -23,6 +23,7 @@ class WideFrame extends StatelessWidget {
     this.trailing,
     this.account,
     this.held,
+    this.heldWidth,
     this.composer,
     this.escape,
     super.key,
@@ -31,9 +32,10 @@ class WideFrame extends StatelessWidget {
   final LibrarySession session;
   final Widget light, child;
   final Widget? leading, trailing, account, held, composer;
+  final double? heldWidth;
   final VoidCallback? escape;
 
-  static const _bar = 48.0;
+  static const _bar = 48.0, _drop = 6.0;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -146,7 +148,7 @@ class WideFrame extends StatelessWidget {
                         )
                       else
                         Positioned(
-                          top: first + 4,
+                          top: first + _drop,
                           left: 120,
                           right: 120,
                           child: Center(
@@ -159,13 +161,13 @@ class WideFrame extends StatelessWidget {
                       if (leading case final tool?)
                         PositionedDirectional(
                           start: start + edge,
-                          top: first + 5 + drop,
+                          top: first + _drop + drop,
                           child: _turn(1, tool),
                         ),
                       if (trailing case final tool?)
                         PositionedDirectional(
                           end: edge,
-                          top: first + 5 + drop,
+                          top: first + _drop + drop,
                           child: _turn(3, tool),
                         ),
                       if (composer case final field?)
@@ -189,7 +191,8 @@ class WideFrame extends StatelessWidget {
                           child: Center(
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
-                                maxWidth: room.besides ? 480 : 440,
+                                maxWidth:
+                                    heldWidth ?? (room.besides ? 480 : 440),
                               ),
                               child: _turn(5, bar),
                             ),

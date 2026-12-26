@@ -33,7 +33,7 @@ void main() {
           );
           expect(
             tester.getRect(titles.first).top < tabs.bottom,
-            beside,
+            beside && !(page == 'notebook' && window.width < 1000),
             reason: page,
           );
           expect(tester.takeException(), isNull);

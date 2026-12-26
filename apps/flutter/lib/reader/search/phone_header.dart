@@ -154,6 +154,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
       heading: Padding(
         padding: EdgeInsets.fromLTRB(side, 6, side, 14),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           spacing: 12,
           children: [

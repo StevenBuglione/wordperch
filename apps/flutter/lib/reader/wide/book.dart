@@ -137,11 +137,16 @@ class WideBook extends StatelessWidget {
                       ),
                       SliverCrossAxisExpanded(
                         flex: 8,
-                        sliver: SliverToBoxAdapter(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 34,
-                            children: [for (final part in more) Measured(part)],
+                        sliver: SliverPadding(
+                          padding: const EdgeInsets.only(top: 8),
+                          sliver: SliverToBoxAdapter(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 34,
+                              children: [
+                                for (final part in more) Measured(part),
+                              ],
+                            ),
                           ),
                         ),
                       ),

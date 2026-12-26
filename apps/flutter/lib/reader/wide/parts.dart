@@ -138,17 +138,28 @@ class Abreast extends StatelessWidget {
 }
 
 class WideTiles extends StatelessWidget {
-  const WideTiles(this.tiles, {super.key});
+  const WideTiles(
+    this.tiles, {
+    this.columns = 3,
+    this.least = 380,
+    this.most = 620,
+    super.key,
+  });
   final List<Widget> tiles;
+  final int columns;
+  final double least, most;
 
-  static const least = 380.0, most = 620.0, gap = 14.0;
+  static const gap = 14.0;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
       final room = box.maxWidth - 2 * UiEdge.page;
-      final across = ((room + gap) / (least * scale + gap)).floor().clamp(1, 3);
+      final across = ((room + gap) / (least * scale + gap)).floor().clamp(
+        1,
+        columns,
+      );
       final each = math.min((room - gap * (across - 1)) / across, most * scale);
       final around = MediaQuery.of(context);
       return Padding(

@@ -6023,6 +6023,14 @@
     "en": "Search your notebook",
     "es": "Buscar en tu cuaderno"
   },
+  "pagesSearchShort": {
+    "en": "Search notes",
+    "es": "Buscar notas"
+  },
+  "libraryYourWeek": {
+    "en": "Your week",
+    "es": "Tu semana"
+  },
   "pagesOne": {
     "en": "1 page",
     "es": "1 página"
@@ -6062,6 +6070,10 @@
   "pagesRecent": {
     "en": "Recent pages",
     "es": "Páginas recientes"
+  },
+  "pagesLatest": {
+    "en": "Latest notes",
+    "es": "Últimas notas"
   },
   "pagesWorth": {
     "en": "Worth remembering",

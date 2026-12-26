@@ -61,7 +61,10 @@ class WideTabs extends StatelessWidget {
     final held = scale.clamp(maxScaleFactor: _most);
     final marks = (foldable ? 1 : 0) + (nav.search == null ? 0 : 1);
     var bar = 8 + marks * (21 + 2 * _pad(context, mark: true));
-    var title = nav.selected == Destination.ask ? _talk : _tools;
+    var title = switch (nav.selected) {
+      Destination.ask || Destination.notebook => _talk,
+      _ => _tools,
+    };
     for (final name in names) {
       bar +=
           _long(name, PhoneText.body.size, held) +
