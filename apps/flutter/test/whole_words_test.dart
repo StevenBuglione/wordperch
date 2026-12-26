@@ -43,8 +43,16 @@ void main() {
     expect(size, inInclusiveRange(20, 59));
   });
 
-  testWidgets('never goes below the usual size', (t) async {
-    expect(await drawn(t, 'Leatherstocking', 3, room: 40), 20);
+  testWidgets('a long word is made smaller at the usual text size too', (
+    t,
+  ) async {
+    expect(await drawn(t, 'Leatherstocking', 1, room: 130), lessThan(20));
+    expect(await drawn(t, 'Leatherstocking', 1), 20);
+  });
+
+  testWidgets('never goes below seven tenths of the usual size', (t) async {
+    expect(await drawn(t, 'Leatherstocking', 3, room: 40), closeTo(14, .01));
+    expect(await drawn(t, 'Leatherstocking', 1, room: 40), closeTo(14, .01));
   });
 
   testWidgets('a word shrunk to fit stays on one line at any spacing', (

@@ -286,14 +286,16 @@ class _NextBook extends StatelessWidget {
         tracking: -.2,
       ),
       gap(4),
-      WholeWords(
-        book.title,
-        (compact ? PhoneText.lead : PhoneText.heading).size,
-        room: pageRoom(context, tall ? 0 : 150),
-        weight: FontWeight.w700,
-        tracking: -.5,
-        height: 1.12,
-        lines: compact && !tall ? 2 : 4,
+      LayoutBuilder(
+        builder: (context, box) => WholeWords(
+          book.title,
+          (compact ? PhoneText.lead : PhoneText.heading).size,
+          room: box.maxWidth,
+          weight: FontWeight.w700,
+          tracking: -.5,
+          height: 1.12,
+          lines: compact && !tall ? 2 : 4,
+        ),
       ),
       gap(6),
       if (placeStanding(context, book) case final line?)
@@ -309,12 +311,9 @@ class _NextBook extends StatelessWidget {
           PlaceLine(share),
         ],
       gap(compact ? 11 : 14),
-      ReadingButton(
-        session,
-        book,
-        open,
-        height: 44,
-        room: pageRoom(context, tall ? 0 : 150),
+      LayoutBuilder(
+        builder: (context, box) =>
+            ReadingButton(session, book, open, height: 44, room: box.maxWidth),
       ),
     ],
   );
