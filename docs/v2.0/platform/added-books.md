@@ -79,7 +79,10 @@ An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-book
 `GET /api/v2/books/{id}/details` says for every field where its value comes from and whether this reader may change it. `PUT` and `DELETE` on `/details/{field}` change a field and take the change back. For an added book they do the same as the addresses under `/me/added-books`. For a book from a connected library the answer also names that `library`, and what the library said has the source `connection`.
 
 - Nothing is written to the connected library. The change is kept in `own_detail`, for one copy of the book, and lies on top of every later sync.
-- The title, authors, description, year and language can be changed. The series and the number are shown but can't be, because the library's grouping decides on which page a book is ([#394](https://github.com/StevenBuglione/wordperch/issues/394)).
+- The title, authors, description, year, language, series and number can be changed.
+- For the series, a name is enough. If the library has a series of that name, in the same section first, the book goes there. Otherwise WordPerch makes one, and other changed books with the same name join it. When the library later gets a series of that name, the books move into it. `null` takes the book out of its series. A book that is in no series has no number.
+- The chosen series is worked out again after every sync (`own_details/series.rs`), so a renamed series keeps its books and one the library removed doesn't take them along. A book the library lists alone is shown in the series other books were moved to under its name.
+- Someone who can't see any other book of that series sees the book without a series.
 - Everyone who has the book sees the change, so it needs the permission to edit details. The owner of a private copy may always change that copy, and only they see it. A borrowed book can't be changed.
 - If several libraries have the same book, the change is made to every copy of it except other people's private ones.
 - `found_detail` holds what the library itself says about a changed copy, and each sync renews it. Taking a change back shows that, not what stood there when the change was made.

@@ -185,6 +185,7 @@ pub fn store_listed(
         ids.push(id);
     }
     crate::own_details::series_listed(db, connection, &ids)?;
+    crate::own_details::settle(db, connection)?;
     let mut progress = db.prepare_cached(
         "INSERT INTO catalog_progress(principal_id, connection_id, upstream_series, upstream_chapter, pages_read, last_read_at)
          VALUES(?,?,?,'0',?,?)
@@ -249,6 +250,8 @@ pub fn finish(db: &Connection, sync: Finish<'_>, now: i64) -> rusqlite::Result<(
             params![connection, generation, principal],
         )?;
     }
+    crate::own_details::settle(db, connection)?;
+    crate::own_details::clear(db, connection)?;
     db.execute(
         "UPDATE catalog_sync SET finished_at=?, libraries=?, series_done=series_total WHERE principal_id=? AND connection_id=?",
         params![
