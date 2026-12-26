@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/notes.dart';
 import '../../data/remote.dart';
@@ -11,6 +10,7 @@ import '../components.dart';
 import '../guest/hand_panel.dart' show handNamed;
 import '../i18n/language.dart';
 import '../inbox.dart';
+import '../leaving.dart';
 import '../library_session.dart';
 import '../notebook/doors.dart';
 import '../notebook/page/view.dart';
@@ -92,10 +92,9 @@ Future<_Open?> _opener(
         return (BuildContext context) =>
             showPage<void>(context, Membership(session, book, lists: true));
       case 'source':
-        final link = Uri.tryParse(handed.link ?? '');
-        if (link == null || !link.isScheme('https')) return missing();
-        return (BuildContext _) =>
-            launchUrl(link, mode: LaunchMode.externalApplication);
+        final address = outsideAddress(handed.link);
+        if (address == null || !address.isScheme('https')) return missing();
+        return (BuildContext context) => leaveFor(context, address);
       case 'problem':
         return (BuildContext context) => openPreference<void>(
           context,
