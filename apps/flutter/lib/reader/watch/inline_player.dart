@@ -11,10 +11,17 @@ import '../../data/watching.dart';
 typedef FilmWords = Future<List<VideoSubtitleTrack>> Function(Uri film);
 
 class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
-  InlineFilmPlayer(this._words);
+  InlineFilmPlayer(
+    this._words, {
+    VideoPlayerController Function(Uri address) make =
+        VideoPlayerController.networkUrl,
+  }) : _make = make;
   final FilmWords _words;
+  final VideoPlayerController Function(Uri address) _make;
   VideoPlayerController? _film;
-  bool _failed = false, _closed = false;
+  bool _failed = false, _closed = false, _wanted = false;
+  Timer? _still;
+  static const _stillFor = Duration(milliseconds: 400);
   List<FilmTrack> _sounds = const [];
   String? _sound;
   List<VideoSubtitleTrack> _spoken = const [];
@@ -34,6 +41,8 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
           ? now.isBuffering
                 ? FilmState.waiting
                 : FilmState.playing
+          : _wanted
+          ? FilmState.waiting
           : FilmState.paused,
     _ => FilmState.opening,
   };
@@ -71,8 +80,9 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   Future<void> open(Uri address, {required Duration start}) async {
     await close();
     if (_closed) return;
-    final film = VideoPlayerController.networkUrl(address);
-    _film = film..addListener(notifyListeners);
+    final film = _make(address);
+    _film = film..addListener(_moved);
+    _wanted = true;
     notifyListeners();
     unawaited(_readWords(address, film));
     try {
@@ -87,6 +97,28 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
       _failed = true;
       notifyListeners();
     }
+  }
+
+  void _moved() {
+    final now = _now;
+    if (now == null) return;
+    final rests =
+        _wanted && now.isInitialized && !now.isPlaying && !now.isBuffering;
+    if (now.isPlaying) _wanted = true;
+    if (!rests || now.isCompleted) {
+      _still?.cancel();
+      _still = null;
+    } else {
+      _still ??= Timer(_stillFor, _stop);
+    }
+    notifyListeners();
+  }
+
+  void _stop() {
+    _still?.cancel();
+    _still = null;
+    _wanted = false;
+    notifyListeners();
   }
 
   Future<void> _readWords(Uri address, VideoPlayerController film) async {
@@ -113,9 +145,17 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   }
 
   @override
-  Future<void> play() async => _film?.play();
+  Future<void> play() async {
+    _wanted = true;
+    await _film?.play();
+  }
+
   @override
-  Future<void> pause() async => _film?.pause();
+  Future<void> pause() async {
+    _stop();
+    await _film?.pause();
+  }
+
   @override
   Future<void> seek(Duration at) async => _film?.seekTo(at);
   @override
@@ -137,12 +177,15 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
     final film = _film;
     _film = null;
     _failed = false;
+    _wanted = false;
+    _still?.cancel();
+    _still = null;
     _sounds = const [];
     _sound = null;
     _spoken = const [];
     _subtitle = null;
     if (film == null) return;
-    film.removeListener(notifyListeners);
+    film.removeListener(_moved);
     notifyListeners();
     await film.dispose();
   }
@@ -155,6 +198,7 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   @override
   void dispose() {
     _closed = true;
+    _still?.cancel();
     super.dispose();
   }
 }
