@@ -9006,5 +9006,69 @@
   "watchTrackNumber": {
     "en": "Track %1$d",
     "es": "Pista %1$d"
+  },
+  "quietAbout": {
+    "en": "About Chapter %1$d",
+    "es": "Sobre el capítulo %1$d"
+  },
+  "quietComesBack": {
+    "en": "If the book settles it, this comes back.",
+    "es": "Si el libro lo resuelve, esto volverá."
+  },
+  "quietNotKept": {
+    "en": "That couldn’t be saved. Try again.",
+    "es": "No se pudo guardar. Inténtalo de nuevo."
+  },
+  "quietStop": {
+    "en": "Stop asking",
+    "es": "No preguntar más"
+  },
+  "quietStopped": {
+    "en": "No more questions like this.",
+    "es": "No habrá más preguntas como esta."
+  },
+  "quietThought": {
+    "en": "After Chapter %1$d %2$s.",
+    "es": "Después del capítulo %1$d %2$s."
+  },
+  "phoneAskAboutChapters": {
+    "en": "Ask me about a chapter",
+    "es": "Preguntarme por un capítulo"
+  },
+  "phoneAskAboutChaptersNote": {
+    "en": "Now and then, one short question about a chapter you finished. It stops by itself if you leave three in a row.",
+    "es": "De vez en cuando, una pregunta corta sobre un capítulo que terminaste. Se detiene sola si dejas tres seguidas."
+  },
+  "quietAboutNamed": {
+    "en": "About %1$s",
+    "es": "Sobre «%1$s»"
+  },
+  "quietThoughtNamed": {
+    "en": "After %1$s %2$s.",
+    "es": "Después de «%1$s» %2$s."
+  },
+  "studyFirstMeet": {
+    "en": "First time we meet %1$s",
+    "es": "Primera vez que aparece %1$s"
+  },
+  "studyNamesAnd": {
+    "en": "%1$s and %2$s",
+    "es": "%1$s y %2$s"
+  },
+  "studyNamesAndI": {
+    "en": "%1$s and %2$s",
+    "es": "%1$s e %2$s"
+  },
+  "studyYouHighlighted": {
+    "en": "You highlighted this",
+    "es": "Subrayaste esto"
+  },
+  "catchUpElsewhere": {
+    "en": "Go to your place on another device",
+    "es": "Ir a donde ibas en otro dispositivo"
+  },
+  "catchUpElsewhereNamed": {
+    "en": "Go to your place on %1$s",
+    "es": "Ir a donde ibas en %1$s"
   }
 }

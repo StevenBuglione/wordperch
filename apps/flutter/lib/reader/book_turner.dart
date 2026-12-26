@@ -26,6 +26,7 @@ class BookTurner extends StatefulWidget {
     this.layout, {
     required this.writing,
     required this.endOf,
+    this.under,
     required this.margins,
     required this.enabled,
     required this.started,
@@ -37,6 +38,7 @@ class BookTurner extends StatefulWidget {
   final PageLayout layout;
   final PageWriting writing;
   final Widget? Function(int section) endOf;
+  final Widget? Function(int section, {required bool here})? under;
   final EdgeInsets margins;
   final int columns;
   final double gutter;
@@ -277,8 +279,28 @@ class BookTurnerState extends State<BookTurner> {
       physics: const NeverScrollableScrollPhysics(),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: math.max(1, layout.size.height)),
-        child: text,
+        child: _withUnder(text, leaf, layout, end, here: here),
       ),
+    );
+  }
+
+  Widget _withUnder(
+    Widget text,
+    _Leaf leaf,
+    PageLayout layout,
+    int end, {
+    required bool here,
+  }) {
+    if (end < layout.source.length || layout.pictureOnly) return text;
+    final under = widget.under?.call(leaf.section, here: here);
+    if (under == null) return text;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        text,
+        Flexible(child: under),
+      ],
     );
   }
 

@@ -1,7 +1,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_library_api::catalog::query::QueryCalls as _;
-use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notebook::Notebook as _;
 use wordperch_library_api::notes::Notes as _;
@@ -25,8 +24,8 @@ use wordperch_notify_api::targets::{Book, Chapter, Event, Highlight, NOTE_CHARS,
 use wordperch_store::{Error, now};
 
 use super::account::{Call, Private, Stop, finish, no_content, ok, trusted, untrusted};
-use super::book::with_book;
-use super::catalog::{scheduled, with_upstream};
+use super::catalog::{available, combined, scheduled};
+use super::mcp::seen_in;
 use super::support::{cookie, failure_after_private, private_json};
 use super::{Api, diagnostics};
 use crate::Services;
@@ -323,7 +322,7 @@ async fn hook_chosen<S: Services>(api: &Arc<Api<S>>, record: &Record) -> Result<
         .await?)
 }
 
-async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
+pub(in crate::api) async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
     let due = api
         .db(move |store| store.read(|db| S::NotifyAutomations::due(db, now(), 20, true)))
         .await?;
@@ -510,35 +509,25 @@ async fn automation_book<S: Services>(api: &Arc<Api<S>>, principal: &str, book: 
         Err(Stop::Fail(Error::Failure(_))) => return Ok(None),
         Err(other) => return Err(other),
     };
-    let upstream = with_upstream(api, &reader).await?;
-    let view = upstream.view();
-    let (p, c, b) = (principal.to_owned(), reader.connection.clone(), book.to_owned());
-    let age = upstream.age;
-    let (listed, decided) = api
+    let upstream = combined(api, &reader).await?;
+    let seen = seen_in(api, &upstream, &reader, vec![book.to_owned()]).await?;
+    if !seen.contains(book) {
+        return match upstream.missed.first() {
+            Some(_) => Err(Stop::Library("upstream_unavailable")),
+            None => Ok(None),
+        };
+    }
+    let (sources, b) = (available(api, &reader).await?, book.to_owned());
+    let listed = api
         .db(move |store| {
             store.read(|db| {
-                let listed = S::LibraryCatalogQuery::book(db, &c, &b)?;
-                let decided = match &listed {
-                    Some(listed) if S::LibraryCatalogSync::browsable(db, &p, &c, age)? => {
-                        Some(S::LibraryCatalogQuery::view_allows(&view, db, listed)?)
-                    }
-                    _ => None,
-                };
-                Ok((listed, decided))
+                let mut found = sources
+                    .iter()
+                    .map(|source| S::LibraryCatalogQuery::book(db, &source.connection, &b));
+                Ok(found.find_map(Result::transpose).transpose()?)
             })
         })
         .await?;
-    let visible = match decided {
-        Some(visible) => visible,
-        None => match with_book(api, &reader, book).await {
-            Ok(()) => true,
-            Err(Stop::Fail(Error::Failure(_))) => false,
-            Err(other) => return Err(other),
-        },
-    };
-    if !visible {
-        return Ok(None);
-    }
     Ok(Some(Book {
         id: book.to_owned(),
         title: listed.as_ref().map_or_else(|| "Untitled".into(), |l| l.title.clone()),

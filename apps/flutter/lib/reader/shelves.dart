@@ -230,7 +230,12 @@ class DiscoveryView extends StatelessWidget {
                         ? () => showBookGrid(
                             context,
                             context.words.libraryContinueReadingHeading,
-                            CoverGrid(session, row.books, details),
+                            CoverGrid(
+                              session,
+                              row.books,
+                              details,
+                              framed: true,
+                            ),
                           )
                         : null,
                   ),

@@ -13,6 +13,7 @@ use crate::outside::OutsideIdentity;
 use crate::owner::{Claim, Owner, SESSION_SECONDS, Stay};
 use crate::reader::Reader;
 use crate::standing::{Caller, Standing};
+use crate::upstream::Upstream;
 use wordperch_permissions_api::{Administration, Role, Switches};
 
 fn reader_key(libraries: Option<&[&str]>) -> Input {
@@ -22,6 +23,39 @@ fn reader_key(libraries: Option<&[&str]>) -> Input {
         libraries: libraries.map(|l| l.iter().map(|id| (*id).to_owned()).collect()),
         expires_in_days: Some(30),
     }
+}
+
+pub fn work_without_a_session_opens_only_a_current_readers_libraries<'c, D, A>(tx: &D::Tx<'c>) -> Result<(), String>
+where
+    D: Db,
+    D::Tx<'c>: Deref<Target = D::Conn>,
+    D::Failure: Debug,
+    A: Reader<D> + Upstream<D>,
+{
+    let db: &D::Conn = tx;
+    for (reader, remains, sources) in [
+        (READER, true, vec![SOURCE.to_owned()]),
+        (UNFINISHED, false, Vec::new()),
+        ("nobody", false, Vec::new()),
+    ] {
+        let found = held("sources", <A as Upstream<D>>::sources_of(db, reader, NOW))?;
+        assert_eq!(found, sources, "{reader}");
+        let still = held("still a reader", <A as Reader<D>>::still_a_reader(db, reader))?;
+        assert_eq!(still, remains, "{reader}");
+        for library in found {
+            let linked = held("linked", <A as Upstream<D>>::scheduled(db, reader, &library))?;
+            assert!(held(
+                "current",
+                <A as Upstream<D>>::still_current(db, &linked, &library)
+            )?);
+        }
+        refused(
+            "folders the server doesn't have",
+            <A as Upstream<D>>::scheduled(db, reader, "native-folders"),
+            "sign_in_required",
+        )?;
+    }
+    Ok(())
 }
 
 pub fn a_reader_session_grants_its_reader_until_sign_out<'c, D, A>(tx: &D::Tx<'c>) -> Result<(), String>

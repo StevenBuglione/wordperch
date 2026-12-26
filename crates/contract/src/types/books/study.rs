@@ -36,6 +36,12 @@ pub struct ChapterDebrief {
 pub struct DebriefMoment {
     pub kind: String,
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "On a moment of kind note only: what the reader wrote, shortened, or nothing where they only highlighted."
+    )]
+    pub written: Option<String>,
     pub quote: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(

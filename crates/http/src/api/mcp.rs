@@ -24,7 +24,7 @@ use super::account::{Private, Stop, finish};
 use super::support::private;
 use crate::Services;
 use crate::api::access::person_may;
-pub(super) use tools::visible;
+pub(super) use tools::{seen_in, visible};
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {

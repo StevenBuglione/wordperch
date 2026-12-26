@@ -18338,6 +18338,10 @@
         "properties": {
           "kind": {"type": "string"},
           "title": {"type": "string"},
+          "written": {
+            "type": "string",
+            "description": "On a moment of kind note only: what the reader wrote, shortened, or nothing where they only highlighted."
+          },
           "quote": {"type": "string"},
           "shown": {
             "type": "string",
@@ -19651,7 +19655,7 @@
           },
           "askAboutChapters": {
             "type": "boolean",
-            "description": "Now and then a quiet question about a finished chapter (#385). Off unless it is true, and absent until it was chosen. It turns itself off after three in a row without an answer. A save without it keeps the reader's choice."
+            "description": "Now and then a quiet question about a finished chapter (#385). On unless it is false, and absent until it was chosen. It turns itself off after three in a row without an answer. A save without it keeps the reader's choice."
           }
         }
       },

@@ -21,6 +21,7 @@ class BookScroll extends StatefulWidget {
     this.room, {
     required this.text,
     required this.endOf,
+    this.under,
     required this.changed,
     required this.selecting,
     this.showContext = false,
@@ -34,6 +35,7 @@ class BookScroll extends StatefulWidget {
   final Widget Function(int section, PageLayout layout, int start, int end)
   text;
   final Widget? Function(int section) endOf;
+  final Widget? Function(int section, {required bool here})? under;
   final void Function(ReadRange visible, bool moved) changed;
   final bool selecting, showContext;
 
@@ -243,7 +245,8 @@ class BookScrollState extends State<BookScroll> {
       SliverToBoxAdapter(child: SizedBox(height: height));
 
   Widget _end(int section) {
-    final end = widget.endOf(section);
+    final end =
+        widget.endOf(section) ?? widget.under?.call(section, here: true);
     return SliverToBoxAdapter(
       key: ValueKey(('end', section)),
       child: end == null

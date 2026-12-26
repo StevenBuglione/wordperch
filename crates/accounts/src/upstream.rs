@@ -7,18 +7,64 @@ use wordperch_store::CachedReads as _;
 use wordperch_store::Store;
 use zeroize::Zeroizing;
 
-use crate::reader::column_bytes;
+use crate::reader::{NATIVE, active_connection, column_bytes, native_access};
 use crate::vault::{self, Slot};
 use crate::{Error, Result};
 pub use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 
 const USE_RESOLUTION: i64 = 300;
 
-pub fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
-    if connection.starts_with("member-") {
-        return members::scheduled(db, reader, connection)?.ok_or(Error::Failure("sign_in_required"));
+pub fn sources_of(db: &Connection, reader: &str, now: i64) -> Result<Vec<String>> {
+    let mut found = Vec::new();
+    if let Some(connection) = active_connection(db)?
+        && on_active_source(db, reader, &connection)?.is_some()
+    {
+        found.push(connection);
     }
-    db.query_row_cached(
+    if native_access(db, reader)? {
+        found.push(NATIVE.to_owned());
+    }
+    if crate::local::enrolled(db, reader)? {
+        found.extend(members::linked_sources(db, reader, now)?);
+    }
+    Ok(found)
+}
+
+pub fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
+    let linked = if connection.starts_with("member-") {
+        members::scheduled(db, reader, connection)?
+    } else if connection == NATIVE {
+        in_folders(db, reader)?
+    } else {
+        on_active_source(db, reader, connection)?
+    };
+    linked.ok_or(Error::Failure("sign_in_required"))
+}
+
+fn in_folders(db: &Connection, reader: &str) -> Result<Option<Linked>> {
+    if !native_access(db, reader)? {
+        return Ok(None);
+    }
+    Ok(db
+        .query_row_cached(
+            "SELECT name,key_ciphertext FROM library_reader WHERE id=?",
+            [reader],
+            |row| {
+                Ok(Linked {
+                    id: reader.to_owned(),
+                    upstream_id: reader.to_owned(),
+                    name: row.get(0)?,
+                    fence: column_bytes(row.get_ref(1)?),
+                    created: None,
+                    in_vault: false,
+                })
+            },
+        )
+        .optional()?)
+}
+
+fn on_active_source(db: &Connection, reader: &str, connection: &str) -> Result<Option<Linked>> {
+    Ok(db.query_row_cached(
         "SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc,r.key_in_vault FROM library_reader r
          JOIN library_active_source a ON a.connection_id=r.connection_id
          WHERE r.id=? AND r.active=1 AND a.connection_id=?",
@@ -34,13 +80,15 @@ pub fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Link
             })
         },
     )
-    .optional()?
-    .ok_or(Error::Failure("sign_in_required"))
+    .optional()?)
 }
 
 pub fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
     if connection.starts_with("member-") {
         return Ok(members::scheduled(db, &linked.id, connection)?.is_some_and(|l| l.fence == linked.fence));
+    }
+    if connection == NATIVE {
+        return Ok(in_folders(db, &linked.id)?.is_some_and(|l| l.fence == linked.fence));
     }
     Ok(db
         .query_row_cached(
