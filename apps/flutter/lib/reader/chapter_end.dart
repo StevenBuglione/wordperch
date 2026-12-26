@@ -15,6 +15,7 @@ import 'i18n/language.dart';
 import 'kept_place.dart';
 import 'library_session.dart';
 import 'past_chapter.dart';
+import 'quiet/desk.dart';
 import 'reading_session.dart';
 import 'test_me/open.dart';
 
@@ -268,8 +269,9 @@ Future<ReviewEnd?> showReview(
   BuildContext context,
   LibrarySession session,
   CatalogBook book,
-  PastChapter chapter,
-) => showPage<ReviewEnd>(
+  PastChapter chapter, {
+  QuietDesk? quiet,
+}) => showPage<ReviewEnd>(
   context,
   Builder(
     builder: (c) => Debrief(
@@ -278,6 +280,7 @@ Future<ReviewEnd?> showReview(
       chapter,
       (href, offset) => Navigator.pop(c, (passage: (href, offset))),
       keep: () => Navigator.pop(c, (passage: null)),
+      quiet: quiet,
     ),
   ),
   location: chapter.location(book.id, context.words),
@@ -299,7 +302,13 @@ Future<void> lookBack(
   ReadingSession r,
   PastChapter chapter,
 ) async {
-  final end = await showReview(context, session, book, chapter);
+  final end = await showReview(
+    context,
+    session,
+    book,
+    chapter,
+    quiet: QuietDesk.at(r),
+  );
   final target = end?.passage;
   if (!context.mounted || target == null) return;
   await readAt(context, r, target);

@@ -15,8 +15,12 @@ import 'chapter_ends.dart';
 class QuietDesk extends ChangeNotifier {
   QuietDesk(this.r, this.book, this.source, {this.visit}) {
     visit?.addListener(_visited);
+    _open[r] = this;
     unawaited(_begin());
   }
+
+  static final _open = Expando<QuietDesk>();
+  static QuietDesk? at(ReadingSession r) => _open[r];
 
   static QuietDesk? of(
     LibrarySession session,
@@ -35,6 +39,7 @@ class QuietDesk extends ChangeNotifier {
   final QuietQuestions source;
   final ReturnVisit? visit;
 
+  static const lookingBack = -1;
   static const _glance = Duration(seconds: 1);
 
   QuietLine? _line;
@@ -50,7 +55,8 @@ class QuietDesk extends ChangeNotifier {
 
   QuietLine? under(int section) => switch (_place) {
     final place? => section == place ? _line : null,
-    null => _line != null && r.endsChapter(section) ? _line : null,
+    null when section == lookingBack || r.endsChapter(section) => _line,
+    null => null,
   };
 
   Future<void> _begin() async {
@@ -141,6 +147,7 @@ class QuietDesk extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    if (_open[r] == this) _open[r] = null;
     _looking?.cancel();
     visit?.removeListener(_visited);
     super.dispose();

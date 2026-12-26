@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/quiet_questions.dart';
 import 'package:wordperch_playground/domain/catch_up.dart' show BookLine;
 import 'package:wordperch_playground/domain/quiet_question.dart';
+import 'package:wordperch_playground/reader/chapter_end.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/past_chapter.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
+import 'package:wordperch_playground/ui/press.dart';
 
 import 'support/phone_tour.dart';
 import 'support/return_page.dart';
@@ -107,7 +112,9 @@ void main() {
     });
   });
 
-  testWidgets('A second tap takes the answer back', (tester) async {
+  testWidgets('The same tap takes the answer back, the other changes it', (
+    tester,
+  ) async {
     final quiet = SampleQuiet(_asked);
     await read(tester, quiet, appearance: 'PAPER', (tour, r) async {
       await toEnd(tour, r);
@@ -118,7 +125,11 @@ void main() {
       await tester.tap(find.text('He doesn’t'));
       await tour.settle(20);
       expect(find.text('Stop asking'), findsOneWidget);
-      expect(quiet.told, ['q1 shown', 'q1 1', 'q1 null']);
+      await tester.tap(find.text('He knows'));
+      await tour.settle(20);
+      await tester.tap(find.text('He doesn’t'));
+      await tour.settle(20);
+      expect(quiet.told, ['q1 shown', 'q1 1', 'q1 null', 'q1 0', 'q1 1']);
     });
   });
 
@@ -144,7 +155,7 @@ void main() {
       await toEnd(tour, r);
       await picture(tour, 'back');
       expect(
-        find.text('After Chapter 1 you thought Jory knew. So did Mara.'),
+        find.text('After The Crossing you thought Jory knew. So did Mara.'),
         findsOneWidget,
       );
       expect(quiet.told, ['q0 shown']);
@@ -162,7 +173,7 @@ void main() {
         await r.load(1, 0);
         await toEnd(tour, r);
         await picture(tour, 'later');
-        expect(find.text('About Chapter 1'), findsOneWidget);
+        expect(find.text('About The Crossing'), findsOneWidget);
         await r.load(2, 0);
         await toEnd(tour, r);
         expect(find.text(_asked.words), findsNothing);
@@ -187,6 +198,137 @@ void main() {
       await tester.tapAt(const Offset(380, 640));
       await tour.settle(60);
       expect(r.section, 1);
+    });
+  });
+
+  testWidgets('At the very edge the page turns even over a button', (
+    tester,
+  ) async {
+    final quiet = SampleQuiet(_asked);
+    await read(tester, quiet, (tour, r) async {
+      await toEnd(tour, r);
+      for (final choice in _asked.choices) {
+        final button = find.ancestor(
+          of: find.text(choice),
+          matching: find.byType(Press),
+        );
+        expect(tester.getSize(button.first).height, greaterThanOrEqualTo(44));
+      }
+      final button = find.ancestor(
+        of: find.text('He knows'),
+        matching: find.byType(Press),
+      );
+      final edge =
+          tester.getRect(button.first).centerLeft + const Offset(12, 0);
+      expect(edge.dx, lessThan(tester.getRect(find.text('He knows')).left));
+      final at = r.offset;
+      await tester.tapAt(edge);
+      await tour.settle(60);
+      expect(quiet.told, ['q1 shown']);
+      expect((r.section, r.offset), isNot((0, at)));
+    });
+  });
+
+  testWidgets('It is read out after the last line, and not on other pages', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final quiet = SampleQuiet(_asked);
+    await read(tester, quiet, (tour, r) async {
+      List<String> heard() => [
+        for (final node in tester.semantics.simulatedAccessibilityTraversal())
+          '${node.label}${node.value}',
+      ];
+      await toEnd(tour, r);
+      final order = heard();
+      final last = order.indexWhere((said) => said.contains('at her feet'));
+      final question = order.indexOf(_asked.words);
+      expect(last, greaterThanOrEqualTo(0));
+      expect(question, last + 1);
+      expect(order.sublist(question + 1, question + 4), [
+        'He knows',
+        'He doesn’t',
+        'Stop asking',
+      ]);
+      await tester.tapAt(const Offset(380, 640));
+      await tour.settle(60);
+      expect(r.section, 1);
+      expect(heard(), isNot(contains(_asked.words)));
+    });
+    handle.dispose();
+  });
+
+  Future<void> looksBack(
+    PhoneTour tour,
+    ReadingSession r, [
+    PastChapter past = const PastChapter(
+      1,
+      title: 'The Crossing',
+      at: ('a', 0),
+    ),
+  ]) async {
+    final page = find.byType(ReadingPage), context = tour.tester.element(page);
+    final open = tour.tester.widget<ReadingPage>(page);
+    unawaited(lookBack(context, open.session, open.book, r, past));
+    await tour.settle(80);
+  }
+
+  testWidgets('With large letters it waits at the top of Look back', (
+    tester,
+  ) async {
+    final quiet = SampleQuiet(_asked);
+    await read(tester, quiet, textScale: 3.1, (tour, r) async {
+      await toEnd(tour, r);
+      expect(quiet.told, isEmpty);
+      await looksBack(tour, r);
+      await picture(tour, 'look-back-large');
+      expect(find.text(_asked.words), findsOneWidget);
+      expect(quiet.told, ['q1 shown']);
+    });
+  });
+
+  testWidgets('In Look back it is asked once and can be answered', (
+    tester,
+  ) async {
+    final quiet = SampleQuiet(_asked);
+    await read(tester, quiet, (tour, r) async {
+      await looksBack(tour, r);
+      await picture(tour, 'look-back');
+      expect(find.textContaining('About'), findsNothing);
+      await tester.tap(find.text('He knows'));
+      await tour.settle(20);
+      expect(quiet.told, ['q1 shown', 'q1 0']);
+      await tour.tap('Back');
+      await tour.settle(40);
+      await toEnd(tour, r);
+      expect(find.text(_asked.words), findsNothing);
+    });
+  });
+
+  testWidgets('In another chapter’s Look back it says which one it means', (
+    tester,
+  ) async {
+    final quiet = SampleQuiet(_back);
+    await read(tester, quiet, (tour, r) async {
+      await looksBack(tour, r, const PastChapter(3, title: 'Salt and Ink'));
+      await picture(tour, 'look-back-later');
+      expect(
+        find.text('After The Crossing you thought Jory knew. So did Mara.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(_back.line.words));
+      await tour.settle(80);
+      expect(r.href, 'b');
+    });
+  });
+
+  testWidgets('Seen on the page, it isn’t in Look back', (tester) async {
+    final quiet = SampleQuiet(_asked);
+    await read(tester, quiet, (tour, r) async {
+      await toEnd(tour, r);
+      expect(quiet.told, ['q1 shown']);
+      await looksBack(tour, r);
+      expect(find.text(_asked.words).hitTestable(), findsNothing);
     });
   });
 

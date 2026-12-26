@@ -58,6 +58,30 @@ bool countsDown(ReadingSession r) {
   return number != null || name.isNotEmpty;
 }
 
+({int? number, String? name}) chapterCalled(ReadingSession r, int number) {
+  final printed = r.printed;
+  final place = printed == null
+      ? switch (r.edition.chapters.indexWhere(
+          (href) => r.chapter(href) == number,
+        )) {
+          < 0 => null,
+          final section => (section, 0),
+        }
+      : switch (printed.all
+            .where((one) => one.number == number)
+            .firstOrNull
+            ?.from) {
+          final from? => (from.section, from.offset),
+          null => null,
+        };
+  if (place == null) return (number: number, name: null);
+  final (number: said, :name, counted: _) = _chapter(r, place);
+  final heard = chapterHeading(name)?.number ?? said;
+  return heard == null && name.isNotEmpty
+      ? (number: null, name: name)
+      : (number: heard ?? number, name: null);
+}
+
 String? chapterLine(
   ReaderStrings words,
   ReadingSession r, [

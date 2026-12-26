@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'named_line.dart';
 import 'press.dart';
 import 'surfaces.dart';
 import 'tokens.dart';
@@ -16,17 +17,19 @@ class QuietQuestion extends StatelessWidget {
     required this.after,
     this.about,
     this.chosen,
+    this.own = _plain,
     super.key,
   });
   final String words, stopping, after;
-  final String? about;
+  final ({String name, String Function(String name) said})? about;
   final List<String> choices;
   final int? chosen;
   final Color ink;
   final ValueChanged<int> choose;
   final VoidCallback stop;
+  final Widget Function(Widget button) own;
 
-  static const _tall = 40.0;
+  static Widget _plain(Widget button) => button;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -34,7 +37,14 @@ class QuietQuestion extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       if (about case final about?) ...[
-        QuietWords(about, ink, faint: true),
+        NamedLine(
+          about.name,
+          15,
+          line: about.said,
+          color: ink.withValues(alpha: .66),
+          phone: PhoneText.second,
+          height: 1.35,
+        ),
         const SizedBox(height: 4),
       ],
       QuietWords(words, ink),
@@ -42,22 +52,26 @@ class QuietQuestion extends StatelessWidget {
       Wrap(
         spacing: 8,
         runSpacing: 8,
-        children: [for (final (i, choice) in choices.indexed) _pill(i, choice)],
+        children: [
+          for (final (i, choice) in choices.indexed) own(_pill(i, choice)),
+        ],
       ),
       if (chosen == null)
-        Press(
-          stopping,
-          stop,
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: UiSize.iconButton),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor: 1,
-              heightFactor: 1,
-              child: QuietWords(stopping, ink, faint: true),
+        own(
+          Press(
+            stopping,
+            stop,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: UiSize.iconButton),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 1,
+                heightFactor: 1,
+                child: QuietWords(stopping, ink, faint: true),
+              ),
             ),
+            radius: 10,
           ),
-          radius: 10,
         )
       else
         ConstrainedBox(
@@ -85,16 +99,20 @@ class QuietQuestion extends StatelessWidget {
         feel: true,
         AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          constraints: const BoxConstraints(minHeight: _tall),
+          constraints: const BoxConstraints(minHeight: UiSize.iconButton),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
           decoration: pane(fill: ink.withValues(alpha: picked ? .24 : .09)),
-          child: text(
-            choice,
-            16,
-            color: ink,
-            weight: FontWeight.w500,
-            phone: PhoneText.body,
-            height: 1.25,
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: text(
+              choice,
+              16,
+              color: ink,
+              weight: FontWeight.w500,
+              phone: PhoneText.body,
+              height: 1.25,
+            ),
           ),
         ),
       ),

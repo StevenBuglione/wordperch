@@ -14,7 +14,10 @@ import 'front/couch/look.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'looking_back/couch.dart';
+import 'looking_back/heading.dart';
 import 'past_chapter.dart';
+import 'quiet/desk.dart';
+import 'quiet/waiting.dart';
 import 'study/book_intro.dart';
 import 'study/phone_page.dart';
 import 'test_me/open.dart';
@@ -26,6 +29,7 @@ class Debrief extends StatefulWidget {
     this.chapter,
     this.read, {
     this.keep,
+    this.quiet,
     super.key,
   });
   final LibrarySession session;
@@ -33,6 +37,7 @@ class Debrief extends StatefulWidget {
   final PastChapter chapter;
   final void Function(String href, int offset) read;
   final VoidCallback? keep;
+  final QuietDesk? quiet;
   @override
   State<Debrief> createState() => _Debrief();
 }
@@ -159,7 +164,12 @@ class _Debrief extends State<Debrief> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          text(item['title'] as String, tv ? 22 : 15, lines: 2, bold: true),
+          text(
+            headingOf(context.words, item),
+            tv ? 22 : 15,
+            lines: 2,
+            bold: true,
+          ),
           gap(short ? 6 : 12),
           text(
             (item['shown'] ?? item['quote']) as String,
@@ -223,6 +233,15 @@ class _Debrief extends State<Debrief> {
       ),
     );
   }
+
+  Widget? _waiting() => switch (widget.quiet) {
+    final desk? => QuietWaiting(
+      desk,
+      widget.chapter,
+      go: (href, start) async => widget.read(href, start),
+    ),
+    null => null,
+  };
 
   Widget _couch(BuildContext context) => CouchPage(
     widget.session,
@@ -322,6 +341,7 @@ class _Debrief extends State<Debrief> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          ?_waiting(),
                           text(
                             context.words.studyChapterComplete,
                             27,
@@ -377,6 +397,7 @@ class _Debrief extends State<Debrief> {
                               phone: PhoneText.lead,
                             ),
                           gap(d.short ? 6 : 18),
+                          ?_waiting(),
                           if (!phone && met.isNotEmpty) ...[
                             Text(
                               context.words.studyDebriefMet(met.join(', ')),

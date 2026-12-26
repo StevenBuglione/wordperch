@@ -1132,8 +1132,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           : (
               found: (chapter) =>
                   hasReview(widget.session, widget.book, chapter),
-              open: (context, chapter) =>
-                  showReview(context, widget.session, widget.book, chapter),
+              open: (context, chapter) => showReview(
+                context,
+                widget.session,
+                widget.book,
+                chapter,
+                quiet: _quiet,
+              ),
             ),
     ),
   );
@@ -1439,7 +1444,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           desk,
           section,
           here: here,
-          go: load,
+          go: (href, offset) => readAt(c, r, (href, offset)),
         ),
         null => null,
       },
