@@ -158,8 +158,8 @@ class WideFrame extends StatelessWidget {
                       else
                         Positioned(
                           top: first + _drop,
-                          left: 120,
-                          right: 120,
+                          left: drop > 0 ? edge : 120,
+                          right: drop > 0 ? edge : 120,
                           child: Center(
                             child: _turn(
                               2,
