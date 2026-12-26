@@ -6,6 +6,7 @@ import '../../../data/catalog.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/couch/film_window.dart';
+import '../../../ui/couch/soft_shade.dart';
 import '../../../ui/text_ruler.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../library_session.dart';
@@ -153,7 +154,7 @@ class _Standing extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     clipBehavior: Clip.none,
     children: [
-      const Positioned.fill(child: GoingPart(child: _Shade())),
+      const Positioned.fill(child: GoingPart(child: SoftShade())),
       GoingPart(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
@@ -161,24 +162,6 @@ class _Standing extends StatelessWidget {
         ),
       ),
     ],
-  );
-}
-
-class _Shade extends StatelessWidget {
-  const _Shade();
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(14),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x8c000000),
-          blurRadius: 110,
-          offset: Offset(0, 50),
-        ),
-      ],
-    ),
   );
 }
 
