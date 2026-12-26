@@ -54,6 +54,8 @@ FrontServer _server() => FrontServer(
       _row('because', 'Because you read Tide 2', 'Like the last', 36),
       _row('season', 'For winter evenings', "It's winter", 39),
       _row('season', 'Holiday reads', 'Christmas is on December 25', 42),
+      _row('season', 'Holiday reads', "It's still the holidays", 42),
+      _row('season', 'A fresh start', "It's a new year", 45),
     ],
   },
   found: {

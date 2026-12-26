@@ -170,8 +170,10 @@ impl Theme {
         Window { from, peak, to }
     }
 
-    pub fn why(&self, window: &Window) -> String {
+    pub fn why(&self, window: &Window, day: Date) -> String {
         match self.id {
+            "holiday" if day > Date::of(window.to.year(), 12, 25) => "It's still the holidays".into(),
+            "new-year" if day > Date::of(window.to.year(), 1, 1) => "It's a new year".into(),
             "halloween" => "Halloween is on October 31".into(),
             "thanksgiving" => format!("Thanksgiving is on {}", window.to.month_day()),
             "holiday" => "Christmas is on December 25".into(),
@@ -238,7 +240,7 @@ pub fn active(day: Date, owner: &[OwnerDate], off: &[String]) -> Vec<Active> {
                 id: t.id.into(),
                 tag: Some(t.tag),
                 title: t.title.into(),
-                why: t.why(&w),
+                why: t.why(&w, day),
                 words: t.words(),
                 accent: t.accent,
                 lead: w.leads(day),
@@ -275,7 +277,7 @@ pub fn pinned(id: &str, day: Date, owner: &[OwnerDate]) -> Option<Active> {
         id: t.id.into(),
         tag: Some(t.tag),
         title: t.title.into(),
-        why: if w.covers(day) { t.why(&w) } else { PINNED.into() },
+        why: if w.covers(day) { t.why(&w, day) } else { PINNED.into() },
         words: t.words(),
         accent: t.accent,
         lead: false,
@@ -341,6 +343,33 @@ mod tests {
         let new_year = active(day("2027-01-03"), &[], &["winter".to_owned()]);
         assert_eq!(new_year[0].id, "new-year");
         assert_eq!(upcoming(&THEMES[0], day("2026-12-18")).from.to_string(), "2027-10-01");
+    }
+
+    #[test]
+    fn a_line_never_speaks_of_a_past_day_as_ahead() {
+        let line = |on: &str, id: &str| {
+            let shown = active(day(on), &[], &[]);
+            shown.into_iter().find(|a| a.id == id).map(|a| a.why)
+        };
+        for (on, id, why) in [
+            ("2026-12-24", "holiday", Some("Christmas is on December 25")),
+            ("2026-12-25", "holiday", Some("Christmas is on December 25")),
+            ("2026-12-26", "holiday", Some("It's still the holidays")),
+            ("2026-12-27", "holiday", None),
+            ("2026-12-31", "new-year", Some("A new year begins on January 1")),
+            ("2027-01-01", "new-year", Some("A new year begins on January 1")),
+            ("2027-01-02", "new-year", Some("It's a new year")),
+            ("2027-01-10", "new-year", Some("It's a new year")),
+            ("2027-01-11", "new-year", None),
+            ("2026-10-31", "halloween", Some("Halloween is on October 31")),
+            ("2026-11-01", "halloween", None),
+            ("2026-11-27", "thanksgiving", None),
+            ("2027-02-15", "valentines", None),
+        ] {
+            assert_eq!(line(on, id).as_deref(), why, "{id} on {on}");
+        }
+        let pin = pinned("holiday", day("2026-12-26"), &[]).map(|a| a.why);
+        assert_eq!(pin.as_deref(), Some("It's still the holidays"));
     }
 
     #[test]

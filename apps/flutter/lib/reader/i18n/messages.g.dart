@@ -2752,6 +2752,8 @@ class ReaderStrings {
   String librarySeasonHalloweenOn(Object? v1) => _language == 'es' ? "Halloween es el $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ĥåļļöŵééñ îš öñ $v1 ŏñé ţ⟧" : "Halloween is on $v1";
   String get librarySeasonHoliday => _language == 'es' ? "Lecturas navideñas" : kDebugMode && _language == 'en-XA' ? "⟦Ĥöļîđåý ŕéåđš ŏñé⟧" : "Holiday reads";
   String get librarySeasonItIsAutumn => _language == 'es' ? "Es otoño" : kDebugMode && _language == 'en-XA' ? "⟦Îţ’š åûţûɱñ ŏñé⟧" : "It’s autumn";
+  String get librarySeasonItIsHolidays => _language == 'es' ? "Todavía son fiestas" : kDebugMode && _language == 'en-XA' ? "⟦Îţ’š šţîļļ ţĥé ĥöļîđåýš ŏñé ţŵŏ⟧" : "It’s still the holidays";
+  String get librarySeasonItIsNewYear => _language == 'es' ? "Es año nuevo" : kDebugMode && _language == 'en-XA' ? "⟦Îţ’š å ñéŵ ýéåŕ ŏñé⟧" : "It’s a new year";
   String get librarySeasonItIsSchool => _language == 'es' ? "Es época de volver a clase" : kDebugMode && _language == 'en-XA' ? "⟦Îţ’š ƀåçķ-ţö-šçĥööļ šéåšöñ ŏñé ţŵŏ⟧" : "It’s back-to-school season";
   String get librarySeasonItIsSpring => _language == 'es' ? "Es primavera" : kDebugMode && _language == 'en-XA' ? "⟦Îţ’š šþŕîñĝ ŏñé⟧" : "It’s spring";
   String get librarySeasonItIsSummer => _language == 'es' ? "Es verano" : kDebugMode && _language == 'en-XA' ? "⟦Îţ’š šûɱɱéŕ ŏñé⟧" : "It’s summer";

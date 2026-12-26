@@ -622,6 +622,8 @@
     <string name="library_season_new_year_on">El año nuevo empieza el %1$s</string>
     <string name="library_season_valentines_on">San Valentín es el %1$s</string>
     <string name="library_season_it_is_school">Es época de volver a clase</string>
+    <string name="library_season_it_is_holidays">Todavía son fiestas</string>
+    <string name="library_season_it_is_new_year">Es año nuevo</string>
     <string name="library_season_it_is_winter">Es invierno</string>
     <string name="library_season_it_is_spring">Es primavera</string>
     <string name="library_season_it_is_summer">Es verano</string>

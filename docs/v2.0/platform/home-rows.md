@@ -58,7 +58,7 @@ Editions are saved, so an edition is the same for everyone on that day. A reader
 
 ### Themes
 
-US holidays ramp up. Each shows from the start of its window, leads the themed rows from its peak, and is gone the day after.
+US holidays ramp up. Each shows from the start of its window, leads the themed rows from its peak, and is gone the day after. Holiday reads and A fresh start stay on after their day, and their line then says "It's still the holidays" and "It's a new year" instead of naming the date.
 
 | Theme | Window | Leads from |
 | --- | --- | --- |
