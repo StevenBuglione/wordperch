@@ -193,14 +193,21 @@ The authenticated client keeps the grant out of the audio channel. It requests a
 
 Use the next unused migration versions after [the existing migrations](../../../crates/store/migrations). V48 introduced reading study, V49 added Intelligence preferences and V50 added card schedules. V51 binds temporary voice bookmark permissions to a reader session and references the saved bookmark without copying speech or book text. Keep applied migrations immutable. Add constraints and indexes for principal, source generation, connection revision, active state and due work. All new identifiers are opaque. Use the existing reader identity and cascade policy for deletion.
 
-| Proposed record | Key data and invariant |
+The first table is what was built. The second was proposed for a runtime on the reader's own device, which [was retired](implementation.md#device-side-runtime-retired-2026-12-17). None of its records exist: a connected account is a slot in the reader's [credential vault](../platform/credential-vault.md), an admin's yes is the installed plugin, and a reader's yes is kept with their preferences.
+
+| Record | Key data and invariant |
+| --- | --- |
+| `ai_book_hidden`, view `ai_private_book` | When each private book was last made private, kept by triggers on `ai_book_policy` (V109), and the private books under every id they go by. Every check reads the view. |
+| `ai_preference`, `ai_book_policy` | Per-reader default, feature mapping, favorites, local-only override, optional cost limits and optimistic revision. A preference cannot create a grant. |
+| `ai_operation` | Unique principal and operation ID, keyed request digest, selected account reference, exact model and reported revision if available, task/recipe version, attempt fence, reservation, provider receipt if safe, outcome, expiry and reported or estimated usage. No raw evidence. |
+| `ai_card_review`, `ai_card_action` | Next review time, review revision and last operation of a card, distinct from quiz session state. |
+
+| Proposed, not built | Key data and invariant |
 | --- | --- |
 | `ai_runtime`, `ai_connection` | Server installation, owning principal or approved household scope, runtime public key, adapter, opaque binding, allowed tasks, policy revision, status and revoked time. Personal secret material lives only in the runtime key store. Service credentials use a separately provisioned operator secret reference. |
 | `ai_grant`, `ai_consent` | Distinct owner permission and reader disclosure. Bind to connection revision, principal, destination including upstream, data categories, task family, book/edition scope, interactive or scheduled permission and expiry. Consume single-use consent atomically. |
-| `ai_book_hidden`, view `ai_private_book` | When each private book was last made private, kept by triggers on `ai_book_policy` (V109), and the private books under every id they go by. Every check reads the view. |
-| `ai_preference`, `ai_book_policy` | Per-reader default, feature mapping, favorites, local-only override, optional cost limits and optimistic revision. A preference cannot create a grant. |
-| `ai_operation`, `ai_usage` | Unique principal and operation ID, keyed request digest, selected account reference, exact model and reported revision if available, task/recipe version, attempt fence, reservation, provider receipt if safe, outcome, expiry and reported or estimated usage. No raw evidence. |
-| `ai_job_binding`, `ai_card_review` | Associate existing job/occurrence IDs with a pinned choice and grant revision. Keep next review time, review revision and last operation distinct from quiz session state. |
+| `ai_job_binding` | Associate existing job/occurrence IDs with a pinned choice and grant revision. |
+| `ai_usage` | Usage apart from the receipt. `ai_operation` holds it instead. |
 
 1. **Expand first.** Import V21/V25 `local_provider_grant` records only for exact known profiles and matching reader identities. Preserve `can_schedule` separately. Keep unresolved or remote profiles disabled for review. Never infer cloud consent from `remoteConsent`, a CLI installation, a previous successful job or an environment variable.
 2. **Cut over safely.** During migration use a single grant writer, project revocations to both views in one transaction and use the more restrictive decision on mismatch. Preserve V26 metadata provenance, V36 history and V48 quiz state. Pause unresolved queued work, preserve terminal receipts and fence old workers. Do not independently dispatch through old and new registries.

@@ -1,6 +1,6 @@
 # WordPerch Intelligence implementation and verification
 
-December 13, 2026 · [Support by device](support.md), [where personal requests may run](personal-routes.md), [personal account preview](personal-accounts.md) and a [separate sign-in lab](provider-lab.md)
+Reviewed December 26, 2026 · [Support by device](support.md), [where personal requests may run](personal-routes.md), [personal account preview](personal-accounts.md) and a [separate sign-in lab](provider-lab.md)
 
 The [delivery plan](../11-intelligence.md) describes the intended release. This page records what has been implemented and verified for WordPerch 2.0 on `main`. See the [live API contract](../../../contracts/v2/setup.openapi.json) for the routes that exist today. The [AI interactions inventory](ai-interactions-inventory.md) lists every process that sends text or audio to a model, with its trigger, route, provider, streaming, Stop and where its status shows. [AI tasks](ai-tasks.md) is the one store, stream and Stop that every such process now reports to (#212).
 
@@ -17,7 +17,7 @@ The [delivery plan](../11-intelligence.md) describes the intended release. This 
 | [Reader conversation controls](qualification.md#reader-conversation-controls) | Catalog and tests only | Talk about the passage on screen, with stop, follow-up, text only and recovery, against a simulated transport. Shipping readers have no transport, so Talk stays hidden. |
 | Chats and study with a reader's Claude or ChatGPT plan | Enabled for the household at the owner's request, December 22, 2026 | Both vendor programs run Explain, Ask, Quiz, Recap, X-Ray and Word help through the reader's own sign-in, each in its sandbox. A chat needs no book: it sends the conversation and no passages, and its receipt names no book. A chat with no model picked uses the reader's default account, then the first connected one. |
 | ChatGPT models | From the installed Codex | The picker lists the models the installed Codex names itself (`codex debug models --bundled`, no account or network). After a reader's first request it lists the ones Codex kept for that account. |
-| Personal inference on real books, production voice and TV companion approvals | Disabled | Shipping clients cannot access a subscription or use a paid fallback. |
+| Requests sent by a phone, browser or TV itself | Disabled | A client never holds a plan or a key. Every request goes through the server, on the reader's own sign-in in the server's vault, with no paid fallback. |
 
 The browser uses the [Flutter web reader](../../contributing/flutter-client.md) at `/reader/`. Use `/reader/#/settings/intelligence` for a direct link.
 
@@ -326,7 +326,24 @@ The integration script runs a synthetic Kavita endpoint and the packaged server 
 
 The [qualification matrix](qualification.md) remains the release gate. Playground renders cover portrait and landscape phone, tablet, browser and TV dimensions. They do not qualify physical controls, accessibility services, Safari, iOS or iPadOS. Chromium with a disposable server checks the real web build separately.
 
+### The checks on `main`
+
+December 26, 2026 · `main` at [5dca166e3](https://github.com/StevenBuglione/wordperch/commit/5dca166e3af0c1f60283e18966a04f7d56a9da29) · Linux x86_64
+
+The full gate passed on this commit. It runs for every commit on `main` with `tools/dev/main-gate`, so later commits have later counts.
+
+| Suite | Passed |
+| --- | --- |
+| Rust server and its crates | 4,370, with 38 skipped |
+| Flutter reader | 5,860 |
+| Flutter reader, drawn with Impeller | 48 |
+| Web reader in a browser | 11 |
+
+These tests use stand-ins for every provider. They show that the code does what this page says. They qualify no account: for that see [qualification](qualification.md), whose status didn't change with this review.
+
 ## Local verification record
+
+**History.** This record and the two sections below it describe working trees from December 12 and 13, 2026, before the Rust server ([rewrite](../platform/rust-server.md)) and before the [device-side runtime was retired](#device-side-runtime-retired-2026-12-17). Their counts, commands and suites are kept as evidence of what was seen then. Read [the checks on `main`](#the-checks-on-main) for today.
 
 December 12, 2026 · `codex/premium-reader` working tree based on `c117cdd` · Linux x86_64
 
@@ -389,11 +406,15 @@ The [sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source/
 
 ### Where to resume
 
+**History.** Written on December 13, 2026 for the desktop preview, which is gone. Open work is on the [board](../../contributing/planning.md).
+
 Start with the [saved-passage evidence and remaining gates](qualification.md#retired-device-side-checks). The personal desktop preview now uses the saved preference. [Issue 46](qualification.md#retired-device-side-checks) verified the installed app, its persisted account and the native approval together across restarts, a locked vault, expiry and revocation on December 13, 2026. Next, report a locked vault as locked instead of signed out, then reassess eligibility for each distribution. Keep household and release paths closed.
 
 The current model picker and local study routes cover parts of AI-01 through AI-04 and AI-09. Prepared local requests cover Explain, Recap and Quiz. Ask and word help still use their existing grant-checked routes. Keep personal dispatch disabled until independent credential, consent and destination checks pass. The AI-05 connector proves ephemeral pairing and task approval. The [paired reader trial](provider-lab.md#retired-device-side-previews) verified one approved response, duplicate suppression and revocation. The separate desktop approval window worked for the fixed sample. The [Notes practice flow](provider-lab.md#retired-device-side-previews) extends it to an actual placed highlight in a disposable book with no account or billable model. Validate the release package and account lifecycle independently before everyday use. The desktop vault and local identity flows have fixture coverage. One [local ChatGPT sign-in and synthetic Explain](provider-lab.md) passed after two rejected results. The check ended with session revocation. Do not treat a past approval as authority for another request. Continue with activation controls, grounding, disclosure, revocation and billing checks before qualifying any general use. AI-06 through AI-08 remain gated. For AI-10, verify the save and review loop on paired hardware. [IQ-18](qualification.md#independent-browser-profiles) covers separate desktop profiles, tab eviction, storage exhaustion and an isolated virtual LAN. Check mobile Safari process eviction and standalone storage separately. A new round still needs a connection. Cross-provider comparison, measured recommendations beyond reviewed Explain packs, provider-reported usage and reconciliation of external charges remain open against the [acceptance matrix](qualification.md). Rehearse remote rollback separately before any external release.
 
 ## Provider review on December 12, 2026
+
+**History.** [What can run](#what-can-run) and the dated records in [providers.md](providers.md) hold the current decisions.
 
 | Candidate | Decision for this distribution | Evidence still needed |
 | --- | --- | --- |
