@@ -5,6 +5,10 @@ import '../../ui/adaptive.dart';
 import '../chat/phone_passage.dart';
 import '../composer/hub.dart';
 import '../composer/open_book.dart' show PagePassage;
+import '../device_style.dart';
+import '../display_options.dart';
+import '../page_tone.dart';
+import '../reading_session.dart';
 import 'leave.dart';
 import 'room.dart';
 
@@ -20,18 +24,36 @@ class PageSpread extends InheritedWidget {
   bool updateShouldNotify(PageSpread old) => old.two != two;
 }
 
+class BesideLook {
+  const BesideLook._(this.paper, this.tone);
+
+  factory BesideLook.of(BuildContext context, ReadingSession? reader) {
+    final paper = switch (reader) {
+      final r? when !r.focus && !r.playing => PageTone.of(
+        context,
+        r,
+      ).palette(context).background,
+      _ => Colors.black,
+    };
+    return BesideLook._(paper, pageControlsTone(context, paper));
+  }
+
+  final Color paper;
+  final Tones tone;
+}
+
 class BesideTalk extends StatefulWidget {
   const BesideTalk({
     required this.hub,
     required this.passage,
     required this.leave,
     required this.turned,
-    required this.paper,
+    required this.look,
     required this.child,
     super.key,
   });
   final ChatHub? hub;
-  final Color paper;
+  final BesideLook look;
   final PagePassage? passage;
   final VoidCallback leave, turned;
   final Widget child;
@@ -56,7 +78,7 @@ class _BesideTalk extends State<BesideTalk> {
   @override
   Widget build(BuildContext context) {
     if (!displayOf(context).roomy) return widget.child;
-    final BesideTalk(:hub, :passage, :leave, :paper, :child) = widget;
+    final BesideTalk(:hub, :passage, :leave, :look, :child) = widget;
     final around = MediaQuery.of(context);
     final room = WideRoom(around.size.width);
     final open = hub != null;
@@ -84,7 +106,7 @@ class _BesideTalk extends State<BesideTalk> {
           : around.viewPadding.copyWith(bottom: 0),
     );
     return ColoredBox(
-      color: open ? paper : Colors.transparent,
+      color: open ? look.paper : Colors.transparent,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -120,7 +142,7 @@ class _BesideTalk extends State<BesideTalk> {
             height: panel.height,
             child: hub == null
                 ? const SizedBox.shrink()
-                : _Panel(hub, panel, leave),
+                : _Panel(hub, panel, leave, look.tone),
           ),
         ],
       ),
@@ -132,7 +154,8 @@ class _BesideTalk extends State<BesideTalk> {
 }
 
 class _Panel extends StatelessWidget {
-  const _Panel(this.hub, this.size, this.leave);
+  const _Panel(this.hub, this.size, this.leave, this.tone);
+  final Tones tone;
   final ChatHub hub;
   final Size size;
   final VoidCallback leave;
@@ -141,7 +164,6 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = Tones.phoneDark;
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(_radius),
       side: BorderSide(color: tone.ink.withValues(alpha: .13), width: .7),
@@ -172,7 +194,10 @@ class _Panel extends StatelessWidget {
               leave,
               child: ToneScope(
                 tone,
-                child: ChatRoute.within(hub, leave: leave),
+                child: Theme(
+                  data: readerTheme(tone, phone: true),
+                  child: ChatRoute.within(hub, leave: leave),
+                ),
               ),
             ),
           ),

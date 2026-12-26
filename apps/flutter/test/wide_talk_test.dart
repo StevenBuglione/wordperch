@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/composer/hub.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
@@ -18,9 +19,12 @@ void main() {
   Future<void> asking(
     WidgetTester tester,
     Size screen,
-    Future<void> Function(PhoneTour tour, ReadingSession reader) body,
-  ) => PhoneTour.run(
+    Future<void> Function(PhoneTour tour, ReadingSession reader) body, {
+    String appearance = 'DARK',
+  }) => PhoneTour.run(
     tester,
+    appearance: appearance,
+    settings: {if (appearance == 'PAPER') 'reader.theme': 'paper'},
     screen: screen,
     around: (app, library) {
       final talks = PreviewTalks(() => library.books);
@@ -58,6 +62,25 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     });
+  }
+
+  for (final (appearance, tone) in [
+    ('DARK', Tones.phoneDark),
+    ('PAPER', Tones.paper),
+    ('CONTRAST', Tones.contrast),
+  ]) {
+    testWidgets(
+      'the conversation is as light or dark as the page, $appearance',
+      (tester) async {
+        await asking(tester, const Size(1194, 834), appearance: appearance, (
+          tour,
+          reader,
+        ) async {
+          expect(Tones.of(tester.element(find.byType(ChatRoute))), same(tone));
+          expect(tester.takeException(), isNull);
+        });
+      },
+    );
   }
 
   testWidgets(

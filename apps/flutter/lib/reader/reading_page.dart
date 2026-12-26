@@ -32,7 +32,6 @@ import 'composer/switch.dart';
 import 'corners/host.dart';
 import 'couch/music.dart';
 import 'device_style.dart';
-import 'display_options.dart';
 import 'finished_book.dart';
 import 'focus/next.dart';
 import 'focus/turn_stage.dart';
@@ -1073,13 +1072,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           passage: _asked,
           leave: _alone,
           turned: _pageKeys.requestFocus,
-          paper: switch (reader) {
-            final r? when !r.focus && !r.playing => PageTone.of(
-              context,
-              r,
-            ).palette(context).background,
-            _ => Colors.black,
-          },
+          look: BesideLook.of(context, reader),
           child: ReaderAskHost(
             widget.session,
             widget.book,
