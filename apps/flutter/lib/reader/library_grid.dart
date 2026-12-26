@@ -387,7 +387,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
             },
           ),
         )
-      : CoverGrid(widget.session, books, widget.open);
+      : CoverGrid(widget.session, books, widget.open, framed: true);
 
   Widget footing(double below, {bool more = true}) => SliverToBoxAdapter(
     child: Center(
