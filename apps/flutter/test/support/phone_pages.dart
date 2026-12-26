@@ -52,6 +52,7 @@ import 'author_sources.dart';
 import 'backup_pages.dart';
 import 'film_pages.dart';
 import 'front_library.dart';
+import 'kavita_move.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'page_measure.dart';
@@ -835,6 +836,11 @@ final phonePages = <PhonePage>[
   _server('No files waiting', 'libraries', [
     'Files waiting to be added',
   ], nothingWaiting),
+  PhonePage('Moving to another Kavita', (tour) async {
+    await tour.visit(['admin', 'libraries']);
+    await tour.tap('Move to another Kavita');
+    await reviewNewKavita(tour, 'Check the new Kavita');
+  }, replies: kavitaMoveReplies),
   for (final one in [...authorScenarios, ...tidyScenarios])
     _server(one.name, 'libraries', one.inside, one.replies),
   _server('Invite someone', 'readers', ['Invite someone']),
