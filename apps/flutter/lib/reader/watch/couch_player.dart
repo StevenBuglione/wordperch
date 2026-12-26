@@ -17,6 +17,7 @@ import '../tv/pause/line.dart';
 import '../tv/pause/view.dart';
 import '../tv/side.dart';
 import 'film_on_tv.dart';
+import 'film_outside.dart';
 import 'film_panels.dart';
 import 'film_screen.dart';
 import 'next_card.dart';
@@ -51,6 +52,11 @@ class _CouchPlayerState extends State<CouchPlayer>
   final _nextNode = FocusScopeNode(debugLabel: 'the next episode');
   bool _offers = false;
   late final _told = FilmOnTv(watching, resume: _resume);
+  late final _outside = FilmOutside(
+    _told,
+    widget.session.films,
+    widget.session.sounding,
+  );
   final _held = HeldKey();
   late final _open = AnimationController(vsync: this);
   Timer? _brief;
@@ -100,6 +106,7 @@ class _CouchPlayerState extends State<CouchPlayer>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _outside.speak(context.words);
     _open
       ..duration = motion(context, 320)
       ..reverseDuration = motion(context, 220);
@@ -107,6 +114,7 @@ class _CouchPlayerState extends State<CouchPlayer>
 
   @override
   void dispose() {
+    _outside.dispose();
     widget.session.sounding.removeListener(_yield);
     _brief?.cancel();
     widget.session.leaveFilmOnTv(_told);

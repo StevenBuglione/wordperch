@@ -6,6 +6,7 @@ import 'package:wordperch_playground/reader/listen_controller.dart';
 import 'package:wordperch_playground/reader/listening_dock.dart';
 import 'package:wordperch_playground/reader/now_playing.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
+import 'package:wordperch_playground/speech/music_output.dart';
 import 'package:wordperch_playground/speech/speaker.dart';
 import 'package:wordperch_playground/studio/fixture.dart';
 
@@ -108,6 +109,94 @@ void main() {
     await t.pump();
     expect(handedOver, ['clear']);
     expect(sent.last.method, 'clear');
+    messenger.setMockMethodCallHandler(NowPlaying.channel, null);
+    await t.pump(const Duration(minutes: 6));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('A film holds the lock screen until it is closed', (t) async {
+    final sent = <MethodCall>[];
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(NowPlaying.channel, (call) async {
+      sent.add(call);
+      return null;
+    });
+    Future<void> press(String name, [Object? value]) async {
+      await messenger.handlePlatformMessage(
+        NowPlaying.channel.name,
+        NowPlaying.channel.codec.encodeMethodCall(MethodCall(name, value)),
+        (_) {},
+      );
+      await t.pump();
+    }
+
+    Map<Object?, Object?> shown() => sent.last.arguments as Map;
+
+    final source = await ReadingSession.open(fixture(), 'u', 'test', null);
+    final player = ListenController(source, engine: _Voice());
+    player.showOutside(
+      () => NowPlaying(player, () => 'Chapter', () async => null),
+    );
+    player.toggle();
+    await t.pump();
+    player.pause();
+    await t.pump();
+    expect(shown()['title'], 'Chapter');
+
+    final heard = <Object>[];
+    final film = FilmNowPlaying()
+      ..onSignal = heard.add
+      ..onSeek = heard.add
+      ..show((
+        title: 'The Lamp Room',
+        artist: null,
+        cover: null,
+        playing: true,
+        more: false,
+        seconds: 60,
+        length: 6720,
+        next: '',
+        play: '',
+        pause: '',
+        heading: '',
+        back: '',
+        ahead: '',
+      ));
+    expect(shown()['title'], 'The Lamp Room');
+    expect((shown()['back'], shown()['ahead']), (10, 10));
+    expect(shown()['artwork'], isEmpty);
+    for (final name in ['play', 'pause', 'toggle', 'resume']) {
+      await press(name);
+    }
+    await press('skip', -10.0);
+    await press('skip', 10.0);
+    await press('seek', .5);
+    expect(heard, [
+      MusicSignal.play,
+      MusicSignal.pause,
+      MusicSignal.toggle,
+      MusicSignal.back,
+      MusicSignal.ahead,
+      3360.0,
+    ]);
+    expect(player.canPause, isFalse);
+    expect(shown()['title'], 'The Lamp Room');
+
+    film.dispose();
+    expect(shown()['title'], 'Chapter');
+    expect(shown()['playing'], isFalse);
+    expect(shown()['artwork'], isEmpty);
+    expect(NowPlaying.shown.value, isTrue);
+    await press('play');
+    expect(player.playing, isTrue);
+    expect(heard.length, 6);
+
+    final dock = ListeningDock()..park((book: _book, player: player));
+    final next = FilmNowPlaying();
+    dock.dispose();
+    expect(sent.last.method, 'show');
+    next.dispose();
+    expect(sent.last.method, 'clear');
+    expect(NowPlaying.shown.value, isFalse);
     messenger.setMockMethodCallHandler(NowPlaying.channel, null);
     await t.pump(const Duration(minutes: 6));
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));

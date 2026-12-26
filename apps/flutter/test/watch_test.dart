@@ -15,6 +15,8 @@ import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/reader/watch/open.dart';
 import 'package:wordperch_playground/reader/watch/phone_rows.dart';
 import 'package:wordperch_playground/reader/watch/picture.dart';
+import 'package:wordperch_playground/speech/music_output.dart';
+import 'package:wordperch_playground/speech/native_music.dart';
 import 'package:wordperch_playground/studio/library.dart'
     show StudioLibrary, jsonReply;
 import 'package:wordperch_playground/ui/couch/glass.dart';
@@ -527,6 +529,40 @@ void main() {
       });
     }
 
+    _visit('a film started on the lock screen goes on when the phone wakes', (
+      scene,
+    ) async {
+      final app = scene.tester.binding;
+      await scene.play('lamp');
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        app.handleAppLifecycleStateChanged(state);
+      }
+      expect(scene.player.state, FilmState.paused);
+      await scene.player.play();
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        app.handleAppLifecycleStateChanged(state);
+      }
+      expect(scene.player.state, FilmState.playing);
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        app.handleAppLifecycleStateChanged(state);
+      }
+      expect(scene.player.state, FilmState.playing);
+      await scene.tour.settle();
+    });
+
     _visit('offers no subtitles where the film has none', (scene) async {
       await scene.play('lamp');
       expect(find.bySemanticsLabel('Pause'), findsOneWidget);
@@ -649,6 +685,63 @@ void main() {
       expect(scene.player.state, FilmState.paused);
       recording.pause();
       dock.take();
+    });
+
+    _visit('the buttons outside the app play the film on $where', tv: tv, (
+      scene,
+    ) async {
+      final messenger = scene.tester.binding.defaultBinaryMessenger;
+      final sent = <MethodCall>[];
+      messenger.setMockMethodCallHandler(NativeMusic.channel, (call) async {
+        sent.add(call);
+        return null;
+      });
+      Future<void> press(
+        String name, [
+        Map<String, Object?> values = const {},
+      ]) async {
+        await messenger.handlePlatformMessage(
+          NativeMusic.channel.name,
+          NativeMusic.channel.codec.encodeMethodCall(MethodCall(name, values)),
+          (_) {},
+        );
+        await scene.tour.settle();
+      }
+
+      Map<Object?, Object?> shown() =>
+          sent.lastWhere((call) => call.method == 'show').arguments as Map;
+
+      final book = NativeMusic(), pressed = <MusicSignal>[];
+      book.onSignal = pressed.add;
+      await scene.play('brass-3');
+      expect(
+        (shown()['title'], shown()['artist']),
+        ('Borrowed Time', 'The Brass Hour'),
+      );
+      expect((shown()['playing'], shown()['film']), (true, true));
+      expect(shown()['backLabel'], 'Back 10 seconds');
+
+      await press('pause');
+      expect(scene.player.state, FilmState.paused);
+      expect(shown()['playing'], isFalse);
+      await press('toggle');
+      expect(scene.player.state, FilmState.playing);
+      final at = scene.player.at;
+      await press('ahead');
+      expect(scene.player.at, at + Watching.stride);
+      await press('back');
+      expect(scene.player.at, at);
+      await press('seek', {'seek': 600.0});
+      expect(scene.player.at, const Duration(minutes: 10));
+      expect(pressed, isEmpty);
+
+      Navigator.of(scene.tour.context, rootNavigator: true).pop();
+      await scene.tour.settle();
+      expect(sent.last.method, 'dispose');
+      await press('play');
+      expect(pressed, [MusicSignal.play]);
+      book.dispose();
+      messenger.setMockMethodCallHandler(NativeMusic.channel, null);
     });
   }
 

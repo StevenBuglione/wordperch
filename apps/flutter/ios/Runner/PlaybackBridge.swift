@@ -62,11 +62,12 @@ final class PlaybackBridge {
         MPMediaItemArtwork(boundsSize: image.size) { _ in image }
       }
     }
+    let kind: MPNowPlayingInfoMediaType = item["film"] as? Bool == true ? .video : .audio
     let duration = (item["duration"] as? NSNumber)?.doubleValue
     length = duration ?? 0
     var info: [String: Any] = [
       MPMediaItemPropertyTitle: title,
-      MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+      MPNowPlayingInfoPropertyMediaType: kind.rawValue,
       MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
       MPNowPlayingInfoPropertyPlaybackRate: playing ? rate.doubleValue : 0.0,
     ]

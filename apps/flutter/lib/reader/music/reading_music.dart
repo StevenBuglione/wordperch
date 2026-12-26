@@ -475,6 +475,7 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
     switch (signal) {
       case MusicSignal.play ||
               MusicSignal.pause ||
+              MusicSignal.lost ||
               MusicSignal.toggle ||
               MusicSignal.next ||
               MusicSignal.back ||
@@ -494,7 +495,7 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
         pause();
       case MusicSignal.play:
         play();
-      case MusicSignal.pause:
+      case MusicSignal.pause || MusicSignal.lost:
         if (playing) pause();
       case MusicSignal.toggle:
         toggle();

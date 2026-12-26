@@ -16,6 +16,8 @@ import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../live/clear.dart' show Measured;
+import 'film_on_tv.dart';
+import 'film_outside.dart';
 import 'film_screen.dart';
 import 'next_card.dart';
 import 'play_on_tv.dart';
@@ -46,7 +48,12 @@ class PhonePlayer extends StatefulWidget {
 class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
   Watching get watching => widget.watching;
   final _node = FocusNode(debugLabel: 'the film');
-  bool _shown = true;
+  late final _outside = FilmOutside(
+    FilmOnTv(watching, resume: () => unawaited(watching.resume())),
+    widget.session.films,
+    widget.session.sounding,
+  );
+  bool _shown = true, _away = false;
   Timer? _rest;
   bool _held = false;
   final _footHeight = ValueNotifier<double>(0);
@@ -74,7 +81,14 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _outside.speak(context.words);
+  }
+
+  @override
   void dispose() {
+    _outside.dispose();
     widget.session.sounding.removeListener(_yield);
     WidgetsBinding.instance.removeObserver(this);
     _rest?.cancel();
@@ -88,9 +102,15 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      unawaited(watching.pause());
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _away = false;
+      case AppLifecycleState.hidden || AppLifecycleState.paused:
+        if (_away) return;
+        _away = true;
+        unawaited(watching.pause());
+      case AppLifecycleState.inactive || AppLifecycleState.detached:
+        return;
     }
   }
 

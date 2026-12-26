@@ -3,12 +3,20 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../speech/music_output.dart';
+import '../speech/native_music.dart';
 import 'listening/heard_book.dart';
+
+OutsideControls? filmOutside() => NowPlaying.supported
+    ? FilmNowPlaying()
+    : !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+    ? NativeMusic.film()
+    : null;
 
 class NowPlaying {
   NowPlaying(this.player, this.chapter, this.cover) {
     _owner = this;
-    channel.setMethodCallHandler(_command);
+    if (_film == null) channel.setMethodCallHandler(_command);
     player.addListener(_update);
     unawaited(_loadCover());
     _update();
@@ -17,6 +25,7 @@ class NowPlaying {
   static const channel = MethodChannel('wordperch/playback');
   static final shown = ValueNotifier(false);
   static NowPlaying? _owner;
+  static FilmNowPlaying? _film;
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   static const _saveEvery = Duration(seconds: 30);
@@ -28,6 +37,7 @@ class NowPlaying {
   Uint8List? _artwork;
   Object? _shown;
   bool _interrupted = false, _visible = false, _closed = false;
+  bool _followsFilm = false;
 
   Future<void> _loadCover() async {
     _artwork = await cover();
@@ -78,6 +88,7 @@ class NowPlaying {
   }
 
   void _update() {
+    if (_film != null) return;
     final playing = player.canPause;
     if (!playing && !_visible) return;
     final next = (player.moment, playing, player.rate, _artwork);
@@ -100,14 +111,15 @@ class NowPlaying {
       'rate': player.rate,
       'back': player.backBy,
       'ahead': player.aheadBy,
-      if (sendCover) 'artwork': ?_artwork,
+      if (sendCover)
+        'artwork': ?_artwork ?? (_followsFilm ? Uint8List(0) : null),
     });
   }
 
   static double _seconds(Duration time) =>
       time.inMicroseconds / Duration.microsecondsPerSecond;
 
-  void _send(String method, [Object? arguments]) => unawaited(
+  static void _send(String method, [Object? arguments]) => unawaited(
     channel.invokeMethod<void>(method, arguments).catchError((Object _) {}),
   );
 
@@ -117,8 +129,92 @@ class NowPlaying {
     player.removeListener(_update);
     if (_owner != this) return;
     _owner = null;
+    if (_film != null) return;
+    _clear(sent: _visible);
+  }
+
+  static void _clear({required bool sent}) {
     channel.setMethodCallHandler(null);
-    if (_visible) _send('clear');
+    if (sent) _send('clear');
     shown.value = false;
+  }
+
+  static void _take(FilmNowPlaying film) {
+    _film = film;
+    channel.setMethodCallHandler(film._command);
+    shown.value = true;
+  }
+
+  static void _giveBack(FilmNowPlaying film) {
+    if (_film != film) return;
+    _film = null;
+    final book = _owner;
+    if (book == null || !book._visible) {
+      _clear(sent: true);
+      if (book != null) channel.setMethodCallHandler(book._command);
+      return;
+    }
+    channel.setMethodCallHandler(book._command);
+    book
+      .._shown = null
+      .._followsFilm = true
+      .._update();
+  }
+}
+
+class FilmNowPlaying implements OutsideControls {
+  FilmNowPlaying() {
+    NowPlaying._take(this);
+  }
+  @override
+  void Function(MusicSignal signal)? onSignal;
+  @override
+  void Function(double seconds)? onSeek;
+  final _last = LastShown();
+  double? _length;
+
+  Future<void> _command(MethodCall call) async {
+    final value = call.arguments;
+    switch ((call.method, value)) {
+      case ('skip', final num seconds):
+        onSignal?.call(seconds < 0 ? MusicSignal.back : MusicSignal.ahead);
+      case ('seek', final num share):
+        if (_length case final length?) onSeek?.call(share * length);
+      case ('play', _):
+        onSignal?.call(MusicSignal.play);
+      case ('pause', _):
+        onSignal?.call(MusicSignal.pause);
+      case ('toggle', _):
+        onSignal?.call(MusicSignal.toggle);
+      case ('interrupted', _):
+        onSignal?.call(MusicSignal.interrupted);
+    }
+  }
+
+  @override
+  void show(MusicShown? next) {
+    if (next == null || _last.same(next)) return;
+    final newCover = _last.newCover(next) || !_last.any;
+    _last.keep(next);
+    _length = next.length;
+    NowPlaying._send('show', {
+      'title': next.title,
+      'book': next.artist,
+      'playing': next.playing,
+      'elapsed': next.seconds,
+      'duration': next.length,
+      'rate': 1.0,
+      'back': 10,
+      'ahead': 10,
+      'film': true,
+      if (newCover) 'artwork': next.cover ?? Uint8List(0),
+    });
+  }
+
+  @override
+  void dispose() {
+    onSignal = null;
+    onSeek = null;
+    NowPlaying._giveBack(this);
   }
 }

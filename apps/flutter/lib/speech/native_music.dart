@@ -9,13 +9,18 @@ MusicOutput makeMusicOutput() =>
     NativeMusic();
 
 class NativeMusic implements MusicOutput {
-  NativeMusic() {
+  NativeMusic() : this._();
+  NativeMusic.film() : this._(film: true);
+  NativeMusic._({bool film = false}) : _film = film {
+    if (_film) _held = this;
     _open[_id] = this;
     channel.setMethodCallHandler(_incoming);
   }
   static const channel = MethodChannel('wordperch/music');
   static final _open = <int, NativeMusic>{};
   static int _players = 0, _sounds = 0;
+  static NativeMusic? _held;
+  final bool _film;
 
   final _id = ++_players;
   MusicSound? _sound;
@@ -27,20 +32,36 @@ class NativeMusic implements MusicOutput {
   @override
   void Function(double seconds)? onSeek;
 
+  static List<NativeMusic> get _pressed => switch (_held) {
+    final film? => [film],
+    null => _open.values.toList(),
+  };
+
+  static List<NativeMusic> _hearing(MusicSignal signal) => switch (signal) {
+    MusicSignal.interrupted ||
+    MusicSignal.resumed ||
+    MusicSignal.unplugged => _open.values.toList(),
+    MusicSignal.lost => [
+      for (final player in _open.values)
+        if (!player._film) player,
+    ],
+    _ => _pressed,
+  };
+
   static Future<Object?> _incoming(MethodCall call) async {
     final values = call.arguments as Map;
     if (values['player'] case final int id) {
       return _open[id]?._event(call.method, values);
     }
     if (values['seek'] case final num seconds) {
-      for (final player in _open.values.toList()) {
+      for (final player in _pressed) {
         player.onSeek?.call(seconds.toDouble());
       }
       return null;
     }
     final signal = MusicSignal.values.asNameMap()[call.method];
     if (signal != null) {
-      for (final player in _open.values.toList()) {
+      for (final player in _hearing(signal)) {
         player.onSignal?.call(signal);
       }
     }
@@ -134,41 +155,24 @@ class NativeMusic implements MusicOutput {
     _tell('clear');
   }
 
-  static const _drift = 2.0;
-  MusicShown? _shown;
-  final _since = Stopwatch();
-
-  bool _same(MusicShown a, MusicShown b) =>
-      a.title == b.title &&
-      a.artist == b.artist &&
-      identical(a.cover, b.cover) &&
-      a.playing == b.playing &&
-      a.more == b.more &&
-      a.length == b.length &&
-      (a.seconds +
-                  (a.playing ? _since.elapsedMilliseconds / 1000 : 0) -
-                  b.seconds)
-              .abs() <
-          _drift;
+  final _last = LastShown();
+  MusicShown? _wished;
 
   @override
   void show(MusicShown? shown) {
-    final before = _shown;
+    _wished = shown;
     if (shown == null) {
-      _shown = null;
-      if (before != null) _tell('hide');
-      return;
+      if (_last.any) _tell('hide');
+      return _last.forget();
     }
-    if (before != null && _same(before, shown)) return;
-    _shown = shown;
-    _since
-      ..reset()
-      ..start();
+    if (_held != null && !_film) return _last.forget();
+    if (_last.same(shown)) return;
+    final newCover = _last.newCover(shown) || !_last.any;
+    _last.keep(shown);
     _tell('show', {
       'title': shown.title,
       'artist': shown.artist,
-      if (before == null || !identical(before.cover, shown.cover))
-        'cover': shown.cover ?? Uint8List(0),
+      if (newCover) 'cover': shown.cover ?? Uint8List(0),
       'playing': shown.playing,
       'more': shown.more,
       'seconds': shown.seconds,
@@ -179,7 +183,17 @@ class NativeMusic implements MusicOutput {
       'heading': shown.heading,
       'backLabel': shown.back,
       'aheadLabel': shown.ahead,
+      'film': _film,
     });
+  }
+
+  static void _return() {
+    _held = null;
+    for (final player in _open.values) {
+      player
+        .._last.forget()
+        ..show(player._wished);
+    }
   }
 
   @override
@@ -188,8 +202,9 @@ class NativeMusic implements MusicOutput {
     onSignal = null;
     onPlace = null;
     onSeek = null;
-    _tell('dispose');
     final _ = _open.remove(_id);
+    if (_held == this) _return();
+    _tell('dispose');
     if (_open.isEmpty) channel.setMethodCallHandler(null);
   }
 }

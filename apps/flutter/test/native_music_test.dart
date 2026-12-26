@@ -166,6 +166,76 @@ void main() {
     output.dispose();
   });
 
+  test('A film takes the lock screen and gives it back', () async {
+    final book = NativeMusic(), pressed = <MusicSignal>[], went = <double>[];
+    final cover = Uint8List.fromList([1, 2, 3]);
+    book
+      ..onSignal = pressed.add
+      ..onSeek = went.add
+      ..show(shown(cover: cover, playing: false));
+    final film = NativeMusic.film(), heard = <MusicSignal>[], at = <double>[];
+    film
+      ..onSignal = heard.add
+      ..onSeek = at.add;
+    for (final name in ['play', 'pause', 'toggle', 'back', 'ahead']) {
+      await native(name, {});
+    }
+    await native('seek', {'seek': 12.5});
+    expect(heard, [
+      MusicSignal.play,
+      MusicSignal.pause,
+      MusicSignal.toggle,
+      MusicSignal.back,
+      MusicSignal.ahead,
+    ]);
+    expect(at, [12.5]);
+    expect([...pressed, ...went], isEmpty);
+
+    film.show(shown());
+    final shows = sent.where((call) => call.method == 'show');
+    expect(last('show')['film'], isTrue);
+    final (before, id) = (shows.length, last('show')['player']);
+    book.show(shown(cover: cover, playing: false, seconds: 30));
+    expect(shows.length, before);
+
+    film.dispose();
+    expect(shows.length, before + 1);
+    final again = last('show');
+    expect(again['player'], isNot(id));
+    expect(again['cover'], cover);
+    expect(
+      (again['film'], again['seconds'], again['playing']),
+      (false, 30, false),
+    );
+    expect(sent.last.method, 'dispose');
+    await native('play', {});
+    expect(pressed, [MusicSignal.play]);
+    expect(heard.length, 5);
+
+    final next = NativeMusic.film()..show(shown());
+    final untouched = shows.length;
+    next.dispose();
+    expect(shows.length, untouched + 1);
+    expect(
+      (last('show')['player'], last('show')['seconds']),
+      (again['player'], 30),
+    );
+    book.dispose();
+  });
+
+  test('A film isn’t paused by taking the sound from a book', () async {
+    final book = NativeMusic(), film = NativeMusic.film();
+    final pressed = <MusicSignal>[], heard = <MusicSignal>[];
+    book.onSignal = pressed.add;
+    film.onSignal = heard.add;
+    await native('lost', {});
+    await native('unplugged', {});
+    expect(pressed, [MusicSignal.lost, MusicSignal.unplugged]);
+    expect(heard, [MusicSignal.unplugged]);
+    film.dispose();
+    book.dispose();
+  });
+
   test('The lock screen is told only what changed', () async {
     final output = NativeMusic();
     final cover = Uint8List.fromList([1, 2, 3]);
