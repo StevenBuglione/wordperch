@@ -525,6 +525,14 @@ fn epub(cx: &Context<'_>) -> anyhow::Result<()> {
         "invalid_markup",
     )?;
     refused(
+        &cx.client.get(
+            cx.reader(),
+            &format!("/api/v2/editions/{edition}/image?path=cover.jpg&width=17"),
+        )?,
+        422,
+        "invalid_page_request",
+    )?;
+    refused(
         &cx.client
             .get(cx.reader(), &format!("/api/v2/editions/{edition}/pages"))?,
         422,
