@@ -30,7 +30,8 @@ class CouchSideList extends StatefulWidget {
   final double top, bottom;
   final bool first;
 
-  static const wide = 330.0;
+  static const wide = 330.0, widest = 366.0;
+  static const _longest = 350.0;
   static const rests = Duration(milliseconds: 300);
 
   @override
@@ -262,7 +263,7 @@ class CouchSideListState extends State<CouchSideList> {
           child: Standing(
             white,
             child: Container(
-              width: CouchSideList.wide,
+              constraints: const BoxConstraints(minWidth: CouchSideList.wide),
               height: _scaled(_tall),
               padding: const EdgeInsetsDirectional.only(start: 36, end: 24),
               decoration: BoxDecoration(
@@ -282,14 +283,25 @@ class CouchSideListState extends State<CouchSideList> {
                       ]
                     : null,
               ),
-              alignment: AlignmentDirectional.centerStart,
-              child: text(
-                item.name,
-                27,
-                weight: at ? FontWeight.w700 : FontWeight.w600,
-                tracking: -.2,
-                lines: 1,
-                color: color,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 1,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: CouchSideList._longest,
+                    ),
+                    child: text(
+                      item.name,
+                      27,
+                      weight: at ? FontWeight.w700 : FontWeight.w600,
+                      tracking: -.2,
+                      lines: 1,
+                      color: color,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

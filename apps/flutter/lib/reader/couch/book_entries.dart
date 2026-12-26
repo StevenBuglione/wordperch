@@ -147,6 +147,7 @@ List<Widget> bookEntries(
         words.pagesWhole,
         () => open(whole.id),
         detail: words.pagesWholeAbout,
+        detailLines: 2,
         icon: pageIcon(PageKind.book),
         trailing: Icons.chevron_right,
         focusNode: node(whole.id),
