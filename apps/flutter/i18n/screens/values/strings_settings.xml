@@ -378,8 +378,6 @@
     <string name="settings_models_restricted">Ask the server owner for model access.</string>
     <string name="settings_models_offline">The model is offline. You can still use sources.</string>
     <string name="settings_models_unconfigured">Your server owner can connect a model.</string>
-    <string name="settings_server_models_note">Your books and questions stay on this server. AI accounts are separate.</string>
-    <string name="settings_server_models">Server models</string>
     <string name="settings_check_again">Check again</string>
     <string name="settings_use_default">Use default</string>
     <string name="settings_favorites">Favorites</string>

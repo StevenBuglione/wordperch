@@ -1,8 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show
-        CupertinoAlertDialog,
-        CupertinoTextField,
-        showCupertinoDialog;
+    show CupertinoAlertDialog, CupertinoTextField, showCupertinoDialog;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';

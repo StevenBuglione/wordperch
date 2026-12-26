@@ -82,24 +82,16 @@ class StudyPlan {
             : shown.sources.length);
   }
 
-  bool _local(Json request) {
-    if (!_same(request) || billing != 'none' || _confirmation != null) {
-      return false;
-    }
-    if (destination == 'source') {
-      return recipient == 'WordPerch' &&
-          model == null &&
-          modelId == null &&
-          excerpts == 0 &&
-          preview == null;
-    }
-    return modelId?.startsWith('local:') == true &&
-        {null, 'auto', modelId}.contains(request['choice']) &&
-        destination == 'local' &&
-        recipient == 'Ollama' &&
-        model?.trim().isNotEmpty == true &&
-        _matchesPreview(request);
-  }
+  bool _source(Json request) =>
+      _same(request) &&
+      billing == 'none' &&
+      _confirmation == null &&
+      destination == 'source' &&
+      recipient == 'WordPerch' &&
+      model == null &&
+      modelId == null &&
+      excerpts == 0 &&
+      preview == null;
 
   bool _account(Json request) =>
       personal &&
@@ -114,7 +106,7 @@ class StudyPlan {
   bool automatic(Json request) =>
       request['compareTo'] == null &&
       compares == null &&
-      (_local(request) || _account(request));
+      (_source(request) || _account(request));
   bool comparison(
     Json request,
     StudyPlan original,
@@ -141,22 +133,18 @@ class StudyPlan {
         !selected.supports(task)) {
       return false;
     }
-    if (personal) {
-      if (selected.server ||
-          !_same(request) ||
-          !_matchesPreview(request) ||
-          modelId != request['choice'] ||
-          recipient != selected.service ||
-          destination != selected.destination ||
-          billing != selected.billing ||
-          model?.trim().isNotEmpty != true ||
-          paid != (_confirmation != null) ||
-          _confirmation?.trim().isEmpty == true ||
-          (cost?['estimate'] as int? ?? 0) < 0 ||
-          (cost?['ceiling'] as int? ?? 1) <= 0) {
-        return false;
-      }
-    } else if (!selected.server || !_local(request)) {
+    if (!personal ||
+        !_same(request) ||
+        !_matchesPreview(request) ||
+        modelId != request['choice'] ||
+        recipient != selected.service ||
+        destination != selected.destination ||
+        billing != selected.billing ||
+        model?.trim().isNotEmpty != true ||
+        paid != (_confirmation != null) ||
+        _confirmation?.trim().isEmpty == true ||
+        (cost?['estimate'] as int? ?? 0) < 0 ||
+        (cost?['ceiling'] as int? ?? 1) <= 0) {
       return false;
     }
     return destination == 'source'

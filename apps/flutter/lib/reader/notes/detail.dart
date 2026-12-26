@@ -155,14 +155,6 @@ class NoteDetail extends StatelessWidget {
                     lines: 2,
                     phone: PhoneText.second,
                   ),
-                if (note.elsewhere)
-                  text(
-                    w.notesAnchoredElsewhere,
-                    tv ? 21 : 14,
-                    color: muted,
-                    lines: 2,
-                    phone: PhoneText.second,
-                  ),
                 if (queue != null && queue.contains(note.id))
                   Semantics(
                     container: true,
@@ -484,6 +476,13 @@ class NoteContent extends StatelessWidget {
                   ).copyWith(fontStyle: FontStyle.italic),
                 ),
               ),
+          if (n.elsewhere)
+            text(
+              w.notesAnchoredElsewhere,
+              14 * k,
+              color: muted,
+              phone: PhoneText.second,
+            ),
           if (tags.isNotEmpty && !inlineTags)
             Wrap(spacing: 6, runSpacing: 6, children: tags),
           if (read != null || ask != null || (inlineTags && tags.isNotEmpty))

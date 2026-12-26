@@ -83,6 +83,7 @@ wordperch-content = { path = "../content" }
 wordperch-manager = { path = "../manager" }
 wordperch-permissions-api = { path = "../permissions-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
+wordperch-reading-api = { path = "../reading-api" }
 wordperch-voice-api = { path = "../voice-api", features = ["contract"] }
 wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }
 

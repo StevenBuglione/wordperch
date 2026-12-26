@@ -5,8 +5,8 @@ All of it comes from plugins. The server has no music source of its own: files t
 [Music files](#the-music-files-plugin) plugin ([#337](https://github.com/StevenBuglione/wordperch/issues/337)). WordPerch
 has no account with a music service and no plugin for one.
 
-This page covers the server, the contract, the plugin kit and [the phone app](#in-the-app). Tablets, computers and TVs
-have no music screens yet.
+This page covers the server, the contract, the plugin kit and [the app](#in-the-app) on phones, tablets, in a browser
+and on a TV.
 
 ## The two ways to play
 
@@ -190,7 +190,9 @@ A stream ends at once when the owner takes the reader's access away.
 
 - **Nobody, until the owner says so**, for each source and each reader. A source a reader may not use isn't in their list
   and answers as if it didn't exist.
-- Only signed-in readers. There are no routes for a paired TV.
+- Only signed-in readers, and a TV paired to one of them. A TV has the same lists, player and choices under
+  `/api/v2/display/me/music`, for its own reader and only while that reader may listen. It can't choose or leave a place to play, or open
+  the owner's page.
 
 ## What a plugin and an AI may know
 
@@ -244,8 +246,14 @@ A destination acts on something outside WordPerch, so the server keeps the rules
 
 ## In the app
 
-Phones only. `MusicDesk` asks for the reader's sources once. No source, an older server, a paired display or a saved copy
-read offline means no control, no row and no further request.
+`MusicDesk` asks for the reader's sources once. No source, an older server or a saved copy read offline means no control,
+no row and no further request.
+
+Phones, tablets and browsers share the same screens. A TV has [a panel of its own](../../../apps/flutter/lib/reader/couch/music.dart):
+play or pause, next, volume, turn off, and the playlists and albums. Folders, music for one chapter and places to play
+are chosen in the other apps. In a browser the page's own audio element plays the music
+([`web_music.dart`](../../../apps/flutter/lib/speech/web_music.dart)). A browser that doesn't let a page set the volume,
+such as Safari on an iPhone, pauses the music while Listen speaks instead of lowering it.
 
 | Part | Where |
 | --- | --- |
@@ -325,13 +333,16 @@ file from any byte without holding it in the plugin's memory. There is no comman
   and playlists. `crates/plugins/tests/folders.rs` checks every limit and refusal of the new interfaces with a plugin that
   tries to get around them. `crates/store/tests/data_migrations.rs` checks the move from the built-in music.
   `crates/content-helper/tests/audio.rs` reads every format.
-- `crates/http/src/api/music/tests` covers access, ranges, dropped listeners, destinations and chapter changes.
+- `crates/http/src/api/music/tests` covers access, ranges, dropped listeners, destinations, chapter changes and a paired TV.
+- `crates/server/tests/reading_reader_data/music.rs` exports the music of a book and its chapters, restores it on another
+  server, and deletes it with the book or the account.
 - `crates/http/src/api/marketplace/tests/updates/music.rs` updates an older Music files plugin from the Plugins page and goes
   back. The folder and its listeners stay. `music_files.rs` checks that another version keeps every song and reads none again.
 - The conformance suite does the same against a running server with the real helper, and with the controlling sample.
 - `apps/flutter/test/reading_music_test.dart` runs every row of the two tables above against a stand-in player. Beside it,
   `track_stream_test.dart` cuts and changes files, `native_music_test.dart` checks the phone's channel, and
-  `music_pages_test.dart` goes through the screens in English and Spanish at 200% text.
+  `music_pages_test.dart` goes through the screens in English and Spanish at 200% text, and `tv_music_test.dart` through
+  the TV's panel.
 - `tests/integration/flutter_music.py` runs the app's own code against a real server: it gets the plugin and
   adds a folder as the owner, picks an album, plays it and compares every byte with the file, then loses access.
 - `tests/integration/music_files_upgrade.py` moves an installation from the last server with built-in music to this one,

@@ -7,6 +7,7 @@ import '../../../ui/haptics.dart';
 import '../../../ui/stage/look.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../i18n/language.dart';
+import '../../notes/writing.dart';
 import '../../voice/status.dart';
 import 'run.dart';
 
@@ -39,7 +40,13 @@ class StageFootnote extends StatelessWidget {
     final words = context.words;
     final deed = run.deed;
     final told = deed == null || deed.asks ? '' : deed.said(words);
-    final undo = deed?.undoable ?? false;
+    final deeds = run.talk.deeds;
+    final wayBack = deeds?.wayBack == null ? null : deeds!.goBack;
+    final (String label, VoidCallback? mend) = switch (deed) {
+      final deed? when deed.undoable => (words.voiceUndo, deeds?.undo),
+      final deed? when deed.moved => (words.liveGoBack, wayBack),
+      _ => ('', null),
+    };
     final VoidCallback? source = event?.place == null
         ? null
         : () => open(event!);
@@ -55,10 +62,11 @@ class StageFootnote extends StatelessWidget {
         look.ink,
         null,
       ),
-      _ when told.isNotEmpty => (
-        told,
-        look.ink,
-        deed!.undoable ? run.talk.deeds?.undo : null,
+      _ when told.isNotEmpty => (told, look.ink, mend),
+      _ when wayBack != null && source == null => (
+        words.voiceBackHere,
+        blue,
+        wayBack,
       ),
       _ when run.reading != null => (
         words.liveReading('${run.reading}'),
@@ -98,9 +106,9 @@ class StageFootnote extends StatelessWidget {
           gap(7),
         ],
         Flexible(child: Text(note, maxLines: 1, style: look.small(color))),
-        if (tap != null && told.isNotEmpty && undo) ...[
+        if (tap != null && tap == mend) ...[
           gap(10),
-          Text(words.voiceUndo, maxLines: 1, style: look.small(blue)),
+          Text(label, maxLines: 1, style: look.small(blue)),
         ] else if (tap != null) ...[
           gap(2),
           WpGlyph(Icons.chevron_right, size: 15, color: color),
@@ -132,7 +140,7 @@ class StageFootnote extends StatelessWidget {
                     radius: UiCorner.group,
                     overArtwork: true,
                     child: Press(
-                      undo && told == note ? '$note ${words.voiceUndo}' : note,
+                      tap == mend ? '$note $label' : note,
                       () {
                         Haptics.press();
                         tap();
@@ -266,6 +274,10 @@ class DeedChoices extends StatelessWidget {
                 style: look.spoken(26),
               ),
             ),
+          ],
+          if (deed.quote case final quote?) ...[
+            gap(14),
+            BesideGlass(WritingQuote('“$quote”', limit: 3)),
           ],
           gap(14),
           Wrap(

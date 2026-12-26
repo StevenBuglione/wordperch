@@ -47,7 +47,6 @@
     <string name="study_finding_place">Buscando dónde lo dejaste…</string>
     <string name="study_resume_title">¿Seguir con tu último cuestionario?</string>
     <string name="study_resume_progress">Has respondido %1$d de %2$d. Un cuestionario nuevo reemplaza a este.</string>
-    <string name="study_progress_ollama">Ollama · %1$s</string>
     <string name="study_preparing_ai">Preparando con IA…</string>
     <string name="study_progress_local">Local · %1$s · Gratis</string>
     <string name="study_stop_description">Detener la generación y usar los pasajes</string>

@@ -7540,6 +7540,7 @@ dependencies = [
  "wordperch-providers",
  "wordperch-providers-api",
  "wordperch-reading",
+ "wordperch-reading-api",
  "wordperch-signals",
  "wordperch-sources",
  "wordperch-speech",

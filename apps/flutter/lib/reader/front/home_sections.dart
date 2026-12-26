@@ -18,6 +18,7 @@ import 'home_words.dart';
 import 'parts.dart';
 import 'reading_length.dart';
 import 'seated_cover.dart';
+import 'sideways.dart';
 import 'step_scroll.dart';
 
 typedef SeriesFacts = Future<Json?> Function(String book);
@@ -48,9 +49,8 @@ class NextInSeries extends StatelessWidget {
       );
     }
     final width = room - 24;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
+    return SidewaysShelf(
+      ('series', shown.first.id),
       physics: StepPhysics(width + 12),
       padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
       child: IntrinsicHeight(
@@ -234,10 +234,9 @@ class HomeShelf extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       FrontHeading(title, open: all),
-      SingleChildScrollView(
+      SidewaysShelf(
+        ('shelf', title),
         key: PageStorageKey(('home-shelf', title)),
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
         padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
