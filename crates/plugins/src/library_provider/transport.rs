@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 use tokio::sync::{Semaphore, mpsc};
-use wordperch_library_provider_api::{ContentReceipt, LibraryFailure as Failure};
+use wordperch_library_provider_api::{ContentReceipt, LibraryFailure as Failure, Placed, Span};
 use zeroize::Zeroizing;
 
 const MAX_JSON: usize = 4 * 1024 * 1024;
@@ -30,6 +30,7 @@ pub(super) enum Permit<'a> {
     Read,
     Modify,
     Content(&'a str, u64),
+    Part(&'a str, Span),
 }
 
 pub(super) struct Request {
@@ -37,10 +38,12 @@ pub(super) struct Request {
     key: Zeroizing<String>,
     book: Option<String>,
     limit: u64,
+    span: Option<Span>,
     writes: bool,
     calls: u8,
     received: usize,
     pub(super) delivered: Option<ContentReceipt>,
+    pub(super) placed: Option<Placed>,
 }
 
 #[derive(Deserialize)]
@@ -129,19 +132,22 @@ impl Remote {
         if key.is_empty() || key.len() > 8192 {
             return Err(Failure::KEY_REJECTED);
         }
-        let (book, limit) = match action {
-            Permit::Content(b, n) => (Some(b.to_owned()), n),
-            Permit::Read | Permit::Modify => (None, 0),
+        let (book, limit, span) = match action {
+            Permit::Content(b, n) => (Some(b.to_owned()), n, None),
+            Permit::Part(b, span) => (Some(b.to_owned()), span.most(), Some(span)),
+            Permit::Read | Permit::Modify => (None, 0, None),
         };
         Ok(Request {
             remote: self.clone(),
             key: Zeroizing::new(key.to_owned()),
             book,
             limit,
+            span,
             writes: self.writable && matches!(action, Permit::Modify),
             calls: 0,
             received: 0,
             delivered: None,
+            placed: None,
         })
     }
 }
@@ -172,7 +178,7 @@ impl Request {
         }
         Ok(url)
     }
-    async fn send(&self, method: Method, query: Query) -> Result<Response, Failure> {
+    async fn send(&self, method: Method, query: Query, span: Option<Span>) -> Result<Response, Failure> {
         let dest = self.destination(&query.path)?;
         let mut request = self.remote.client.request(method, dest);
         request = if query.bearer {
@@ -182,6 +188,9 @@ impl Request {
             header.set_sensitive(true);
             request.header("X-Api-Key", header)
         };
+        if let Some(span) = span {
+            request = request.header(reqwest::header::RANGE, span.asked());
+        }
         if let Some(body) = query.body {
             request = request.json(&body);
         }
@@ -231,8 +240,13 @@ impl Request {
         if method == Method::GET && query.body.is_some() {
             return Err(Failure::ACCESS_DENIED);
         }
-        let response = self.send(method, query).await?;
-        if matches!(op, "download" | "file") {
+        let whole = matches!(op, "download" | "file");
+        let span = self.span.filter(|_| whole);
+        let response = self.send(method, query, span).await?;
+        if whole {
+            if let Some(span) = span {
+                self.placed = Some(placed(&response, span)?);
+            }
             let receipt = forward(
                 response,
                 self.limit,
@@ -296,6 +310,16 @@ impl Request {
         }
         Ok(data.to_string())
     }
+}
+
+fn placed(response: &Response, span: Span) -> Result<Placed, Failure> {
+    let said = response
+        .headers()
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|said| said.to_str().ok())
+        .and_then(Placed::read)
+        .filter(|placed| response.status() == reqwest::StatusCode::PARTIAL_CONTENT && placed.answers(span));
+    said.ok_or(Failure::UNSUPPORTED)
 }
 
 fn redact(value: &mut Value) {

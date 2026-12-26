@@ -58,6 +58,8 @@ tempfile = "3"
 wordperch-agents = { path = "../agents" }
 wordperch-artifacts = { path = "../artifacts" }
 wordperch-contract = { path = "../contract" }
+# The kit's sample books, read from parts of their files (#392).
+wordperch-content = { path = "../content" }
 
 [[test]]
 name = "provider_contract"

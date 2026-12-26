@@ -1,7 +1,8 @@
 use wordperch_library_provider_api::{
     BookListing, BookRef, Call, Capability, CatalogPage, ChangePage, ContentReceipt, ContentSink, Cover,
-    LibraryCollection, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount, PageRequest, Person,
+    LibraryCollection, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount, PageRequest, Part, Person,
     PersonDetail, ProgressLocator, ReadingList, ReadingListItem, SeriesFilter, SeriesMetadata, SeriesPage, SeriesRef,
+    Span,
 };
 
 #[derive(Clone, Debug)]
@@ -164,6 +165,13 @@ impl<L: LibraryProvider, W: LibraryProvider> LibraryProvider for Pair<L, W> {
         match self {
             Self::Folder(value) => value.content(link, book, limit, sink),
             Self::Component(value) => value.content(link, book, limit, sink),
+        }
+    }
+    #[inline]
+    fn part<'a>(&'a self, link: &'a str, book: &'a str, span: Span) -> Call<'a, Part> {
+        match self {
+            Self::Folder(value) => value.part(link, book, span),
+            Self::Component(value) => value.part(link, book, span),
         }
     }
     #[inline]
