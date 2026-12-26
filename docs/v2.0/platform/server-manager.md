@@ -206,7 +206,7 @@ The phone and TV apps update on their own schedule, so either side can be the ne
 
 The manager deletes only what `installation.json` or a release's manifest says it made. A deletion reaches the disk before the record that leaves it out, because after a power cut Btrfs can bring back a deleted folder and still have the newer record. Before deleting anything it looks at everything, and refuses the whole request when it finds a link, a file of another owner, another file system, a path outside its folder or, in a release, a file the manifest doesn't name. Links are never followed. The only sockets it deletes are the two in `address/`.
 
-`uninstall` removes the programs, units and command, and keeps `data`, `backups`, `kept`, `address` and `settings.env`. Installing again adopts them. `uninstall --delete-data` lists what would go with its size and needs the folder's name typed, or `--confirm` with the same name when there is no terminal. It first signs the server out of the owner's Tailscale account, and says so when it couldn't.
+`uninstall` removes the programs, units and command, and keeps `data`, `backups`, `kept`, `address` and `settings.env`. Installing again adopts them. `uninstall --delete-data` lists what would go with its size and needs the folder's name typed, or `--confirm` with the same name when there is no terminal. It first signs the server out of the owner's Tailscale account. Tailscale keeps a signed-out machine in its list as expired, so the answer links to that list. It also says when signing out didn't work.
 
 ## Answers for people and programs
 
@@ -295,5 +295,7 @@ A setup that isn't finished ends with status 8.
 With `--nights-only` it moves the clock of each machine instead. A server updates by itself at night, waits while someone reads a book, and keeps the old version when the new one fails, with an alert for the admin. A reader, an admin who is only signed in, and an admin whose confirmation has run out are refused. Run this part by itself: the complete run leaves it out.
 
 With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database, and the kept file brings back what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
+
+`wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 
 The library installs from a file on this computer. Releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will fetch that file first, and everything after it is the same.

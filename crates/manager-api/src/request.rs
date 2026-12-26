@@ -28,6 +28,12 @@ pub struct Install {
     pub start: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Takeover {
+    pub bundle: Bundle,
+    pub folder: PathBuf,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Removal {
     pub delete_data: bool,
