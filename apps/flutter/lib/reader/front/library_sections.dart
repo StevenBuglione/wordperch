@@ -26,7 +26,7 @@ class ShelfTiles extends StatelessWidget {
       'unread': words.libraryUnreadShort,
       'finished': words.libraryFilterFinished,
       'listening': words.libraryFilterListening,
-      'saved': displayOf(context).roomy
+      'saved': displayOf(context).abreast
           ? words.wideLibraryOnThisPhone
           : words.libraryOnThisPhone,
     };

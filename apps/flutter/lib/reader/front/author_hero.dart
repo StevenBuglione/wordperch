@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/browse.dart';
 import '../../domain/portrait_place.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/hold_menu.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/whole_words.dart';
@@ -120,7 +121,11 @@ class AuthorOpening extends StatelessWidget {
 
   Widget _framed(BuildContext context) {
     final picture = author.portrait!;
-    final height = WideOpening.large(context) ? 300.0 : 240.0;
+    final height = WideOpening.large(context)
+        ? 300.0
+        : displayOf(context).short
+        ? 170.0
+        : 240.0;
     return _face(
       context,
       SizedBox(

@@ -192,11 +192,20 @@ class _FrontLibraryState extends State<FrontLibrary>
       for (final (i, book) in shelf.newest.indexed)
         ShelfRow(widget.session, book, open, last: i == shelf.newest.length - 1)
     else
-      ShelfGrid(
-        widget.session,
-        shelf.newest,
-        open,
-        across: shelf.isSmall ? 2 : 3,
+      WideRow(
+        Builder(
+          builder: (context) => ShelfGrid(
+            widget.session,
+            shelf.newest,
+            open,
+            named: shelf.isSmall,
+            across: displayOf(context).abreast
+                ? WideLibrary.across(pageRoom(context))
+                : shelf.isSmall
+                ? 2
+                : 3,
+          ),
+        ),
       ),
   ];
 
@@ -231,7 +240,7 @@ class _FrontLibraryState extends State<FrontLibrary>
     }
     if (shelf.away case final problem?) return _away(shelf, problem);
     final count = grouped(context, shelf.total);
-    if (displayOf(context).roomy && !shelf.isSmall) {
+    if (displayOf(context).abreast && !shelf.isSmall) {
       return [
         ..._above,
         if (shelf.arriving case final late?) LateLine(late),
@@ -376,7 +385,7 @@ class _FrontLibraryState extends State<FrontLibrary>
       ],
       null => [
         gap(10),
-        if (displayOf(context).roomy)
+        if (displayOf(context).abreast)
           const WideRow(_Waiting())
         else
           const _Waiting(),
@@ -474,7 +483,7 @@ class _Waiting extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: context.words.commonLoading,
     child: TilePairs([
-      for (var i = 0; i < (displayOf(context).roomy ? 3 : 4); i++)
+      for (var i = 0; i < (displayOf(context).abreast ? 3 : 4); i++)
         Container(
           height: 118,
           decoration: BoxDecoration(
@@ -492,7 +501,7 @@ class _LibraryTop extends StatelessWidget {
   final VoidCallback? add;
 
   @override
-  Widget build(BuildContext context) => displayOf(context).roomy
+  Widget build(BuildContext context) => displayOf(context).abreast
       ? WideTitle(context.words.libraryLibrary, tools: [?_tools(context)])
       : Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 18, 3),

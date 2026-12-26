@@ -39,7 +39,7 @@ class SeriesFace extends StatelessWidget {
   Widget build(BuildContext context) {
     final order = SeriesOrder.of(series);
     final facts = seriesFacts(context, series, order);
-    final roomy = displayOf(context).roomy;
+    final roomy = displayOf(context).abreast;
     return ReachTop(
       heading: GroupTop(series.name),
       (context, status) => GroupLight(
@@ -89,9 +89,9 @@ class SeriesFace extends StatelessWidget {
     SeriesOrder order,
     List<FactCell> facts,
   ) {
-    final page = MediaQuery.sizeOf(context);
     final about = _about(context, order);
-    final room = page.width - 2 * WideRoom.side(page.width);
+    final room =
+        MediaQuery.sizeOf(context).width - 2 * WideRoom.sideOf(context);
     final said =
         ReadingSteps.roomToTell(context, room + 2 * UiEdge.page) &&
         order.ordered.any((v) => v.book?.id == series.summaryBook);
@@ -107,7 +107,7 @@ class SeriesFace extends StatelessWidget {
         CoverFan.fitting(
           session,
           order.front,
-          tall: WideOpening.coverHeight(page) * .8,
+          tall: WideOpening.coverHeight(context) * .8,
           wide: room * .45,
         ),
         facts.length < 2

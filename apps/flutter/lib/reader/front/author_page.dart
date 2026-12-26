@@ -44,7 +44,7 @@ class AuthorFace extends StatelessWidget {
   Widget _page(BuildContext context, AuthorChanges? changes) {
     final shelf = AuthorShelf(author, readingOrder: session.readingOrder);
     final next = shelf.next((book) => readingMinutes(context, book));
-    final roomy = displayOf(context).roomy;
+    final roomy = displayOf(context).abreast;
     return AuthorPortraitWatch(
       session,
       author,
