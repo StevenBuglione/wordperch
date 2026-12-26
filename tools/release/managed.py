@@ -325,8 +325,10 @@ def take_over(tool, *, bundle=None, dry_run=False, go_back=False):
         manager = root() / "manager/current/wordperch-manager"
         if bundle:
             with tarfile.open(bundle) as archive:
-                archive.extract("wordperch", folder, filter="data")
+                program = archive.extractfile("wordperch").read()
             manager = Path(folder) / "wordperch"
+            manager.write_bytes(program)
+            manager.chmod(0o700)
         started = time.monotonic()
         try:
             code = subprocess.run([str(manager), *map(str, words)]).returncode
