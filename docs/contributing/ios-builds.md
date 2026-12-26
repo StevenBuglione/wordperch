@@ -92,7 +92,7 @@ python3 tests/integration/test_ios_folders.py
 tools/dev/remote run mac --role ios -- python3 tools/release/ios-folders
 ```
 
-This lists the release folders in `~/WordPerchReleases` and the Xcode folders of builds whose sources are gone, with their sizes. It removes nothing. To remove what it marks as removable, take the installed build from `tools/release/household status --iphone` and add `--delete --installed <build>`. The newest finished release, the installed one, unfinished signing jobs and anything touched in the last day always stay. It can't be undone.
+This lists the release folders in `~/WordPerchReleases` and the Xcode folders of builds whose sources are gone, with their sizes. It removes nothing. To remove what it marks as removable, take the installed build from `tools/release/household status --iphone` and add `--delete --installed <build>`. The newest finished release, the installed one, unfinished signing jobs and anything touched in the last day always stay. It can't be undone. This one command also runs when the Mac has less free space than a build needs.
 
 ## Tried and left out
 

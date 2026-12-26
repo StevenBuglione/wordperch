@@ -70,10 +70,13 @@ class Limits(unittest.TestCase):
                                        env={**SESSION, "HOME": home}, cwd=ROOT, text=True, stdout=subprocess.PIPE)
                 with run:
                     self.assertEqual(run.stdout.readline(), "began\n")
-                    self.assertEqual(sleeping(nap), 2)
+                    deadline = time.monotonic() + 20
+                    while sleeping(nap) < 2 and time.monotonic() < deadline:
+                        time.sleep(.05)
+                    begun = sleeping(nap)
                     run.send_signal(told)
                     self.assertEqual(run.wait(60), 128 + told)
-                self.assertEqual(sleeping(nap), 0)
+                self.assertEqual((begun, sleeping(nap)), (2, 0))
 
     def test_a_job_that_fits_is_left_alone(self):
         done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="2G")
@@ -149,6 +152,32 @@ class Limits(unittest.TestCase):
             self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, str(big / "repo")), done.stderr)
             self.assertEqual((repo / "out/result").read_text(), "keptbuilt")
             self.assertEqual((big / "tmp/scratch").read_text(), "hers\n")
+
+    def test_a_machine_short_of_room_still_runs_the_clean_up(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, tool = Path(tmp, "repo"), "tools/release/ios-folders"
+            (repo / tool).parent.mkdir(parents=True)
+            (repo / tool).write_text("import sys; print('looked', *sys.argv[1:])")
+            git = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
+            for step in (["init", "-q"], ["add", "."], ["commit", "-qm", "one"]):
+                subprocess.run([*git, *step], cwd=repo, check=True)
+            inventory = Path(tmp, "machines.toml")
+            inventory.write_text(f'[machines.here]\nlocal = true\nroles = ["build"]\nmin_free_gb = 99999999\ndir = "{tmp}/big"\n')
+            start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
+                     "main.__globals__['SLICE'] = 'wordperchtest.slice'; sys.argv = sys.argv[1:]; main()")
+
+            def run(*command):
+                return subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", "--", *command],
+                                      cwd=repo, env={**SESSION, "WORDPERCH_MACHINES": str(inventory), "HOME": tmp},
+                                      text=True, capture_output=True, timeout=60)
+
+            done = run("python3", tool, "--installed", "7")
+            self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, "looked --installed 7"), done.stderr)
+            for command in (["echo", "built"], ["python3", "build.py", tool], ["sh", "-c", f"python3 {tool}; echo built"]):
+                refused = run(*command)
+                self.assertEqual(refused.returncode, 1, command)
+                self.assertNotIn("built", refused.stdout, command)
+                self.assertIn("it needs 99999999 GB", refused.stderr)
 
 
 SSHD = shutil.which("sshd", path=os.pathsep.join([os.environ.get("PATH", ""), "/usr/sbin", "/run/current-system/sw/bin"]))
