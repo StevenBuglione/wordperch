@@ -187,11 +187,13 @@ class _FinishedBook extends State<FinishedBook> {
                                   color: muted,
                                 ),
                               ],
-                              if (kept.isNotEmpty && !d.short)
+                              if (kept.isNotEmpty && !d.short && !tv)
                                 _Kept(kept.first),
                               gap(22),
                               text(
-                                context.words.libraryFinishedHowWasIt,
+                                tv
+                                    ? context.words.couchHowWasIt
+                                    : context.words.libraryFinishedHowWasIt,
                                 bodySize,
                                 lines: 2,
                                 align: TextAlign.center,

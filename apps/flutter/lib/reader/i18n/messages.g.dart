@@ -2114,6 +2114,7 @@ class ReaderStrings {
   String get couchHighlights => _language == 'es' ? "De tus subrayados" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ Ýöûŕ Ĥîĝĥļîĝĥţš ŏñé ţŵ⟧" : "From Your Highlights";
   String couchHoursMinutesShort(Object? v1, Object? v2) => _language == 'es' ? "$v1 h $v2 min" : kDebugMode && _language == 'en-XA' ? "⟦$v1ĥ $v2ɱ ŏ⟧" : "${v1}h ${v2}m";
   String couchHoursShort(Object? v1) => _language == 'es' ? "$v1 h" : kDebugMode && _language == 'en-XA' ? "⟦$v1ĥ ŏ⟧" : "${v1}h";
+  String get couchHowWasIt => _language == 'es' ? "¿Qué te pareció?" : kDebugMode && _language == 'en-XA' ? "⟦Ĥöŵ ŵåš îţ? ŏñé⟧" : "How was it?";
   String get couchIdeaNext => _language == 'es' ? "¿Qué debería leer ahora?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ šĥöûļđ Î ŕéåđ ñéхţ? ŏñé ţŵŏ⟧" : "What should I read next?";
   String get couchIdeaOpen => _language == 'es' ? "¿Qué queda por resolver?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îš šţîļļ ûñåñšŵéŕéđ? ŏñé ţŵŏ⟧" : "What is still unanswered?";
   String get couchIdeaPeople => _language == 'es' ? "¿Quién es quién hasta ahora?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥö’š ŵĥö šö ƒåŕ? ŏñé ţ⟧" : "Who’s who so far?";

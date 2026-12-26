@@ -1,4 +1,8 @@
 {
+  "couchHowWasIt": {
+    "en": "How was it?",
+    "es": "¿Qué te pareció?"
+  },
   "clientReviewTerms": {
     "en": "Review terms",
     "es": "Revisar condiciones"
