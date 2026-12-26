@@ -49,7 +49,7 @@ async fn a_due_helper_runs_once_and_tells_its_reader() {
         (&told[0]["helperId"], &told[0]["title"]),
         (&json!(id), &json!("Sunday pick"))
     );
-    assert!(told[0]["body"].as_str().unwrap().starts_with("Tonight: "));
+    assert!(told[0]["body"].as_str().unwrap().starts_with("Today: "));
     shelves
         .done(
             "PUT",

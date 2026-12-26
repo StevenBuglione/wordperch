@@ -32,7 +32,7 @@ fn it_picks_an_unread_book_that_fits_the_evening() {
     assert_eq!(first, again);
     let fits = ["b1", "b3", "b5"].map(|id| Value::Book(id.to_owned()));
     assert!(fits.contains(&picked(&first.changes)));
-    assert!(matches!(&first.changes[1], Change::Message(said) if said.starts_with("Tonight: ")));
+    assert!(matches!(&first.changes[1], Change::Message(said) if said.starts_with("Today: ")));
     assert!(kept.is_empty());
 }
 

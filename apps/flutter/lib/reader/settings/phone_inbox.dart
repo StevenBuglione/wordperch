@@ -26,7 +26,7 @@ class PhoneInbox extends StatelessWidget {
   final ValueChanged<String> open;
   final ValueChanged<News> secure;
   final ValueChanged<String> helper;
-  final Future<void> Function(News item) pause;
+  final Future<bool> Function(News item) pause;
 
   @override
   Widget build(BuildContext context) {
@@ -127,32 +127,45 @@ class PhoneInbox extends StatelessWidget {
   }
 }
 
-class _PauseHelper extends StatelessWidget {
+class _PauseHelper extends StatefulWidget {
   const _PauseHelper(this.row, this.pause);
   final News row;
-  final Future<void> Function(News item) pause;
+  final Future<bool> Function(News item) pause;
+
+  @override
+  State<_PauseHelper> createState() => _PauseHelperState();
+}
+
+class _PauseHelperState extends State<_PauseHelper> {
+  bool _paused = false;
+
+  Future<void> _pause() async {
+    final paused = await widget.pause(widget.row);
+    if (mounted) setState(() => _paused = paused);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final name = context.words.helpersPauseOne(row.title);
+    final words = context.words;
+    final helper = widget.row.title;
+    final name = _paused
+        ? words.helpersPausedOne(helper)
+        : words.helpersPauseOne(helper);
+    final line = Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      alignment: AlignmentDirectional.centerStart,
+      child: text(
+        name,
+        PhoneText.body.size,
+        tracking: -.3,
+        color: _paused ? Tones.of(context).secondary : Tones.of(context).accent,
+      ),
+    );
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: Press(
-        name,
-        () => pause(row),
-        Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          alignment: AlignmentDirectional.centerStart,
-          child: text(
-            name,
-            PhoneText.body.size,
-            tracking: -.3,
-            color: Tones.of(context).accent,
-          ),
-        ),
-        radius: UiCorner.small,
-        grow: false,
-      ),
+      child: _paused
+          ? Semantics(liveRegion: true, child: line)
+          : Press(name, _pause, line, radius: UiCorner.small, grow: false),
     );
   }
 }

@@ -45,7 +45,7 @@ fn a_day_brings_no_more_messages_than_agreed() {
     let runs = Kept::runs(&db, "alice", &pick.id).unwrap();
     assert_eq!(
         (runs[0].message.as_deref(), runs[0].told),
-        (Some("Tonight: b2."), false)
+        (Some("Today: b2."), false)
     );
     let more = Kept::edit(&db, "alice", &pick.id, Edit::Messages(9), first.at)
         .unwrap()

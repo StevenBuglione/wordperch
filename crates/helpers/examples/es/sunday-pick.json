@@ -107,7 +107,7 @@
         {
           "for": "tonight",
           "message": {
-            "text": "Para esta tarde: {row.title}. Dura {row.minutes}."
+            "text": "Para hoy: {row.title}. Dura {row.minutes}."
           }
         }
       ]

@@ -76,7 +76,7 @@ The building blocks. Those marked † are designed and not in the proof.
 - A step uses only what came before it. There are no loops and no steps that start others.
 - An unknown key, value or field is refused with its place, so nothing is quietly ignored.
 - What it shows can't change anything or ask an AI. Looking at a page costs nothing.
-- Text from a book, a note, a web page or an AI is only ever a **value**. A template such as `"Tonight: {row.title}"` is split when
+- Text from a book, a note, a web page or an AI is only ever a **value**. A template such as `"Today: {row.title}"` is split when
   the file is read and never again, so a book called `{choice.shelf}` is just an odd title.
 - A shelf, collection or place to send to comes only from a choice the reader made. Text can never name one.
 

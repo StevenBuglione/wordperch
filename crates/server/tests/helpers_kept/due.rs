@@ -30,7 +30,7 @@ fn a_due_day_is_settled_once_even_when_the_server_stops_in_between() {
     let message = message.unwrap();
     assert_eq!(
         (message.title.as_str(), message.body.as_str()),
-        ("Sunday pick", "Tonight: b1.")
+        ("Sunday pick", "Today: b1.")
     );
     assert_eq!((message.book.as_deref(), stopped), (Some("b1"), false));
     let again = settle(&db, &pick, &cause, picked("b2"), due.at + 60).unwrap();

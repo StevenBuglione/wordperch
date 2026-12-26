@@ -67,7 +67,7 @@ class SampleHelpers {
     'kind': 'helper',
     'at': 4,
     'title': 'Sunday pick',
-    'body': 'Tonight: ${books[2]['title']}, about 2 hours.',
+    'body': 'Today: ${books[2]['title']}, about 2 hours.',
     'helperId': _told,
     'unread': true,
   };

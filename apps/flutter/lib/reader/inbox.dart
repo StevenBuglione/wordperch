@@ -56,15 +56,16 @@ class Inbox extends StatelessWidget {
         });
         void helper(String id) =>
             unawaited(pushHelper<void>(c, HelperPage(session, id, open)));
-        Future<void> pause(News item) async {
+        Future<bool> pause(News item) async {
           try {
-            final done = await session.helpers.change(
+            await session.helpers.change(
               item.helper!,
               const HelperEdit(on: false),
             );
-            if (c.mounted) toast(c, c.words.helpersPausedOne(done.name_));
+            return true;
           } on Object catch (error) {
             if (c.mounted) toast(c, helperProblem(c, error));
+            return false;
           }
         }
 

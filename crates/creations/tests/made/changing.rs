@@ -145,7 +145,7 @@ fn lengths_and_days_are_said_the_way_people_say_them() {
             let ran = Made::run(&creation, "pick", &asked, &library, None::<&crate::library::Stand>).unwrap();
             assert!(
                 ran.changes
-                    .contains(&Change::Message(format!("Tonight: The Time Machine, about {words}."))),
+                    .contains(&Change::Message(format!("Today: The Time Machine, about {words}."))),
                 "{:?}",
                 ran.changes
             );

@@ -78,7 +78,7 @@ pub(crate) fn picked(book: &str) -> Outcome {
     let list = "picks".to_owned();
     Outcome::Ran(vec![
         Change::Put { list, row },
-        Change::Message(format!("Tonight: {book}.")),
+        Change::Message(format!("Today: {book}.")),
     ])
 }
 

@@ -223,6 +223,8 @@ void main() {
       (helpers.reply('GET', 'me/helpers/sample-helper-1', {})! as Map)['state'],
       'paused',
     );
+    expect(find.text('Sunday pick is paused'), findsOneWidget);
+    expect(find.text('Pause Sunday pick'), findsNothing);
     await tour.tapStarting('Sunday pick');
     expect(find.byType(HelperPage), findsOneWidget);
   }, state: 'helped');
