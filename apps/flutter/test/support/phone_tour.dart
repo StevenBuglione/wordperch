@@ -97,6 +97,8 @@ class PhoneTour {
   final Api api;
   final ChatPreviewClient chats;
 
+  static const _links = MethodChannel('plugins.flutter.io/url_launcher');
+
   static Future<void> loadFonts() async {
     final families =
         jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
@@ -143,6 +145,9 @@ class PhoneTour {
       ..padding = insets
       ..viewPadding = insets;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(_links, (_) async => true);
+    addTearDown(() => messenger.setMockMethodCallHandler(_links, null));
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final storage = DeviceStorage({
