@@ -83,6 +83,10 @@ struct World {
 }
 
 async fn world() -> World {
+    world_running(VERSION).await
+}
+
+async fn world_running(version: &str) -> World {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(dir.path()).unwrap();
     let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
@@ -98,7 +102,7 @@ async fn world() -> World {
     let facts = ImageFacts {
         image: image.clone(),
         program: "claude".into(),
-        version: VERSION.into(),
+        version: version.into(),
         revision: "r".into(),
         sha256: program_sha(),
         signed: None,
