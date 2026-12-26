@@ -36,4 +36,14 @@
     <string name="tidy_undo">Deshacer</string>
     <string name="tidy_show_all">Mostrar los %1$s</string>
     <string name="tidy_changed">Algo cambió mientras tanto. Esta es la lista más reciente.</string>
+    <string name="tidy_same_book">¿El mismo libro?</string>
+    <string name="tidy_why_file">Los archivos son idénticos.</string>
+    <string name="tidy_why_isbn">El ISBN es el mismo.</string>
+    <string name="tidy_why_title_author">El título y el autor coinciden.</string>
+    <string name="tidy_why_title">El título coincide.</string>
+    <string name="tidy_text">Texto</string>
+    <string name="tidy_one_book">Convertirlos en un solo libro</string>
+    <string name="tidy_one_book_note">Al abrirlo se muestra el texto y Escuchar reproduce la grabación. Los archivos, las notas y tu lugar no cambian. Puedes deshacerlo en Poner en orden.</string>
+    <string name="tidy_books_joined">Ahora es un solo libro</string>
+    <string name="tidy_add_to_book">Añadir al libro que tengo…</string>
 </resources>

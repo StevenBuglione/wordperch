@@ -36,4 +36,14 @@
     <string name="tidy_undo">Undo</string>
     <string name="tidy_show_all">Show all %1$s</string>
     <string name="tidy_changed">Something changed in the meantime. This is the newest list.</string>
+    <string name="tidy_same_book">Same book?</string>
+    <string name="tidy_why_file">The files are identical.</string>
+    <string name="tidy_why_isbn">The ISBN is the same.</string>
+    <string name="tidy_why_title_author">Title and author are the same.</string>
+    <string name="tidy_why_title">The title is the same.</string>
+    <string name="tidy_text">Text</string>
+    <string name="tidy_one_book">Make them one book</string>
+    <string name="tidy_one_book_note">Opening it shows the text, and Listen plays the recording. Files, notes and your place stay as they are. You can undo this in Tidy up.</string>
+    <string name="tidy_books_joined">Now it’s one book</string>
+    <string name="tidy_add_to_book">Add to the book I have…</string>
 </resources>

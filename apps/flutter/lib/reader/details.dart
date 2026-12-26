@@ -18,6 +18,7 @@ import '../ui/menu_look.dart';
 import '../ui/riding_title.dart';
 import '../ui/small_title.dart';
 import '../ui/top_row.dart';
+import 'admin/recorded_match.dart';
 import 'artwork.dart';
 import 'book_actions.dart';
 import 'book_header.dart';
@@ -163,6 +164,9 @@ class _BookDetails extends State<BookDetails> {
   void initState() {
     super.initState();
     widget.session.addListener(refresh);
+    if (widget.book.recorded && !widget.session.api.isDisplay) {
+      unawaited(widget.session.admin.then((yes) => admin = yes));
+    }
   }
 
   void refresh() => setState(() {
@@ -226,11 +230,31 @@ class _BookDetails extends State<BookDetails> {
     }
   }
 
+  bool admin = false;
+  bool get joins => admin && now.recorded && !widget.session.offline;
+
+  Future<void> join() async {
+    final session = widget.session;
+    if (!await addToOwnBook(context, session, now) || !mounted) return;
+    session.removeListener(refresh);
+    Navigator.pop(context);
+    session.refresh();
+  }
+
   Future<void> menu([
     BuildContext? trigger,
     List<BookMenuDoor> doors = const [],
   ]) async {
     final d = displayOf(context);
+    final entries = [
+      ...doors,
+      if (joins)
+        (
+          name: context.words.tidyAddToBook,
+          icon: Icons.link,
+          open: () => unawaited(join()),
+        ),
+    ];
     final chosen = trigger != null && (d.mobile || d.couch)
         ? await showGlassPopover<Object>(
             trigger,
@@ -243,12 +267,17 @@ class _BookDetails extends State<BookDetails> {
               compact: true,
               answers: answers,
               shared: shared,
-              doors: doors,
+              doors: entries,
             ),
           )
         : await showPanel<Object>(
             context,
-            BookActions(widget.session, widget.book, shared: shared),
+            BookActions(
+              widget.session,
+              widget.book,
+              shared: shared,
+              doors: entries,
+            ),
           );
     if (!mounted) return;
     setState(() => menuRevision++);

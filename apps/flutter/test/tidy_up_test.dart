@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/reader/admin/match_cover.dart';
 import 'package:wordperch_playground/reader/server/settings_list.dart';
 
 import 'support/phone_tour.dart';
@@ -212,6 +213,89 @@ void main() {
     });
   });
 
+  testWidgets('a book and a recording of it are asked about and undone', (
+    tester,
+  ) async {
+    Json side(String id, {bool recording = false}) => {
+      'work': id,
+      'title': 'The Salt Road',
+      'library': recording ? 'Audiobooks' : 'Books',
+      'writers': ['Mae Linden'],
+      if (recording) 'recording': true,
+    };
+    final a = side('t'), b = side('r', recording: true);
+    final asked = <String>[];
+    var decision = '';
+    http.Response? answer(http.BaseRequest request) {
+      final path = request.url.path.replaceFirst(RegExp('.*/admin/'), '');
+      if (path == 'tidy') return _Server._said(tidy(), 200);
+      if (!path.startsWith('works/')) return null;
+      if (request.method != 'GET') {
+        final body = (request as http.Request).body;
+        asked.add('${request.method} $path $body'.trim());
+        decision = switch (request.method) {
+          'DELETE' => '',
+          _ =>
+            (jsonDecode(body) as Json)['same'] == true ? 'same' : 'different',
+        };
+        return http.Response('', 204);
+      }
+      return _Server._said({
+        'suggestions': [
+          if (decision.isEmpty)
+            {
+              'a': a,
+              'b': b,
+              'reason': 'title_and_author',
+              'sameLibrary': false,
+            },
+          {
+            'a': side('x'),
+            'b': side('y'),
+            'reason': 'title',
+            'sameLibrary': true,
+          },
+        ],
+        'links': <Object>[],
+        'decisions': [
+          if (decision.isNotEmpty)
+            {'a': a, 'b': b, 'decision': decision, 'decidedAt': 1700000000},
+        ],
+      }, 200);
+    }
+
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 3200),
+      path: const ['admin', 'libraries'],
+      replies: {'*': answer},
+      (tour) async {
+        await tour.tap('Tidy up');
+        expect(_line('The Salt Road'), findsOne);
+        expect(
+          _detail(tester, 'The Salt Road'),
+          'Text, Books · Audiobook, Audiobooks',
+        );
+        await tour.tap('The Salt Road');
+        expect(find.text('Same book?'), findsWidgets);
+        expect(find.text('Title and author are the same.'), findsOne);
+        final covers = find.byType(MatchCover).hitTestable();
+        expect(covers, findsExactly(2));
+        expect(
+          tester.getBottomLeft(covers.first).dy,
+          tester.getBottomLeft(covers.last).dy,
+        );
+        await tour.tap('Make them one book');
+        await tour.settle(30);
+        expect(asked, ['POST works/decisions {"same":true,"a":"t","b":"r"}']);
+        expect(_detail(tester, 'The Salt Road'), 'Joined');
+        await tour.tap('Undo');
+        expect(asked.last, startsWith('DELETE works/decisions/t'));
+        expect(find.text('Undo'), findsNothing);
+      },
+    );
+  });
+
   testWidgets('a long list starts short and opens whole', (tester) async {
     final many = [
       for (var i = 0; i < 20; i++)
@@ -239,7 +323,14 @@ void main() {
         (_) async => expect(_line('Tidy up'), findsNothing),
         screen: const Size(402, 3200),
         path: const ['admin', 'libraries'],
-        replies: {'GET admin/tidy': () => reply},
+        replies: {
+          'GET admin/tidy': () => reply,
+          'GET admin/works/matches': const {
+            'suggestions': <Object>[],
+            'links': <Object>[],
+            'decisions': <Object>[],
+          },
+        },
       );
     });
   }

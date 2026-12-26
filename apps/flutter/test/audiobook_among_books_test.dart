@@ -1,0 +1,324 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/audiobooks.dart';
+import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/recorded_details.dart';
+import 'package:wordperch_playground/reader/admin/same_book.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
+import 'package:wordperch_playground/reader/chat/pick_book.dart';
+import 'package:wordperch_playground/reader/cover_grid.dart';
+import 'package:wordperch_playground/reader/front/home_opening.dart';
+import 'package:wordperch_playground/reader/listening/heard_book.dart';
+import 'package:wordperch_playground/reader/listening/heard_mark.dart';
+import 'package:wordperch_playground/reader/search/result_tiles.dart';
+import 'package:wordperch_playground/reader/workspace.dart';
+import 'package:wordperch_playground/ui/cut_at_word.dart';
+
+import 'support/audiobook.dart';
+import 'support/couch.dart';
+import 'support/front_library.dart';
+import 'support/phone_tour.dart';
+import 'support/recording.dart' as fake;
+
+const _phone = Size(402, 874);
+
+Json _recorded(int id, {bool alone = true, int? percent, String? title}) => {
+  ...FrontServer.book(
+    id,
+    title: title,
+    status: percent == null ? 'unread' : 'reading',
+    percent: percent ?? 0,
+  ),
+  'coverPath': '/x',
+  'recording': {
+    'id': 'night-ferry',
+    'alone': alone,
+    'playable': true,
+    'narrator': 'Jonah Reed',
+    'lengthMs': 6 * 3600000,
+    'percent': ?percent,
+    'leftMs': ?percent == null ? null : 7800000,
+    'latest': percent != null,
+  },
+};
+
+class _Shelf {
+  _Shelf(this.first, {this.admin = false}) {
+    server = FrontServer(
+      [first, ...FrontServer.shelf(9).skip(2)],
+      home: {
+        'featured': first,
+        'reading': [first],
+        'books': [first],
+      },
+      found: {
+        'books': [first, FrontServer.book(3)],
+        'groups': <Object>[],
+        'passages': <Object>[],
+        'notes': <Object>[],
+      },
+    );
+  }
+  final Json first;
+  final bool admin;
+  late final FrontServer server;
+  final audio = AudiobookServer()..elsewhere(0, 40000);
+  final decided = <Object?>[];
+
+  static http.Response _said(Object body) => http.Response.bytes(
+    utf8.encode(jsonEncode(body)),
+    200,
+    headers: {'content-type': 'application/json'},
+  );
+
+  http.Response? call(http.BaseRequest request) {
+    final path = request.url.path
+        .split('/api/v2/')
+        .last
+        .replaceFirst('display/', '');
+    if (path == 'admin/works/decisions') {
+      decided.add(jsonDecode((request as http.Request).body));
+      return http.Response('', 204);
+    }
+    if (path.endsWith('audiobooks/night-ferry')) {
+      return _said({
+        'audiobook': audio.book,
+        'about': 'A crossing by night.',
+        'leftOut': 0,
+        'version': audio.version,
+        'parts': audio.parts,
+        'chapters': audio.chapters,
+      });
+    }
+    if (path == 'me/books/1/marks') return _said(const <String, Object>{});
+    if (path == 'books/1/detail') {
+      return _said({
+        'book': first,
+        'canRead': !((first['recording'] as Json)['alone'] as bool),
+        'sections': <Object>[],
+        'notes': <Object>[],
+      });
+    }
+    final reply = server.call(
+      http.Request(
+        request.method,
+        request.url.replace(
+          path: '/api/v2/$path',
+          queryParameters: {
+            for (final MapEntry(:key, :value)
+                in request.url.queryParameters.entries)
+              if (value != 'listening') key: value,
+          },
+        ),
+      ),
+    );
+    if (path != 'books') return reply;
+    final page = jsonDecode(reply!.body) as Json;
+    final heard = request.url.queryParameters['status'] == 'listening';
+    return _said({
+      ...page,
+      if (heard) 'books': [first],
+      if (heard) 'total': 1,
+      'counts': {...page['counts'] as Json, 'listening': 1},
+    });
+  }
+}
+
+Future<List<HeardBook>> _watch(PhoneTour tour) async {
+  final opened = <HeardBook>[];
+  tour.session.playRecording = opened.add;
+  return opened;
+}
+
+Future<void> _open(
+  WidgetTester tester,
+  _Shelf shelf,
+  Future<void> Function(PhoneTour tour) body,
+) => PhoneTour.run(
+  tester,
+  body,
+  screen: _phone,
+  state: shelf.admin ? 'owner' : 'reader',
+  replies: {'*': shelf.call},
+);
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  test('a recording has its chapters on its page', () async {
+    final server = AudiobookServer()..elsewhere(0, 40000);
+    final shelf = AudiobookShelf(server.api, 'alice');
+    final details = RecordedDetails.of(
+      {
+        'canRead': false,
+        'book': _recorded(1),
+        'sections': <Object>[],
+        'notes': <Object>[],
+      },
+      await shelf.details('night-ferry'),
+      1,
+    );
+    expect(
+      [for (final one in details.sections) one['href']],
+      ['heard:0', 'heard:1', 'heard:2'],
+    );
+    expect(
+      [for (final one in details.sections) one['completed']],
+      [true, false, false],
+    );
+    expect(details.opens, isTrue);
+    expect(RecordedDetails.chapterOf('heard:2'), 2);
+    expect(RecordedDetails.chapterOf('c2.xhtml'), isNull);
+    expect(RecordedDetails.chapterOf(null), isNull);
+  });
+
+  testWidgets('Home resumes a recording and says what is left of it', (
+    tester,
+  ) async {
+    await _open(tester, _Shelf(_recorded(1, percent: 41)), (tour) async {
+      final opening = find.byType(HomeOpening);
+      expect(opening, findsOne);
+      expect(find.textContaining('2 h 10 min left'), findsWidgets);
+      expect(
+        find.descendant(of: opening, matching: find.byType(HeardMark)),
+        findsNothing,
+        reason: 'the large cover stays whole',
+      );
+      final opened = await _watch(tour);
+      final other = fake.Recording();
+      tour.session.heard.value = other;
+      await tour.settle();
+      other.toggle();
+      await tour.settle();
+      await tour.tap('Pause');
+      expect(other.playing, isFalse);
+      expect(opened, isEmpty);
+    });
+  });
+
+  testWidgets('Listening lists only what can be heard, with a sign', (
+    tester,
+  ) async {
+    await _open(tester, _Shelf(_recorded(1, percent: 41)), (tour) async {
+      await tour.tap('Library');
+      expect(find.bySemanticsLabel('Listening, 1 book'), findsOne);
+      await tour.tap('Listening');
+      final grid = find.byType(CoverGrid);
+      expect(
+        find.descendant(of: grid, matching: find.byType(HeardMark)),
+        findsOne,
+      );
+      final cover = tester.getSize(
+        find.descendant(of: grid, matching: find.byType(BookCover)).first,
+      );
+      expect(cover.width, lessThan(cover.height * .7));
+    });
+  });
+
+  testWidgets('a recording has a page with Listen and its chapters', (
+    tester,
+  ) async {
+    await _open(tester, _Shelf(_recorded(1)), (tour) async {
+      final book = CatalogBook.fromJson(_recorded(1));
+      (tester.state(find.byType(Workspace)) as dynamic).open(book);
+      await tour.settle();
+      expect(find.textContaining('Read by Jonah Reed'), findsWidgets);
+      expect(find.textContaining('6 h'), findsWidgets);
+      expect(find.text('The Pier'), findsOne);
+      expect(find.text('The Crossing'), findsOne);
+      expect(find.text('Listen').hitTestable(), findsOne);
+      expect(find.text('Start'), findsNothing);
+    });
+  });
+
+  testWidgets('a long title takes two lines and ends at a word', (
+    tester,
+  ) async {
+    const title = 'The Clockwork Orchard and the Remarkable Winter';
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 116,
+            child: CutAtWord(title, TextStyle(fontSize: 15), lines: 2),
+          ),
+        ),
+      ),
+    );
+    final shown = tester.widget<Text>(find.byType(Text));
+    final words = shown.data!.replaceFirst('\u2026', '');
+    expect(shown.data, endsWith('\u2026'));
+    expect(title, startsWith('$words '));
+    expect(shown.semanticsLabel, title);
+  });
+
+  testWidgets('an admin puts a recording and its text together', (
+    tester,
+  ) async {
+    final shelf = _Shelf(_recorded(1), admin: true);
+    await _open(tester, shelf, (tour) async {
+      (tester.state(find.byType(Workspace)) as dynamic).open(
+        CatalogBook.fromJson(_recorded(1)),
+      );
+      await tour.settle();
+      await tour.tap('Book actions');
+      await tour.settle();
+      debugPrint(
+        'SEEN ${[for (final e in find.byType(Text).evaluate()) (e.widget as Text).data].join('|')}',
+      );
+      await tour.tap('Add to the book I have…');
+      await tour.settle();
+      expect(find.widgetWithText(TextField, 'Tide 1'), findsOne);
+      expect(
+        find.descendant(
+          of: find.byType(ChatBookPicker),
+          matching: find.byType(BookMatch),
+        ),
+        findsOne,
+        reason: 'only books to read are offered',
+      );
+      await tour.tap('Tide 3');
+      expect(find.byType(SameBookPage), findsOne);
+      expect(find.text('Keep apart'), findsNothing);
+      expect(shelf.decided, isEmpty);
+      await tour.tap('Make them one book');
+      await tour.settle();
+      expect(shelf.decided, [
+        {'a': '3', 'b': '1', 'same': true},
+      ]);
+      expect(find.byType(SameBookPage), findsNothing);
+    });
+  });
+
+  testWidgets('a reader who is not an admin is not asked', (tester) async {
+    await _open(tester, _Shelf(_recorded(1)), (tour) async {
+      (tester.state(find.byType(Workspace)) as dynamic).open(
+        CatalogBook.fromJson(_recorded(1)),
+      );
+      await tour.settle();
+      await tour.tap('Book actions');
+      await tour.settle();
+      debugPrint(
+        'SEEN ${[for (final e in find.byType(Text).evaluate()) (e.widget as Text).data].join('|')}',
+      );
+      expect(find.text('Add to the book I have…'), findsNothing);
+      expect(find.text('Read next'), findsWidgets);
+    });
+  });
+
+  testWidgets('the TV says how much of a recording is left', (tester) async {
+    final shelf = _Shelf(_recorded(1, percent: 41));
+    await Couch.app(tester, replies: {'*': shelf.call}, (couch) async {
+      debugPrint(
+        [
+          for (final e in find.byType(Text).evaluate()) (e.widget as Text).data,
+        ].join('|'),
+      );
+      expect(find.textContaining('2h 10m'), findsWidgets);
+    });
+  });
+}

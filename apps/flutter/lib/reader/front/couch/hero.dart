@@ -133,7 +133,7 @@ class _Standing extends StatelessWidget {
     ),
     child: ClipRRect(
       borderRadius: BorderRadius.circular(14),
-      child: SeatedCover(session, book, height, widest: 480),
+      child: SeatedCover(session, book, height, widest: 480, marked: false),
     ),
   );
 }

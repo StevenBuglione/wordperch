@@ -36,4 +36,14 @@
     <string name="tidy_undo">⟦Ûñđö ŏ⟧</string>
     <string name="tidy_show_all">⟦Šĥöŵ åļļ %1$s ŏñé⟧</string>
     <string name="tidy_changed">⟦Šöɱéţĥîñĝ çĥåñĝéđ îñ ţĥé ɱéåñţîɱé. Ţĥîš îš ţĥé ñéŵéšţ ļîšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
+    <string name="tidy_same_book">⟦Šåɱé ƀööķ? ŏñé⟧</string>
+    <string name="tidy_why_file">⟦Ţĥé ƒîļéš åŕé îđéñţîçåļ. ŏñé ţŵŏ⟧</string>
+    <string name="tidy_why_isbn">⟦Ţĥé ÎŠƁÑ îš ţĥé šåɱé. ŏñé ţŵ⟧</string>
+    <string name="tidy_why_title_author">⟦Ţîţļé åñđ åûţĥöŕ åŕé ţĥé šåɱé. ŏñé ţŵŏ ţ⟧</string>
+    <string name="tidy_why_title">⟦Ţĥé ţîţļé îš ţĥé šåɱé. ŏñé ţŵŏ⟧</string>
+    <string name="tidy_text">⟦Ţéхţ ŏ⟧</string>
+    <string name="tidy_one_book">⟦Ṁåķé ţĥéɱ öñé ƀööķ ŏñé ţ⟧</string>
+    <string name="tidy_one_book_note">⟦Öþéñîñĝ îţ šĥöŵš ţĥé ţéхţ, åñđ Ļîšţéñ þļåýš ţĥé ŕéçöŕđîñĝ. Ƒîļéš, ñöţéš åñđ ýöûŕ þļåçé šţåý åš ţĥéý åŕé. Ýöû çåñ ûñđö ţĥîš îñ Ţîđý ûþ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ⟧</string>
+    <string name="tidy_books_joined">⟦Ñöŵ îţ’š öñé ƀööķ ŏñé ţ⟧</string>
+    <string name="tidy_add_to_book">⟦Åđđ ţö ţĥé ƀööķ Î ĥåʋé… ŏñé ţŵŏ⟧</string>
 </resources>

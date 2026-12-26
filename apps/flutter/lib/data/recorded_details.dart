@@ -39,16 +39,4 @@ abstract final class RecordedDetails {
       ],
     });
   }
-
-  static double shareOf(AudiobookDetails copy) {
-    final place = copy.audiobook.place;
-    if (place == null) return 0;
-    final recording = recordingOf(copy);
-    final at = AudiobookJournal.at(place);
-    final chapter = recording.chapterAt(at);
-    final length = chapter == null ? null : recording.lengthOf(chapter);
-    return length == null
-        ? 0
-        : ((at.at - recording.chapters[chapter!].start) / length).clamp(0, 1);
-  }
 }

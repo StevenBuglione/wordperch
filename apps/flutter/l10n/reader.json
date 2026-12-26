@@ -8015,6 +8015,10 @@
     "en": "Reading now",
     "es": "Leyendo ahora"
   },
+  "couchChapterPlaying": {
+    "en": "Playing now",
+    "es": "Sonando ahora"
+  },
   "couchChapterNext": {
     "en": "Next",
     "es": "Siguiente"
