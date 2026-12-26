@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../kit.dart';
 import '../focus/palette.dart';
 import '../focus/word.dart';
 
@@ -10,17 +9,14 @@ class TvOneWord extends StatelessWidget {
     this.paint, {
     required this.serif,
     required this.phrase,
-    required this.resting,
     required this.golden,
-    this.place,
     super.key,
   });
   final String value;
   final FocusPaint paint;
-  final bool serif, phrase, resting, golden;
-  final ({int start, int end, String text})? place;
+  final bool serif, phrase, golden;
 
-  static const _reach = 196.0, _side = 96.0, _line = 1080.0;
+  static const _reach = 196.0, _line = 1080.0;
 
   static WordMetrics metrics(
     FocusPaint paint,
@@ -72,82 +68,11 @@ class TvOneWord extends StatelessWidget {
                 ),
               ),
             ),
-            if (place case final place?) ...[
-              _around(
-                context,
-                before(place.text, place.start),
-                ink,
-                bottom: box.maxHeight - middle + _reach + 34,
-              ),
-              _around(
-                context,
-                after(place.text, place.end),
-                ink,
-                top: middle + _reach + 30,
-              ),
-            ],
           ],
         );
       },
     );
   }
-
-  static const _letters = 96;
-  static final _space = RegExp(r'\s+');
-
-  static String before(String text, int at) {
-    var from = at - _letters;
-    if (from > 0) {
-      from = text.indexOf(' ', from) + 1;
-    } else {
-      from = 0;
-    }
-    final said = text.substring(from.clamp(0, at), at);
-    return said.split('\n').last.replaceAll(_space, ' ').trim();
-  }
-
-  static String after(String text, int at) {
-    var to = at + _letters;
-    if (to < text.length) {
-      to = text.lastIndexOf(' ', to);
-    } else {
-      to = text.length;
-    }
-    final next = text.substring(at, to.clamp(at, text.length));
-    return next.split('\n').first.replaceAll(_space, ' ').trim();
-  }
-
-  Widget _around(
-    BuildContext context,
-    String said,
-    Color ink, {
-    double? top,
-    double? bottom,
-  }) => Positioned(
-    left: _side,
-    right: _side,
-    top: top,
-    bottom: bottom,
-    child: AnimatedOpacity(
-      opacity: resting ? 1 : 0,
-      duration: motion(context, resting ? 420 : 140),
-      child: Center(
-        child: SizedBox(
-          width: _line,
-          child: Text(
-            said,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            style: type(
-              42,
-              book: true,
-              height: 1.34,
-            ).copyWith(color: ink.withValues(alpha: .7)),
-          ),
-        ),
-      ),
-    ),
-  );
 
   Widget _bar(Color ink, double top) => Positioned(
     top: top - 1,

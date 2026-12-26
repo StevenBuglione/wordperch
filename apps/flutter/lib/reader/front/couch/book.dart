@@ -8,7 +8,6 @@ import '../../../domain/aloud_time.dart';
 import '../../../domain/reading_pace.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
-import '../../../ui/couch/button.dart';
 import '../../../ui/couch/panel.dart';
 import '../../book_actions.dart';
 import '../../book_overview.dart';
@@ -243,7 +242,6 @@ class _CouchBookState extends State<CouchBook> {
     final words = context.words;
     final series = booksIn(details.series, 'books');
     final all = series.isEmpty ? null : widget.series?.call(details);
-    final author = details.book.author ?? details.writers.firstOrNull;
     final parts = partsOf(details);
     const between = SizedBox(height: 78);
     final chapters = details.chapters.isNotEmpty && details.canRead;
@@ -275,22 +273,6 @@ class _CouchBookState extends State<CouchBook> {
             start: series.indexWhere((one) => one.id == book.id) + 1,
             memory: 'book-series',
             all: all == null ? null : (name: words.libraryHomeSeeAll, run: all),
-          ),
-          between,
-        ],
-        if (widget.writer case final visit? when author != null) ...[
-          CouchBand(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: CouchSize.edge),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: CouchButton(
-                  words.libraryBookBy(author),
-                  Icons.person_outline,
-                  () => visit(author),
-                ),
-              ),
-            ),
           ),
           between,
         ],

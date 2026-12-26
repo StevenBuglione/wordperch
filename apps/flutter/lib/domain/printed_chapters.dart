@@ -101,6 +101,11 @@ class PrintedChapters {
     return _spans.where((span) => span.holds(point)).firstOrNull;
   }
 
+  bool runsInto(int section) => switch (at(section, 0)) {
+    PrintedChapter(:final from) => _before(from, (section: section, offset: 0)),
+    null => false,
+  };
+
   ReadingAmount between(BookPoint from, BookPoint to) {
     var words = 0.0, minutes = 0.0, letters = 0;
     final last = math.min(to.section, _files.length - 1);
