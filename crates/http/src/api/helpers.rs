@@ -9,7 +9,7 @@ mod timer;
 mod told;
 mod writing;
 
-pub(super) use home::on_home;
+pub(super) use home::{Shows, on_home, shows};
 pub(super) use pages::allowed;
 #[cfg(test)]
 pub(super) use timer::round;

@@ -1,10 +1,10 @@
 use rusqlite::{Connection, OptionalExtension as _, Row as Found, params};
 use wordperch_creations_api::run::Language;
 use wordperch_creations_api::{Creation, Creations};
-use wordperch_helpers_api::{Allowed, Clock, Edit, Helper, New, Reader, Refused, State, Version, limits};
+use wordperch_helpers_api::{Allowed, Clock, Door, Due, Edit, Helper, New, Reader, Refused, State, Version, limits};
 use wordperch_store::{CachedReads as _, Error, Result, uuid};
 
-use crate::schedule::{self, Next, Timed};
+use crate::schedule::{self, DAY, Next, Timed};
 use crate::{stored, wording};
 
 const HELPER: &str =
@@ -53,9 +53,20 @@ pub(crate) fn list(db: &Connection, principal: &str) -> Result<Vec<Helper>> {
     Ok(all.collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn any(db: &Connection, principal: &str) -> Result<bool> {
-    let sql = "SELECT EXISTS(SELECT 1 FROM helper WHERE principal_id=?)";
-    Ok(db.query_row_cached(sql, [principal], |row| row.get(0))?)
+pub(crate) fn door(db: &Connection, principal: &str) -> Result<Door> {
+    let sql = "SELECT CASE
+            WHEN EXISTS(SELECT 1 FROM helper_server WHERE off=1)
+              OR EXISTS(SELECT 1 FROM helper_reader WHERE principal_id=?1 AND off=1) THEN 0
+            WHEN EXISTS(SELECT 1 FROM helper WHERE principal_id=?1) THEN 2
+            WHEN EXISTS(SELECT 1 FROM helper_reader WHERE principal_id=?1 AND offer_closed_at IS NOT NULL) THEN 0
+            ELSE 1 END";
+    Ok(db.query_row_cached(sql, [principal], |row| {
+        Ok(match row.get::<_, i64>(0)? {
+            2 => Door::Helpers,
+            1 => Door::MayOffer,
+            _ => Door::Closed,
+        })
+    })?)
 }
 
 pub(crate) fn one(db: &Connection, principal: &str, id: &str) -> Result<Option<Helper>> {
@@ -129,6 +140,15 @@ pub(crate) fn set_due(db: &Connection, helper: &Helper, timed: &Timed, next: Nex
          VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?5)
          ON CONFLICT(helper_id, rule, nth) DO UPDATE SET next_at=?5, next_day=?6, look_at=?5",
         params![helper.id, helper.principal, timed.rule, timed.nth, next.at, next.day],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn another_day(db: &Connection, due: &Due, now: i64) -> Result<()> {
+    let days = (now - due.at).max(0) / DAY + 1;
+    db.execute(
+        "UPDATE helper_due SET next_at=?4, next_day=?5, look_at=?4 WHERE helper_id=?1 AND rule=?2 AND nth=?3",
+        params![due.helper, due.rule, due.nth, due.at + days * DAY, due.day + days],
     )?;
     Ok(())
 }

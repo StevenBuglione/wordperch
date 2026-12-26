@@ -122,7 +122,7 @@ sentence is all the editing most people need.
 | **Changes** | Every run with the time, why it ran, what it did, and what it asked an AI. Every version of the helper too. |
 | **Undo** | One run at a time. What a person changed since stays theirs. A message or something sent can't be called back, and the page says so. |
 | **Something is missing** | When a collection is deleted or a plugin is turned off, the helper pauses and asks for that one word: "Which collection now?" It's shown there and in the list, and nothing runs until it's answered. |
-| **Stops by itself** | After three failed runs in a row it pauses, with the reason in plain words. |
+| **Stops by itself** | After three failed runs in a row, with the reason in plain words. One that can’t be finished is tried again later and holds up nobody else’s. |
 | **Removing** | Says what it forgets and that the books stay. **Pause it instead** is the main button. |
 
 ## Finding them

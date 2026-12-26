@@ -50,7 +50,7 @@ pub(in crate::api) async fn round<S: Services>(api: &Arc<Api<S>>, now: i64) -> R
     for (principal, due) in readers {
         let reached = reach(api, &principal).await;
         api.db(move |store| match reached {
-            Ok(opened) => due.iter().try_for_each(|one| turn::<S>(store, &opened, one, now)),
+            Ok(opened) => every::<S>(store, &opened, &due, now),
             Err(_) => store.write(|tx| S::Helpers::later(tx, &principal, now + limits::RETRY)),
         })
         .await?;
@@ -136,6 +136,19 @@ fn tell<S: Services>(db: &Connection, due: &Due, message: &Message, now: i64) ->
         spoiler_chapter: None,
     };
     S::LibraryInbox::post(db, &post, now)
+}
+
+fn every<S: Services>(store: &Store, opened: &Opened, due: &[Due], now: i64) -> Result<()> {
+    let failed = due
+        .iter()
+        .filter(|one| turn::<S>(store, opened, one, now).is_err())
+        .count();
+    if failed == 0 {
+        return Ok(());
+    }
+    tracing::warn!(failed, "helpers of a reader are tried again later");
+    let principal = &opened.reader.grant.id;
+    store.write(|tx| S::Helpers::later(tx, principal, now + limits::RETRY))
 }
 
 fn turn<S: Services>(store: &Store, opened: &Opened, due: &Due, now: i64) -> Result<()> {

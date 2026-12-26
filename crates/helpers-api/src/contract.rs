@@ -2,7 +2,7 @@ use std::fmt::Debug;
 
 use wordperch_core::db::Db;
 
-use crate::{Chosen, Helpers, New, Refused};
+use crate::{Chosen, Door, Helpers, New, Refused};
 
 const SMALL: &str = r#"{
   "format": 1,
@@ -37,7 +37,7 @@ where
 {
     assert!(!held("server", T::server_off(db))?);
     assert_eq!(held("reader", T::reader(db, reader))?, crate::Reader::default());
-    assert!(!held("any", T::any(db, reader))?);
+    assert_eq!(held("door", T::door(db, reader))?, Door::MayOffer);
     assert_eq!(held("list", T::list(db, reader))?.len(), 0);
     assert_eq!(held("due", T::due(db, i64::MAX, 10))?.len(), 0);
     Ok(())
@@ -60,7 +60,7 @@ where
     assert_eq!(held("other", T::one(db, other, &kept.id))?, None);
     assert!(!held("remove", T::remove(db, other, &kept.id))?);
     assert!(held("remove", T::remove(db, reader, &kept.id))?);
-    assert!(!held("any", T::any(db, reader))?);
+    assert_eq!(held("door", T::door(db, reader))?, Door::MayOffer);
     Ok(())
 }
 

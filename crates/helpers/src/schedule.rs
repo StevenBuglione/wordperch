@@ -3,7 +3,7 @@ use wordperch_creations_api::format::{Creation, Every, Piece, Point, When};
 use wordperch_creations_api::library::Value;
 use wordperch_helpers_api::{Chosen, Due, Fate, First, limits};
 
-const DAY: i64 = 86_400;
+pub(crate) const DAY: i64 = 86_400;
 const WEEK: [&str; 7] = [
     "monday",
     "tuesday",

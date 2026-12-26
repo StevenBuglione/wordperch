@@ -14,7 +14,8 @@ use rusqlite::Connection;
 use wordperch_creations_api::run::{Kept, Language};
 use wordperch_creations_api::{Creation, Creations};
 use wordperch_helpers_api::{
-    Allowed, Archived, Chosen, Clock, Due, Edit, Fate, First, Helper, New, Reader, Run, Settle, Settled, Usage, Version,
+    Allowed, Archived, Chosen, Clock, Door, Due, Edit, Fate, First, Helper, New, Reader, Run, Settle, Settled, Usage,
+    Version,
 };
 use wordperch_store::{Result, Sqlite};
 use workspace_hack as _;
@@ -72,8 +73,8 @@ impl<C: Creations> wordperch_helpers_api::Helpers<Sqlite> for Helpers<C> {
     }
 
     #[inline]
-    fn any(db: &Connection, principal: &str) -> Result<bool> {
-        keeping::any(db, principal)
+    fn door(db: &Connection, principal: &str) -> Result<Door> {
+        keeping::door(db, principal)
     }
 
     #[inline]

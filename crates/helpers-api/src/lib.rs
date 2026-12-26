@@ -96,6 +96,13 @@ pub struct Clock<'a> {
     pub pace: Option<i64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Door {
+    Helpers,
+    MayOffer,
+    Closed,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Due {
     pub helper: String,
@@ -241,7 +248,7 @@ pub trait Helpers<D: Db> {
 
     fn set_clock(db: &D::Conn, principal: &str, clock: &Clock<'_>, now: i64) -> Result<bool, D::Failure>;
 
-    fn any(db: &D::Conn, principal: &str) -> Result<bool, D::Failure>;
+    fn door(db: &D::Conn, principal: &str) -> Result<Door, D::Failure>;
 
     fn list(db: &D::Conn, principal: &str) -> Result<Vec<Helper>, D::Failure>;
 

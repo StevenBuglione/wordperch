@@ -10,9 +10,8 @@ use wordperch_helpers_api::{
 use wordperch_store::{CachedReads as _, Result, uuid};
 
 use crate::keeping::{self, one, reader};
-use crate::{lists, schedule, stored};
-
-const DAY: i64 = 86_400;
+use crate::schedule::{self, DAY};
+use crate::{lists, stored};
 
 fn read_due(row: &Found<'_>) -> rusqlite::Result<Due> {
     Ok(Due {
@@ -61,8 +60,10 @@ pub(crate) fn later(db: &Connection, principal: &str, look_at: i64) -> Result<()
 }
 
 fn advance<C: Creations>(db: &Connection, helper: &Helper, due: &Due, now: i64) -> Result<()> {
+    let Ok(timed) = keeping::timed::<C>(helper) else {
+        return keeping::another_day(db, due, now);
+    };
     let zone = schedule::clock(reader(db, &helper.principal)?.zone.as_deref());
-    let timed = keeping::timed::<C>(helper)?;
     let Some(timed) = timed
         .iter()
         .find(|timed| timed.rule == due.rule && timed.nth == due.nth)
