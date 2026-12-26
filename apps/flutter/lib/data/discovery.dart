@@ -91,6 +91,19 @@ class Discovery {
       );
     }
   }
+  static const _evening = 180;
+
+  CatalogBook? get shortRead {
+    final waiting = [
+      for (final rows in groups.values)
+        for (final row in rows)
+          for (final book in row.books)
+            if (book.status == 'unread' && book.id != featured?.id) book,
+    ];
+    bool short(CatalogBook book) => (book.minutes ?? _evening + 1) <= _evening;
+    return waiting.where(short).firstOrNull ?? waiting.firstOrNull;
+  }
+
   bool get hasBooks => featured != null || groups.isNotEmpty;
   final String readerName;
   final String? deviceName;

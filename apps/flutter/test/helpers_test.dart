@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:wordperch_playground/studio/sample_helpers.dart';
 import 'support/helpers.dart';
 import 'support/phone_tour.dart';
 
+final _pictures = Platform.environment['PAGE_PICTURES'];
 const _phone = Size(402, 874);
 
 void _tour(
@@ -48,6 +50,8 @@ List<String> _ofMe(Object? sent) => [
 ];
 
 void main() {
+  setUpAll(PhoneTour.loadFonts);
+
   _tour('an example is previewed, turned and kept', (tour, helpers) async {
     await _list(tour);
     await tour.tap('Sunday pick');
@@ -129,11 +133,25 @@ void main() {
     expect(tour.labels, contains('Pick another'));
   });
 
+  _tour('the plus menu of a conversation leads to them', (tour, helpers) async {
+    await tour.tap('Chats');
+    await tour.tap('Add to your question');
+    if (_pictures case final folder?) {
+      await tour.photograph('$folder/plus-menu.png');
+    }
+    await tour.tap('Make a helper');
+    expect(find.byType(HelpersPage), findsOneWidget);
+    expect(tour.labels, contains('Sunday pick'));
+  });
+
   _tour('Home asks once and remembers the answer', (tour, helpers) async {
     helpers.offered = true;
     await tour.session.lookAgain();
     await tour.settle();
-    expect(find.byType(HelperOffer), findsOneWidget);
+    final offer = find.byType(HelperOffer).evaluate().single.widget;
+    final home = await tour.session.home;
+    expect((offer as HelperOffer).book?.status, 'unread');
+    expect(offer.book?.id, isNot(home.featured?.id));
     await tour.tap('No, thanks');
     expect(helpers.home!['offer'], false);
     await tour.session.lookAgain();

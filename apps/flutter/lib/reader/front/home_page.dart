@@ -358,7 +358,7 @@ class _FrontHomeState extends State<FrontHome> {
                 ?_return(),
                 if (home.helpers case final found? when !session.offline) ...[
                   if (found.offer ?? false)
-                    HelperOffer(session, widget.details, book: home.featured),
+                    HelperOffer(session, widget.details, book: home.shortRead),
                   for (final helper in found.cards)
                     HelperShelf(session, helper, widget.details),
                 ],
