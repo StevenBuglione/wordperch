@@ -170,4 +170,5 @@ async fn remove_font<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
