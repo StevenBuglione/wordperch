@@ -206,6 +206,7 @@ fn receipt(store: &Store, id: &str) -> Option<(String, String)> {
 fn scope() -> Scope {
     Scope {
         up_to: Some(1),
+        numbered: true,
         passages: vec![Passage {
             chapter: 1,
             href: "c1.xhtml".into(),

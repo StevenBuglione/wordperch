@@ -67,9 +67,15 @@ class ArrivalFit {
 enum BookIdentity { looking, certain, asking, unknown }
 
 class BookLookup {
-  const BookLookup(this.identity, {this.filling = false});
+  const BookLookup(
+    this.identity, {
+    this.filling = false,
+    this.silent = const [],
+    this.unreached = false,
+  });
   final BookIdentity identity;
-  final bool filling;
+  final bool filling, unreached;
+  final List<String> silent;
 
   bool get working => identity == BookIdentity.looking || filling;
 
@@ -77,10 +83,13 @@ class BookLookup {
   bool operator ==(Object other) =>
       other is BookLookup &&
       other.identity == identity &&
-      other.filling == filling;
+      other.filling == filling &&
+      other.unreached == unreached &&
+      other.silent.join('\n') == silent.join('\n');
 
   @override
-  int get hashCode => Object.hash(identity, filling);
+  int get hashCode =>
+      Object.hash(identity, filling, unreached, silent.join('\n'));
 }
 
 enum LookupClosed { keptFromAi, unsaid }

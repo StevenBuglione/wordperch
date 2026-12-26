@@ -211,6 +211,63 @@ void main() {
     });
   });
 
+  testWidgets('a lookup nobody answered says so and can be tried again', (
+    tester,
+  ) async {
+    final door = AddingStandIn(
+      mayLookUp: true,
+      landings: const {
+        'ledger.epub': Landing(
+          lookup: BookLookup(
+            BookIdentity.unknown,
+            silent: ['Quiet Archive'],
+            unreached: true,
+          ),
+        ),
+      },
+    );
+    await visitAdding(tester, door, (visit) async {
+      await visit.pick(['ledger.epub']);
+      expect(
+        find.text('On your shelf. The lookup couldn’t be reached.'),
+        findsOneWidget,
+      );
+      await _details(visit);
+      expect(find.text('The lookup couldn’t be reached'), findsOneWidget);
+      expect(find.textContaining('No answer from Quiet Archive.'), findsOne);
+      expect(find.text('Nothing more was found'), findsNothing);
+      expect(find.text('Add another place to look'), findsNothing);
+      await visit.tour.tap('Try again');
+      expect(door.said, contains('look a1'));
+      expect(find.text('The lookup couldn’t be reached'), findsNothing);
+    });
+  });
+
+  testWidgets('one answer of nothing is enough to say so', (tester) async {
+    final door = AddingStandIn(
+      mayLookUp: true,
+      landings: const {
+        'ledger.epub': Landing(
+          lookup: BookLookup(BookIdentity.unknown, silent: ['Quiet Archive']),
+        ),
+      },
+    );
+    await visitAdding(tester, door, (visit) async {
+      await visit.pick(['ledger.epub']);
+      expect(
+        find.text('On your shelf. Nothing more was found about it.'),
+        findsOneWidget,
+      );
+      await _details(visit);
+      expect(find.text('Nothing more was found'), findsOneWidget);
+      expect(
+        find.textContaining('No answer from Quiet Archive right now.'),
+        findsOne,
+      );
+      expect(find.text('Try again'), findsOneWidget);
+    });
+  });
+
   for (final state in ['owner', 'standard']) {
     testWidgets('only an admin can add another place to look: $state', (
       tester,

@@ -5,6 +5,7 @@ use axum::body::Body;
 use axum::http::{Method, Request, header};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
+use wordperch_content::blocks::reading_blocks;
 use wordperch_content::contents::{Contents, PageMark};
 use wordperch_intelligence_api::spaces::Ledgers;
 use wordperch_testkit::library::FakeKavita;
@@ -75,6 +76,10 @@ fn seed(db: &Connection, base: &str, keys: [(&str, i64, &[u8]); 2]) {
         )
         .unwrap();
     }
+}
+
+fn wide(number: usize) -> i64 {
+    i64::try_from(number).unwrap()
 }
 
 impl World {
@@ -160,17 +165,23 @@ impl World {
                     [id, *href, text.as_str()],
                 )
                 .unwrap();
+            self.blocks(id, wide(spine), (href, text));
             self.db
                 .execute(
-                    "INSERT INTO reading_block VALUES(?1,?2,?2,?3,0,?4,'x')",
-                    params![
-                        id,
-                        href,
-                        i64::try_from(spine).unwrap(),
-                        i64::try_from(text.len()).unwrap()
-                    ],
+                    "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+                     VALUES(?1,?2,0,length(?3),?4,1,1,0)",
+                    params![id, *href, text.as_str(), wide(spine) + 1],
                 )
                 .unwrap();
+        }
+    }
+
+    fn blocks(&self, edition: &str, spine: i64, (href, text): (&str, &str)) {
+        let sql = "INSERT INTO reading_block VALUES(?1,?2,?3,?4,?5,?6,'x')";
+        for block in reading_blocks([(href, text)]) {
+            let name = format!("{href}-{}", block.start);
+            let row = params![edition, name, href, spine, wide(block.start), wide(block.end)];
+            self.db.execute(sql, row).unwrap();
         }
     }
 

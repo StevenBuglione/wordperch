@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
 import '../data/discovery.dart';
+import '../domain/reading_pace.dart';
 import '../kit.dart';
 import 'book_labels.dart';
 import 'book_standing.dart';
@@ -14,10 +15,8 @@ import 'i18n/language.dart';
 import 'reading_time.dart';
 
 extension BookSummary on Details {
-  List<Json> get chapters =>
-      sections.where((s) => s['chapter'] != null).toList();
   int? get count => switch (book.chapters) {
-    final known? when known > 0 => known,
+    final known? when known > 0 && printed == null => known,
     _ => chapters.isEmpty ? null : chapters.length,
   };
   int get annotations => math.max(
@@ -51,10 +50,13 @@ extension BookSummary on Details {
     );
   }
 
-  String facts(BuildContext context) {
+  String facts(BuildContext context, [ReadingPace? told]) {
     final w = context.words;
     final genre = genres.firstOrNull;
-    final m = StyleScope.pace(context).minutes(book.words, book.minutes);
+    final m = (told ?? StyleScope.pace(context)).minutes(
+      book.words,
+      book.minutes,
+    );
     final h = m == null ? 0 : (m + 30) ~/ 60;
     final kind = [
       if (genre != null) genre[0].toUpperCase() + genre.substring(1),

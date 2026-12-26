@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use rusqlite::Connection;
 use wordperch_core::utf16;
@@ -88,49 +88,6 @@ fn touching(
                 .get(from..to)
                 .is_some_and(|gap| !gap.iter().any(|&u| utf16::unit_is_letter_or_digit(u)))
     }))
-}
-
-pub(super) fn files(
-    db: &Connection,
-    principal: &str,
-    all: &[(Note, String)],
-    used: &mut HashSet<String>,
-    out: &mut Vec<Candidate>,
-) -> rusqlite::Result<()> {
-    let mut chapters: HashMap<(String, String), Option<i32>> = HashMap::new();
-    for (n, edition) in all {
-        if used.contains(&n.id) {
-            continue;
-        }
-        let key = (edition.clone(), n.href.clone());
-        let chapter = if let Some(chapter) = chapters.get(&key) {
-            *chapter
-        } else {
-            let chapter = notes::chapter(db, edition, &n.href)?;
-            chapters.insert(key, chapter);
-            chapter
-        };
-        let Some(chapter) = chapter else { continue };
-        if Some(chapter) == n.chapter {
-            continue;
-        }
-        let value = chapter.to_string();
-        let reason = match n.chapter {
-            None => format!("This note isn't filed under a chapter yet; its passage is in Chapter {chapter}."),
-            Some(filed) => format!("Its passage is in Chapter {chapter}, not Chapter {filed}."),
-        };
-        out.push(Candidate {
-            id: id_of(principal, &["file", &n.id, &n.revision.to_string(), &value]),
-            kind: Kind::File,
-            note: n.clone(),
-            edition: edition.clone(),
-            other: None,
-            value: Some(value),
-            reason,
-        });
-        used.insert(n.id.clone());
-    }
-    Ok(())
 }
 
 pub(super) fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<String>, out: &mut Vec<Candidate>) {

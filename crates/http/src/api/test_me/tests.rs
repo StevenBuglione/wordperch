@@ -3,10 +3,8 @@ use axum::http::{Method, Request, header};
 use rusqlite::params;
 use serde_json::{Value, json};
 use wordperch_contract::types::{TestJudged, TestRound};
-use wordperch_core::reading::units;
 use wordperch_crypto::tokens::verifier;
 use wordperch_intelligence_api::preferences::Preferences;
-use wordperch_intelligence_api::rules::scope::paragraphs;
 use wordperch_store::now;
 
 use super::super::ai::space::tests::world::{ANN, BOB, BOOK, World, cookie_of, lines};
@@ -80,20 +78,6 @@ impl World {
             self.db.execute(sql, [edition]).unwrap();
         }
         self.edition(edition, book, &tale());
-        self.db
-            .execute("DELETE FROM reading_block WHERE edition_id=?", [edition])
-            .unwrap();
-        for (spine, (href, text)) in tale().iter().enumerate() {
-            let spine = i64::try_from(spine).unwrap();
-            for (at, (start, end)) in paragraphs(&units(text)).into_iter().enumerate() {
-                self.db
-                    .execute(
-                        "INSERT INTO reading_block VALUES(?,?,?,?,?,?,'x')",
-                        params![edition, format!("{href}-{at}"), href, spine, start, end],
-                    )
-                    .unwrap();
-            }
-        }
     }
 
     fn tell(&self) {
@@ -206,21 +190,41 @@ async fn chapters_are_called_what_the_contents_call_them() {
 }
 
 #[tokio::test]
-async fn a_book_with_named_chapters_is_asked_about_without_numbers() {
+async fn a_book_with_named_chapters_is_asked_about_by_name() {
     let world = World::new();
     world.tell();
     world.keep();
     let titles = ["The Mill", "The Rope", "The Oar", "The Magistrate", "The Wedding"];
     world.titled("e1", &std::array::from_fn::<_, 5, _>(|at| (HREFS[at], titles[at])));
     let round = world.phone(ANN).await;
-    assert_eq!(kinds(&round), ["order", "voice", "words"], "no chapter to pick");
+    assert_eq!(kinds(&round), ["order", "voice", "place", "words"]);
     assert_eq!(round["chapters"], json!([]));
-    assert_eq!(round["questions"][2]["prompt"], WHY);
+    let read = json!([{"title": "The Mill"}, {"title": "The Rope"}, {"title": "The Oar"}, {"title": "The Magistrate"}]);
+    assert_eq!(round["names"], read, "the wedding hasn't begun");
+    let order = round["questions"][0]["choices"].as_array().unwrap();
+    let mut told: Vec<i64> = order.iter().map(|one| one["name"].as_i64().unwrap()).collect();
+    told.sort_unstable();
+    assert_eq!(told, [0, 1, 2]);
     for question in round["questions"].as_array().unwrap() {
         assert_eq!(question["from"]["chapter"], 0);
+        assert!(question.get("chapter").is_none());
+        let href = question["from"]["href"].as_str().unwrap();
+        let at = HREFS.iter().position(|one| *one == href).unwrap();
+        assert_eq!(question["name"].as_i64(), i64::try_from(at).ok(), "{question}");
         let choices = question["choices"].as_array().unwrap();
         assert!(choices.iter().all(|one| one.get("chapter").is_none()));
     }
+}
+
+#[tokio::test]
+async fn a_book_with_chapter_numbers_never_gets_names() {
+    let world = World::new();
+    world.tell();
+    world.keep();
+    let round = world.phone(ANN).await;
+    assert!(round.get("names").is_none());
+    let questions = round["questions"].as_array().unwrap();
+    assert!(questions.iter().all(|question| question.get("name").is_none()));
 }
 
 #[tokio::test]

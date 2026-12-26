@@ -205,7 +205,7 @@ fn split_mark(word: &str) -> Option<(&str, &str)> {
     word.rsplit_once(['\'', '’'])
 }
 
-fn not_name(word: &str) -> bool {
+pub(crate) fn not_name(word: &str) -> bool {
     NOT_NAMES.contains(&word)
         || split_mark(word).is_some_and(|(base, end)| {
             CONTRACTED.contains(&end) || matches!(end, "s" | "d") && NOT_NAMES.contains(&base)

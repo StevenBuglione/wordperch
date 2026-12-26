@@ -17,6 +17,8 @@ pub struct Asked {
     pub message: String,
     pub thread: String,
     pub text: String,
+    pub href: Option<String>,
+    pub start: Option<i64>,
     pub chapter: Option<i64>,
     pub created_at: i64,
 }

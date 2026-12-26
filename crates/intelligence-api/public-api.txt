@@ -59,6 +59,8 @@ assistant::pictures::fn citation (picture : & Value) -> Option < Part >
 assistant::pictures::fn with_pictures (mut answer : Answer , pictures : & [Value]) -> Answer
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn behind < C : Config < D > > (db : & D :: Conn , principal : & str , book : & str) -> Result < bool , D :: Failure >
+assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn chapters < C : Config < D > > (db : & D :: Conn , edition : & str) -> Result < i32 , D :: Failure >
+assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn last_printed < C : Config < D > > (db : & D :: Conn , edition : & str) -> Result < Option < i32 > , D :: Failure >
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn read_scope < C : Config < D > > (db : & D :: Conn , principal : & str , edition : & str , book : & str) -> Result < Scope , D :: Failure >
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn recap < C : Config < D > > (db : & D :: Conn , principal : & str , book : & str) -> Result < RecapScopes , D :: Failure >
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn unread (db : & D :: Conn , edition : & str , read : & BTreeMap < String , i32 >) -> Result < String , D :: Failure >
@@ -104,6 +106,7 @@ config::trait Config< D : Db >::type type Loans : Loans < D > ;
 config::trait Config< D : Db >::type type Notes : Notes < D > ;
 config::trait Config< D : Db >::type type Permissions : Permissions < D > ;
 config::trait Config< D : Db >::type type Position : Position < D > ;
+config::trait Config< D : Db >::type type Printed : Printed < D > ;
 consents::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Bounds { pub per_task : i64 , pub daily : i64 , }
 consents::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Change { # [serde (default)] pub per_task : Option < i64 > , # [serde (default)] pub daily : Option < i64 > , # [serde (default)] pub revision : Option < i64 > , }
 consents::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Consent { pub provider : String , pub per_task : Option < i64 > , pub daily : Option < i64 > , pub currency : String , pub accepted_at : i64 , pub revision : i64 , }
@@ -212,7 +215,7 @@ rules::ask::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct A
 rules::ask::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct AskNote { pub chapter : Option < i32 > , pub body : String , pub quote : String , }
 rules::ask::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Brief { pub question : String , pub previous : Option < String > , pub about : Option < String > , pub known : Option < String > , pub excerpts : Vec < String > , }
 rules::ask::# [derive (Debug , Clone)] pub enum Asked { Done (Box < AskAnswer >) , Pending (Box < Pending >) , }
-rules::ask::# [derive (Debug , Clone)] pub struct Pending { pub brief : Brief , pub base : AskAnswer , question : String , subjects : Vec < String > , passages : Vec < Passage > , excerpts : Vec < Vec < u16 > > , focus : Vec < Vec < u16 > > , explained : Option < Vec < AskMoment > > , trusting : bool , }
+rules::ask::# [derive (Debug , Clone)] pub struct Pending { pub brief : Brief , pub base : AskAnswer , question : String , subjects : Vec < String > , passages : Vec < Passage > , excerpts : Vec < Vec < u16 > > , focus : Vec < Vec < u16 > > , explained : Option < Vec < AskMoment > > , trusting : bool , numbered : bool , }
 rules::ask::compose::impl Pending::fn finish (self , draft : Result < Option < Draft > , String > , strict : bool , blocks : Blocks ,) -> Result < AskAnswer , String >
 rules::ask::compose::impl Pending::fn prose (self , reply : Result < Prose , String >) -> Result < AskAnswer , String >
 rules::ask::compose::impl Pending::fn trusting (self) -> Self
@@ -245,6 +248,12 @@ rules::brief::fn brief (scope : & Scope , Near { at , chapters : total } : Near 
 rules::brief::fn joined (passages : & [Passage] , most : usize) -> String
 rules::catch_up::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub struct Since { pub from : Option < i32 > , pub past : bool , }
 rules::catch_up::fn catch_up (scope : & Scope , Near { at , chapters } : Near , since : Since , title : & str) -> Option < String >
+rules::chapter_people::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] # [serde (rename_all = "lowercase")] pub enum Known { Known , Nobody , Unsure , }
+rules::chapter_people::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct ChapterPeople { pub state : Known , pub people : Vec < Seen > , }
+rules::chapter_people::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Seen { pub name : String , pub quote : String , pub href : String , pub start : i32 , pub end : i32 , pub here : bool , }
+rules::chapter_people::fn chapter_people (limit : & Scope , numbers : & Numbers < '_ > , place : (& str , i32)) -> ChapterPeople
+rules::chapter_people::impl ChapterPeople : From < Known >
+rules::chapter_people::impl ChapterPeople::fn from (state : Known) -> Self
 rules::conversation::const CARD_TEXT_CHARS: usize
 rules::conversation::const PICTURE: & str
 rules::conversation::fn conversation_list (messages : & [Message] , before : Option < i32 >) -> Told
@@ -260,21 +269,25 @@ rules::history::const RECALLED: usize
 rules::history::const ROOM: usize
 rules::history::fn about (title : & str , scope : & Scope) -> String
 rules::history::fn history (messages : & [Message]) -> History
-rules::history::fn recalled (messages : & [Message] , about_a_book : bool , place : Option < i32 >) -> Vec < Turn >
+rules::history::fn recalled < S : std :: hash :: BuildHasher > (messages : & [Message] , ahead : Option < & HashSet < String , S > >) -> Vec < Turn >
 rules::names::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Hit { pub name : String , pub passage : usize , pub at : usize , pub before : Option < String > , }
 rules::names::# [derive (Debug , Clone)] pub struct NameIndex { pub hits : Vec < Hit > , places : HashSet < String > , }
 rules::names::impl NameIndex::fn kind (& self , name : & str) -> & 'static str
 rules::names::impl NameIndex::fn new (passages : & [Passage]) -> Self
 rules::numbers::# [derive (Debug , Clone , Default)] pub struct Numbers < 'a > { contents : Option < & 'a Contents > , divisions : Vec < Division > , }
 rules::numbers::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Chapter { pub number : i32 , # [serde (skip_serializing_if = "Option::is_none")] pub title : Option < String > , }
+rules::numbers::const RULE: i64
 rules::numbers::impl < 'a >Numbers < 'a >::const fn is_empty (& self) -> bool
 rules::numbers::impl < 'a >Numbers < 'a >::fn at (& self , href : & str , offset : i32) -> Option < & Chapter >
 rules::numbers::impl < 'a >Numbers < 'a >::fn holding (& self , href : & str , start : i32 , end : i32) -> i32
 rules::numbers::impl < 'a >Numbers < 'a >::fn newest (& self , limit : & Scope) -> Option < i32 >
 rules::numbers::impl < 'a >Numbers < 'a >::fn of (contents : Option < & 'a Contents >) -> Self
 rules::numbers::impl < 'a >Numbers < 'a >::fn put (& self , spot : & mut Spot)
-rules::numbers::impl < 'a >Numbers < 'a >::fn read (& self , numbered : & Scope) -> Vec < Chapter >
+rules::numbers::impl < 'a >Numbers < 'a >::fn read (& self , limit : & Scope , place : Option < (& str , i32) >) -> Vec < Chapter >
+rules::numbers::impl < 'a >Numbers < 'a >::fn same_chapter (& self , one : (& str , i32) , other : (& str , i32)) -> bool
 rules::numbers::impl < 'a >Numbers < 'a >::fn scope (& self , limit : & Scope , place : Option < (& str , i32) >) -> Scope
+rules::numbers::pub use names :: { Name , Names } ;
+rules::numbers::pub use stretches :: Size ;
 rules::page_talk::fn answers_about_writing (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn asks_to_write (said : & str) -> bool
 rules::page_talk::fn says_how_notes_are_kept (said : & str) -> bool
@@ -282,7 +295,7 @@ rules::page_talk::fn says_yes (question : & str , said : & str) -> bool
 rules::page_talk::fn settles_how_notes_are_kept (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn writes_on_a_page (said : & str) -> bool
 rules::pages::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct ChapterSize { pub number : i32 , pub from : usize , pub size : usize , }
-rules::pages::# [derive (Debug , Clone , Default)] pub struct Pages { starts : Vec < usize > , chapters : BTreeMap < i32 , ChapterSize > , whole : usize , }
+rules::pages::# [derive (Debug , Clone , Default)] pub struct Pages { starts : Vec < usize > , chapters : BTreeMap < (i32 , bool) , ChapterSize > , whole : usize , }
 rules::pages::# [derive (Debug , Clone , PartialEq)] pub struct Slice { pub chapter : i32 , pub at : f64 , pub much : f64 , }
 rules::pages::impl Pages::fn chapters (& self) -> impl Iterator < Item = & ChapterSize >
 rules::pages::impl Pages::fn new (scope : & Scope) -> Self
@@ -318,13 +331,23 @@ rules::returning::pub use ask :: { Ask , Page } ;
 rules::returning::pub use check :: { asked , told } ;
 rules::returning::pub use material :: { Material , material } ;
 rules::returning::pub use plain :: { Named , Plain , Remark , last_lines , plain } ;
-rules::scope::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Scope { pub up_to : Option < i32 > , pub passages : Vec < Passage > , pub notes : Vec < Note > , }
+rules::scope::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Scope { pub up_to : Option < i32 > , pub numbered : bool , pub passages : Vec < Passage > , pub notes : Vec < Note > , }
 rules::scope::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Note { pub id : String , pub href : String , pub start : i32 , pub end : i32 , pub quote : String , pub body : String , pub chapter : Option < i32 > , pub placement : Option < String > , }
 rules::scope::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Passage { pub chapter : i32 , pub href : String , pub start : i32 , pub end : i32 , pub text : Vec < u16 > , }
 rules::scope::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Throws (pub String) ;
 rules::scope::const CHAPTER_MIN_CHARS: i32
+rules::scope::const fn order (chapter : i32) -> (i32 , bool)
 rules::scope::fn ask_scope < S : std :: hash :: BuildHasher > (sections : & [(String , String)] , blocks : & HashMap < String , Vec < (i32 , i32) > , S > , place : Option < (& str , i32) > , notes : & [Note] ,) -> Result < Scope , Throws >
+rules::scope::fn label (numbered : bool , chapter : i32) -> String
+rules::scope::fn numbered (scope : Scope , begins : & [Begins] , (href , offset) : (& str , i32)) -> Scope
 rules::scope::fn paragraphs (text : & [u16]) -> Vec < (i32 , i32) >
+rules::scope::impl Scope::const fn prints (& self , chapter : i32) -> bool
+rules::scope::impl Scope::fn begun (& self) -> Vec < i32 >
+rules::scope::impl Scope::fn called (& self , chapter : i32) -> String
+rules::scope::impl Scope::fn current (& self) -> Option < i32 >
+rules::scope::impl Scope::fn label (& self , chapter : i32) -> String
+rules::scope::impl Scope::fn reached (& self) -> Option < i32 >
+rules::scope::impl Scope::fn says (& self , chapter : i32) -> Option < String >
 rules::spaces::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Likeness { Same , Reworded , Different , }
 rules::spaces::# [derive (Debug , Default)] pub struct KeyFilter { held : String , }
 rules::spaces::const CHAT_LABEL: & str
@@ -370,9 +393,9 @@ rules::study::pub use super :: ask :: { Challenge , StudySource } ;
 rules::test_me::# [derive (Debug , Clone , Copy , Default)] pub struct Kept < 'a > { pub told : Option < & 'a Told < Cited > > , pub ask : Option < & 'a Ask < Cited > > , }
 rules::test_me::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] # [serde (rename_all = "lowercase")] pub enum Kind { Order , Voice , Place , Words , }
 rules::test_me::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] pub struct Lit { pub start : i32 , pub end : i32 , }
-rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Choice { pub id : String , pub text : String , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , }
-rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Question { pub id : String , pub kind : Kind , pub choices : Vec < Choice > , pub answer : Vec < String > , pub from : Cited , # [serde (skip_serializing_if = "Option::is_none")] pub lit : Option < Lit > , # [serde (skip_serializing_if = "Option::is_none")] pub prompt : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub judged : Option < bool > , }
-rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Round { pub round : String , pub chapters : Vec < Chapter > , pub questions : Vec < Question > , }
+rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Choice { pub id : String , pub text : String , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub name : Option < i32 > , }
+rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Question { pub id : String , pub kind : Kind , pub choices : Vec < Choice > , pub answer : Vec < String > , pub from : Cited , # [serde (skip_serializing_if = "Option::is_none")] pub lit : Option < Lit > , # [serde (skip_serializing_if = "Option::is_none")] pub prompt : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub name : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub judged : Option < bool > , }
+rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Round { pub round : String , pub chapters : Vec < Chapter > , # [serde (skip_serializing_if = "Vec::is_empty")] pub names : Vec < Name > , pub questions : Vec < Question > , }
 rules::test_me::fn round (chapters : & Chapters , judges : bool , whose : & str) -> Round
 rules::test_me::pub use chapters :: { Chapters , chapters } ;
 rules::test_me::pub use judge :: { Judged , Judging , LONGEST_SAID , judged , judging , said } ;
@@ -455,7 +478,7 @@ spaces::# [derive (Debug , Clone , Copy)] pub struct Reading < 'a > { pub chat :
 spaces::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ledger { pub reader : String , pub thread : String , pub question : String , pub cites : Vec < Cite > , pub items : Vec < String > , pub kept : usize , pub used : Vec < Used > , pub pictures : Vec < Value > , }
 spaces::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Shelf { pub known : Vec < Known > , pub later : i64 , pub archived_chats : i64 , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Space { Book (String) , }
-spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub message : String , pub thread : String , pub text : String , pub chapter : Option < i64 > , pub created_at : i64 , }
+spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub message : String , pub thread : String , pub text : String , pub href : Option < String > , pub start : Option < i64 > , pub chapter : Option < i64 > , pub created_at : i64 , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Cite { pub thread : String , pub message : String , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Fence { pub book : String , pub edition : String , pub section : i32 , pub offset : i32 , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Known { pub id : String , pub text : String , pub kind : String , pub by_reader : bool , pub created_at : i64 , pub updated_at : i64 , pub sources : Vec < Source > , }
@@ -489,6 +512,7 @@ spaces::impl Space::fn id (& self) -> & str
 spaces::impl Subject::const fn as_str (self) -> & 'static str
 spaces::pub type SharedLedger = Arc < Mutex < Ledger > > ;
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >
+spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn answers_ahead (db : & D :: Conn , thread : & str , fence : & Fence) -> Result < HashSet < String > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn asked (db : & D :: Conn , reader : & str , book : & str , fence : Option < & Fence >) -> Result < Vec < Asked > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn book_of_chat (db : & D :: Conn , reader : & str , thread : & str) -> Result < Option < String > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn brief (db : & D :: Conn , space : & Space , fence : Option < & Fence > , ledger : & mut Ledger , now : i64 ,) -> Result < Option < String > , D :: Failure >

@@ -131,7 +131,7 @@ void main() {
       const source = 'abcdxyz okay. Next';
       p.layout(FocusLine(source, fits: (w) => w.length <= 5), 0);
       expect(p.word, 'abcd-');
-      expect(p.preview(1), 'Next');
+      expect(p.wordNear(source.length), 'Next');
       expect(ends, isEmpty);
       p.play();
       await t.pump(const Duration(milliseconds: 200));

@@ -43,6 +43,8 @@ const _drawnWords = {
   'lib/reader/front/letter_rail.dart': 'letters as large as their steps',
   'lib/reader/primary_bar.dart': 'a letter as large as its circle',
   'lib/reader/note_list.dart': 'a title on a small cover',
+  'lib/reader/test_me/line_scene.dart': 'one line of the book is the page',
+  'lib/reader/test_me/names.dart': 'three names as large as the line',
   'lib/ui/stage/ties.dart': 'a drawing sized to fill its frame',
 };
 

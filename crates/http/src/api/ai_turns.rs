@@ -142,8 +142,12 @@ fn plain(value: &Json) -> Option<String> {
 }
 
 fn chapter(event: &ToolEvent) -> Option<i64> {
-    let read = event.tool == READS && event.state == "done";
-    given(event, "chapter").filter(|_| read)?.parse().ok()
+    let read = event.tool == READS && event.state == "done" && event.numbered;
+    given(event, "chapter")
+        .filter(|_| read)?
+        .parse()
+        .ok()
+        .filter(|chapter| *chapter > 0)
 }
 
 fn shown<S: Services>(event: ToolEvent) -> ToolCall {
@@ -152,6 +156,7 @@ fn shown<S: Services>(event: ToolEvent) -> ToolCall {
         "list_chats" | "read_chat" | "forget" | "read_page" | "change_page" | "link_pages" | "undo_page_change"
         | "change_note_rules" | "try_note_rules" | "keep_note_trial" => false,
         "write_page" | "show" => name == "title",
+        READS | "recap" => event.numbered || !["chapter", "from", "to"].contains(&name),
         _ => true,
     };
     let args = event.args.iter().filter(|(name, _)| told(name));

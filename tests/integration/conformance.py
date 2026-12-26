@@ -100,17 +100,10 @@ def main():
 
 def count(command, descriptor, passes, only=None):
     """The requests one client replays and the user-space instructions the server spends on them, or None if it fails."""
-    perf = os.environ.get("PERF") or "perf"
     pid = json.loads(descriptor.read_text())["servers"][0]["pid"]
     client = [*command, "--descriptor", str(descriptor), "replay", *(["--only", only] if only else []), "--passes"]
-    counted = subprocess.run([perf, "stat", "-x", ",", "-e", "instructions:u", "-p", str(pid), "--", *client, str(passes)],
-                             cwd=ROOT, capture_output=True, text=True)
-    if counted.returncode:
-        sys.stderr.write(counted.stdout + counted.stderr)
-        return None
-    requests = json.loads(counted.stdout.strip().splitlines()[-1])["requests"]
-    return requests, next(int(line.split(",")[0]) for line in counted.stderr.splitlines()
-                          if "instructions" in line and line.split(",")[0].isdigit())
+    printed, spent = instructions(pid, [*client, str(passes)])
+    return None if spent is None else (json.loads(printed.strip().splitlines()[-1])["requests"], spent)
 
 
 def warm(command, descriptor):
@@ -118,7 +111,31 @@ def warm(command, descriptor):
     What the server then still does by itself, such as checking the library's covers, is waited for."""
     subprocess.run([*command, "--descriptor", str(descriptor), "replay", "--passes", "5"], cwd=ROOT, check=True,
                    stdout=subprocess.DEVNULL)
-    jobs_done(json.loads(descriptor.read_text())["servers"][0]["database"])
+    server = json.loads(descriptor.read_text())["servers"][0]
+    jobs_done(server["database"])
+    quiet(server["pid"])
+
+
+def quiet(pid, still=6, most=2_000_000):
+    """Waits until the server has done next to nothing for a while: work the warm-up left behind would otherwise be
+    counted in some runs and not in others, which moved identical builds by up to 5%."""
+    calm, end = 0, time.monotonic() + 60
+    while calm < still:
+        if time.monotonic() > end:
+            sys.exit("conformance: the server never came to rest after the warm-up")
+        spent = instructions(pid, ["sleep", "0.5"])[1]
+        calm = calm + 1 if spent is not None and spent < most else 0
+
+
+def instructions(pid, client):
+    """What the client printed and the server's user-space instructions while it ran, or None if it failed."""
+    counted = subprocess.run([os.environ.get("PERF") or "perf", "stat", "-x", ",", "-e", "instructions:u", "-p", str(pid),
+                              "--", *client], cwd=ROOT, capture_output=True, text=True)
+    if counted.returncode:
+        sys.stderr.write(counted.stdout + counted.stderr)
+        return counted.stdout, None
+    return counted.stdout, next(int(line.split(",")[0]) for line in counted.stderr.splitlines()
+                                if "instructions" in line and line.split(",")[0].isdigit())
 
 
 def replay(command, descriptor, passes):

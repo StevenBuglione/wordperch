@@ -60,6 +60,7 @@ struct Work {
     history: StudyHistory,
     page: StudyPage,
     up_to: Option<i32>,
+    numbered: bool,
     key: String,
     cached: Option<StudyDraft>,
 }

@@ -24112,33 +24112,21 @@
        1,
        1
       ],
-      "connections": [
-       {
-        "name": "Tobin",
-        "together": 3
-       }
-      ],
+      "connections": [],
       "moments": [
        {
-        "chapter": 1,
-        "quote": "The ferry left Calder Point in fog, carrying Wren and her uncle's sealed letters.",
-        "href": "c1.xhtml",
+        "chapter": 5,
+        "quote": "Wren copied the ledger by candlelight while Tobin slept in the chair.",
+        "href": "c5.xhtml",
         "start": 0,
-        "end": 81
+        "end": 69
        },
        {
-        "chapter": 3,
-        "quote": "Wren did not believe him, and said so.",
-        "href": "c3.xhtml",
-        "start": 85,
-        "end": 123
-       },
-       {
-        "chapter": 9,
-        "quote": "Wren confronted Tobin on the sea wall in the rain.",
-        "href": "c9.xhtml",
+        "chapter": 7,
+        "quote": "Wren bribed a clerk with her uncle's silver pen.",
+        "href": "c7.xhtml",
         "start": 0,
-        "end": 50
+        "end": 48
        },
        {
         "chapter": 13,
@@ -24146,6 +24134,13 @@
         "href": "c13.xhtml",
         "start": 0,
         "end": 47
+       },
+       {
+        "chapter": 14,
+        "quote": "Wren followed him as far as the ropewalk and lost him.",
+        "href": "c14.xhtml",
+        "start": 76,
+        "end": 130
        },
        {
         "chapter": 16,
@@ -24165,69 +24160,11 @@
       "name": "Tobin",
       "kind": "person",
       "upTo": 16,
-      "total": 6,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       1,
-       1,
-       0,
-       1,
-       0,
-       0,
-       0,
-       1,
-       1,
-       1,
-       0,
-       0,
-       0,
-       0,
-       0
-      ],
-      "connections": [
-       {
-        "name": "Wren",
-        "together": 3
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "Her uncle's friend Tobin was waiting on the quay with a lantern.",
-        "href": "c2.xhtml",
-        "start": 74,
-        "end": 138
-       },
-       {
-        "chapter": 3,
-        "quote": "Tobin admitted that the letters had been stolen last night from the harbour office.",
-        "href": "c3.xhtml",
-        "start": 0,
-        "end": 83
-       },
-       {
-        "chapter": 5,
-        "quote": "Wren copied the ledger by candlelight while Tobin slept in the chair.",
-        "href": "c5.xhtml",
-        "start": 0,
-        "end": 69
-       },
-       {
-        "chapter": 9,
-        "quote": "Wren confronted Tobin on the sea wall in the rain.",
-        "href": "c9.xhtml",
-        "start": 0,
-        "end": 50
-       },
-       {
-        "chapter": 11,
-        "quote": "Wren and Tobin waited out the night in the lamp room.",
-        "href": "c11.xhtml",
-        "start": 90,
-        "end": 143
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -24238,57 +24175,11 @@
       "name": "Imre",
       "kind": "person",
       "upTo": 16,
-      "total": 4,
-      "firstChapter": 6,
-      "chapters": [
-       0,
-       0,
-       0,
-       0,
-       0,
-       1,
-       0,
-       0,
-       0,
-       0,
-       0,
-       1,
-       1,
-       1,
-       0,
-       0
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
       "connections": [],
-      "moments": [
-       {
-        "chapter": 6,
-        "quote": "The harbourmaster, a careful woman named Imre, refused to open the archive.",
-        "href": "c6.xhtml",
-        "start": 0,
-        "end": 75
-       },
-       {
-        "chapter": 12,
-        "quote": "Imre accused Wren in front of the whole quay.",
-        "href": "c12.xhtml",
-        "start": 69,
-        "end": 114
-       },
-       {
-        "chapter": 13,
-        "quote": "From there she watched Imre meet a stranger in a grey coat.",
-        "href": "c13.xhtml",
-        "start": 49,
-        "end": 108
-       },
-       {
-        "chapter": 14,
-        "quote": "The stranger in the grey coat paid Imre with coins from across the strait.",
-        "href": "c14.xhtml",
-        "start": 0,
-        "end": 74
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -48213,7 +48104,7 @@
     {
      "name": "Mara Quell",
      "person": {
-      "name": "Mara Quell",
+      "name": "Mara",
       "kind": "person",
       "upTo": 3,
       "total": 10,
@@ -48251,10 +48142,10 @@
        },
        {
         "chapter": 2,
-        "quote": "Mara Quell met Duncan Idaho at the quay.",
+        "quote": "Mara said Duncan had saved Jory once at Port Vale.",
         "href": "c2.xhtml",
-        "start": 0,
-        "end": 40
+        "start": 243,
+        "end": 293
        },
        {
         "chapter": 3,
@@ -48274,37 +48165,37 @@
       "name": "Duncan Idaho",
       "kind": "person",
       "upTo": 3,
-      "total": 7,
+      "total": 6,
       "firstChapter": 1,
       "chapters": [
        2,
-       4,
+       3,
        1
       ],
       "connections": [
        {
-        "name": "Skye",
+        "name": "Mara",
         "together": 2
        },
        {
-        "name": "Mara Quell",
+        "name": "Skye",
         "together": 2
        }
       ],
       "moments": [
        {
         "chapter": 1,
-        "quote": "Duncan Idaho arrived from Skye.",
+        "quote": "Duncan Idaho said he had come to protect the harbour from the guild.",
         "href": "c1.xhtml",
-        "start": 225,
-        "end": 256
+        "start": 257,
+        "end": 325
        },
        {
         "chapter": 2,
-        "quote": "Mara Quell met Duncan Idaho at the quay.",
+        "quote": "Duncan Idaho told her the ledger was stolen from Skye.",
         "href": "c2.xhtml",
-        "start": 0,
-        "end": 40
+        "start": 41,
+        "end": 95
        },
        {
         "chapter": 3,
@@ -48333,7 +48224,7 @@
       ],
       "connections": [
        {
-        "name": "Mara Quell",
+        "name": "Mara",
         "together": 5
        },
        {
@@ -48344,10 +48235,10 @@
       "moments": [
        {
         "chapter": 1,
-        "quote": "Mara Quell walked to Port Vale with Jory.",
+        "quote": "Jory kept the lantern lit at Port Vale until morning, because Mara asked him to.",
         "href": "c1.xhtml",
-        "start": 13,
-        "end": 54
+        "start": 143,
+        "end": 223
        },
        {
         "chapter": 2,
@@ -48358,10 +48249,10 @@
        },
        {
         "chapter": 3,
-        "quote": "Mara Quell read the minutes while Jory watched the door.",
+        "quote": "Jory said Mara would go back to Skye before the tide turned.",
         "href": "c3.xhtml",
-        "start": 40,
-        "end": 96
+        "start": 236,
+        "end": 296
        }
       ],
       "about": null,
@@ -48383,7 +48274,7 @@
       ],
       "connections": [
        {
-        "name": "Mara Quell",
+        "name": "Mara",
         "together": 3
        },
        {
@@ -48439,11 +48330,54 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 3,
-      "total": 0,
-      "firstChapter": null,
-      "chapters": [],
-      "connections": [],
-      "moments": [],
+      "total": 10,
+      "firstChapter": 1,
+      "chapters": [
+       4,
+       4,
+       2
+      ],
+      "connections": [
+       {
+        "name": "Jory",
+        "together": 5
+       },
+       {
+        "name": "Port Vale",
+        "together": 4
+       },
+       {
+        "name": "Skye",
+        "together": 3
+       },
+       {
+        "name": "Duncan Idaho",
+        "together": 2
+       }
+      ],
+      "moments": [
+       {
+        "chapter": 1,
+        "quote": "Mara Quell walked to Port Vale with Jory.",
+        "href": "c1.xhtml",
+        "start": 13,
+        "end": 54
+       },
+       {
+        "chapter": 2,
+        "quote": "Mara said Duncan had saved Jory once at Port Vale.",
+        "href": "c2.xhtml",
+        "start": 243,
+        "end": 293
+       },
+       {
+        "chapter": 3,
+        "quote": "Mara Quell read the minutes while Jory watched the door.",
+        "href": "c3.xhtml",
+        "start": 40,
+        "end": 96
+       }
+      ],
       "about": null,
       "offer": null
      }
@@ -57118,87 +57052,11 @@
       "name": "Marie Jory",
       "kind": "person",
       "upTo": 6,
-      "total": 18,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       4,
-       11,
-       0,
-       1,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Port Vale",
-        "together": 7
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 7
-       },
-       {
-        "name": "Anne",
-        "together": 7
-       },
-       {
-        "name": "Σοφία",
-        "together": 6
-       },
-       {
-        "name": "Skye",
-        "together": 5
-       },
-       {
-        "name": "Mara",
-        "together": 5
-       },
-       {
-        "name": "Élodie",
-        "together": 5
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 5
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Jory lantern in Mara'.",
-        "href": "c1.xhtml",
-        "start": 167,
-        "end": 189
-       },
-       {
-        "chapter": 2,
-        "quote": "Jory don't voting Σοφία chapters Kim .",
-        "href": "c2.xhtml",
-        "start": 70,
-        "end": 108
-       },
-       {
-        "chapter": 3,
-        "quote": "voting from Imre in Ada Lovelace: Jory",
-        "href": "c3.xhtml",
-        "start": 76,
-        "end": 114
-       },
-       {
-        "chapter": 5,
-        "quote": " voting walked Élodie Anne-Marie Jory said Tobias Finch Kim naïve",
-        "href": "c5.xhtml",
-        "start": 160,
-        "end": 225
-       },
-       {
-        "chapter": 6,
-        "quote": "Zoë from first vote Anne-Marie because last don't Port Vale .",
-        "href": "c6.xhtml",
-        "start": 259,
-        "end": 320
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -57209,73 +57067,11 @@
       "name": "Anne",
       "kind": "person",
       "upTo": 6,
-      "total": 13,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       3,
-       9,
-       0,
-       0,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Marie Jory",
-        "together": 7
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 5
-       },
-       {
-        "name": "Élodie",
-        "together": 5
-       },
-       {
-        "name": "Σοφία",
-        "together": 4
-       },
-       {
-        "name": "Port Vale",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Kim",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 3
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "because Anne-Marie Σοφία” Skye, because in Ada Lovelace in",
-        "href": "c2.xhtml",
-        "start": 109,
-        "end": 167
-       },
-       {
-        "chapter": 3,
-        "quote": "in Anne-Marie: Kim saved, Imre lighthouse 42 Skye ǅemal voted harbour .",
-        "href": "c3.xhtml",
-        "start": 118,
-        "end": 189
-       },
-       {
-        "chapter": 6,
-        "quote": "Zoë from first vote Anne-Marie because last don't Port Vale .",
-        "href": "c6.xhtml",
-        "start": 259,
-        "end": 320
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -57298,75 +57094,11 @@
       ],
       "connections": [
        {
-        "name": "Marie Jory",
-        "together": 7
-       },
-       {
-        "name": "Port Vale",
-        "together": 5
-       },
-       {
-        "name": "Élodie",
-        "together": 5
-       },
-       {
         "name": "Kim",
-        "together": 5
-       },
-       {
-        "name": "Anne",
-        "together": 5
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 5
-       },
-       {
-        "name": "Mara",
-        "together": 4
-       },
-       {
-        "name": "Σοφία",
         "together": 4
        }
       ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "Mara lantern ships saved“in Ada Lovelace— at Élodie !",
-        "href": "c2.xhtml",
-        "start": 16,
-        "end": 69
-       },
-       {
-        "chapter": 3,
-        "quote": "Port Vale naïve harbour sold Ada Lovelace naïve ?",
-        "href": "c3.xhtml",
-        "start": 27,
-        "end": 76
-       },
-       {
-        "chapter": 4,
-        "quote": "chapter” at Kim…the harbour at Ada Lovelace: letters’ Imre sold .",
-        "href": "c4.xhtml",
-        "start": 68,
-        "end": 133
-       },
-       {
-        "chapter": 5,
-        "quote": "the ǅemal Ada Lovelace in Σοφία.",
-        "href": "c5.xhtml",
-        "start": 126,
-        "end": 158
-       },
-       {
-        "chapter": 6,
-        "quote": "Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in Imre \"voted the vote from Mara \" well-known Élodie Port Vale?",
-        "href": "c6.xhtml",
-        "start": 0,
-        "end": 134
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -57377,80 +57109,11 @@
       "name": "Duncan Idaho",
       "kind": "person",
       "upTo": 6,
-      "total": 10,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       4,
-       3,
-       0,
-       2,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Marie Jory",
-        "together": 5
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 5
-       },
-       {
-        "name": "Σοφία",
-        "together": 4
-       },
-       {
-        "name": "Port Vale",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "Duncan 42“.",
-        "href": "c2.xhtml",
-        "start": 184,
-        "end": 195
-       },
-       {
-        "chapter": 3,
-        "quote": "because” \" Élodie ships…in Anne-Marie guild letters letters at Skye at Duncan voting Σοφία’ Tobias Finch said .",
-        "href": "c3.xhtml",
-        "start": 598,
-        "end": 709
-       },
-       {
-        "chapter": 5,
-        "quote": "Port Vale last…to, Port Vale“Skye walked \"in Duncan…voted Skye in harbour last Duncan Idaho at Σοφία at Skye lighthouse Blast",
-        "href": "c5.xhtml",
-        "start": 0,
-        "end": 125
-       },
-       {
-        "chapter": 6,
-        "quote": "Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in Imre \"voted the vote from Mara \" well-known Élodie Port Vale?",
-        "href": "c6.xhtml",
-        "start": 0,
-        "end": 134
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -57476,80 +57139,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 6,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       1,
-       2,
-       0,
-       0,
-       3
-      ],
-      "connections": [
-       {
-        "name": "Marie Jory",
-        "together": 5
-       },
-       {
-        "name": "Port Vale",
-        "together": 4
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 4
-       },
-       {
-        "name": "Kim",
-        "together": 4
-       },
-       {
-        "name": "Imre",
-        "together": 4
-       },
-       {
-        "name": "Skye",
-        "together": 3
-       },
-       {
-        "name": "Élodie",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 3
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Tobias Finch lighthouse— Mara.",
-        "href": "c1.xhtml",
-        "start": 124,
-        "end": 154
-       },
-       {
-        "chapter": 2,
-        "quote": "Mara lantern ships saved“in Ada Lovelace— at Élodie !",
-        "href": "c2.xhtml",
-        "start": 16,
-        "end": 69
-       },
-       {
-        "chapter": 3,
-        "quote": "Mara because visited Kim  ?",
-        "href": "c3.xhtml",
-        "start": 0,
-        "end": 27
-       },
-       {
-        "chapter": 6,
-        "quote": "Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in Imre \"voted the vote from Mara \" well-known Élodie Port Vale?",
-        "href": "c6.xhtml",
-        "start": 0,
-        "end": 134
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -62944,62 +62538,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 2,
-      "total": 9,
-      "firstChapter": 1,
-      "chapters": [
-       5,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace Jory",
-        "together": 3
-       },
-       {
-        "name": "Zoë Zoë",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Kim",
-        "together": 3
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Anne-Marie don't lantern: Jory at Tobias Finch \"\" Jory last” Mara well-known ",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 77
-       },
-       {
-        "chapter": 2,
-        "quote": "Skye Élodie don't'walked in Mara harbour Port Vale sold 42 .",
-        "href": "c2.xhtml",
-        "start": 212,
-        "end": 272
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -63010,62 +62553,11 @@
       "name": "Zoë Zoë",
       "kind": "person",
       "upTo": 2,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       3,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "at Zoë voted",
-        "href": "c1.xhtml",
-        "start": 221,
-        "end": 233
-       },
-       {
-        "chapter": 2,
-        "quote": "because Zoë Zoë?",
-        "href": "c2.xhtml",
-        "start": 18,
-        "end": 34
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -63076,50 +62568,11 @@
       "name": "Ada Lovelace Jory",
       "kind": "person",
       "upTo": 2,
-      "total": 6,
-      "firstChapter": 1,
-      "chapters": [
-       4,
-       2
-      ],
-      "connections": [
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Anne-Marie don't lantern: Jory at Tobias Finch \"\" Jory last” Mara well-known ",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 77
-       },
-       {
-        "chapter": 2,
-        "quote": "Σοφία Imre guild Ada Lovelace Jory— 42” ledger: Mara at Jory in Ada Lovelace at Kim … because walked ǅemal— saved from ?",
-        "href": "c2.xhtml",
-        "start": 688,
-        "end": 808
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -63130,42 +62583,11 @@
       "name": "Duncan Idaho",
       "kind": "person",
       "upTo": 2,
-      "total": 6,
-      "firstChapter": 1,
-      "chapters": [
-       4,
-       2
-      ],
-      "connections": [
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Mara",
-        "together": 2
-       },
-       {
-        "name": "Zoë Zoë",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "naïve Duncan Idaho at Tobias Finch ǅemal vote walked",
-        "href": "c1.xhtml",
-        "start": 140,
-        "end": 192
-       },
-       {
-        "chapter": 2,
-        "quote": "Mara’ in to— at Mara voting in in Zoë at Duncan Idaho at chapter Blast Zoë !",
-        "href": "c2.xhtml",
-        "start": 350,
-        "end": 426
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -68216,62 +67638,11 @@
       "name": "Tobias Finch",
       "kind": "person",
       "upTo": 2,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       5
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 4
-       },
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "vote ledger said at Tobias Finch letters ships river Anne-Marie Anne-Marie Mara said Skye at Duncan Idaho vote Imre don't Kim visited guild'O’Neil river: sav…",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 157
-       },
-       {
-        "chapter": 2,
-        "quote": "ships Tobias Finch O’Neil ledger Duncan Idaho Blast Duncan in Imre!",
-        "href": "c2.xhtml",
-        "start": 0,
-        "end": 67
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -68290,51 +67661,24 @@
       ],
       "connections": [
        {
-        "name": "Tobias Finch",
-        "together": 4
-       },
-       {
-        "name": "Anne",
-        "together": 4
+        "name": "Port Vale",
+        "together": 3
        },
        {
         "name": "Duncan Idaho",
-        "together": 3
+        "together": 2
        },
        {
         "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Kim",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Marie",
-        "together": 3
-       },
-       {
-        "name": "Skye",
         "together": 2
        }
       ],
       "moments": [
        {
-        "chapter": 1,
-        "quote": "said in Ada Lovelace, said!",
-        "href": "c1.xhtml",
-        "start": 234,
-        "end": 261
-       },
-       {
         "chapter": 2,
-        "quote": "the town … chapters harbour at O’Neil Imre ships Tobias Finch in Ada Lovelace…Duncan’ ledger Skye .",
+        "quote": "Anne-Marie! ledger Duncan Idaho ?the town … chapters harbour at O’Neil Imre ships Tobias Finch in Ada Lovelace…Duncan’ ledger Skye .",
         "href": "c2.xhtml",
-        "start": 129,
+        "start": 96,
         "end": 228
        }
       ],
@@ -68348,62 +67692,11 @@
       "name": "Anne",
       "kind": "person",
       "upTo": 2,
-      "total": 5,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       3
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 4
-       },
-       {
-        "name": "Marie",
-        "together": 4
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 3
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Kim",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Mara",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "vote ledger said at Tobias Finch letters ships river Anne-Marie Anne-Marie Mara said Skye at Duncan Idaho vote Imre don't Kim visited guild'O’Neil river: sav…",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 157
-       },
-       {
-        "chapter": 2,
-        "quote": "…’ Anne-Marie!",
-        "href": "c2.xhtml",
-        "start": 93,
-        "end": 107
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -68422,52 +67715,21 @@
       ],
       "connections": [
        {
-        "name": "Tobias Finch",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
         "name": "Duncan Idaho",
         "together": 2
        },
        {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Marie",
+        "name": "Ada Lovelace",
         "together": 2
        }
       ],
       "moments": [
        {
-        "chapter": 1,
-        "quote": "vote ledger said at Tobias Finch letters ships river Anne-Marie Anne-Marie Mara said Skye at Duncan Idaho vote Imre don't Kim visited guild'O’Neil river: sav…",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 157
-       },
-       {
         "chapter": 2,
-        "quote": "ships Tobias Finch O’Neil ledger Duncan Idaho Blast Duncan in Imre!",
+        "quote": "Anne-Marie! ledger Duncan Idaho ?the town … chapters harbour at O’Neil Imre ships Tobias Finch in Ada Lovelace…Duncan’ ledger Skye .",
         "href": "c2.xhtml",
-        "start": 0,
-        "end": 67
+        "start": 96,
+        "end": 228
        }
       ],
       "about": null,
@@ -68495,55 +67757,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 2,
-      "total": 4,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Tobias Finch",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Zoë",
-        "together": 2
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       },
-       {
-        "name": "Port Vale",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "from: ships Mara.",
-        "href": "c2.xhtml",
-        "start": 75,
-        "end": 92
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -73733,61 +72951,11 @@
       ],
       "connections": [
        {
-        "name": "Imre",
-        "together": 4
-       },
-       {
         "name": "Σοφία",
-        "together": 3
-       },
-       {
-        "name": "Jory",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Port Vale",
         "together": 2
        }
       ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "… in Duncan in Duncan Idaho saved said voted?",
-        "href": "c1.xhtml",
-        "start": 125,
-        "end": 170
-       },
-       {
-        "chapter": 2,
-        "quote": "first in letters letters at Imre in Duncan Idaho !",
-        "href": "c2.xhtml",
-        "start": 168,
-        "end": 218
-       },
-       {
-        "chapter": 3,
-        "quote": "key river Tobias Finch  first  at Duncan at Σοφία .",
-        "href": "c3.xhtml",
-        "start": 146,
-        "end": 197
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -73807,59 +72975,17 @@
       ],
       "connections": [
        {
-        "name": "Skye",
-        "together": 3
-       },
-       {
         "name": "Duncan Idaho",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Port Vale",
         "together": 2
        }
       ],
       "moments": [
        {
-        "chapter": 1,
-        "quote": "Skye, Skye harbour … sold last at Duncan Idaho don't’ guild key Σοφία .",
-        "href": "c1.xhtml",
-        "start": 276,
-        "end": 347
-       },
-       {
         "chapter": 2,
-        "quote": "at Σοφία vote chapter Ada Lovelace said at Port Vale vote!",
+        "quote": "Σοφία at Σοφία: well-known Ada Lovelace voted  in Port Vale last visited walked Port Vale letters.",
         "href": "c2.xhtml",
-        "start": 0,
-        "end": 58
-       },
-       {
-        "chapter": 3,
-        "quote": "key river Tobias Finch  first  at Duncan at Σοφία .",
-        "href": "c3.xhtml",
-        "start": 146,
-        "end": 197
+        "start": 61,
+        "end": 159
        }
       ],
       "about": null,
@@ -73872,70 +72998,11 @@
       "name": "Kim",
       "kind": "person",
       "upTo": 3,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       4,
-       1,
-       2
-      ],
-      "connections": [
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Σοφία",
-        "together": 2
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "the in Skye because, … Anne-Marie in O’Neil to Kim in Mara 42 42?",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 65
-       },
-       {
-        "chapter": 2,
-        "quote": "town  first Kim voted Port Vale to in Ada Lovelace  to— vote ?",
-        "href": "c2.xhtml",
-        "start": 473,
-        "end": 535
-       },
-       {
-        "chapter": 3,
-        "quote": "in Kim in Tobias Finch…naïve river?",
-        "href": "c3.xhtml",
-        "start": 0,
-        "end": 35
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -73946,62 +73013,11 @@
       "name": "Anne",
       "kind": "person",
       "upTo": 3,
-      "total": 6,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       2,
-       2
-      ],
-      "connections": [
-       {
-        "name": "Marie",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Σοφία",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "the in Skye because, … Anne-Marie in O’Neil to Kim in Mara 42 42?",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 65
-       },
-       {
-        "chapter": 2,
-        "quote": "Skye’ at Anne-Marie Jory sold",
-        "href": "c2.xhtml",
-        "start": 219,
-        "end": 248
-       },
-       {
-        "chapter": 3,
-        "quote": "at letters voted key'Zoë Anne-Marie !",
-        "href": "c3.xhtml",
-        "start": 85,
-        "end": 122
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -74025,45 +73041,13 @@
      "name": "Mara",
      "person": {
       "name": "Mara",
-      "kind": "place",
+      "kind": "person",
       "upTo": 3,
-      "total": 2,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       0,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "the in Skye because, … Anne-Marie in O’Neil to Kim in Mara 42 42?",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 65
-       },
-       {
-        "chapter": 3,
-        "quote": "at Mara … ledger guild in Jory river in Imre at Kim \"Anne-Marie Ada Lovelace don't— chapters Duncan",
-        "href": "c3.xhtml",
-        "start": 198,
-        "end": 297
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -79603,63 +78587,11 @@
       "name": "Zoë",
       "kind": "person",
       "upTo": 3,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       0,
-       5
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 4
-       },
-       {
-        "name": "Duncan",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "ledger lantern Zoë ǅemal Duncan .",
-        "href": "c1.xhtml",
-        "start": 172,
-        "end": 205
-       },
-       {
-        "chapter": 3,
-        "quote": "sold … … visited Zoë 42 ledger Zoë don't",
-        "href": "c3.xhtml",
-        "start": 127,
-        "end": 167
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -79670,66 +78602,11 @@
       "name": "Ada Lovelace",
       "kind": "person",
       "upTo": 3,
-      "total": 6,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       1,
-       3
-      ],
-      "connections": [
-       {
-        "name": "Zoë",
-        "together": 4
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Duncan",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Marie",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 3
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "harbour Ada Lovelace in O’Neil from first ǅemal Élodie Imre said Imre saved?",
-        "href": "c1.xhtml",
-        "start": 80,
-        "end": 156
-       },
-       {
-        "chapter": 2,
-        "quote": "Skye O’Neil Imre in Imre the ships \"key said in Élodie to Ada Lovelace",
-        "href": "c2.xhtml",
-        "start": 120,
-        "end": 190
-       },
-       {
-        "chapter": 3,
-        "quote": "sold, O’Neil Jory in Ada Lovelace vote to Tobias Finch town chapter: in Port Vale .",
-        "href": "c3.xhtml",
-        "start": 44,
-        "end": 127
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -79740,62 +78617,11 @@
       "name": "Skye",
       "kind": "person",
       "upTo": 3,
-      "total": 5,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       1,
-       3
-      ],
-      "connections": [
-       {
-        "name": "Zoë",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Skye  letters…Duncan Duncan Idaho voting because visited from Kim .",
-        "href": "c1.xhtml",
-        "start": 348,
-        "end": 415
-       },
-       {
-        "chapter": 2,
-        "quote": "Skye O’Neil Imre in Imre the ships \"key said in Élodie to Ada Lovelace",
-        "href": "c2.xhtml",
-        "start": 120,
-        "end": 190
-       },
-       {
-        "chapter": 3,
-        "quote": "Mara at Skye!",
-        "href": "c3.xhtml",
-        "start": 8,
-        "end": 21
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -79806,62 +78632,11 @@
       "name": "Anne",
       "kind": "person",
       "upTo": 3,
-      "total": 4,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       2,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Duncan",
-        "together": 3
-       },
-       {
-        "name": "Marie",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Zoë",
-        "together": 2
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "well-known … at Anne-Marie: harbour…last?",
-        "href": "c1.xhtml",
-        "start": 206,
-        "end": 247
-       },
-       {
-        "chapter": 2,
-        "quote": "Duncan Ada Lovelace 42 \"to, Anne-Marie sold ?",
-        "href": "c2.xhtml",
-        "start": 0,
-        "end": 45
-       },
-       {
-        "chapter": 3,
-        "quote": "Zoë ships at Anne-Marie Jory.",
-        "href": "c3.xhtml",
-        "start": 292,
-        "end": 321
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -79887,23 +78662,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 3,
-      "total": 3,
-      "firstChapter": 3,
-      "chapters": [
-       0,
-       0,
-       3
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
       "connections": [],
-      "moments": [
-       {
-        "chapter": 3,
-        "quote": "Mara at Skye!",
-        "href": "c3.xhtml",
-        "start": 8,
-        "end": 21
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -85085,70 +83848,11 @@
       "name": "Marie Blast",
       "kind": "person",
       "upTo": 3,
-      "total": 9,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       4,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Duncan Idaho",
-        "together": 5
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Σοφία",
-        "together": 2
-       },
-       {
-        "name": "Port Vale",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "the Mara Duncan Idaho ships at Σοφία Anne-Marie Blast because, lighthouse visited visited first \" ǅemal river ships harbour Jory Duncan Zoë \"town ships key i…",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 157
-       },
-       {
-        "chapter": 2,
-        "quote": "Ada Lovelace don't Duncan Idaho at Skye …” key well-known Zoë…Anne-Marie letters?",
-        "href": "c2.xhtml",
-        "start": 61,
-        "end": 142
-       },
-       {
-        "chapter": 3,
-        "quote": "from Blast” at because at Jory at“the at Duncan because Duncan Idaho saved ?",
-        "href": "c3.xhtml",
-        "start": 323,
-        "end": 399
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -85159,63 +83863,11 @@
       "name": "Duncan Idaho",
       "kind": "person",
       "upTo": 3,
-      "total": 7,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       3,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Marie Blast",
-        "together": 5
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Σοφία",
-        "together": 2
-       },
-       {
-        "name": "Port Vale",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "Ada Lovelace don't Duncan Idaho at Skye …” key well-known Zoë…Anne-Marie letters?",
-        "href": "c2.xhtml",
-        "start": 61,
-        "end": 142
-       },
-       {
-        "chapter": 3,
-        "quote": "from Blast” at because at Jory at“the at Duncan because Duncan Idaho saved ?",
-        "href": "c3.xhtml",
-        "start": 323,
-        "end": 399
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -85226,47 +83878,11 @@
       "name": "Imre",
       "kind": "person",
       "upTo": 3,
-      "total": 5,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       0,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Marie Blast",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "because ǅemal lantern lighthouse Ada Lovelace, Imre O’Neil Duncan Idaho Ada Lovelace key",
-        "href": "c1.xhtml",
-        "start": 176,
-        "end": 264
-       },
-       {
-        "chapter": 3,
-        "quote": "last last Élodie at Imre … guild  O’Neil vote 42 harbour Duncan Idaho Σοφία well-known in Skye?",
-        "href": "c3.xhtml",
-        "start": 0,
-        "end": 95
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -85277,54 +83893,11 @@
       "name": "Ada Lovelace",
       "kind": "person",
       "upTo": 3,
-      "total": 4,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       2,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Marie Blast",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "because ǅemal lantern lighthouse Ada Lovelace, Imre O’Neil Duncan Idaho Ada Lovelace key",
-        "href": "c1.xhtml",
-        "start": 176,
-        "end": 264
-       },
-       {
-        "chapter": 2,
-        "quote": "Ada Lovelace don't Duncan Idaho at Skye …” key well-known Zoë…Anne-Marie letters?",
-        "href": "c2.xhtml",
-        "start": 61,
-        "end": 142
-       },
-       {
-        "chapter": 3,
-        "quote": "Duncan the said don't Ada Lovelace to chapter in Ada Lovelace Anne-Marie!",
-        "href": "c3.xhtml",
-        "start": 907,
-        "end": 980
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -85350,30 +83923,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 3,
-      "total": 2,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       1,
-       1
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
       "connections": [],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "letters guild river visited— Tobias Finch saved the Élodie at Mara ledger  letters ",
-        "href": "c2.xhtml",
-        "start": 616,
-        "end": 699
-       },
-       {
-        "chapter": 3,
-        "quote": "… because Mara 42: the walked",
-        "href": "c3.xhtml",
-        "start": 583,
-        "end": 612
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -91264,52 +89818,11 @@
       "name": "Duncan Idaho",
       "kind": "person",
       "upTo": 3,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       7,
-       0,
-       0
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Blast",
-        "together": 2
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       },
-       {
-        "name": "Port Vale Anne",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Mara",
-        "together": 2
-       },
-       {
-        "name": "Σοφία",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "ǅemal“town Port Vale Anne-Marie lighthouse voted Tobias Finch said at Kim Élodie town O’Neil Kim Kim guild vote at Ada Lovelace ledger in Duncan Idaho \" Tobi…",
-        "href": "c1.xhtml",
-        "start": 97,
-        "end": 254
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -91320,62 +89833,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 3,
-      "total": 6,
-      "firstChapter": 1,
-      "chapters": [
-       4,
-       1,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Kim",
-        "together": 3
-       },
-       {
-        "name": "Zoë",
-        "together": 3
-       },
-       {
-        "name": "Blast",
-        "together": 2
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       },
-       {
-        "name": "Port Vale Anne",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "ǅemal“town Port Vale Anne-Marie lighthouse voted Tobias Finch said at Kim Élodie town O’Neil Kim Kim guild vote at Ada Lovelace ledger in Duncan Idaho \" Tobi…",
-        "href": "c1.xhtml",
-        "start": 97,
-        "end": 254
-       },
-       {
-        "chapter": 2,
-        "quote": "Zoë lighthouse chapters Port Vale Port Vale“well-known'don't at Mara at Kim .",
-        "href": "c2.xhtml",
-        "start": 212,
-        "end": 289
-       },
-       {
-        "chapter": 3,
-        "quote": "in Imre, from Mara because in Élodie !",
-        "href": "c3.xhtml",
-        "start": 106,
-        "end": 144
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -91393,33 +89855,8 @@
        0,
        0
       ],
-      "connections": [
-       {
-        "name": "Blast",
-        "together": 2
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "ledger Ada Lovelace at naïve  Blast  saved, Élodie…in!",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 54
-       }
-      ],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -91430,55 +89867,11 @@
       "name": "Kim",
       "kind": "person",
       "upTo": 3,
-      "total": 5,
-      "firstChapter": 1,
-      "chapters": [
-       4,
-       1,
-       0
-      ],
-      "connections": [
-       {
-        "name": "Blast",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Port Vale Anne",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Zoë",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "ǅemal“town Port Vale Anne-Marie lighthouse voted Tobias Finch said at Kim Élodie town O’Neil Kim Kim guild vote at Ada Lovelace ledger in Duncan Idaho \" Tobi…",
-        "href": "c1.xhtml",
-        "start": 97,
-        "end": 254
-       },
-       {
-        "chapter": 2,
-        "quote": "Zoë lighthouse chapters Port Vale Port Vale“well-known'don't at Mara at Kim .",
-        "href": "c2.xhtml",
-        "start": 212,
-        "end": 289
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -96699,32 +95092,8 @@
        5,
        1
       ],
-      "connections": [
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Kim Blast voting Tobias Finch to, chapter— last in Ada Lovelace…said guild Σοφία Ada Lovelace guild \" sold?",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 107
-       },
-       {
-        "chapter": 2,
-        "quote": "from naïve, harbour Jory Mara— ships \" voting Kim'vote \"42— in visited last Ada Lovelace .",
-        "href": "c2.xhtml",
-        "start": 0,
-        "end": 90
-       }
-      ],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -96735,42 +95104,11 @@
       "name": "Tobias Finch",
       "kind": "person",
       "upTo": 2,
-      "total": 4,
-      "firstChapter": 1,
-      "chapters": [
-       3,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Kim Blast voting Tobias Finch to, chapter— last in Ada Lovelace…said guild Σοφία Ada Lovelace guild \" sold?",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 107
-       },
-       {
-        "chapter": 2,
-        "quote": "saved Σοφία: Jory'Tobias Finch !",
-        "href": "c2.xhtml",
-        "start": 326,
-        "end": 358
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -96781,22 +95119,11 @@
       "name": "Anne",
       "kind": "person",
       "upTo": 2,
-      "total": 3,
-      "firstChapter": 1,
-      "chapters": [
-       3,
-       0
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
       "connections": [],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "river harbour letters Kim'because to chapters’ Anne-Marie?",
-        "href": "c1.xhtml",
-        "start": 351,
-        "end": 409
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -96807,42 +95134,11 @@
       "name": "Kim",
       "kind": "person",
       "upTo": 2,
-      "total": 3,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Kim don't in.",
-        "href": "c1.xhtml",
-        "start": 243,
-        "end": 256
-       },
-       {
-        "chapter": 2,
-        "quote": "voted ledger naïve Port Vale Anne-Marie town visited  Duncan Idaho voting in Jory Imre Kim guild— in Kim",
-        "href": "c2.xhtml",
-        "start": 221,
-        "end": 325
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -96868,22 +95164,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 2,
-      "total": 1,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       0
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
       "connections": [],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "at Port Vale  Mara  voted at Ada Lovelace \"in Élodie” first ?",
-        "href": "c1.xhtml",
-        "start": 706,
-        "end": 767
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }

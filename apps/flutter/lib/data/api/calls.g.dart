@@ -1320,6 +1320,11 @@ final class ApiCalls {
     return _decode(() => ReaderShelf.fromJson(_json(reply) as Json));
   }
 
+  Future<ReaderShelf> displayChangeShelfBooks({required String id, required ShelfBooksChange body, String? reader}) async {
+    final reply = await api.call(Operation.displayChangeShelfBooks, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => ReaderShelf.fromJson(_json(reply) as Json));
+  }
+
   Future<ReaderFonts> displayReaderFonts({String? reader}) async {
     final reply = await api.call(Operation.displayReaderFonts, reader: reader);
     return _decode(() => ReaderFonts.fromJson(_json(reply) as Json));
@@ -1423,6 +1428,11 @@ final class ApiCalls {
   Future<MusicFollowed> displayFollowBookMusic({required String book, required MusicChapterChange body, String? reader}) async {
     final reply = await api.call(Operation.displayFollowBookMusic, path: {'book': book}, body: body.toJson(), reader: reader);
     return _decode(() => MusicFollowed.fromJson(_json(reply) as Json));
+  }
+
+  Future<ChapterPeople> displayChapterPeople({required String id, required String href, required int at, String? reader}) async {
+    final reply = await api.call(Operation.displayChapterPeople, path: {'id': id}, query: {'href': href, 'at': at.toString()}, reader: reader);
+    return _decode(() => ChapterPeople.fromJson(_json(reply) as Json));
   }
 
   Future<XrayIndex> displayXray({required String id, required String scope, String? href, int? from, int? to, String? reader}) async {
@@ -1909,6 +1919,11 @@ final class ApiCalls {
   Future<WordLookup> readerWord({required String id, required WordRequest body, String? reader}) async {
     final reply = await api.call(Operation.readerWord, path: {'id': id}, body: body.toJson(), reader: reader);
     return _decode(() => WordLookup.fromJson(_json(reply) as Json));
+  }
+
+  Future<ChapterPeople> readerChapterPeople({required String id, required String href, required int at, String? reader}) async {
+    final reply = await api.call(Operation.readerChapterPeople, path: {'id': id}, query: {'href': href, 'at': at.toString()}, reader: reader);
+    return _decode(() => ChapterPeople.fromJson(_json(reply) as Json));
   }
 
   Future<XrayIndex> readerXray({required String id, required String scope, String? href, int? from, int? to, String? reader}) async {
@@ -3256,6 +3271,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayChangePreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.displayReaderShelves, 200) => ReaderShelves.fromJson(json as Json),
     (Operation.displayReaderShelfInfo, 200) => ReaderShelf.fromJson(json as Json),
+    (Operation.displayChangeShelfBooks, 200) => ReaderShelf.fromJson(json as Json),
     (Operation.displayReaderFonts, 200) => ReaderFonts.fromJson(json as Json),
     (Operation.displayReadingStats, 200) => ReadingStats.fromJson(json as Json),
     (Operation.displayData, 200) => ReaderData.fromJson(json as Json),
@@ -3273,6 +3289,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayBookMusic, 200) => BookMusic.fromJson(json as Json),
     (Operation.displaySetBookMusic, 200) => BookMusic.fromJson(json as Json),
     (Operation.displayFollowBookMusic, 200) => MusicFollowed.fromJson(json as Json),
+    (Operation.displayChapterPeople, 200) => ChapterPeople.fromJson(json as Json),
     (Operation.displayXray, 200) => XrayIndex.fromJson(json as Json),
     (Operation.displayXrayPerson, 200) => XrayPerson.fromJson(json as Json),
     (Operation.displayRequestXrayDescription, 200) => XrayPerson.fromJson(json as Json),
@@ -3351,6 +3368,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerStudyRestore, 200) => StudyPage.fromJson(json as Json),
     (Operation.readerAsk, 200) => AskAnswer.fromJson(json as Json),
     (Operation.readerWord, 200) => WordLookup.fromJson(json as Json),
+    (Operation.readerChapterPeople, 200) => ChapterPeople.fromJson(json as Json),
     (Operation.readerXray, 200) => XrayIndex.fromJson(json as Json),
     (Operation.readerXrayPerson, 200) => XrayPerson.fromJson(json as Json),
     (Operation.readerRequestXrayDescription, 200) => XrayPerson.fromJson(json as Json),

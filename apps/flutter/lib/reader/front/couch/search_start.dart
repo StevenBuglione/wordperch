@@ -34,8 +34,7 @@ class CouchStart extends StatefulWidget {
 
 class _CouchStartState extends State<CouchStart> {
   static const _edge = 72.0, _columns = 4, _most = 8;
-  List<CatalogBook> _books = const [];
-  bool _reading = true;
+  List<CatalogBook> _reading = const [], _added = const [];
 
   @override
   void initState() {
@@ -59,18 +58,29 @@ class _CouchStartState extends State<CouchStart> {
     }
   }
 
-  Future<void> _load() async {
+  Future<List<CatalogBook>> _quietly(Future<List<CatalogBook>> books) async {
     try {
-      final reading = await _opened();
-      final books = reading.isEmpty
-          ? (await widget.session.catalog.page()).books
-          : reading;
-      if (!mounted) return;
-      setState(() {
-        _reading = reading.isNotEmpty;
-        _books = books.take(_most).toList();
-      });
-    } on Object catch (_) {}
+      return await books;
+    } on Object catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _load() async {
+    final (reading, added) = await (
+      _quietly(_opened()),
+      _quietly(widget.session.catalog.page().then((page) => page.books)),
+    ).wait;
+    if (!mounted || reading.isEmpty && added.isEmpty) return;
+    final begun = reading.take(_columns).toList();
+    final ids = {for (final book in begun) book.id};
+    setState(() {
+      _reading = begun;
+      _added = [
+        for (final book in added)
+          if (!ids.contains(book.id)) book,
+      ].take(_most).toList();
+    });
   }
 
   @override
@@ -90,41 +100,45 @@ class _CouchStartState extends State<CouchStart> {
             ], widget.search),
           ),
         ),
-      if (_books.isNotEmpty) ...[
-        SliverToBoxAdapter(
-          child: CouchHeading(
-            _reading
-                ? words.libraryContinueReadingHeading
-                : words.libraryRecentlyAddedHeading,
-            edge: _edge,
-          ),
-        ),
-        SliverLayoutBuilder(
-          builder: (context, box) {
-            final width = CouchGrid.cellWidth(
-              box.crossAxisExtent,
-              _columns,
-              space: CouchSize.space,
-              edge: _edge,
-            );
-            return CouchGrid(
-              memory: 'search-start',
-              count: _books.length,
-              columns: _columns,
-              space: CouchSize.space,
-              edge: _edge,
-              height: width / Poster.shape,
-              name: (i) => bookName(context, _books[i], CoverWords.author),
-              open: (i) => widget.open(_books[i]),
-              hold: (cell, i) => unawaited(
-                showHoldMenu(cell, widget.session, _books[i], widget.open),
-              ),
-              cell: (context, i) =>
-                  Poster(widget.session, CoverRef.of(_books[i]), width),
-            );
-          },
-        ),
-      ],
+      ..._shelf(
+        'search-reading',
+        words.libraryContinueReadingHeading,
+        _reading,
+      ),
+      if (_reading.isNotEmpty && _added.isNotEmpty)
+        const SliverToBoxAdapter(child: SizedBox(height: 56)),
+      ..._shelf('search-added', words.libraryRecentlyAddedHeading, _added),
     ]);
   }
+
+  List<Widget> _shelf(String memory, String title, List<CatalogBook> books) => [
+    if (books.isNotEmpty) ...[
+      SliverToBoxAdapter(child: CouchHeading(title, edge: _edge)),
+      SliverLayoutBuilder(
+        builder: (context, box) {
+          final width = CouchGrid.cellWidth(
+            box.crossAxisExtent,
+            _columns,
+            space: CouchSize.space,
+            edge: _edge,
+          );
+          return CouchGrid(
+            memory: memory,
+            count: books.length,
+            columns: _columns,
+            space: CouchSize.space,
+            edge: _edge,
+            height: width / Poster.shape,
+            name: (i) => bookName(context, books[i], CoverWords.author),
+            open: (i) => widget.open(books[i]),
+            hold: (cell, i) => unawaited(
+              showHoldMenu(cell, widget.session, books[i], widget.open),
+            ),
+            cell: (context, i) =>
+                Poster(widget.session, CoverRef.of(books[i]), width),
+          );
+        },
+      ),
+    ],
+  ];
 }

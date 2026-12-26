@@ -119,6 +119,28 @@ fn text(books: &[Written]) -> Result<String> {
     serde_json::to_string(books).map_err(|_| UNREADABLE)
 }
 
+fn unreached(db: &Connection, book: Book<'_>, sources: &[&Introduction], now: i64) -> rusqlite::Result<Vec<Held>> {
+    let (rows, on) = (held(db, book)?, order::enabled(db, Subject::Books)?);
+    let mut missed = false;
+    for source in sources.iter().filter(|source| source.books.is_some()) {
+        let new = rows.iter().all(|row| row.source != source.id);
+        if new && on.contains(&source.id) && order::allowance(db, source, now)? == 0 {
+            let kept = Kept {
+                source: &source.id,
+                version: "",
+                outcome: Outcome::Failed,
+                records: &[],
+                chosen: false,
+                tried: false,
+                again_at: now,
+            };
+            keep(db, book, &kept, now)?;
+            missed = true;
+        }
+    }
+    if missed { held(db, book) } else { Ok(rows) }
+}
+
 pub(super) fn settle(
     db: &Connection,
     book: Book<'_>,
@@ -130,7 +152,7 @@ pub(super) fn settle(
     let Some(before) = state(db, book)?.filter(|state| state.known != Known::Left) else {
         return Ok(Known::Left);
     };
-    let rows = held(db, book)?;
+    let rows = unreached(db, book, sources, now)?;
     let more = !to_ask(&rows, &awake(db, sources, now)?, now).is_empty();
     let offers = offered(&rows, &order::enabled(db, Subject::Books)?);
     let open = before.question.is_some();
@@ -199,7 +221,21 @@ pub(super) fn lookup(db: &Connection, book: Book<'_>) -> rusqlite::Result<Option
         }),
         None => None,
     };
+    let (rows, on) = (held(db, book)?, order::enabled(db, Subject::Books)?);
+    let quiet = |id: &String| {
+        rows.iter()
+            .any(|row| row.source == *id && row.outcome == Outcome::Failed)
+    };
+    let names: HashMap<String, String> = names(db)?.into_iter().collect();
+    let silent: Vec<String> = on
+        .iter()
+        .filter(|id| quiet(id))
+        .filter_map(|id| names.get(id).cloned())
+        .collect();
+    let heard = |row: &Held| !matches!(row.outcome, Outcome::Failed | Outcome::NoWay);
     Ok(Some(Lookup {
+        nobody_answered: !silent.is_empty() && !rows.iter().any(heard),
+        silent,
         known: state.known,
         filling: state.filling,
         asked: state.asked,

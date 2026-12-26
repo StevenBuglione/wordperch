@@ -31,7 +31,7 @@ class ChapterStyle {
           figures.add((
             at: start,
             path: path,
-            alt: mark['alt'] as String? ?? 'Illustration',
+            alt: mark['alt'] as String? ?? '',
           ));
         }
         continue;

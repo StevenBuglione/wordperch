@@ -48,16 +48,25 @@ async fn a_journal_gathers_notes_and_questions_until_a_page_uses_them() {
             [json!([{"kind": "book", "label": "The Lantern", "book": BOOK, "upToChapter": 3}]).to_string()],
         )
         .unwrap();
+    world
+        .db
+        .execute(
+            "INSERT INTO ai_place VALUES('message', 'chat-1-1', 'e1', 0, 100, 1)",
+            [],
+        )
+        .unwrap();
     let path = format!("me/notebook/books/{BOOK}");
     let journal: BookJournal = get(&world, ANN, &path).await;
     assert_eq!((journal.book.as_str(), journal.scrap_count), (BOOK, 2));
     let question = journal.scraps.iter().find(|scrap| scrap.kind == "question").unwrap();
     assert_eq!(
         (question.text.as_str(), question.thread.as_deref(), question.chapter),
-        ("Why does the lantern swing?", Some("chat-1"), Some(3))
+        ("Why does the lantern swing?", Some("chat-1"), Some(1))
     );
+    assert_eq!((question.href.as_deref(), question.start), (Some("one"), Some(100)));
     let mut used = words("b1", "The wind, she thinks.");
-    used["sources"] = json!([{"kind": "message", "id": "chat-1-1", "thread": "chat-1", "chapter": 3}]);
+    used["sources"] = json!([{"kind": "message", "id": "chat-1-1", "thread": "chat-1", "chapter": 3,
+        "edition": "e1", "href": "one", "start": 100}]);
     let prompt = json!({"id": "b2", "kind": "prompt", "text": "What will Mara do?"});
     post(&world, ANN, PAGES, &page("page-wind", Some(BOOK), &[used, prompt])).await;
     let journal: BookJournal = get(&world, ANN, &path).await;
@@ -67,7 +76,7 @@ async fn a_journal_gathers_notes_and_questions_until_a_page_uses_them() {
     );
     assert_eq!(
         (journal.pages[0].chapter, journal.questions[0].chapter),
-        (Some(3), Some(3))
+        (Some(1), Some(1))
     );
     let empty: BookJournal = get(&world, BOB, &path).await;
     assert_eq!(empty.scrap_count, 0);

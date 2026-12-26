@@ -1,10 +1,7 @@
-use std::collections::HashMap;
-
 use super::voice::spoken;
 use super::*;
 use crate::rules::ahead::Ahead;
-use crate::rules::numbers::Numbers;
-use crate::rules::numbers::tests::by_openings;
+use crate::rules::numbers::tests::{blocks, by_openings};
 use crate::rules::returning::until;
 use crate::rules::scope::ask_scope;
 use serde_json::json;
@@ -56,7 +53,7 @@ fn story() -> Vec<(String, String)> {
 }
 
 fn read(sections: &[(String, String)], place: (&str, i32)) -> Scope {
-    let scope = ask_scope(sections, &HashMap::new(), Some(place), &[]).unwrap();
+    let scope = ask_scope(sections, &blocks(sections), Some(place), &[]).unwrap();
     let last = scope.passages.len().checked_sub(1);
     until(&scope, last, place)
 }
@@ -72,15 +69,17 @@ fn here(limit: &Scope) -> Option<(&str, i32)> {
 
 fn round(limit: &Scope, kept: Kept<'_>, judges: bool, whose: &str) -> Round {
     let numbered = whole();
-    let numbers = Numbers::of(Some(&numbered));
-    super::round(&chapters(limit, kept, here(limit), &numbers), judges, whose)
+    super::round(
+        &chapters(limit, kept, here(limit), ("The Lamps", Some(&numbered))),
+        judges,
+        whose,
+    )
 }
 
 fn judging(limit: &Scope, said: &str) -> Option<Judging> {
     let numbered = whole();
-    let numbers = Numbers::of(Some(&numbered));
     super::judging(
-        &chapters(limit, Kept::default(), here(limit), &numbers),
+        &chapters(limit, Kept::default(), here(limit), ("The Lamps", Some(&numbered))),
         "The Lamps",
         said,
     )
@@ -163,6 +162,45 @@ fn a_story_gives_a_voice_a_place_and_a_chapter_to_tell() {
         (Some(3), Some(false), &None)
     );
     assert_eq!(words.from.spot.chapter, 3);
+}
+
+fn ending(paragraphs: &[&str]) -> String {
+    let mut chapter = Vec::new();
+    for text in paragraphs {
+        let start = chapter.last().map_or(0, |before: &Passage| before.end + 2);
+        let text = units(text);
+        let end = start + int(text.len());
+        let href = "c1".to_owned();
+        chapter.push(Passage {
+            chapter: 1,
+            href,
+            start,
+            end,
+            text,
+        });
+    }
+    lines::ending(&chapter).unwrap().from.quote
+}
+
+#[test]
+fn a_chapter_to_tell_shows_its_last_whole_paragraphs() {
+    let long = "The ferry kept its hours that night. ".repeat(20);
+    let long = long.trim_end();
+    let some = "Tomas counted the lamps along the wall. ".repeat(5);
+    let some = some.trim_end();
+    let last = "“I leave it to you,” said Edith.";
+    assert_eq!(
+        ending(&["Chapter I", long, some, some, last]),
+        [some, some, last].join("\n\n")
+    );
+    let cut = ending(&["Chapter I", long, last]);
+    assert!(cut.starts_with("The ferry kept") && cut.ends_with(last), "{cut}");
+    assert!((300..=600).contains(&cut.len()), "{}", cut.len());
+    assert_eq!(
+        ending(&["Chapter I", some, last]),
+        [some, last].join("\n\n"),
+        "no heading"
+    );
 }
 
 #[test]
@@ -376,6 +414,8 @@ fn a_judged_point_may_use_the_readers_own_names_but_never_the_books_later_ones()
     let sections = story();
     let limit = read(&sections, ("c4", 600));
     let said = "Aragorn lost his oar, and somebody hid it.";
+    let numbered = whole();
+    let chapters = chapters(&limit, Kept::default(), here(&limit), ("The Lamps", Some(&numbered)));
     let judging = judging(&limit, said).unwrap();
     assert!(judging.passages.iter().all(|passage| passage.chapter == 3));
     let at = judging
@@ -392,7 +432,7 @@ fn a_judged_point_may_use_the_readers_own_names_but_never_the_books_later_ones()
         point("The oar went to Legolas"),
         point("Tomas gets married"),
     ]});
-    let judged = judged(&limit, &ahead, &judging, said, &answer).unwrap();
+    let judged = judged(&chapters, &ahead, &judging, said, &answer).unwrap();
     let covered: Vec<&str> = judged.covered.iter().map(|point| point.text.as_str()).collect();
     assert_eq!(
         covered[..2],
@@ -401,7 +441,7 @@ fn a_judged_point_may_use_the_readers_own_names_but_never_the_books_later_ones()
     assert!(!covered.contains(&"The oar went to Legolas"));
     let one = json!({"points": [point("Tomas hides the oar")]});
     assert_eq!(
-        super::judged(&limit, &ahead, &judging, said, &one),
+        super::judged(&chapters, &ahead, &judging, said, &one),
         None,
         "one point is no answer"
     );

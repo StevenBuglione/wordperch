@@ -84,6 +84,7 @@ import 'tv_places.dart';
 import 'voice/deeds.dart';
 import 'voice/talk.dart';
 import 'word_sheet.dart';
+import 'words_ahead.dart';
 import 'xray.dart';
 
 Future<CatalogBook?> openCitedPassage(
@@ -625,8 +626,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         advance: () async {
           if (r.section != at || busy) return false;
           unawaited(r.complete('focus', automatic: true));
-          await load(at + 1, 0);
-          if (!mounted || r.section != at + 1) return false;
+          await load(next.section, 0);
+          if (!mounted || r.section != next.section) return false;
           passTitle(r, next.title);
           return true;
         },
@@ -712,8 +713,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (result != NextChoice.proceed) return;
       unawaited(r.complete('focus', automatic: true));
     }
-    await load(at + 1, 0);
-    if (current() && r.section == at + 1 && r.offset == 0 && !r.playing) {
+    final next = r.following ?? at + 1;
+    await load(next, 0);
+    if (current() && r.section == next && r.offset == 0 && !r.playing) {
       r.toggle();
     }
   }
@@ -1213,8 +1215,21 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   }
 
   Future<void> _tvContents(ReadingSession r) async {
-    final place = await showTvContents(context, r, places);
-    if (place != null && mounted) await load(place.$1, place.$2);
+    final session = widget.session, book = widget.book;
+    final place = await showTvContents(
+      context,
+      r,
+      places,
+      reviewed: _canAsk ? (number) => hasReview(session, book, number) : null,
+    );
+    if (place == null || !mounted) return carryOn();
+    if (place.review case final number?) {
+      await lookBack(context, session, book, r, number);
+      return carryOn();
+    }
+    await load(place.section, place.offset);
+    if (place.way == ReadingWay.listen) return tvControls?.startListening();
+    if (place.way case final way?) return tvControls?.setMode(way);
     carryOn();
   }
 

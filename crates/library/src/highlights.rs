@@ -87,12 +87,15 @@ fn words(text: &str) -> Vec<&str> {
 }
 
 pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::Result<Vec<Highlight>> {
-    let mut sql = String::from(
-        "SELECT n.id, n.book_id, n.href, n.start_offset, n.quote, n.body, n.chapter, n.created_at, n.updated_at, n.placement,
+    let mut sql = String::from(concat!(
+        "SELECT n.id, n.book_id, n.href, n.start_offset, n.quote, n.body, ",
+        printed!("n", "start_offset"),
+        ", n.created_at, n.updated_at, n.placement,
          (SELECT title FROM catalog_book c WHERE c.book_id = n.book_id
-            ORDER BY EXISTS(SELECT 1 FROM private_copy own WHERE own.id=c.copy_id) LIMIT 1), n.edition_id
+            ORDER BY EXISTS(SELECT 1 FROM private_copy own WHERE own.id=c.copy_id) LIMIT 1), n.edition_id,
+         (SELECT s.rowid FROM reading_resource s WHERE s.edition_id=n.edition_id AND s.href=n.href)
          FROM reader_note n WHERE n.principal_id=?",
-    );
+    ));
     let mut args: Vec<rusqlite::types::Value> = vec![principal.to_owned().into()];
     if let Some(book) = &filter.book {
         sql.push_str(" AND n.book_id=?");
@@ -129,6 +132,7 @@ pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::
                 updated_at: r.get(8)?,
                 edition: r.get(11)?,
                 chapter_title: None,
+                place: (r.get::<_, Option<i64>>(12)?.unwrap_or(i64::MAX), start),
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -278,7 +282,7 @@ pub fn markdown(highlights: &[Highlight], filter: &Filter, now: i64) -> String {
             "\n## {}\n",
             one_line(hs.first().map_or("", |h| h.book_title.as_str()))
         );
-        hs.sort_by_key(|h| (h.chapter.unwrap_or(i32::MAX), h.created_at));
+        hs.sort_by_key(|h| (h.place, h.created_at));
         for h in hs {
             out.push('\n');
             for line in utf16::lines(utf16::trim(&h.quote)) {

@@ -754,6 +754,8 @@ health
                 (method:POST) *
             recap-scopes
               (method:GET) *
+            chapter-people
+              (method:GET) *
             catch-up
               (method:GET) *
               (method:POST) *
@@ -909,6 +911,8 @@ health
             (method:GET) *
             {id}
               (method:GET) *
+              books
+                (method:POST) *
           books
             {id}
               marks
@@ -1075,6 +1079,8 @@ health
             run
               (method:POST) *
           recap-scopes
+            (method:GET) *
+          chapter-people
             (method:GET) *
           catch-up
             (method:GET) *

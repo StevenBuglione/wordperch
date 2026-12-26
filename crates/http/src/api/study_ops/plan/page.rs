@@ -53,7 +53,7 @@ pub(super) async fn plan_page<S: Services>(
         reading.up_to,
         &sources,
         None,
-        Progress::new(&history.summary(), history.record.complete),
+        Progress::new(&history.summary(), history.record.complete).numbered(reading.numbered),
         compose,
     );
     if let Some(original) = original {
@@ -71,6 +71,7 @@ pub(super) async fn plan_page<S: Services>(
         sources,
         history,
         up_to: reading.up_to,
+        numbered: reading.numbered,
         preview,
         choice,
     };
@@ -145,6 +146,7 @@ pub(super) struct Read<S: Services> {
     sources: Vec<StudySource>,
     history: StudyHistory,
     up_to: Option<i32>,
+    numbered: bool,
     preview: StudyPage,
     choice: Option<Choice<S>>,
 }
@@ -161,6 +163,7 @@ pub(super) fn sealed<S: Services>(
         sources,
         history,
         up_to,
+        numbered,
         preview,
         choice,
     } = read;
@@ -217,6 +220,7 @@ pub(super) fn sealed<S: Services>(
             history,
             page: preview,
             up_to,
+            numbered,
             key,
             cached,
         }),

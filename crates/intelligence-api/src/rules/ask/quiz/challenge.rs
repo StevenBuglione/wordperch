@@ -230,7 +230,14 @@ impl Maker<'_> {
         let why: Vec<String> = refs
             .iter()
             .filter_map(|&r| src.get(r))
-            .map(|s| format!("Ch. {}  {}", s.chapter, string(take(&u(&s.quote), 38))))
+            .map(|s| {
+                let quote = string(take(&u(&s.quote), 38));
+                if s.chapter > 0 {
+                    format!("Ch. {}  {quote}", s.chapter)
+                } else {
+                    quote
+                }
+            })
             .collect();
         self.pool
             .push(challenge(kind, &u(&task), &options, correct, first, &why.join("  →  ")));
@@ -336,7 +343,7 @@ pub(crate) fn computed(sources: &[StudySource], count: usize, standing: Standing
     let mut chapters: Vec<i32> = Vec::new();
     let mut names: Vec<String> = Vec::new();
     for s in sources {
-        if !chapters.contains(&s.chapter) {
+        if s.chapter > 0 && !chapters.contains(&s.chapter) {
             chapters.push(s.chapter);
         }
         for n in &s.names {
@@ -356,7 +363,7 @@ pub(crate) fn computed(sources: &[StudySource], count: usize, standing: Standing
             continue;
         }
         m.gap(i, &words, &frequency);
-        if chapters.len() > 1 {
+        if chapters.len() > 1 && sources.get(i).is_some_and(|s| s.chapter > 0) {
             m.true_false(i, &chapters);
         }
         m.attribution(i, &names);
@@ -375,7 +382,11 @@ pub(crate) fn computed(sources: &[StudySource], count: usize, standing: Standing
     let matched: Vec<usize> = unique
         .iter()
         .copied()
-        .filter(|&i| sources.get(i).is_some_and(|s| by_chapter.insert(s.chapter)))
+        .filter(|&i| {
+            sources
+                .get(i)
+                .is_some_and(|s| s.chapter > 0 && by_chapter.insert(s.chapter))
+        })
         .take(3)
         .collect();
     m.order("Match", &matched);

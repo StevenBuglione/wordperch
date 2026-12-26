@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
+import '../../../domain/aloud_time.dart';
+import '../../../domain/reading_pace.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/button.dart';
@@ -20,6 +22,7 @@ import '../parts.dart';
 import 'chapter_place.dart';
 import 'chapters.dart';
 import 'covers.dart';
+import 'details.dart';
 import 'here_time.dart';
 import 'hero.dart';
 import 'look.dart';
@@ -222,6 +225,17 @@ class _CouchBookState extends State<CouchBook> {
           icon: Icons.collections_bookmark_outlined,
           open: series,
         ),
+      (
+        name: words.addingDetails,
+        icon: Icons.info_outline,
+        open: () => unawaited(
+          showCouchPanel<void>(
+            context,
+            dismiss: words.commonClose,
+            builder: (_) => CouchDetails(details),
+          ),
+        ),
+      ),
     ];
   }
 
@@ -321,6 +335,7 @@ class _About extends StatelessWidget {
   const _About(this.words, this.details);
   final String words;
   final Details details;
+  static const _aloud = ReadingPace.voice(AloudTime.wordsAMinute);
 
   @override
   Widget build(BuildContext context) => CouchPages(
@@ -334,7 +349,8 @@ class _About extends StatelessWidget {
           tracking: -1.2,
           height: 1.1,
         ),
-        if (details.facts(context) case final facts when facts.isNotEmpty) ...[
+        if (details.facts(context, _aloud) case final facts
+            when facts.isNotEmpty) ...[
           gap(12),
           text(facts, 26, color: Tones.of(context).coverCaption),
         ],

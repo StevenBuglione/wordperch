@@ -57,5 +57,7 @@ async fn a_book_prepared_earlier_lists_the_names_its_file_gives() {
         section.remove("depth");
     }
     assert_eq!(unnamed, plain, "only the names are new");
-    assert_eq!(kept.everything().unwrap(), before);
+    let mut after = kept.everything().unwrap();
+    after.retain(|row| !row.starts_with("reading_chapter"));
+    assert_eq!(after, before);
 }

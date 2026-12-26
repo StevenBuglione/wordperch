@@ -134,7 +134,9 @@ fn seed(db: &Connection) {
     edition(db, "e-wide", "wide", &[40, 1200, 1200]);
     edition(db, "e-near", "near", &[1200]);
     db.execute_batch(
-        "INSERT INTO confirmed_reading_range VALUES('ann', 'e-wide', 's1.xhtml', 0, 1200);
+        "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+         VALUES('e-wide', 's1.xhtml', 0, 1200, 1, 1, 1, 0), ('e-wide', 's2.xhtml', 0, 1200, 2, 1, 1, 0);
+         INSERT INTO confirmed_reading_range VALUES('ann', 'e-wide', 's1.xhtml', 0, 1200);
          INSERT INTO reading_checkpoint(principal_id, edition_id, href, utf16_offset, revision, saved_at) VALUES('ann', 'e-wide', 's2.xhtml', 10, 1, 1);
          INSERT INTO reading_checkpoint(principal_id, edition_id, href, utf16_offset, revision, saved_at) VALUES('ann', 'e-near', 's0.xhtml', 600, 1, 1);",
     )
@@ -181,7 +183,7 @@ fn seed(db: &Connection) {
     ] {
         db.execute(
             "INSERT INTO note_draft(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, from_device, created_at)
-             VALUES(?, 'ann', ?, 'e', 's0.xhtml', 0, 4, 'w w', ?, ?, ?, ?)",
+             VALUES(?, 'ann', ?, 'e-'||?2, iif(?2='wide', 's2.xhtml', 's0.xhtml'), 0, 4, 'w w', ?, ?, ?, ?)",
             params![id, book, body, chapter, device, at],
         )
         .unwrap();
@@ -339,6 +341,48 @@ fn what_came_in_the_same_second_reads_newest_first() {
             let inbox = read(db, &[]);
             let ids: Vec<&str> = inbox.items.iter().map(|item| item.id.as_str()).collect();
             assert_eq!(ids, ["kept-returned", "kept-lent", "kept-earlier"]);
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_reply_waits_for_the_printed_chapter() {
+    let (_dir, store) = store();
+    store
+        .write(|db| {
+            edition(db, "e-long", "long", &[1200, 1200]);
+            let reached = |db: &Connection| inbox::chapters(db, "ann", "long").unwrap();
+            db.execute(
+                "INSERT INTO confirmed_reading_range VALUES('ann', 'e-long', 's0.xhtml', 0, 700)",
+                [],
+            )?;
+            db.execute(
+                "INSERT INTO reading_checkpoint(principal_id, edition_id, href, utf16_offset, revision, saved_at)
+                 VALUES('ann', 'e-long', 's0.xhtml', 1100, 1, 1)",
+                [],
+            )?;
+            assert_eq!(reached(db), Some((1, 1)), "files count until the contents were read");
+            db.execute_batch(
+                "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+                 VALUES('e-long', 's0.xhtml', 0, 100, NULL, 1, 1, 0), ('e-long', 's0.xhtml', 100, 600, 1, 1, 1, 0),
+                       ('e-long', 's0.xhtml', 600, 1000, 2, 1, 1, 0), ('e-long', 's0.xhtml', 1000, 1200, 3, 1, 1, 0),
+                       ('e-long', 's1.xhtml', 0, 50, 3, 0, 1, 0), ('e-long', 's1.xhtml', 50, 1200, NULL, 1, 1, 0);",
+            )?;
+            assert_eq!(reached(db), Some((2, 3)));
+            for (place, chapter) in [(50, 2), (1000, 3)] {
+                db.execute(
+                    "UPDATE reading_checkpoint SET utf16_offset=? WHERE edition_id='e-long'",
+                    [place],
+                )?;
+                assert_eq!(reached(db), Some((2, chapter)), "{place}");
+            }
+            db.execute("DELETE FROM confirmed_reading_range WHERE edition_id='e-long'", [])?;
+            db.execute(
+                "UPDATE reading_checkpoint SET utf16_offset=50 WHERE edition_id='e-long'",
+                [],
+            )?;
+            assert_eq!(reached(db), Some((0, 0)), "nothing with a number has begun");
             Ok::<_, Error>(())
         })
         .unwrap();

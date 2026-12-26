@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -101,9 +102,9 @@ class CouchTellingState extends State<CouchTelling> {
     final safe = MediaQuery.paddingOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        sizes.edge,
+        math.max(sizes.edge, safe.left),
         safe.top + sizes.head,
-        sizes.edge,
+        math.max(sizes.edge, safe.right),
         safe.bottom + (turn.settled ? sizes.foot : 0),
       ),
       child: Align(
@@ -151,7 +152,7 @@ class CouchTellingState extends State<CouchTelling> {
               ),
             ),
           ),
-          const SizedBox(height: 56),
+          SizedBox(height: writing ? 104 : 56),
           if (writing) ..._writing(words) else _ways(words),
           if (note != null)
             Padding(

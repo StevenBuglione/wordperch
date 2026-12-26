@@ -4,9 +4,9 @@ use serde_json::{Value, json};
 use wordperch_core::utf16;
 use wordperch_notebook_api::{Asking, ElsewhereNote, KeptNote, Whole};
 
-use super::judge::{MOMENTS, MOST_CHANGED, MOST_MADE, MOST_MEETS, MOST_THINGS, MOST_TIES, MOST_WONDERED};
+use super::judge::{MOMENTS, MOST_CHANGED, MOST_MADE, MOST_MEETS, MOST_THINGS, MOST_TIES, MOST_WONDERED, placed};
 use crate::model::clip;
-use crate::tidy::{LONGEST_NOTE, THEIR_RULES, list, numbered, object, scrap_line, theirs};
+use crate::tidy::{LONGEST_NOTE, THEIR_RULES, excerpt, list, numbered, object, scrap_line, theirs};
 
 const BUDGET: i64 = 9_000;
 const LINE: usize = 240;
@@ -26,6 +26,8 @@ source for. The passages help you understand and can't be a source.
 language if they wrote nothing.
 - Write little when there is little. An empty list is better than a weak line, and nobody has to have changed \
 their mind.";
+
+const NO_CHAPTERS: &str = "Nothing here has a chapter, so leave things and ties empty.";
 
 const FIELDS: &str = "The fields
 - about: fiction or nonfiction.
@@ -85,12 +87,7 @@ fn prompt(whole: &Whole) -> String {
     let sections = [
         ("The book", book),
         ("How this reader likes notes kept", theirs(&whole.rules)),
-        (
-            "Passages from the book",
-            numbered(&whole.excerpts, |at, passage| {
-                format!("[{at}] (chapter {}) {}", passage.chapter, passage.text)
-            }),
-        ),
+        ("Passages from the book", numbered(&whole.excerpts, excerpt)),
         (
             "What the reader marked, wrote and asked",
             numbered(&whole.scraps, scrap_line),
@@ -154,6 +151,7 @@ pub(crate) fn asking(whole: &Whole) -> Asking {
     Asking {
         instructions: [WHO, HOW, FIELDS]
             .into_iter()
+            .chain((!placed(whole)).then_some(NO_CHAPTERS))
             .chain((!whole.rules.is_empty()).then_some(THEIR_RULES))
             .chain([limits.as_str()])
             .collect::<Vec<_>>()

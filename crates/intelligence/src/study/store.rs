@@ -80,13 +80,15 @@ fn squeeze(text: &str) -> String {
     out
 }
 
-fn recap_scope(page: &StudyPage) -> Option<String> {
+fn recap_scope(page: &StudyPage, numbered: bool) -> Option<String> {
     if page.mode != "recap" || page.from.is_none() && page.person.is_none() {
         return None;
     }
     let up_to = page.up_to?;
     let start = page.from.unwrap_or(1);
-    let span = if start >= up_to {
+    let span = if !numbered {
+        "Recap of what you’ve read".to_owned()
+    } else if start >= up_to {
         format!("Recap of chapter {up_to}")
     } else {
         format!("Recap of chapters {start}–{up_to}")
@@ -97,7 +99,7 @@ fn recap_scope(page: &StudyPage) -> Option<String> {
     })
 }
 
-fn note_body(page: &StudyPage, block: &StudyBlock, quote: &str, card: bool) -> String {
+fn note_body(page: &StudyPage, block: &StudyBlock, quote: &str, card: bool, numbered: bool) -> String {
     if card {
         let quote = clipped(utf16::trim(&squeeze(quote)), 150);
         format!(
@@ -105,7 +107,7 @@ fn note_body(page: &StudyPage, block: &StudyBlock, quote: &str, card: bool) -> S
             block.text
         )
     } else {
-        let scope = recap_scope(page).map_or_else(String::new, |s| format!("\n\n{s}"));
+        let scope = recap_scope(page, numbered).map_or_else(String::new, |s| format!("\n\n{s}"));
         let tag = if page.mode == "explain" { "explanation" } else { "recap" };
         format!("{}{scope}\n\n#{tag}", block.text)
     }
@@ -160,7 +162,8 @@ pub fn save_paragraph<C: crate::Config>(
         }
         return Ok(previous.to_owned());
     }
-    let body = note_body(page, block, &source.quote, selection.format == "card");
+    let numbered = crate::assistant::last_printed::<C>(db, edition)?.is_some();
+    let body = note_body(page, block, &source.quote, selection.format == "card", numbered);
     let same: Option<String> = db
         .query_row(
             "SELECT id FROM reader_note WHERE principal_id=? AND book_id=? AND edition_id=?

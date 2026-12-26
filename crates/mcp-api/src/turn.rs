@@ -48,6 +48,7 @@ pub struct ToolEvent {
     pub call_id: String,
     pub tool: String,
     pub args: Vec<(String, Json)>,
+    pub numbered: bool,
     pub state: &'static str,
     pub summary: Option<String>,
     pub count: Option<i32>,

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use wordperch_core::utf16;
 
 use super::conversation::message_text;
@@ -61,20 +63,12 @@ pub fn history(messages: &[Message]) -> History {
 pub const RECALLED: usize = 16_000;
 const LONGEST_RECALLED: usize = 2_000;
 
-fn within(message: &Message, place: Option<i32>) -> bool {
-    let reached = message.scope.as_ref().map(|scope| scope.up_to_chapter);
-    match reached {
-        Some(None) => true,
-        Some(Some(chapter)) => place.is_some_and(|place| chapter <= place),
-        None => false,
-    }
-}
-
-pub fn recalled(messages: &[Message], about_a_book: bool, place: Option<i32>) -> Vec<Turn> {
+pub fn recalled<S: std::hash::BuildHasher>(messages: &[Message], ahead: Option<&HashSet<String, S>>) -> Vec<Turn> {
     let mut known: Vec<Turn> = Vec::new();
     for (at, message) in messages.iter().enumerate() {
         let answered = message.role == Role::Assistant;
-        if answered && about_a_book && !within(message, place) {
+        let within = || ahead.is_none_or(|ahead| message.scope.is_some() && !ahead.contains(&message.id));
+        if answered && !within() {
             known.pop_if(|before| before.by_reader);
             continue;
         }
@@ -92,6 +86,13 @@ pub fn recalled(messages: &[Message], about_a_book: bool, place: Option<i32>) ->
 
 pub fn about(title: &str, scope: &Scope) -> String {
     let place = match scope.up_to {
+        Some(_) if !scope.numbered => "The reader is partway through this book. It has no chapter numbers that \
+             WordPerch can read, so never name one. What comes after the passages you are given is still ahead of them, \
+             so what happens there is a spoiler."
+            .to_owned(),
+        Some(0) => "The reader has begun this book and hasn't come to Chapter 1 yet, so what happens in the chapters is \
+                    still a spoiler."
+            .to_owned(),
         Some(chapter) => format!(
             "The reader has read up to Chapter {chapter}. Later chapters are still ahead of them, so what happens there \
              is a spoiler."
@@ -144,10 +145,10 @@ mod tests {
         assert_eq!(history(&[]), History::default());
     }
 
-    fn answered(text: &str, reached: Option<i32>) -> Message {
-        let scope = crate::tasks::model::Scope { up_to_chapter: reached };
+    fn answered(id: &str, text: &str) -> Message {
         Message {
-            scope: Some(scope),
+            id: id.into(),
+            scope: Some(crate::tasks::model::Scope { up_to_chapter: None }),
             ..said(Role::Assistant, text)
         }
     }
@@ -156,21 +157,26 @@ mod tests {
     fn a_call_recalls_only_what_is_within_the_readers_place() {
         let chat = [
             said(Role::Reader, "Who is Paul?"),
-            answered("A duke's son.", Some(2)),
+            answered("early", "A duke's son."),
             said(Role::Reader, "Who dies at the end?"),
-            answered("The baron.", Some(40)),
+            answered("late", "The baron."),
             said(Role::Reader, "And before?"),
             said(Role::Assistant, "Nobody knows how far this one looked."),
         ];
-        let texts = |place| -> Vec<String> {
-            let turns = recalled(&chat, true, place);
+        let texts = |ahead: &[&str]| -> Vec<String> {
+            let ahead: HashSet<String> = ahead.iter().map(|id| (*id).to_owned()).collect();
+            let turns = recalled(&chat, Some(&ahead));
             turns.into_iter().map(|turn| turn.text).collect()
         };
-        assert_eq!(texts(Some(5)), ["Who is Paul?", "A duke's son."]);
-        assert_eq!(texts(None), Vec::<String>::new(), "started again from the front");
-        assert_eq!(texts(Some(40)).len(), 4);
+        assert_eq!(texts(&["late"]), ["Who is Paul?", "A duke's son."]);
         assert_eq!(
-            recalled(&chat, false, None).len(),
+            texts(&["early", "late"]),
+            Vec::<String>::new(),
+            "started again from the front"
+        );
+        assert_eq!(texts(&[]).len(), 4);
+        assert_eq!(
+            recalled(&chat, None::<&HashSet<String>>).len(),
             6,
             "a chat about no book has no place"
         );
@@ -179,9 +185,9 @@ mod tests {
     #[test]
     fn a_call_recalls_the_newest_of_a_long_chat_and_no_more_than_fits() {
         let long = "x".repeat(LONGEST);
-        let mut chat: Vec<Message> = (0..30).map(|_| answered(&long, Some(1))).collect();
+        let mut chat: Vec<Message> = (0..30).map(|_| answered("m", &long)).collect();
         chat.push(said(Role::Reader, "The newest"));
-        let kept = recalled(&chat, true, Some(1));
+        let kept = recalled(&chat, Some(&HashSet::<String>::new()));
         let size: usize = kept.iter().map(|turn| utf16::utf16_len(&turn.text)).sum();
         assert!(size <= RECALLED && kept.len() > 5, "{size} in {}", kept.len());
         assert_eq!(kept.last().unwrap().text, "The newest");
