@@ -4,6 +4,7 @@ import 'package:wordperch_playground/data/adding/queue.dart';
 import 'package:wordperch_playground/data/adding/shown.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' show AgentRequest;
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/remote.dart';
 import 'package:wordperch_playground/domain/home_shape.dart';
 import 'package:wordperch_playground/domain/notebook_visuals/note_sheet.dart';
 import 'package:wordperch_playground/reader/account_enrollment.dart';
@@ -28,6 +29,7 @@ import 'package:wordperch_playground/reader/composer/hub.dart';
 import 'package:wordperch_playground/reader/connections/library.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
 import 'package:wordperch_playground/reader/debrief.dart';
+import 'package:wordperch_playground/reader/devices/tv_question.dart';
 import 'package:wordperch_playground/reader/forget_book.dart';
 import 'package:wordperch_playground/reader/home_outline.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
@@ -879,6 +881,23 @@ final phonePages = <PhonePage>[
           expiresAt: 0,
         ),
         'BCDF2345',
+      ),
+    ),
+  ),
+  PhonePage(
+    'Is it you at the TV',
+    (t) => t.show(
+      TvTurnPage(
+        t.session,
+        RemoteNow(const {
+          'deviceId': 'tv',
+          'device': 'Living Room TV',
+          'live': false,
+          'asks': true,
+          'can': <String>[],
+          'updatedAt': 1,
+        }),
+        done: () {},
       ),
     ),
   ),

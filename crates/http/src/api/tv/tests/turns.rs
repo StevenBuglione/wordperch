@@ -90,6 +90,23 @@ async fn someone_who_wants_to_be_asked_shows_nothing_until_their_phone_says_yes(
 }
 
 #[tokio::test]
+async fn only_the_key_of_that_tv_takes_or_leaves_its_turn() {
+    let (room, ada) = Room::new().await;
+    room.shows(&ada, searching("")).await;
+    let (name, key) = ada.split_once('=').unwrap();
+    let other = format!("{name}={}", "z".repeat(key.len()));
+    assert_ne!(other, ada);
+    for stranger in ["", room.phone.as_str(), other.as_str()] {
+        let taken = room.house.call("POST", "display/turn", stranger, Value::Null).await;
+        assert_eq!((taken.status, &taken.body["code"]), (401, &json!("sign_in_required")));
+        assert!(!taken.body.to_string().contains("ada"));
+        room.house.call("DELETE", "display/turn", stranger, Value::Null).await;
+    }
+    assert_eq!(room.screens(&room.phone, "").await.body["devices"][0]["live"], true);
+    assert_eq!(room.reads(&ada).await, 200);
+}
+
+#[tokio::test]
 async fn leaving_the_tv_shows_on_the_phone_at_once_and_needs_no_phone_to_return() {
     let (room, ada) = Room::new().await;
     room.shows(&ada, searching("")).await;
