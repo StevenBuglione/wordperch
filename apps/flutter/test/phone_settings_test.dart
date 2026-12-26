@@ -52,7 +52,7 @@ const placeFiles = {
   ],
   OwnerPlace.feedback: ['$admin/feedback.dart'],
   OwnerPlace.libraries: [
-    '$admin/libraries.dart',
+    '$admin/server_libraries.dart',
     '$admin/lending.dart',
     '$admin/author_sources.dart',
     '$admin/tidy_up.dart',
@@ -291,7 +291,7 @@ void main() {
       ('feedback', OwnerPlace.feedback),
       ('nothing-here', OwnerPlace.overview),
     ]) {
-      expect(OwnerPlace.fromPath(path).onPhone, place, reason: path);
+      expect(OwnerPlace.fromPath(path), place, reason: path);
     }
     final reachable = {
       OwnerPlace.overview,
@@ -300,9 +300,8 @@ void main() {
       ...OwnerPlace.inPeople,
     };
     for (final place in OwnerPlace.values) {
-      expect(reachable, contains(place.onPhone), reason: place.name);
+      expect(reachable, contains(place), reason: place.name);
     }
-    expect(OwnerPlace.wide, hasLength(11));
   });
 
   test('every admin task has a page on the phone that performs it', () {
@@ -311,7 +310,6 @@ void main() {
         path.startsWith('$market/') ||
         path.startsWith('lib/data/') && !path.startsWith('lib/data/api');
     for (final task in AdminTask.values) {
-      expect(task.place.onPhone, task.place, reason: task.name);
       final code = [
         for (final entry in placeFiles[task.place]!)
           for (final path in reach(entry, into: within)) source(path),

@@ -7,7 +7,6 @@ enum OwnerPlace {
   libraries('libraries'),
   readers('readers'),
   identity('sign-in'),
-  home('home'),
   intelligence('ai'),
   plugins('plugins'),
   jobs('jobs'),
@@ -27,19 +26,6 @@ enum OwnerPlace {
   const OwnerPlace(this.path);
   final String path;
 
-  static const wide = [
-    overview,
-    libraries,
-    readers,
-    identity,
-    home,
-    intelligence,
-    plugins,
-    jobs,
-    keys,
-    feedback,
-    settings,
-  ];
   static const server = [
     readers,
     libraries,
@@ -64,7 +50,6 @@ enum OwnerPlace {
   static const inPeople = [feedback];
 
   bool get technical => this == advanced || inAdvanced.contains(this);
-  OwnerPlace get onPhone => this == home ? advanced : this;
 
   static OwnerPlace fromPath(String? value) =>
       values.where((p) => p.path == value || p.name == value).firstOrNull ??

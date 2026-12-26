@@ -101,9 +101,6 @@ void main() {
       'serverReview': [
         for (final step in serverReview) [step.id, step.label, step.scene],
       ],
-      'ownerReview': [
-        for (final step in ownerReview) [step.id, step.label, step.scene],
-      ],
       'privateJourneys': privateJourneys.toList(),
       'journeys': {
         for (final j in journeys.entries)

@@ -79,17 +79,9 @@
     "en": "Added to the library",
     "es": "Añadido a la biblioteca"
   },
-  "clientAdminPages": {
-    "en": "Admin pages",
-    "es": "Páginas de administración"
-  },
   "clientAdminReplies": {
     "en": "Admin replies",
     "es": "Respuestas del administrador"
-  },
-  "clientAdministration": {
-    "en": "Administration",
-    "es": "Administración"
   },
   "clientAllow": {
     "en": "Allow",
@@ -163,10 +155,6 @@
     "en": "Check the destination without sending your reading.",
     "es": "Comprueba el destino sin enviar tus datos de lectura."
   },
-  "clientCheckTheNameDatesAndTags": {
-    "en": "Check the name, dates and tags.",
-    "es": "Revisa el nombre, las fechas y las etiquetas."
-  },
   "clientChooseAWebAssemblyPluginPackage": {
     "en": "Choose a WebAssembly plugin package (.wasm).",
     "es": "Elige un paquete de complemento WebAssembly (.wasm)."
@@ -230,10 +218,6 @@
   "clientConnectTV": {
     "en": "Connect TV",
     "es": "Conectar televisor"
-  },
-  "clientConnectYourFirstLibrary": {
-    "en": "Connect your first library",
-    "es": "Conecta tu primera biblioteca"
   },
   "clientConnections": {
     "en": "Connections",
@@ -355,10 +339,6 @@
     "en": "Enter a chapter number above zero.",
     "es": "Introduce un número de capítulo mayor que cero."
   },
-  "clientEverythingIsRunningNormally": {
-    "en": "Everything is running normally.",
-    "es": "Todo funciona con normalidad."
-  },
   "clientFaster": {
     "en": "Faster",
     "es": "Más rápido"
@@ -419,14 +399,6 @@
     "en": "Free through OpenRouter. Nothing is charged to you. It answers one request at a time, so an answer may wait its turn.",
     "es": "Gratis a través de OpenRouter. No se te cobrará nada. Solo se responde a una solicitud a la vez, por lo que quizás tengas que esperar tu turno."
   },
-  "clientFreezeHome": {
-    "en": "Freeze Home",
-    "es": "Fijar Inicio"
-  },
-  "clientFrom": {
-    "en": "From",
-    "es": "Desde"
-  },
   "clientFromYourTV": {
     "en": "From your TV",
     "es": "Desde tu televisor"
@@ -434,10 +406,6 @@
   "clientFurtherOnAnotherDevice": {
     "en": "Further on another device",
     "es": "Más adelante en otro dispositivo"
-  },
-  "clientGenresOrTags": {
-    "en": "Genres or tags",
-    "es": "Géneros o etiquetas"
   },
   "clientGetAKeyAtOpenRouter": {
     "en": "Get a key at OpenRouter",
@@ -483,10 +451,6 @@
     "en": "Interruptions",
     "es": "Interrupciones"
   },
-  "clientInviteYourFirstReader": {
-    "en": "Invite your first reader.",
-    "es": "Invita a tu primer lector."
-  },
   "clientItsBooksStayInYourLibrary": {
     "en": "Its books stay in your library.",
     "es": "Los libros se quedarán en tu biblioteca."
@@ -506,10 +470,6 @@
   "clientKavitaCouldNotListTheseLibrariesThe": {
     "en": "Couldn’t check these libraries. The saved choice still applies.",
     "es": "No se pudieron comprobar estas bibliotecas. La opción guardada sigue vigente."
-  },
-  "clientKeepThisEditionUntilYouUnfreezeIt": {
-    "en": "Keep this edition until you unfreeze it.",
-    "es": "Mantener esta edición hasta que dejes de fijarla."
   },
   "clientKeepThisPassageInNotebookUnderFrom": {
     "en": "Keep this passage in Notebook under “From your TV” for your phone, tablet or computer.",
@@ -571,10 +531,6 @@
     "en": "Load more",
     "es": "Cargar más"
   },
-  "clientLoansLast21DaysAndCanBe": {
-    "en": "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
-    "es": "Los préstamos duran 21 días y se pueden renovar una vez. Los lectores leen en este servidor sin descargar el libro. Si desactivas esta opción, todos los préstamos terminarán de inmediato. Los lectores conservarán sus notas y posiciones."
-  },
   "clientLookUp": {
     "en": "Look up",
     "es": "Consultar"
@@ -631,10 +587,6 @@
     "en": "No bookmarks yet.",
     "es": "Aún no hay marcadores."
   },
-  "clientNoDatesYet": {
-    "en": "No dates yet.",
-    "es": "Aún no hay fechas."
-  },
   "clientNoFeedbackYet": {
     "en": "No feedback yet.",
     "es": "Aún no hay comentarios."
@@ -658,10 +610,6 @@
   "clientNoMentionsYet": {
     "en": "No mentions yet.",
     "es": "Aún no hay menciones."
-  },
-  "clientNoPairedDevices": {
-    "en": "No paired devices.",
-    "es": "No hay dispositivos vinculados."
   },
   "clientNoPassagesAvailable": {
     "en": "No passages available.",
@@ -887,10 +835,6 @@
     "en": "Report a book issue",
     "es": "Informar de un problema con el libro"
   },
-  "clientRequiresAServerModel": {
-    "en": "Requires a server model.",
-    "es": "Requiere un modelo en el servidor."
-  },
   "clientResetZoom": {
     "en": "Reset zoom",
     "es": "Restablecer zoom"
@@ -1039,10 +983,6 @@
     "en": "Still loading your cards. Try again in a moment.",
     "es": "Tus tarjetas aún se están cargando. Vuelve a intentarlo en un momento."
   },
-  "clientStorageIsNearlyFullCheckTheDisk": {
-    "en": "Storage is nearly full. Check the disk on your server.",
-    "es": "El almacenamiento está casi lleno. Revisa el disco del servidor."
-  },
   "clientSystemHealth": {
     "en": "System health",
     "es": "Estado del sistema"
@@ -1082,10 +1022,6 @@
   "clientTheServerCouldnTConfirmTheResult": {
     "en": "The server couldn’t confirm the result.",
     "es": "El servidor no pudo confirmar el resultado."
-  },
-  "clientThemes": {
-    "en": "Themes",
-    "es": "Temas"
   },
   "clientThereAreNoAdditionalLibrariesToConnect": {
     "en": "There are no additional libraries to connect.",
@@ -1154,10 +1090,6 @@
   "clientThisTVWillNeedANewCode": {
     "en": "This TV will need a new code to connect again.",
     "es": "Este televisor necesitará otro código para volver a conectarse."
-  },
-  "clientTo": {
-    "en": "To",
-    "es": "Hasta"
   },
   "clientTryLoadingBookmarksAgain": {
     "en": "Try loading bookmarks again",
@@ -1254,10 +1186,6 @@
   "clientWordsArenTAvailableOnThisPage": {
     "en": "Words aren’t available on this page.",
     "es": "Las palabras no están disponibles en esta página."
-  },
-  "clientWriteRowTitlesWithYourServerS": {
-    "en": "Write row titles with your server’s model",
-    "es": "Crear los títulos de las filas con el modelo de tu servidor"
   },
   "clientYear": {
     "en": "Year",
@@ -4242,10 +4170,6 @@
   "phoneUsageNote": {
     "en": "Requests you sent to a model. Requests and costs has the details of each one.",
     "es": "Solicitudes que enviaste a un modelo. En Solicitudes y costes están los detalles de cada una."
-  },
-  "serverConnectionDetails": {
-    "en": "Connection details",
-    "es": "Detalles de la conexión"
   },
   "phoneKeepNotes": {
     "en": "Keep my notes for me",

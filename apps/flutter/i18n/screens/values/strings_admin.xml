@@ -2,14 +2,8 @@
 <!-- The server's admin pages, for its owner (#139). English is the source; see docs/contributing/translations.md. -->
 <resources>
     <!-- The side bar's places. Each also names the browser's title. -->
-    <string name="admin_place_overview">Overview</string>
     <string name="admin_place_libraries">Libraries</string>
-    <string name="admin_place_readers">Readers and devices</string>
-    <string name="admin_place_home">Home</string>
-    <string name="admin_place_ai">AI and X-Ray</string>
     <string name="admin_place_plugins">Plugins</string>
-    <string name="admin_place_feedback">Feedback</string>
-    <string name="admin_place_settings">Settings</string>
 
     <!-- The frame around every page -->
     <string name="admin_owner_session_ended">Your owner session ended. Sign in as the owner again.</string>
@@ -71,10 +65,6 @@
     <!-- Overview -->
     <string name="admin_attention_no_library">No library connected</string>
     <string name="admin_attention_connect">Connect</string>
-    <plurals name="admin_attention_plugins_waiting">
-        <item quantity="one">%1$s plugin is waiting for approval</item>
-        <item quantity="other">%1$s plugins are waiting for approval</item>
-    </plurals>
     <string name="admin_attention_plugins_detail">Review what each one asks to do before it runs.</string>
     <string name="admin_attention_review">Review</string>
     <string name="admin_attention_disk_full">The disk is almost full</string>
@@ -125,8 +115,6 @@
     </plurals>
     <string name="admin_connect_kavita">Connect Kavita</string>
     <string name="admin_connected_to_kavita">Connected to Kavita %1$s.</string>
-    <string name="admin_replace_kavita">Replace Kavita</string>
-    <string name="admin_replace_review_new">Review new library</string>
     <string name="admin_replace_key">Administrator Auth Key</string>
     <!-- %1$s is the new Kavita's version, %2$s how many libraries it has. -->
     <plurals name="admin_replace_summary">
@@ -430,16 +418,9 @@
 
     <!-- Settings -->
     <string name="admin_while_kavita_down">While Kavita is down</string>
-    <string name="admin_offline_copies">Offline copies</string>
     <!-- %1$s is how much is used, such as 1.4 GB; %2$d the limit in GB. -->
-    <string name="admin_offline_note">%1$s of %2$d GB used. For outages, the server saves opened books and the next in each series. It clears the least recently read copies first and keeps books in progress.</string>
-    <string name="admin_offline_limit">%1$d GB</string>
-    <string name="admin_lending">Lending</string>
     <string name="admin_lending_toggle">Readers can lend books</string>
     <string name="admin_lending_note">A reader can lend a book only they can open to someone else here for 21 days, renewable once. Borrowers read on your server and can't download it. Turning this off ends every loan now; borrowers keep their own notes and places.</string>
-    <string name="admin_server_settings">Server settings</string>
-    <string name="admin_server">Server</string>
-    <string name="admin_signing_in">Signing in</string>
     <string name="admin_covers_toggle">Show library covers before sign-in</string>
     <string name="admin_covers_note">Off by default. If enabled, anyone who reaches sign-in or TV pairing can see covers of books every reader here may open. Otherwise the app uses classic covers.</string>
     <!-- %1$d is how many covers it has so far. -->
@@ -461,18 +442,13 @@
     <!-- %1$s is a day, such as Dec 15. -->
     <string name="admin_home_frozen">Home keeps the themed rows of %1$s until you turn this off.</string>
     <string name="admin_home_freeze_detail">Keep today's themed rows instead of changing them each day.</string>
-    <string name="admin_home_preview">Preview</string>
     <string name="admin_home_today">Today</string>
-    <string name="admin_home_tomorrow">Tomorrow</string>
     <string name="admin_home_holidays">Holidays and seasons</string>
     <string name="admin_column_theme">Theme</string>
     <string name="admin_column_shows">Shows</string>
     <string name="admin_show_named">Show %1$s</string>
-    <string name="admin_home_your_dates">Your dates</string>
     <string name="admin_home_dates_empty">Add a date such as a book club meeting or a holiday of your own. Its row shows for its whole window, with books whose genres or tags match its words.</string>
     <string name="admin_home_date_added">Added %1$s.</string>
-    <string name="admin_pin">Pin</string>
-    <string name="admin_unpin">Unpin</string>
     <string name="admin_pin_named">Pin %1$s</string>
     <string name="admin_unpin_named">Unpin %1$s</string>
     <string name="admin_edition_frozen">Frozen</string>
@@ -487,13 +463,10 @@
     <string name="admin_date_from">From, 2026-12-20</string>
     <string name="admin_date_to">To, 2026-12-22</string>
     <string name="admin_date_words">Genres or tags it shows, such as Mystery, Cozy</string>
-    <string name="admin_add_date">Add date</string>
 
     <!-- Added with main's admin pages (merged into #139). -->
 
     <!-- Places main added to the side bar -->
-    <string name="admin_place_sign_in">Sign-in</string>
-    <string name="admin_place_jobs">Jobs</string>
     <string name="admin_place_api_keys">API keys</string>
 
     <!-- Libraries (#186) -->
@@ -524,8 +497,6 @@
     <string name="admin_library_move_up">Move %1$s up</string>
     <!-- %1$s is the library's name. -->
     <string name="admin_library_move_down">Move %1$s down</string>
-    <string name="admin_enable">Enable</string>
-    <string name="admin_disable">Disable</string>
     <string name="admin_reader_accounts">Readers use their own accounts</string>
     <!-- %1$s is the library's name. -->
     <string name="admin_reader_accounts_on">Each reader links their account on %1$s in Settings and sees only what it allows.</string>
@@ -688,7 +659,6 @@
     <string name="admin_backup_queued">Backup queued</string>
     <string name="admin_back_up_now">Back up now</string>
     <string name="admin_backup_queued_note">A backup is queued. It's written to a new folder in the server's backup folder.</string>
-    <string name="admin_jobs_attention">Needs attention</string>
     <string name="admin_jobs_open">Running and waiting</string>
     <string name="admin_jobs_open_empty">Nothing is running. Syncs start when readers open WordPerch, and a PDF's pages are drawn when a reader opens it.</string>
     <string name="admin_jobs_finished">Finished this week</string>

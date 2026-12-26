@@ -12,7 +12,6 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.libraries => Icons.library_books_outlined,
     OwnerPlace.readers => Icons.people_outline,
     OwnerPlace.identity => Icons.shield_outlined,
-    OwnerPlace.home => Icons.home_outlined,
     OwnerPlace.intelligence => Icons.auto_awesome_outlined,
     OwnerPlace.plugins => Icons.extension_outlined,
     OwnerPlace.jobs => Icons.history,
@@ -30,18 +29,17 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.updates => Icons.refresh,
   };
 
-  String title(ReaderStrings w, {bool phone = false}) => switch (this) {
-    OwnerPlace.overview => phone ? w.phoneYourServer : w.adminPlaceOverview,
+  String title(ReaderStrings w) => switch (this) {
+    OwnerPlace.overview => w.phoneYourServer,
     OwnerPlace.libraries => w.adminPlaceLibraries,
-    OwnerPlace.readers => phone ? w.serverPeople : w.adminPlaceReaders,
-    OwnerPlace.identity => phone ? w.serverCompanySignIn : w.adminPlaceSignIn,
-    OwnerPlace.home => w.adminPlaceHome,
-    OwnerPlace.intelligence => phone ? w.serverAiPrograms : w.adminPlaceAi,
+    OwnerPlace.readers => w.serverPeople,
+    OwnerPlace.identity => w.serverCompanySignIn,
+    OwnerPlace.intelligence => w.serverAiPrograms,
     OwnerPlace.plugins => w.adminPlacePlugins,
-    OwnerPlace.jobs => phone ? w.serverActivity : w.adminPlaceJobs,
+    OwnerPlace.jobs => w.serverActivity,
     OwnerPlace.keys => w.adminPlaceApiKeys,
-    OwnerPlace.feedback => phone ? w.serverMessages : w.adminPlaceFeedback,
-    OwnerPlace.settings => phone ? w.serverDetails : w.adminPlaceSettings,
+    OwnerPlace.feedback => w.serverMessages,
+    OwnerPlace.settings => w.serverDetails,
     OwnerPlace.backups => w.backupsTitle,
     OwnerPlace.problems => w.diagnosticsProblems,
     OwnerPlace.advanced => w.phoneAdvanced,
@@ -53,11 +51,8 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.updates => w.adminUpdates,
   };
 
-  ReaderLocation location(ReaderStrings w, {bool phone = false}) =>
-      ReaderLocation([
-        'admin',
-        if (path.isNotEmpty) path,
-      ], title(w, phone: phone));
+  ReaderLocation location(ReaderStrings w) =>
+      ReaderLocation(['admin', if (path.isNotEmpty) path], title(w));
 }
 
 bool broadPlace(String? path) => switch (OwnerPlace.fromPath(path)) {
