@@ -3,6 +3,8 @@
     reason = "the shared helpers fail the test the way a test would"
 )]
 
+#[path = "reading_reader_data/history.rs"]
+mod history;
 #[path = "reading_reader_data/music.rs"]
 mod music;
 

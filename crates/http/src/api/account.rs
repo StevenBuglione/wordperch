@@ -491,3 +491,7 @@ pub(super) async fn library<S: Services>(api: &Api<S>) -> Result<(), Stop> {
         Err(Stop::Fail(Error::Failure("reader_unavailable")))
     }
 }
+
+#[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
+mod tests;
