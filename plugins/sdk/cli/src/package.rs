@@ -133,15 +133,8 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
         found.report.problems.extend(problems);
         return found;
     }
-    let drafts = found.manifest.as_ref().is_some_and(|manifest| manifest.video.is_some());
-    for name in &found.imports {
-        if drafts && *name == draft(DRAFT_TYPES) {
-            continue;
-        }
-        if let Some(problem) = import_problem(name, fixture) {
-            found.report.problems.push(problem);
-        }
-    }
+    let refused = import_problems(&found, fixture);
+    found.report.problems.extend(refused);
     let missing = EXPORTS
         .map(interface)
         .into_iter()
@@ -159,6 +152,17 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
         found.report.advice.extend(advice);
     }
     found
+}
+
+fn import_problems(found: &Inspection, fixture: bool) -> Vec<String> {
+    let drafts = found.manifest.as_ref().is_some_and(|manifest| manifest.video.is_some());
+    let types = draft(DRAFT_TYPES);
+    found
+        .imports
+        .iter()
+        .filter(|name| !(drafts && **name == types))
+        .filter_map(|name| import_problem(name, fixture))
+        .collect()
 }
 
 fn music_problems(found: &Inspection) -> Vec<String> {
