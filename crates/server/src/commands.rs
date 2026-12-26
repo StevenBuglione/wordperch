@@ -259,10 +259,19 @@ fn now() -> String {
 
 fn issue(recovery: bool) -> Result<Option<String>, String> {
     let (store, _) = store()?;
-    store
-        .write(|tx| owner::issue(tx, recovery, wordperch_store::now()))
-        .map(Some)
-        .map_err(|e| e.to_string())
+    let claimed = store.read(owner::name).map_err(|e| e.to_string())?.is_some();
+    match (claimed, recovery) {
+        (true, false) => Err(format!("An owner already exists. Use `{}`.", here("admin recover"))),
+        (false, true) => Err(format!("This server has no owner yet. Use `{}`.", here("admin claim"))),
+        _ => store
+            .write(|tx| owner::issue(tx, recovery, wordperch_store::now()))
+            .map(Some)
+            .map_err(|e| e.to_string()),
+    }
+}
+
+pub(crate) fn here(words: &str) -> String {
+    wordperch_http::api::command_here(&|name| std::env::var(name).ok(), words)
 }
 
 fn setup_link(reader: &str, code: &str) -> String {
@@ -317,10 +326,17 @@ pub(crate) fn greet_first_owner(reader: &str, managed: bool) {
             tracing::info!("this server has no owner yet; run `wordperch connect` on this computer to set it up");
         }
         Ok(Greeting::CodeWaiting) => tracing::info!(
-            "this server has no owner yet; the setup code you already have still works, or run `wordperch admin claim` for another"
+            command = here("admin claim"),
+            "this server has no owner yet; the setup code you already have still works, and the command makes another"
         ),
         Ok(Greeting::Printed(said)) => drop(writeln!(io::stderr(), "{said}")),
-        Err(problem) => tracing::warn!(problem, "could not make a setup code; run `wordperch admin claim`"),
+        Err(problem) => {
+            tracing::warn!(
+                problem,
+                command = here("admin claim"),
+                "could not make a setup code; run the command for one"
+            );
+        }
     }
 }
 

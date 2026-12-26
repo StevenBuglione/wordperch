@@ -23877,7 +23877,13 @@
       "SetupStatus": {
         "type": "object",
         "required": ["state"],
-        "properties": {"state": {"type": "string", "enum": ["claim_required", "owner_exists", "owner_ready"]}}
+        "properties": {
+          "state": {"type": "string", "enum": ["claim_required", "owner_exists", "owner_ready"]},
+          "codeCommand": {
+            "type": ["string", "null"],
+            "description": "The command that makes a server code, run on the server's computer. Absent when the server can't tell how it was installed."
+          }
+        }
       },
       "SetupStep": {
         "type": "object",

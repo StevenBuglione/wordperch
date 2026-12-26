@@ -28,6 +28,7 @@ pub struct Upkeep {
     pub outside_sources: bool,
     pub version: String,
     pub install: ServerInstall,
+    pub program: Option<&'static str>,
     pub restart: Restart,
     pub closing: Closing,
     pub rehearsal: bool,
@@ -41,6 +42,7 @@ impl Default for Upkeep {
             outside_sources: false,
             version: "dev".to_owned(),
             install: ServerInstall::Other,
+            program: None,
             restart: Restart::default(),
             closing: Closing::default(),
             rehearsal: false,
@@ -52,21 +54,40 @@ impl Upkeep {
     pub fn read(raw: &impl Fn(&str) -> Option<String>, version: &str) -> Self {
         let off = |name: &str| raw(name).is_some_and(|value| value.trim().eq_ignore_ascii_case("off"));
         let address = raw("WORDPERCH_UPDATE_URL").filter(|value| !value.trim().is_empty());
-        let boxed = raw("container").is_some_and(|value| !value.is_empty())
-            || ["/.dockerenv", "/run/.containerenv"]
-                .iter()
-                .any(|mark| Path::new(mark).exists());
+        let boxed = boxed(raw);
         Self {
             nightly_backups: !off("WORDPERCH_NIGHTLY_BACKUPS"),
             releases: (!off("WORDPERCH_UPDATE_CHECK")).then(|| address.unwrap_or_else(|| RELEASES.to_owned())),
             outside_sources: !off("WORDPERCH_OUTSIDE_SOURCES"),
             version: version.to_owned(),
             install: installed(boxed, std::env::current_exe().ok().as_deref()),
+            program: program(raw, boxed),
             restart: Restart::default(),
             closing: Closing::default(),
             rehearsal: raw("WORDPERCH_REHEARSAL").as_deref() == Some("1"),
         }
     }
+}
+
+pub fn command_here(raw: &impl Fn(&str) -> Option<String>, words: &str) -> String {
+    format!("{} {words}", program(raw, boxed(raw)).unwrap_or("wordperch"))
+}
+
+fn program(raw: &impl Fn(&str) -> Option<String>, boxed: bool) -> Option<&'static str> {
+    if raw("WORDPERCH_MANAGED").as_deref() == Some("1") {
+        Some("wordperch")
+    } else if raw("WORDPERCH_LAUNCHER").as_deref() == Some("start") {
+        Some("./start")
+    } else {
+        boxed.then_some("docker compose exec wordperch wordperch")
+    }
+}
+
+fn boxed(raw: &impl Fn(&str) -> Option<String>) -> bool {
+    raw("container").is_some_and(|value| !value.is_empty())
+        || ["/.dockerenv", "/run/.containerenv"]
+            .iter()
+            .any(|mark| Path::new(mark).exists())
 }
 
 fn installed(boxed: bool, program: Option<&Path>) -> ServerInstall {
@@ -93,6 +114,22 @@ mod tests {
             ServerInstall::Other
         );
         assert_eq!(installed(false, None), ServerInstall::Other);
+    }
+
+    #[test]
+    fn what_started_the_server_decides_the_command_that_reaches_it() {
+        let started =
+            |name: &'static str, value: &'static str| move |asked: &str| (asked == name).then(|| value.to_owned());
+        let managed = started("WORDPERCH_MANAGED", "1");
+        assert_eq!(program(&managed, false), Some("wordperch"));
+        assert_eq!(command_here(&managed, "admin recover"), "wordperch admin recover");
+        let script = started("WORDPERCH_LAUNCHER", "start");
+        assert_eq!(command_here(&script, "admin recover"), "./start admin recover");
+        assert_eq!(
+            command_here(&started("container", "podman"), "admin recover"),
+            "docker compose exec wordperch wordperch admin recover"
+        );
+        assert_eq!(program(&|_| None, false), None, "nothing says how it was installed");
     }
 
     #[test]

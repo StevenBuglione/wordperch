@@ -2491,13 +2491,29 @@
     "en": "Get a code",
     "es": "Obtener un código"
   },
+  "ownerCodeProgram": {
+    "en": "With the wordperch command",
+    "es": "Con el comando wordperch"
+  },
   "ownerCodeDocker": {
     "en": "With Docker",
     "es": "Con Docker"
   },
   "ownerCodeFolder": {
-    "en": "Or in the server’s folder",
-    "es": "O en la carpeta del servidor"
+    "en": "With the start script in the server’s folder",
+    "es": "Con el script start en la carpeta del servidor"
+  },
+  "adminOwnerAccessNote": {
+    "en": "If nobody can open Your server any more, run this on the computer that runs it and enter the code on the sign-in page.",
+    "es": "Si ya nadie puede abrir Tu servidor, ejecuta esto en el equipo donde está y escribe el código en la página de inicio de sesión."
+  },
+  "setupPhoneOwnerRun": {
+    "en": "For a new code, run this on the computer that runs your server:",
+    "es": "Para obtener un código nuevo, ejecuta esto en el equipo donde está tu servidor:"
+  },
+  "setupPhoneOwnerRunOne": {
+    "en": "For a new code, run the one that fits on the computer that runs your server:",
+    "es": "Para obtener un código nuevo, ejecuta el que corresponda en el equipo donde está tu servidor:"
   },
   "ownerCodeCopy": {
     "en": "Copy command",
