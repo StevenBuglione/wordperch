@@ -393,6 +393,7 @@ class ReaderStrings {
   String get adminDeveloperPluginsKept => _language == 'es' ? "Está activado porque tu servidor ya ejecutaba complementos antes de que existiera esta opción." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš îš öñ ƀéçåûšé ýöûŕ šéŕʋéŕ åļŕéåđý ŕåñ þļûĝîñš ƀéƒöŕé ţĥé šéţţîñĝ ŵåš åđđéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "This is on because your server already ran plugins before the setting was added.";
   String get adminDisable => _language == 'es' ? "Desactivar" : kDebugMode && _language == 'en-XA' ? "⟦Đîšåƀļé ŏñ⟧" : "Disable";
   String get adminDismiss => _language == 'es' ? "Descartar" : kDebugMode && _language == 'en-XA' ? "⟦Đîšɱîšš ŏñ⟧" : "Dismiss";
+  String get adminDoorApproveFirst => _language == 'es' ? "Aprueba primero este teléfono: en Ajustes, abre Tu servidor." : kDebugMode && _language == 'en-XA' ? "⟦Åþþŕöʋé ţĥîš þĥöñé ƒîŕšţ: îñ Šéţţîñĝš, öþéñ Ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Approve this phone first: in Settings, open Your server.";
   String get adminDoorAsk => _language == 'es' ? "Preguntar a mi otro dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ ɱý öţĥéŕ đéʋîçé ŏñé ţŵ⟧" : "Ask my other device";
   String get adminDoorAskNote => _language == 'es' ? "Un dispositivo que ya abre Tu servidor puede aprobar este." : kDebugMode && _language == 'en-XA' ? "⟦Å đéʋîçé ţĥåţ åļŕéåđý öþéñš Ýöûŕ šéŕʋéŕ çåñ åþþŕöʋé ţĥîš öñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "A device that already opens Your server can approve this one.";
   String get adminDoorAskTitle => _language == 'es' ? "Aprueba este teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Åþþŕöʋé ţĥîš þĥöñé ŏñé ţ⟧" : "Approve this phone";
@@ -2370,6 +2371,7 @@ class ReaderStrings {
   String get forgottenRecovery => _language == 'es' ? "Usar tu código de recuperación" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ýöûŕ ŕéçöʋéŕý çöđé ŏñé ţŵŏ⟧" : "Use your recovery code";
   String get forgottenRecoveryNote => _language == 'es' ? "El que guardaste con tu contraseña" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé öñé ýöû šåʋéđ ŵîţĥ ýöûŕ þåššŵöŕđ ŏñé ţŵŏ ţĥŕ⟧" : "The one you saved with your password";
   String get homeContinueHere => _language == 'es' ? "Continuar aquí" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ĥéŕé ŏñé⟧" : "Continue here";
+  String homeListeningOn(Object? v1) => _language == 'es' ? "Escuchando en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ öñ $v1 ŏñé⟧" : "Listening on $v1";
   String homePausedOn(Object? v1) => _language == 'es' ? "En pausa en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšéđ öñ $v1 ŏñé⟧" : "Paused on $v1";
   String homeReadingOn(Object? v1) => _language == 'es' ? "Leyendo en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ öñ $v1 ŏñé⟧" : "Reading on $v1";
   String get joinAbout => _language == 'es' ? "Escribe el código y el nombre de usuario que recibiste, y elige una contraseña." : kDebugMode && _language == 'en-XA' ? "⟦Éñţéŕ ţĥé çöđé åñđ ûšéŕñåɱé ýöû ŵéŕé šéñţ, ţĥéñ çĥööšé å þåššŵöŕđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Enter the code and username you were sent, then choose a password.";

@@ -15,6 +15,8 @@ import 'package:wordperch_playground/reader/front/home_opening.dart';
 import 'package:wordperch_playground/reader/listening/heard_book.dart';
 import 'package:wordperch_playground/reader/listening/heard_mark.dart';
 import 'package:wordperch_playground/reader/search/result_tiles.dart';
+import 'package:wordperch_playground/reader/wide/book.dart';
+import 'package:wordperch_playground/reader/wide/column.dart';
 import 'package:wordperch_playground/reader/workspace.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/ui/cut_at_word.dart';
@@ -171,10 +173,11 @@ Future<void> _open(
   _Shelf shelf,
   Future<void> Function(PhoneTour tour) body, {
   SampleMusic? music,
+  Size screen = _phone,
 }) => PhoneTour.run(
   tester,
   body,
-  screen: _phone,
+  screen: screen,
   state: shelf.admin ? 'owner' : 'reader',
   replies: {'*': shelf.call},
   music: music,
@@ -269,6 +272,52 @@ void main() {
       expect(find.text('Start'), findsNothing);
     });
   });
+
+  for (final window in const [
+    Size(834, 1194),
+    Size(1194, 834),
+    Size(1440, 900),
+  ]) {
+    testWidgets('a recording has the same page at $window', (tester) async {
+      await _open(tester, _Shelf(_recorded(1)), screen: window, (tour) async {
+        final opened = await _watch(tour);
+        final book = CatalogBook.fromJson(_recorded(1));
+        (tester.state(find.byType(Workspace)) as dynamic).open(book);
+        await tour.settle();
+        final page = find.byType(WideBook);
+        Finder there(Finder one) => find.descendant(of: page, matching: one);
+        expect(there(find.textContaining('Read by Jonah Reed')), findsOne);
+        expect(there(find.text('The Crossing')), findsOne);
+        expect(
+          there(find.byType(HeardMark)),
+          findsNothing,
+          reason: 'the large cover stays whole',
+        );
+        await tester.tap(there(find.text('Listen')));
+        await tour.settle();
+        expect(opened, hasLength(1));
+      });
+    });
+
+    testWidgets('a list of books keeps the margins at $window', (tester) async {
+      await _open(tester, _Shelf(_recorded(1, percent: 41)), screen: window, (
+        tour,
+      ) async {
+        await tour.visit(['library']);
+        await tour.settle(20);
+        await tour.tap('Unread');
+        await tour.settle();
+        final tiles = find.descendant(
+          of: find.byType(CoverGrid),
+          matching: find.byType(BookCover),
+        );
+        final side = WideColumn.side(tester.element(tiles.first));
+        final first = tester.getRect(tiles.first);
+        expect(first.left, greaterThanOrEqualTo(side));
+        expect(first.width, lessThan(200));
+      });
+    });
+  }
 
   testWidgets('a long title takes two lines and ends at a word', (
     tester,
@@ -396,6 +445,8 @@ void main() {
     final shelf = _Shelf(_recorded(1, percent: 41));
     await Couch.app(tester, replies: {'*': shelf.call}, (couch) async {
       expect(find.textContaining('2h 10m'), findsWidgets);
+      expect(find.textContaining('Continue listening'), findsWidgets);
+      expect(find.text('Continue reading'), findsNothing);
     });
   });
 }

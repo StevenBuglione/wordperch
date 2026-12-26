@@ -276,6 +276,8 @@ void main() {
           tester.getBottomLeft(covers.first).dy,
           tester.getBottomLeft(covers.last).dy,
         );
+        final whole = find.widgetWithText(FilledButton, 'Make them one book');
+        expect(tester.getSize(whole).width, greaterThan(300));
         await tour.tap('Make them one book');
         await tour.settle(30);
         expect(asked, ['POST works/decisions {"same":true,"a":"t","b":"r"}']);

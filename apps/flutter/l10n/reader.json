@@ -3943,6 +3943,10 @@
     "en": "This phone can’t open Your server any more.",
     "es": "Este teléfono ya no puede abrir Tu servidor."
   },
+  "adminDoorApproveFirst": {
+    "en": "Approve this phone first: in Settings, open Your server.",
+    "es": "Aprueba primero este teléfono: en Ajustes, abre Tu servidor."
+  },
   "adminDoorAskTitle": {
     "en": "Approve this phone",
     "es": "Aprueba este teléfono"
@@ -8174,6 +8178,10 @@
   "homeReadingOn": {
     "en": "Reading on %1$s",
     "es": "Leyendo en %1$s"
+  },
+  "homeListeningOn": {
+    "en": "Listening on %1$s",
+    "es": "Escuchando en %1$s"
   },
   "homePausedOn": {
     "en": "Paused on %1$s",

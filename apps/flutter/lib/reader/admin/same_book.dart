@@ -66,19 +66,20 @@ class SameBookPage extends StatelessWidget {
             },
           ),
         ),
-        SettingsGroup(footer: heard ? w.tidyOneBookNote : w.tidyStays, [
-          ListAction(
-            w.tidyOneBook,
-            Icons.check,
-            () => Navigator.pop(context, true),
-          ),
-          if (asked)
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(w.tidyOneBook),
+        ),
+        gap(12),
+        TidyAside(heard ? w.tidyOneBookNote : w.tidyStays),
+        if (asked)
+          SettingsGroup([
             ListAction(
               w.tidyKeepApart,
               Icons.close,
               () => Navigator.pop(context, false),
             ),
-        ]),
+          ]),
       ]),
     );
   }

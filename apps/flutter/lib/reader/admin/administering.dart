@@ -31,7 +31,12 @@ Future<({bool opened, T? value})> administering<T>(
   );
   if (result == DoorResult.opened) return (opened: true, value: await work());
   if (result != null && context.mounted) {
-    toast(context, doorProblem(words, result)!);
+    toast(
+      context,
+      result == DoorResult.notTrusted
+          ? words.adminDoorApproveFirst
+          : doorProblem(words, result)!,
+    );
   }
   return (opened: false, value: null);
 }

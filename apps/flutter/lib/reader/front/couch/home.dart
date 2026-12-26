@@ -8,6 +8,7 @@ import '../../../data/discovery.dart';
 import '../../../domain/home_rows.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
+import '../../book_labels.dart';
 import '../../components.dart';
 import '../../couch/activity.dart';
 import '../../device_style.dart';
@@ -175,7 +176,7 @@ class _CouchHomeState extends State<CouchHome> {
           (
             book: book,
             reason: _started(book)
-                ? words.libraryContinueReading
+                ? continues(words, book)
                 : words.libraryUpNext,
           ),
         for (final (:title, :books) in _all)

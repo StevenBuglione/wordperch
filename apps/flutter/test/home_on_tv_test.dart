@@ -16,20 +16,21 @@ class _Den {
   int version = 0;
   final sent = <String>[];
 
-  void reads(String book, {bool playing = true}) => _set({
-    'deviceId': 'den',
-    'device': 'Den TV',
-    'live': true,
-    'mode': 'focus',
-    'bookId': book,
-    'title': 'On the TV',
-    'chapter': 'Chapter 4',
-    'percent': 40,
-    'playing': playing,
-    'href': 'chapter-1',
-    'offset': 12,
-    'can': ['open', 'back', 'forward', 'mode'],
-  });
+  void reads(String book, {bool playing = true, String mode = 'focus'}) =>
+      _set({
+        'deviceId': 'den',
+        'device': 'Den TV',
+        'live': true,
+        'mode': mode,
+        'bookId': book,
+        'title': 'On the TV',
+        'chapter': 'Chapter 4',
+        'percent': 40,
+        'playing': playing,
+        'href': 'chapter-1',
+        'offset': 12,
+        'can': ['open', 'back', 'forward', 'mode'],
+      });
   void off() => _set({'deviceId': 'den', 'device': 'Den TV', 'live': false});
   void _set(Json next) {
     tv = next;
@@ -105,10 +106,16 @@ void main() {
   ) async {
     expect(find.text('Reading on Den TV'), findsOneWidget);
     expect(find.text('Continue here'), findsOneWidget);
-    den.reads(book, playing: false);
-    await tour.tester.pump(const Duration(seconds: 16));
-    await tour.settle();
-    expect(find.text('Paused on Den TV'), findsOneWidget);
+    for (final (playing, mode, said) in [
+      (true, 'listen', 'Listening on Den TV'),
+      (false, 'listen', 'Paused on Den TV'),
+      (false, 'focus', 'Paused on Den TV'),
+    ]) {
+      den.reads(book, playing: playing, mode: mode);
+      await tour.tester.pump(const Duration(seconds: 16));
+      await tour.settle();
+      expect(find.text(said), findsOneWidget, reason: '$mode $playing');
+    }
     await tour.tester.tap(remote());
     await tour.settle(20);
     expect(find.byType(RemoteScreen), findsOneWidget);
