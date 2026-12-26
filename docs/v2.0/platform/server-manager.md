@@ -57,7 +57,7 @@ After an update of nixpkgs, compare the named library's licence with its text in
 
 `SOURCES.txt` promises `wordperch-<version>-sources.tar` wherever a bundle is offered. `tools/release/bundle-sources` makes it, the same bytes each time, and a release has to publish it beside its bundles. `--list` shows what it would download without doing so. It stops while something about the notices still has to be put right, and names it: a text read from another version, or a project without its copyright line. `--draft` makes the archive anyway, to try it. A bundle for your own server doesn't wait for this.
 
-Six downloads settle what is open on December 26, 2026. The first four are the sources in the archive, with their licence texts inside. Their checksums are pinned in nixpkgs. The changes made to them are already in nixpkgs, so they need no download.
+Five downloads settle what is open on December 26, 2026. The first four are the sources in the archive, with their licence texts inside. Their checksums are pinned in nixpkgs. The changes made to them are already in nixpkgs, so they need no download.
 
 | For | From | Size |
 | --- | --- | --- |
@@ -66,7 +66,6 @@ Six downloads settle what is open on December 26, 2026. The first four are the s
 | graphite2 1.3.15 | [github.com/silnrsi/graphite](https://github.com/silnrsi/graphite/releases/download/1.3.15/graphite2-1.3.15.tgz) | 13.7 MB |
 | glib 2.88.3 | [download.gnome.org](https://download.gnome.org/sources/glib/2.88/glib-2.88.3.tar.xz) | 5.8 MB |
 | pcre2 10.49, only for its text | [github.com/PCRE2Project/pcre2](https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.bz2) | 2.2 MB |
-| OpenUI's licence, for its copyright line | [github.com/thesysdev/openui](https://raw.githubusercontent.com/thesysdev/openui/main/LICENSE) | 1 KB |
 
 Sizes on December 24, 2026: the x86-64 bundle is 127 MB, and about 361 MB unpacked with the manager. The day before it was 86 MB. Three parts explain the difference: the letters of scripts Inter and Newsreader don't have ([#351](https://github.com/StevenBuglione/wordperch/issues/351)), the program that makes the secure address, and a larger server.
 
