@@ -133,10 +133,12 @@ fn without_the_start(body: &Value) -> Value {
     if let Some(server) = body.get_mut("server").filter(|s| s.is_string()) {
         *server = Value::String("<this start>".into());
     }
-    if let Some(version) = body.get_mut("version")
-        && let Some((_, counted)) = version.as_str().and_then(|v| v.split_once('-'))
-    {
-        *version = Value::String(format!("<this start>-{counted}"));
+    for mark in ["version", "changed"] {
+        if let Some(mark) = body.get_mut(mark)
+            && let Some((_, counted)) = mark.as_str().and_then(|m| m.split_once('-'))
+        {
+            *mark = Value::String(format!("<this start>-{counted}"));
+        }
     }
     body
 }
