@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 use wordperch_core::utf16;
 
-use super::{Note, Review, Spot, chapter, for_book};
+use super::{Note, Review, Spot, for_book, printed};
 
 fn texts(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, Vec<u16>)>> {
     let rows = db
@@ -122,7 +122,7 @@ pub fn reviews(db: &Connection, principal: &str, book: &str, edition: &str) -> r
     for note in waiting {
         let spot = match suggest(&texts, &note.href, note.start, &note.quote) {
             Some(mut spot) => {
-                spot.chapter = chapter(db, edition, &spot.href)?;
+                spot.chapter = printed(db, edition, &spot.href, spot.start)?;
                 Some(spot)
             }
             None => None,

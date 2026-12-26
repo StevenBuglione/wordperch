@@ -73,10 +73,7 @@ where
         <L as Bookmarks<D>>::insert(db, at(READER), &later, Some(1), NOW),
     )?;
     assert_eq!(first.excerpt, "burned low");
-    assert_eq!(
-        (first.book_id.as_str(), first.offset, first.chapter),
-        (BOOK, 12, Some(1))
-    );
+    assert_eq!((first.book_id.as_str(), first.offset, first.chapter), (BOOK, 12, None));
     let again = held(
         "insert at the same spot",
         <L as Bookmarks<D>>::insert(db, at(READER), &later, Some(1), NOW + 1),

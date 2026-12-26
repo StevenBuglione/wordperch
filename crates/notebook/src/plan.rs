@@ -1,3 +1,4 @@
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use wordperch_contract::types::{NoteAuthor, NoteBlockInput, NoteChangeBlock, NoteOperation, NotePageChangeOrigin};
 use wordperch_core::utf16;
@@ -7,6 +8,7 @@ use wordperch_store::{Error, Result};
 use crate::check::{self, INVALID};
 use crate::model::{Block, Page};
 use crate::order;
+use crate::printed;
 
 const READERS: Error = Error::Failure("notebook_written_by_reader");
 const FULL: Error = Error::Failure("notebook_page_full");
@@ -103,7 +105,13 @@ fn units(blocks: &[Block]) -> usize {
 }
 
 impl Plan {
-    pub(crate) fn make(page: &NewPage, book: Option<String>, origin: NotePageChangeOrigin, now: i64) -> Result<Self> {
+    pub(crate) fn make(
+        db: &Connection,
+        page: &NewPage,
+        book: Option<String>,
+        origin: NotePageChangeOrigin,
+        now: i64,
+    ) -> Result<Self> {
         let author = check::author(origin);
         let mut title_places = Vec::new();
         check::placed(
@@ -139,7 +147,7 @@ impl Plan {
             origin,
         };
         for draft in &page.blocks {
-            plan.insert(&draft.block, None, None, &draft.places)?;
+            plan.insert(db, &draft.block, None, None, &draft.places)?;
         }
         if plan.clash.any() {
             return Err(INVALID);
@@ -178,11 +186,11 @@ impl Plan {
         Ok(())
     }
 
-    pub(crate) fn run(&mut self, operation: &Operation) -> Result<()> {
+    pub(crate) fn run(&mut self, db: &Connection, operation: &Operation) -> Result<()> {
         let places = operation.places.as_slice();
         match &operation.operation {
-            NoteOperation::Insert(op) => self.insert(&op.block, op.after.as_deref(), op.before.as_deref(), places),
-            NoteOperation::Change(op) => self.change(op, places),
+            NoteOperation::Insert(op) => self.insert(db, &op.block, op.after.as_deref(), op.before.as_deref(), places),
+            NoteOperation::Change(op) => self.change(db, op, places),
             NoteOperation::Move(op) => self.shift(&op.block, op.after.as_deref(), op.before.as_deref()),
             NoteOperation::Remove(op) => {
                 if let Some(at) = self.open(&op.block)? {
@@ -240,6 +248,7 @@ impl Plan {
 
     fn insert(
         &mut self,
+        db: &Connection,
         input: &NoteBlockInput,
         after: Option<&str>,
         before: Option<&str>,
@@ -247,6 +256,7 @@ impl Plan {
     ) -> Result<()> {
         let id = check::block_id(input.id.as_deref())?;
         let mut content = check::drafted(input, check::author(self.origin))?;
+        printed::content(db, &mut content)?;
         let needed = self.needs_place(&content.sources);
         check::placed(&mut content.places, places, needed)?;
         if self.at(&id).is_some() {
@@ -271,7 +281,7 @@ impl Plan {
         Ok(())
     }
 
-    fn change(&mut self, op: &NoteChangeBlock, places: &[Place]) -> Result<()> {
+    fn change(&mut self, db: &Connection, op: &NoteChangeBlock, places: &[Place]) -> Result<()> {
         let Some(at) = self.open(&op.block)? else {
             return Ok(());
         };
@@ -299,6 +309,7 @@ impl Plan {
             sources.clone_into(&mut content.sources);
         }
         let mut content = check::settled(content)?;
+        printed::content(db, &mut content)?;
         let needed = self.needs_place(&content.sources);
         check::placed(&mut content.places, places, needed)?;
         if content != was && !check::by_agent(self.origin) {

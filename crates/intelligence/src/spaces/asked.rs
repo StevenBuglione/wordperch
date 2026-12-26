@@ -20,7 +20,11 @@ fn question(r: &Row<'_>) -> rusqlite::Result<Asked> {
 pub fn asked(db: &Connection, reader: &str, book: &str, fence: Option<&Fence>) -> Result<Vec<Asked>> {
     let mut statement = db.prepare_cached(&format!(
         "SELECT m.id, m.thread_id, substr(m.text,1,:longest),
-            (SELECT max(json_extract(c.value,'$.upToChapter')) FROM json_each(m.context) c), m.created_at
+            (SELECT c.number FROM ai_place p JOIN reading_chapter c ON c.edition_id=p.edition_id
+                AND c.href=(SELECT s.href FROM (SELECT r.href, row_number() OVER (ORDER BY r.rowid) AS at
+                    FROM reading_resource r WHERE r.edition_id=p.edition_id) s WHERE s.at=p.section+1)
+                AND c.utf16_offset<=p.utf16_offset
+                WHERE p.subject='message' AND p.subject_id=m.id ORDER BY c.utf16_offset DESC LIMIT 1), m.created_at
             FROM ai_thread t JOIN ai_message m ON m.thread_id=t.id
             WHERE t.principal_id=:reader AND t.book_id=:book AND m.role='reader' AND m.kept_out=0
             AND trim(m.text)<>'' AND (:edition IS NULL OR ({VISIBLE} AND NOT ({TELLS_PRIVATE})))

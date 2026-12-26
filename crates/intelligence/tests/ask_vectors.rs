@@ -33,6 +33,7 @@ fn text(v: &Value) -> String {
 fn scope_of(v: &Value) -> Scope {
     Scope {
         up_to: v["upTo"].as_i64().map(|u| i32::try_from(u).unwrap()),
+        numbered: true,
         passages: v["passages"]
             .as_array()
             .unwrap()
@@ -116,7 +117,7 @@ fn brief(asked: &Asked) -> Value {
 fn plan_vector(scope: &Scope, q: &str) -> Value {
     plan_reading(scope, q).map_or(Value::Null, |p| {
         json!({
-            "intent": p.intent.name(), "subject": p.subject, "chapters": p.chapters, "ahead": p.ahead, "label": p.label(),
+            "intent": p.intent.name(), "subject": p.subject, "chapters": p.chapters, "ahead": p.ahead, "label": p.label(true),
             "passages": plan_passages(scope, &p, q, 8),
         })
     })
@@ -133,7 +134,7 @@ fn check_question(scope: &Scope, v: &Value, at: &str) {
         .and_then(|u| ask_position(wordperch_core::utf16::trim(q), u));
     let position = position.map_or(
         Value::Null,
-        |p| json!({"chapters": p.chapters, "ahead": p.ahead, "label": p.label()}),
+        |p| json!({"chapters": p.chapters, "ahead": p.ahead, "label": p.label(true)}),
     );
     assert_eq!(position, v["position"], "{}", what("position"));
     assert_eq!(plan_vector(scope, q), v["plan"], "{}", what("plan"));

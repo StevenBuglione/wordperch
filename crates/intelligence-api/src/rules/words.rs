@@ -238,14 +238,14 @@ pub fn word_in_book(scope: &Scope, word: &str) -> (i32, Option<i32>, Vec<WordMom
         };
         let begin = p.start + int(from);
         hits.push(WordMoment {
-            chapter: p.chapter,
+            chapter: p.chapter.max(0),
             quote: string(&shown),
             href: p.href.clone(),
             start: begin,
             end: begin + int(line.len().min(stop - from)),
         });
     }
-    let first = hits.first().map(|h| h.chapter);
+    let first = hits.first().map(|h| h.chapter).filter(|&chapter| scope.prints(chapter));
     let moments = if hits.len() <= 5 {
         hits
     } else {
@@ -407,7 +407,7 @@ impl Lookup {
             sentence_translation: None,
             translate_reason: None,
             needs_account: false,
-            up_to: scope.up_to,
+            up_to: scope.reached(),
             count,
             first_chapter: first,
             moments,

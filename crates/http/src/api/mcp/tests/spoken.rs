@@ -239,9 +239,8 @@ impl<W: Stage> Spoken<W> {
         let (open, mut opened) = mpsc::unbounded_channel();
         let agent = Mouth::new(world.api(), lines, say, open, alone);
         let (read, ahead) = book.map(|book| (scope(world.db(), book), ahead(world.db()))).unzip();
-        let place = read.as_ref().and_then(|read| read.up_to);
         let past = match &asked {
-            Some(asked) => Box::pin(chat::past(world.api(), "r1", asked, place, &agent)).await.ok(),
+            Some(asked) => Box::pin(chat::past(world.api(), "r1", asked, &agent)).await.ok(),
             None => None,
         };
         assert_eq!(past.is_some(), asked.is_some());

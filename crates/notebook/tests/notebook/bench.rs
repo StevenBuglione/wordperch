@@ -97,10 +97,10 @@ impl Ports<Sqlite> for Shelf {
                 reading.unread.push_str(text);
                 continue;
             }
-            let start = reading.read.iter().filter(|held| held.chapter == section);
+            let start = reading.read.iter().filter(|held| held.chapter == Some(section));
             let start = start.map(|held| held.end + 1).max().unwrap_or(0);
             reading.read.push(Passage {
-                chapter: section,
+                chapter: Some(section),
                 href: format!("s{section}"),
                 start,
                 end: start + i64::try_from(text.encode_utf16().count()).unwrap(),
@@ -145,6 +145,10 @@ impl Bench {
             "PRAGMA foreign_keys=ON;
              INSERT INTO library_reader(id, name, key_ciphertext, active, key_in_vault)
                 VALUES('ann', 'Ann', x'01', 1, 1), ('bob', 'Bob', x'01', 1, 1);
+             INSERT INTO library_series(id) VALUES('tide');
+             INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('first', 'tide', 'x', 'v1');
+             INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+             SELECT 'first', 's' || value, 0, 9999, value, 1, 1, 0 FROM json_each('[1,2,3,4,5,6,7,8,9]');
              CREATE TABLE told(kind TEXT, reader TEXT, book TEXT, value TEXT);",
         )
         .unwrap();
@@ -153,6 +157,17 @@ impl Bench {
             clock: Cell::new(START),
             asked: Cell::new(0),
         }
+    }
+
+    pub(crate) fn prints(&self, section: &str, offset: i64, number: Option<i64>) {
+        self.db
+            .execute(
+                "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+                 VALUES('first',?,?,9999,?,1,1,0)
+                 ON CONFLICT(edition_id, href, utf16_offset) DO UPDATE SET number=excluded.number",
+                params![section, offset, number],
+            )
+            .unwrap();
     }
 
     pub(crate) fn tell(&self, kind: &str, book: &str, value: &Value) {

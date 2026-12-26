@@ -7,7 +7,7 @@ use crate::{Applied, Edits, KeptRule, Place};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Passage {
-    pub chapter: i64,
+    pub chapter: Option<i64>,
     pub href: String,
     pub start: i64,
     pub end: i64,
@@ -60,7 +60,7 @@ pub enum StorySoFar {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Excerpt {
-    pub chapter: i64,
+    pub chapter: Option<i64>,
     pub text: String,
 }
 

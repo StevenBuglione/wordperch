@@ -108,7 +108,7 @@ fn told_by_book_or_reader(packet: &Packet) -> impl Iterator<Item = &str> {
 }
 
 fn chapters(packet: &Packet) -> u64 {
-    let last = packet.reading.read.iter().map(|passage| passage.chapter).max();
+    let last = packet.reading.read.iter().filter_map(|passage| passage.chapter).max();
     last.and_then(|last| u64::try_from(last).ok()).unwrap_or(0)
 }
 
@@ -121,7 +121,7 @@ fn shown(page: &KnownPage) -> impl Iterator<Item = &str> {
 
 fn marked(scrap: &NoteScrap) -> Option<Passage> {
     Some(Passage {
-        chapter: scrap.chapter?,
+        chapter: scrap.chapter,
         href: scrap.href.clone()?,
         start: scrap.start?,
         end: scrap.end?,
@@ -250,7 +250,7 @@ impl Judge<'_> {
             href: Some(found.href.clone()),
             start: Some(found.start),
             end: Some(found.end),
-            chapter: Some(found.chapter),
+            chapter: found.chapter,
         }
     }
 

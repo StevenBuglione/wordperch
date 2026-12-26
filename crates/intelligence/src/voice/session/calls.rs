@@ -4,9 +4,8 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 use wordperch_intelligence_api::voice::acts::{Answer, Call, Hands, Source};
-use wordperch_library_api::notes::Notes as _;
 use wordperch_providers_api::BoxFuture;
-use wordperch_store::Error;
+use wordperch_reading_api::printed::Printed as _;
 
 use super::acting::{Acting, Request, Wish};
 use super::frames;
@@ -197,10 +196,13 @@ impl Acting<'_> {
             let Some(mut answer) = frames::answer(&act.frame) else {
                 continue;
             };
-            let href = act.frame.get("place").map(|place| frames::text(place, "href"));
+            let place = act.frame.get("place");
+            let href = place.map(|place| frames::text(place, "href"));
+            let offset = place.and_then(|place| i32::try_from(place["offset"].as_i64()?).ok());
+            let offset = offset.unwrap_or(0);
             if let (Ok(told), Some(href), Some(edition), "outcome") =
                 (&mut answer, href, edition, frames::text(&act.frame, "type"))
-                && let Ok(Some(chapter)) = store.read(|db| Ok::<_, Error>(C::Notes::chapter(db, edition, href)?))
+                && let Ok(Some(chapter)) = store.read(|db| C::Printed::chapter_at(db, edition, href, offset))
             {
                 *told = frames::with(std::mem::take(told), "listedChapter", chapter);
             }
