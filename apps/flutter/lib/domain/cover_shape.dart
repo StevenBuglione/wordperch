@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+enum CoverCut { framed, whole, seated, own }
+
 abstract final class CoverShape {
   static const unknown = 2 / 3;
   static const narrowest = .6, widest = .85;
@@ -14,6 +16,17 @@ abstract final class CoverShape {
 
   static bool fills(double? shape, double frame) =>
       shape == null || (shape - frame).abs() <= _same;
+
+  static Size cut(
+    CoverCut cut,
+    double? shape,
+    double height, {
+    required double most,
+  }) => switch (cut) {
+    CoverCut.own => within(shape ?? unknown, Size(height * most, height)),
+    CoverCut.seated => seated(shape, height),
+    _ => whole(shape, height, most: most),
+  };
 
   static Size whole(double? shape, double height, {double most = widest}) =>
       Size(height * frame(shape, most: most), height);

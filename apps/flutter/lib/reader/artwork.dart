@@ -18,6 +18,8 @@ import 'front/cover_faces.dart';
 import 'library_session.dart';
 import 'page_glow.dart';
 
+export '../domain/cover_shape.dart' show CoverCut;
+
 Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) =>
     linkedCover(context, cover.book.id, cover, key: key);
 
@@ -242,8 +244,6 @@ class _ClothLight extends StatelessWidget {
   }
 }
 
-enum CoverCut { framed, whole, seated }
-
 class BookCover extends StatelessWidget {
   const BookCover(
     this.session,
@@ -267,7 +267,7 @@ class BookCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final portrait = d.mobile && !d.short;
-    if (!portrait || cut == CoverCut.framed) {
+    if (cut != CoverCut.own && (!portrait || cut == CoverCut.framed)) {
       return CoverSlot(
         session,
         CoverRef.of(book),
@@ -277,12 +277,12 @@ class BookCover extends StatelessWidget {
       );
     }
     return ValueListenableBuilder(
-      valueListenable: CoverFaces.of(session).watch(CoverRef.of(book)),
+      valueListenable: cut == CoverCut.own
+          ? CoverFaces.of(session).watchShape(CoverRef.of(book))
+          : CoverFaces.of(session).watch(CoverRef.of(book)),
       builder: (context, face, _) => _bound(
         context,
-        cut == CoverCut.seated
-            ? CoverShape.seated(face?.shape, height)
-            : CoverShape.whole(face?.shape, height, most: most),
+        CoverShape.cut(cut, face?.shape, height, most: most),
         portrait: true,
         face: face,
       ),

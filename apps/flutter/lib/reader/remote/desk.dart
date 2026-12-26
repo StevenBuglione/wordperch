@@ -25,6 +25,7 @@ class RemoteDesk extends ChangeNotifier {
   }
 
   static const patience = Duration(milliseconds: 1500);
+  static const _comes = Duration(seconds: 5);
   static const _guessLasts = Duration(milliseconds: 1800);
 
   final LibrarySession session;
@@ -62,12 +63,14 @@ class RemoteDesk extends ChangeNotifier {
     _met |= _shown != null || next != null;
     _shown = next;
     _guess.removeWhere((key, value) => next?.data[key] == value);
+    if (_cardThere) _cardComes = false;
     notifyListeners();
   }
 
   void turnTo(String other) {
     if (id == other) return;
     id = other;
+    _carded = null;
     _guess.clear();
     _typed = null;
     _news();
@@ -158,7 +161,35 @@ class RemoteDesk extends ChangeNotifier {
   void pace(int next) =>
       unawaited(send('speed:$next', expect: {'speed': next}));
 
-  void card(TvCard card) => unawaited(send('card:${card.write()}'));
+  String? _carded;
+  bool _cardComes = false;
+  Timer? _cardWait;
+
+  bool get _cardThere => now?.can('uncard') ?? false;
+
+  bool carded(String title) => _carded == title && (_cardComes || _cardThere);
+
+  void card(TvCard card) {
+    _carded = card.title;
+    _cardComes = true;
+    _cardWait?.cancel();
+    _cardWait = Timer(_comes, _cardCame);
+    notifyListeners();
+    unawaited(send('card:${card.write()}'));
+  }
+
+  void _cardCame() {
+    if (_closed || !_cardComes) return;
+    _cardComes = false;
+    _cardWait?.cancel();
+    notifyListeners();
+  }
+
+  void uncard() {
+    _carded = null;
+    notifyListeners();
+    unawaited(send('uncard'));
+  }
 
   void goTo(String href, int offset) => unawaited(send('place:$offset:$href'));
 
@@ -219,6 +250,7 @@ class RemoteDesk extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _guessing?.cancel();
+    _cardWait?.cancel();
     session.tvs.lookAway(_news);
     _page(on: false);
     super.dispose();

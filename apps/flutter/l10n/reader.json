@@ -8183,13 +8183,17 @@
     "en": "Only on this phone.",
     "es": "Solo en este teléfono."
   },
+  "remoteAlsoOn": {
+    "en": "Also on %1$s.",
+    "es": "También en %1$s."
+  },
   "remoteShowOnTv": {
     "en": "Show on TV",
     "es": "Mostrar en la TV"
   },
-  "remoteShownOn": {
-    "en": "Shown on %1$s",
-    "es": "Se ve en %1$s"
+  "remoteOnTheTv": {
+    "en": "On the TV",
+    "es": "En la TV"
   },
   "remoteHighlighted": {
     "en": "Highlighted",
@@ -8218,6 +8222,22 @@
   "remoteLastSeen": {
     "en": "Last seen",
     "es": "Última vez"
+  },
+  "couchFinishedToday": {
+    "en": "Finished today",
+    "es": "Terminado hoy"
+  },
+  "couchReadNext": {
+    "en": "Read next",
+    "es": "Leer después"
+  },
+  "couchNextIn": {
+    "en": "Next in %1$s",
+    "es": "Lo siguiente en %1$s"
+  },
+  "couchNextInSeries": {
+    "en": "Next in the series",
+    "es": "Lo siguiente en la serie"
   },
   "withTvRemoteClose": {
     "en": "Close the remote",

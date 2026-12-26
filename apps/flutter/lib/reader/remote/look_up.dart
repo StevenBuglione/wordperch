@@ -15,16 +15,6 @@ import 'card.dart';
 import 'desk.dart';
 import 'passage.dart';
 
-enum _Did { highlighted, shown }
-
-PersonMet? personNamed(List<PersonMet> met, String word) {
-  final said = word.replaceFirst(RegExp(r"['’]s$"), '');
-  if (said.length < 2 || said[0] == said[0].toLowerCase()) return null;
-  return met
-      .where((one) => one.name.split(RegExp(r'\s+')).contains(said))
-      .firstOrNull;
-}
-
 Future<void> lookUpOnTv(
   BuildContext context,
   RemoteDesk desk,
@@ -35,18 +25,16 @@ Future<void> lookUpOnTv(
   if (lines == null) return;
   passage.hold();
   try {
-    final person = personNamed(passage.met, word.text);
-    final did = await showPanel<_Did>(
+    final person = await passage.person(word.text);
+    if (!context.mounted) return;
+    final highlighted = await showPanel<bool>(
       context,
       person == null
           ? _Word(desk, lines, word)
           : _People(desk, lines.book, passage.met, person),
     );
-    if (!context.mounted || did == null) return;
-    toast(context, switch (did) {
-      _Did.highlighted => context.words.remoteHighlighted,
-      _Did.shown => context.words.remoteShownOn(desk.now?.name ?? ''),
-    });
+    if (!context.mounted || highlighted != true) return;
+    toast(context, context.words.remoteHighlighted);
   } finally {
     passage.goOn();
   }
@@ -88,24 +76,12 @@ class _WordState extends State<_Word> {
         chapter: widget.desk.now?.number,
       );
       Haptics.success();
-      if (mounted) Navigator.pop(context, _Did.highlighted);
+      if (mounted) Navigator.pop(context, true);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
       toast(context, humanError(e));
     }
-  }
-
-  void _show(Json said) {
-    Haptics.set();
-    widget.desk.card(
-      TvCard(
-        widget.word.text,
-        said['definition'] as String,
-        note: said['partOfSpeech'] as String?,
-      ),
-    );
-    Navigator.pop(context, _Did.shown);
   }
 
   @override
@@ -155,7 +131,7 @@ class _WordState extends State<_Word> {
                   ),
           ),
           gap(14),
-          const _OnlyHere(),
+          _SeenWhere(widget.desk, widget.word.text),
           gap(18),
           _Pair(
             _Choice(
@@ -163,13 +139,16 @@ class _WordState extends State<_Word> {
               Icons.border_color_outlined,
               _saving ? null : _highlight,
             ),
-            widget.desk.now?.can('card') ?? false
-                ? _Choice(
-                    w.remoteShowOnTv,
-                    Icons.tv,
-                    meaning == null ? null : () => _show(said!),
-                  )
-                : null,
+            _ShowsOnTv.on(
+              widget.desk,
+              meaning == null
+                  ? null
+                  : TvCard(
+                      widget.word.text,
+                      meaning,
+                      note: said?['partOfSpeech'] as String?,
+                    ),
+            ),
           ),
         ],
       );
@@ -316,7 +295,7 @@ class _PeopleState extends State<_People> {
             ),
           ),
           gap(14),
-          const _OnlyHere(),
+          _SeenWhere(widget.desk, person.name),
           gap(18),
           _Pair(
             _Choice(
@@ -324,15 +303,10 @@ class _PeopleState extends State<_People> {
               Icons.person_outline,
               () => setState(() => _shown = null),
             ),
-            widget.desk.now?.can('card') ?? false
-                ? _Choice(w.remoteShowOnTv, Icons.tv, () {
-                    Haptics.set();
-                    widget.desk.card(
-                      TvCard(person.name, person.quote, note: since),
-                    );
-                    Navigator.pop(context, _Did.shown);
-                  })
-                : null,
+            _ShowsOnTv.on(
+              widget.desk,
+              TvCard(person.name, person.quote, note: since),
+            ),
           ),
         ],
       );
@@ -340,14 +314,56 @@ class _PeopleState extends State<_People> {
   );
 }
 
-class _OnlyHere extends StatelessWidget {
-  const _OnlyHere();
+class _ShowsOnTv extends StatelessWidget {
+  const _ShowsOnTv(this.desk, this.card);
+  final RemoteDesk desk;
+  final TvCard? card;
+
+  static Widget? on(RemoteDesk desk, TvCard? card) =>
+      desk.now?.can('card') ?? false ? _ShowsOnTv(desk, card) : null;
 
   @override
-  Widget build(BuildContext context) => text(
-    context.words.remoteOnlyHere,
-    15,
-    color: Tones.of(context).secondary,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: desk,
+    builder: (context, _) {
+      final w = context.words, card = this.card;
+      final there = card != null && desk.carded(card.title);
+      return Semantics(
+        toggled: there,
+        child: _Choice(
+          there ? w.remoteOnTheTv : w.remoteShowOnTv,
+          there ? Icons.check : Icons.tv,
+          card == null
+              ? null
+              : () {
+                  Haptics.set();
+                  there ? desk.uncard() : desk.card(card);
+                },
+          lit: there,
+        ),
+      );
+    },
+  );
+}
+
+class _SeenWhere extends StatelessWidget {
+  const _SeenWhere(this.desk, this.title);
+  final RemoteDesk desk;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: desk,
+    builder: (context, _) => text(
+      switch (desk.now) {
+        final tv? when desk.carded(title) => context.words.remoteAlsoOn(
+          tv.name,
+        ),
+        _ => context.words.remoteOnlyHere,
+      },
+      15,
+      color: Tones.of(context).secondary,
+    ),
   );
 }
 
@@ -409,27 +425,37 @@ class _Pair extends StatelessWidget {
 }
 
 class _Choice extends StatelessWidget {
-  const _Choice(this.label, this.icon, this.run);
+  const _Choice(this.label, this.icon, this.run, {this.lit = false});
   final String label;
   final IconData icon;
   final VoidCallback? run;
+  final bool lit;
 
   @override
   Widget build(BuildContext context) {
-    final ink = Tones.of(context).ink;
+    final tones = Tones.of(context);
+    final ink = lit ? tones.canvas : tones.ink;
     final face = Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(UiCorner.floating),
-        color: ink.withValues(alpha: .12),
+        color: tones.ink.withValues(alpha: lit ? 1 : .12),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: 9,
         children: [
           WpGlyph(icon, size: 20, color: ink),
-          Flexible(child: text(label, 17, weight: FontWeight.w600, lines: 1)),
+          Flexible(
+            child: text(
+              label,
+              17,
+              color: ink,
+              weight: FontWeight.w600,
+              lines: 1,
+            ),
+          ),
         ],
       ),
     );

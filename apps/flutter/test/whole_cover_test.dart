@@ -98,6 +98,39 @@ void main() {
     });
   }
 
+  for (final (name, width, height) in [
+    ('ordinary', 400, 600),
+    ('tall', 270, 600),
+    ('square', 600, 600),
+    ('wide', 780, 600),
+  ]) {
+    testWidgets('the $name cover keeps its own shape on the remote', (
+      tester,
+    ) async {
+      final art = await tester.runAsync(() => _picture(width, height));
+      for (final screen in const [Size(402, 874), Size(874, 402)]) {
+        for (final most in [CoverShape.seat, CoverShape.widest, 1.3]) {
+          final cover = BookCover(
+            _Session(art!),
+            _book,
+            200,
+            lifted: true,
+            cut: CoverCut.own,
+            most: most,
+          );
+          await _show(tester, cover, screen: screen);
+          await _load(tester);
+          final size = tester.getSize(find.byWidget(cover));
+          expect(size.aspectRatio, closeTo(width / height, .01));
+          expect(size.height, lessThanOrEqualTo(200.1));
+          expect(size.width, lessThanOrEqualTo(200 * most + .1));
+          final image = tester.widget<CoverImage>(find.byType(CoverImage));
+          expect(image.fit, BoxFit.cover);
+        }
+      }
+    });
+  }
+
   testWidgets('the lifted copy has the shape of the cover', (tester) async {
     final art = await tester.runAsync(() => _picture(372, 600));
     await _show(

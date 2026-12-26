@@ -18,6 +18,16 @@ typedef TvLines = ({
   ReadRange? after,
 });
 
+bool _aName(String word) => word.length > 1 && word[0] != word[0].toLowerCase();
+
+PersonMet? personNamed(List<PersonMet> met, String word) {
+  final said = word.replaceFirst(RegExp(r"['’]s$"), '');
+  if (!_aName(said)) return null;
+  return met
+      .where((one) => one.name.split(RegExp(r'\s+')).contains(said))
+      .firstOrNull;
+}
+
 extension TvLinesWords on TvLines {
   String get said => text.substring(now.start, now.end);
   String part(ReadRange? range) => range == null
@@ -45,6 +55,17 @@ class TvPassage extends ChangeNotifier {
 
   TvLines? get lines => _held ?? _lines;
   List<PersonMet> get met => _people?.met ?? const [];
+
+  static const _patience = Duration(seconds: 1);
+
+  Future<PersonMet?> person(String word) async {
+    final met = personNamed(this.met, word), at = _now?.offset, href = _href;
+    if (met != null || !_aName(word) || at == null || href == null) return met;
+    await _people
+        ?.look(href, at, again: true)
+        .timeout(_patience, onTimeout: () {});
+    return personNamed(this.met, word);
+  }
 
   void hold() => _held = _lines;
 

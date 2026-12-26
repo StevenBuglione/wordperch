@@ -2110,6 +2110,7 @@ class ReaderStrings {
   String get couchEarlier => _language == 'es' ? "Antes en este chat" : kDebugMode && _language == 'en-XA' ? "⟦Éåŕļîéŕ îñ ţĥîš çĥåţ ŏñé ţŵ⟧" : "Earlier in this chat";
   String couchEndOfChapter(Object? v1) => _language == 'es' ? "Fin del capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Éñđ öƒ Çĥåþţéŕ $v1 ŏñé⟧" : "End of Chapter $v1";
   String get couchFinished => _language == 'es' ? "Terminados" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥéđ ŏñ⟧" : "Finished";
+  String get couchFinishedToday => _language == 'es' ? "Terminado hoy" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥéđ ţöđåý ŏñé⟧" : "Finished today";
   String get couchFocusNote => _language == 'es' ? "A qué ritmo llegan las palabras en Focus. Siempre puedes cambiarlo mientras lees." : kDebugMode && _language == 'en-XA' ? "⟦Ĥöŵ ƒåšţ ŵöŕđš çöɱé îñ Ƒöçûš. Ýöû çåñ åļŵåýš çĥåñĝé îţ ŵĥîļé ýöû ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "How fast words come in Focus. You can always change it while you read.";
   String get couchFocusSpeed => _language == 'es' ? "Velocidad de Focus" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöçûš šþééđ ŏñé⟧" : "Focus speed";
   String get couchFontNote => _language == 'es' ? "La letra con la que se muestra un libro." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ļéţţéŕš å ƀööķ îš šéţ îñ. ŏñé ţŵŏ ţ⟧" : "The letters a book is set in.";
@@ -2146,6 +2147,8 @@ class ReaderStrings {
   String get couchNewsNone => _language == 'es' ? "Los libros nuevos y los X-Rays terminados aparecen aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ ƀööķš åñđ ƒîñîšĥéđ Х-Ŕåýš åþþéåŕ ĥéŕé. ŏñé ţŵŏ ţĥŕéé⟧" : "New books and finished X-Rays appear here.";
   String get couchNewsNote => _language == 'es' ? "Libros nuevos y X-Rays terminados. Los mensajes sobre tu cuenta se quedan en tu teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ ƀööķš åñđ ƒîñîšĥéđ Х-Ŕåýš. Ṁéššåĝéš åƀöûţ ýöûŕ åççöûñţ šţåý öñ ýöûŕ þĥöñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "New books and finished X-Rays. Messages about your account stay on your phone.";
   String get couchNewsUnread => _language == 'es' ? "Nuevo" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ ŏ⟧" : "New";
+  String couchNextIn(Object? v1) => _language == 'es' ? "Lo siguiente en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îñ $v1 ŏñ⟧" : "Next in $v1";
+  String get couchNextInSeries => _language == 'es' ? "Lo siguiente en la serie" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îñ ţĥé šéŕîéš ŏñé ţ⟧" : "Next in the series";
   String get couchNoChats => _language == 'es' ? "Aún no hay chats. Tus preguntas y sus respuestas estarán aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ñö çĥåţš ýéţ. Ýöûŕ ǫûéšţîöñš åñđ ţĥéîŕ åñšŵéŕš ŵîļļ ƀé ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "No chats yet. Your questions and their answers will be here.";
   String get couchNoCollections => _language == 'es' ? "Aún no tienes colecciones. Crea una en tu teléfono y luego añade libros aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ĥåʋé ñö çöļļéçţîöñš ýéţ. Ṁåķé öñé öñ ýöûŕ þĥöñé, ţĥéñ åđđ ƀööķš ţö îţ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "You have no collections yet. Make one on your phone, then add books to it here.";
   String get couchNoNotes => _language == 'es' ? "Aún no hay nada guardado" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ķéþţ ýéţ ŏñé ţ⟧" : "Nothing kept yet";
@@ -2159,6 +2162,7 @@ class ReaderStrings {
   String get couchPhoneNearHow => _language == 'es' ? "Toca «Habla o escribe aquí» en WordPerch en tu teléfono. La respuesta aparece aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ţåþ “Ţåļķ öŕ ţýþé ĥéŕé” îñ ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé. Ţĥé åñšŵéŕ šĥöŵš ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "Tap “Talk or type here” in WordPerch on your phone. The answer shows here.";
   String get couchPhoneReady => _language == 'es' ? "Tu teléfono está listo" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ þĥöñé îš ŕéåđý ŏñé ţŵ⟧" : "Your phone is ready";
   String get couchPhoneReadyHow => _language == 'es' ? "Habla o escribe ahí. La respuesta aparece aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ öŕ ţýþé ţĥéŕé. Ţĥé åñšŵéŕ šĥöŵš ĥéŕé. ŏñé ţŵŏ ţĥŕéé⟧" : "Talk or type there. The answer shows here.";
+  String get couchReadNext => _language == 'es' ? "Leer después" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ñéхţ ŏñé⟧" : "Read next";
   String get couchReader => _language == 'es' ? "Leyendo como" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ åš ŏñé⟧" : "Reading as";
   String couchSeriesNamed(Object? v1) => _language == 'es' ? "Serie $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 šéŕîéš ŏñ⟧" : "$v1 series";
   String couchSeriesRow(Object? v1) => _language == 'es' ? "Serie $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé $v1 Šéŕîéš ŏñé⟧" : "The $v1 Series";
@@ -4962,6 +4966,7 @@ class ReaderStrings {
   String readersUnnamed(Object? v1) => _language == 'es' ? "Personas que aún no tienen nombre de usuario: $v1. Si una de ellas no tiene la sesión iniciada, crea aquí un nuevo código para ella." : kDebugMode && _language == 'en-XA' ? "⟦Þéöþļé ŵîţĥöûţ å ûšéŕñåɱé ýéţ: $v1. Îƒ öñé öƒ ţĥéɱ îš šîĝñéđ öûţ, ɱåķé ţĥéɱ å ñéŵ šîĝñ-îñ çöđé ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧" : "People without a username yet: $v1. If one of them is signed out, make them a new sign-in code here.";
   String get recoveryCopy => _language == 'es' ? "Copiar código de recuperación" : kDebugMode && _language == 'en-XA' ? "⟦Çöþý ŕéçöʋéŕý çöđé ŏñé ţ⟧" : "Copy recovery code";
   String get remoteAllPeople => _language == 'es' ? "Todas" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ þéöþļé ŏñé⟧" : "All people";
+  String remoteAlsoOn(Object? v1) => _language == 'es' ? "También en $v1." : kDebugMode && _language == 'en-XA' ? "⟦Åļšö öñ $v1. ŏñé⟧" : "Also on $v1.";
   String remoteAsleep(Object? v1) => _language == 'es' ? "No se puede conectar con $v1. Se intentará de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦$v1 çåñ’ţ ƀé ŕéåçĥéđ. Ţŕýîñĝ åĝåîñ. ŏñé ţŵŏ ţĥ⟧" : "$v1 can’t be reached. Trying again.";
   String get remoteBackSeconds => _language == 'es' ? "15 segundos atrás" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ 15 šéçöñđš ŏñé⟧" : "Back 15 seconds";
   String get remoteBackSentence => _language == 'es' ? "Una frase atrás" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ å šéñţéñçé ŏñé⟧" : "Back a sentence";
@@ -4984,6 +4989,7 @@ class ReaderStrings {
   String remoteOnNamed(Object? v1) => _language == 'es' ? "En $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öñ $v1 ŏ⟧" : "On $v1";
   String get remoteOnSeconds => _language == 'es' ? "15 segundos adelante" : kDebugMode && _language == 'en-XA' ? "⟦Öñ 15 šéçöñđš ŏñé⟧" : "On 15 seconds";
   String get remoteOnSentence => _language == 'es' ? "Una frase adelante" : kDebugMode && _language == 'en-XA' ? "⟦Öñ å šéñţéñçé ŏñé⟧" : "On a sentence";
+  String get remoteOnTheTv => _language == 'es' ? "En la TV" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ţĥé ŢṼ ŏñé⟧" : "On the TV";
   String get remoteOnYourTv => _language == 'es' ? "En tu TV" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ýöûŕ ŢṼ ŏñé⟧" : "On your TV";
   String get remoteOnlyHere => _language == 'es' ? "Solo en este teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Öñļý öñ ţĥîš þĥöñé. ŏñé ţŵ⟧" : "Only on this phone.";
   String get remoteOpen => _language == 'es' ? "Abrir el mando" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ţĥé ŕéɱöţé ŏñé⟧" : "Open the remote";
@@ -4993,7 +4999,6 @@ class ReaderStrings {
   String get remoteScan => _language == 'es' ? "Escanear el código" : kDebugMode && _language == 'en-XA' ? "⟦Šçåñ ţĥé çöđé ŏñé⟧" : "Scan the code";
   String get remoteScanWrong => _language == 'es' ? "Ese no es el código de una TV. Abre WordPerch en tu TV y apunta al código que aparece allí." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ îšñ’ţ å ŢṼ’š çöđé. Öþéñ ŴöŕđÞéŕçĥ öñ ýöûŕ ŢṼ åñđ þöîñţ åţ ţĥé çöđé ţĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "That isn’t a TV’s code. Open WordPerch on your TV and point at the code there.";
   String get remoteShowOnTv => _language == 'es' ? "Mostrar en la TV" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ öñ ŢṼ ŏñé⟧" : "Show on TV";
-  String remoteShownOn(Object? v1) => _language == 'es' ? "Se ve en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵñ öñ $v1 ŏñé⟧" : "Shown on $v1";
   String remoteSinceChapter(Object? v1) => _language == 'es' ? "Desde el capítulo $v1 · hasta donde va la TV" : kDebugMode && _language == 'en-XA' ? "⟦Šîñçé çĥåþţéŕ $v1 · ûþ ţö ŵĥéŕé ţĥé ŢṼ îš ŏñé ţŵŏ ţĥŕ⟧" : "Since chapter $v1 · up to where the TV is";
   String get remoteSlower => _language == 'es' ? "Más lento" : kDebugMode && _language == 'en-XA' ? "⟦Šļöŵéŕ ŏñ⟧" : "Slower";
   String get remoteSmallerText => _language == 'es' ? "Texto más pequeño" : kDebugMode && _language == 'en-XA' ? "⟦Šɱåļļéŕ ţéхţ ŏñé⟧" : "Smaller text";

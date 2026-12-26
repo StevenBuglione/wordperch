@@ -52,6 +52,34 @@ void main() {
     }, replies: line.replies(const {}));
   });
 
+  testWidgets('the phone knows that a card stands there and takes it away', (
+    tester,
+  ) async {
+    final line = TvLine();
+    await TvSofa.run(tester, (sofa) async {
+      await sofa.open();
+      sofa.controls.setMode(ReadingWay.focus);
+      await sofa.tour.settle();
+      expect(line.state['can'], isNot(contains('uncard')));
+      line.say('uncard');
+      await sofa.tour.settle(20);
+      expect(find.byType(ShownCard), findsNothing);
+      sofa.controls.play();
+      await tester.pump(const Duration(seconds: 1));
+      line.say(card('path'));
+      await sofa.tour.settle(20);
+      expect(find.byType(ShownCard), findsOneWidget);
+      expect(line.state['can'], contains('uncard'));
+      line.say('uncard');
+      await sofa.tour.settle(20);
+      expect(find.byType(ShownCard), findsNothing);
+      expect(line.state['can'], isNot(contains('uncard')));
+      expect(sofa.controls.r.playing, isTrue);
+      sofa.controls.pause();
+      await sofa.tour.settle();
+    }, replies: line.replies(const {}));
+  });
+
   testWidgets('a TV says things on glass, never in a bar across the screen', (
     tester,
   ) async {

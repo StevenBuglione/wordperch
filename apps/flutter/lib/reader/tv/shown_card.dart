@@ -7,27 +7,30 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../reading_session.dart';
 import '../remote/card.dart';
+import '../tv_controls.dart';
 import 'corner_card.dart';
 
 class TvCards {
-  TvCards(this.context, this.r, this.goOn);
+  TvCards(this.context, this.tv);
   final BuildContext context;
-  final ReadingSession r;
-  final VoidCallback goOn;
+  final TvControls tv;
   final _card = ValueNotifier<TvCard?>(null);
 
-  Future<void> show(TvCard card) async {
-    if (_card.value != null) {
+  Future<void> show(TvCard? card) async {
+    final r = tv.r;
+    if (card == null || _card.value != null) {
       _card.value = card;
       return;
     }
     if (r.openOver.asking.value) return;
     _card.value = card;
+    tv.carded = true;
     final read = r.focus && r.playing;
     if (read) r.pause();
     await showCornerCard<void>(context, r, ShownCard(r, _card));
     _card.value = null;
-    if (read && !r.closed && !r.playing) goOn();
+    tv.carded = false;
+    if (read && !r.closed && !r.playing) tv.play();
   }
 }
 
@@ -65,7 +68,8 @@ class _ShownCardState extends State<ShownCard> {
 
   void _changes() {
     final next = widget.card.value;
-    if (next == null || !mounted) return;
+    if (next == null) return _close();
+    if (!mounted) return;
     setState(() => _said = next);
     _wait();
   }

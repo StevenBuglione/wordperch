@@ -69,6 +69,7 @@ pub fn skill(action: &str) -> Option<&'static str> {
         ("hear", Some(on)) => matches!(on, "on" | "off").then_some("show"),
         ("key", Some(key)) => KEYS.contains(&key).then_some("key"),
         ("card", Some(card)) => (1..=LONGEST_TEXT).contains(&utf16::utf16_len(card)).then_some("card"),
+        ("uncard", None) => Some("uncard"),
         ("took", Some(id)) => field(id).then_some("handoff"),
         ("place", Some(place)) => place
             .split_once(':')
@@ -210,6 +211,7 @@ mod tests {
             ("key:left", "key"),
             ("took:note-1", "handoff"),
             ("card:{\"title\":\"harbour\"}", "card"),
+            ("uncard", "uncard"),
         ] {
             assert!(!action.starts_with("show") || anywhere(action));
             assert_eq!(skill(action), Some(needs), "{action}");
@@ -236,6 +238,7 @@ mod tests {
             "key:power",
             "took:a b",
             "card:",
+            "uncard:now",
             &format!("card:{}", "x".repeat(2_001)),
             &long,
         ] {

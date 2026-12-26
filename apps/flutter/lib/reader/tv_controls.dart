@@ -71,7 +71,15 @@ class TvControls extends ChangeNotifier {
   ListenController? _voice;
   bool Function({bool stops})? onEnd;
   Future<bool>? Function()? settle;
-  ValueChanged<TvCard>? shows;
+  ValueChanged<TvCard?>? shows;
+  bool _carded = false;
+  bool get carded => _carded;
+  set carded(bool there) {
+    if (_carded == there || _closed) return;
+    _carded = there;
+    notifyListeners();
+  }
+
   int _keeping = 0;
   bool _closed = false;
 
