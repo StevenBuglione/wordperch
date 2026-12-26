@@ -19,7 +19,7 @@ pub use answer::{
 pub use checkup::{Before, Check, Checkup, Condition, Entry, Finding, Logs, More};
 pub use code::{Code, Exit, catalogue};
 pub use problem::{Details, Problem};
-pub use request::{Bundle, Install, Removal, Source, Start, Trust};
+pub use request::{Bundle, Install, Removal, Source, Start, Takeover, Trust};
 pub use setup::{
     Books, BooksAnswer, BooksFound, Guide, LibraryState, Need, Part, PartFound, PartState, Setup, SetupFacts,
     SetupFile, SetupState, Shelves, Tailscale,
@@ -38,6 +38,8 @@ pub trait Manager {
     fn install(&self, request: &Install, watch: &dyn Watch) -> Result<Change, Problem>;
     fn update(&self, bundle: &Bundle, watch: &dyn Watch) -> Result<Change, Problem>;
     fn rollback(&self, dry_run: bool, watch: &dyn Watch) -> Result<Change, Problem>;
+    fn take_over(&self, request: &Takeover, watch: &dyn Watch) -> Result<Change, Problem>;
+    fn give_back(&self, dry_run: bool, watch: &dyn Watch) -> Result<Change, Problem>;
     fn start(&self, request: Start) -> Result<Change, Problem>;
     fn stop(&self, dry_run: bool) -> Result<Change, Problem>;
     fn uninstall(&self, removal: &Removal) -> Result<Change, Problem>;

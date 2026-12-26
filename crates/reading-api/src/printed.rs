@@ -21,11 +21,29 @@ pub struct Stretch {
     pub words: i64,
 }
 
-#[must_use]
-pub fn files_hold_several(chapters: &[Stretch]) -> bool {
+fn files_hold_several(chapters: &[Stretch]) -> bool {
     let mut holding = HashSet::new();
     let listed = chapters.iter().filter(|one| one.starts && one.listed);
     listed.map(|one| &one.href).any(|href| !holding.insert(href))
+}
+
+fn one_goes_on(chapters: &[Stretch]) -> bool {
+    let begins = |one: &Stretch| one.starts && one.listed;
+    chapters.iter().enumerate().any(|(at, first)| {
+        let Some(number) = first.number.filter(|_| begins(first)) else {
+            return false;
+        };
+        let after = chapters.get(at + 1..).unwrap_or_default();
+        let next = after.iter().find(|one| begins(one));
+        let follows = |next: &Stretch| next.number.is_none_or(|next| next == number + 1);
+        let mut own = after.iter().take_while(|one| !one.starts);
+        next.is_some_and(follows) && own.any(|one| one.href != first.href && one.ends > one.offset)
+    })
+}
+
+#[must_use]
+pub fn chapters_leave_files(chapters: &[Stretch]) -> bool {
+    files_hold_several(chapters) || one_goes_on(chapters)
 }
 
 pub trait Printed<D: Db> {

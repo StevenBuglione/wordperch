@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use wordperch_intelligence_api::rules::debrief::Part;
 use wordperch_reading_api::edition::Edition as _;
-use wordperch_reading_api::printed::{Printed as _, Stretch, files_hold_several};
+use wordperch_reading_api::printed::{Printed as _, Stretch, chapters_leave_files};
 
 use super::super::lock;
 use super::super::pages::Lru;
@@ -58,7 +58,7 @@ fn left(stretch: &Stretch, offset: i32) -> i64 {
 
 impl Chapters {
     pub(super) fn of(stretches: Vec<Stretch>) -> Option<Self> {
-        let several = files_hold_several(&stretches);
+        let several = chapters_leave_files(&stretches);
         let count = stretches.iter().filter(|one| one.starts && one.listed).count();
         several.then(|| Self {
             stretches,
@@ -199,5 +199,20 @@ mod tests {
         ];
         assert!(Chapters::of(rows).is_none());
         assert!(Chapters::of(Vec::new()).is_none());
+    }
+
+    #[test]
+    fn a_chapter_that_goes_on_in_further_files_is_one_with_all_its_words() {
+        let chapters = Chapters::of(vec![
+            stretch("one", (0, 1000), 1, true, 200),
+            stretch("two", (0, 1000), 1, false, 200),
+            stretch("three", (0, 1000), 2, true, 200),
+        ])
+        .unwrap();
+        let here = chapters.at("one", 500).unwrap();
+        assert_eq!((here.number, here.words_left, chapters.count), (Some(1), 300, 2));
+        let (number, parts) = chapters.around("two", 5).unwrap();
+        let files: Vec<&str> = parts.iter().map(|part| part.href.as_str()).collect();
+        assert_eq!((number, files), (Some(1), vec!["one", "two"]));
     }
 }

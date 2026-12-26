@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 
 import '../data/api.dart' show ApiFailure;
 import '../data/server_speech.dart';
-import '../domain/aloud_time.dart';
 import '../domain/chapter_span.dart';
 import '../domain/narration.dart';
 import '../domain/server_voice.dart';
@@ -18,13 +17,17 @@ import '../speech/speaker.dart';
 import 'chapter_reading.dart';
 import 'chat/parked_question.dart';
 import 'components.dart';
+import 'listening/heard_book.dart';
+import 'listening/spoken_book.dart';
 import 'now_playing.dart';
 import 'passage_player.dart';
 import 'reading_session.dart';
 import 'voice/sound_floor.dart';
 import 'words_ahead.dart';
 
-class ListenController extends ChangeNotifier implements Speaks {
+class ListenController extends ChangeNotifier
+    with HeardBook, SpokenBook
+    implements Speaks {
   ListenController(this.r, {Speaker? engine, AudioOutput? output})
     : speaker = engine ?? makeSpeaker(),
       _output = output,
@@ -33,6 +36,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     r.stopVoice = pause;
     r.addListener(_followReader);
   }
+  @override
   final ReadingSession r;
   ParkedQuestion? _question;
   bool get hasParkedQuestion => _question != null;
@@ -55,17 +59,26 @@ class ListenController extends ChangeNotifier implements Speaks {
   PassagePlayer get passages =>
       _passages ??= PassagePlayer(speech, _output ?? makeAudioOutput());
   ApiFailure? serverFailure;
+  @override
   NarrationTrack track;
   ReadRange? highlight;
   Timer? _timer, _countdown, _pausing;
   static const _betweenLines = Duration(milliseconds: 1800);
-  int _turn = 0, sleep = 0, remaining = 0;
-  bool _closed = false, playing = false, ended = false, _reciting = false;
+  int _turn = 0, remaining = 0;
+  @override
+  int sleep = 0;
+  bool _closed = false, ended = false, _reciting = false;
+  @override
+  bool playing = false;
+  @override
   String? error;
   bool Function({required bool stops})? atEnd;
+  @override
   bool get canPause => playing || remaining > 0;
 
-  bool _steady = false, _heard = false, _known = false, preparing = false;
+  bool _steady = false, _heard = false, _known = false;
+  @override
+  bool preparing = false;
   Timer? _slow, _silent;
   AppLifecycleListener? _life;
   static const _soon = Duration(milliseconds: 600);
@@ -148,6 +161,8 @@ class ListenController extends ChangeNotifier implements Speaks {
   void showOutside(NowPlaying Function() surface) =>
       _surface ??= NowPlaying.supported ? surface() : null;
 
+  static const wordsAMinute = SpokenBook.wordsAMinute;
+  @override
   double get rate => listenRate(r.look.rate);
   String? get voice => r.look.voice;
   ServerVoice? get serverVoice => ServerVoice.parse(voice);
@@ -155,31 +170,6 @@ class ListenController extends ChangeNotifier implements Speaks {
       serverVoice == null ||
       serverFailure != null ||
       (_passages?.exact ?? false);
-  ChapterSpan get span => ChapterSpan.words(
-    r.printed,
-    r.printed?.at(r.section, r.offset),
-    r.section,
-    track.words.length,
-    word: track.word,
-  );
-  int get wordsHeard => span.done(r.section, track.word(r.offset));
-  double get position => span.share(r.section, track.word(r.offset));
-
-  double get seekStep {
-    final total = span.total;
-    return total == 0 ? 1 : (170 * rate / (6 * total)).clamp(1 / total, 1.0);
-  }
-
-  static const wordsAMinute = AloudTime.wordsAMinute;
-  double get chapterMinutes => _wordsLeft / (wordsAMinute * rate);
-  int get _wordsLeft => span.total - wordsHeard;
-
-  int get minutesLeft => chapterMinutes.round();
-  String seekLabel(double f) {
-    final total = span.total;
-    return '${track.clock((total * f).floor(), rate)} / ${track.clock(total, rate)}';
-  }
-
   void _followReader() {
     if (track.text != r.text) {
       track = NarrationTrack(r.text);
@@ -211,6 +201,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     _passages?.stop();
   }
 
+  @override
   void pause() {
     _turn++;
     silence();
@@ -222,6 +213,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     _notify();
   }
 
+  @override
   void toggle() {
     if (canPause) {
       pause();
@@ -237,6 +229,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     unawaited(_play());
   }
 
+  @override
   void chooseRate(double next) {
     if (!listenRates.contains(next)) return;
     final resume = playing;
@@ -257,6 +250,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     _notify();
   }
 
+  @override
   void setTimer(int choice) {
     if (!listenTimers.contains(choice)) return;
     _timer?.cancel();
@@ -271,6 +265,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     _notify();
   }
 
+  @override
   void skip(int sign) {
     if (track.sentences.isEmpty) return;
     final index = track.sentence(r.offset) + sign;
@@ -286,6 +281,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     _go(track.words[next.clamp(0, total - 1)].start);
   }
 
+  @override
   void seek(double fraction) {
     final span = this.span, total = span.total;
     if (total == 0) return _go(0);

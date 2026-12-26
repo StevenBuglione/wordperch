@@ -58,8 +58,7 @@ void main() {
     player.showOutside(
       () => NowPlaying(
         player,
-        _book,
-        (section) => 'Chapter ${section + 1}',
+        () => 'Chapter ${source.section + 1}',
         () async => Uint8List.fromList([1, 2, 3]),
       ),
     );

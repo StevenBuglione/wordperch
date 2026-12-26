@@ -186,7 +186,7 @@ prepared::trait Prepared< D : Db >::fn prepared_from (db : & D :: Conn , book : 
 prepared::trait Prepared< D : Db >::fn store (db : & D :: Conn , id : & str , book : & str , digest : & str , version : & str , contents : & Contents < '_ > ,) -> Result < String , D :: Failure >
 printed::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Begins { pub href : String , pub offset : i32 , pub number : Option < i32 > , }
 printed::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stretch { pub href : String , pub offset : i32 , pub ends : i32 , pub number : Option < i32 > , pub title : Option < String > , pub starts : bool , pub listed : bool , pub words : i64 , }
-printed::fn files_hold_several (chapters : & [Stretch]) -> bool
+printed::fn chapters_leave_files (chapters : & [Stretch]) -> bool
 printed::trait Printed< D : Db >
 printed::trait Printed< D : Db >::fn chapter_at (db : & D :: Conn , edition : & str , href : & str , offset : i32) -> Result < Option < i32 > , D :: Failure >
 printed::trait Printed< D : Db >::fn chapters (db : & D :: Conn , edition : & str) -> Result < Vec < Begins > , D :: Failure >

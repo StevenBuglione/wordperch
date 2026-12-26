@@ -41,6 +41,12 @@ The command, the server's admin pages and this page take their problems from one
 | `request_refused` | A server can only ask for a version by its name. It can't pass a file, an address or a command. |  | No | No | 4 |
 | `source_refused` | Name a folder on this computer that holds WordPerch bundles and is apart from WordPerch's own. | `wordperch updates --from <folder>` | No | No | 4 |
 | `update_failed` | The version before is running, and everyone's books and notes are safe. Open Updates to see why. WordPerch doesn't try that version again by itself. | `wordperch status` | Yes | Yes | 6 |
+| `programs_dont_start` | The bundle's programs need a standard Linux loader. NixOS has one only with programs.nix-ld.enable = true in its configuration. Nothing changed. |  | No | Yes | 4 |
+| `old_server_refused` | The folder must hold a household server from before the manager, and its service must run from there. Nothing changed. |  | No | Yes | 4 |
+| `old_server_not_ready` | WordPerch only takes over a server that works, so that it can compare the two. Start the old server first. | `systemctl --user start wordperch-stable.service` | Yes | No | 7 |
+| `takeover_undone` | The new server couldn't take its place, so the server from before is running again. Its folder and data are as they were. |  | Yes | No | 6 |
+| `nothing_taken_over` | This installation didn't take the place of another server, so there is none to give back to. | `wordperch status` | No | No | 4 |
+| `give_back_undone` | The server from before didn't become ready, so the new one is running again with its data. | `wordperch doctor` | Yes | No | 6 |
 | `setting_refused` | Each line of settings.env is a WORDPERCH_ setting, an equals sign and its value. WordPerch sets its own folders and port. Correct the line, then start the server. | `wordperch start` | No | No | 7 |
 | `change_unfinished` | An install, update or rollback stopped before its end, for example because the power went out. WordPerch can finish or undo it. | `wordperch doctor --fix` | Yes | No | 5 |
 | `program_damaged` | Files of the installed version are missing or changed. Your books and data are apart from them, and installing the same bundle again keeps them. | `wordperch uninstall && tar -xf <bundle> wordperch && ./wordperch install --file <bundle>` | No | No | 4 |

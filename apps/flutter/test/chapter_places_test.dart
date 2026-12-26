@@ -9,6 +9,7 @@ import 'package:wordperch_playground/reader/chapter_name.dart';
 import 'package:wordperch_playground/reader/corners/room.dart';
 import 'package:wordperch_playground/reader/corners/view_button.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/listening/spoken_book.dart';
 import 'package:wordperch_playground/reader/listening_controls.dart';
 import 'package:wordperch_playground/reader/notes/suggestion_preview.dart';
 import 'package:wordperch_playground/reader/now_playing.dart';
@@ -196,7 +197,7 @@ void main() {
       view.player.toggle();
       await tour.settle(40);
       expect(titles, isNotEmpty);
-      expect(titles.last, chapterLine(tour.context.words, view.player.r));
+      expect(titles.last, chapterLine(tour.context.words, (view.player as SpokenBook).r));
       view.player.pause();
     });
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));

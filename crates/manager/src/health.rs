@@ -76,13 +76,23 @@ impl Reach {
 }
 
 pub(crate) fn reach(expected: &Expected) -> Result<(), Reach> {
+    let release = answered(&expected.base)?;
+    let same = release.version == expected.version && release.build == i64::from(expected.build);
+    if same { Ok(()) } else { Err(Reach::Elsewhere) }
+}
+
+pub(crate) fn served(base: &str) -> Option<(String, i64)> {
+    answered(base).ok().map(|release| (release.version, release.build))
+}
+
+fn answered(base: &str) -> Result<Answered, Reach> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|_| Reach::Silent)?;
     runtime.block_on(async {
         let client = wordperch_net::client(CONNECT, ANSWER).ok_or(Reach::Silent)?;
-        let address = format!("{}/api/v2/release", expected.base);
+        let address = format!("{base}/api/v2/release");
         let mut answer = client.get(address).send().await.map_err(|error| Reach::of(&error))?;
         let mut body = Vec::new();
         while let Some(part) = answer.chunk().await.map_err(|error| Reach::of(&error))? {
@@ -91,9 +101,7 @@ pub(crate) fn reach(expected: &Expected) -> Result<(), Reach> {
                 return Err(Reach::Elsewhere);
             }
         }
-        let release: Answered = serde_json::from_slice(&body).map_err(|_| Reach::Elsewhere)?;
-        let same = release.version == expected.version && release.build == i64::from(expected.build);
-        if same { Ok(()) } else { Err(Reach::Elsewhere) }
+        serde_json::from_slice(&body).map_err(|_| Reach::Elsewhere)
     })
 }
 

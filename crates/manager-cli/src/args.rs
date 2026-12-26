@@ -152,6 +152,34 @@ pub(crate) enum Command {
         plan: Plan,
     },
     #[command(
+        about = "Take the place of a household server from before this manager, or go back to it",
+        long_about = "Copies the old server's data while it runs, tries the new version on that copy, then stops the old server and starts the new one on the same port. The old folder stays as it is. If any step fails, the old server runs again. --go-back returns to it later, with what was taken away since still taken away."
+    )]
+    Takeover {
+        #[arg(
+            long,
+            value_name = "FOLDER",
+            required_unless_present = "go_back",
+            conflicts_with = "go_back",
+            help = "The old server's folder, such as ~/wordperch-stable"
+        )]
+        from: Option<PathBuf>,
+        #[arg(
+            long,
+            value_name = "BUNDLE",
+            required_unless_present = "go_back",
+            conflicts_with = "go_back",
+            help = "The WordPerch bundle, a .tar file on this computer"
+        )]
+        file: Option<PathBuf>,
+        #[arg(long, help = "Accept a bundle nobody signed, such as one you built yourself")]
+        unsigned: bool,
+        #[arg(long, help = "Return to the old server")]
+        go_back: bool,
+        #[command(flatten)]
+        plan: Plan,
+    },
+    #[command(
         about = "Show or choose where new versions come from",
         long_about = "Shows the folder new versions come from and the newest one there. With a folder chosen, an admin updates from the app, and WordPerch updates by itself at night unless someone turns that off in the app. Only bundles signed with a key this installation trusts count."
     )]
@@ -312,6 +340,7 @@ impl Command {
             Self::Install { .. } => "install",
             Self::Update { .. } => "update",
             Self::Rollback { .. } => "rollback",
+            Self::Takeover { .. } => "takeover",
             Self::Updates { .. } => "updates",
             Self::Status => "status",
             Self::Connect => "connect",

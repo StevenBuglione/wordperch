@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
-use wordperch_manager_api::{Change, Code, Outcome, Problem, Release, Removal, Service};
+use wordperch_manager_api::{Change, Code, Note, Outcome, Problem, Release, Removal, Service};
 
 use wordperch_updates_api::{AUTOMATIC_FILE, REQUEST_FILE, STATE_FILE};
 
@@ -12,8 +12,8 @@ use crate::layout::UNPACKING;
 use crate::record::Installation;
 use crate::remove::Found;
 use crate::{
-    ADDRESS_SERVICE, ADDRESS_WATCH, Host, Installer, MANAGER_PROGRAM, REQUEST_SERVICE, REQUEST_WATCH, SERVICE, UPDATER,
-    failed,
+    ADDRESS_SERVICE, ADDRESS_WATCH, Host, Installer, MANAGER_PROGRAM, OLD_SERVICE, REQUEST_SERVICE, REQUEST_WATCH,
+    SERVICE, UPDATER, failed,
 };
 
 impl<H: Host> Installer<H> {
@@ -78,18 +78,8 @@ impl<H: Host> Installer<H> {
         if removal.delete_data {
             change.notes.extend(self.sign_out());
         }
-        for unit in [ADDRESS_WATCH, ADDRESS_SERVICE, REQUEST_WATCH, REQUEST_SERVICE] {
-            if self.host.state(unit) != Service::Missing {
-                self.host.stop(unit)?;
-            }
-        }
-        if self.host.state(SERVICE) != Service::Missing {
-            self.host.stop(SERVICE)?;
-            self.host.disable(SERVICE)?;
-        }
-        if self.host.state(UPDATER) != Service::Missing {
-            self.host.stop(UPDATER)?;
-        }
+        self.stop_all()?;
+        change.notes.extend(self.let_old_go(&record)?);
         self.remove_units()?;
         programs.delete()?;
         if removal.delete_data {
@@ -117,6 +107,35 @@ impl<H: Host> Installer<H> {
             false,
         ));
         Ok(change)
+    }
+
+    fn stop_all(&self) -> Result<(), Problem> {
+        for unit in [ADDRESS_WATCH, ADDRESS_SERVICE, REQUEST_WATCH, REQUEST_SERVICE] {
+            if self.host.state(unit) != Service::Missing {
+                self.host.stop(unit)?;
+            }
+        }
+        if self.host.state(SERVICE) != Service::Missing {
+            self.host.stop(SERVICE)?;
+            self.host.disable(SERVICE)?;
+        }
+        if self.host.state(UPDATER) != Service::Missing {
+            self.host.stop(UPDATER)?;
+        }
+        Ok(())
+    }
+
+    fn let_old_go(&self, record: &Installation) -> Result<Option<Note>, Problem> {
+        let Some(took) = &record.took_over else {
+            return Ok(None);
+        };
+        self.unblock_old()?;
+        let words = format!(
+            "The server from before is still in {}, with its data from the day of the switch.",
+            took.old.folder.display()
+        );
+        let command = format!("systemctl --user enable --now {OLD_SERVICE}");
+        Ok(Some(note(words, Some(&command), true)))
     }
 
     fn nothing_installed(&self, removal: &Removal) -> Result<Change, Problem> {

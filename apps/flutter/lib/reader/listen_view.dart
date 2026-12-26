@@ -102,13 +102,7 @@ class _ListenView extends State<ListenView>
     player.showOutside(
       () => NowPlaying(
         player,
-        widget.book,
-        (section) =>
-            chapterLine(words, player.r, (
-              section,
-              section == player.r.section ? player.r.offset : 0,
-            )) ??
-            words.readerOpeningPages,
+        () => player.chapterIn(words) ?? words.readerOpeningPages,
         () async => (await widget.session.cover(widget.book.id))?.bytes,
       ),
     );

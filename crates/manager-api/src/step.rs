@@ -9,6 +9,8 @@ pub enum Kind {
     Update,
     Rollback,
     Setup,
+    Takeover,
+    GiveBack,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
@@ -16,12 +18,14 @@ pub enum Kind {
 pub enum Step {
     Check,
     Unpack,
+    Copy,
     Rehearse,
     Stop,
     Backup,
     Switch,
     Start,
     Ready,
+    Compare,
     Keep,
     Undo,
     GoBack,
@@ -44,18 +48,34 @@ impl Step {
         Self::Keep,
     ];
 
+    pub const TAKEOVER: [Self; 11] = [
+        Self::Check,
+        Self::Unpack,
+        Self::Copy,
+        Self::Rehearse,
+        Self::Stop,
+        Self::Backup,
+        Self::Switch,
+        Self::Start,
+        Self::Ready,
+        Self::Compare,
+        Self::Keep,
+    ];
+
     pub const fn words(self) -> &'static str {
         match self {
             Self::Check => "Checking the bundle",
             Self::Unpack => "Unpacking it",
+            Self::Copy => "Copying your data while the server runs",
             Self::Rehearse => "Trying the new version on a copy of your data",
             Self::Stop => "Stopping the server",
             Self::Backup => "Backing up your data",
             Self::Switch => "Switching versions",
             Self::Start => "Starting the server",
             Self::Ready => "Checking that it is ready",
+            Self::Compare => "Checking that nothing is missing",
             Self::Keep => "Finishing",
-            Self::Undo => "Undoing the update",
+            Self::Undo => "Undoing the change",
             Self::GoBack => "Going back to the version before",
             Self::Address => "Setting the address",
             Self::Books => "Finding your books",
@@ -68,7 +88,7 @@ impl Step {
         match (kind, self) {
             (_, Self::Done) => 100,
             (Kind::Setup | Kind::Install, Self::Check) => 5,
-            (Kind::Setup | Kind::Install, Self::Unpack) => 15,
+            (Kind::Setup | Kind::Install, Self::Unpack) | (_, Self::Copy) => 15,
             (Kind::Setup, Self::Start) => 45,
             (_, Self::Check) => 0,
             (_, Self::Unpack) => 10,
@@ -78,6 +98,7 @@ impl Step {
             (_, Self::Switch | Self::Undo) => 65,
             (_, Self::Start | Self::GoBack | Self::Address) => 70,
             (_, Self::Ready | Self::Books) => 80,
+            (_, Self::Compare) => 90,
             (_, Self::Keep | Self::Person) => 95,
         }
     }

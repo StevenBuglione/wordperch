@@ -22,7 +22,7 @@ import 'reading_session.dart';
   final name = at < 0 ? (said is String ? said.trim() : '') : rows[at].title;
   final printed = at < 0 ? null : numberSaidBy(rows[at]);
   final counted = facts?['chapter'] as int?;
-  final number = printed ?? (chaptersShareFiles(rows) ? null : counted);
+  final number = printed ?? (r.printed == null ? counted : null);
   return (number: number, name: name);
 }
 
@@ -44,6 +44,12 @@ String? shortChapter(ReaderStrings words, int? number, String? title) {
     final said? => words.libraryChapter(said),
     null => name.isEmpty ? null : name,
   };
+}
+
+bool countsDown(ReadingSession r) {
+  if (r.edition.chapters.length == 1) return true;
+  final (:number, :name) = _chapter(r);
+  return number != null || name.isNotEmpty;
 }
 
 String? chapterLine(

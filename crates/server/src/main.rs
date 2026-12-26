@@ -252,6 +252,13 @@ enum Ended {
 }
 
 fn run() -> anyhow::Result<ExitCode> {
+    let state = wordperch_store::Folders::from_env()?.state;
+    let Some(_alone) = wordperch_store::Alone::on(&state).context("the data folder can't be locked")? else {
+        return Ok(commands::refused(&format!(
+            "another WordPerch server already runs on {}. Stop that one first.",
+            state.display()
+        )));
+    };
     let mut stopping = None;
     loop {
         let started = Instant::now();

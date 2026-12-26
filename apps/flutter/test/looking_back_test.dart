@@ -172,6 +172,11 @@ void main() {
     final server = _Server(away: _days);
     final r = await server.open();
     r.playback.mobilePace = true;
+    expect(ReadingSpot.saved(server.book, r).chapter, isNull);
+    r.sections = [
+      for (final (i, href) in r.edition.chapters.indexed)
+        {'href': href, 'chapter': i + 1},
+    ];
     final spot = ReadingSpot.saved(server.book, r);
     expect(spot.chapter, 2);
     expect(spot.ready!.offset, _stop);

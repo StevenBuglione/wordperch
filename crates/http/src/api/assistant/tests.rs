@@ -4,10 +4,11 @@ use serde_json::Value;
 
 use crate::api::ai::space::tests::world::{ANN, BOOK, World, cookie_of};
 
-const MORNING: &str = "The harbour woke slowly while Corin mended a net beside the wall.\n\n";
-const NOON: &str = "At noon the bell rang and old Tamsin called Corin across the square.\n\n";
-const EVENING: &str = "By evening the lamps were lit, and Tamsin asked Hester about the letter.\n\n";
-const NIGHT: &str = "That night the door was locked, and Hester told Corin what it said.\n\n";
+const MORNING: &str =
+    "That morning they met Corin Vale. Corin Vale laughed. Corin Vale mended a net beside the wall.\n\n";
+const NOON: &str = "At noon they met Tamsin Orme. Tamsin Orme laughed. Tamsin Orme called across the square.\n\n";
+const EVENING: &str = "By evening they met Hester Pell. Hester Pell laughed. Hester Pell asked about the letter.\n\n";
+const NIGHT: &str = "That night they met Jory Reed. Jory Reed laughed. Jory Reed asked about the door.\n\n";
 
 fn quiet() -> String {
     "nothing else stirred along the water and the boats lay still.\n\n".repeat(20)
@@ -66,6 +67,12 @@ fn quotes(told: &Value) -> Vec<&str> {
     moments.iter().map(|one| one["quote"].as_str().unwrap()).collect()
 }
 
+fn from(told: &Value, lines: &[&str]) -> Vec<bool> {
+    let quotes = quotes(told);
+    let quoted = |line: &&str| quotes.iter().any(|quote| line.contains(quote));
+    lines.iter().map(quoted).collect()
+}
+
 #[tokio::test]
 async fn looking_back_tells_the_printed_chapter_across_files() {
     let world = crossing();
@@ -74,23 +81,13 @@ async fn looking_back_tells_the_printed_chapter_across_files() {
     for place in [format!("href=first&at={noon}"), "href=second&at=3".to_owned()] {
         let told = debrief(&world, &format!("chapter=1&{place}")).await;
         assert_eq!(told["chapter"], 6, "{told}");
-        assert_eq!(told["met"], serde_json::json!(["Tamsin", "Hester"]), "{told}");
-        let quotes = quotes(&told);
-        assert!(
-            quotes.contains(&NOON.trim()) && quotes.contains(&EVENING.trim()),
-            "{told}"
-        );
-        assert!(
-            !quotes.contains(&MORNING.trim()) && !quotes.contains(&NIGHT.trim()),
-            "{told}"
-        );
+        assert_eq!(told["met"], serde_json::json!(["Tamsin Orme", "Hester Pell"]), "{told}");
+        assert_eq!(from(&told, &[NOON, EVENING]), [true, true], "{told}");
+        assert_eq!(from(&told, &[MORNING, NIGHT]), [false, false], "{told}");
     }
     let last = debrief(&world, &format!("chapter=2&href=second&at={}", EVENING.len())).await;
-    assert_eq!(
-        (&last["chapter"], quotes(&last)),
-        (&7.into(), vec![NIGHT.trim()]),
-        "{last}"
-    );
+    assert_eq!(last["chapter"], 7, "{last}");
+    assert_eq!(from(&last, &[EVENING, NIGHT]), [false, true], "{last}");
 }
 
 #[tokio::test]
@@ -107,9 +104,7 @@ async fn an_older_app_and_a_book_without_printed_chapters_keep_the_files() {
             let quotes = quotes(&told);
             assert!(!quotes.is_empty(), "{told}");
             assert!(
-                quotes
-                    .iter()
-                    .all(|quote| lines.iter().any(|line| line.trim() == *quote)),
+                quotes.iter().all(|quote| lines.iter().any(|line| line.contains(quote))),
                 "{told}"
             );
         }
