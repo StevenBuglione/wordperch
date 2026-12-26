@@ -738,7 +738,7 @@ def check_tabs(wp, reader, context, state, errors, *, web_locks):
     notebook = b.url
     b.goto(wp.origin + "/api/v2/setup/status")
     b.unroute("**/api/v2/notebook")
-    _, second = wp.join("other")
+    _, second = wp.join("other" if web_locks else "third")
     assert second != reader and wp.request("notebook", session=second)[0]["notes"] == []
     def switch(session):
         name, value = session.split("=", 1)
@@ -767,9 +767,9 @@ def check_tabs(wp, reader, context, state, errors, *, web_locks):
           "• concurrent offline grades, account switch, owner return, two acknowledged revisions")
 
 
-def open_editor(page):
-    """Edit the newest note, the first row of the Notebook."""
-    tap(page, re.compile("^Chapter 1 "))
+def open_editor(page, body):
+    """Edit the note with these words. Its row in the Notebook starts with them."""
+    tap(page, re.compile("^" + re.escape(body)))
     tap(page, "Edit note")
 
 
@@ -800,7 +800,8 @@ def check_edits(wp, reader, context, book, errors, output):
         changed, _ = wp.request(endpoint, method="PATCH", session=reader, body=dict(body=body, expectedRevision=revision))
         assert changed["revision"] == revision + 1 and changed["body"] == body
 
-    elsewhere("Mara leaves an iron key by the river.", original["revision"])
+    written = "Mara leaves an iron key by the river."
+    elsewhere(written, original["revision"])
     initial = original["revision"] + 1
     page = context.new_page()
     page.on("pageerror", lambda error: errors.append(error.name))
@@ -816,7 +817,7 @@ def check_edits(wp, reader, context, book, errors, output):
     assert seen.value.json()["notes"][0]["id"] == note
     turn_on(page)
     older_notes(page)
-    open_editor(page)
+    open_editor(page, written)
     rewrite(page, mine)
 
     # Chromium can evict a failed PATCH body as the Wasm client refreshes.
@@ -917,7 +918,7 @@ def check_edit_tabs(wp, reader, context, errors, output):
         assert notebook.value.json()["notes"][0]["revision"] == base["revision"]
         turn_on(tab)
         older_notes(tab)
-        open_editor(tab)
+        open_editor(tab, base["body"])
         rewrite(tab, draft)
         tabs.append(tab)
     for index, tab in enumerate(tabs):
@@ -1026,11 +1027,8 @@ def check_browser(wp, reader, output, book, database):
             page.set_viewport_size(dict(width=width, height=height))
             page.goto(f"{wp.origin}/reader/?{task}#/ask/{book}/{task}")
             turn_on(page)
-            wide = width > 600
-            if wide:
-                page.get_by_role("button", name="Send", exact=True).click()
             page.get_by_text(NEEDS_ACCOUNT).wait_for()
-            page.get_by_role("button", name="Connect an account" if wide else "Connect an AI account", exact=True).wait_for()
+            page.get_by_role("button", name="Connect an AI account", exact=True).wait_for()
             page.screenshot(path=str(output / ("needs-account-" + task.lower() + ".png")))
             assert not asked, asked
         check_prepared_study(wp, reader, book)
