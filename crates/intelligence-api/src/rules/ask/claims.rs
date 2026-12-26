@@ -2,6 +2,7 @@ use super::search::{focus_sentence, is_common};
 use super::terms::{is_stopword, runs};
 use crate::rules::pattern::Regex;
 use crate::rules::text::{any_of, is, is_letter, is_lower, is_space, lower, string, trim, trimmed};
+use wordperch_core::reading::sentences::ends_shortened;
 
 const STEM: usize = 4;
 const ENDING: usize = 3;
@@ -52,7 +53,8 @@ fn ends_sentence(text: &[u16], after: usize) -> bool {
     if goes_on && same_line {
         return false;
     }
-    mark != u16::from(b'.') || !names_a_title(text.get(..after - 1).unwrap_or_default())
+    let before = text.get(..after - 1).unwrap_or_default();
+    mark != u16::from(b'.') || !(names_a_title(before) || ends_shortened(before))
 }
 
 fn names_a_title(before: &[u16]) -> bool {
@@ -296,6 +298,24 @@ mod tests {
         assert_eq!(
             found,
             ["“Go!” she said.", "Dr. Bell left at 4.30 today.", "Nobody spoke"]
+        );
+    }
+
+    #[test]
+    fn an_initial_belongs_to_the_name_after_it() {
+        let text = u("It was found by Mr. F. Smith, of the museum. J. Marsh agreed. So did I. They left.");
+        let found: Vec<String> = sentences(&text)
+            .iter()
+            .map(|&(a, b)| string(text.get(a..b).unwrap()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "It was found by Mr. F. Smith, of the museum.",
+                "J. Marsh agreed.",
+                "So did I.",
+                "They left."
+            ]
         );
     }
 }

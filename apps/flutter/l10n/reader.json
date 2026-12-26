@@ -8263,6 +8263,10 @@
     "en": "Where You Stopped",
     "es": "Donde te quedaste"
   },
+  "couchEndOfChapter": {
+    "en": "End of Chapter %1$s",
+    "es": "Fin del capítulo %1$s"
+  },
   "couchWhatChanged": {
     "en": "What changed",
     "es": "Qué cambió"
