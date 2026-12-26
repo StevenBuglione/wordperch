@@ -94,6 +94,7 @@ class Api {
   final RequestWatch? watch;
   bool _closed = false;
   void Function()? onUnauthorized;
+  void Function(String mark)? onChanged;
   final _inFlight = <Completer<void>>{};
 
   Uri address(
@@ -161,6 +162,7 @@ class Api {
     String? surface,
     String? idempotencyKey,
     int? revision,
+    String? known,
     ({int from, int to})? span,
     Set<int> allow = const {},
     Completer<void>? cancellation,
@@ -250,6 +252,7 @@ class Api {
           ? '*'
           : '"$revision"';
     }
+    if (known != null) headers['If-None-Match'] = known;
     if (span != null) headers['Range'] = 'bytes=${span.from}-${span.to}';
     final trace = watch?.trace();
     if (trace != null) {
@@ -319,6 +322,9 @@ class Api {
         type: response.headers['content-type'],
         headers: response.headers,
       );
+      if (response.headers['wordperch-changed'] case final mark?) {
+        onChanged?.call(mark);
+      }
       if (reply.status >= 200 && reply.status < 300 ||
           allow.contains(reply.status)) {
         return reply;

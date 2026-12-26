@@ -38,7 +38,8 @@ class SeenActivity {
 }
 
 class TaskFeed extends ChangeNotifier {
-  TaskFeed(this.remote, {this.memory});
+  TaskFeed(this.remote, {this.memory, this.changed});
+  final void Function(String mark)? changed;
   final Conversations remote;
   final SeenActivity? memory;
   final state = TaskState();
@@ -90,6 +91,7 @@ class TaskFeed extends ChangeNotifier {
         final first = !connected;
         connected = true;
         if (first) _events.add({'type': 'connected'});
+        if (event.mark case final mark?) changed?.call(mark);
         if (e['type'] == 'thread' && e['thread'] is Json ||
             e['type'] == 'message' && e['message'] is Json ||
             e['type'] == 'space' && e['book'] is String ||

@@ -47,7 +47,7 @@ fn conflict(code: &str) -> Stop {
 }
 
 async fn operator<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<String>, Stop> {
-    if !api.serves_library().await {
+    if !api.serves_books().await {
         return Ok(None);
     }
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);

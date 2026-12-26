@@ -90,7 +90,9 @@ Future<void> _shareFiles(ReadingSession r) async {
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
-  testWidgets('A chapter that is a whole file runs as long as its file', (tester) async {
+  testWidgets('A chapter that is a whole file runs as long as its file', (
+    tester,
+  ) async {
     await _open(tester, (tour, r) async {
       r.contents = [
         for (final (i, href) in r.edition.chapters.indexed)

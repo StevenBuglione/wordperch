@@ -99,6 +99,16 @@ pub(super) const PATHS: &[PathItem] = &[
                     schema: Schema::Json(r#"{"type": "integer", "minimum": 0, "maximum": 25}"#),
                 },
                 Parameter {
+                    name: "known",
+                    location: Location::Query,
+                    required: Some(false),
+                    description: Some(
+                        "The last changed this app was told. The answer comes as soon as there is another.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+                },
+                Parameter {
                     name: "input",
                     location: Location::Query,
                     required: Some(false),

@@ -31,6 +31,25 @@ Future<void> readIn(
   read();
 }
 
+Future<ReadingWay?> chooseReadingWay(BuildContext context, ReadingWay now) {
+  final words = context.words;
+  final names = {
+    ReadingWay.focus: words.settingsFocus,
+    ReadingWay.listen: words.settingsListen,
+    ReadingWay.page: words.settingsPage,
+  };
+  return showGlassMenu<ReadingWay>(
+    context,
+    dismiss: words.commonClose,
+    origin: AlignmentDirectional.topCenter,
+    width: 220,
+    items: [
+      for (final MapEntry(:key, :value) in readingMarks.entries)
+        GlassMenuItem(key, names[key]!, value, checked: key == now),
+    ],
+  );
+}
+
 class ReadingButton extends StatelessWidget {
   const ReadingButton(
     this.session,
@@ -52,22 +71,7 @@ class ReadingButton extends StatelessWidget {
   void _read() => (session.readBook ?? open)(book);
 
   Future<void> _choose(BuildContext context, ReadingWay now) async {
-    final words = context.words;
-    final names = {
-      ReadingWay.focus: words.settingsFocus,
-      ReadingWay.listen: words.settingsListen,
-      ReadingWay.page: words.settingsPage,
-    };
-    final chosen = await showGlassMenu<ReadingWay>(
-      context,
-      dismiss: words.commonClose,
-      origin: AlignmentDirectional.topCenter,
-      width: 220,
-      items: [
-        for (final MapEntry(:key, :value) in readingMarks.entries)
-          GlassMenuItem(key, names[key]!, value, checked: key == now),
-      ],
-    );
+    final chosen = await chooseReadingWay(context, now);
     if (chosen == null) return;
     await readIn(session, book, chosen, () {
       if (context.mounted) _read();

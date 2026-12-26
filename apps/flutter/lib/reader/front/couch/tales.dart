@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+
 import '../../../data/api.dart';
 import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
-import '../../../domain/aloud_time.dart';
+import '../../../domain/about_time.dart';
 import '../../book_overview.dart';
+import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 
@@ -75,12 +78,20 @@ class BookTale {
     return line.isEmpty ? null : line;
   }
 
-  String? aloud(ReaderStrings words) => switch (AloudTime.of(this.words)) {
-    null => null,
-    AloudTime(hours: 1) => words.couchAboutAnHour,
-    AloudTime(:final hours) when hours > 1 => words.couchAboutHours('$hours'),
-    AloudTime(:final minutes) => words.couchAboutMinutes('$minutes'),
-  };
+  String? length(BuildContext context) => _about(
+    context.words,
+    StyleScope.pace(context).minutes(words, book.minutes),
+  );
+
+  static String? _about(ReaderStrings words, int? minutes) =>
+      switch (AboutTime.of(minutes)) {
+        null => null,
+        AboutTime(hours: 1) => words.couchAboutAnHour,
+        AboutTime(:final hours) when hours > 1 => words.couchAboutHours(
+          '$hours',
+        ),
+        AboutTime(:final minutes) => words.couchAboutMinutes('$minutes'),
+      };
 
   static final _saysSeries = RegExp(
     r'\b(series|serie|saga|trilog\w+|cycle|ciclo|chronicles|cr[oó]nicas)\b',

@@ -23,10 +23,10 @@ Two people can use one phone or browser, one after the other. Anything stored on
 
 A value stored without a name by an older version is dropped, because nobody can know whose it was. Reminder choices are kept, since they say nothing about anyone. Notes are the exception: Settings asks before it adds them to an account.
 
-A new key also belongs in both native lists, `displayKey` in `MainActivity.java` and `AppDelegate.swift`. If it can hold unsent work, add it to `LockBridge` on both phones and to `UnsentWork`. `test/support/two_readers.dart` signs two readers in on both phones' rules. It runs against the browser's own store with:
+A new key also belongs in both native lists, `displayKey` in `MainActivity.java` and `AppDelegate.swift`. If it can hold unsent work, add it to `LockBridge` on both phones and to `UnsentWork`. `test/support/two_readers.dart` signs two readers in on both phones' rules. The gate runs it against the browser's own store. To run that yourself:
 
 ```bash
-cd apps/flutter && flutter test --platform chrome test/browser
+python3 tests/integration/flutter_browser.py
 ```
 
 ## When the server refuses a request

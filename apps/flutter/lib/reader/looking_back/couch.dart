@@ -132,6 +132,8 @@ class _CouchLookBackState extends State<CouchLookBack> {
     final title = moments.isEmpty
         ? words.studyChapterComplete
         : moments[_at]['title'] as String;
+    final named =
+        moments.elementAtOrNull(_at)?['names'] as List? ?? const <Object?>[];
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       spacing: 48,
@@ -144,7 +146,7 @@ class _CouchLookBackState extends State<CouchLookBack> {
               text(
                 [
                   widget.chapter,
-                  if (widget.met.isNotEmpty)
+                  if (!widget.met.every(named.contains))
                     words.studyDebriefMet(widget.met.join(', ')),
                 ].join('  ·  '),
                 27,

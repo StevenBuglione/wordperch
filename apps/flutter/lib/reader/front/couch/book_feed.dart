@@ -44,7 +44,17 @@ class BookFeed extends ChangeNotifier {
     unawaited(_fill());
   }
 
-  void refresh() => unawaited(_again());
+  bool Function()? hidden;
+  bool _late = false;
+  void refresh() {
+    _late = session.quietly && (hidden?.call() ?? false);
+    if (!_late) unawaited(_again());
+  }
+
+  void seen() {
+    if (_late) refresh();
+  }
+
   void retry() {
     problem = null;
     unawaited(_fill());

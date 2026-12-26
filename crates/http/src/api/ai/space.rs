@@ -20,7 +20,7 @@ use wordperch_store::{Error, Store, now};
 use super::super::Api;
 use super::super::access::private_to_ai;
 use super::super::account::{Call, Stop, id_in, no_content, ok};
-use super::super::book::series_name;
+use super::super::book::with_book_titled;
 use super::super::catalog;
 use super::{account_ids, accounts, again, early_reader, on_threads, reader_id, reply, trust};
 use crate::{Ports, Services};
@@ -175,7 +175,7 @@ pub(super) async fn space_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, b
     let (reader, token) = early_reader(api, parts, false).await?;
     id_in(&book, 1..=128, "book_not_found")?;
     let opened = catalog::reader(api, token, false).await?;
-    let title = series_name(api, &opened, &book).await?;
+    let title = with_book_titled(api, &opened, &book).await?;
     let ids = account_ids(api, &reader).await?;
     let page = on_threads(api, move |t| {
         let store = t.tasks().store();
@@ -249,7 +249,7 @@ pub(super) async fn correct_route<S: Services>(
     id_in(&id, 1..=64, "ai_known_not_found")?;
     let book = book_of_item(api, &reader, &id).await?;
     let opened = catalog::reader(api, token, false).await?;
-    series_name(api, &opened, &book).await?;
+    with_book_titled(api, &opened, &book).await?;
     let (who, at) = (reader.clone(), book.clone());
     let known = api
         .db(move |store| {

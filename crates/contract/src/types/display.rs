@@ -260,4 +260,10 @@ pub struct DisplayWaiting {
         description = "What this server takes in DisplayStateInput beyond the first version: showing and handoff."
     )]
     pub takes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Where this reader's changes stand. Read an open page again when it differs from the last one. Send it back as known to be answered as soon as it changes."
+    )]
+    pub changed: Option<String>,
 }
