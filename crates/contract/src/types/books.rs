@@ -1,6 +1,7 @@
 mod annotations;
 mod ask;
 pub(super) mod catch_up;
+mod printed;
 mod study;
 pub(super) mod test_me;
 mod words;
@@ -17,6 +18,7 @@ pub use catch_up::{
     BookCatchUp, CatchUpAsk, CatchUpChapter, CatchUpLine, CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark,
     CatchUpState, CatchUpTold,
 };
+pub use printed::PrintedStart;
 pub use study::{
     Challenge, ChapterDebrief, DebriefMoment, PreparedStudy, RecapBoundary, RecapScopes, StudyBlock, StudyCost,
     StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, TrialChoice,
@@ -370,26 +372,6 @@ pub struct SectionInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0, maximum = 2)]
     pub depth: Option<i64>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase")]
-pub struct PrintedStart {
-    #[wire(max_length = 200)]
-    pub title: String,
-    #[wire(description = "The number the book prints. Absent where it prints none, or none that can be trusted.")]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, minimum = 1)]
-    pub number: Option<i64>,
-    #[wire(description = "The section the chapter begins in.")]
-    pub href: String,
-    #[wire(
-        description = "Where the chapter begins in the section's text, in UTF-16 units.",
-        minimum = 0
-    )]
-    pub offset: i64,
-    #[wire(description = "Whether a list of chapters shows it. A cover or a part's own page isn't shown.")]
-    pub listed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

@@ -86,12 +86,11 @@ fn spot(book: &Book) -> Option<Spot<'_>> {
 
 pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, home: &mut Home) {
     let recalled = contents::from_memory(api, &spots(home));
-    let named = match recalled {
-        Some(named) => named,
-        None => {
-            let places = spots(home).into_iter().map(|spot| spot.map(Place::from)).collect();
-            contents::named(api, places).await
-        }
+    let named = if let Some(named) = recalled {
+        named
+    } else {
+        let places = spots(home).into_iter().map(|spot| spot.map(Place::from)).collect();
+        contents::named(api, places).await
     };
     let mut found = named.into_iter();
     for (book, named) in shown(home).zip(&mut found) {
