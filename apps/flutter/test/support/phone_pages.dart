@@ -50,6 +50,7 @@ import 'address_pages.dart';
 import 'author_sources.dart';
 import 'backup_pages.dart';
 import 'front_library.dart';
+import 'helper_pages.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'page_measure.dart';
@@ -848,6 +849,8 @@ final phonePages = <PhonePage>[
   ...backupPages,
   ...addressPages,
   ...updatePages,
+  ...helperPages,
+  _server('Helpers on the server', 'helpers'),
   ...pluginPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),

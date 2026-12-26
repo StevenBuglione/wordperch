@@ -269,6 +269,14 @@ fn count(db: &Connection, sql: &str) -> i64 {
     db.query_row(sql, [], |r| r.get(0)).unwrap()
 }
 
+fn helpers_forgot_the_book(db: &Connection) {
+    assert_eq!(count(db, "SELECT count(*) FROM helper"), 2);
+    for table in ["helper_row", "helper_run", "helper_run_row"] {
+        let left = |who: &str| format!("SELECT count(*) FROM {table} WHERE principal_id='{who}'");
+        assert_eq!((count(db, &left("ann")), count(db, &left("bob"))), (1, 2), "{table}");
+    }
+}
+
 #[test]
 fn forgetting_a_book_keeps_the_rest() {
     let (_dir, store) = store();
@@ -298,11 +306,7 @@ fn forgetting_a_book_keeps_the_rest() {
             let asked: String = db.query_row(asked, [], |r| r.get(0))?;
             assert_eq!(asked, "ann-elsewhere bob-asked bob-elsewhere");
             assert_eq!(count(db, "SELECT count(*) FROM notebook_question_settled"), 1);
-            assert_eq!(count(db, "SELECT count(*) FROM helper"), 2);
-            for table in ["helper_row", "helper_run", "helper_run_row"] {
-                let left = |who: &str| format!("SELECT count(*) FROM {table} WHERE principal_id='{who}'");
-                assert_eq!((count(db, &left("ann")), count(db, &left("bob"))), (1, 2), "{table}");
-            }
+            helpers_forgot_the_book(db);
             let result: String = db.query_row("SELECT result FROM note_operation", [], |r| r.get(0))?;
             assert_eq!(
                 result,
