@@ -448,6 +448,7 @@
     <string name="settings_saved_books">Libros guardados</string>
     <string name="settings_none_books">Ninguno</string>
     <string name="settings_saved_books_tv">Una TV lee desde tu servidor y no guarda libros propios.</string>
+    <string name="settings_downloads_dropped">Se quitaron algunas descargas. Vuelve a descargarlas para tenerlas aquí.</string>
     <string name="settings_downloads_none_note">Activa Conservar en este dispositivo en los Detalles de un libro para leerlo sin tu servidor.</string>
     <string name="settings_downloads_note">El libro que estás leyendo guarda aquí automáticamente su capítulo actual y el siguiente.</string>
     <string name="settings_downloads">Descargas</string>
