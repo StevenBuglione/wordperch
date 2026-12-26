@@ -164,7 +164,7 @@ class _ShelfPageView extends State<ShelfPageView> {
           if (info != null)
             SliverPadding(
               padding: EdgeInsets.symmetric(
-                horizontal: d.roomy ? WideColumn.side(context) : d.inset,
+                horizontal: d.abreast ? WideColumn.side(context) : d.inset,
                 vertical: 16,
               ),
               sliver: SliverToBoxAdapter(

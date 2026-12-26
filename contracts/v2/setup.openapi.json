@@ -13108,6 +13108,15 @@
     "/api/v2/me/voice/agents": {
       "get": {
         "operationId": "getMeVoiceAgents",
+        "parameters": [
+          {
+            "name": "thread",
+            "in": "query",
+            "required": false,
+            "description": "The chat a call would continue. `answeredBy` then names the account that chat uses.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
         "responses": {
           "200": {
             "description": "The voices this reader may talk with",
@@ -13122,6 +13131,15 @@
       "put": {
         "operationId": "setMeVoiceAgent",
         "description": "Agrees to send the reader's voice and passages to the voice's destination, or takes that back, and can make it the one Talk uses.",
+        "parameters": [
+          {
+            "name": "thread",
+            "in": "query",
+            "required": false,
+            "description": "The chat a call would continue. `answeredBy` then names the account that chat uses.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceAgentChange"}}}
@@ -25199,6 +25217,10 @@
           "turnOn": {
             "$ref": "#/components/schemas/OwnerVoice",
             "description": "Only for the server's owner, for a voice that is off and whose account they have connected: what to read and agree to. setAdminOwnerVoice then turns it on."
+          },
+          "answeredBy": {
+            "type": "string",
+            "description": "The AI account that answers questions about books in a call with this voice, by name, for a voice that leaves them to it. Absent when the voice answers them itself."
           },
           "question": {
             "type": "boolean",

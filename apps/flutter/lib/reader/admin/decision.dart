@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/adaptive.dart';
+import '../../ui/dialog_choice.dart';
 import '../i18n/language.dart';
 
 Future<bool?> ownerDecision(
@@ -21,17 +22,17 @@ Future<bool?> ownerDecision(
         title: Text(title),
         content: Text(body),
         actions: [
-          CupertinoDialogAction(
+          DialogChoice(
             isDefaultAction: destructive,
             onPressed: () => Navigator.pop(c),
             child: Text(cancel),
           ),
           if (alternative != null)
-            CupertinoDialogAction(
+            DialogChoice(
               onPressed: () => Navigator.pop(c, false),
               child: Text(alternative),
             ),
-          CupertinoDialogAction(
+          DialogChoice(
             isDefaultAction: !destructive,
             isDestructiveAction: destructive,
             onPressed: () => Navigator.pop(c, true),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../kit.dart';
+import '../ui/dialog_choice.dart';
 import '../ui/typography.dart' show dialogWords;
 import 'components.dart';
 import 'i18n/language.dart';
@@ -35,12 +36,12 @@ Future<bool> _agreed(BuildContext context, Uri address) async {
             title: dialogWords(words.addressOpen),
             content: _written(address),
             actions: [
-              CupertinoDialogAction(
+              DialogChoice(
                 isDefaultAction: true,
                 onPressed: () => Navigator.of(c).pop(false),
                 child: dialogWords(words.commonCancel),
               ),
-              CupertinoDialogAction(
+              DialogChoice(
                 onPressed: () => Navigator.of(c).pop(true),
                 child: dialogWords(words.aiOpen),
               ),

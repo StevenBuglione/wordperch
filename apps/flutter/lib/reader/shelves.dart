@@ -90,7 +90,7 @@ class DiscoveryView extends StatelessWidget {
 
   Widget _shelves(BuildContext context, Discovery home) {
     final d = displayOf(context), book = home.featured;
-    final portrait = d.mobile && !d.short;
+    final portrait = d.mobile;
     final style = StyleScope.of(context)?.settings;
     final chosen = style?.homeRows ?? HomeRows.read(null);
     final rows = chosen.arranged(phone: portrait);

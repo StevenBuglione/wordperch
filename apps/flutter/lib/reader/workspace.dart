@@ -48,6 +48,7 @@ import 'devices/tv_question.dart';
 import 'front/couch/library.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
+import 'front/sideways.dart';
 import 'guest/host.dart';
 import 'held_book.dart';
 import 'held_place.dart';
@@ -242,7 +243,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
     if (again && !search.searching) {
       final front = next == Destination.notebook && notebookFront() || !climbs;
-      if (!front) climb(context);
+      if (!front) {
+        climb(context);
+        if (next == Destination.home) homeShelves.startAgain();
+      }
       final title = next.title(context.words);
       announce(context, front ? title : context.words.appTabTop(title));
       return;
@@ -302,6 +306,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   bool highlights = false;
   final homeScroll = ScrollController();
+  final homeShelves = SidewaysPlaces();
   final resume = FocusNode(debugLabel: 'Home primary');
   late final homeTab = FocusNode(
     debugLabel: 'Home tab',
@@ -711,6 +716,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (!session.api.isDisplay) const SystemShelf().stop();
     _back.dispose();
     homeScroll.dispose();
+    homeShelves.dispose();
     search.dispose();
     resume.dispose();
     homeTab.dispose();
@@ -745,11 +751,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     void returnToShelf() {
       final nav = Navigator.of(c);
       final book = ModalRoute.of(c);
-      if (size.mobile &&
-          !size.short &&
-          book != null &&
-          book.isCurrent &&
-          !book.isFirst) {
+      if (size.mobile && book != null && book.isCurrent && !book.isFirst) {
         if (book.settings.arguments case final ReaderLocation location
             when location.key == 'book') {
           setState(() => removedBook = location);
@@ -921,7 +923,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   void open(CatalogBook book, [OverReader? over]) {
     final size = displayOf(context);
-    final source = size.mobile && !size.short ? routes?.collection : null;
+    final source = size.mobile ? routes?.collection : null;
     final localDock = GlobalKey();
     final page = over != null
         ? over.page(
@@ -950,7 +952,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             },
           );
     final location = ReaderLocation(['book', book.id], book.title);
-    if (size.mobile && !size.short) {
+    if (size.mobile) {
       unawaited(
         Navigator.of(context).push(
           BookRoute(
@@ -962,14 +964,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       );
     } else {
-      unawaited(
-        showPage<void>(
-          context,
-          page,
-          location: location,
-          allowSnapshotting: !size.mobile,
-        ),
-      );
+      unawaited(showPage<void>(context, page, location: location));
     }
   }
 
@@ -1385,23 +1380,26 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       item == Destination.series ? GroupType.series : GroupType.author,
       tab: true,
     ),
-    Destination.home => DiscoveryView(
-      session,
-      open,
-      read,
-      () => tab(Destination.library),
-      openStudyNote,
-      (book, action) =>
-          openChat(null, book: book, question: action.prompt, askNow: true),
-      scroll: displayOf(context).mobile || displayOf(context).narrow
-          ? homeScroll
-          : null,
-      resume: displayOf(context).couch ? resume : null,
-      listen: hear,
-      passage: (mark) => unawaited(openMark(mark)),
-      visit: visitPassage,
-      talk: session.reader.canAsk && newChatOn(context) ? hub : null,
-      listeningBook: listening.visibleItem?.book.id,
+    Destination.home => SidewaysScope(
+      homeShelves,
+      child: DiscoveryView(
+        session,
+        open,
+        read,
+        () => tab(Destination.library),
+        openStudyNote,
+        (book, action) =>
+            openChat(null, book: book, question: action.prompt, askNow: true),
+        scroll: displayOf(context).mobile || displayOf(context).narrow
+            ? homeScroll
+            : null,
+        resume: displayOf(context).couch ? resume : null,
+        listen: hear,
+        passage: (mark) => unawaited(openMark(mark)),
+        visit: visitPassage,
+        talk: session.reader.canAsk && newChatOn(context) ? hub : null,
+        listeningBook: listening.visibleItem?.book.id,
+      ),
     ),
     Destination.library when displayOf(context).couch => CouchLibrary(
       session,

@@ -6,6 +6,7 @@ import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../../domain/code_commands.dart';
 import '../../kit.dart';
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 
 extension CodePlaceWords on CodePlace {
@@ -61,7 +62,7 @@ class CodeCommandText extends StatelessWidget {
         if (index > 0) gap(12),
         if (place.label(context.words) case final label?)
           text(label, 14, color: Tones.of(context).secondary),
-        SelectableText(
+        ReadableText(
           command,
           style: TextStyle(
             fontFamily: 'monospace',

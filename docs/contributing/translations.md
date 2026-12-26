@@ -14,7 +14,7 @@ Run `python3 tools/i18n/flutter_catalog.py` after editing the catalogs. Commit t
 
 ## Which language a reader sees
 
-The interface follows the device's language. A reader can choose another in **Settings → Personalize → Language**, or **Settings → Theme & text → Language** on a phone. Their server keeps the choice as the `ui.language` preference, so it follows them to each device, including a paired TV. Development builds also offer the pseudo-locale there.
+The interface follows the device's language. A reader can choose another in **Settings → Personalize → Language**, or **Settings → Theme & text → Language** on a phone. The page says that the Spanish is an unreviewed draft. Take that sentence out of `language_note`, and out of the README, once a native speaker has reviewed it. Their server keeps the choice as the `ui.language` preference, so it follows them to each device, including a paired TV. Development builds also offer the pseudo-locale there.
 
 The Flutter [locale delegate](../../apps/flutter/lib/reader/i18n/language.dart) resolves the preference. Use the generated getters and methods through `context.words`. For example, [the timeline](../../apps/flutter/lib/reader/page_timeline.dart) uses `words.readerChapterBriefMinutesLeft(percent, left.chapter)`. This keeps display strings separate from server values, preference keys and route identifiers.
 

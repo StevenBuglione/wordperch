@@ -3,7 +3,7 @@ use std::sync::{Arc, Weak};
 
 use rusqlite::Connection;
 use wordperch_harness_api::{EarlierMessage, Speaker};
-use wordperch_intelligence_api::assistant::models::Choice as _;
+use wordperch_intelligence_api::assistant::models::Choice;
 use wordperch_intelligence_api::rules::history::{History, recalled};
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
@@ -14,12 +14,14 @@ use wordperch_providers_api::BoxFuture;
 use wordperch_providers_api::routes::AccountRoute as _;
 use wordperch_providers_api::task::Turn;
 use wordperch_store::Error;
+use wordperch_voice_api::Abilities;
 
 use crate::Services;
 use crate::api::Api;
 use crate::api::access::Token;
 use crate::api::account::Stop;
 use crate::api::ask::{Turned, aloud, choose};
+use crate::api::catalog::Reader;
 use crate::api::{catalog, running};
 
 const MOST_SAID: usize = 12;
@@ -73,6 +75,33 @@ fn why(stop: &Stop) -> String {
     format!("{words} Tell the reader so in a few words, and don't guess an answer.")
 }
 
+pub(super) const fn answers_for(able: &Abilities) -> bool {
+    able.functions && !able.hands_off
+}
+
+pub(in crate::api) async fn answering<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: Option<&str>,
+    picks: Vec<ModelChoice>,
+) -> Option<(ModelChoice, String)> {
+    let routes = running::routes_for(api, &reader.grant.id).await.ok()?;
+    let known = routes.iter().map(|route| ModelChoice::account(route.choice_id()));
+    let mut tried: Vec<String> = Vec::new();
+    for choice in picks.into_iter().chain(known) {
+        if tried.contains(&choice.account) {
+            continue;
+        }
+        tried.push(choice.account.clone());
+        let account = Some(choice.account.clone());
+        let chosen = choose(api, reader, book, "ask", account, None).await.ok().flatten();
+        if let Some(chosen) = chosen.filter(Choice::prose) {
+            return Some((choice, chosen.route().declaration().label.to_string()));
+        }
+    }
+    None
+}
+
 pub(in crate::api) async fn helper<S: Services>(
     api: &Arc<Api<S>>,
     token: &Token,
@@ -81,40 +110,27 @@ pub(in crate::api) async fn helper<S: Services>(
     earlier: &[EarlierMessage],
 ) -> Option<Arc<dyn Backing>> {
     let reader = catalog::reader(api, Some(token.clone()), false).await.ok()?;
-    let routes = running::routes_for(api, &reader.grant.id).await.ok()?;
-    let known = routes.iter().map(|route| ModelChoice::account(route.choice_id()));
     let who = reader.grant.id.clone();
     let private_since = api.db(move |store| store.read(|db| S::AiSpaces::private_since(db, &who)));
     let private_since = private_since.await.ok()?;
-    let mut tried: Vec<String> = Vec::new();
-    for choice in picks.into_iter().chain(known) {
-        if tried.contains(&choice.account) {
-            continue;
-        }
-        tried.push(choice.account.clone());
-        let account = Some(choice.account.clone());
-        let chosen = choose(api, &reader, about.book.as_deref(), "ask", account, None).await;
-        if chosen.is_ok_and(|chosen| chosen.is_some_and(|chosen| chosen.prose())) {
-            let said = earlier
-                .iter()
-                .map(|message| turn(message.speaker == Speaker::Reader, message.text.clone()));
-            let said = Said {
-                turns: said.collect(),
-                thread: about.thread.clone(),
-                gone: HashSet::new(),
-                private_since,
-            };
-            return Some(Arc::new(Helper(Arc::new(Asking {
-                api: Arc::downgrade(api),
-                token: token.clone(),
-                reader: reader.grant.id.clone(),
-                about,
-                choice,
-                said: tokio::sync::Mutex::new(said),
-            }))));
-        }
-    }
-    None
+    let (choice, _) = answering(api, &reader, about.book.as_deref(), picks).await?;
+    let said = earlier
+        .iter()
+        .map(|message| turn(message.speaker == Speaker::Reader, message.text.clone()));
+    let said = Said {
+        turns: said.collect(),
+        thread: about.thread.clone(),
+        gone: HashSet::new(),
+        private_since,
+    };
+    Some(Arc::new(Helper(Arc::new(Asking {
+        api: Arc::downgrade(api),
+        token: token.clone(),
+        reader: reader.grant.id.clone(),
+        about,
+        choice,
+        said: tokio::sync::Mutex::new(said),
+    }))))
 }
 
 impl<S: Services> Asking<S> {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 import 'permissions.dart';
@@ -97,16 +98,16 @@ class OwnerIdentity extends StatelessWidget {
             text(data['name'] as String? ?? '', 17, bold: true),
             if (data['issuer'] case final String issuer
                 when issuer.trim().isNotEmpty)
-              SelectableText(issuer),
+              ReadableText(issuer),
             if (data['clientId'] case final String id when id.trim().isNotEmpty)
-              SelectableText('Client ID  $id'),
+              ReadableText('Client ID  $id'),
           ],
           if (!fixed) ...[
             Text(context.words.adminRedirectUri),
-            SelectableText(data['redirectUri'] as String),
+            ReadableText(data['redirectUri'] as String),
             gap(12),
             Text(context.words.clientBackChannelLogoutURI),
-            SelectableText(data['logoutUri'] as String),
+            ReadableText(data['logoutUri'] as String),
             actions([
               OutlinedButton(
                 onPressed: () => provider(c, data, page),

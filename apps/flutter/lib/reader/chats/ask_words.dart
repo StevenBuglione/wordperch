@@ -1,12 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show
-        CupertinoAlertDialog,
-        CupertinoDialogAction,
-        CupertinoTextField,
-        showCupertinoDialog;
+    show CupertinoAlertDialog, CupertinoTextField, showCupertinoDialog;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/dialog_choice.dart';
 import '../i18n/language.dart';
 
 Future<String?> askForWords(
@@ -68,11 +65,11 @@ class _AskWordsState extends State<_AskWords> {
       ),
     ),
     actions: [
-      CupertinoDialogAction(
+      DialogChoice(
         onPressed: () => Navigator.pop(context),
         child: dialogWords(context.words.commonCancel),
       ),
-      CupertinoDialogAction(
+      DialogChoice(
         isDefaultAction: true,
         onPressed: save,
         child: dialogWords(context.words.commonSave),

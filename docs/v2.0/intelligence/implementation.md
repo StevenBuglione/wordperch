@@ -39,7 +39,7 @@ The Playground uses synthetic state only and stays separate from any real librar
 
 A disconnected favorite retains its position and can be removed without identifying a revoked account. A pinned revision stays unavailable until access to that same revision returns. **Reset model choices** asks for confirmation, clears favorites and overrides and selects **Sources only**. Connections, reading progress and saved answers are independent.
 
-When at least two authorized revisions pass the [same Explain review](qualification.md#reviewed-model-suggestions), the picker shows measured speed and quality. **Fast** uses the shortest warm response time at the 95th percentile. **Quality** uses the most useful answers. **Balanced** gives equal weight to the fraction of best quality and the ratio of fastest to actual warm time. A tie hides that suggestion. Tapping a priority only previews a model. **Use** selects its exact revision for the chosen scope. These scores never change **Automatic** or authorize a comparison. Recent activity lists requests. The provider alone can report plan usage or charges.
+The picker suggests no model by measured speed or quality. That suggestion compared local models, which are [gone](#local-models-retired). Recent activity lists requests. The provider alone can report plan usage or charges.
 
 ## Reader accounts on the study routes
 
@@ -119,9 +119,9 @@ The separate **Use favorites for Automatic** preference is off by default. When 
 
 ## Word help and X-Ray
 
-Long-press a word on a page to open **Define**. The shared client sends the word and its position. When an AI account is chosen for Word help and the sentence is inside confirmed reading progress, that account defines the word in its sentence and can translate it. Opening the sheet sends the word and its sentence at once, with no preview. Otherwise the server's own dictionary answers, if the owner set one with `WORDPERCH_DICTIONARY`. None ships with WordPerch. Without either, the sheet says that defining words needs an AI account. The server resolves the sentence inside confirmed reading progress. If the page has not synced, reopen the selection after sync. Choosing another language dismisses search and reveals the translation. Switching tabs keeps the last result. A failed or stopped transfer needs an explicit retry.
+Long-press a word on a page to open **Define**. The shared client sends the word and its position. The server's own dictionary answers first, if the owner set one with `WORDPERCH_DICTIONARY`, and then nothing leaves the server. Otherwise the account chosen for Word help defines the word in its sentence, if the sentence is inside confirmed reading progress. Choosing the word is the reader's request, so no question comes first. A quiet line says at once who answers and what it gets: "ChatGPT answers. It gets this sentence." The same account translates. For a book the reader keeps private from AI, the line says so and nothing is sent. None ships with WordPerch. Without either, the sheet says that defining words needs an AI account. The server resolves the sentence inside confirmed reading progress. If the page has not synced, reopen the selection after sync. Choosing another language dismisses search and reveals the translation. Switching tabs keeps the last result. A failed or stopped transfer needs an explicit retry.
 
-Opening a person or place in **X-Ray** shows mentions without a model call. **Describe** appears only for a granted server model and a recognized name. The offer includes the model name. **Stop** dismisses the pending response. The server may already be working, so stopping cannot promise zero usage. A reader or paired display must open a fresh entry after the session, edition, grant or reading boundary changes. Older clients still receive the mentions. A new client on an older server has no offer. See the [task checks](qualification.md#reading-task-boundaries).
+Opening a person or place in **X-Ray** shows mentions without a model call. **Describe** appears only for a connected account and a recognized name. The offer says who answers and what it gets. A description is shown only with a passage the reader has already read that names the person, and tapping it opens that passage. A line with a name from later in the book, or a number or quotation the read text doesn't have, is left out (`standing` in `rules/returning/check.rs`, the check Catch me up uses). With no passage or no line left, the reader sees where the name comes up instead. **Stop** dismisses the pending response. The server may already be working, so stopping cannot promise zero usage. A reader or paired display must open a fresh entry after the session, edition, grant or reading boundary changes. Older clients still receive the mentions. A new client on an older server has no offer. See the [task checks](qualification.md#reading-task-boundaries).
 
 ## Who is in the book
 
@@ -132,6 +132,7 @@ The server has one list of the people in a book, made without AI from the text u
 - Whoever is certain at one place in the book stays certain at every later place, unless they turn out to be someone already listed. Nothing after the reader's place is used, and the list never says that somebody is missing from it.
 - The name shown is the one the book uses, with its title. "Bingley" alone is Mr. Bingley where the book calls a man that. Where it could be either of two people, it is nobody.
 - Places come from capitalised names that aren't people (`rules/names.rs`).
+- A preface, an introduction, a note about the author and a license page aren't part of the story, so nobody is counted from them (`rules/story.rs`). They're known by their heading, in English and Spanish, and end at the next numbered chapter or the next file. A preface with a heading of its own is not recognised.
 
 Names sent to a model are limited by length as well as number: 74 letters for each chapter of "welcome back", 54 for each chapter of the recap tool, and 22 names in the brief. The brief has no list while every word read so far is already in it.
 
@@ -159,7 +160,52 @@ The chat quality cases (`chat-quality-v1`) were written for both the agent and t
 
 ### What the reader can see of the work (#218)
 
-The server passes on what an account's program shows of its thinking, in pieces, and each tool it uses when it starts and when it ends, for typed and spoken questions. [How it is checked](ai-tasks.md#thinking-and-the-readers-place), [what each program shows](../platform/harness-contract.md#showing-what-the-program-is-thinking) and [the messages of a live conversation](../platform/voice-agents.md#the-work-behind-an-answer) are described where they belong. The chat shows it as one live line. The TV doesn't show it yet. Only stand-ins have been used: whether Claude, Codex and Antigravity really send their summaries needs one approved run each.
+The server passes on what an account's program shows of its thinking, in pieces, and each tool it uses when it starts and when it ends, for typed and spoken questions. [How it is checked](ai-tasks.md#thinking-and-the-readers-place), [what each program shows](../platform/harness-contract.md#showing-what-the-program-is-thinking) and [the messages of a live conversation](../platform/voice-agents.md#the-work-behind-an-answer) are described where they belong. The line is in typed chat and on the phone's call screen. The TV names the step that is running; the thinking itself is read on the phone or the web. No live run has shown a program's thinking yet, see [below](#live-chats-on-december-26-2026-227).
+
+### Live chats on December 26, 2026 (#227)
+
+The owner approved three short chats with real accounts: two with Claude, one with ChatGPT. They used the [live-chat lab](provider-lab.md#live-chat-lab): a made-up book, rootless Podman on Linux and the server and plugins of commit `e9e83f0ad`. The reader had read three of six chapters. All three were made, so none is left of that approval.
+
+| Chat | Program and plugin | What happened | The lab's result |
+| --- | --- | --- | --- |
+| Two questions about the book | Claude Code 2.1.337 with `claude-sonnet-5-5`, plugin 1.1.3 | Both answered, with passages. It used `recap` for the first and `list_chapters` for the second. | Exit 1: 10 checks held, 4 didn't |
+| The same two questions | Codex 0.180.0 with its own model, plugin 1.2.0 | Both answered. `search_book`, `recap` and `list_chapters` answered the first. For the second it asked for chapter 5, and the server refused it. | Exit 1: 12 checks held, 2 didn't |
+| One question about an earlier chat | Claude Code 2.1.337, plugin 1.1.3 | `search_chats` found the earlier chat. The answer used it and linked to it. | Exit 0: all 6 checks held |
+
+**Shown live, for both programs:**
+
+- Each question started its program once to answer. The other starts were sign-in checks and lists of models.
+- The plugins knew every message the programs sent. This is the first live proof of the fixes in `0dbacaaef`.
+- Book tools answered through both programs, and the app showed each step with its label and in the program's order.
+- The name from past the reader's place never reached the app.
+- An answer's token was refused once the answer had ended.
+- Claude reported no paid extra usage. Codex doesn't say.
+
+**Why two chats ended with exit 1:**
+
+- **Claude's thinking came without its words. This is most likely our fault.** In the second question it thought twice and sent both blocks empty. We asked with the setting `showThinkingSummaries`, which Anthropic documents for interactive sessions only. For this model the API leaves the words out unless the request asks for them. The program has an option for that, `--thinking-display summarized`. 2.1.337's own code wasn't read. 2.1.312 was, and there a run like ours follows only the option. The server now adds it for versions that know it ([how](../platform/harness-contract.md)). Tests with stand-ins show that it is sent. **No live run has shown yet that the words then arrive.** That check goes along with the next live run the owner approves.
+- **ChatGPT didn't think.** It reported 0 reasoning tokens for both questions, so there was nothing to show.
+- **Three checks asked too much of the model.** Claude answered from one tool where the lab wanted two. It saw in the list of chapters that chapter 5 was out of reach and didn't ask for it. A program that sends no thinking can't have it shown. The lab now says "not attempted" or "not seen" for these, and never counts them as passed.
+
+**Not shown:** thinking with its words from either program, stopping a real program half-way, **Catch me up**, a question about a selected passage, OpenCode with the book tools, and Claude being refused a chapter. The earlier live chats of December 23 showed no thinking either.
+
+**Time to the first line.** The app showed a first sign of life after 0.2 to 0.8 seconds. The program's own first line came much later. The computer was busy: its load was 77 on 24 processor threads when the first chat ran.
+
+| | Question to the program's first line | From there to the first tool step |
+| --- | --- | --- |
+| Claude | 11.1, 10.5 and 4.1 s | 1.8, 1.3 and 1.2 s |
+| ChatGPT | 14.0 and 10.9 s | 8.9 and 7.9 s |
+| December 23, both | 1.4 to 3.3 s | |
+
+That first line comes before the model answers anything, so this is the time to start. Stand-ins on the same computer, at a load of 54 to 90, took a median of 1.3 seconds from the second question of a chat on, 0.4 of them a pause built into the stand-in. The rest of the live times is therefore most likely the real programs' own start. It wasn't measured on its own.
+
+| Step with stand-ins, 14 questions each | Claude | ChatGPT |
+| --- | --- | --- |
+| Until the answer's container is made | 0.7 s, of which 0.4 s is the sign-in check in a container of its own | 0.5 s, for the sign-in's volume |
+| Making and starting that container | 0.2 s | 0.4 s |
+| First question of the chat, all steps | 3.6 and 4.0 s, right after the server started | 1.5 and 2.4 s |
+
+The first question also starts the bridge to WordPerch's tools. For Claude, 2.3 and 2.5 seconds passed before that bridge existed. What took them wasn't measured. Claude's program starts twice for each answer, once only to check the sign-in. A higher priority for the server's own processes changed the median from 1.3 to 1.2 seconds for Claude and from 1.3 to 1.5 for ChatGPT, which is no clear gain.
 
 ## Using Explain, Recap and Quiz
 

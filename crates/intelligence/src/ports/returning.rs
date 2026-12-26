@@ -4,6 +4,7 @@ use serde_json::Value;
 use wordperch_intelligence_api::config::Config;
 use wordperch_intelligence_api::returning::{Made, ReturningCalls, Seen, Whose};
 use wordperch_intelligence_api::rules::ahead::Ahead;
+use wordperch_intelligence_api::rules::ask::AskAnswer;
 use wordperch_intelligence_api::rules::numbers::Numbers;
 use wordperch_intelligence_api::rules::returning::{Cited, Page, Spot, Told};
 use wordperch_intelligence_api::rules::scope::Scope;
@@ -34,6 +35,10 @@ impl ReturningCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
     #[inline]
     fn judged(limit: &Scope, numbers: &Numbers<'_>, ahead: &Ahead, title: &str, answer: &Value) -> Option<Page<Spot>> {
         returning::judged(limit, numbers, ahead, title, answer)
+    }
+    #[inline]
+    fn standing(about: AskAnswer, limit: &Scope, ahead: &Ahead) -> Option<AskAnswer> {
+        returning::standing(about, limit, ahead)
     }
     #[inline]
     fn allows<C: Config<Sqlite>>(db: &Connection, whose: Whose<'_>, place: &Place) -> Result<bool> {

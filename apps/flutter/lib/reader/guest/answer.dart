@@ -14,6 +14,7 @@ import '../couch/rows.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../live/orb.dart';
+import '../thinking/one_line.dart';
 import 'pause.dart';
 
 class GuestAnswer extends StatelessWidget {
@@ -149,15 +150,7 @@ class GuestAnswer extends StatelessWidget {
         alignment: AlignmentDirectional.topStart,
         child: missed
             ? text(w.tvGuestMissed, CouchText.head, height: 1.4)
-            : StepsLine(
-                (task == null
-                        ? null
-                        : stepsLine(
-                            task!,
-                            DateTime.now().millisecondsSinceEpoch,
-                          )) ??
-                    w.couchThinking,
-              ),
+            : StepsLine(w.workingOn(session.activity, task?['id'] as String?)),
       );
     }
     final body = bodyText(answer), problem = problemText(answer, task);

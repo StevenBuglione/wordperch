@@ -80,6 +80,20 @@ class _CouchNotePageState extends State<CouchNotePage> {
                     lines: 1,
                   ),
                 ),
+                if (note.elsewhere)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      ReadStep.inset,
+                      8,
+                      ReadStep.inset,
+                      0,
+                    ),
+                    child: text(
+                      words.notesAnchoredElsewhere,
+                      CouchText.small,
+                      color: muted,
+                    ),
+                  ),
                 gap(20),
                 Expanded(
                   child: Center(

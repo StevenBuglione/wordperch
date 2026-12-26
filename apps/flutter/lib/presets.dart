@@ -79,6 +79,7 @@ class Display {
   bool get roomy => name == 'roomy';
   bool get mobile => name == 'phone' || name == 'small' || short || roomy;
   bool get short => name == 'landscape';
+  bool get abreast => roomy || short;
   bool get touchTools => mobile || tabletTools;
   bool get tabletTools => portraitTablet || landscapeTablet;
   bool get wideBrowser => name == 'web' && wide;

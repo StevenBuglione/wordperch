@@ -225,7 +225,7 @@ class TilePairs extends StatelessWidget {
   Widget build(BuildContext context) {
     final across = largeText(context)
         ? 1
-        : displayOf(context).roomy
+        : displayOf(context).abreast
         ? tiles.length.clamp(1, 4)
         : 2;
     return Padding(

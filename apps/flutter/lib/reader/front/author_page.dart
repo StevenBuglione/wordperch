@@ -44,7 +44,7 @@ class AuthorFace extends StatelessWidget {
   Widget _page(BuildContext context, AuthorChanges? changes) {
     final shelf = AuthorShelf(author, readingOrder: session.readingOrder);
     final next = shelf.next((book) => readingMinutes(context, book));
-    final roomy = displayOf(context).roomy;
+    final roomy = displayOf(context).abreast;
     return AuthorPortraitWatch(
       session,
       author,
@@ -129,7 +129,7 @@ class AuthorFace extends StatelessWidget {
   ) => [
     if (next != null)
       SideBySide([
-        _NextBook(session, next, open),
+        _NextBook(session, next, open, low: displayOf(context).short),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
           child: BookWords(
@@ -142,7 +142,7 @@ class AuthorFace extends StatelessWidget {
         ),
       ], gap: 28),
     for (final (i, part) in _shelves(context, shelf, next).indexed) ...[
-      if (i > 0 || next != null) gap(44),
+      if (i > 0 || next != null) gap(displayOf(context).short ? 32 : 44),
       WideRow(part, bleeds: part is! LongShelf),
     ],
   ];
@@ -235,20 +235,28 @@ String nextReason(ReaderStrings words, AuthorNext next) => switch (next.why) {
 };
 
 class _NextBook extends StatelessWidget {
-  const _NextBook(this.session, this.next, this.open, {this.compact = false});
+  const _NextBook(
+    this.session,
+    this.next,
+    this.open, {
+    this.compact = false,
+    this.low = false,
+  });
   final LibrarySession session;
   final AuthorNext next;
   final BookAction open;
-  final bool compact;
+  final bool compact, low;
 
   @override
   Widget build(BuildContext context) {
     final book = next.book;
-    final tall = largeText(context);
+    final tall = low ? giantText(context) : largeText(context);
     final height = tall
         ? 140.0
         : compact
         ? 138.0
+        : low
+        ? 150.0
         : 204.0;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
