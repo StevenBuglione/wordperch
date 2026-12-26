@@ -116,6 +116,7 @@ readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn handoff (& self ,
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn progress (& self , reader : & str , flow : & str) -> & 'static str
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn redeem (& self , reader : & str , surface : Surface , reference : & str ,) -> impl Future < Output = Result < Pending , D :: Failure > > + Send
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn run (& self , reader : & str , request : TaskRequest , receipt : & dyn Receipt < D > ,) -> impl Future < Output = Result < TaskResult , D :: Failure > > + Send
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn stand_by (& self , reader : & str)
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn status (& self , reader : & str) -> impl Future < Output = Result < AccountStatus , D :: Failure > > + Send
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn usage (& self , reader : & str , reference : & str) -> impl Future < Output = Option < Usage > > + Send
 routes::const ACCOUNT_PREFIX: & str
@@ -168,6 +169,7 @@ trait AccountProvider::fn begin_sign_in < 'a > (& 'a self , reader : & 'a str) -
 trait AccountProvider::fn declaration (& self) -> & Declaration
 trait AccountProvider::fn disconnect < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < Disconnection , Failure > >
 trait AccountProvider::fn run (& self , request : task :: TaskRequest) -> BoxFuture < '_ , Result < task :: TaskResult , Failure > >
+trait AccountProvider::fn stand_by (& self , _reader : & str)
 trait AccountProvider::fn status < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < AccountStatus , Failure > >
 trait AccountProvider::fn usage < 'a > (& 'a self , _reader : & 'a str , _reference : & 'a str ,) -> BoxFuture < 'a , Result < Option < gate :: Usage > , Failure > >
 trait Hosts< D : Db >

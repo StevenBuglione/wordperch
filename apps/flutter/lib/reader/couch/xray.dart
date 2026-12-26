@@ -300,8 +300,9 @@ class _PersonState extends State<_Person> {
     } on Object catch (e) {
       if (mounted && _request == pending) {
         final problem = humanError(e);
-        _costs = problem == aiNotOnThisTv;
-        _notice = _costs ? null : problem;
+        final off = problem == aiNotOnThisTv;
+        _costs = off && _lent.any;
+        _notice = off ? null : problem;
       }
     } finally {
       if (mounted && _request == pending) setState(() => _request = null);

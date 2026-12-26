@@ -60,6 +60,7 @@ pub trait AccountProvider: Send + Sync {
     fn status<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>>;
     fn begin_sign_in<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>>;
     fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>>;
+    fn stand_by(&self, _reader: &str) {}
     fn run(&self, request: task::TaskRequest) -> BoxFuture<'_, Result<task::TaskResult, Failure>>;
     fn usage<'a>(
         &'a self,
