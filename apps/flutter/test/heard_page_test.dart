@@ -40,7 +40,7 @@ void main() {
         await tour.tap('Forward 30 seconds');
         await tour.tap('Back 15 seconds');
         expect(book.asked, [1, -1]);
-        await tour.tap(device == 'phone' ? 'Chapters' : 'Contents');
+        await tour.tap('Chapters');
         await tour.settle();
         expect(find.text('Chapter 3'), findsWidgets);
         expect(find.text('33 min'), findsOneWidget);

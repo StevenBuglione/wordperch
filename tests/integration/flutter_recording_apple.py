@@ -36,6 +36,15 @@ def driven(project):
                      else line.replace("bundle.unit-test", "bundle.ui-testing") for line in lines) + "\n"
 
 
+def undebugged(scheme):
+    """The scheme with its tests started without a debugger: over SSH none attaches, and the runner waits for it forever."""
+    before, action, after = scheme.partition("<TestAction")
+    after = re.sub(r'selectedDebuggerIdentifier = "[^"]*"', 'selectedDebuggerIdentifier = ""', after, count=1)
+    after = re.sub(r'selectedLauncherIdentifier = "[^"]*"',
+                   'selectedLauncherIdentifier = "Xcode.IDEFoundation.Launcher.PosixSpawn"', after, count=1)
+    return before + action + after
+
+
 def run(simulator, desk):
     paths = os.environ["PATH"].split(":")
     sdks = [str(Path.home() / ".cache/wordperch" / sdk / "bin") for sdk in ("sdk-3.50.3/flutter", "flutter-review/sdk")]
@@ -49,6 +58,8 @@ def run(simulator, desk):
         subprocess.run(["bash", "-c", STAGE, "stage", ROOT, stage, desk], check=True, timeout=1200, env=env)
         project = stage / "ios/Runner.xcodeproj/project.pbxproj"
         project.write_text(driven(project.read_text()))
+        scheme = stage / "ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme"
+        scheme.write_text(undebugged(scheme.read_text()))
         listed = subprocess.run(["xcrun", "simctl", "list", "devices", "available"], capture_output=True, text=True, timeout=60)
         found = re.search(rf"^ *{re.escape(simulator)} \(([0-9A-F-]{{36}})\) \((\w+)\)", listed.stdout, re.MULTILINE)
         if not found:
