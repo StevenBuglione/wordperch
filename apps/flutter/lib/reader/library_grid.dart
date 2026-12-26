@@ -28,6 +28,8 @@ import 'looks_again.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
 import 'rereads.dart';
+import 'search/find_page.dart';
+import 'search/library_find.dart';
 import 'search_groups.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
@@ -94,6 +96,13 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   }
 
   final scroll = ScrollController();
+  late final find = widget.only == null
+      ? null
+      : LibraryFind(
+          widget.session,
+          within: FindIn.shelf(widget.only!),
+          list: scroll,
+        );
   late String status = widget.only ?? 'all';
   String sort = 'added';
   final pages = LoadedPages<CatalogBook>((book) => book.id);
@@ -115,11 +124,13 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
 
   @override
   void dispose() {
+    find?.dispose();
     scroll.dispose();
     super.dispose();
   }
 
   void more() {
+    if (find?.searching ?? false) return;
     unawaited(renew());
     if (!loading &&
         problem == null &&
@@ -130,6 +141,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   }
 
   void refresh() {
+    find?.refresh();
     unawaited(facets());
     if (books.isEmpty) {
       reset();
@@ -343,6 +355,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   void choose(String id) {
     if (status == id) return;
     status = id;
+    find?.look(FindIn.shelf(id));
     reset();
   }
 
@@ -437,22 +450,27 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     final d = displayOf(context);
     final inset = libraryInset(context);
     final w = context.words;
-    if (widget.only != null) {
+    if (find case final find?) {
+      final title = switch (status) {
+        'all' => w.libraryBooks,
+        'unread' => w.libraryUnreadShort,
+        'shelves' when d.mobile && !d.short => w.libraryCollections,
+        _ => libraryFilters(w)[status]!,
+      };
       return Subpage.flowing(
-        switch (status) {
-          'all' => w.libraryBooks,
-          'shelves' when d.mobile && !d.short => w.libraryCollections,
-          _ => libraryFilters(w)[status]!,
-        },
+        title,
         (context) => LibraryGround(
-          CustomScrollView(
-            controller: scroll,
+          FindPage(
+            widget.session,
+            find,
+            widget.open,
+            hint: d.roomy ? null : findHint(w, find.within),
+            top: const HeadingRoom(),
+            bottom: const CollectionClearance(),
             slivers: [
-              const SliverToBoxAdapter(child: HeadingRoom()),
               SliverToBoxAdapter(child: gap(12)),
               results(d),
               footing(24),
-              const SliverToBoxAdapter(child: CollectionClearance()),
             ],
           ),
         ),

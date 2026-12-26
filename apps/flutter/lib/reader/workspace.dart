@@ -663,6 +663,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       }
     });
     session.readBook = (book) => unawaited(read(book));
+    session.searchFor = searchFor;
     session.readFrom = (book, {place, way}) =>
         unawaited(read(book, place, null, false, null, null, null, null, way));
     session.takeHanded = (tv) =>
@@ -1411,10 +1412,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Destination.library when displayOf(context).couch => CouchLibrary(
       session,
       open,
-      find: (scope) {
-        search.narrow(scope);
-        findBooks();
-      },
     ),
     Destination.library => LibraryTab(
       session,
@@ -1789,14 +1786,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool couchStep() => switch (selected) {
     Destination.ask => couchChats.currentState?.back() ?? false,
     Destination.notebook => couchNotes.currentState?.back() ?? false,
-    Destination.library when search.narrowed => listFromSearch(),
     _ => false,
   };
-
-  bool listFromSearch() {
-    leaveSearch();
-    return true;
-  }
 
   @override
   void searchFor(String words) {
@@ -1833,6 +1824,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
     if (selected == Destination.library && search.searching) {
       leaveSearch();
+      return true;
+    }
+    if (selected == Destination.library && session.endFind?.call() == true) {
       return true;
     }
     if (selected == Destination.notebook && highlights) {

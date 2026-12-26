@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
-import '../../data/offline/kept_item.dart';
 import '../../domain/search_words.dart';
 import '../front/library_shelf.dart' show LibraryShelf, NamedShelf;
+import '../i18n/language.dart';
 import '../library_session.dart';
 
 class FindIn {
@@ -16,14 +16,29 @@ class FindIn {
     : status = 'all',
       genre = null,
       shelf = null,
+      books = null,
       whole = true;
-  const FindIn.shelf(this.status, {this.genre, this.shelf}) : whole = false;
+  const FindIn.shelf(this.status, {this.genre, this.shelf})
+    : books = null,
+      whole = false;
+  const FindIn.books(List<CatalogBook> this.books)
+    : status = 'all',
+      genre = null,
+      shelf = null,
+      whole = false;
   final String status;
   final String? genre, shelf;
+  final List<CatalogBook>? books;
   final bool whole;
 
+  GroupType? get group => switch (status) {
+    'series' => GroupType.series,
+    'authors' => GroupType.author,
+    _ => null,
+  };
   bool get onDevice => status == 'saved';
-  bool get named => status == 'lists' || status == 'shelves';
+  bool get named => _named.contains(status);
+  static const _named = {'lists', 'shelves', 'collections'};
 
   bool holds(CatalogBook book) => switch (status) {
     'all' || 'saved' => genre == null && shelf == null,
@@ -36,11 +51,22 @@ class FindIn {
       other is FindIn &&
       other.whole == whole &&
       other.status == status &&
+      identical(other.books, books) &&
       other.genre == genre &&
       other.shelf == shelf;
   @override
-  int get hashCode => Object.hash(whole, status, genre, shelf);
+  int get hashCode => Object.hash(whole, status, genre, shelf, books);
 }
+
+String findHint(ReaderStrings words, FindIn within) => within.whole
+    ? words.librarySearchYourLibrary
+    : within.group == GroupType.series
+    ? words.tvFindSeries
+    : within.group == GroupType.author
+    ? words.tvFindAuthor
+    : within.named
+    ? words.findTheseCollections
+    : words.findTheseBooks;
 
 class LibraryFound {
   const LibraryFound(
@@ -131,6 +157,12 @@ class LibraryFind extends ChangeNotifier {
 
   void clear() => type('', now: true);
 
+  bool end() {
+    if (input.text.isEmpty) return false;
+    clear();
+    return true;
+  }
+
   void refresh() {
     _shelves = null;
     if (searching) _ask();
@@ -188,6 +220,9 @@ class LibraryFind extends ChangeNotifier {
   }
 
   Future<LibraryFound> _find(String asked) async {
+    if (_within.books case final books?) {
+      return _matching(asked, books, away: false);
+    }
     if (_within.onDevice) return _fromDevice(asked, away: false);
     if (session.offline) return _fromDevice(asked, away: true);
     try {
@@ -203,6 +238,9 @@ class LibraryFind extends ChangeNotifier {
     if (_within.named) {
       return LibraryFound(asked, collections: await _named(asked));
     }
+    if (_within.group case final type?) {
+      return _groups(asked, await session.browse.search(asked), only: type);
+    }
     if (!_within.whole) {
       final page = await _page(asked);
       return _books(asked, page);
@@ -212,16 +250,28 @@ class LibraryFind extends ChangeNotifier {
       _page(asked),
       _quietly(_named(asked)),
     ).wait;
-    final books = _books(asked, page);
+    final books = _books(asked, page), groups = _groups(asked, hits);
     return LibraryFound(
       asked,
       books: books.books,
       count: books.count,
       cursor: books.cursor,
-      authors: [...hits.groups.where((one) => one.type == GroupType.author)],
-      series: [...hits.groups.where((one) => one.type == GroupType.series)],
+      authors: groups.authors,
+      series: groups.series,
       collections: named,
       suggestion: hits.suggestion,
+    );
+  }
+
+  LibraryFound _groups(String asked, Matches hits, {GroupType? only}) {
+    List<CollectionRef> of(GroupType type) => [
+      if (only == null || only == type)
+        ...hits.groups.where((one) => one.type == type),
+    ];
+    return LibraryFound(
+      asked,
+      authors: of(GroupType.author),
+      series: of(GroupType.series),
     );
   }
 
@@ -246,7 +296,11 @@ class LibraryFind extends ChangeNotifier {
     final all = await (_shelves ??= LibraryShelf.named(session));
     return [
       for (final one in all)
-        if (!_within.named || one.list == (_within.status == 'lists'))
+        if (switch (_within.status) {
+          'lists' => one.list,
+          'shelves' => !one.list,
+          _ => true,
+        })
           if (wordsFind(asked, [one.name])) one,
     ];
   }
@@ -260,12 +314,12 @@ class LibraryFind extends ChangeNotifier {
     }
   }
 
-  Future<List<KeptItem>> _kept() async {
+  Future<List<CatalogBook>> _kept() async {
     final downloads = session.downloads;
     if (downloads == null || session.api.isDisplay) return const [];
     return [
       for (final one in await downloads.items())
-        if (!one.automatic) one,
+        if (!one.automatic) one.book,
     ];
   }
 
@@ -274,11 +328,11 @@ class LibraryFind extends ChangeNotifier {
 
   LibraryFound _matching(
     String asked,
-    List<KeptItem> kept, {
+    List<CatalogBook> kept, {
     required bool away,
   }) {
     final books = [
-      for (final KeptItem(:book) in kept)
+      for (final book in kept)
         if (_within.holds(book))
           if (wordsFind(asked, [
             book.title,

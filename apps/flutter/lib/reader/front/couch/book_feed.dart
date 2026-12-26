@@ -36,6 +36,8 @@ class BookFeed extends ChangeNotifier {
   int get count => _pages.count;
   bool get empty => _pages.isEmpty;
   bool get waiting => empty && !_pages.ended && problem == null;
+  Iterable<CatalogBook> first(int most) =>
+      Iterable.generate(count < most ? count : most, at).nonNulls;
   CatalogBook? at(int index) => _pages.at(index);
 
   void reached(int index) {

@@ -7699,10 +7699,6 @@
     "en": "Find an author",
     "es": "Buscar un autor"
   },
-  "tvFindBook": {
-    "en": "Find a book",
-    "es": "Buscar un libro"
-  },
   "tvFindSeries": {
     "en": "Find a series",
     "es": "Buscar una serie"
@@ -9174,5 +9170,29 @@
   "readerXrayAnswers": {
     "en": "%1$s answers. It gets passages you’ve already read.",
     "es": "Responde %1$s. Recibe pasajes que ya has leído."
+  },
+  "findTheseBooks": {
+    "en": "Search these books",
+    "es": "Buscar en estos libros"
+  },
+  "findTheseCollections": {
+    "en": "Search these collections",
+    "es": "Buscar en estas colecciones"
+  },
+  "findEverywhere": {
+    "en": "Look for “%1$s” in books, notes and chats",
+    "es": "Buscar “%1$s” en libros, notas y chats"
+  },
+  "findKindCollection": {
+    "en": "Collection",
+    "es": "Colección"
+  },
+  "findOnThisPhone": {
+    "en": "No connection. Showing the books on this phone.",
+    "es": "Sin conexión. Se muestran los libros de este teléfono."
+  },
+  "findOnThisDevice": {
+    "en": "No connection. Showing the books on this device.",
+    "es": "Sin conexión. Se muestran los libros de este dispositivo."
   }
 }
