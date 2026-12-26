@@ -1,0 +1,165 @@
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use wordperch_reading_api::printed::{Printed as _, Stretch, files_hold_several};
+
+use super::super::lock;
+use super::super::pages::Lru;
+use super::Place;
+use crate::Services;
+use crate::api::Api;
+
+const BOOKS: usize = 256;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Here {
+    pub(super) number: Option<i32>,
+    pub(super) title: Option<String>,
+    pub(super) words_left: i32,
+}
+
+#[derive(Debug)]
+pub(super) struct Chapters {
+    stretches: Vec<Stretch>,
+    pub(super) count: i32,
+}
+
+#[derive(Debug)]
+pub(super) struct Books {
+    read: Lru<Option<Arc<Chapters>>>,
+    changes: u64,
+}
+
+impl Default for Books {
+    fn default() -> Self {
+        Self {
+            read: Lru::new(BOOKS),
+            changes: 0,
+        }
+    }
+}
+
+fn left(stretch: &Stretch, offset: i32) -> i64 {
+    let whole = i64::from(stretch.ends - stretch.offset);
+    let rest = i64::from((stretch.ends - offset).max(0));
+    match whole {
+        0 => 0,
+        whole => (stretch.words * rest + whole - 1) / whole,
+    }
+}
+
+impl Chapters {
+    pub(super) fn of(stretches: Vec<Stretch>) -> Option<Arc<Self>> {
+        let several = files_hold_several(&stretches);
+        let count = stretches.iter().filter(|one| one.starts && one.listed).count();
+        several.then(|| {
+            Arc::new(Self {
+                stretches,
+                count: i32::try_from(count).unwrap_or(i32::MAX),
+            })
+        })
+    }
+
+    pub(super) fn at(&self, href: &str, offset: i32) -> Option<Here> {
+        let holds = |one: &Stretch| one.offset <= offset && one.href == href;
+        let at = self.stretches.iter().rposition(holds)?;
+        let (stretch, after) = self.stretches.get(at..)?.split_first()?;
+        let going_on = after.iter().take_while(|one| !one.starts).map(|one| one.words);
+        Some(Here {
+            number: stretch.number,
+            title: stretch.title.clone(),
+            words_left: i32::try_from(left(stretch, offset) + going_on.sum::<i64>()).unwrap_or(i32::MAX),
+        })
+    }
+}
+
+pub(super) fn look_up<S: Services>(
+    api: &Api<S>,
+    db: &rusqlite::Connection,
+    places: &[Option<Place>],
+) -> wordperch_store::Result<HashMap<String, Option<Arc<Chapters>>>> {
+    let editions: HashSet<&str> = places.iter().flatten().map(|place| place.edition.as_str()).collect();
+    let mut found = HashMap::with_capacity(editions.len());
+    let mut unread = Vec::new();
+    let changes = {
+        let mut kept = lock(&api.prepare.contents.chapters);
+        for edition in editions {
+            match kept.read.get(edition) {
+                Some(chapters) => {
+                    found.insert(edition.to_owned(), chapters);
+                }
+                None => unread.push(edition.to_owned()),
+            }
+        }
+        kept.changes
+    };
+    if unread.is_empty() {
+        return Ok(found);
+    }
+    let mut read = S::ReadingPrinted::stretches(db, &unread)?;
+    let mut kept = lock(&api.prepare.contents.chapters);
+    for edition in unread {
+        let chapters = Chapters::of(read.remove(&edition).unwrap_or_default());
+        if kept.changes == changes {
+            kept.read.put(edition.clone(), chapters.clone());
+        }
+        found.insert(edition, chapters);
+    }
+    Ok(found)
+}
+
+pub(super) fn forget<S: Services>(api: &Api<S>, edition: &str) {
+    let mut kept = lock(&api.prepare.contents.chapters);
+    kept.changes += 1;
+    kept.read.remove(edition);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stretch(href: &str, place: (i32, i32), number: i32, starts: bool, words: i64) -> Stretch {
+        Stretch {
+            href: href.into(),
+            offset: place.0,
+            ends: place.1,
+            number: Some(number),
+            title: Some(format!("Chapter {number}")),
+            starts,
+            listed: true,
+            words,
+        }
+    }
+
+    #[test]
+    fn the_words_left_go_on_into_the_next_file() {
+        let chapters = Chapters::of(vec![
+            stretch("one", (0, 1000), 1, true, 200),
+            stretch("one", (1000, 3000), 2, true, 400),
+            stretch("two", (0, 500), 2, false, 100),
+            stretch("two", (500, 1500), 3, true, 200),
+        ])
+        .unwrap();
+        assert_eq!(chapters.count, 3);
+        let left = |href, offset| {
+            chapters
+                .at(href, offset)
+                .map(|here| (here.number.unwrap(), here.words_left))
+        };
+        assert_eq!(left("one", 0), Some((1, 200)));
+        assert_eq!(left("one", 2000), Some((2, 300)));
+        assert_eq!(left("two", 499), Some((2, 1)), "the last letters are still some words");
+        assert_eq!(left("two", 500), Some((3, 200)));
+        assert_eq!(left("three", 0), None);
+    }
+
+    #[test]
+    fn a_book_with_a_chapter_in_each_file_is_left_alone() {
+        let rows = vec![
+            stretch("one", (0, 1000), 1, true, 200),
+            stretch("two", (0, 1000), 2, true, 200),
+        ];
+        assert!(Chapters::of(rows).is_none());
+        assert!(Chapters::of(Vec::new()).is_none());
+    }
+}

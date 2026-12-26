@@ -215,3 +215,4 @@ async fn a_kepub_gives_the_names_its_epub_does() {
 }
 
 mod kept;
+mod named;

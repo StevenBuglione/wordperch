@@ -128,6 +128,10 @@ impl<V: Clone> Lru<V> {
             self.entries.remove(&oldest);
         }
     }
+
+    pub(super) fn remove(&mut self, key: &str) {
+        self.entries.remove(key);
+    }
 }
 
 #[derive(Debug)]

@@ -10,6 +10,7 @@ use wordperch_library_api::catalog::states::States as _;
 use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::printed::{Printed as _, Stretch};
 
+use super::chapters::forget;
 use super::read_and_keep;
 use crate::Services;
 use crate::api::Api;
@@ -20,12 +21,14 @@ const BETWEEN: Duration = Duration::from_secs(5);
 const QUIET_FOR: i64 = 5 * 60 * 1000;
 
 async fn keep<S: Services>(api: &Arc<Api<S>>, edition: String, chapters: Option<Vec<Stretch>>) -> bool {
+    let kept_for = edition.clone();
     let kept = api
         .db(move |store| store.write(|tx| S::ReadingPrinted::keep(tx, &edition, RULE, chapters.as_deref())))
         .await;
     if let Err(why) = &kept {
         tracing::warn!(?why, "a book's chapter numbers could not be kept");
     }
+    forget(api, &kept_for);
     kept.is_ok()
 }
 

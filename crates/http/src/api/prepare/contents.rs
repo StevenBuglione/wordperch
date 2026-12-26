@@ -7,14 +7,17 @@ use wordperch_content::contents::{Contents, VERSION};
 use wordperch_content::{comic, ebooks, epub, pdf};
 use wordperch_library_api::offline::Offline as _;
 use wordperch_reading_api::edition::Edition as _;
+use wordperch_reading_api::printed::{Printed as _, Stretch};
 
 use super::format::{self, Format, Unread};
 use super::pages::{self, Lru};
 use super::{files, lock, routes};
 use crate::Services;
 use crate::api::Api;
+use chapters::{Books, Chapters};
 use numbers::keep_chapters;
 
+mod chapters;
 mod numbers;
 
 pub(super) use numbers::start;
@@ -26,6 +29,7 @@ pub(super) struct Kept {
     read: Mutex<Lru<Arc<Contents>>>,
     gate: tokio::sync::Semaphore,
     waiting: Mutex<HashSet<String>>,
+    chapters: Mutex<Books>,
 }
 
 impl Default for Kept {
@@ -34,6 +38,39 @@ impl Default for Kept {
             read: Mutex::new(Lru::new(256)),
             gate: tokio::sync::Semaphore::new(2),
             waiting: Mutex::default(),
+            chapters: Mutex::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(in crate::api) struct Named {
+    pub(in crate::api) title: Option<String>,
+    pub(in crate::api) number: Option<i32>,
+    pub(in crate::api) words_left: Option<i32>,
+    pub(in crate::api) chapters: Option<i32>,
+}
+
+impl Named {
+    pub(in crate::api) const fn printed(&self) -> bool {
+        self.chapters.is_some()
+    }
+
+    pub(in crate::api) fn of(printed: Vec<Stretch>, place: &Place) -> Option<Self> {
+        Some(Self::within(Chapters::of(printed)?.as_ref(), place))
+    }
+
+    fn within(chapters: &Chapters, place: &Place) -> Self {
+        let offset = i32::try_from(place.offset).unwrap_or(i32::MAX);
+        let here = chapters.at(&place.href, offset);
+        let (number, words_left) = here
+            .as_ref()
+            .map_or((None, None), |here| (here.number, Some(here.words_left)));
+        Self {
+            title: here.and_then(|here| here.title),
+            number,
+            words_left,
+            chapters: Some(chapters.count),
         }
     }
 }
@@ -180,11 +217,13 @@ fn look_up<S: Services>(
     api: &Api<S>,
     db: &rusqlite::Connection,
     places: &[Option<Place>],
-) -> wordperch_store::Result<(Vec<Option<String>>, Vec<String>)> {
+) -> wordperch_store::Result<(Vec<Named>, Vec<String>)> {
+    let printed = chapters::look_up(api, db, places)?;
+    let chapters = |place: &Place| printed.get(&place.edition)?.as_deref();
     let mut books: HashMap<&str, Option<Arc<Contents>>> = HashMap::new();
     let mut missing = Vec::new();
     for place in places.iter().flatten() {
-        if books.contains_key(place.edition.as_str()) {
+        if place.href.is_empty() || chapters(place).is_some() || books.contains_key(place.edition.as_str()) {
             continue;
         }
         let digest = digest_of::<S>(db, &place.edition)?;
@@ -198,23 +237,45 @@ fn look_up<S: Services>(
         let contents = books.get(place.edition.as_str())?.as_ref()?;
         Some(contents.at(&place.href, place.offset)?.title.clone())
     };
-    let titles = places.iter().map(|place| title(place.as_ref()?)).collect();
-    Ok((titles, missing))
+    let name = |place: &Place| match chapters(place) {
+        Some(chapters) => Named::within(chapters, place),
+        None => Named {
+            title: title(place),
+            ..Named::default()
+        },
+    };
+    let named = places.iter().map(|place| place.as_ref().map(name).unwrap_or_default());
+    Ok((named.collect(), missing))
 }
 
-pub(in crate::api) async fn titles<S: Services>(api: &Arc<Api<S>>, places: Vec<Option<Place>>) -> Vec<Option<String>> {
-    let unnamed = vec![None; places.len()];
+pub(in crate::api) async fn named<S: Services>(api: &Arc<Api<S>>, places: Vec<Option<Place>>) -> Vec<Named> {
+    let unnamed = vec![Named::default(); places.len()];
     if places.iter().all(Option::is_none) {
         return unnamed;
     }
     let state = Arc::clone(api);
     let found = api.db(move |store| store.read(|db| look_up(&state, db, &places))).await;
-    let Ok((titles, mut missing)) = found else {
+    let Ok((named, mut missing)) = found else {
         return unnamed;
     };
     missing.retain(|digest| files::is_file(&api.prepare.dirs.original::<S>(digest)));
     read_later(api, missing);
-    titles
+    named
+}
+
+pub(in crate::api) async fn printed<S: Services>(api: &Arc<Api<S>>, edition: &str) -> Vec<Stretch> {
+    let asked = edition.to_owned();
+    let read = api.db(move |store| {
+        store.read(|db| {
+            let found = S::ReadingPrinted::stretches(db, std::slice::from_ref(&asked))?;
+            Ok(found.into_values().next().unwrap_or_default())
+        })
+    });
+    read.await.unwrap_or_default()
+}
+
+pub(in crate::api) async fn titles<S: Services>(api: &Arc<Api<S>>, places: Vec<Option<Place>>) -> Vec<Option<String>> {
+    named(api, places).await.into_iter().map(|named| named.title).collect()
 }
 
 #[cfg(test)]

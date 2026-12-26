@@ -10,7 +10,7 @@ use wordperch_library_api::notes::Notes as _;
 
 use super::Api;
 use super::catalog::Reader;
-use super::prepare::contents::{self, Place};
+use super::prepare::contents::{self, Named, Place};
 use crate::Services;
 
 fn offset(offset: i32) -> usize {
@@ -23,9 +23,12 @@ pub(super) async fn bookmarks<S: Services>(api: &Arc<Api<S>>, bookmarks: &mut [B
         href: b.href.clone(),
         offset: offset(b.offset),
     };
-    let titles = contents::titles(api, bookmarks.iter().map(|b| Some(place(b))).collect()).await;
-    for (bookmark, title) in bookmarks.iter_mut().zip(titles) {
-        bookmark.chapter_title = title;
+    let named = contents::named(api, bookmarks.iter().map(|b| Some(place(b))).collect()).await;
+    for (bookmark, named) in bookmarks.iter_mut().zip(named) {
+        if named.printed() {
+            bookmark.chapter = named.number;
+        }
+        bookmark.chapter_title = named.title;
     }
 }
 
@@ -40,9 +43,12 @@ fn passage(edition: &str, href: Option<&str>) -> Option<Place> {
 
 pub(super) async fn highlights<S: Services>(api: &Arc<Api<S>>, highlights: &mut [Highlight]) {
     let place = |h: &Highlight| passage(&h.edition, h.href.as_deref());
-    let titles = contents::titles(api, highlights.iter().map(place).collect()).await;
-    for (highlight, title) in highlights.iter_mut().zip(titles) {
-        highlight.chapter_title = title;
+    let named = contents::named(api, highlights.iter().map(place).collect()).await;
+    for (highlight, named) in highlights.iter_mut().zip(named) {
+        if named.printed() {
+            highlight.chapter = named.number;
+        }
+        highlight.chapter_title = named.title;
     }
 }
 
@@ -57,10 +63,9 @@ fn shown(home: &mut Home) -> impl Iterator<Item = &mut Book> {
 
 pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, home: &mut Home) {
     let place = |book: &mut Book| {
-        book.chapter?;
         Some(Place {
             edition: book.edition_id.clone()?,
-            href: book.section_href.clone()?,
+            href: book.section_href.clone().unwrap_or_default(),
             offset: offset(book.offset),
         })
     };
@@ -70,12 +75,36 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, home: &mut Home) {
             .iter()
             .map(|older| passage(&older.edition, older.href.as_deref())),
     );
-    let mut titles = contents::titles(api, places).await.into_iter();
-    for (book, title) in shown(home).zip(&mut titles) {
-        book.chapter_title = title;
+    let mut found = contents::named(api, places).await.into_iter();
+    for (book, named) in shown(home).zip(&mut found) {
+        tell(book, named);
     }
-    if let Some(older) = &mut home.highlight {
-        older.chapter_title = titles.next().flatten();
+    if let (Some(featured), Some(passage)) = (&home.featured, &mut home.passage) {
+        passage.chapter = featured.chapter;
+    }
+    if let (Some(older), Some(named)) = (&mut home.highlight, found.next()) {
+        if named.printed() {
+            older.chapter = named.number;
+        }
+        older.chapter_title = named.title;
+    }
+}
+
+fn tell(book: &mut Book, named: Named) {
+    if !named.printed() {
+        book.chapter_title = named.title.filter(|_| book.chapter.is_some());
+        return;
+    }
+    book.chapters = named.chapters;
+    if book.section_href.is_none() {
+        return;
+    }
+    book.chapter = named.number;
+    book.chapter_title = named.title;
+    book.chapter_words_left = named.words_left;
+    let stopped = book.returning.as_mut().and_then(|returning| returning.stopped.as_mut());
+    if let Some(stopped) = stopped {
+        stopped.chapter = named.number;
     }
 }
 
@@ -192,5 +221,47 @@ mod tests {
         };
         name_boundary(&contents, &chapters, &mut guessed);
         assert_eq!(guessed.title.as_deref(), Some("From the text"));
+    }
+
+    fn seventh() -> Book {
+        let mut book = Book::cinema("book", "The Harbour Wall", "Home", None, String::new());
+        book.section_href = Some("text/ch-7.xhtml".into());
+        book.chapter = Some(7);
+        book.chapters = Some(17);
+        book.chapter_words_left = Some(9_000);
+        book
+    }
+
+    #[test]
+    fn home_says_the_printed_chapter_and_its_words() {
+        let printed = |number, title: &str| Named {
+            title: Some(title.into()),
+            number,
+            words_left: Some(1_200),
+            chapters: Some(61),
+        };
+        let mut book = seventh();
+        tell(&mut book, printed(Some(24), "CHAPTER XXIV."));
+        assert_eq!((book.chapter, book.chapters), (Some(24), Some(61)));
+        assert_eq!(book.chapter_words_left, Some(1_200));
+        assert_eq!(book.chapter_title.as_deref(), Some("CHAPTER XXIV."));
+
+        let mut book = seventh();
+        tell(&mut book, printed(None, "Interlude"));
+        assert_eq!((book.chapter, book.chapter_title.as_deref()), (None, Some("Interlude")));
+
+        let mut book = seventh();
+        let plain = Named {
+            title: Some("The Tern".into()),
+            ..Named::default()
+        };
+        tell(&mut book, plain);
+        assert_eq!((book.chapter, book.chapters), (Some(7), Some(17)));
+        assert_eq!(book.chapter_title.as_deref(), Some("The Tern"));
+
+        let mut unread = Book::cinema("book", "The Harbour Wall", "Home", None, String::new());
+        tell(&mut unread, printed(None, ""));
+        assert_eq!((unread.chapter, unread.chapters), (None, Some(61)));
+        assert_eq!(unread.chapter_title, None);
     }
 }

@@ -8,7 +8,7 @@ use super::{Contents, Prepared, keep, of_edition};
 
 type Printed = <crate::Tested as crate::Services>::ReadingPrinted;
 
-fn numbered(book: &Prepared) -> (String, String) {
+pub(super) fn numbered(book: &Prepared) -> (String, String) {
     let mut select = book
         .db
         .prepare("SELECT href FROM reading_resource ORDER BY rowid")
