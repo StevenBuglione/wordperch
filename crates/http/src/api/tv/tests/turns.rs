@@ -212,6 +212,16 @@ async fn an_open_phone_hears_of_its_first_tv_at_once_wherever_it_was_added() {
     let yes = json!({ "code": code["code"], "askFirst": true });
     let approve = format!("pairings/{id}/approve");
     assert_eq!(room.house.call("POST", &approve, &bob, yes).await.status, 204);
+    assert_eq!(
+        room.screens(&bob, "").await.body,
+        none,
+        "a TV that hasn't joined isn't there yet"
+    );
+    let signed_in = room.house.call("GET", "me/devices", &bob, Value::Null).await;
+    assert_eq!(
+        (signed_in.status, signed_in.body.to_string().contains(id)),
+        (200, false)
+    );
     settled().await;
     assert!(!waiting.is_finished(), "a phone without a TV waits like any other");
     let joined = Instant::now();
