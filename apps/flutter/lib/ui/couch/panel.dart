@@ -63,11 +63,8 @@ Future<T?> showCouchPanel<T>(
 }
 
 class CouchPages extends StatefulWidget {
-  const CouchPages({
-    required this.child,
-    this.padding = const EdgeInsets.fromLTRB(56, 52, 56, 60),
-    super.key,
-  });
+  const CouchPages({required this.child, this.padding = edges, super.key});
+  static const edges = EdgeInsets.fromLTRB(56, 52, 56, 60);
   final Widget child;
   final EdgeInsets padding;
 

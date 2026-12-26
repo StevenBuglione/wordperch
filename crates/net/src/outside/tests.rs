@@ -164,3 +164,16 @@ fn a_request_names_the_plugin_and_the_contact_when_there_is_one() {
         "WordPerch-plugin/wikipedia (+https://project.example)"
     );
 }
+
+#[tokio::test]
+async fn requests_to_one_source_are_spaced_out() {
+    let (address, _asked) = answering(vec![fine("one"), fine("two"), fine("three")]).await;
+    let gap = Duration::from_millis(400);
+    let asks = Courier::new("test", vec!["127.0.0.1".to_owned()], None, gap, true).unwrap();
+    let begun = std::time::Instant::now();
+    let mut budget = Budget::of(9);
+    for _ in 0..3 {
+        asks.send(&get(address.clone()), 10, &mut budget).await.unwrap();
+    }
+    assert!(begun.elapsed() >= gap * 2, "{:?}", begun.elapsed());
+}

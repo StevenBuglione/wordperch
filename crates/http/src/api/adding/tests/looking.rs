@@ -263,6 +263,29 @@ async fn a_book_found_by_its_number_gets_what_is_missing_and_then_joins_its_seri
 }
 
 #[tokio::test]
+async fn a_source_gives_the_year_a_book_first_came_out_until_the_reader_leaves_it() {
+    let home = Home::new().await;
+    let mut told = road("s1");
+    told.first_published = Some(1861);
+    told.published = Some("2010".to_owned());
+    home.turns_on(&[&shelf("shelf", &["isbn"], true, vec![told])]).await;
+    let item = home.add(&home.bea, "a.epub", &with_isbn()).await;
+    let years = async || {
+        let books = home.get(&home.bea, "books").await["books"].take();
+        let books = books.as_array().unwrap();
+        assert_eq!(books.len(), 1, "{books:?}");
+        books[0]["firstPublished"].clone()
+    };
+    assert_eq!(years().await, Value::Null);
+    home.looks().await;
+    assert_eq!(years().await, 1861);
+    let path = format!("{PATH}/{}/lookup", text(&item, "id"));
+    let left = home.ask(&home.bea, "DELETE", &path, Value::Null).await;
+    assert_eq!(left.status, 200, "{}", left.body);
+    assert_eq!(years().await, Value::Null);
+}
+
+#[tokio::test]
 async fn an_edit_stays_on_top_and_going_back_to_the_file_takes_everything_off_for_good() {
     let home = Home::new().await;
     let source = shelf("shelf", &["isbn"], true, vec![road("s1")]);

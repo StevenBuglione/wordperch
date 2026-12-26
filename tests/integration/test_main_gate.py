@@ -95,6 +95,10 @@ fi
         return subprocess.run([ROOT / "tools/dev/main-gate", "--once", "fixture"], cwd=self.source,
                               env=dict(self.env, SIMULATE=mode), timeout=20, capture_output=True, text=True)
 
+    def gate_commit(self, revision, mode=""):
+        return subprocess.run([ROOT / "tools/dev/main-gate", "--commit", revision, "fixture"], cwd=self.source,
+                              env=dict(self.env, SIMULATE=mode), timeout=20, capture_output=True, text=True)
+
     def verify(self, mode="", expected="PASS"):
         revision = self.commit()
         self.gate_once(mode).check_returncode()
@@ -115,6 +119,35 @@ fi
                       "rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "files",
                       "files--browser", "files--clone"])
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
+
+    def test_a_commit_is_checked_before_it_becomes_main_and_not_again_afterwards(self):
+        self.commit()
+        self.git(self.source, "checkout", "--quiet", "-b", "next")
+        ready = self.commit()
+        self.gate_commit(ready).check_returncode()
+        log = self.home / "main-gate.log"
+        self.assertEqual(["PASS", ready], log.read_text().split()[:2])
+        self.git(self.source, "checkout", "--quiet", "main")
+        self.git(self.source, "merge", "--quiet", "--ff-only", "next")
+        self.gate_once().check_returncode()
+        self.assertEqual(1, len(log.read_text().splitlines()))
+        self.assertEqual(["tools/dev/flutter-gate"], (self.home / "commands").read_text().splitlines())
+
+    def test_a_failure_before_the_push_is_recorded(self):
+        self.commit()
+        self.git(self.source, "checkout", "--quiet", "-b", "next")
+        broken = self.commit()
+        self.gate_commit(broken, "review").check_returncode()
+        self.assertEqual(["FAIL", broken], (self.home / "main-gate.log").read_text().split()[:2])
+
+    def test_a_commit_that_could_not_be_pushed_is_not_checked(self):
+        behind = self.commit()
+        self.commit()
+        for revision, words in ((behind, "doesn't contain main"), ("nowhere", "no such commit")):
+            result = self.gate_commit(revision)
+            self.assertEqual(2, result.returncode)
+            self.assertIn(words, result.stderr)
+        self.assertFalse((self.home / "main-gate.log").exists())
 
     def test_a_commit_without_the_flutter_checks_stops_the_gate(self):
         (self.source / "apps/flutter/pubspec.lock").unlink()

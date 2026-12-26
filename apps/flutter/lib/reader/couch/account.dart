@@ -11,14 +11,16 @@ import 'rows.dart';
 import 'side.dart';
 import 'xray.dart' show couchSidePadding;
 
-Future<AccountAction?> openCouchAccount(
+Future<void> openCouchAccount(
   BuildContext context,
   LibrarySession session,
-) => showCouchSide<AccountAction>(context, _Account(session), width: 560);
+  ValueChanged<AccountAction> show,
+) => showCouchSide<void>(context, _Account(session, show), width: 560);
 
 class _Account extends StatefulWidget {
-  const _Account(this.session);
+  const _Account(this.session, this.show);
   final LibrarySession session;
+  final ValueChanged<AccountAction> show;
 
   @override
   State<_Account> createState() => _AccountState();
@@ -32,7 +34,7 @@ class _AccountState extends State<_Account> {
     final words = context.words;
     CouchRow row(String title, IconData icon, AccountAction action) => CouchRow(
       title,
-      () => Navigator.pop(context, action),
+      () => widget.show(action),
       icon: icon,
       first: action == AccountAction.activity,
     );

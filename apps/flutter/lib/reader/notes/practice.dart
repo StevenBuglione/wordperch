@@ -6,6 +6,7 @@ import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'placed.dart';
 
 (String, String) recallPrompt(NoteFacts n, String fallback) {
   final entry = n.entry;
@@ -107,7 +108,7 @@ class _Round extends State<PracticeNotes> {
                 text(
                   [
                     card.book,
-                    if (card.location.isNotEmpty) card.location,
+                    if (card.location.isNotEmpty) card.placeIn(context.words),
                   ].join('  ·  '),
                   tv ? 26 : 17,
                   bold: true,

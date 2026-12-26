@@ -2,6 +2,7 @@ import '../../../data/note_changes.dart';
 import '../../../domain/proposal/local.dart';
 import '../../../domain/proposal/validation.dart';
 import '../../i18n/language.dart';
+import '../placed.dart';
 
 extension ProposalWords on ReaderStrings {
   String partName(String name) => switch (name) {
@@ -124,7 +125,7 @@ extension ProposalWords on ReaderStrings {
       '',
       notesProposalTextSelected,
       for (final n in selection.notes)
-        '- ${clip(n.headline, 120)}${n.location.isEmpty ? "" : " (${n.location})"}',
+        '- ${clip(n.headline, 120)}${n.location.isEmpty ? "" : " (${n.placeIn(this)})"}',
       if (result.changes.isNotEmpty) ...[
         '',
         notesProposalTextChanges,

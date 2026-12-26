@@ -350,6 +350,7 @@ async fn catalog_shelf<S: Services>(
         syncing: first.syncing,
         arriving: first.arriving,
         arriving_from: first.from,
+        silent_for_a_while: first.silent_for_a_while,
         ..shelf
     }))
 }

@@ -32,6 +32,8 @@ pub(super) struct BookOpen {
     sha256: String,
     revision: i32,
     layout: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    place_notice: Option<String>,
 }
 
 async fn live<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Option<(String, ProgressLocator)> {
@@ -117,6 +119,7 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
                     sha256,
                     revision,
                     layout: copy.layout.clone(),
+                    place_notice: copy.place_notice.clone(),
                 })
             })
         })

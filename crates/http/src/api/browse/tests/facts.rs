@@ -45,9 +45,7 @@ async fn every_list_says_a_books_length_and_the_readers_own_rating_and_finish() 
         let gate = one(&list, "gate");
         assert_eq!(gate["rating"], "loved", "{path}");
         assert_eq!(gate["finishedAt"], 900, "{path}");
-        if path != "home" {
-            assert_eq!(gate["words"], 91_400, "{path}");
-        }
+        assert_eq!(gate["words"], 91_400, "{path}");
     }
 }
 
@@ -60,7 +58,7 @@ async fn unknown_facts_and_another_readers_are_left_out() {
         for field in ["rating", "finishedAt"] {
             assert!(!salt.contains_key(field), "{path} says {field}");
         }
-        assert!(path == "home" || !salt.contains_key("words"), "{path} says words");
+        assert!(salt.get("words").is_none_or(Value::is_null), "{path} says words");
     }
 }
 

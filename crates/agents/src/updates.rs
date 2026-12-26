@@ -9,12 +9,25 @@ use crate::recipes::ImageRecipe;
 use crate::recipes::document::Document;
 use crate::supervisor::{BoxFuture, Clock};
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Helper {
+    pub label: &'static str,
+    pub sha256: String,
+}
+
+pub type HelperFn = Arc<dyn Fn() -> Option<Helper> + Send + Sync>;
+
+pub fn no_helper() -> HelperFn {
+    Arc::new(|| None)
+}
+
 #[derive(Clone)]
 pub struct HarnessPlan {
     pub recipe: ImageRecipe,
     pub source: ProgramSource,
     pub layout: LayoutFn,
     pub smoke: SmokeFn,
+    pub helper: HelperFn,
     pub unmanaged: bool,
 }
 
@@ -43,6 +56,7 @@ impl HarnessPlan {
                 let reasons = vec![smoke.clone()];
                 Box::pin(async move { reasons })
             }),
+            helper: no_helper(),
             unmanaged: false,
         }
     }
@@ -174,7 +188,20 @@ impl ImageUpdates {
     pub async fn mend(&self) {
         let _turn = self.turn.lock().await;
         for plan in (self.plans)() {
-            drop(self.put_right(&plan).await);
+            let repair = self.put_right(&plan).await;
+            if repair == Repair::Unneeded && self.has_an_old_helper(&plan).await {
+                drop(self.check(&plan, (self.clock)(), Ask::Tick).await);
+            }
+        }
+    }
+
+    async fn has_an_old_helper(&self, plan: &HarnessPlan) -> bool {
+        if matches!(plan.source, ProgramSource::Refused(_)) {
+            return false;
+        }
+        match (plan.helper)() {
+            Some(helper) => self.images.has_another_helper(&plan.recipe, &helper).await,
+            None => false,
         }
     }
 
@@ -316,8 +343,11 @@ impl ImageUpdates {
         let untrusted = self.images.untrusted(&program);
         let busy = !untrusted && (self.busy)(program.clone()).await;
         let asked = self.asked(&program, ask, busy);
-        let waits =
-            !asked && ask == Ask::Tick && self.only_when_allowed && self.images.current(&program).await.is_some();
+        let waits = !asked
+            && ask == Ask::Tick
+            && self.only_when_allowed
+            && self.images.current(&program).await.is_some()
+            && !self.has_an_old_helper(plan).await;
         let held = !asked && !untrusted && self.images.held(&program).as_ref() == Some(&plan.recipe.revision);
         let install = if ask == Ask::Queued {
             let Some(install) = self.installs.start_queued(&program) else {

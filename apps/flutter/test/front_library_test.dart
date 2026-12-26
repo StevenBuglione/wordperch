@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/offline/downloads.dart';
+import 'package:wordperch_playground/data/offline/kept_item.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/data/offline/saved_copy.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
@@ -26,6 +27,8 @@ class _Downloads extends Fake implements Downloads {
   _Downloads(this.books);
   @override
   final SavedBooks books;
+  @override
+  Future<List<KeptItem>> items() => books.list();
 }
 
 class _Server extends Fake implements Api {

@@ -24,6 +24,8 @@ import 'heard_book.dart';
 import 'recorded_facts.dart';
 import 'recorded_outside.dart';
 
+typedef HeardRest = ({int choice, DateTime at});
+
 class RecordedBook extends ChangeNotifier
     with HeardBook, RecordedFacts, ScoredBook
     implements Speaks {
@@ -66,6 +68,9 @@ class RecordedBook extends ChangeNotifier
   static const recordedRates = [.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0];
   static const saveEvery = Duration(seconds: 30);
   static const slow = Duration(milliseconds: 1200);
+  static const lookAgain = Duration(seconds: 2);
+  static const patience = Duration(minutes: 3);
+  static const _updated = ApiFailure(409, 'audiobook_changed');
   static const _unplayable = ApiFailure(415, 'audio_unplayable');
   static const _landing = Duration(seconds: 3);
 
@@ -89,6 +94,8 @@ class RecordedBook extends ChangeNotifier
   int _turn = 0, _moves = 0;
   bool _on = false, _ended = false, _interrupted = false, _closed = false;
   Timer? _slow, _landed, _stop, _timer, _saving;
+  HeardRest? _rests;
+  void Function(HeardRest? rest)? afterwards;
   late final _outside = RecordedOutside(this, output);
 
   void _open(AudiobookPlace? saved) {
@@ -107,6 +114,9 @@ class RecordedBook extends ChangeNotifier
   bool get canPause => _on;
   @override
   bool preparing = false;
+  @override
+  bool renewing = false;
+  bool _tried = false;
   @override
   String? error;
   @override
@@ -219,7 +229,7 @@ class RecordedBook extends ChangeNotifier
   }
 
   void _rest() {
-    _on = _interrupted = speaking.value = false;
+    _on = _interrupted = renewing = _tried = speaking.value = false;
     _saving?.cancel();
     _saving = null;
     _stop?.cancel();
@@ -233,19 +243,22 @@ class RecordedBook extends ChangeNotifier
     _loading = part;
     _await();
     try {
-      final ready = await output.load(AudiobookFile(shelf, id, part));
+      final ready = await output.load(shelf.sound(id, part, _journal.version));
       if (turn != _turn || _closed) return;
       _loading = null;
-      if (!ready) return _fail(_unplayable);
+      if (!ready) return await _settle(_unplayable);
     } on ApiFailure catch (failure) {
       if (turn != _turn || _closed) return;
       _loading = null;
       if (failure.code == 'music_changed') {
-        return _reload(otherwise: () => _fail(_unplayable));
+        return _reload(otherwise: () => unawaited(_settle(_unplayable)));
       }
-      return _fail(failure);
+      return failure.code == _updated.code
+          ? await _settle(failure)
+          : _fail(failure);
     }
     _loaded = part;
+    renewing = false;
     output
       ..volume(1)
       ..rate(rate);
@@ -263,12 +276,51 @@ class RecordedBook extends ChangeNotifier
     _notify();
   }
 
+  Future<ApiFailure?> _refusal(int part) async {
+    try {
+      await shelf.part(id, part, 0, 1);
+      return null;
+    } on ApiFailure catch (failure) {
+      return failure;
+    }
+  }
+
+  Future<void> _settle(ApiFailure failure) async {
+    _drop();
+    final turn = _turn, part = _at.part;
+    var waited = false;
+    for (var left = patience; left > Duration.zero; left -= lookAgain) {
+      final refusal = await _refusal(part);
+      if (turn != _turn || _closed) return;
+      final updated = refusal?.code == _updated.code;
+      final away = refusal?.unavailable ?? false;
+      if (!updated && !waited) {
+        if (away) return _fail(refusal!);
+        if (refusal != null || _tried) return _fail(failure);
+      }
+      if (!updated && !away) {
+        _tried = true;
+        return _reload(otherwise: _again);
+      }
+      if (!_on) return;
+      waited = true;
+      if (!renewing) {
+        renewing = true;
+        _notify();
+      }
+      await Future<void>.delayed(lookAgain);
+      if (turn != _turn || _closed || !_on) return;
+    }
+    _fail(_updated);
+  }
+
   Future<void> _broke() async {
     if (_loaded == null) return;
+    _drop();
     final turn = _turn;
     await _reload(
       otherwise: () {
-        if (turn == _turn) _fail(_unplayable);
+        if (turn == _turn) unawaited(_settle(_unplayable));
       },
     );
   }
@@ -305,6 +357,7 @@ class RecordedBook extends ChangeNotifier
       if (learned) _notify();
       return;
     }
+    _tried = false;
     final before = (chapterHere, _at.at ~/ 1000, preparing);
     _at = (part: part, at: at);
     if (_on) {
@@ -336,20 +389,22 @@ class RecordedBook extends ChangeNotifier
     setTimer(0);
     final next = recording.chapters.elementAtOrNull(index + 1);
     if (next == null) {
-      _finish();
+      _finish(goesOn: false);
       return;
     }
     _rest();
     _go((part: next.part, at: next.start));
   }
 
-  void _finish() {
+  void _finish({bool goesOn = true}) {
+    final rest = _rests;
     _rest();
     setTimer(0);
     _ended = true;
     _at = (part: _at.part, at: recording.lengths[_at.part] ?? _at.at);
     unawaited(_keep());
     _notify();
+    if (goesOn) afterwards?.call(rest);
   }
 
   void _over() {
@@ -439,16 +494,32 @@ class RecordedBook extends ChangeNotifier
   @override
   void setTimer(int choice) {
     if (!timers.contains(choice)) return;
-    _timer?.cancel();
+    _restAt(
+      choice > 0
+          ? (choice: choice, at: DateTime.now().add(Duration(minutes: choice)))
+          : null,
+    );
     sleep = choice;
-    if (choice > 0) {
-      _timer = Timer(Duration(minutes: choice), () {
-        sleep = 0;
-        pause();
-        _notify();
-      });
-    }
     _watchEnd();
+    _notify();
+  }
+
+  void _restAt(HeardRest? rest) {
+    _timer?.cancel();
+    _rests = rest;
+    if (rest == null) return;
+    sleep = rest.choice;
+    _timer = Timer(rest.at.difference(DateTime.now()), () {
+      sleep = 0;
+      _rests = null;
+      pause();
+      _notify();
+    });
+  }
+
+  void restLike(HeardRest? rest) {
+    if (rest == null) return;
+    _restAt(rest);
     _notify();
   }
 
@@ -550,6 +621,24 @@ class RecordedBook extends ChangeNotifier
       if (!stays) _again();
       unawaited(_keep());
     }
+    _notify();
+  }
+
+  Future<void> renew() async {
+    final AudiobookDetails now;
+    try {
+      now = await shelf.details(id);
+    } on ApiFailure catch (_) {
+      return;
+    }
+    if (_closed || now.version != _journal.version) return;
+    final lengths = recording.lengths;
+    book = now;
+    recording = recordingOf(now);
+    for (final (part, length) in lengths.indexed) {
+      if (length != null) recording.learn(part, length);
+    }
+    _watchEnd();
     _notify();
   }
 

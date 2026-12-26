@@ -1,13 +1,17 @@
 # [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub struct Report { pub found : usize , pub read : usize , pub remaining : usize , pub changed : bool , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Correction < 'a > { Title { chapter : u32 , title : & 'a str } , Start { chapter : u32 , start_ms : i64 } , Remove { chapter : u32 } , Undo , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Guard < 'a > { Revision { expected : i32 , operation : & 'a str } , Shown { expected : Option < i32 > } , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum State { Ready , Protected , Unreadable , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Edit < 'a > { pub version : & 'a str , pub revision : u32 , pub correction : Correction < 'a > , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct NewMusic < 'a > { pub choice : Option < Option < & 'a Choice > > , pub chapters : Option < & 'a [String] > , pub on : Option < bool > , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct NewPlace < 'a > { pub version : & 'a str , pub part : u32 , pub at_ms : i64 , pub device : Option < & 'a str > , pub guard : Guard < 'a > , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Page { pub offset : u32 , pub limit : u32 , }
 # [derive (Debug , Clone , Copy)] pub struct Asked < 'a > { pub reader : & 'a str , pub libraries : & 'a [String] , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub enum Corrected { Done (Chapters) , Changed , Refused , NotFound , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub enum Saved { Saved (Place) , Stale (Option < Place >) , Reused , OtherParts , NotFound , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Audiobook { pub listed : Listed , pub about : Option < String > , pub language : Option < String > , pub year : Option < u32 > , pub left_out : u32 , pub version : String , pub parts : Vec < Part > , pub chapters : Vec < Chapter > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Chapter { pub title : Option < String > , pub part : u32 , pub start_ms : i64 , pub end_ms : Option < i64 > , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Chapters { pub version : String , pub revision : u32 , pub chapters : Vec < Chapter > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Listed { pub id : String , pub library : String , pub title : String , pub authors : Vec < String > , pub series : Option < String > , pub narrator : Option < String > , pub state : State , pub length_ms : Option < i64 > , pub cover : bool , pub added_at : i64 , pub place : Option < Place > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Part { pub format : String , pub bytes : i64 , pub length_ms : Option < i64 > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Place { pub part : u32 , pub at_ms : i64 , pub heard_ms : Option < i64 > , pub revision : i32 , pub saved_at : i64 , pub saved_by : Option < String > , }
@@ -21,7 +25,9 @@ macro audiobooks_contract
 pub type Told = Option < Vec < Option < Recording > > > ;
 trait Audiobooks< D : Db >
 trait Audiobooks< D : Db >::fn audiobook (db : & D :: Conn , asked : Asked < '_ > , id : & str) -> Result < Option < Audiobook > , D :: Failure >
+trait Audiobooks< D : Db >::fn chapters (db : & D :: Conn , id : & str) -> Result < Option < Chapters > , D :: Failure >
 trait Audiobooks< D : Db >::fn choose_music (tx : & D :: Tx < '_ > , asked : Asked < '_ > , id : & str , new : NewMusic < '_ > , now : i64 ,) -> Result < Option < Chosen > , D :: Failure >
+trait Audiobooks< D : Db >::fn correct (tx : & D :: Tx < '_ > , id : & str , edit : Edit < '_ > , now : i64) -> Result < Corrected , D :: Failure >
 trait Audiobooks< D : Db >::fn cover (db : & D :: Conn , asked : Asked < '_ > , id : & str) -> Result < Option < Stored > , D :: Failure >
 trait Audiobooks< D : Db >::fn exported (db : & D :: Conn , reader : & str) -> Result < Vec < Kept > , D :: Failure >
 trait Audiobooks< D : Db >::fn forget (db : & D :: Conn , reader : & str , audiobooks : & [String]) -> Result < () , D :: Error >

@@ -94,12 +94,6 @@ fn draft(v: &Value) -> StudyDraft {
     }
 }
 
-fn compose(blocks: &[&str], questions: &[&str]) -> Option<(Vec<usize>, Vec<usize>)> {
-    wordperch_openui::compose(blocks, questions)
-        .ok()
-        .map(|c| (c.blocks, c.questions))
-}
-
 #[test]
 fn study_pages_match_the_vectors() {
     let asked = fixture("ask.json");
@@ -120,7 +114,6 @@ fn study_pages_match_the_vectors() {
                     &sources,
                     d,
                     Progress::new(&record, record.complete),
-                    compose,
                 )
                 .wire(Mode::Full)
             };
@@ -203,7 +196,6 @@ fn a_chosen_model_is_never_replaced_by_computed_study() {
                 &sources,
                 d,
                 Progress::new(&record, record.complete),
-                compose,
             )
         };
         let computed = page(None);
@@ -245,7 +237,6 @@ fn a_model_quiz_keeps_its_good_questions_and_drops_the_rest() {
         &sources,
         Some(&draft),
         Progress::new(&record, record.complete),
-        compose,
     );
     assert_eq!(page.questions.len(), 1);
     assert!(page.questions.iter().all(|q| q.ai));

@@ -15,8 +15,12 @@ use wordperch_testkit::large::Library;
 
 #[path = "large_library/ages.rs"]
 mod ages;
+#[path = "large_library/feeds.rs"]
+mod feeds;
 #[path = "large_library/home_rows.rs"]
 mod home_rows;
+#[path = "large_library/offline.rs"]
+mod offline;
 #[path = "large_library/paging.rs"]
 mod paging;
 #[path = "large_library/server.rs"]

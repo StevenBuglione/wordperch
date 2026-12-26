@@ -218,13 +218,13 @@ void twoReaders(
           await device.arrive(device.ann);
           expect(
             (await device.look(device.ann)).books,
-            same || waiting || !listed ? ['harbor'] : isEmpty,
+            waiting || !listed ? ['harbor'] : isEmpty,
           );
           await device.leave();
           await device.arrive(device.ann);
           expect(
             (await device.look(device.ann)).books,
-            same || waiting || !listed ? ['harbor'] : isEmpty,
+            waiting || !listed ? ['harbor'] : isEmpty,
           );
           reset();
         }

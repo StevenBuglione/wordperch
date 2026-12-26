@@ -207,6 +207,33 @@ That first line comes before the model answers anything, so this is the time to 
 
 The first question also starts the bridge to WordPerch's tools. For Claude, 2.3 and 2.5 seconds passed before that bridge existed. What took them wasn't measured. Claude's program starts twice for each answer, once only to check the sign-in. A higher priority for the server's own processes changed the median from 1.3 to 1.2 seconds for Claude and from 1.3 to 1.5 for ChatGPT, which is no clear gain.
 
+**What was done about it.** Claude's sign-in result is kept for a few minutes, and a chat that opens [gets its account ready](providers.md#ready-before-the-first-question). Neither starts the real program before a question. Whether that is worth doing has to be measured with the real programs first:
+
+| To measure | How | Requests |
+| --- | --- | --- |
+| Start of Claude Code and Codex to their first line, on an idle and on a busy computer | Start each in its container without a question | 0, if the proxy's log shows that nothing left |
+| Whether a started program waits for its question without contacting the provider, and for how long | The same start, with the proxy's log read after ten minutes | 0 |
+| Memory of a program that waits | The same start, read from the container | 0 |
+| Whether the token, model and instructions, which are given at the start, still fit when the question comes | Read from the code, then the question below | 0 |
+| Which hosts `claude auth status` contacts when it has a network | One start | 0 |
+| Whether a program that waited answers, and how much sooner | One question to each program that waited, compared with the times above | 2 |
+
+That is 2 requests, one for each program. A comparison on the same day needs one more question for each, 4 in all. If the proxy's log shows that a start contacts the model by itself, each of those starts counts as a request too, and starting early is ruled out. Each run needs the owner's approval.
+
+#### Claude's check without a network
+
+The early check starts the real `claude auth status`, so on December 26 it was timed with Claude Code 2.1.337. It ran in the sandbox an answer gets, with no network, no account and a Podman store made for the test. The sign-in files were invented. Each case ran five times, one after the other, on a computer at a load of 42 to 45.
+
+| Sign-in | From start to end | With making the container | Its answer |
+| --- | --- | --- | --- |
+| None | 0.8 to 1.1 s | 1.2 to 1.6 s | Signed out |
+| Invented, still valid | 1.0 to 2.0 s | 1.4 to 2.5 s | Signed in with a Claude plan |
+| Invented, expired an hour ago | 0.7 to 1.5 s | 1.0 to 2.9 s | Signed in with a Claude plan |
+
+- It answers without a network, from the file alone. It therefore shows whose plan pays, but not whether Anthropic still accepts the sign-in. The question finds that out.
+- It takes longer than anyone should wait, so [a question never waits for it](providers.md#ready-before-the-first-question).
+- The containers were made with Podman's command line, which is slower than the server's own connection to Podman.
+
 ## Using Explain, Recap and Quiz
 
 ### Personal recap (#61)
@@ -276,7 +303,7 @@ TV marks a quotation opened from Notes or a study answer only when the words mat
 - Home shows due flashcards in **Since you last read** when the row is enabled. Selecting the count opens the round. The due button in Notes uses the current filters. Choose **Note options → Practice all** for unscheduled practice. On a paired display the schedule belongs to the pairing reader.
 - **Reveal answer** shows the answer and, when space permits, the quoted evidence. **Again** schedules a review in ten minutes and restarts the interval. **Got it** moves through 1, 3, 7, 14 and 30 days. The interval starts when the server accepts the grade. Missed reviews come before new cards. These self-grades are independent of quiz results.
 - If connectivity drops during a round, the device saves only the card handle, revision, operation ID and self-grade. It retries for that server and reader or display. The device can finish an already loaded round offline. Starting a new round needs the notebook from the server. A conflict keeps the newer server state. A removed or edited card cannot receive a grade queued for its old version.
-- In Notes on a phone, tablet or the web, choose **Select notes**, pick your own notes or highlights and choose **Suggest for N**. The review lists the selected range with each note's words and passage. It says where the words go before anything is asked for. Only **Suggest changes** asks, once. Opening, scrolling or returning to the review asks for nothing. The suggestion is a closed OpenUI layout of `Link`, `Title`, `Tag`, `Summary` and `Flashcard` components. Each is checked against the selection before it shows. A component that is unknown, cites or targets an unselected note, edits a saved explanation, recap or card, has a malformed tag or title, or gives an answer the cited notes don't contain is listed under **Not shown** without its text. The rest still show. An unreadable layout shows none.
+- In Notes on a phone, tablet or the web, choose **Select notes**, pick your own notes or highlights and choose **Suggest for N**. The review lists the selected range with each note's words and passage. It says where the words go before anything is asked for. Only **Suggest changes** asks, once. Opening, scrolling or returning to the review asks for nothing. The suggestion is a closed layout of `Link`, `Title`, `Tag`, `Summary` and `Flashcard` components. Each is checked against the selection before it shows. A component that is unknown, cites or targets an unselected note, edits a saved explanation, recap or card, has a malformed tag or title, or gives an answer the cited notes don't contain is listed under **Not shown** without its text. The rest still show. An unreadable layout shows none.
 - Every change adds words and never rewrites them. A title goes before the note, a tag or link after it, and a summary or flashcard becomes a new note on the selected passage. Each change shows the note before and after, with the added words marked, and the notes it comes from. **Show as text** gives the whole suggestion as plain text. Nothing is included until you turn a change on. **Apply** writes only the included changes, each against the revision you saw. **Reject** writes nothing. If a note changed elsewhere, the change stops and shows the newer words. **Add to the newer version** puts the change on them, and **Keep it as it is** writes nothing. If the connection drops, what the server took is kept and **Try again** sends only the rest. A new note keeps the id the device chose, so a lost reply never makes two. **Undo** restores each note's earlier revision as a new revision and removes a new note. If a note changed after the change was applied, Undo leaves it alone and points to **Note history**. Today WordPerch makes the suggestion itself on the device, from the selected notes alone, with no model. A model proposer must pass the same checks and its disclosure is shown before and after. Paired TVs can't change notes, so selection is hidden there.
 - Older notebook edits used one unassigned local queue. **Settings → Library and server → Unassigned changes** offers explicit recovery on the original device. Use the original account and server. New note changes use a separate queue per server and reader. Those edits contain note text, unlike the review queue. If a delayed edit conflicts, open the book. **Keep mine** applies to the version shown. **Keep synced** discards only this draft. Swipe down or choose **Decide later** to return to the page. **Compare note edits** reopens both versions. In the Notes editor, dismissing the comparison returns to the unsaved draft. A newer change requires a fresh decision.
 - Open web tabs share the offline queues. Every queue edit checks a shared sequence number in IndexedDB before reading the local queue. A tab that sees an older copy waits for the latest write. If visibility or storage cannot be confirmed, the change stays open for retry. The sequence contains no reader identifier or content. Web Locks also coordinate submissions where available. The server checks the expected reader or display, operation ID and revision on queued writes. Older clients and servers may lack these safeguards. Close older tabs before upgrading and let queued changes finish before downgrading or clearing site data.

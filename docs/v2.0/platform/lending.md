@@ -42,12 +42,19 @@ A borrowed book's detail has `loan` (`lender`, `dueAt`, `canRenew`). Home has a 
 - **Home**: the Borrowed row comes before Recently added, since a loan has a due date. It can be moved or hidden like the other rows, and a device with a saved order gets it at the end.
 - **TV**: shows borrowed books and the loan line, but doesn't lend, renew or give back.
 
+## Alternatives considered
+
+- **Give the borrower access to the library.** The owner can already do that, and it opens every book in it. Lending is for one book and ends by itself.
+- **Send the borrower the file.** It couldn't be taken back, and the lender's library may not allow it.
+- **One reader at a time**, as with a paper book. The lender keeps reading while the book is lent: this is one household, and a lock would only get in the way.
+- **Terms for each library.** No library plugin says yet whether its books may be lent. The owner's switch is for the whole household, and whoever lends decides for their own library. A library with terms of its own needs a rule here first.
+- **Asking for a book in the app.** That would have to show readers what others have, which the lender's library may keep from them. It's later work; until then they ask in person.
+
 ## Verification
 
-- The conformance suite's "a book is lent, and lending refuses in order" (`crates/conformance/src/suite/books.rs`) covers lending and its refusals with synthetic readers through a stand-in Kavita.
-- `crates/http/src/api/catalog/scheduled/tests/lending.rs` lends between two libraries: a borrower with no link to the lender's library sees the book on Home and gives it back, and the borrower's age limit holds, also when a rating changes later.
-- `crates/server/tests/large_library/ages.rs` checks that every list keeps to the borrower's limit.
+- `crates/http/src/api/catalog/scheduled/tests/lending.rs` lends across two libraries, with the borrower in only one of them: Home, age limits, copies, the refused file, what the lender sees, and the notes that stay.
+- The conformance suite lends with synthetic readers through a stand-in Kavita: "a book is lent, and lending refuses in order" (`crates/conformance/src/suite/books.rs`), renewing once, returning and recalling (`annotations/highlights.rs`), and the lender losing access (`detail.rs`).
 - `crates/library/tests/loans.rs` covers renewing once, ending when due, Inbox notes and the owner's switch, against the real schema.
 - `crates/store/tests/continuity.rs` checks that loans survive every upgrade.
-- `apps/flutter/test/book_menu_test.dart` and `book_menu_rows_test.dart` cover the menu's loan page and giving a book back, and `wide_book_test.dart` the loan line on the book page.
-- `tests/integration/flutter_loans.py` goes through lending, renewing, giving back and recalling in the web reader, and checks that a borrowed book can't be downloaded or kept on the device. It needs a browser, so it is run by hand.
+- `tests/integration/flutter_loans.py` lends, renews, returns and recalls in a real browser, at the sizes of a tablet and a phone. A borrowed book offers no download and can't be kept on the device.
+- `apps/flutter/test/wide_book_test.dart` and `book_menu_test.dart` cover the loan line and the menu.

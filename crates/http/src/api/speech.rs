@@ -19,6 +19,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, trusted, untrusted};
 use super::reading::signed_in;
 use super::support::error;
+use super::tv::lent;
 use crate::Services;
 
 const SERVER: &str = "server";
@@ -177,8 +178,13 @@ async fn allowed<S: Services>(api: &Arc<Api<S>>, reader: &str, found: &[Found]) 
     Ok(agreed.await?)
 }
 
-async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Response, Stop> {
+fn withheld(paid_by: PluginPayer, lent: bool) -> bool {
+    !lent && paid_by == PluginPayer::Reader
+}
+
+async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str, tv: Option<&str>) -> Result<Response, Stop> {
     let found = everyone(api, reader).await?;
+    let lent = lent::may_ask(api, tv).await.is_ok();
     let agreed = allowed(api, reader, &found).await?;
     let speakers = found
         .into_iter()
@@ -189,7 +195,8 @@ async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Response
             destination: one.destination,
             kept: one.kept,
             paid_by: one.paid_by,
-            allowed,
+            allowed: allowed && !withheld(one.paid_by, lent),
+            not_on_this_tv: withheld(one.paid_by, lent).then_some(true),
             word_times: Some(one.speaker.word_times()),
         })
         .collect();
@@ -198,7 +205,7 @@ async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Response
 
 async fn speakers<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
-    listed(api, &reader.grant.id).await
+    listed(api, &reader.grant.id, reader.device.as_deref()).await
 }
 
 async fn consent<S: Services>(api: &Arc<Api<S>>, call: &mut Call, speaker: String) -> Result<Response, Stop> {
@@ -225,7 +232,7 @@ async fn consent<S: Services>(api: &Arc<Api<S>>, call: &mut Call, speaker: Strin
         })
     })
     .await?;
-    listed(api, &principal).await
+    listed(api, &principal, None).await
 }
 
 async fn voices<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, speaker: &str) -> Result<Response, Stop> {

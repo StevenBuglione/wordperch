@@ -667,7 +667,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         unawaited(read(book, place, null, false, null, null, null, null, way));
     session.takeHanded = (tv) =>
         unawaited(openHanded(context, session, tv, notesDoors()));
-    session.playRecording = (book) => unawaited(playRecording(book));
+    session
+      ..playRecording = ((book) => unawaited(playRecording(book)))
+      ..followRecording = door.follow;
     session.catchUpOn = (book) => unawaited(catchUp(book));
     session.keepDocked = (book) async {
       final player = listening.item?.voice;
@@ -1279,20 +1281,22 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         const ReaderLocation(['settings'], 'Settings'),
       );
     }
-    final couch = displayOf(context).couch;
-    final item = couch
-        ? await openCouchAccount(context, session)
-        : await chooseAccountAction(
-            context,
-            widget.reader.name,
-            tv: session.api.isDisplay,
-          );
+    if (displayOf(context).couch) {
+      return openCouchAccount(
+        context,
+        session,
+        (item) => unawaited(_couchAccount(item)),
+      );
+    }
+    final item = await chooseAccountAction(
+      context,
+      widget.reader.name,
+      tv: session.api.isDisplay,
+    );
     if (!mounted) return;
     if (item == AccountAction.notes) {
       Navigator.of(context).popUntil((route) => route.isFirst);
       tab(Destination.notebook, reopen: true);
-    } else if (item == AccountAction.inbox && couch) {
-      await showPage<void>(context, CouchNews(session, open));
     } else if (item == AccountAction.inbox) {
       await openPreference<void>(
         context,
@@ -1300,12 +1304,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         location: const ReaderLocation(['inbox'], 'Inbox'),
       );
     } else if (item == AccountAction.activity) {
-      await showPage<void>(
-        context,
-        couch ? CouchActivity(session, open) : ActivityPage(session, open),
-      );
-    } else if (item == AccountAction.settings && couch) {
-      await couchSettings();
+      await showPage<void>(context, ActivityPage(session, open));
     } else if (item == AccountAction.settings) {
       await openSettingsMenu(
         context,
@@ -1328,6 +1327,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       await signOutReader(context, session, widget.exit);
     }
   }
+
+  Future<void> _couchAccount(AccountAction item) => switch (item) {
+    AccountAction.activity => showPage(context, CouchActivity(session, open)),
+    AccountAction.inbox => showPage(context, CouchNews(session, open)),
+    AccountAction.settings => couchSettings(),
+    AccountAction.exit => signOutReader(context, session, widget.exit),
+    _ => Future.value(),
+  };
 
   CatalogBook? lastBook;
 

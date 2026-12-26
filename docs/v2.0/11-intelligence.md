@@ -20,7 +20,7 @@ The baseline is the working tree on `codex/premium-reader` at `c117cdd`, includi
 
 | Start here | What it specifies |
 | --- | --- |
-| [Reader experience](#reader-experience) | Setup, defaults, personalization, OpenUI and device behavior |
+| [Reader experience](#reader-experience) | Setup, defaults, personalization, cards and device behavior |
 | [Implementation sequence](#implementation-sequence) | Work packets, prerequisites, ownership and completion checks |
 | [Integration contracts](intelligence/contracts.md) | Code map, execution boundaries, request flow, routes, migrations and failures |
 | [Provider integrations](intelligence/providers.md) | Official account flows, actual restrictions, model discovery and provider-specific acceptance |
@@ -73,7 +73,7 @@ Use a quiet, accessible model button inside the active task. The picker groups f
 | Notes and Home | Show unanswered questions, an unfinished quiz, review due and saved explanations. Suggest links between selected notes and preview changes. | Read existing records on open. No model call on scroll or refresh. Keep suggestions separate until accepted, with undo and edit conflict handling. |
 | Library enrichment | An authorized curator previews the exact books, stages, destination, cost and audience before running or scheduling. | Separate authorized service credentials and job policy. Never use the last reader's connection. Keep shared fields subject to downstream spoiler review. |
 
-OpenUI composes native, approved views. Add one small component family at a time with a source contract, action allowlist, focus order, spoken equivalent, loading state, reduced-motion behavior and plain-text fallback. The model may propose a bounded layout. WordPerch owns the evidence, controls, writes and navigation. See [validation and study continuity](intelligence/contracts.md#results-and-study-continuity).
+Cards are native, approved views. A2UI is their only format ([#312](https://github.com/StevenBuglione/wordperch/issues/312)). Add one small component family at a time with a source contract, action allowlist, focus order, spoken equivalent, loading state, reduced-motion behavior and plain-text fallback. The model may propose a bounded layout. WordPerch owns the evidence, controls, writes and navigation. See [validation and study continuity](intelligence/contracts.md#results-and-study-continuity).
 
 ### Device behavior
 

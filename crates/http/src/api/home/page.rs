@@ -405,6 +405,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         no_library: ask.libraries.is_empty(),
         arriving: ask.first.arriving,
         arriving_from: ask.first.from.clone(),
+        silent_for_a_while: ask.first.silent_for_a_while,
     })
 }
 

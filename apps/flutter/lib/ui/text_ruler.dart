@@ -12,6 +12,8 @@ typedef _Face = ({
   bool book,
 });
 
+const _smallest = .7;
+
 class TextRuler {
   TextRuler(BuildContext context)
     : scaler = MediaQuery.textScalerOf(context),
@@ -55,6 +57,10 @@ class TextRuler {
     }
     return true;
   }
+
+  bool _eachSurelyFits(String words, _Face face, double room) =>
+      _latin(words) &&
+      words.split(' ').every((word) => _surelyOneLine(word, face, room));
 
   Size _lay(String words, _Face face) {
     _painter
@@ -151,9 +157,17 @@ class TextRuler {
     double tracking = 0,
     bool book = false,
   }) {
+    if (_eachSurelyFits(words, (
+      size: size,
+      weight: weight,
+      tracking: tracking,
+      height: 1.26,
+      book: book,
+    ), room)) {
+      return 1;
+    }
     final scaled = scaler.scale(size);
-    if (scaled <= size * 1.2) return 1;
-    final least = size / scaled;
+    final least = size / scaled * _smallest;
     final widest = _widest(words, size, scaler, weight, tracking, book);
     if (widest <= room) return 1;
     final close = math.max(room / widest * .98, least);

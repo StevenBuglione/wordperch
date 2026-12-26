@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -27,6 +29,7 @@ class AudiobookServer {
   AudiobookServer({this.display = false});
   final bool display;
   String version = 'v1', state = 'ready';
+  String id = 'night-ferry', title = 'The Night Ferry';
   List<Json> parts = [file(1000, 60000), file(2000, 40000)];
   List<Json> chapters = [
     chapter(0, 0, title: 'The Pier'),
@@ -35,8 +38,41 @@ class AudiobookServer {
   ];
   Json? place;
   int leftOut = 0;
-  bool away = false, losesReply = false, hidesDetails = false;
+  bool away = false, losesReply = false, hidesDetails = false, renews = false;
   final saves = <http.Request>[];
+  final asked = <({int part, int from, int to})>[];
+  int breaksAfter = -1;
+  String reader = 'alice';
+  String? refusal;
+  String tag = '"one"';
+
+  Uint8List sound(int part) => Uint8List.fromList([
+    for (var i = 0; i < (parts[part]['bytes'] as int); i++)
+      (i * 7 + part + tag.length) % 256,
+  ]);
+
+  http.Response _part(http.Request request, int part) {
+    if (renews) return _json({'code': 'audiobook_changed'}, 409);
+    if (breaksAfter == 0) throw http.ClientException('broken');
+    breaksAfter--;
+    final span = RegExp(
+      r'bytes=(\d+)-(\d+)',
+    ).firstMatch(request.headers['range'] ?? request.headers['Range'] ?? '')!;
+    final whole = sound(part);
+    final from = int.parse(span[1]!);
+    final to = math.min(int.parse(span[2]!), whole.length - 1);
+    asked.add((part: part, from: from, to: to));
+    return http.Response.bytes(
+      whole.sublist(from, to + 1),
+      206,
+      headers: {
+        'content-range': 'bytes $from-$to/${whole.length}',
+        'content-type': 'audio/mpeg',
+        'etag': tag,
+      },
+    );
+  }
+
   final _receipts = <String, Json>{};
 
   late final api = Api(
@@ -57,9 +93,9 @@ class AudiobookServer {
       };
 
   Json get book => {
-    'id': 'night-ferry',
+    'id': id,
     'library': 'folder-1',
-    'title': 'The Night Ferry',
+    'title': title,
     'authors': ['Mara Ellison'],
     'narrator': 'Jonah Reed',
     'state': state,
@@ -74,7 +110,7 @@ class AudiobookServer {
   Future<http.Response> answer(http.Request request) async {
     if (away) throw http.ClientException('away');
     final path = request.url.pathSegments;
-    if (path.last == 'night-ferry') {
+    if (path.last == id) {
       if (hidesDetails) return http.Response('', 503);
       return _json({
         'audiobook': book,
@@ -86,7 +122,20 @@ class AudiobookServer {
         'chapters': chapters,
       });
     }
-    if (path.last != 'place') return http.Response('', 404);
+    if (int.tryParse(path.last) case final part?) return _part(request, part);
+    if (path.last == 'me') {
+      return _json({
+        'id': reader,
+        'role': 'reader',
+        'name': reader,
+        'permissions': <String, bool>{},
+      });
+    }
+    if (path.last != 'place') {
+      return refusal == null
+          ? http.Response('', 404)
+          : _json({'code': refusal}, 404);
+    }
     if (request.method == 'GET') {
       return place == null ? http.Response('', 204) : _json(place!);
     }

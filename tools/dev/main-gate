@@ -4,6 +4,9 @@
 #
 #   tools/dev/main-gate [machine]          # keep checking each new main commit (default machine: venus)
 #   tools/dev/main-gate --once [machine]   # check the current main commit, then stop
+#   tools/dev/main-gate --commit REV [machine]   # check a commit before it is pushed, then stop
+#
+# A commit that passed with --commit and becomes main unchanged is not checked again.
 #
 # One line per checked commit goes to ~/.cache/wordperch/main-gate.log:
 #   PASS|FAIL <commit> <time> <minutes>m <subject> | <failed lanes>
@@ -12,11 +15,12 @@
 # The gate's checkout is ~/.cache/wordperch/main-gate.
 # It checks nothing while this computer has less than 5 GB free there (MAIN_GATE_MIN_FREE_GB).
 set -uo pipefail
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
-once=
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
+once= wanted=
 case ${1:-} in
   -h|--help) usage; exit 0 ;;
   --once) once=1; shift ;;
+  --commit) once=1; wanted=${2:?main-gate: --commit needs a commit}; shift 2 ;;
   -*) echo "main-gate: unknown option $1" >&2; usage >&2; exit 2 ;;
 esac
 machine=${1:-venus}
@@ -32,6 +36,12 @@ mkdir -p "$home"
 exec 9>"$home/main-gate.lock"
 flock -n 9 || { echo "main-gate: another gate is already running (see $home/main-gate.lock)" >&2; exit 75; }
 git -C "$repo" fetch -q origin main || exit 1
+if [[ -n $wanted ]]; then
+  wanted=$(git -C "$repo" rev-parse --verify --quiet "$wanted^{commit}") ||
+    { echo "main-gate: no such commit here" >&2; exit 2; }
+  git -C "$repo" merge-base --is-ancestor FETCH_HEAD "$wanted" ||
+    { echo "main-gate: that commit doesn't contain main, so it couldn't be pushed" >&2; exit 2; }
+fi
 [[ -d $gate ]] || git -C "$repo" worktree add -q --detach "$gate" origin/main || exit 1
 # Use the tracked source at this commit, never leftover files in a remote build directory.
 receipt='^WordPerch Flutter checks passed$'
@@ -100,13 +110,14 @@ check_commit() {
 }
 while :; do
   git -C "$gate" fetch -q origin main || exit 1
-  head=$(git -C "$gate" rev-parse --verify FETCH_HEAD) || exit 1
+  head=${wanted:-$(git -C "$gate" rev-parse --verify FETCH_HEAD)} || exit 1
   if [[ $head != "$(awk 'END { print $2 }' "$log" 2>/dev/null)" ]]; then
     if ! has_room; then
       [[ -z $once ]] || exit 1
       sleep 60
       continue
     fi
+    git -C "$gate" cat-file -e "$head^{commit}" 2>/dev/null || git -C "$gate" fetch -q "$repo" "$head" || exit 1
     git -C "$gate" checkout -q --detach "$head" || exit 1
     has_checks || exit 1
     out=$home/main-gate-${head:0:8}.out
