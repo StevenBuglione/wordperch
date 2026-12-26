@@ -7,6 +7,7 @@ import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/kept_recordings.dart';
 import '../data/offline/sound_keeper.dart';
+import '../ui/row_ring.dart';
 import 'components.dart';
 import 'download_controls.dart';
 import 'i18n/language.dart';
@@ -179,20 +180,24 @@ class _KeepRecording extends State<KeepRecording> {
     builder: (context, _) {
       if (!keep.offered) return const SizedBox.shrink();
       final words = context.words;
-      return SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: Text(
-          keep.alone ? words.settingsFeatureKeep : words.libraryKeepRecording,
+      return RowRing(
+        beyond: 12,
+        (focused) => SwitchListTile.adaptive(
+          onFocusChange: focused,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            keep.alone ? words.settingsFeatureKeep : words.libraryKeepRecording,
+          ),
+          subtitle: Text(
+            keep.keeper == null
+                ? words.libraryKeepBrowser
+                : keep.said(words) ?? words.libraryKeepListen,
+          ),
+          value: keep.saved != null || keep.progress != null,
+          onChanged: keep.asking || keep.keeper == null
+              ? null
+              : (_) => unawaited(keep.change(context)),
         ),
-        subtitle: Text(
-          keep.keeper == null
-              ? words.libraryKeepBrowser
-              : keep.said(words) ?? words.libraryKeepListen,
-        ),
-        value: keep.saved != null || keep.progress != null,
-        onChanged: keep.asking || keep.keeper == null
-            ? null
-            : (_) => unawaited(keep.change(context)),
       );
     },
   );
