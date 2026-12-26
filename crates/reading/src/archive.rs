@@ -324,8 +324,7 @@ fn notes<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     let mut statement = db.prepare_cached(concat!(
         "SELECT id, book_id, edition_id, href, start_offset, end_offset, quote, body, ",
         printed!("reader_note", "start_offset"),
-        ", created_at, updated_at, author
-         FROM reader_note WHERE principal_id=? ORDER BY book_id, href, start_offset"
+        ", created_at, updated_at, author FROM reader_note WHERE principal_id=? ORDER BY book_id, href, start_offset"
     ))?;
     let mut rows = statement.query([principal])?;
     let mut out = Vec::new();
@@ -356,16 +355,14 @@ fn bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
     let mut statement = db.prepare_cached(concat!(
         "SELECT book_id, edition_id, href, utf16_offset, excerpt, ",
         printed!("reader_bookmark", "utf16_offset"),
-        ", created_at FROM reader_bookmark
-         WHERE principal_id=? ORDER BY book_id, href, utf16_offset"
+        ", created_at FROM reader_bookmark WHERE principal_id=? ORDER BY book_id, href, utf16_offset"
     ))?;
     let mut rows = statement.query([principal])?;
     let mut out = Vec::new();
     while let Some(r) = rows.next()? {
         let edition: String = r.get(1)?;
-        let offset = int(r.get(3)?);
         out.push(Bookmark {
-            anchor: names.anchor::<L>(r.get(0)?, &edition, r.get(2)?, offset, offset)?,
+            anchor: names.anchor::<L>(r.get(0)?, &edition, r.get(2)?, int(r.get(3)?), int(r.get(3)?))?,
             excerpt: r.get(4)?,
             chapter: r.get::<_, Option<i64>>(5)?.map(int),
             created_at: r.get(6)?,

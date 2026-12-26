@@ -85,7 +85,7 @@ pub struct AiSpaceNote {
     pub quote: String,
     #[wire(description = "What the reader wrote, up to 300 characters; empty for a highlight.")]
     pub text: String,
-    #[wire(description = "The chapter's number, counted from the start of the book.")]
+    #[wire(description = "The number the book prints for this chapter. Left out where it prints none.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub chapter: Option<i64>,

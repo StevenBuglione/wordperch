@@ -39,6 +39,11 @@ impl Desk {
                     [book, section, &"word ".repeat(400)],
                 );
             }
+            stocked.run(
+                "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+                 VALUES(?,'a',0,2000,3,1,1,0)",
+                [book],
+            );
         }
         Self { stocked }
     }
@@ -85,7 +90,7 @@ async fn home_brings_back_one_older_highlight_and_keeps_it_all_day() {
         shown,
         json!({
             "id": "old", "quote": "quote old", "bookId": "one", "bookTitle": "one", "author": "Mae Linden",
-            "chapter": 2, "href": "a#5", "createdAt": created
+            "chapter": 3, "href": "a#5", "createdAt": created
         })
     );
     for id in ["older", "oldest"] {

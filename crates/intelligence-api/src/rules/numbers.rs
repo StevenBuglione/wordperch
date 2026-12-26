@@ -1,7 +1,6 @@
 use serde::Serialize;
 use wordperch_content::contents::{Contents, Entry};
 use wordperch_core::reading::at;
-use wordperch_reading_api::printed::Begins;
 
 use super::returning::Spot;
 use super::scope::{Passage, Scope, paragraphs};
@@ -9,9 +8,12 @@ use super::text::{int, trimmed};
 
 mod names;
 mod printed;
+mod stretches;
 
 pub use names::{Name, Names};
 use printed::printed;
+pub use stretches::Size;
+use stretches::beside;
 
 pub const RULE: i64 = 1;
 const DEEPEST: u8 = 2;
@@ -32,6 +34,8 @@ pub struct Chapter {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Division {
     at: At,
+    title: String,
+    listed: bool,
     chapter: Option<Chapter>,
 }
 
@@ -75,11 +79,17 @@ fn divisions(entries: &[(At, &Entry)]) -> Vec<Division> {
     let shown: Vec<_> = entries.iter().filter(|(_, entry)| entry.depth <= depth).collect();
     let same = shown.chunk_by(|a, b| a.0 == b.0).filter_map(|same| {
         let own = same.iter().filter(|(_, entry)| entry.depth == depth);
-        let mut found = own.filter_map(|(_, entry)| printed(&entry.title));
-        let only = found.next().filter(|_| found.next().is_none());
+        let found: Vec<_> = own
+            .filter_map(|(_, entry)| Some((printed(&entry.title)?, &entry.title)))
+            .collect();
+        let listed = !found.is_empty() || same.iter().any(|(_, entry)| beside(&entry.title));
+        let only = <[_; 1]>::try_from(found).ok().map(|[only]| only);
+        let (at, last) = same.last()?;
         Some(Division {
-            at: same.first()?.0,
-            chapter: only.map(|title| Chapter {
+            at: *at,
+            title: only.as_ref().map_or(&last.title, |(_, title)| *title).clone(),
+            listed,
+            chapter: only.map(|(title, _)| Chapter {
                 number: title.number,
                 title: title.name,
             }),
@@ -111,40 +121,6 @@ impl<'a> Numbers<'a> {
         let place = (self.contents?.section(href)?, usize::try_from(offset).ok()?);
         let after = self.divisions.partition_point(|division| division.at <= place);
         self.divisions.get(after.checked_sub(1)?)
-    }
-
-    pub fn begins(&self) -> Vec<(String, i32, Option<i32>)> {
-        let number = |division: &Division| division.chapter.as_ref().map(|chapter| chapter.number);
-        let mut begins = Vec::new();
-        for (section, href) in self
-            .contents
-            .iter()
-            .flat_map(|contents| contents.sections().iter().enumerate())
-        {
-            if self.is_empty() {
-                break;
-            }
-            let after = self.divisions.partition_point(|division| division.at.0 < section);
-            let own = self
-                .divisions
-                .iter()
-                .skip(after)
-                .take_while(|division| division.at.0 == section);
-            let own: Vec<_> = own.map(|own| (int(own.at.1), number(own))).collect();
-            if own.first().is_none_or(|(offset, _)| *offset > 0) {
-                let before = after.checked_sub(1).and_then(|at| self.divisions.get(at));
-                begins.push((href.clone(), 0, before.and_then(number)));
-            }
-            begins.extend(own.into_iter().map(|(offset, number)| (href.clone(), offset, number)));
-        }
-        begins
-    }
-
-    pub fn chapters(&self) -> Vec<Begins> {
-        let begins = self.begins().into_iter();
-        begins
-            .map(|(href, offset, number)| Begins { href, offset, number })
-            .collect()
     }
 
     pub fn at(&self, href: &str, offset: i32) -> Option<&Chapter> {

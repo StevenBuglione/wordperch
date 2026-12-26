@@ -1,6 +1,7 @@
 use wordperch_content::contents::PageMark;
 use wordperch_intelligence_api::rules::numbers::RULE;
-use wordperch_reading_api::printed::Printed as _;
+use wordperch_library_api::catalog::states::States as _;
+use wordperch_reading_api::printed::{Printed as _, Stretch, files_hold_several};
 
 use super::super::numbers::next;
 use super::{Contents, Prepared, keep, of_edition};
@@ -75,10 +76,11 @@ async fn several_chapters_in_one_file_each_keep_their_printed_number() {
 }
 
 #[tokio::test]
-async fn books_with_notes_are_looked_at_once_and_only_those() {
+async fn books_with_notes_or_a_place_are_looked_at_once_and_only_those() {
     let book = Prepared::earlier("harbour-nav.epub").unwrap();
     let (first, _) = numbered(&book);
-    assert!(!next(&book.server).await, "nobody has a note in it");
+    book.db.execute("DELETE FROM reading_checkpoint", []).unwrap();
+    assert!(!next(&book.server).await, "nobody has a note or a place in it");
     note(&book, &first);
     assert!(next(&book.server).await);
     assert_eq!(
@@ -100,4 +102,31 @@ async fn a_missing_book_is_tried_once_and_read_when_it_is_back() {
     std::fs::rename(&away, &originals).unwrap();
     of_edition(&book.server, &book.edition).await.unwrap();
     assert_eq!(Printed::looked(&book.db, &book.edition, RULE).unwrap(), Some(true));
+}
+
+#[tokio::test]
+async fn a_book_somebody_is_in_the_middle_of_is_read_without_a_note() {
+    let book = Prepared::earlier("harbour-nav.epub").unwrap();
+    let (first, second) = numbered(&book);
+    assert!(next(&book.server).await && !next(&book.server).await);
+    let asked = [book.edition.clone(), "unknown".to_owned()];
+    let kept = Printed::stretches(&book.db, &asked).unwrap();
+    assert_eq!(kept.len(), 1);
+    let rows = &kept[&book.edition];
+    assert!(files_hold_several(rows));
+    let begun: Vec<_> = rows.iter().filter(|row| row.starts).collect();
+    let shown = |row: &&Stretch| (row.href.clone(), row.offset, row.number, row.title.clone());
+    let title = |number: i32| Some(format!("Chapter {number}"));
+    assert_eq!(
+        begun.iter().map(shown).collect::<Vec<_>>(),
+        [
+            (first.clone(), 10, Some(7), title(7)),
+            (first.clone(), 40, Some(8), title(8)),
+            (second, 5, Some(9), title(9)),
+        ]
+    );
+    let words: i64 = rows.iter().filter(|row| row.href == first).map(|row| row.words).sum();
+    let every =
+        <crate::Tested as crate::Services>::LibraryCatalogStates::section_words(&book.db, &book.edition).unwrap();
+    assert_eq!(words, every[0].words);
 }

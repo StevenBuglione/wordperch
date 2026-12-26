@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::super::scope::{Passage, Scope};
 use super::super::text::{int, string, u};
-use super::{Told, UNTRUSTED, cut, laid_out, many, place, size, start_near};
+use super::{Told, UNTRUSTED, cut, laid_out, many, place, size, start_near, unnumbered};
 use wordperch_core::reading::Failure;
 use wordperch_core::utf16;
 
@@ -93,7 +93,7 @@ pub fn search(scope: &Scope, query: &str, room: i32) -> Result<Told, Failure> {
         return Err(Failure("invalid_query"));
     }
     let (mode, found) = matches(scope, &terms);
-    let mut left = room - 500 - size(&query.into());
+    let mut left = room - 300 - unnumbered(scope) - size(&query.into());
     let mut shown: Vec<Value> = Vec::new();
     for one in found.iter().take(MATCHES) {
         let text = &one.passage.text;

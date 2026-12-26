@@ -44,7 +44,7 @@ Measured on 25 December without AI, by reading what came out. In *Pride and Prej
 
 ### Which chapter
 
-A chapter's number is always the one the book prints. `rules/numbers.rs` reads it from the table of contents, and the [catch-up](catch-up.md) uses the same rule. Counting files was wrong: *Pride and Prejudice* from Project Gutenberg has 61 chapters in 17 files, so Chapter 23 was "chapter 6".
+A chapter's number is always the one the book prints. `rules/numbers.rs` reads it from the table of contents, and everything that shows a chapter's number uses the same rule: see [printed numbers](../platform/chapter-names.md#printed-numbers). Counting files was wrong: *Pride and Prejudice* from Project Gutenberg has 61 chapters in 17 files, so Chapter 23 was "chapter 6".
 
 - "Chapter XX", "20. The Letter" and "Twenty" are all 20. `title` is what follows the number, if anything.
 - The numbers have to go up through the whole book. When they start again in each part, or the chapters only have names, or there is no table of contents, no number is known.
@@ -69,18 +69,6 @@ When a book prints no usable numbers, `chapters` is empty and `names` holds ever
 The numbers used inside the rules for these books never leave the server: `from.chapter` is 0, also in a judged answer.
 
 Measured on 25 December without AI, by reading what came out. In *Pride and Prejudice* 138 of 147 places had a question, 45 different ones, and all 45 named the right speaker and two other people. *On the Origin of Species* has no named speakers and got none. The speech verbs it looks for are English, so a book in another language gets a second `place`.
-
-### Which chapter
-
-A chapter's number is always the one the book prints. `rules/numbers.rs` reads it from the table of contents, and the [catch-up](catch-up.md) uses the same rule. Counting files was wrong: *Pride and Prejudice* from Project Gutenberg has 61 chapters in 17 files, so Chapter 23 was "chapter 6".
-
-- "Chapter XX", "20. The Letter" and "Twenty" are all 20. `title` is what follows the number, if anything.
-- The numbers have to go up through the whole book. When they start again in each part, or the chapters only have names, or there is no table of contents, no number is known.
-- A prologue and an epilogue have no number. Neither do chapters whose links all lead to the same place.
-
-The server stores a book's text in pieces of 8,192 UTF-16 units that run across headings and sentences. Test me joins them, cuts them into paragraphs again, and cuts a paragraph where a chapter begins. `chapters` holds every numbered chapter that begins at or before the reader's place, also one without any text.
-
-`from.chapter` is 0 where no number is known, and a choice in `order` leaves it out. Such a passage can still be asked about in `voice`, `order` and a kept question. `place` and the question about a whole chapter need a printed number. A book without any gets neither, so without a catch-up it usually has fewer than two questions and nothing is offered.
 
 Measured on 25 December without AI: 1,328 questions at every chapter of four EPUBs, two each of *Pride and Prejudice* and *On the Origin of Species*, all with the chapter whose heading stands before the passage in the text.
 

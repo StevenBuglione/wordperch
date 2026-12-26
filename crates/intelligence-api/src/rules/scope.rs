@@ -270,8 +270,85 @@ fn read_notes(sections: &[(String, String)], texts: &[Vec<u16>], passages: &[Pas
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::rules) mod tests {
     use super::*;
+
+    pub(in crate::rules) fn one_in_each_file(sections: &[(String, String)], place: (&str, i32)) -> Scope {
+        let begins = (1..).zip(sections).map(|(number, (href, _))| Begins {
+            href: href.clone(),
+            offset: 0,
+            number: Some(number),
+        });
+        let read = ask_scope(sections, &HashMap::new(), Some(place), &[]).unwrap();
+        numbered(read, &begins.collect::<Vec<_>>(), place)
+    }
+
+    fn begins(rows: &[(&str, i32, Option<i32>)]) -> Vec<Begins> {
+        let begins = rows.iter().map(|(href, offset, number)| Begins {
+            href: (*href).to_owned(),
+            offset: *offset,
+            number: *number,
+        });
+        begins.collect()
+    }
+
+    fn told(rows: &[(&str, i32, Option<i32>)], place: (&str, i32)) -> (Option<i32>, bool, Vec<(i32, String)>) {
+        let line = |name: &str| format!("{name} kept the bell.\n");
+        let text = |names: &[&str]| names.iter().map(|name| line(name)).collect::<String>();
+        let sections = [
+            ("one".to_owned(), text(&["Preface", "Alders", "Birches"])),
+            ("two".to_owned(), text(&["Willows", "Cedars_", "Epilogue"])),
+        ];
+        let read = ask_scope(&sections, &HashMap::new(), Some(place), &[]).unwrap();
+        let scope = numbered(read, &begins(rows), place);
+        let first = |passage: &Passage| {
+            super::super::text::string(&passage.text)
+                .split(' ')
+                .next()
+                .unwrap()
+                .to_owned()
+        };
+        let passages = scope.passages.iter().map(|passage| (passage.chapter, first(passage)));
+        (scope.up_to, scope.numbered, passages.collect())
+    }
+
+    #[test]
+    fn a_file_with_several_chapters_is_cut_where_each_begins() {
+        let rows = [
+            ("one", 0, None),
+            ("one", 23, Some(1)),
+            ("one", 45, Some(2)),
+            ("two", 0, Some(2)),
+            ("two", 23, Some(3)),
+            ("two", 46, None),
+        ];
+        let of = |rows: &[(i32, &str)]| {
+            rows.iter()
+                .map(|(n, name)| (*n, (*name).to_owned()))
+                .collect::<Vec<_>>()
+        };
+        let whole = [
+            (0, "Preface"),
+            (1, "Alders"),
+            (2, "Birches"),
+            (2, "Willows"),
+            (3, "Cedars_"),
+            (-3, "Epilogue"),
+        ];
+        assert_eq!(told(&rows, ("two", 69)), (Some(3), true, of(&whole)));
+        assert_eq!(told(&rows, ("one", 10)).0, Some(0));
+        let begun = told(&rows, ("one", 45));
+        assert_eq!((begun.0, begun.2), (Some(2), of(&whole[..2])));
+    }
+
+    #[test]
+    fn a_book_without_printed_numbers_says_none() {
+        let rows = [("one", 0, None), ("two", 0, None)];
+        for rows in [&rows[..], &[]] {
+            let (up_to, numbered, passages) = told(rows, ("two", 69));
+            assert!(up_to.is_some() && !numbered && !passages.is_empty());
+        }
+    }
 
     #[test]
     fn paragraphs_split_at_line_breaks() {

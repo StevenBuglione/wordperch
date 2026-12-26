@@ -1,7 +1,5 @@
-use std::collections::HashMap;
-
 use super::*;
-use crate::rules::scope::ask_scope;
+use crate::rules::scope::tests::one_in_each_file;
 use wordperch_core::reading::units;
 
 const FILLER: &str = "The rain went on over the roofs and nobody in the street looked up at the sky. ";
@@ -48,8 +46,8 @@ fn read_to(chapter: usize, words: &str) -> Scope {
     let sections = book();
     let (href, text) = &sections[chapter - 1];
     let offset = utf16::utf16_len(text.split(words).next().unwrap());
-    let place = Some((href.as_str(), i32::try_from(offset).unwrap()));
-    ask_scope(&sections, &HashMap::new(), place, &[]).unwrap()
+    let place = (href.as_str(), i32::try_from(offset).unwrap());
+    one_in_each_file(&sections, place)
 }
 
 const fn near(at: usize) -> Near {
@@ -109,8 +107,8 @@ fn from_every_place_in_a_book_the_voice_is_given_nothing_later() {
     for (read, &(chapter, at)) in places.iter().enumerate().skip(1) {
         let (href, text) = &sections[chapter];
         let offset = utf16::utf16_len(text.split(&format!("{} ", mark(chapter, at))).next().unwrap());
-        let place = Some((href.as_str(), i32::try_from(offset).unwrap()));
-        let given = whole(&ask_scope(&sections, &HashMap::new(), place, &[]).unwrap());
+        let place = (href.as_str(), i32::try_from(offset).unwrap());
+        let given = whole(&one_in_each_file(&sections, place));
         for (later, &(chapter, at)) in places.iter().enumerate() {
             let held = given.contains(&format!("{} ", mark(chapter, at)));
             assert!(later < read || !held, "{} is still ahead:\n{given}", mark(chapter, at));

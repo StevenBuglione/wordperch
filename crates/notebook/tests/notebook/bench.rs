@@ -147,7 +147,8 @@ impl Bench {
                 VALUES('ann', 'Ann', x'01', 1, 1), ('bob', 'Bob', x'01', 1, 1);
              INSERT INTO library_series(id) VALUES('tide');
              INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('first', 'tide', 'x', 'v1');
-             INSERT INTO reading_chapter SELECT 'first', 's' || value, 0, value FROM json_each('[1,2,3,4,5,6,7,8,9]');
+             INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+             SELECT 'first', 's' || value, 0, 9999, value, 1, 1, 0 FROM json_each('[1,2,3,4,5,6,7,8,9]');
              CREATE TABLE told(kind TEXT, reader TEXT, book TEXT, value TEXT);",
         )
         .unwrap();
@@ -161,7 +162,8 @@ impl Bench {
     pub(crate) fn prints(&self, section: &str, offset: i64, number: Option<i64>) {
         self.db
             .execute(
-                "INSERT INTO reading_chapter VALUES('first',?,?,?)
+                "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+                 VALUES('first',?,?,9999,?,1,1,0)
                  ON CONFLICT(edition_id, href, utf16_offset) DO UPDATE SET number=excluded.number",
                 params![section, offset, number],
             )

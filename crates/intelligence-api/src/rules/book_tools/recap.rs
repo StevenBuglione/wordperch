@@ -6,6 +6,7 @@ use super::super::text::int;
 use super::super::xray::tally;
 use super::{
     Told, UNTRUSTED, at_most, chapter_text, cut, many, place, put, put_title, put_unnumbered, slice, start_near,
+    unnumbered,
 };
 use wordperch_core::reading::{Failure, at};
 
@@ -33,7 +34,8 @@ pub fn recap(
     let range: Vec<i32> = scope.begun().into_iter().filter(within).collect();
     let (from, to) = (from.unwrap_or(1.min(up_to)), to.unwrap_or(up_to).min(up_to));
     let usual = bytes.map_or(USUAL_ROOM, |bytes| USUAL_ROOM.min(int(at_most(bytes)) / 10 * 9));
-    let excerpt = excerpt(int(range.len()), room, usual)?;
+    let beside = unnumbered(scope);
+    let excerpt = excerpt(int(range.len()), room - beside, usual - beside)?;
     let index = NameIndex::new(&scope.passages);
     let listed: Vec<Value> = range
         .iter()
@@ -57,7 +59,7 @@ fn holds(scope: &Scope, chapter: i32) -> bool {
 }
 
 fn excerpt(chapters: i32, room: i32, usual: i32) -> Result<usize, Failure> {
-    let share = |room: i32| (room - 500) / (chapters * 2 + 1) - 80;
+    let share = |room: i32| (room - 300) / (chapters * 2 + 1) - 80;
     let each = share(room.min(usual)).max(share(room).min(LEAST)).min(EXCERPT);
     if each < LEAST {
         return Err(Failure("turn_budget_used"));

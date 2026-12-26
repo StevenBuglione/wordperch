@@ -183,6 +183,12 @@ fn notes_export_as_markdown_and_json() {
                     params![id, href, start, start + 3, body, NOW, NOW + 86_400, (id == "n1").then_some("Desk helper")],
                 )?;
             }
+            db.execute_batch(
+                "INSERT INTO library_series(id) VALUES('tide');
+                 INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('e1', 'tide', 'x', 'v1');
+                 INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+                 VALUES('e1', 'c1.xhtml', 0, 8, 5, 1, 1, 0), ('e1', 'c1.xhtml', 8, 99, 6, 1, 1, 0);",
+            )?;
             db.execute(
                 "INSERT INTO ask_history(id, principal_id, book_id, question, up_to, created_at) VALUES('q', 'ann', 'b1', 'Who?', NULL, ?)",
                 [NOW],
@@ -206,8 +212,8 @@ fn notes_export_as_markdown_and_json() {
     assert_eq!(
         unzipped[1].1,
         "# Notes and highlights\n\nExported for Ann from your WordPerch server.\n\n## A book no longer on the server\n\
-         \n> One\n> Two\n<!-- wordperch note n1 c1.xhtml 5-8 -->\n\nChapter 2. 2026-03-04. Added by Desk helper\n\nLovely #Quote\n\
-         \n> One\n> Two\n<!-- wordperch note n2 c1.xhtml 9-12 -->\n\nChapter 2. 2026-03-04\n"
+         \n> One\n> Two\n<!-- wordperch note n1 c1.xhtml 5-8 -->\n\nChapter 5. 2026-03-04. Added by Desk helper\n\nLovely #Quote\n\
+         \n> One\n> Two\n<!-- wordperch note n2 c1.xhtml 9-12 -->\n\nChapter 6. 2026-03-04\n"
     );
     assert_eq!(
         unzipped.iter().find(|(n, _)| n == "ask.json").unwrap().1,
@@ -219,6 +225,9 @@ fn notes_export_as_markdown_and_json() {
     assert_eq!(archive.notes[0].tags, ["quote"]);
     let authors: Vec<_> = archive.notes.iter().map(|note| note.author.as_deref()).collect();
     assert_eq!(authors, [Some("Desk helper"), None]);
+
+    let chapters: Vec<_> = archive.notes.iter().map(|note| note.chapter).collect();
+    assert_eq!(chapters, [Some(5), Some(6)], "by place, not the number that was stored");
 
     let markdown = options(json!({"format": "markdown", "folder": "Vault"}));
     let file = store
@@ -232,14 +241,14 @@ fn notes_export_as_markdown_and_json() {
     assert_eq!(
         names,
         [
-            "Vault/A book no longer on the server/Chapter 2 - Lovely.md",
-            "Vault/A book no longer on the server/Chapter 2 - One Two.md",
+            "Vault/A book no longer on the server/Chapter 5 - Lovely.md",
+            "Vault/A book no longer on the server/Chapter 6 - One Two.md",
             "Vault/A book no longer on the server.md"
         ]
     );
     assert_eq!(
         unzipped[0].1,
-        "---\nwordperch_id: n1\nwordperch_revision: 1\nbook: \"A book no longer on the server\"\nchapter: 2\nauthor: \"Desk helper\"\ntags: [quote]\n\
+        "---\nwordperch_id: n1\nwordperch_revision: 1\nbook: \"A book no longer on the server\"\nchapter: 5\nauthor: \"Desk helper\"\ntags: [quote]\n\
          created: 2026-03-04\nupdated: 2026-03-05\n---\n\n> One\n> Two\n\nLovely #Quote\n"
     );
 
