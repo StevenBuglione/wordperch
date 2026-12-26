@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/heard_focus.dart';
 import '../../ui/hold_menu.dart';
 import '../../ui/menu_source.dart';
 import '../../ui/wp_glyph.dart';
@@ -360,18 +361,20 @@ class PhoneToggle extends StatelessWidget {
     return Semantics(
       label: title,
       hint: subtitle,
-      excludeSemantics: true,
+
       enabled: change != null,
       toggled: value,
       onTap: change != null ? flip : null,
-      child: PhoneRow(
-        title,
-        subtitle: subtitle,
-        inset: inset,
-        disclosure: false,
-        tint: change == null ? muted : null,
-        onTap: change == null ? null : flip,
-        trailing: PhoneSwitch(value, change),
+      child: HeardFocus(
+        child: PhoneRow(
+          title,
+          subtitle: subtitle,
+          inset: inset,
+          disclosure: false,
+          tint: change == null ? muted : null,
+          onTap: change == null ? null : flip,
+          trailing: PhoneSwitch(value, change),
+        ),
       ),
     );
   }

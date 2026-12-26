@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/server_libraries.dart';
+import '../../ui/heard_focus.dart';
 import '../../ui/wp_symbol.dart';
 import '../i18n/language.dart';
 import '../market/parts.dart';
@@ -250,18 +251,20 @@ class _Shelves extends StatelessWidget {
       hint: note,
       button: true,
       enabled: add != null,
-      excludeSemantics: true,
+
       onTap: add,
-      child: SettingsLine(
-        title,
-        detail: note,
-        leading: tile,
-        trailing: MarketCapsule(
-          w.ownerLibraryAddButton,
-          add,
-          fill: Tones.of(context).ink.withValues(alpha: .1),
+      child: HeardFocus(
+        child: SettingsLine(
+          title,
+          detail: note,
+          leading: tile,
+          trailing: MarketCapsule(
+            w.ownerLibraryAddButton,
+            add,
+            fill: Tones.of(context).ink.withValues(alpha: .1),
+          ),
+          open: add,
         ),
-        open: add,
       ),
     );
   }

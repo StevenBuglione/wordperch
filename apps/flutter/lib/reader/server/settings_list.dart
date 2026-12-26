@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/heard_focus.dart';
 import '../../ui/hold_menu.dart';
 import '../../ui/menu_source.dart';
 import '../../ui/wp_glyph.dart';
@@ -257,16 +258,18 @@ class SettingsSwitch extends StatelessWidget {
     return Semantics(
       label: title,
       hint: detail,
-      excludeSemantics: true,
+
       enabled: change != null,
       toggled: on,
       onTap: flip,
-      child: SettingsLine(
-        title,
-        detail: detail,
-        leading: leading,
-        trailing: PhoneSwitch(on, change),
-        open: flip,
+      child: HeardFocus(
+        child: SettingsLine(
+          title,
+          detail: detail,
+          leading: leading,
+          trailing: PhoneSwitch(on, change),
+          open: flip,
+        ),
       ),
     );
   }

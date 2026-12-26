@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/text_anchor.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/heard_focus.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -401,41 +402,43 @@ class PhoneQuestionBar extends StatelessWidget {
                         button: true,
                         label: about,
                         onTap: restore,
-                        excludeSemantics: true,
-                        child: Tooltip(
-                          excludeFromSemantics: true,
-                          message: about,
-                          child: TextButton(
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(44, 44),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              foregroundColor: color,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: showText
-                                    ? (box.maxWidth < 144 ? 7 : 12)
-                                    : 0,
+
+                        child: HeardFocus(
+                          child: Tooltip(
+                            excludeFromSemantics: true,
+                            message: about,
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(44, 44),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                foregroundColor: color,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: showText
+                                      ? (box.maxWidth < 144 ? 7 : 12)
+                                      : 0,
+                                ),
                               ),
-                            ),
-                            onPressed: restore,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (showIcon)
-                                  WpGlyph(
-                                    Icons.chat_bubble_outline,
-                                    size: 19,
-                                    color: color,
-                                  ),
-                                if (showIcon && showText) gap(8),
-                                if (showText)
-                                  Flexible(
-                                    child: Text(
-                                      label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                              onPressed: restore,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (showIcon)
+                                    WpGlyph(
+                                      Icons.chat_bubble_outline,
+                                      size: 19,
+                                      color: color,
                                     ),
-                                  ),
-                              ],
+                                  if (showIcon && showText) gap(8),
+                                  if (showText)
+                                    Flexible(
+                                      child: Text(
+                                        label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

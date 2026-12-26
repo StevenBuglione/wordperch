@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/heard_focus.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
@@ -44,9 +45,9 @@ class ProgramRow extends StatelessWidget {
       container: true,
       label: '$label, ${program.name}',
       button: true,
-      excludeSemantics: true,
+
       onTap: run,
-      child: _Capsule(label, run!),
+      child: HeardFocus(child: _Capsule(label, run!)),
     );
   }
 
