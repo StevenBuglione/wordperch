@@ -6939,6 +6939,66 @@
     "en": "You check the new one first. Until then, everything stays as it is.",
     "es": "Primero compruebas el nuevo. Hasta entonces, todo sigue igual."
   },
+  "ownerLibraryMoveCheck": {
+    "en": "Check the new Kavita",
+    "es": "Comprobar el nuevo Kavita"
+  },
+  "ownerLibraryMoveOther": {
+    "en": "This looks like a different Kavita from the one you use now.",
+    "es": "Parece un Kavita distinto del que usas ahora."
+  },
+  "ownerLibraryMoveSame": {
+    "en": "This is the Kavita you already use.",
+    "es": "Este es el Kavita que ya usas."
+  },
+  "ownerLibraryMoveChanges": {
+    "en": "What changes",
+    "es": "Qué cambia"
+  },
+  "ownerLibraryMoveBooks": {
+    "en": "Books come from this Kavita",
+    "es": "Los libros vienen de este Kavita"
+  },
+  "ownerLibraryMovePeople": {
+    "en": "Everyone signs in to Kavita again",
+    "es": "Todos vuelven a iniciar sesión en Kavita"
+  },
+  "ownerLibraryMovePeopleNote": {
+    "en": "Until they do, they can’t open its books.",
+    "es": "Hasta entonces, no pueden abrir sus libros."
+  },
+  "ownerLibraryMoveKept": {
+    "en": "What your server keeps",
+    "es": "Qué conserva tu servidor"
+  },
+  "ownerLibraryMoveOldBooks": {
+    "en": "Its list of your books until now",
+    "es": "La lista de tus libros hasta ahora"
+  },
+  "ownerLibraryMovePlaces": {
+    "en": "Places in those books",
+    "es": "Puntos de lectura en esos libros"
+  },
+  "ownerLibraryMoveKeptNote": {
+    "en": "Places, notes and highlights stay with those books. They don’t show up in the new Kavita’s books by themselves.",
+    "es": "Los puntos de lectura, las notas y los subrayados se quedan con esos libros. No aparecen solos en los libros del nuevo Kavita."
+  },
+  "ownerLibraryMoveNow": {
+    "en": "Move to this Kavita",
+    "es": "Cambiar a este Kavita"
+  },
+  "ownerLibraryMoveFinal": {
+    "en": "You can’t undo this.",
+    "es": "No se puede deshacer."
+  },
+  "ownerLibraryMoveAgain": {
+    "en": "Something changed since you checked. Check the new Kavita again.",
+    "es": "Algo cambió desde la comprobación. Vuelve a comprobar el nuevo Kavita."
+  },
+  "ownerLibraryMoved": {
+    "en": "You’ve moved to the new Kavita. Everyone signs in to it again.",
+    "es": "Ya usas el nuevo Kavita. Todos vuelven a iniciar sesión en él."
+  },
   "ownerLibraryLend": {
     "en": "For 21 days, renewed once. They’re read on this server, never downloaded. Turning this off ends every loan at once, and notes and places stay.",
     "es": "Durante 21 días, con una renovación. Se leen en este servidor y nunca se descargan. Si lo desactivas, todos los préstamos terminan de inmediato, y las notas y posiciones se conservan."
