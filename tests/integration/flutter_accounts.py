@@ -69,7 +69,7 @@ def verify(engine, width, height):
                 page.get_by_role("button", name=re.compile("^(Close|Cancel)$")).first.click()
             page.reload()
             accessible(page)
-            expect(button(page, WORDS.commonBack)).to_be_visible()
+            expect(page.get_by_role("heading", name=WORDS.phoneAiVoice, exact=True)).to_be_visible()
             expect(button(page, WORDS.setupContinue)).to_have_count(0)
             assert written == [("POST", redeem), ("DELETE", finish)]
             assert not errors, errors

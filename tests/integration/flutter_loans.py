@@ -49,14 +49,14 @@ def verify(engine, width, height):
             leave_details(borrower, width)
             click(borrower, WORDS.clientBookActions)
             borrower.get_by_text("Borrowed from reader", exact=True).click()
-            borrower.get_by_text("Renew for 21 more days", exact=True).click()
+            borrower.get_by_text(WORDS.libraryMenuRenew, exact=True).click()
             expect(borrower.get_by_text(re.compile("renewed it once already"))).to_be_visible()
             renewed = wp.request(f"books/{book}/loans", session=other)[0]["borrowed"]
             assert not renewed["canRenew"] and renewed["dueAt"] - loan["dueAt"] == 21 * 86400
             borrower.get_by_text("Give it back to reader", exact=True).click()
             expect(button(borrower, WORDS.libraryLibrary)).to_be_visible()
             click(page, WORDS.commonBack)
-            expect(page.get_by_text(WORDS.libraryMenuLend, exact=True)).to_be_visible()
+            click(page, WORDS.clientBookActions)
             page.get_by_text(WORDS.libraryMenuLend, exact=True).click()
             page.get_by_text("Lend to other", exact=True).click()
             page.get_by_text(re.compile("^Ask other for it back")).click()
