@@ -1,7 +1,5 @@
 use workspace_hack as _;
 
-#[macro_use]
-mod printed;
 mod apply;
 mod archive;
 mod check;
@@ -12,6 +10,7 @@ mod markdown;
 mod model;
 mod order;
 mod plan;
+mod printed;
 mod quiet;
 mod read;
 mod record;

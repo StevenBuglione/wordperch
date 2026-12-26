@@ -1,21 +1,5 @@
 use workspace_hack as _;
 
-macro_rules! printed {
-    ($row:literal, $at:literal) => {
-        concat!(
-            "(SELECT c.number FROM reading_chapter c WHERE c.edition_id=",
-            $row,
-            ".edition_id AND c.href=",
-            $row,
-            ".href AND c.utf16_offset<=",
-            $row,
-            ".",
-            $at,
-            " ORDER BY c.utf16_offset DESC LIMIT 1)"
-        )
-    };
-}
-
 pub mod bookmarks;
 pub mod catalog;
 pub mod copies;

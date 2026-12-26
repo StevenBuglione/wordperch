@@ -14,11 +14,8 @@ pub use wordperch_library_api::notes::{Draft, Input, Note, Noted, Place, Review,
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
-pub(crate) const COLUMNS: &str = concat!(
-    "id, book_id, href, start_offset, end_offset, quote, body, ",
-    printed!("reader_note", "start_offset"),
-    ", created_at, updated_at, placement, revision, edition_id, author"
-);
+pub(crate) const COLUMNS: &str = "id, book_id, href, start_offset, end_offset, quote, body, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_note.edition_id AND c.href=reader_note.href
+                AND c.utf16_offset<=reader_note.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), created_at, updated_at, placement, revision, edition_id, author";
 
 pub(crate) fn read(r: &Row<'_>) -> rusqlite::Result<(Note, String)> {
     Ok((

@@ -9,11 +9,8 @@ use wordperch_store::{Error, Result};
 
 const MAX_PER_BOOK: i64 = 500;
 
-const COLUMNS: &str = concat!(
-    "id, book_id, href, utf16_offset, excerpt, ",
-    printed!("reader_bookmark", "utf16_offset"),
-    ", created_at, edition_id"
-);
+const COLUMNS: &str = "id, book_id, href, utf16_offset, excerpt, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_bookmark.edition_id AND c.href=reader_bookmark.href
+                AND c.utf16_offset<=reader_bookmark.utf16_offset ORDER BY c.utf16_offset DESC LIMIT 1), created_at, edition_id";
 
 fn read(r: &Row<'_>) -> rusqlite::Result<Bookmark> {
     Ok(Bookmark {
