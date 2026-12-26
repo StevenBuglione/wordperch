@@ -1,12 +1,14 @@
-"""Plays a recorded book in a booted iPhone simulator, locks it, and presses the buttons on its lock screen (#127).
+"""Plays a recorded book in an iPhone simulator, locks it, and presses the buttons on its lock screen (#127).
 
     python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES     # on the Mac
 
-A second sound plays under the book, as music does. Both are generated tones, and the server is inside the app. No account
+The simulator's iOS must not be newer than Xcode's: the test runner never answers there (Xcode 26.6 with iOS 27.2). A
+second sound plays under the book, as music does. Both are generated tones, and the server is inside the app. No account
 or real book is used. The copy of the app has its own bundle ID and is removed at the end. PICTURES gets what was seen.
 """
 from pathlib import Path
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -47,15 +49,24 @@ def run(simulator, desk):
         subprocess.run(["bash", "-c", STAGE, "stage", ROOT, stage, desk], check=True, timeout=1200, env=env)
         project = stage / "ios/Runner.xcodeproj/project.pbxproj"
         project.write_text(driven(project.read_text()))
+        listed = subprocess.run(["xcrun", "simctl", "list", "devices", "available"], capture_output=True, text=True, timeout=60)
+        found = re.search(rf"^ *{re.escape(simulator)} \(([0-9A-F-]{{36}})\) \((\w+)\)", listed.stdout, re.MULTILINE)
+        if not found:
+            raise SystemExit(f"flutter_recording_apple: no simulator is called {simulator}")
+        simulator, asleep = found[1], found[2] != "Booted"
+        subprocess.run(["xcrun", "simctl", "bootstatus", simulator, "-b"], check=True, timeout=600)
         try:
             done = subprocess.run(
                 ["xcodebuild", "-quiet", "test", "-workspace", stage / "ios/Runner.xcworkspace", "-scheme", "Runner",
-                 "-configuration", "Debug", "-destination", f"platform=iOS Simulator,name={simulator}",
-                 "-derivedDataPath", stage.parent / "DerivedData", "COMPILER_INDEX_STORE_ENABLE=NO"],
+                 "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={simulator}",
+                 "-derivedDataPath", stage.parent / "DerivedData", "-parallel-testing-enabled", "NO",
+                 "COMPILER_INDEX_STORE_ENABLE=NO"],
                 timeout=1500, env=env)
         finally:
             for bundle in (CHECK, f"{CHECK}.RunnerTests.xctrunner"):
                 subprocess.run(["xcrun", "simctl", "uninstall", simulator, bundle], timeout=60)
+            if asleep:
+                subprocess.run(["xcrun", "simctl", "shutdown", simulator], timeout=120)
     if done.returncode:
         raise SystemExit("flutter_recording_apple: failed")
     print("flutter_recording_apple: passed", flush=True)
