@@ -9,6 +9,8 @@ import '../catalog.dart';
 import '../progress.dart';
 import 'book_files.dart';
 
+const coverPath = 'cover:';
+
 String pictureFile(String book, String path) {
   final digest = sha256.convert(utf8.encode(path)).toString();
   return 'page-$book-i${digest.substring(0, 24)}';
@@ -33,8 +35,8 @@ class SavedEntry {
       (data['pictures'] as Json?)?.cast<String, int?>() ?? const {};
   Iterable<String> get missing =>
       pictures.entries.where((e) => e.value == null).map((e) => e.key);
-  bool get lacksPictures =>
-      pages == 0 && (!listsPictures || missing.isNotEmpty);
+  bool get listed => listsPictures && pictures.containsKey(coverPath);
+  bool get lacksPictures => pages == 0 && (!listed || missing.isNotEmpty);
   int get bytes =>
       (data['bytes'] as int) +
       pictures.values.fold(0, (sum, size) => sum + (size ?? 0));
