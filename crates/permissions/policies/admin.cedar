@@ -1,3 +1,10 @@
+@id("admins-share-books")
+permit (
+  principal is WordPerch::Person in WordPerch::Role::"admin",
+  action == WordPerch::Action::"ShareBooks",
+  resource is WordPerch::Server
+);
+
 @id("admins-may-open-administration")
 permit (
   principal is WordPerch::Person in WordPerch::Role::"admin",

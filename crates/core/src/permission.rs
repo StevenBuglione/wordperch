@@ -8,6 +8,7 @@ pub enum Permission {
     Download,
     Upload,
     EditDetails,
+    ShareBooks,
     UseAi,
     OpenAdministration,
     ManagePeople,
@@ -16,7 +17,7 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::ReadLibrary,
         Self::ReadOwn,
         Self::ChangeOwn,
@@ -25,6 +26,7 @@ impl Permission {
         Self::Download,
         Self::Upload,
         Self::EditDetails,
+        Self::ShareBooks,
         Self::UseAi,
         Self::OpenAdministration,
         Self::ManagePeople,
@@ -43,6 +45,7 @@ impl Permission {
             Self::Download => "Download",
             Self::Upload => "Upload",
             Self::EditDetails => "EditDetails",
+            Self::ShareBooks => "ShareBooks",
             Self::UseAi => "UseAi",
             Self::OpenAdministration => "OpenAdministration",
             Self::ManagePeople => "ManagePeople",

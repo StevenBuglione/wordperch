@@ -30,6 +30,7 @@ Everything not allowed by a policy is refused. So is a question Cedar can't eval
 | `Download` | yes | yes | yes | Download |
 | `Upload` | yes | yes | yes | Upload |
 | `EditDetails` | yes | yes | yes | Edit book details |
+| `ShareBooks` | yes | yes | yes | Upload or Edit book details, for a reader. An admin always may |
 | `UseAi` | yes | yes | yes | Use AI |
 | `OpenAdministration` | no | yes | yes | |
 | `ManagePeople`, `ManageLibraries`, `ManageServer` | no | no | yes | |
@@ -74,7 +75,7 @@ The check comes before the request is read, so someone who may not make a reques
 | An API key without the scope | 403 `api_key_scope` |
 | A switch is off, or it isn't theirs | 403 `permission_denied` |
 
-A handler that shows more to an admin asks the same function through `access::of(parts)?.may(...)`. `crates/architecture/tests/permissions.rs` rejects reading the administration cookie or an administration session anywhere else.
+A handler that shows more to an admin asks the same function through `access::of(parts)?.may(...)`. `crates/architecture/tests/permissions.rs` rejects reading the administration cookie or an administration session anywhere else. It also rejects a handler that looks at the person's role, `access.rs` included. Something an admin sees or gets without opening administration asks for `OpenAdministration`. Only the page that changes a role and the notice about it name one.
 
 `crates/http/src/api/mcp/tests/every_operation.rs` makes every declared request as a reader, as the same person as an admin with administration open and closed, with administration that expired, was revoked or belongs to another sign-in, with the server code, from a TV and with each kind of key. Its other files ask for another person's notes, chats, shelves, progress and keys as an admin with administration open, and try the voice socket and a reading app.
 
