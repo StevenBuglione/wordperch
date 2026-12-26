@@ -43,6 +43,8 @@
 
 On December 23, 2026 `agent_engine.py`'s two checks, now including two servers on one Podman, passed on Podman 5.0.3 and 6.2.1 in a NixOS virtual machine. Neither server could remove the other's running program, proxy, networks, sign-in or image.
 
+On December 26, 2026 its three checks passed on Podman 6.1.4. The third covers [a new helper for an installed program](harness-contract.md#how-a-new-helper-reaches-an-installed-program), with a made-up program and helper. A starting server with a newer helper rebuilt the image, and that helper then ran in the sandbox. A made-up sign-in file in the reader's volume was still there. After going back to the older image, the next start left it alone.
+
 An earlier run, before the filtered-network step was added, also passed on 6.1.4 from a process with `NoNewPrivileges`, as the packaged server has.
 
 A debug build of the server was also started on throwaway state folders with Podman 6.1.4, with a Podman that never answers and with one that fails. It answered requests in under a second each time, kept serving, and stopped its Podman service when it shut down. After the Podman that never answers, an empty runtime folder stayed until the next start.

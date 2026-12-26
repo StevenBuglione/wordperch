@@ -8,6 +8,7 @@ mod support {
 
 mod claude_harness {
     mod image;
+    mod launcher;
     mod plan;
     mod refusals;
     mod sign_in;
