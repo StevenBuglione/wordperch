@@ -34,6 +34,7 @@ pub(super) async fn judged<S: Services>(
             instructions: judging.instructions.clone(),
             prompt: judging.prompt.clone(),
             schema: judging.schema.clone(),
+            extras: &[],
             budget: BUDGET,
         },
         passages: judging

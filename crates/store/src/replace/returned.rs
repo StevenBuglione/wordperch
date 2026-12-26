@@ -4,7 +4,7 @@ use std::path::Path;
 
 use rusqlite::{Connection, ErrorCode, OpenFlags};
 
-use super::{BESIDE, RestoreError, carry, remove_if_present, single_file, sync_folder};
+use super::{Access, BESIDE, RestoreError, carry, remove_if_present, single_file, sync_folder};
 use crate::error::StoreError;
 use crate::history;
 use crate::migrate::SchemaLock;
@@ -28,13 +28,14 @@ pub fn prepare_return(
     assets: &Path,
     snapshot: &Path,
     destination: &Path,
+    access: Access,
 ) -> Result<super::Effects, RestoreError> {
     let info = snapshot::verify(snapshot)?;
     snapshot::put_back_originals(snapshot, &info, assets)?;
     snapshot::publish(destination, |staging| {
         let file = staging.join(DATABASE_FILE);
         snapshot::copy_database(snapshot, &info, &file)?;
-        let kept = carry::today(&state.join(DATABASE_FILE), &file)?;
+        let kept = carry::today(&state.join(DATABASE_FILE), &file, access)?;
         single_file(&file).map_err(|error| SnapshotError::Io(io::Error::other(error.to_string())))?;
         snapshot::inspect(&file)?;
         Ok(kept)

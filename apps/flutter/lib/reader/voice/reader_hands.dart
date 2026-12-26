@@ -7,8 +7,8 @@ typedef ReaderPlace = ({String href, int offset});
 
 abstract interface class ReaderHands {
   ReaderPlace get place;
-  int get chapter;
-  int? chapterAt(String href);
+  int? get chapter;
+  int? chapterAt(ReaderPlace place);
   bool get playing;
   Future<bool> go(ReaderPlace to);
   Future<bool> play();
@@ -30,12 +30,12 @@ class SessionHands implements ReaderHands {
   ReaderPlace get place => _now == _begun ? _start : _now;
 
   @override
-  int get chapter => reader.section + 1;
+  int? get chapter => reader.asked();
 
   @override
-  int? chapterAt(String href) {
-    final section = reader.edition.chapters.indexOf(href);
-    return section < 0 ? null : section + 1;
+  int? chapterAt(ReaderPlace place) {
+    final section = reader.edition.chapters.indexOf(place.href);
+    return section < 0 ? null : reader.asked((section, place.offset));
   }
 
   @override
@@ -94,10 +94,10 @@ class CallHands implements ReaderHands {
   ReaderPlace get place => _page() ?? _opened;
 
   @override
-  int get chapter => 0;
+  int? get chapter => null;
 
   @override
-  int? chapterAt(String href) => null;
+  int? chapterAt(ReaderPlace place) => null;
 
   @override
   bool get playing => false;

@@ -7,6 +7,7 @@ import '../../data/voice_agents.dart';
 import '../../data/voice_receipts.dart';
 import '../../domain/text_anchor.dart';
 import '../artwork.dart';
+import '../chapter_name.dart';
 import '../components.dart';
 import '../composer/switch.dart';
 import '../i18n/language.dart';
@@ -80,8 +81,7 @@ Future<void> talkHere(
     session: session,
     book: book,
     desk: desk,
-    heading:
-        '${book.title} · ${context.words.notesChapter(reader.section + 1)}',
+    heading: [book.title, ?chapterLine(context.words, reader)].join(' · '),
     at: (bookId: book.id, href: href, offset: offset),
     actions: {'bookmark': () => places.keep(href, offset, words)},
   );

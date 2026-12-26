@@ -1,5 +1,7 @@
+mod alone;
 mod cached;
 mod common;
+pub mod compare;
 mod error;
 mod history;
 mod look;
@@ -14,6 +16,7 @@ pub mod writes;
 
 use std::path::Path;
 
+pub use alone::{Alone, SERVER_LOCK};
 pub use cached::CachedReads;
 pub use common::{Error, Result, Sqlite, column_bytes, now, now_millis, uuid};
 pub use error::{SchemaError, StoreError};

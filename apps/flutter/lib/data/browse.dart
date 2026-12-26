@@ -192,10 +192,17 @@ class Browse {
 
   Future<Matches> search(String query, {int? covers}) async =>
       Matches(await _calls.readerSearch(query: query.trim(), covers: covers));
-  Future<Json> debrief(String id, int chapter) => api.get(
+  Future<Json> debrief(
+    String id,
+    int chapter, [
+    (String, int)? within,
+  ]) => api.get(
     Operation.getBooksIdDebrief,
     path: {'id': id},
-    query: {'chapter': '$chapter'},
+    query: {
+      'chapter': '$chapter',
+      if (within case (final href, final at)) ...{'href': href, 'at': '$at'},
+    },
   );
   Future<Json> marks(String book) =>
       api.get(Operation.readerBookMarks, path: {'id': book});

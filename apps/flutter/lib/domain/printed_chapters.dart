@@ -27,48 +27,49 @@ class PrintedChapters {
     required List<Map<String, dynamic>> contents,
     required List<Map<String, dynamic>> sections,
     required List<String> files,
+    List<Map<String, dynamic>>? told,
   }) {
     final outline = outlineOf(contents, files);
-    final starts = _starts(outline);
-    if (starts.isEmpty) return null;
+    final starts = told == null
+        ? _worked(outline)
+        : _placed(toldChapters(told, files), outline);
+    final known = {for (final facts in sections) facts['href']: facts};
+    final facts = [for (final href in files) known[href]];
+    final share = told == null
+        ? chaptersShareFiles(outline)
+        : _shareFiles(starts);
+    if (starts.isEmpty || !share && !_goOn(starts, facts)) return null;
     final end = (section: files.length, offset: 0);
-    final from = _openings(outline, starts);
     final spans = [
-      if (_before(_beginning, from.first))
+      if (_before(_beginning, starts.first.from))
         PrintedChapter(
           title: '',
           number: null,
           from: _beginning,
           heading: _beginning,
-          to: from.first,
+          to: starts.first.from,
         ),
-      for (final (i, entry) in starts.indexed)
+      for (final (i, start) in starts.indexed)
         PrintedChapter(
-          title: entry.title,
-          number: numberSaidBy(entry),
-          from: from[i],
-          heading: _pointOf(entry),
-          to: i + 1 < starts.length ? from[i + 1] : end,
+          title: start.title,
+          number: start.number,
+          from: start.from,
+          heading: start.heading,
+          to: i + 1 < starts.length ? starts[i + 1].from : end,
         ),
     ];
-    final known = {for (final facts in sections) facts['href']: facts};
-    if (!chaptersShareFiles(outline) &&
-        !_goOn(spans, [for (final href in files) known[href]])) {
-      return null;
-    }
-    final numbered = spans.any((span) => span.number != null);
+    final listed = {
+      for (final start in starts)
+        if (start.listed) start.from,
+    };
     return PrintedChapters._(
       spans,
       [
         for (final span in spans)
-          if (span.title.isNotEmpty &&
-              (!numbered ||
-                  span.number != null ||
-                  _besideNumbers.hasMatch(span.title)))
-            span,
+          if (span.title.isNotEmpty && listed.contains(span.from)) span,
       ],
       files,
-      [for (final href in files) known[href]],
+      facts,
     );
   }
 
@@ -203,16 +204,91 @@ List<BookPoint> _openings(
   ];
 }
 
-bool _goOn(List<PrintedChapter> spans, List<Map<String, dynamic>?> files) {
-  for (final (i, next) in spans.skip(1).indexed) {
-    final PrintedChapter(:number, :heading, :to) = spans[i];
-    if (number == null || (next.number ?? number + 1) != number + 1) continue;
+typedef _Start = ({
+  BookPoint from,
+  BookPoint heading,
+  String title,
+  int? number,
+  bool listed,
+});
+
+bool _shareFiles(List<_Start> starts) {
+  final seen = <int>{};
+  return starts.any((one) => one.listed && !seen.add(one.from.section));
+}
+
+bool _goOn(List<_Start> starts, List<Map<String, dynamic>?> files) {
+  for (final (i, start) in starts.indexed) {
+    final number = start.number, later = starts.skip(i + 1);
+    final next = later.where((one) => one.listed).firstOrNull;
+    if (number == null || !start.listed || next == null) continue;
+    if ((next.number ?? number + 1) != number + 1) continue;
+    final to = later.first.from;
     final last = to.offset > 0 ? to.section : to.section - 1;
-    for (var at = heading.section + 1; at <= last; at++) {
+    for (var at = start.heading.section + 1; at <= last; at++) {
       if ((files[at]?['length'] as int? ?? 0) > 0) return true;
     }
   }
   return false;
+}
+
+typedef ToldChapter = ({BookPoint at, String title, int? number, bool listed});
+
+int? toldNumber(List<ToldChapter> told, BookPoint here) =>
+    told.where((one) => !_before(here, one.at)).lastOrNull?.number;
+
+List<ToldChapter> toldChapters(
+  List<Map<String, dynamic>> rows,
+  List<String> files,
+) {
+  final sections = {for (final (i, href) in files.indexed) href: i};
+  return [
+    for (final row in rows)
+      if (sections[row['href']] case final section?)
+        (
+          at: (section: section, offset: row['offset'] as int),
+          title: (row['title'] as String).trim(),
+          number: row['number'] as int?,
+          listed: row['listed'] as bool,
+        ),
+  ];
+}
+
+List<_Start> _placed(List<ToldChapter> told, List<OutlineEntry> outline) => [
+  for (final (i, one) in told.indexed)
+    (
+      from: one.at,
+      heading: outline
+          .where((entry) => entry.title.trim() == one.title)
+          .map(_pointOf)
+          .firstWhere(
+            (at) =>
+                !_before(at, one.at) &&
+                (i + 1 == told.length || _before(at, told[i + 1].at)),
+            orElse: () => one.at,
+          ),
+      title: one.title,
+      number: one.number,
+      listed: one.listed,
+    ),
+];
+
+List<_Start> _worked(List<OutlineEntry> outline) {
+  final starts = _starts(outline), from = _openings(outline, starts);
+  final numbered = starts.any((entry) => numberSaidBy(entry) != null);
+  return [
+    for (final (i, entry) in starts.indexed)
+      (
+        from: from[i],
+        heading: _pointOf(entry),
+        title: entry.title,
+        number: numberSaidBy(entry),
+        listed:
+            !numbered ||
+            numberSaidBy(entry) != null ||
+            _besideNumbers.hasMatch(entry.title),
+      ),
+  ];
 }
 
 List<OutlineEntry> _starts(List<OutlineEntry> outline) {

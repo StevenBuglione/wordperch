@@ -92,8 +92,13 @@ impl<H: Host> Installer<H> {
             guide.told(&Progress::of(Kind::Setup, Step::Address));
             self.answer_at(origin)?;
         }
+        let mut added = None;
+        if let Some(books) = &request.books {
+            added = self.set_books(books)?;
+        }
         match self.set_reach(request, guide)? {
             Secured::Settled => {}
+            Secured::TurnedOff => state.notes.push(crate::secure::left_behind()),
             Secured::GaveUp(problem) => {
                 let message = format!(
                     "{} {} Until then the server works on this computer.",
@@ -104,7 +109,7 @@ impl<H: Host> Installer<H> {
                     .push(note(message, problem.fix.as_deref(), problem.needs_person));
             }
             Secured::Needs(need) => {
-                self.describe(&self.facts()?, None, &mut state)?;
+                self.describe(&self.facts()?, added, &mut state)?;
                 for part in state.parts.iter_mut().filter(|part| part.part == Part::Address) {
                     *part = found(Part::Address, PartState::Waiting, need.reason.clone());
                 }
@@ -115,14 +120,14 @@ impl<H: Host> Installer<H> {
         }
         guide.told(&Progress::of(Kind::Setup, Step::Books));
         let mut facts = self.facts()?;
-        let mut books = request.books.clone();
-        if books.is_none() && facts.library == LibraryState::Missing {
+        if request.books.is_none() && facts.library == LibraryState::Missing {
             let seen = look();
-            books = guide.books(&seen);
+            if let Some(books) = guide.books(&seen) {
+                added = self.set_books(&books)?;
+                facts = self.facts()?;
+            }
             state.shelves = Some(seen);
         }
-        let added = books.as_ref().map(|books| self.set_books(books)).transpose()?.flatten();
-        facts = self.facts()?;
         if !facts.is_done() {
             guide.told(&Progress::of(Kind::Setup, Step::Person));
             (facts, state.person) = self.wait_for_person(request, guide, facts)?;

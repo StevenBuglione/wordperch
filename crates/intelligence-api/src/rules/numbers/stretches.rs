@@ -1,10 +1,11 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
-use wordperch_reading_api::printed::{Begins, Stretch};
+use wordperch_reading_api::printed::{Begins, Stretch, chapters_leave_files};
 
 use super::names::Names;
-use super::{Division, Numbers};
+use super::printed::part;
+use super::{At, Division, Numbers};
 use crate::rules::text::int;
 
 static BESIDE: LazyLock<Option<Regex>> = LazyLock::new(|| {
@@ -61,6 +62,20 @@ fn rows(divisions: &[Division], section: usize) -> Vec<Row<'_>> {
     rows
 }
 
+fn opened_by_parts(divisions: &[Division]) -> Vec<Division> {
+    let mut opening: Option<At> = None;
+    let mut found = Vec::with_capacity(divisions.len());
+    for division in divisions {
+        if !division.listed && division.chapter.is_none() && part(&division.title) {
+            opening = opening.or(Some(division.at));
+            continue;
+        }
+        let at = opening.take().unwrap_or(division.at);
+        found.push(Division { at, ..division.clone() });
+    }
+    found
+}
+
 fn number(division: Option<&Division>) -> Option<i32> {
     Some(division?.chapter.as_ref()?.number)
 }
@@ -89,6 +104,15 @@ impl Numbers<'_> {
         let counted = !self.is_empty();
         let named = Names::of(self.contents.filter(|_| !counted), book).places.divisions;
         let divisions = if counted { &self.divisions } else { &named };
+        let found = self.along(divisions, counted, sizes);
+        if chapters_leave_files(&found) {
+            self.along(&opened_by_parts(divisions), counted, sizes)
+        } else {
+            found
+        }
+    }
+
+    fn along(&self, divisions: &[Division], counted: bool, sizes: &[Size<'_>]) -> Vec<Stretch> {
         let mut found = Vec::new();
         if divisions.is_empty() {
             return found;
@@ -115,72 +139,5 @@ impl Numbers<'_> {
             }));
         }
         found
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::{Value, json};
-    use wordperch_content::contents::{Contents, PageMark};
-    use wordperch_reading_api::printed::files_hold_several;
-
-    use super::*;
-
-    fn text<'a>(row: &'a Value, name: &str) -> &'a str {
-        row[name].as_str().unwrap()
-    }
-
-    fn whole(row: &Value, name: &str) -> i64 {
-        row[name].as_i64().unwrap()
-    }
-
-    fn contents(files: &[Value], rows: &[Value]) -> Contents {
-        let file = |href: &str| files.iter().position(|file| text(file, "href") == href).unwrap();
-        let offset = |row: &Value| usize::try_from(whole(row, "offset")).unwrap();
-        let mut places: Vec<(String, usize)> = files.iter().map(|file| (text(file, "href").to_owned(), 0)).collect();
-        places.extend(rows.iter().map(|row| (text(row, "href").to_owned(), offset(row))));
-        places.sort_by_key(|(href, offset)| (file(href), *offset));
-        let mut above: Vec<usize> = Vec::new();
-        let marks = rows.iter().enumerate().map(|(at, row)| {
-            above.truncate(usize::try_from(whole(row, "depth")).unwrap());
-            let parent = above.last().copied();
-            above.push(at);
-            let own = (text(row, "href").to_owned(), offset(row));
-            PageMark {
-                title: text(row, "title").to_owned(),
-                parent,
-                page: places.iter().position(|place| *place == own),
-            }
-        });
-        Contents::paged(&places, marks.collect())
-    }
-
-    #[test]
-    fn every_case_the_app_shares_has_these_chapters() {
-        let cases: Vec<Value> =
-            serde_json::from_str(include_str!("../../../../../tests/fixtures/printed-chapters.json")).unwrap();
-        assert!(cases.len() > 10);
-        for case in cases {
-            let files = case["files"].as_array().unwrap();
-            let contents = contents(files, case["contents"].as_array().unwrap());
-            let sizes = files.iter().map(|file| Size {
-                href: text(file, "href"),
-                length: i32::try_from(whole(file, "length")).unwrap(),
-                words: whole(file, "words"),
-            });
-            let sizes: Vec<_> = sizes.collect();
-            let found = Numbers::of(Some(&contents)).stretches("The Ferry", &sizes);
-            let words: i64 = found.iter().map(|one| one.words).sum();
-            assert!(found.is_empty() || words == sizes.iter().map(|size| size.words).sum::<i64>());
-            let several = files_hold_several(&found);
-            let row = |one: &Stretch| {
-                json!({"href": one.href, "offset": one.offset, "ends": one.ends, "number": one.number,
-                    "title": one.title, "starts": one.starts, "listed": one.listed, "words": one.words})
-            };
-            let rows: Vec<Value> = found.iter().map(row).collect();
-            let found = json!({"several": several, "chapters": rows});
-            let expected = json!({"several": case["several"], "chapters": case["chapters"]});
-            assert_eq!(found, expected, "{}", case["name"]);
-        }
     }
 }

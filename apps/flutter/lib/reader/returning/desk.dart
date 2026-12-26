@@ -9,6 +9,7 @@ import '../../data/voice_wire.dart' show VoicePurpose;
 import '../../domain/test_me.dart';
 import '../../ui/catch_up/read_on.dart';
 import '../../ui/catch_up/turned.dart';
+import '../chapter_name.dart';
 import '../components.dart';
 import '../corners/capsule.dart';
 import '../front/cover_faces.dart';
@@ -121,7 +122,10 @@ class ReturnDesk extends ChangeNotifier {
 
   Widget? _further(BuildContext context, Checkpoint there) {
     final r = visit.r, words = context.words;
-    final chapter = r.chapter(there.href);
+    final section = r.edition.chapters.indexOf(there.href);
+    final chapter = section < 0
+        ? null
+        : chapterNumber(r, (section, there.offset));
     if (chapter == null) return null;
     return QuietCapsule(switch (there.device) {
       final device? => words.catchUpFurtherNamed(chapter, device),

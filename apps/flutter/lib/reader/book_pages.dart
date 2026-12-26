@@ -241,6 +241,17 @@ class BookPages extends ChangeNotifier {
     return null;
   }
 
+  int offsetAt(BookPage place) {
+    final (:section, :index) = place;
+    if (_starts[section]?.elementAtOrNull(index) case final known?) {
+      return known;
+    }
+    final numbers = _numbers;
+    return numbers == null
+        ? 0
+        : numbers.lengths[section] * index ~/ numbers.pagesIn(section);
+  }
+
   Future<void> _learn(int section) async {
     final format = _format;
     bool current() => !_closed && format == _format;

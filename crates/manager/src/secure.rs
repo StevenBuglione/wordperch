@@ -18,10 +18,20 @@ const QUIET: Duration = Duration::from_secs(60);
 const SIGNS_OUT: Duration = Duration::from_secs(20);
 const RESTARTS: Duration = Duration::from_secs(1);
 
+const MACHINES: &str = "https://login.tailscale.com/admin/machines";
+
 pub(crate) enum Secured {
     Settled,
+    TurnedOff,
     Needs(Need),
     GaveUp(Problem),
+}
+
+pub(crate) fn left_behind() -> Note {
+    let words = format!(
+        "This server is signed out of Tailscale and nobody can reach it there. Tailscale keeps it in your list of machines as expired. To remove it from the list, open {MACHINES}"
+    );
+    note(words, None, true)
 }
 
 fn said(trouble: Trouble) -> &'static str {
@@ -187,6 +197,7 @@ impl<H: Host> Installer<H> {
             if before.reach.is_some() {
                 self.ask_about_address(&Said::Turn { reach: None })?;
                 self.settle_down(&record, &release)?;
+                return Ok(Secured::TurnedOff);
             }
             return Ok(Secured::Settled);
         }
@@ -300,12 +311,12 @@ impl<H: Host> Installer<H> {
             self.host.pause(LOOK_AGAIN);
             waited += LOOK_AGAIN;
         }
-        (!told || holds()).then(|| {
-            note(
-                "This server may still be in your Tailscale account. Remove it there, on the Machines page.",
-                None,
-                true,
-            )
+        Some(if told && !holds() {
+            left_behind()
+        } else {
+            let words =
+                format!("This server may still be signed in to your Tailscale account. Remove it at {MACHINES}");
+            note(words, None, true)
         })
     }
 

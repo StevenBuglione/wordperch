@@ -7,12 +7,13 @@ pub use answer :: { Answer , Asked , Change , Connection , KeptWrites , Note , O
 pub use checkup :: { Before , Check , Checkup , Condition , Entry , Finding , Logs , More } ;
 pub use code :: { Code , Exit , catalogue } ;
 pub use problem :: { Details , Problem } ;
-pub use request :: { Bundle , Install , Removal , Source , Start , Trust } ;
+pub use request :: { Bundle , Install , Removal , Source , Start , Takeover , Trust } ;
 pub use setup :: { Books , BooksAnswer , BooksFound , Guide , LibraryState , Need , Part , PartFound , PartState , Setup , SetupFacts , SetupFile , SetupState , Shelves , Tailscale , } ;
 pub use step :: { Kind , Progress , Step } ;
 trait Manager
 trait Manager::fn connect (& self) -> Result < Connection , Problem >
 trait Manager::fn doctor (& self , fix : bool) -> Result < Checkup , Problem >
+trait Manager::fn give_back (& self , dry_run : bool , watch : & dyn Watch) -> Result < Change , Problem >
 trait Manager::fn install (& self , request : & Install , watch : & dyn Watch) -> Result < Change , Problem >
 trait Manager::fn logs (& self , number : Option < i64 >) -> Result < Logs , Problem >
 trait Manager::fn rollback (& self , dry_run : bool , watch : & dyn Watch) -> Result < Change , Problem >
@@ -20,6 +21,7 @@ trait Manager::fn setup (& self , request : & Setup , guide : & dyn Guide) -> Re
 trait Manager::fn start (& self , request : Start) -> Result < Change , Problem >
 trait Manager::fn status (& self) -> Result < Status , Problem >
 trait Manager::fn stop (& self , dry_run : bool) -> Result < Change , Problem >
+trait Manager::fn take_over (& self , request : & Takeover , watch : & dyn Watch) -> Result < Change , Problem >
 trait Manager::fn uninstall (& self , removal : & Removal) -> Result < Change , Problem >
 trait Manager::fn update (& self , bundle : & Bundle , watch : & dyn Watch) -> Result < Change , Problem >
 trait Manager::fn updates (& self , choose : Option < & Source >) -> Result < Updates , Problem >

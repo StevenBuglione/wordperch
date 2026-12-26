@@ -42,7 +42,7 @@ mixin SpokenBook on HeardBook {
   double get position => span.share(r.section, track.word(r.offset));
   double get chapterMinutes =>
       (span.total - wordsHeard) / (wordsAMinute * rate);
-  int get minutesLeft => chapterMinutes.floor();
+  int get minutesLeft => chapterMinutes.round();
 
   static Duration _time(int words) => Duration(
     microseconds: (words * Duration.microsecondsPerMinute / wordsAMinute)

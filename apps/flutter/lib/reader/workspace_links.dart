@@ -22,6 +22,7 @@ import 'device_style.dart';
 import 'export_page.dart';
 import 'finished_book.dart';
 import 'home_settings.dart';
+import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/accounts.dart';
 import 'library_session.dart';
@@ -30,6 +31,7 @@ import 'note_suggestions.dart';
 import 'notes/passage_review.dart';
 import 'notes/writing.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
+import 'past_chapter.dart';
 import 'remote_screen.dart';
 import 'settings/frame.dart';
 import 'settings/heading.dart';
@@ -107,8 +109,9 @@ class WorkspaceLinks {
         case 'highlights':
           select(route);
         case 'debrief':
-          final chapter = int.tryParse(route.parts.elementAtOrNull(2) ?? '');
-          if (id == null || chapter == null || chapter <= 0) return;
+          final chapter = PastChapter.linked(route.parts);
+          final name = chapter?.name(context.words) ?? '';
+          if (id == null || chapter == null) return;
           final current = await session.catalog.book(id);
           if (!active()) return;
           page(
@@ -118,7 +121,7 @@ class WorkspaceLinks {
               chapter,
               (href, at) => read(current, '$href#$at'),
             ),
-            'Chapter $chapter',
+            name,
           );
         case 'finished':
           if (id != null) page(FinishedBook(session, id), 'Finished');

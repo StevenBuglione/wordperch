@@ -31,17 +31,31 @@ fn a_form_is_sent_as_written_and_comes_back_as_data() {
         name: "notes",
         instructions: "Fill in the form.".into(),
         prompt: "What was read.".into(),
-        schema: json!({"type": "object", "properties": {"notes": {"type": "array"}},
-            "required": ["notes"], "additionalProperties": false}),
+        schema: json!({"type": "object", "properties": {"notes": {"type": "array"}, "aside": {"type": "string"}},
+            "required": ["notes", "aside"], "additionalProperties": false}),
+        extras: &["aside"],
         budget: 900,
     });
     let format = RouterFormat::of(&tidy).unwrap();
     assert_eq!((format.name, format.budget), ("notes", 900));
     assert_eq!(format.instructions(&tidy), "Fill in the form.");
     assert_eq!(format.prompt(&tidy), "What was read.");
-    let filled = format.draft(r#"{"notes":[1]}"#, "");
-    assert_eq!(filled, Some(Draft::Data(json!({"notes": [1]}))));
-    for broken in ["", "Sorry.", r#"{"notes":["#, r#"{"notes":[],"more":1}"#, "{}", "[]"] {
+    for kept in [
+        json!({"notes": [1], "aside": "So."}),
+        json!({"notes": [1]}),
+        json!({"notes": [1], "aside": null}),
+    ] {
+        assert_eq!(format.draft(&kept.to_string(), ""), Some(Draft::Data(kept)));
+    }
+    for broken in [
+        "",
+        "Sorry.",
+        r#"{"notes":["#,
+        r#"{"notes":[],"more":1}"#,
+        r#"{"aside":"So."}"#,
+        "{}",
+        "[]",
+    ] {
         assert_eq!(format.draft(broken, ""), None, "{broken}");
     }
 }
