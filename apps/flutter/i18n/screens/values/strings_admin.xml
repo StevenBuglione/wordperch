@@ -126,26 +126,14 @@
     <string name="admin_connect_kavita">Connect Kavita</string>
     <string name="admin_connected_to_kavita">Connected to Kavita %1$s.</string>
     <string name="admin_replace_kavita">Replace Kavita</string>
-    <string name="admin_replace_intro">If you rebuilt or moved Kavita, review the new connection first. Your current library stays active during review.</string>
     <string name="admin_replace_review_new">Review new library</string>
-    <string name="admin_replace_address">Replacement Kavita address</string>
     <string name="admin_replace_key">Administrator Auth Key</string>
-    <string name="admin_replace_key_placeholder">An Auth Key from a Kavita administrator</string>
-    <!-- %1$s is the new Kavita's address, %2$s its version, %3$s how many libraries it has. -->
+    <!-- %1$s is the new Kavita's version, %2$s how many libraries it has. -->
     <plurals name="admin_replace_summary">
-        <item quantity="one">%1$s, Kavita %2$s, %3$s library</item>
-        <item quantity="other">%1$s, Kavita %2$s, %3$s libraries</item>
+        <item quantity="one">Kavita %1$s, %2$s library</item>
+        <item quantity="other">Kavita %1$s, %2$s libraries</item>
     </plurals>
-    <string name="admin_replace_same_installation">Kavita reports the current installation ID.</string>
-    <string name="admin_replace_new_installation">Kavita reports a new or previously unverified installation ID.</string>
-    <string name="admin_replace_generation">Switch from generation %1$d to %2$d.</string>
-    <string name="admin_replace_archives">Archives %1$d reader links, %2$d titles and %3$d reading positions. Readers will need to sign in again.</string>
     <string name="admin_checking">Checking…</string>
-    <string name="admin_replace_activate">Activate replacement</string>
-    <string name="admin_replace_review">Review replacement</string>
-    <string name="admin_replace_changed">The review or Kavita installation changed. Review the replacement again.</string>
-    <string name="admin_replace_needs_admin_key">Enter an Auth Key from a Kavita administrator.</string>
-    <string name="admin_replace_unverified">Could not verify the replacement. Check the server address, certificate and verification key.</string>
     <string name="admin_cant_reach_wordperch">Could not reach WordPerch. Try again.</string>
 
     <!-- Readers and devices -->

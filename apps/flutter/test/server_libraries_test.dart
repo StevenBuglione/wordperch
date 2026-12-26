@@ -101,7 +101,7 @@ const _did = {
   'Add Read-only folder': ('Add, A folder on your server', 'Which folder?'),
   'Review inbox': (_files, _files),
   'Choose books': ('Choose books', _files),
-  'Review new library': ('Move to another Kavita', 'Replace Kavita'),
+  'Review new library': ('Move to another Kavita', 'Move to another Kavita'),
   'Edit book details': (_books, _books),
   'Restore file metadata': (
     'Use the file’s own details',
