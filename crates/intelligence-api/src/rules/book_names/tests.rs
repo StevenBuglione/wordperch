@@ -72,3 +72,12 @@ fn a_name_is_known_the_way_the_book_writes_it_and_no_other_way() {
     assert_eq!((names.kind("Mr. Darcy"), names.kind("Pemberley")), ("person", "place"));
     assert!(names.people().all(|hit| hit.name != "Pemberley"));
 }
+
+#[test]
+fn a_list_of_names_ends_before_it_gets_long() {
+    let names = ["Mr. Darcy", "Miss Bingley", "Jane"];
+    let told = |letters| fitting(names.into_iter(), letters).collect::<Vec<_>>();
+    assert_eq!(told(31), names);
+    assert_eq!(told(30), ["Mr. Darcy", "Miss Bingley"]);
+    assert_eq!(told(3), ["Mr. Darcy"]);
+}

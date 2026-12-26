@@ -10,7 +10,7 @@ fn section(chapter: usize, title: &str, lines: &[&str]) -> (String, String) {
     let body = lines.join("\n");
     (
         format!("c{chapter}.xhtml"),
-        format!("Chapter {chapter}: {title}\n\n{body}\n{}", FILLER.repeat(14)),
+        format!("Chapter {chapter}: {title}\n\n{body}\n{}", FILLER.repeat(90)),
     )
 }
 
@@ -71,6 +71,20 @@ fn it_holds_the_place_the_words_the_chapters_and_the_people() {
         "- Wren Hale (person), chapters 1 to 2, 3 mentions, often with Tobias Finch. First: “Wren Hale walked up the stair every night.”",
     );
     has("- Saltmere (place), chapters 1 to 2, 3 mentions");
+}
+
+#[test]
+fn the_people_are_left_out_while_every_word_read_is_already_there() {
+    let party =
+        "Wren Hale walked up the stair. Tobias Finch laughed at Wren Hale. Wren Hale smiled. Wren Hale laughed.";
+    let told = |filler: usize| {
+        let sections = [("c1".to_owned(), format!("{party}\n{}", FILLER.repeat(filler)))];
+        whole(&ask_scope(&sections, &HashMap::new(), Some(("c1", i32::MAX)), &[]).unwrap())
+    };
+    let short = told(1);
+    assert!(short.contains(party) && !short.contains("## The people"), "{short}");
+    let long = told(90);
+    assert!(long.contains("- Wren Hale (person)"), "{long}");
 }
 
 #[test]

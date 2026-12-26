@@ -4,6 +4,7 @@ use super::chapter_people::cast::{Cast, Mention};
 use super::scope::{Passage, Scope};
 use super::text::int;
 use super::xray::known::Known;
+use wordperch_core::utf16::utf16_len;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hit {
@@ -17,6 +18,15 @@ pub struct BookNames {
     pub hits: Vec<Hit>,
     places: HashSet<String>,
     written: HashMap<String, String>,
+}
+
+pub(super) fn fitting<'a>(names: impl Iterator<Item = &'a str>, letters: usize) -> impl Iterator<Item = &'a str> {
+    let mut told = 0;
+    names.take_while(move |name| {
+        let first = told == 0;
+        told += utf16_len(name) + 2;
+        first || told <= letters
+    })
 }
 
 struct Passages<'a> {

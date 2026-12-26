@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::super::book_names::BookNames;
+use super::super::book_names::{BookNames, fitting};
 use super::super::scope::Scope;
 use super::super::text::int;
 use super::super::xray::tally;
@@ -9,6 +9,8 @@ use wordperch_core::reading::{Failure, at};
 
 const EXCERPT: i32 = 360;
 const LEAST: i32 = 40;
+const PEOPLE: usize = 5;
+const LETTERS: usize = 54;
 const USUAL_ROOM: i32 = 60_000;
 
 pub fn recap(
@@ -66,7 +68,8 @@ fn one(scope: &Scope, names: &BookNames, chapter: i32, excerpt: usize, current: 
             .map(|hit| hit.name.as_str()),
     );
     people.sort_by_key(|&(_, mentions)| std::cmp::Reverse(mentions));
-    let people: Vec<&str> = people.into_iter().take(5).map(|(name, _)| name).collect();
+    let people = people.into_iter().map(|(name, _)| name).take(PEOPLE);
+    let people: Vec<&str> = fitting(people, LETTERS).collect();
     let mut json = json!({ "chapter": chapter });
     put_title(&mut json, scope, chapter);
     put(&mut json, "opens", slice(&text, 0, cut(&text, 0, excerpt)).into());

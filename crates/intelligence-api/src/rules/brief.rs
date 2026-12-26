@@ -12,8 +12,8 @@ use wordperch_core::utf16;
 const TEXT: usize = 6_000;
 const PAGE: usize = 1_500;
 const MOST_CHAPTERS: usize = 60;
-const MOST_NAMES: usize = 24;
-const QUOTE: usize = 160;
+const MOST_NAMES: usize = 22;
+const QUOTE: usize = 120;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Near {
@@ -128,7 +128,14 @@ fn beside<'a>(one: &Named<'_>, all: &[Named<'a>]) -> Option<&'a str> {
         .map(|(_, name)| name)
 }
 
-pub(super) fn people(scope: &Scope, page: std::ops::Range<usize>) -> Option<String> {
+fn in_full(passages: &[Passage], most: usize) -> bool {
+    passages.iter().map(|passage| passage.text.len() + 2).sum::<usize>() <= most + 2
+}
+
+pub(super) fn people(scope: &Scope, page: std::ops::Range<usize>, most: usize) -> Option<String> {
+    if in_full(&scope.passages, most) {
+        return None;
+    }
     let index = BookNames::new(scope);
     let all = names(scope, &index, page);
     let mut out = String::new();
@@ -161,7 +168,7 @@ pub fn brief(scope: &Scope, Near { at, chapters: total }: Near, title: &str) -> 
     let mut parts = vec![format!("{title}\n{}", place(scope, here, up_to, total))];
     parts.push(format!("## The words up to where they are\n\n{text}"));
     parts.extend(chapters(scope, up_to).map(|listed| format!("## The chapters they have read or begun\n\n{listed}")));
-    parts.extend(people(scope, near).map(|listed| format!("## The people and places so far\n\n{listed}")));
+    parts.extend(people(scope, near, TEXT).map(|listed| format!("## The people and places so far\n\n{listed}")));
     Some(parts.join("\n\n"))
 }
 

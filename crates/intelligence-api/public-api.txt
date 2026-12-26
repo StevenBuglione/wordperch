@@ -224,12 +224,20 @@ rules::ask::fn ask (scope : & Scope , question : & str , previous : Option < & s
 rules::ask::fn explain_note (scope : & Scope , note_id : & str , question : & str) -> Asked
 rules::ask::impl AskAnswer::fn new (question : & str , up_to : Option < i32 > , title : impl Into < String >) -> Self
 rules::ask::pub type Blocks = fn (Option < & str >) -> Vec < String > ;
+rules::ask::pub use claims :: sentences ;
 rules::ask::pub use model :: for_model ;
 rules::ask::pub use parts :: { AskBar , AskEntry , AskPart , AskTab , NameStat , built_parts , name_stats } ;
 rules::ask::pub use plan :: { Intent , Plan , PlannedQuiz , QuizItem , plan_passages , plan_quiz , plan_reading } ;
 rules::ask::pub use quiz :: { Challenge , SourceRequest , StudySource , challenges , study_sources } ;
 rules::ask::pub use search :: ask_passages ;
 rules::ask::pub use terms :: { Position , ask_position , ask_subjects , ask_terms } ;
+rules::book_names::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Hit { pub name : String , pub passage : usize , pub at : usize , }
+rules::book_names::# [derive (Debug , Default)] pub struct BookNames { pub hits : Vec < Hit > , places : HashSet < String > , written : HashMap < String , String > , }
+rules::book_names::impl BookNames::fn called (& self , name : & str) -> Option < & str >
+rules::book_names::impl BookNames::fn kind (& self , name : & str) -> & 'static str
+rules::book_names::impl BookNames::fn new (scope : & Scope) -> Self
+rules::book_names::impl BookNames::fn people (& self) -> impl Iterator < Item = & Hit >
+rules::book_names::impl BookNames::fn written (& self) -> impl Iterator < Item = (& str , & str) >
 rules::book_tools::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Page { pub chars : i32 , pub bytes : Option < u32 > , }
 rules::book_tools::# [derive (Debug , Clone , PartialEq)] pub struct Told { pub json : Value , pub count : i32 , pub summary : String , }
 rules::book_tools::const UNTRUSTED: & str
@@ -259,7 +267,6 @@ rules::conversation::fn message_text (message : & Message) -> String
 rules::debrief::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct ChapterDebrief { pub chapter : i32 , pub moments : Vec < DebriefMoment > , pub met : Vec < String > , pub notes : i32 , }
 rules::debrief::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct DebriefMoment { pub kind : & 'static str , pub title : String , pub quote : String , pub href : String , pub start : i32 , pub end : i32 , pub names : Vec < String > , }
 rules::debrief::fn chapter_debrief (scope : & Scope , chapter : i32) -> ChapterDebrief
-rules::debrief::fn sentence_around (text : & [u16] , at : usize) -> Vec < u16 >
 rules::history::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct History { pub turns : Vec < Turn > , pub left_out : usize , }
 rules::history::const LONGEST: usize
 rules::history::const RECALLED: usize
@@ -267,10 +274,6 @@ rules::history::const ROOM: usize
 rules::history::fn about (title : & str , scope : & Scope) -> String
 rules::history::fn history (messages : & [Message]) -> History
 rules::history::fn recalled (messages : & [Message] , about_a_book : bool , place : Option < i32 >) -> Vec < Turn >
-rules::names::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Hit { pub name : String , pub passage : usize , pub at : usize , pub before : Option < String > , }
-rules::names::# [derive (Debug , Clone)] pub struct NameIndex { pub hits : Vec < Hit > , places : HashSet < String > , }
-rules::names::impl NameIndex::fn kind (& self , name : & str) -> & 'static str
-rules::names::impl NameIndex::fn new (passages : & [Passage]) -> Self
 rules::numbers::# [derive (Debug , Clone , Default)] pub struct Numbers < 'a > { contents : Option < & 'a Contents > , divisions : Vec < Division > , }
 rules::numbers::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Chapter { pub number : i32 , # [serde (skip_serializing_if = "Option::is_none")] pub title : Option < String > , }
 rules::numbers::impl < 'a >Numbers < 'a >::const fn is_empty (& self) -> bool
@@ -294,7 +297,7 @@ rules::pages::# [derive (Debug , Clone , Default)] pub struct Pages { starts : V
 rules::pages::# [derive (Debug , Clone , PartialEq)] pub struct Slice { pub chapter : i32 , pub at : f64 , pub much : f64 , }
 rules::pages::impl Pages::fn chapters (& self) -> impl Iterator < Item = & ChapterSize >
 rules::pages::impl Pages::fn new (scope : & Scope) -> Self
-rules::pages::impl Pages::fn of (& self , scope : & Scope , names : & NameIndex , wanted : impl Fn (& str) -> bool) -> Vec < Slice >
+rules::pages::impl Pages::fn of (& self , scope : & Scope , names : & BookNames , wanted : impl Fn (& str) -> bool) -> Vec < Slice >
 rules::pages::impl Pages::fn place (& self , scope : & Scope , passage : usize , at : usize) -> Option < (i32 , f64) >
 rules::pages::impl Pages::fn share (& self , chapter : & ChapterSize) -> f64
 rules::plain::fn first_line (text : & str) -> Option < String >
