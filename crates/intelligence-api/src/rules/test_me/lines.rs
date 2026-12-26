@@ -3,13 +3,15 @@ use std::collections::HashSet;
 use super::super::ask::sentences;
 use super::super::random::Random;
 use super::super::scope::Passage;
-use super::super::text::{any_of, contains, is_lower, is_upper, string, trim_end, words};
+use super::super::text::{any_of, contains, int, is_lower, is_upper, string, trim_end, words};
 use super::people::{People, names_in};
 use super::{Choice, Kind, LETTERS, Question, marked};
 
 const SHORTEST: usize = 45;
 const LONGEST: usize = 140;
 const LONGEST_PASSAGE: usize = 420;
+const SHORTEST_ENDING: usize = 300;
+const LONGEST_ENDING: usize = 600;
 const NEWEST: usize = 12;
 const BEST: usize = 12;
 const OPENING: usize = 3;
@@ -173,14 +175,53 @@ pub(super) fn place(
     })
 }
 
+fn tail(chapter: &[Passage]) -> Option<(Passage, Vec<usize>)> {
+    let last = chapter.last()?;
+    let mut whole = last.clone();
+    let mut begins = vec![last.start];
+    for passage in chapter.iter().rev().skip(1) {
+        let gap = usize::try_from(whole.start - passage.start - int(passage.text.len()));
+        let Some(gap) = gap.ok().filter(|_| passage.href == whole.href) else {
+            break;
+        };
+        if whole.text.len() >= LONGEST_ENDING {
+            break;
+        }
+        let mut text = passage.text.clone();
+        text.extend(std::iter::repeat_n(0x0A, gap));
+        text.append(&mut whole.text);
+        whole = Passage {
+            text,
+            start: passage.start,
+            ..whole
+        };
+        begins.push(passage.start);
+    }
+    let begins = begins.iter().filter_map(|at| usize::try_from(at - whole.start).ok());
+    let begins = begins.collect();
+    Some((whole, begins))
+}
+
+fn ended(chapter: &[Passage]) -> Option<Question> {
+    let (whole, begins) = tail(chapter)?;
+    let to = whole.text.len();
+    let fits = |from: &&usize| (SHORTEST_ENDING..=LONGEST_ENDING).contains(&(to - **from));
+    let sentence = || {
+        let every = sentences(&whole.text).into_iter().map(|(from, _)| from);
+        every
+            .chain(begins.iter().copied())
+            .filter(|from| to - from <= LONGEST_ENDING)
+            .min()
+    };
+    let from = begins.iter().find(fits).copied().or_else(sentence)?;
+    let question = marked(Kind::Words, &whole, (from, to), (from, to)).filter(|_| to - from >= SHORTEST)?;
+    Some(Question { lit: None, ..question })
+}
+
 pub(super) fn ending(chapter: &[Passage]) -> Option<Question> {
-    chapter.iter().rev().find_map(|passage| {
-        let every = sentences(&passage.text);
-        let &(_, to) = every.last()?;
-        let fits = every.iter().filter(|(from, _)| to - from <= LONGEST_PASSAGE);
-        let from = fits.map(|(from, _)| *from).min().filter(|from| to - from >= SHORTEST)?;
-        marked(Kind::Words, passage, (from, to), (from, to)).map(|question| Question { lit: None, ..question })
-    })
+    let told = chapter.get(1..).filter(|told| !told.is_empty()).unwrap_or(chapter);
+    let mut shorter = (1..=told.len()).rev().filter_map(|to| told.get(..to));
+    shorter.find_map(ended)
 }
 
 pub(super) fn mixed(steps: &[(String, i32)], random: &mut Random) -> (Vec<Choice>, Vec<String>) {
@@ -194,6 +235,7 @@ pub(super) fn mixed(steps: &[(String, i32)], random: &mut Random) -> (Vec<Choice
             id: id.to_owned(),
             text: text.clone(),
             chapter: Some(*chapter).filter(|chapter| *chapter > 0),
+            name: None,
         })
     });
     let ids = (0..steps.len()).filter_map(|step| places.iter().position(|&place| place == step));
