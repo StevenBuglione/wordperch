@@ -235,7 +235,8 @@ fn store_parts(db: &Connection, connection: &str, book: &Book, recording: &str) 
 
 fn retire(db: &Connection, connection: &str, used: &HashSet<String>, now: i64) -> Result<bool> {
     let mut query = db.prepare(
-        "SELECT r.id,b.id,EXISTS(SELECT 1 FROM audiobook_place p WHERE p.recording_id=r.id) FROM audiobook_recording r
+        "SELECT r.id,b.id,EXISTS(SELECT 1 FROM audiobook_place p WHERE p.recording_id=r.id)
+            OR EXISTS(SELECT 1 FROM audiobook_chapter_correction c WHERE c.recording_id=r.id) FROM audiobook_recording r
          JOIN audiobook b ON b.id=r.audiobook_id WHERE b.connection_id=? AND b.missing_since IS NULL",
     )?;
     let listed = query
@@ -244,12 +245,12 @@ fn retire(db: &Connection, connection: &str, used: &HashSet<String>, now: i64) -
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut changed = false;
-    for (recording, book, begun) in listed {
+    for (recording, book, kept) in listed {
         if used.contains(&recording) {
             continue;
         }
         changed = true;
-        if begun {
+        if kept {
             db.execute("UPDATE audiobook SET missing_since=? WHERE id=?", params![now, book])?;
         } else {
             db.execute("DELETE FROM audiobook WHERE id=?", [book])?;

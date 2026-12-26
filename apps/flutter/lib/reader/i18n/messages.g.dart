@@ -2497,6 +2497,14 @@ class ReaderStrings {
   String libraryChapter(Object? v1) => _language == 'es' ? "Capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1 ŏñ⟧" : "Chapter $v1";
   String libraryChapterAndTime(Object? v1, Object? v2) => _language == 'es' ? "Capítulo $v1, $v2" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1, $v2 ŏñé⟧" : "Chapter $v1, $v2";
   String libraryChapterCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 capítulo" : "$v1 capítulos") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 çĥåþţéŕ ŏñ⟧" : "⟦$v1 çĥåþţéŕš ŏñé⟧") : (count == 1 ? "$v1 chapter" : "$v1 chapters");
+  String get libraryChaptersChanged => _language == 'es' ? "Los capítulos se cambiaron en otro lugar. Ahora están así." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé çĥåþţéŕš ŵéŕé çĥåñĝéđ šöɱéŵĥéŕé éļšé. Ţĥîš îš ĥöŵ ţĥéý åŕé ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "The chapters were changed somewhere else. This is how they are now.";
+  String get libraryChaptersCorrect => _language == 'es' ? "Corregir capítulos…" : kDebugMode && _language == 'en-XA' ? "⟦Çöŕŕéçţ çĥåþţéŕš… ŏñé ţ⟧" : "Correct chapters…";
+  String libraryChaptersHere(Object? v1) => _language == 'es' ? "Estás aquí, en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé ĥéŕé, åţ $v1 ŏñé ţ⟧" : "You’re here, at $v1";
+  String get libraryChaptersName => _language == 'es' ? "Nombre del capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ ñåɱé ŏñé⟧" : "Chapter name";
+  String get libraryChaptersNote => _language == 'es' ? "Quienes pueden abrir esta grabación ven estos capítulos. El archivo de audio no cambia." : kDebugMode && _language == 'en-XA' ? "⟦Éʋéŕýöñé ŵĥö çåñ öþéñ ţĥîš ŕéçöŕđîñĝ šééš ţĥéšé çĥåþţéŕš. Ţĥé åûđîö ƒîļé šţåýš åš îţ îš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧" : "Everyone who can open this recording sees these chapters. The audio file stays as it is.";
+  String get libraryChaptersReason => _language == 'es' ? "Corregir los capítulos de una grabación" : kDebugMode && _language == 'en-XA' ? "⟦Çöŕŕéçţ ţĥé çĥåþţéŕš öƒ å ŕéçöŕđîñĝ ŏñé ţŵŏ ţĥ⟧" : "Correct the chapters of a recording";
+  String get libraryChaptersRename => _language == 'es' ? "Cambiar el nombre…" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéñåɱé… ŏñ⟧" : "Rename…";
+  String get libraryChaptersStart => _language == 'es' ? "Empezar donde estoy" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ ŵĥéŕé Î åɱ ŏñé ţ⟧" : "Start where I am";
   String get libraryCheckAgain => _language == 'es' ? "Volver a comprobar" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ åĝåîñ ŏñé⟧" : "Check again";
   String get libraryChoosePicture => _language == 'es' ? "Elegir una imagen" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé å þîçţûŕé ŏñé ţ⟧" : "Choose a picture";
   String get libraryChooseWay => _language == 'es' ? "Mantén pulsado para elegir cómo leer" : kDebugMode && _language == 'en-XA' ? "⟦Ĥöļđ ţö çĥööšé ĥöŵ ţö ŕéåđ ŏñé ţŵŏ⟧" : "Hold to choose how to read";

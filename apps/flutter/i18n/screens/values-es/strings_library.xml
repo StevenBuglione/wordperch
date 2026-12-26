@@ -663,4 +663,12 @@
     <string name="library_own_biography_goes">Tu texto se eliminará.</string>
     <string name="library_no_picture_found">No se encontró ninguna imagen de este autor.</string>
     <string name="library_no_biography_found">No se encontró ninguna biografía de este autor.</string>
+    <string name="library_chapters_correct">Corregir capítulos…</string>
+    <string name="library_chapters_reason">Corregir los capítulos de una grabación</string>
+    <string name="library_chapters_note">Quienes pueden abrir esta grabación ven estos capítulos. El archivo de audio no cambia.</string>
+    <string name="library_chapters_here">Estás aquí, en %1$s</string>
+    <string name="library_chapters_rename">Cambiar el nombre…</string>
+    <string name="library_chapters_name">Nombre del capítulo</string>
+    <string name="library_chapters_start">Empezar donde estoy</string>
+    <string name="library_chapters_changed">Los capítulos se cambiaron en otro lugar. Ahora están así.</string>
 </resources>

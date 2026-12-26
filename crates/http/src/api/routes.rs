@@ -401,6 +401,7 @@ fn administered(method: &Method, local: &str) -> Found {
         || local.starts_with("admin/authors/")
         || local.starts_with("admin/sources")
         || local.starts_with("admin/tidy")
+        || local.starts_with("admin/audiobooks/")
         || local.starts_with("admin/libraries")
     {
         return Found::of(owner::route(method, local).map(|route| Route::Library(Library::Owner(route))));

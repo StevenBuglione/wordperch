@@ -1,3 +1,4 @@
+pub(super) mod chapters;
 pub(super) mod covers;
 mod places;
 pub(super) mod scanning;
@@ -213,6 +214,15 @@ fn shown(book: domain::Listed) -> Audiobook {
     }
 }
 
+fn shown_chapter(chapter: domain::Chapter) -> AudiobookChapter {
+    AudiobookChapter {
+        title: chapter.title,
+        part: chapter.part,
+        start_ms: chapter.start_ms,
+        end_ms: chapter.end_ms,
+    }
+}
+
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
     let page = Page {
@@ -246,15 +256,6 @@ async fn one<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: S
                 length_ms: part.length_ms,
             })
             .collect(),
-        chapters: book
-            .chapters
-            .into_iter()
-            .map(|chapter| AudiobookChapter {
-                title: chapter.title,
-                part: chapter.part,
-                start_ms: chapter.start_ms,
-                end_ms: chapter.end_ms,
-            })
-            .collect(),
+        chapters: book.chapters.into_iter().map(shown_chapter).collect(),
     }))
 }

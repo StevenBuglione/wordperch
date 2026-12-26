@@ -29,6 +29,7 @@ class AudiobookServer {
   AudiobookServer({this.display = false});
   final bool display;
   String version = 'v1', state = 'ready';
+  String id = 'night-ferry', title = 'The Night Ferry';
   List<Json> parts = [file(1000, 60000), file(2000, 40000)];
   List<Json> chapters = [
     chapter(0, 0, title: 'The Pier'),
@@ -73,7 +74,7 @@ class AudiobookServer {
 
   late final api = Api(
     Uri.parse('https://library.example'),
-    client: MockClient(_answer),
+    client: MockClient(answer),
     isDisplay: display,
     device: Future.value(const {'X-WordPerch-Device-Name': 'Kitchen%20phone'}),
   );
@@ -89,9 +90,9 @@ class AudiobookServer {
       };
 
   Json get book => {
-    'id': 'night-ferry',
+    'id': id,
     'library': 'folder-1',
-    'title': 'The Night Ferry',
+    'title': title,
     'authors': ['Mara Ellison'],
     'narrator': 'Jonah Reed',
     'state': state,
@@ -103,10 +104,10 @@ class AudiobookServer {
   http.Response _json(Object body, [int status = 200]) =>
       http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
-  Future<http.Response> _answer(http.Request request) async {
+  Future<http.Response> answer(http.Request request) async {
     if (away) throw http.ClientException('away');
     final path = request.url.pathSegments;
-    if (path.last == 'night-ferry') {
+    if (path.last == id) {
       if (hidesDetails) return http.Response('', 503);
       return _json({
         'audiobook': book,

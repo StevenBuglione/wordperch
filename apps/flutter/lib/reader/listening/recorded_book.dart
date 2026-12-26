@@ -24,6 +24,8 @@ import 'heard_book.dart';
 import 'recorded_facts.dart';
 import 'recorded_outside.dart';
 
+typedef HeardRest = ({int choice, DateTime at});
+
 class RecordedBook extends ChangeNotifier
     with HeardBook, RecordedFacts, ScoredBook
     implements Speaks {
@@ -89,6 +91,8 @@ class RecordedBook extends ChangeNotifier
   int _turn = 0, _moves = 0;
   bool _on = false, _ended = false, _interrupted = false, _closed = false;
   Timer? _slow, _landed, _stop, _timer, _saving;
+  HeardRest? _rests;
+  void Function(HeardRest? rest)? afterwards;
   late final _outside = RecordedOutside(this, output);
 
   void _open(AudiobookPlace? saved) {
@@ -336,20 +340,22 @@ class RecordedBook extends ChangeNotifier
     setTimer(0);
     final next = recording.chapters.elementAtOrNull(index + 1);
     if (next == null) {
-      _finish();
+      _finish(goesOn: false);
       return;
     }
     _rest();
     _go((part: next.part, at: next.start));
   }
 
-  void _finish() {
+  void _finish({bool goesOn = true}) {
+    final rest = _rests;
     _rest();
     setTimer(0);
     _ended = true;
     _at = (part: _at.part, at: recording.lengths[_at.part] ?? _at.at);
     unawaited(_keep());
     _notify();
+    if (goesOn) afterwards?.call(rest);
   }
 
   void _over() {
@@ -439,16 +445,32 @@ class RecordedBook extends ChangeNotifier
   @override
   void setTimer(int choice) {
     if (!timers.contains(choice)) return;
-    _timer?.cancel();
+    _restAt(
+      choice > 0
+          ? (choice: choice, at: DateTime.now().add(Duration(minutes: choice)))
+          : null,
+    );
     sleep = choice;
-    if (choice > 0) {
-      _timer = Timer(Duration(minutes: choice), () {
-        sleep = 0;
-        pause();
-        _notify();
-      });
-    }
     _watchEnd();
+    _notify();
+  }
+
+  void _restAt(HeardRest? rest) {
+    _timer?.cancel();
+    _rests = rest;
+    if (rest == null) return;
+    sleep = rest.choice;
+    _timer = Timer(rest.at.difference(DateTime.now()), () {
+      sleep = 0;
+      _rests = null;
+      pause();
+      _notify();
+    });
+  }
+
+  void restLike(HeardRest? rest) {
+    if (rest == null) return;
+    _restAt(rest);
     _notify();
   }
 
@@ -550,6 +572,24 @@ class RecordedBook extends ChangeNotifier
       if (!stays) _again();
       unawaited(_keep());
     }
+    _notify();
+  }
+
+  Future<void> renew() async {
+    final AudiobookDetails now;
+    try {
+      now = await shelf.details(id);
+    } on ApiFailure catch (_) {
+      return;
+    }
+    if (_closed || now.version != _journal.version) return;
+    final lengths = recording.lengths;
+    book = now;
+    recording = recordingOf(now);
+    for (final (part, length) in lengths.indexed) {
+      if (length != null) recording.learn(part, length);
+    }
+    _watchEnd();
     _notify();
   }
 

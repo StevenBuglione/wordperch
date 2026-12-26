@@ -2437,6 +2437,16 @@ final class ApiCalls {
     return _decode(() => AdminTidy.fromJson(_json(reply) as Json));
   }
 
+  Future<CorrectedChapters> getCorrectedChapters({required String audiobook, String? reader}) async {
+    final reply = await api.call(Operation.getCorrectedChapters, path: {'audiobook': audiobook}, reader: reader);
+    return _decode(() => CorrectedChapters.fromJson(_json(reply) as Json));
+  }
+
+  Future<CorrectedChapters> correctChapter({required String audiobook, required ChapterCorrection body, String? reader}) async {
+    final reply = await api.call(Operation.correctChapter, path: {'audiobook': audiobook}, body: body.toJson(), reader: reader);
+    return _decode(() => CorrectedChapters.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminAiTasks> listAdminAiTasks({String? reader}) async {
     final reply = await api.call(Operation.listAdminAiTasks, reader: reader);
     return _decode(() => AdminAiTasks.fromJson(_json(reply) as Json));
@@ -3598,6 +3608,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminTidyJoin, 200) => AdminTidy.fromJson(json as Json),
     (Operation.adminTidyKeepApart, 200) => AdminTidy.fromJson(json as Json),
     (Operation.adminTidyUndo, 200) => AdminTidy.fromJson(json as Json),
+    (Operation.getCorrectedChapters, 200) => CorrectedChapters.fromJson(json as Json),
+    (Operation.correctChapter, 200) => CorrectedChapters.fromJson(json as Json),
     (Operation.listAdminAiTasks, 200) => AdminAiTasks.fromJson(json as Json),
     (Operation.cancelAdminAiTask, 200) => AiTask.fromJson(json as Json),
     (Operation.adminFeedback, 200) => FeedbackList.fromJson(json as Json),

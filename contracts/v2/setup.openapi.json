@@ -10719,6 +10719,53 @@
         }
       }
     },
+    "/api/v2/admin/audiobooks/{audiobook}/chapters": {
+      "parameters": [
+        {
+          "name": "audiobook",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "getCorrectedChapters",
+        "summary": "An audiobook's chapters as they are shown, and how often they were corrected.",
+        "responses": {
+          "200": {
+            "description": "The chapters",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CorrectedChapters"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "correctChapter",
+        "summary": "Renames a chapter, moves its start, removes it or takes back the last correction.",
+        "description": "The audio files are never changed. A removed chapter becomes part of the one before it, or of the next one when it is the first of its file. The first chapter of a file can't start later and the only one can't be removed: invalid_chapter_correction.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterCorrection"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The chapters after it",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CorrectedChapters"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/ai/tasks": {
       "get": {
         "operationId": "listAdminAiTasks",
@@ -17891,6 +17938,27 @@
           "mode": {"type": "string", "enum": ["page", "focus", "listen", "tv"]}
         }
       },
+      "ChapterCorrection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "revision", "kind"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version and revision that were shown. Another one is refused with audiobook_changed."
+          },
+          "revision": {"type": "integer"},
+          "kind": {"$ref": "#/components/schemas/ChapterCorrectionKind"},
+          "chapter": {"type": "integer", "description": "Its position in the chapters shown, from 0. Not for undo."},
+          "title": {"type": "string", "minLength": 1, "maxLength": 300},
+          "startMs": {
+            "type": "integer",
+            "description": "Milliseconds from the start of the chapter's part, after the start of the chapter before it and before its own end",
+            "minimum": 1
+          }
+        }
+      },
+      "ChapterCorrectionKind": {"type": "string", "enum": ["title", "start", "remove", "undo"]},
       "ChapterDebrief": {
         "type": "object",
         "required": ["chapter"],
@@ -18195,6 +18263,18 @@
         "properties": {
           "done": {"type": "integer", "description": "Bytes sent and read back so far", "minimum": 0},
           "total": {"type": "integer", "description": "0 until it is known", "minimum": 0}
+        }
+      },
+      "CorrectedChapters": {
+        "type": "object",
+        "required": ["version", "revision", "chapters"],
+        "properties": {
+          "version": {"type": "string", "description": "The files these chapters belong to, as in the audiobook"},
+          "revision": {
+            "type": "integer",
+            "description": "How many corrections there are. 0 means that the chapters are the ones in the files."
+          },
+          "chapters": {"type": "array", "items": {"$ref": "#/components/schemas/AudiobookChapter"}}
         }
       },
       "CoverBook": {

@@ -80,6 +80,17 @@ On Android the book is shown in the notification area while it plays, on an iPho
 
 After going to another device's place, `goBack` returns to the place the reader left and saves it.
 
+When a recording has played to its end, the player goes on with the next book of its series, in the bar as well as on its page. A timer that is still running goes along. Nothing follows if there is no series, if the series has no next book, if a book in between is missing, or if the next one has no playable recording or was heard to its end. Nothing follows after "End of chapter" either, or without a connection. `playBook` decides this with the [next-issue route](../../../crates/http/src/api/detail/next.rs), and `HeardDoor.follow` puts the next recording in place of the ended one.
+
+## Correcting chapters
+
+An admin has "Correct chapters…" in the More menu of a recording, in the book's menu and in the player. Each chapter can be renamed, started at the current moment of the player, or removed, and the last correction can be taken back until none is left. Everyone sees the corrected chapters. The audio file is never changed.
+
+- A removed chapter becomes part of the one before it, or of the next one if it is the first of its file. A file always keeps one chapter, and its first chapter always starts at the beginning.
+- `audiobook_chapter` keeps what the files say. `audiobook_chapter_correction` keeps the corrections in order, each for the content of a file and the chapter's position in it. So they survive a file that is renamed, moved, or away for a while, and no longer apply when the file's content changes.
+- `GET` and `POST /api/v2/admin/audiobooks/{audiobook}/chapters` read and correct them. A correction names the `version` and `revision` it was made for. If another one came first, the answer is `audiobook_changed` and nothing is corrected.
+- The music a reader chose stays with its chapter when another one is removed.
+
 ## Music under an audiobook
 
 The music button and its choices are the ones in Listen. `ReadingMusic` plays under a `ScoredBook`, which is either a text being read or a recording. Music gets quieter while the voice speaks. One notification answers for both: pausing there quiets the music, and playing brings back what was on.
@@ -92,7 +103,7 @@ What a reader chooses for a recording belongs to the recording and not to the te
 
 A phone or tablet with the app can keep a recording. The book's menu has "Keep on this device", the same row as for a text. It shows "Saving… 40%" and then "Remove download". A browser can't keep that much sound, and the row says so there.
 
-- Over 200 MB, the app says the size before it starts. On mobile data, it waits for Wi-Fi unless the reader says yes for this recording. Nothing starts by itself.
+- Over 200 MB, the app says the size before it starts. On mobile data, it waits for Wi-Fi unless the reader says yes for this recording. No recording is kept without being asked for.
 - `SoundKeeper` (`apps/flutter/lib/data/offline/sound_keeper.dart`) fetches one file at a time in pieces of 1 MB and writes each piece to the file. After a broken connection or a restart it goes on where the file ends. If the server's file changed in between, that file starts over.
 - A recording counts as kept when every file is there. Until then it plays from the server and isn't in the books shown without a connection.
 - `KeptShelf` answers for the player. It asks the server first and takes the kept details if none comes within four seconds. A kept file is always played from the device.
@@ -111,7 +122,7 @@ A phone or tablet with the app can keep a recording. The book's menu has "Keep o
 
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
-- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/keep_recording_page_test.dart` in `apps/flutter`.
+- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart` in `apps/flutter`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
 - `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and presses the buttons on its lock screen. It has not passed yet: on 26 December 2026 macOS 27.3 didn't let Xcode 26.6 start its test service, so no interface test could run there. The iPhone's lock screen is unchecked until that Mac has a newer Xcode.
 - The test files are generated tones: see [the fixtures](../../../tests/fixtures/README.md).

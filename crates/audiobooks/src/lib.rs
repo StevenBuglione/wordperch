@@ -1,6 +1,7 @@
 use workspace_hack as _;
 
 mod archive;
+mod chapters;
 mod entries;
 mod grouping;
 mod music;
@@ -13,7 +14,8 @@ use std::path::PathBuf;
 
 use rusqlite::{Connection, Transaction};
 use wordperch_audiobooks_api::{
-    Asked, Audiobook, Listed, NewMusic, NewPlace, Page, Report, Saved, Stored, StoredPart, Told,
+    Asked, Audiobook, Chapters, Corrected, Edit, Listed, NewMusic, NewPlace, Page, Report, Saved, Stored, StoredPart,
+    Told,
 };
 use wordperch_folders_api::audio::Audio;
 use wordperch_folders_api::{Job, Shelved};
@@ -79,6 +81,16 @@ impl wordperch_audiobooks_api::Audiobooks<Sqlite> for Audiobooks {
     #[inline]
     fn audiobook(db: &Connection, asked: Asked<'_>, id: &str) -> Result<Option<Audiobook>> {
         shelf::audiobook(db, asked, id)
+    }
+
+    #[inline]
+    fn chapters(db: &Connection, id: &str) -> Result<Option<Chapters>> {
+        chapters::shown(db, id)
+    }
+
+    #[inline]
+    fn correct(tx: &Transaction<'_>, id: &str, edit: Edit<'_>, now: i64) -> Result<Corrected> {
+        chapters::correct(tx, id, edit, now)
     }
 
     #[inline]

@@ -1,4 +1,5 @@
 pub(super) mod address;
+pub(super) mod audiobooks;
 pub(super) mod authors;
 pub(super) mod copies;
 pub(super) mod curation;

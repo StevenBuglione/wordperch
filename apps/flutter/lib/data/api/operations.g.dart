@@ -503,6 +503,8 @@ enum Operation {
   adminTidyJoin('POST', '/api/v2/admin/tidy/join'),
   adminTidyKeepApart('POST', '/api/v2/admin/tidy/suggestions/{id}/apart'),
   adminTidyUndo('DELETE', '/api/v2/admin/tidy/steps/{id}'),
+  getCorrectedChapters('GET', '/api/v2/admin/audiobooks/{audiobook}/chapters'),
+  correctChapter('POST', '/api/v2/admin/audiobooks/{audiobook}/chapters'),
   listAdminAiTasks('GET', '/api/v2/admin/ai/tasks'),
   cancelAdminAiTask('POST', '/api/v2/admin/ai/tasks/{id}/cancel'),
   adminFeedback('GET', '/api/v2/admin/feedback'),

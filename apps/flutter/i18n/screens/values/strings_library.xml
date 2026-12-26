@@ -670,4 +670,12 @@
     <string name="library_own_biography_goes">Your text will be deleted.</string>
     <string name="library_no_picture_found">No picture of this author was found.</string>
     <string name="library_no_biography_found">No biography of this author was found.</string>
+    <string name="library_chapters_correct">Correct chapters…</string>
+    <string name="library_chapters_reason">Correct the chapters of a recording</string>
+    <string name="library_chapters_note">Everyone who can open this recording sees these chapters. The audio file stays as it is.</string>
+    <string name="library_chapters_here">You’re here, at %1$s</string>
+    <string name="library_chapters_rename">Rename…</string>
+    <string name="library_chapters_name">Chapter name</string>
+    <string name="library_chapters_start">Start where I am</string>
+    <string name="library_chapters_changed">The chapters were changed somewhere else. This is how they are now.</string>
 </resources>

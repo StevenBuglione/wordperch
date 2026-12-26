@@ -167,6 +167,47 @@ pub struct StaleAudiobookPlace {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+pub struct CorrectedChapters {
+    #[wire(description = "The files these chapters belong to, as in the audiobook")]
+    pub version: String,
+    #[wire(description = "How many corrections there are. 0 means that the chapters are the ones in the files.")]
+    pub revision: u32,
+    pub chapters: Vec<AudiobookChapter>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub enum ChapterCorrectionKind {
+    Title,
+    Start,
+    Remove,
+    Undo,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ChapterCorrection {
+    #[wire(description = "The version and revision that were shown. Another one is refused with audiobook_changed.")]
+    pub version: String,
+    pub revision: u32,
+    pub kind: ChapterCorrectionKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "Its position in the chapters shown, from 0. Not for undo.")]
+    pub chapter: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, min_length = 1, max_length = 300)]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        minimum = 1,
+        description = "Milliseconds from the start of the chapter's part, after the start of the chapter before it and before its own end"
+    )]
+    pub start_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
 pub struct BookRecording {
     #[wire(description = "The audiobook to ask for and to play")]
     pub id: String,
@@ -205,6 +246,9 @@ pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<AudiobookPlaceSave>();
     registry.include::<AudiobookState>();
     registry.include::<BookRecording>();
+    registry.include::<ChapterCorrection>();
+    registry.include::<ChapterCorrectionKind>();
+    registry.include::<CorrectedChapters>();
     registry.include::<DisplayAudiobookPlaceSave>();
     registry.include::<DisplayAudiobookPlaceSaved>();
     registry.include::<StaleAudiobookPlace>();

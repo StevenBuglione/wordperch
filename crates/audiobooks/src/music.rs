@@ -3,7 +3,7 @@ use wordperch_audiobooks_api::{Asked, NewMusic};
 use wordperch_reading_api::music::{Choice, Chosen, Kind};
 use wordperch_store::{Error, Result};
 
-use crate::shelf;
+use crate::{chapters, shelf};
 
 const WHOLE: i64 = -1;
 const CHAPTER: &str = "heard:";
@@ -32,13 +32,17 @@ fn kept(db: &Connection, reader: &str, recording: &str) -> Result<Chosen> {
     };
     let mut query = db.prepare_cached(
         "SELECT m.chapter,m.kind,m.source,m.item,m.title FROM audiobook_music m
-         WHERE m.principal_id=?1 AND m.recording_id=?2 AND (m.chapter=-1 OR EXISTS(
-            SELECT 1 FROM audiobook_chapter c WHERE c.recording_id=?2 AND c.chapter=m.chapter)) ORDER BY m.chapter",
+         WHERE m.principal_id=?1 AND m.recording_id=?2 ORDER BY m.chapter",
     )?;
+    let shown = chapters::read(db, recording)?;
     for row in query.query_map([reader, recording], choice)? {
         match row? {
             (WHOLE, whole) => chosen.book = Some(whole),
-            (chapter, own) => chosen.chapters.push((format!("{CHAPTER}{chapter}"), own)),
+            (number, own) => {
+                if let Some(chapter) = shown.iter().position(|one| one.number == number) {
+                    chosen.chapters.push((format!("{CHAPTER}{chapter}"), own));
+                }
+            }
         }
     }
     Ok(chosen)
@@ -52,13 +56,13 @@ pub(crate) fn chosen(db: &Connection, asked: Asked<'_>, id: &str) -> Result<Opti
 }
 
 fn chapter(db: &Connection, recording: &str, href: &str) -> Result<i64> {
-    let number: u32 = href
+    let shown: usize = href
         .strip_prefix(CHAPTER)
         .and_then(|number| number.parse().ok())
         .ok_or(INVALID)?;
-    db.prepare_cached("SELECT chapter FROM audiobook_chapter WHERE recording_id=? AND chapter=?")?
-        .query_row(params![recording, number], |row| row.get(0))
-        .optional()?
+    chapters::read(db, recording)?
+        .get(shown)
+        .map(|own| own.number)
         .ok_or(INVALID)
 }
 
