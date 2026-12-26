@@ -73,6 +73,18 @@ class _KeepBook extends State<KeepBook> {
         ),
         _ => w.clientReadWithoutServer,
       };
+      final kept = keep.saved != null || keep.progress != null;
+      final change = keep.progress == null
+          ? (bool on) => keep.change(on, keptPixels(context))
+          : null;
+      if (displayOf(context).roomy) {
+        return PhoneToggle(
+          w.settingsFeatureKeep,
+          kept,
+          change,
+          subtitle: label,
+        );
+      }
       return RowRing(
         beyond: 12,
         (focused) => SwitchListTile.adaptive(
@@ -80,10 +92,8 @@ class _KeepBook extends State<KeepBook> {
           contentPadding: EdgeInsets.zero,
           title: Text(w.settingsFeatureKeep),
           subtitle: Text(label),
-          value: keep.saved != null || keep.progress != null,
-          onChanged: keep.progress == null
-              ? (on) => keep.change(on, keptPixels(context))
-              : null,
+          value: kept,
+          onChanged: change,
         ),
       );
     },

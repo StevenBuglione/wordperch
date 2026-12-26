@@ -8747,6 +8747,18 @@
     "en": "You’ll need to sign in again to read on this device.",
     "es": "Tendrás que iniciar sesión de nuevo para leer en este dispositivo."
   },
+  "wideDevice": {
+    "en": "device",
+    "es": "dispositivo"
+  },
+  "widePhoneNewsNote": {
+    "en": "Everything is still listed in your Inbox. This device’s own settings decide when it stays quiet.",
+    "es": "Todo sigue apareciendo en tu bandeja de entrada. Los ajustes de este dispositivo deciden cuándo guarda silencio."
+  },
+  "widePhoneQuietNote": {
+    "en": "You set these before. Turn them off to let this device decide.",
+    "es": "Las configuraste antes. Desactívalas para que decida este dispositivo."
+  },
   "wideSettingsThisPhone": {
     "en": "this device",
     "es": "este dispositivo"
