@@ -16,6 +16,7 @@ import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listening/recorded_line.dart';
+import '../loan_actions.dart';
 import '../phone_book_actions.dart';
 import '../phone_chrome.dart';
 import '../primary_bar.dart';
@@ -231,6 +232,13 @@ class WideBook extends StatelessWidget {
                           color: Tones.of(context).coverCaption,
                         ),
                       if (heard case final copy?) RecordedLine(known, copy),
+                      if (known.loan case final loan?)
+                        text(
+                          borrowedUntil(context, loan),
+                          PhoneText.body.size,
+                          tracking: -.35,
+                          color: Tones.of(context).coverCaption,
+                        ),
                       gap(20),
                       Transform.translate(
                         offset: const Offset(-UiEdge.page, 0),
