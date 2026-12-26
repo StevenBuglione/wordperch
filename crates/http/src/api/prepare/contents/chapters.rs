@@ -6,7 +6,7 @@ use wordperch_reading_api::printed::{Printed as _, Stretch, files_hold_several};
 
 use super::super::lock;
 use super::super::pages::Lru;
-use super::{Place, with_contents};
+use super::{Place, Spot, spots, with_contents};
 use crate::Services;
 use crate::api::Api;
 
@@ -78,11 +78,11 @@ impl Chapters {
     }
 }
 
-pub(super) fn remembered<S: Services>(api: &Api<S>, places: &[Option<Place>]) -> (Vec<Option<Arc<Known>>>, u64) {
+pub(super) fn remembered<S: Services>(api: &Api<S>, places: &[Option<Spot<'_>>]) -> (Vec<Option<Arc<Known>>>, u64) {
     let mut kept = lock(&api.prepare.contents.chapters);
     let known = places
         .iter()
-        .map(|place| kept.read.get(&place.as_ref()?.edition))
+        .map(|place| kept.read.get(place.as_ref()?.edition))
         .collect();
     (known, kept.changes)
 }
@@ -92,7 +92,7 @@ pub(super) fn look_up<S: Services>(
     db: &rusqlite::Connection,
     places: &[Option<Place>],
 ) -> wordperch_store::Result<Vec<Option<Arc<Known>>>> {
-    let (mut found, changes) = remembered(api, places);
+    let (mut found, changes) = remembered(api, &spots(places));
     let unread = |(place, known): (&Option<Place>, &Option<Arc<Known>>)| match known {
         Some(_) => None,
         None => Some(place.as_ref()?.edition.clone()),

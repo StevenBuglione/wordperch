@@ -10,7 +10,7 @@ use wordperch_library_api::notes::Notes as _;
 
 use super::Api;
 use super::catalog::Reader;
-use super::prepare::contents::{self, Named, Place};
+use super::prepare::contents::{self, Named, Place, Spot};
 use crate::Services;
 
 fn offset(offset: i32) -> usize {
@@ -32,17 +32,17 @@ pub(super) async fn bookmarks<S: Services>(api: &Arc<Api<S>>, bookmarks: &mut [B
     }
 }
 
-fn passage(edition: &str, href: Option<&str>) -> Option<Place> {
+fn marked<'a>(edition: &'a str, href: Option<&'a str>) -> Option<Spot<'a>> {
     let (href, at) = href?.rsplit_once('#')?;
-    Some(Place {
-        edition: edition.to_owned(),
-        href: href.to_owned(),
+    Some(Spot {
+        edition,
+        href,
         offset: at.parse().ok()?,
     })
 }
 
 pub(super) async fn highlights<S: Services>(api: &Arc<Api<S>>, highlights: &mut [Highlight]) {
-    let place = |h: &Highlight| passage(&h.edition, h.href.as_deref());
+    let place = |h: &Highlight| marked(&h.edition, h.href.as_deref()).map(Place::from);
     let named = contents::named(api, highlights.iter().map(place).collect()).await;
     for (highlight, named) in highlights.iter_mut().zip(named) {
         if named.printed() {
@@ -61,21 +61,39 @@ fn shown(home: &mut Home) -> impl Iterator<Item = &mut Book> {
         .chain(home.shelves.iter_mut().flat_map(|shelf| &mut shelf.books))
 }
 
+fn seen(home: &Home) -> impl Iterator<Item = &Book> {
+    home.featured
+        .iter()
+        .chain(&home.books)
+        .chain(&home.reading)
+        .chain(&home.up_next)
+        .chain(home.shelves.iter().flat_map(|shelf| &shelf.books))
+}
+
+fn spots(home: &Home) -> Vec<Option<Spot<'_>>> {
+    let older = home.highlight.iter();
+    let older = older.map(|older| marked(&older.edition, older.href.as_deref()));
+    seen(home).map(spot).chain(older).collect()
+}
+
+fn spot(book: &Book) -> Option<Spot<'_>> {
+    Some(Spot {
+        edition: book.edition_id.as_deref()?,
+        href: book.section_href.as_deref().unwrap_or_default(),
+        offset: offset(book.offset),
+    })
+}
+
 pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, home: &mut Home) {
-    let place = |book: &mut Book| {
-        Some(Place {
-            edition: book.edition_id.clone()?,
-            href: book.section_href.clone().unwrap_or_default(),
-            offset: offset(book.offset),
-        })
+    let recalled = contents::from_memory(api, &spots(home));
+    let named = match recalled {
+        Some(named) => named,
+        None => {
+            let places = spots(home).into_iter().map(|spot| spot.map(Place::from)).collect();
+            contents::named(api, places).await
+        }
     };
-    let mut places: Vec<Option<Place>> = shown(home).map(place).collect();
-    places.extend(
-        home.highlight
-            .iter()
-            .map(|older| passage(&older.edition, older.href.as_deref())),
-    );
-    let mut found = contents::named(api, places).await.into_iter();
+    let mut found = named.into_iter();
     for (book, named) in shown(home).zip(&mut found) {
         tell(book, named);
     }

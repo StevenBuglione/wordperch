@@ -57,12 +57,12 @@ impl Named {
     }
 
     pub(in crate::api) fn of(printed: Vec<Stretch>, place: &Place) -> Option<Self> {
-        Some(Self::within(&Chapters::of(printed)?, place))
+        Some(Self::within(&Chapters::of(printed)?, &place.spot()))
     }
 
-    fn within(chapters: &Chapters, place: &Place) -> Self {
+    fn within(chapters: &Chapters, place: &Spot<'_>) -> Self {
         let offset = i32::try_from(place.offset).unwrap_or(i32::MAX);
-        let here = chapters.at(&place.href, offset);
+        let here = chapters.at(place.href, offset);
         let (number, words_left) = here
             .as_ref()
             .map_or((None, None), |here| (here.number, Some(here.words_left)));
@@ -80,6 +80,33 @@ pub(in crate::api) struct Place {
     pub(in crate::api) edition: String,
     pub(in crate::api) href: String,
     pub(in crate::api) offset: usize,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(in crate::api) struct Spot<'a> {
+    pub(in crate::api) edition: &'a str,
+    pub(in crate::api) href: &'a str,
+    pub(in crate::api) offset: usize,
+}
+
+impl From<Spot<'_>> for Place {
+    fn from(spot: Spot<'_>) -> Self {
+        Self {
+            edition: spot.edition.to_owned(),
+            href: spot.href.to_owned(),
+            offset: spot.offset,
+        }
+    }
+}
+
+impl Place {
+    fn spot(&self) -> Spot<'_> {
+        Spot {
+            edition: &self.edition,
+            href: &self.href,
+            offset: self.offset,
+        }
+    }
 }
 
 fn kept_file<S: Services>(api: &Api<S>, digest: &str) -> PathBuf {
@@ -216,19 +243,23 @@ pub(in crate::api) async fn of_edition<S: Services>(api: &Arc<Api<S>>, edition: 
     tokio::time::timeout(PATIENCE, reading).await.ok()?.ok()?
 }
 
+fn spots(places: &[Option<Place>]) -> Vec<Option<Spot<'_>>> {
+    places.iter().map(|place| place.as_ref().map(Place::spot)).collect()
+}
+
 fn name_each(
-    places: &[Option<Place>],
+    places: &[Option<Spot<'_>>],
     known: &[Option<Arc<Known>>],
     mut contents: impl FnMut(&str) -> Option<Arc<Contents>>,
 ) -> Vec<Named> {
-    let mut name = |(place, known): (&Option<Place>, &Option<Arc<Known>>)| {
+    let mut name = |(place, known): (&Option<Spot<'_>>, &Option<Arc<Known>>)| {
         let (place, known) = (place.as_ref()?, known.as_ref()?);
         if let Some(chapters) = &known.chapters {
             return Some(Named::within(chapters, place));
         }
         let digest = known.digest.as_deref().filter(|_| !place.href.is_empty())?;
         Some(Named {
-            title: Some(contents(digest)?.at(&place.href, place.offset)?.title.clone()),
+            title: Some(contents(digest)?.at(place.href, place.offset)?.title.clone()),
             ..Named::default()
         })
     };
@@ -239,7 +270,7 @@ fn name_each(
         .collect()
 }
 
-fn from_memory<S: Services>(api: &Api<S>, places: &[Option<Place>]) -> Option<Vec<Named>> {
+pub(in crate::api) fn from_memory<S: Services>(api: &Api<S>, places: &[Option<Spot<'_>>]) -> Option<Vec<Named>> {
     let (books, _) = chapters::remembered(api, places);
     if places
         .iter()
@@ -264,7 +295,7 @@ fn look_up<S: Services>(
 ) -> wordperch_store::Result<(Vec<Named>, Vec<String>)> {
     let books = chapters::look_up(api, db, places)?;
     let mut missing: Vec<String> = Vec::new();
-    let named = name_each(places, &books, |digest| {
+    let named = name_each(&spots(places), &books, |digest| {
         if missing.iter().any(|one| one == digest) {
             return None;
         }
@@ -278,7 +309,7 @@ fn look_up<S: Services>(
 }
 
 pub(in crate::api) async fn named<S: Services>(api: &Arc<Api<S>>, places: Vec<Option<Place>>) -> Vec<Named> {
-    if let Some(named) = from_memory(api, &places) {
+    if let Some(named) = from_memory(api, &spots(&places)) {
         return named;
     }
     let unnamed = vec![Named::default(); places.len()];
