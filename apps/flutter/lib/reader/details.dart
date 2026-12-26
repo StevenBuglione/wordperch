@@ -639,7 +639,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             session.downloads!,
             v.book,
             keep: answers.keep,
-            look: displayOf(source).roomy ? KeepLook.card : KeepLook.phone,
+            look: told ? KeepLook.card : KeepLook.phone,
             key: ValueKey((v.book.id, menuRevision)),
           )
         : null;

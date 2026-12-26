@@ -1,8 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/offline/book_files.dart';
+import 'package:wordperch_playground/data/offline/downloads.dart';
+import 'package:wordperch_playground/data/offline/saved_books.dart';
+import 'package:wordperch_playground/reader/settings/phone_rows.dart';
 import 'package:wordperch_playground/reader/wide/book.dart';
 
+import 'queue_fixture.dart';
 import 'support/phone_tour.dart';
+
+class _NoFiles implements BookFiles {
+  @override
+  Future<String?> read(String name) async => null;
+  @override
+  Future<void> put(String name, String value) async {}
+  @override
+  Future<void> remove(String name) async {}
+}
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -37,6 +51,37 @@ void main() {
             await tour.settle(20);
             expect(line, findsOneWidget);
           }),
+    );
+  }
+
+  for (final window in const [
+    Size(834, 1194),
+    Size(1194, 834),
+    Size(1440, 900),
+  ]) {
+    testWidgets(
+      'keeping a book on this device is a row like any other at $window',
+      (tester) => PhoneTour.run(tester, screen: window, (tour) async {
+        tour.session.downloads = Downloads(
+          SavedBooks(
+            MemoryStore()..data['notes.lastReader'] = 'ann',
+            _NoFiles(),
+            'ann',
+          ),
+          tour.api,
+          'ann',
+          allowed: true,
+        );
+        await tour.visit(['book', tour.book.id]);
+        await tour.settle(20);
+        expect(
+          find.descendant(
+            of: find.byType(WideBook),
+            matching: find.byType(PhoneToggle),
+          ),
+          findsOneWidget,
+        );
+      }),
     );
   }
 }
