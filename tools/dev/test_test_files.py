@@ -71,6 +71,18 @@ class TestFilesTests(unittest.TestCase):
             self.table(table)
             self.assertEqual(0, self.call("check")[0])
 
+    def test_a_check_that_looks_for_words_the_app_dropped_is_refused(self):
+        self.write("tools/i18n/flutter_catalog.py", "def strings():\n    return {'libraryStart': {'values': 'Start'}}\n")
+        name = "tests/integration/reader_check.py"
+        self.table(f'daily = ["{name}"]\n')
+        self.write(name, "from wording import WORDS\nWORDS.libraryStart\nWORDS.libraryRenew\n")
+        code, output = self.call("check")
+        self.assertEqual(1, code)
+        self.assertIn(f"{name} looks for WORDS.libraryRenew, which the app no longer has", output)
+        self.assertNotIn("WORDS.libraryStart,", output)
+        self.write(name, "from wording import WORDS\nWORDS.libraryStart\n")
+        self.assertEqual(0, self.call("check")[0])
+
     def test_a_page_check_without_its_browser_says_it_did_not_run(self):
         for name, text in (("one", "print('fine')"), ("fox", "print('NOT RUN: no Firefox here')")):
             self.write(f"tests/integration/{name}.py", text + "\n")

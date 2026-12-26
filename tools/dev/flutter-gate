@@ -10,6 +10,7 @@
 #   reader   the web reader (built from its own staged copy of the app)
 #   compare  the conformance suite on two Rust servers, compared (tools/dev/rust-gate conformance-run): it starts as
 #            soon as the comparison's binaries and the reader exist, while the Rust checks and the shipping build run
+#   pages    the checks that open the web reader in Chromium and WebKit, phone and wide (tools/dev/rust-gate pages-run)
 #   files    the Python, Node and Go tests, and the check that no test file is left out (tools/dev/test-files)
 #   perf     the server's instructions per reader request against the recorded baseline (tools/dev/perf-compare), then
 #            on a generated library of 20,000 books against each path's ceiling (tools/dev/rust-gate large-run)
@@ -49,7 +50,7 @@ lane() {
 
 # A lane marks a stage done with a file the comparison lane waits for.
 mark() { printf 'touch %q' "$work/$1.ready"; }
-lanes=(rust ship flutter reader compare files perf)
+lanes=(rust ship flutter reader compare pages files perf)
 lane rust "tools/dev/rust-gate conformance-build" "$(mark binaries)" "tools/dev/rust-gate check"
 lane ship "tools/dev/rust-gate ship"
 lane reader tools/dev/flutter-reader "$(mark reader)"
@@ -67,6 +68,7 @@ export -f await
 lane flutter "tools/dev/flutter-review check" "tools/dev/flutter-native android" \
   "await binaries rust && await reader reader" "tools/dev/rust-gate server-run"
 lane compare "await binaries rust && await reader reader" "tools/dev/rust-gate conformance-run"
+lane pages "await binaries rust && await reader reader" "tools/dev/rust-gate pages-run"
 lane perf "await binaries rust && await reader reader" "tools/dev/rust-gate perf-run" "tools/dev/rust-gate large-run"
 wait
 
