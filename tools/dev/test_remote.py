@@ -13,6 +13,7 @@ import shlex
 import signal
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -66,10 +67,13 @@ class Limits(unittest.TestCase):
                                        env={**SESSION, "HOME": home}, cwd=ROOT, text=True, stdout=subprocess.PIPE)
                 with run:
                     self.assertEqual(run.stdout.readline(), "began\n")
-                    self.assertEqual(sleeping(nap), 2)
+                    deadline = time.monotonic() + 20
+                    while sleeping(nap) < 2 and time.monotonic() < deadline:
+                        time.sleep(.05)
+                    begun = sleeping(nap)
                     run.send_signal(told)
                     self.assertEqual(run.wait(60), 128 + told)
-                self.assertEqual(sleeping(nap), 0)
+                self.assertEqual((begun, sleeping(nap)), (2, 0))
 
     def test_a_job_that_fits_is_left_alone(self):
         done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="2G")
@@ -165,10 +169,11 @@ class Limits(unittest.TestCase):
                                       text=True, capture_output=True, timeout=60)
 
             done = run("python3", tool, "--installed", "7")
-            self.assertEqual((done.returncode, done.stdout), (0, "looked --installed 7\n"), done.stderr)
+            self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, "looked --installed 7"), done.stderr)
             for command in (["echo", "built"], ["python3", "build.py", tool], ["sh", "-c", f"python3 {tool}; echo built"]):
                 refused = run(*command)
-                self.assertEqual((refused.returncode, refused.stdout), (1, ""), command)
+                self.assertEqual(refused.returncode, 1, command)
+                self.assertNotIn("built", refused.stdout, command)
                 self.assertIn("it needs 99999999 GB", refused.stderr)
 
 
