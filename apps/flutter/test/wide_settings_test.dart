@@ -55,6 +55,26 @@ void main() {
     });
   }
 
+  for (final (window, own, other) in const [
+    (_side, 'This device’s own settings', 'phone'),
+    (_web, 'This device’s own settings', 'phone'),
+    (Size(402, 874), 'Your phone’s own settings', 'This device’s'),
+  ]) {
+    testWidgets('notifications name the right device at $window', (
+      tester,
+    ) async {
+      await _in(tester, window, path: ['settings', 'notifications'], (
+        tour,
+      ) async {
+        final page = find.byType(PhoneNotificationsPage);
+        Finder says(String words) =>
+            find.descendant(of: page, matching: find.textContaining(words));
+        expect(says(own), findsOneWidget);
+        expect(says(other), findsNothing);
+      });
+    });
+  }
+
   for (final (window, scale) in const [
     (Size(1000, 800), 1.0),
     (_side, 1.0),

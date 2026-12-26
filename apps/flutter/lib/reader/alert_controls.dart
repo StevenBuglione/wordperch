@@ -58,8 +58,11 @@ class _Controls extends State<AlertControls> {
         final w = c.words;
         final form = host.form;
         final phone = form == 'phone';
-        final device = phone ? w.settingsDevicePhone : w.settingsDeviceTablet;
-        final here = phone ? w.settingsThisPhone : w.settingsThisTablet;
+        final (device, here) = displayOf(c).roomy || form == 'computer'
+            ? (w.wideDevice, w.wideSettingsThisPhone)
+            : phone
+            ? (w.settingsDevicePhone, w.settingsThisPhone)
+            : (w.settingsDeviceTablet, w.settingsThisTablet);
         final status = switch (alerts.status) {
           'on' => w.appAlertsClosedOn(host.service),
           'background' => w.appAlertsClosedBackground(device),
