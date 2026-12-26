@@ -220,7 +220,7 @@ def main():
     where.add_argument("--pages", dest="group", action="store_const", const="pages")
     where.add_argument("--daily", dest="group", action="store_const", const="daily")
     parser.add_argument("only", nargs="*", help="with --pages or --daily: the checks to run")
-    options = parser.parse_args()
+    options = parser.parse_intermixed_args()
     if options.only and options.group not in PAGES:
         parser.error("only --pages and --daily take names")
     tests = Tests(ROOT)

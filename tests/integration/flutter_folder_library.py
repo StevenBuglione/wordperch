@@ -16,7 +16,7 @@ from flutter_independent_accounts import enter, standalone
 from flutter_reader import accessible, administration, click, focus_field
 from kavita_contract import OPEN
 from browser import expect, sync_playwright
-from wording import WORDS
+from wording import WORDS, pattern
 
 FIXTURE = runpy.run_path(
     str(Path(__file__).resolve().parents[1] / "fixtures/generate.py")
@@ -141,6 +141,11 @@ def check(wp, invite, owner, state):
     )
 
 
+def row(page, name):
+    """A row by its first words. Its size or number of books follows."""
+    return page.get_by_role("button", name=pattern(name + " ", whole=False))
+
+
 def browser_import(wp, owner, browser):
     page = browser.new_page(viewport={"width": 1194, "height": 834})
     page.set_default_timeout(16000)
@@ -152,13 +157,14 @@ def browser_import(wp, owner, browser):
     )
     page.goto(wp.origin + "/reader/")
     accessible(page)
+    click(page, WORDS.setupPhoneLater)
     administration(page)
     click(page, WORDS.adminPlaceLibraries)
-    click(page, "Add WordPerch")
+    page.get_by_role("button", name=WORDS.ownerLibraryOwn).click()
     for label in [WORDS.clientLibraryName, WORDS.notesExportFolderName]:
         enter(page, page.get_by_role("textbox", name=label, exact=True), "Family")
     click(page, WORDS.adminAddLibrary)
-    click(page, "Review inbox")
+    click(page, WORDS.ownerLibraryWaiting)
     data = FIXTURE["epub"](
         "urn:folder:1",
         "A Cloudless Night",
@@ -181,10 +187,14 @@ def browser_import(wp, owner, browser):
     ) as response:
         page.dispatch_event("body", "drop", {"dataTransfer": transfer})
     assert response.value.ok
-    page.get_by_text("Cloud.epub", exact=False).first.click()
+    waiting = row(page, "Cloud.epub")
+    waiting.click()
     click(page, "Family")
-    click(page, "Edit book details")
-    click(page, "A Cloudless Night Paul Page")
+    expect(waiting).to_have_count(0)
+    click(page, WORDS.commonBack)
+    row(page, "Family").click()
+    click(page, WORDS.ownerLibraryCorrect)
+    row(page, "A Cloudless Night").click()
     title = page.get_by_role("textbox", name=WORDS.librarySortTitle, exact=True)
     focus_field(page, title)
     page.keyboard.press("Control+a")
@@ -194,7 +204,7 @@ def browser_import(wp, owner, browser):
     ) as updated:
         click(page, WORDS.commonSave)
     assert updated.value.ok, (updated.value.status, updated.value.request.post_data)
-    expect(page.get_by_role("button", name="An evening sky Paul Page")).to_be_visible()
+    expect(row(page, "An evening sky")).to_be_visible()
     assert not errors, errors
     page.close()
     print("Compiled web owner flow with browser drop, review and correction passed")

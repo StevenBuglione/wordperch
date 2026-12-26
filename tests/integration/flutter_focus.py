@@ -56,7 +56,8 @@ def verify(engine):
             click(page, WORDS.readerChromePlay)
             expect(button(page, WORDS.readerChapterContinue)).to_be_visible(timeout=30000)
             # The next chapter starts by itself unless the reader waits.
-            click(page, WORDS.focusTurnWait)
+            # The corner buttons' empty layer lies over the page, so Playwright takes the button for covered. A finger gets through.
+            button(page, WORDS.focusTurnWait).click(force=True)
             expect(button(page, WORDS.readerChapterLookBack)).to_be_visible()
             expect(button(page, WORDS.commonDone)).to_be_visible()
             # Done leaves the book. A swipe down stays in this chapter.
@@ -68,12 +69,12 @@ def verify(engine):
             assert not completions, completions
             click(page, WORDS.readerChromePlay)
             expect(button(page, WORDS.readerChapterContinue)).to_be_visible()
-            click(page, WORDS.readerChapterContinue)
+            button(page, WORDS.readerChapterContinue).click(force=True)
             expect(button(page, WORDS.readerChapterContinue)).to_have_count(0)
-            expect(page.get_by_role("progressbar")).to_be_attached()
+            expect(button(page, WORDS.readerPlaybackPause)).to_be_attached()
             page.mouse.click(195, 350)
             expect(button(page, WORDS.readerChromePlay)).to_be_visible()
-            expect(page.get_by_role("group", name=re.compile("Chapter 2"))).to_be_attached()
+            expect(page.get_by_role("button", name=re.compile("The well"))).to_be_visible()
             # The reader may show the next word while the trailing range
             # awaits its minimum dwell time. Wait for the actual server reply.
             for _ in range(180):
