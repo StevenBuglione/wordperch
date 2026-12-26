@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/catalog.dart';
 import '../../domain/narration.dart';
+import '../chapter_name.dart';
 import '../i18n/language.dart';
 import '../music/reading_music.dart';
 
@@ -34,6 +35,14 @@ mixin HeardBook implements Listenable {
   int? get year => null;
   Duration? get bookLength => null;
   String? chapterIn(ReaderStrings words);
+  String? shortIn(ReaderStrings words) => switch (chapterHere) {
+    final here? when here < chapters.length => shortChapter(
+      words,
+      chapters[here].number,
+      chapters[here].name,
+    ),
+    _ => chapterIn(words),
+  };
 
   bool get playing;
   bool get canPause;

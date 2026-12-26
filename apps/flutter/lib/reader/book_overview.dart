@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
+import '../ui/named_line.dart';
 import 'book_labels.dart';
 import 'book_standing.dart';
 import 'chapter_name.dart';
@@ -169,11 +170,10 @@ class BookProgress extends StatelessWidget {
       if (time != null) keptTogether(context, bookTimeLeft(w, time), 15),
     ].join(', ');
     if (d.panelLayout) {
-      return text(
-        [
-          ?namedChapter(w, book.chapterSaid, book.chapterTitle),
-          label,
-        ].join('  ·  '),
+      return NamedLine(
+        shortChapter(w, book.chapterSaid, book.chapterTitle) ?? '',
+        line: (chapter) =>
+            [if (chapter.isNotEmpty) chapter, label].join('  ·  '),
         17,
         color: Tones.of(context).coverCaption,
         align: d.sidePanels ? TextAlign.start : TextAlign.center,

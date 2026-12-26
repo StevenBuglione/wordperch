@@ -117,7 +117,7 @@ class _PlacePillState extends State<PlacePill> {
       null => widget.book.percent,
     };
     return [
-      if (chapterLine(words, r) case final chapter?) [chapter],
+      if (chapterShort(words, r) case final chapter?) [chapter],
       [
         r.journal.placeIsEstimate && !r.changed
             ? words.libraryAboutPercentRead(share)

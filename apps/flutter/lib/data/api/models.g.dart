@@ -8830,6 +8830,7 @@ final class DebriefMoment {
     required this.kind,
     required this.title,
     required this.quote,
+    this.shown,
     required this.href,
     required this.start,
     required this.end,
@@ -8840,6 +8841,7 @@ final class DebriefMoment {
     kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
     quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
+    shown: switch (json['shown']) { null => null, final v => v as String },
     href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
     start: switch (json['start']) { final v? => (v as num).toInt(), _ => throw const FormatException('start') },
     end: switch (json['end']) { final v? => (v as num).toInt(), _ => throw const FormatException('end') },
@@ -8849,6 +8851,7 @@ final class DebriefMoment {
   final String kind;
   final String title;
   final String quote;
+  final String? shown;
   final String href;
   final int start;
   final int end;
@@ -8858,6 +8861,7 @@ final class DebriefMoment {
     'kind': kind,
     'title': title,
     'quote': quote,
+    if (shown != null) 'shown': shown!,
     'href': href,
     'start': start,
     'end': end,

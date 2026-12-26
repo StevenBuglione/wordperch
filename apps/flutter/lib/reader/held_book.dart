@@ -68,7 +68,7 @@ class HeldBook {
     spot.book,
     spot.way,
     (words) => [
-      ?namedChapter(words, spot.chapterSaid, spot.chapterTitle),
+      ?shortChapter(words, spot.chapterSaid, spot.chapterTitle),
       ?switch (spot.ready) {
         final ready? => _chapterLeft(
           words,
@@ -101,7 +101,7 @@ class HeldBook {
         ReadingWay.listen,
         switch (item.voice) {
           final voice? => (words) => [
-            ?chapterLine(words, voice.r),
+            ?voice.shortIn(words),
             if (countsDown(voice.r))
               words.readerListeningLeft(voice.minutesLeft),
           ],

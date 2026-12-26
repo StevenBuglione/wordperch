@@ -39,7 +39,7 @@ extension HeardWords on HeardBook {
   };
 
   List<String> whereNow(ReaderStrings words) => [
-    ?chapterIn(words) ?? bookLeft(words),
+    ?shortIn(words) ?? bookLeft(words),
     if (chapterIn(words) != null)
       if (timeAt() case final time?)
         switch ((time.left.inSeconds / rate / 60).floor()) {
