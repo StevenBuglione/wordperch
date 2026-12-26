@@ -7539,6 +7539,10 @@
     "en": "Back 15 seconds",
     "es": "15 segundos atrás"
   },
+  "listenReadBy": {
+    "en": "Read by %1$s",
+    "es": "Leído por %1$s"
+  },
   "listenAheadSeconds": {
     "en": "Forward 30 seconds",
     "es": "30 segundos adelante"
@@ -8490,6 +8494,26 @@
   "tvPauseFocusHere": {
     "en": "Focus from here",
     "es": "Focus desde aquí"
+  },
+  "listenChapterEndsAt": {
+    "en": "Chapter ends at %1$s",
+    "es": "El capítulo termina a las %1$s"
+  },
+  "listenLength": {
+    "en": "%1$s long",
+    "es": "Dura %1$s"
+  },
+  "listenPreviousChapter": {
+    "en": "Previous chapter",
+    "es": "Capítulo anterior"
+  },
+  "listenNextChapter": {
+    "en": "Next chapter",
+    "es": "Capítulo siguiente"
+  },
+  "listenPlayingNow": {
+    "en": "Playing now",
+    "es": "Sonando ahora"
   },
   "tvPauseFromStart": {
     "en": "From the start of the chapter",

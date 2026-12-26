@@ -11,7 +11,9 @@ class ListeningTimeline extends StatefulWidget {
     super.key,
     required this.height,
     required this.portrait,
+    this.middle,
   });
+  final String? middle;
 
   final HeardBook player;
   final double height;
@@ -93,6 +95,19 @@ class _Timeline extends State<ListeningTimeline> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(p.clock(time.gone), style: clock),
+            if (widget.middle case final middle?)
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      middle,
+                      style: clock.copyWith(fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ),
+              ),
             Text('−${p.clock(time.left)}', style: clock),
           ],
         ),

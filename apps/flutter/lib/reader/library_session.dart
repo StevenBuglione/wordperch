@@ -397,6 +397,10 @@ class LibrarySession extends ChangeNotifier {
   final _visibleCovers = <String, ResizeImage>{};
   ResizeImage? lastCover(String id) => _visibleCovers[id];
 
+  final _lent = <String, Future<Uint8List?> Function()>{};
+  void lendCover(String id, Future<Uint8List?> Function() read) =>
+      _lent[id] = read;
+
   void rememberCover(String id, ResizeImage image) {
     if (_disposed || !_covers.containsKey(id)) return;
     final prior = _visibleCovers[id];
@@ -437,7 +441,10 @@ class LibrarySession extends ChangeNotifier {
 
   Future<MemoryImage?> _load(String id) async {
     try {
-      final bytes = await (offline
+      final lent = _lent[id];
+      final bytes = await (lent != null
+          ? lent()
+          : offline
           ? downloads?.books.cover(id) ?? Future<Uint8List?>.value()
           : api.isDisplay
           ? _coverLine.ask(() => catalog.cover(id))

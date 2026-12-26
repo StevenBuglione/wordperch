@@ -18,17 +18,18 @@ abstract final class CoverShape {
   static Size whole(double? shape, double height, {double most = widest}) =>
       Size(height * frame(shape, most: most), height);
 
+  static Size inside(double shape, Size room) => shape < room.aspectRatio
+      ? Size(room.height * shape, room.height)
+      : Size(room.width, room.width / shape);
+
   static Size seated(double? shape, double height) {
     final own = frame(shape);
     final width = height * math.min(own, seat);
     return Size(width, width / own);
   }
 
-  static Size within(double? shape, Size room) => fills(shape, room.aspectRatio)
-      ? room
-      : shape! < room.aspectRatio
-      ? Size(room.height * shape, room.height)
-      : Size(room.width, room.width / shape);
+  static Size within(double? shape, Size room) =>
+      fills(shape, room.aspectRatio) ? room : inside(shape!, room);
 
   static Rect inSeat(double? shape, Rect seat) {
     final size = seated(shape, seat.height);

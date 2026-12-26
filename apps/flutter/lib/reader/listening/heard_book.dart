@@ -10,17 +10,22 @@ typedef HeardTime = ({
   Duration left,
   Duration whole,
 });
-typedef HeardChapter = ({int number, String? name});
-typedef HeardElsewhere = ({String device, DateTime at});
+typedef HeardChapter = ({int number, String? name, Duration? length});
+typedef HeardElsewhere = ({String? device, DateTime at});
 
 enum HeardMoves { sentences, seconds }
 
 enum HeardRefusal { protected, unreadable }
 
 mixin HeardBook implements Listenable {
+  String get id;
+  Future<Uint8List?> cover(int size) async => null;
   String get title;
   String? get author;
   String? get readBy => null;
+  String? get about => null;
+  int? get year => null;
+  Duration? get bookLength => null;
   String? chapterIn(ReaderStrings words);
 
   bool get playing;

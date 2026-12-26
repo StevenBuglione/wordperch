@@ -14,6 +14,8 @@ mixin SpokenBook on HeardBook {
   static const wordsAMinute = AloudTime.wordsAMinute;
 
   @override
+  String get id => r.book?.id ?? '';
+  @override
   String get title => r.book?.title ?? '';
   @override
   String? get author => r.book?.author;

@@ -1,0 +1,45 @@
+import '../chapter_name.dart';
+import '../i18n/language.dart';
+import '../reading_time.dart';
+import 'heard_book.dart';
+
+extension HeardWords on HeardBook {
+  int _minutes(Duration time) =>
+      (time.inSeconds / rate / 60).round().clamp(1, 99999);
+
+  String? credit(ReaderStrings words) => [
+    ?author,
+    if (readBy case final reader?) words.listenReadBy(reader),
+  ].join(' · ').nullIfEmpty;
+
+  String? bookLeft(ReaderStrings words) => switch (leftInBook) {
+    final left? => words.readerPillBook(spelledTime(words, _minutes(left))),
+    null => null,
+  };
+
+  String? lengthOf(ReaderStrings words, HeardChapter chapter) =>
+      switch (chapter.length) {
+        final length? => spelledTime(words, _minutes(length)),
+        null => null,
+      };
+
+  String facts(ReaderStrings words) => [
+    ?author,
+    if (readBy case final reader?) words.listenReadBy(reader),
+    if (year case final year?) '$year',
+    if (bookLength case final length?)
+      words.listenLength(spelledTime(words, _minutes(length))),
+  ].join('  ·  ');
+
+  int? get chapterMinutes => switch (timeAt()) {
+    final time? => _minutes(time.left),
+    null => null,
+  };
+
+  String chapterNamed(ReaderStrings words, HeardChapter chapter) =>
+      namedChapter(words, chapter.number, chapter.name)!;
+}
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
+}
