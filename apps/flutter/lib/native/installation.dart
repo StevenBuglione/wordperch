@@ -11,6 +11,7 @@ import '../data/api.dart';
 import '../data/native_session.dart';
 import '../data/reader_link.dart';
 import '../domain/setup_plan.dart';
+import 'tv_vault.dart';
 
 typedef Destination = ({Uri server, String? invitation, String? setupCode});
 
@@ -219,14 +220,17 @@ Future<ServerState> serverState(Uri address, http.Client transport) async {
 }
 
 class Vault implements CookieVault {
-  Vault();
+  Vault({this.careful = false});
+  final bool careful;
   late final Future<String> _prefix =
       defaultTargetPlatform == TargetPlatform.iOS
       ? const MethodChannel(
           'wordperch/installation',
         ).invokeMethod<String>('namespace').then((v) => v!)
       : Future.value('');
-  static const _storage = FlutterSecureStorage();
+  late final _storage = FlutterSecureStorage(
+    aOptions: AndroidOptions(resetOnError: !careful),
+  );
   Future<String> _key(String origin) async =>
       'wordperch.v2.${sha256.convert(utf8.encode((await _prefix) + origin))}';
   @override
@@ -237,6 +241,40 @@ class Vault implements CookieVault {
       ? _storage.delete(key: await _key(origin))
       : _storage.write(key: await _key(origin), value: value);
   Future<void> clear() => _storage.deleteAll();
+}
+
+class DeviceVault implements FragileVault {
+  DeviceVault({this.channel = const MethodChannel('wordperch/installation')});
+  final MethodChannel channel;
+  late final Future<CookieVault> _inner = _choose();
+  FragileVault? _tv;
+
+  Future<CookieVault> _choose() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return Vault();
+    final Map<String, Object?>? state;
+    try {
+      state = await channel.invokeMapMethod<String, Object?>('installation');
+    } on PlatformException catch (_) {
+      return Vault();
+    } on MissingPluginException catch (_) {
+      return Vault();
+    }
+    if (state?['tv'] != true) return Vault();
+    return _tv = TvVault(
+      Vault(careful: true),
+      channel,
+      kept: state?['kept'] as String?,
+    );
+  }
+
+  @override
+  bool lost(String key) => _tv?.lost(key) ?? false;
+  @override
+  Future<String?> read(String key) async => (await _inner).read(key);
+  @override
+  Future<void> write(String key, String? value) async =>
+      (await _inner).write(key, value);
+  Future<void> clear() => Vault().clear();
 }
 
 typedef Installation = ({Uri? server, bool tv});
@@ -262,7 +300,11 @@ class Installations {
     allowLoopback: allowLoopback,
     tvForward: householdTv && tv,
   );
-  static const _last = 'last-server';
+  static const _last = lastServer;
+  bool lost(String key) => switch (vault) {
+    final FragileVault fragile => fragile.lost(key),
+    _ => false,
+  };
   Future<void> remember(Uri? server) =>
       vault.write(_last, server?.toString() ?? '');
   Future<Uri?> savedServer() async {

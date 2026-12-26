@@ -28,6 +28,7 @@ import 'native/code_scanner.dart';
 import 'native/installation.dart';
 import 'native/server_field.dart';
 import 'native/start_over.dart';
+import 'native/tv_vault.dart';
 import 'reader/application.dart';
 import 'reader/awake.dart';
 import 'reader/cover_wall.dart';
@@ -56,7 +57,7 @@ var _tv = false;
 void main() {
   SteadyBinding.ensureInitialized();
   final reports = watchThisDevice(tv: () => _tv);
-  final vault = Vault();
+  final vault = DeviceVault();
   const device = PhoneLockDevice();
   runApp(
     AwakeScope(
@@ -112,7 +113,7 @@ class _NativeReader extends State<NativeReader> {
   late final installations =
       widget.installations ??
       Installations(
-        Vault(),
+        DeviceVault(),
         allowLoopback: kDebugMode,
         householdTv:
             kReleaseMode &&
@@ -178,6 +179,8 @@ class _NativeReader extends State<NativeReader> {
       if (install.server != null) {
         server.text = install.server.toString();
         api = buildApi(install.server!);
+      } else if (installations.lost(lastServer)) {
+        error = (w) => w.tvSignInLostAddress;
       }
     } on Object catch (_) {
       locked = true;
@@ -375,6 +378,7 @@ class _NativeReader extends State<NativeReader> {
         setupBegun: begun,
         style: style,
         changeServer: change,
+        signInLost: () => installations.lost(client.server.origin),
         perch: perch,
       );
     }

@@ -79,6 +79,7 @@ class ReaderApplication extends StatefulWidget {
     this.setupCode,
     this.setupBegun = false,
     this.changeServer,
+    this.signInLost,
     this.perch,
     this.browser = kIsWeb,
     this.opening,
@@ -96,6 +97,7 @@ class ReaderApplication extends StatefulWidget {
   final ValueChanged<Color>? wearPage;
   final bool systemBlur, browser, setupBegun;
   final VoidCallback? changeServer;
+  final bool Function()? signInLost;
   @override
   State<ReaderApplication> createState() => _ReaderApplication();
 }
@@ -519,7 +521,12 @@ class _ReaderApplication extends State<ReaderApplication>
               );
             }
             if (widget.api.isDisplay) {
-              return PairScreen(widget.api, reset, widget.changeServer);
+              return PairScreen(
+                widget.api,
+                reset,
+                widget.changeServer,
+                lost: widget.signInLost?.call() ?? false,
+              );
             }
             routes.root(
               link.key == 'home' ? ReaderLocation.signIn : link.public,

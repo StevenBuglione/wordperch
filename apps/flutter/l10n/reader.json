@@ -7655,6 +7655,14 @@
     "en": "Network Settings",
     "es": "Ajustes de red"
   },
+  "tvSignInLost": {
+    "en": "This TV’s saved sign-in can’t be read, so it needs to connect again. Your books and your place in them are safe on your server.",
+    "es": "No se puede leer el inicio de sesión guardado en esta tele, así que hay que conectarla de nuevo. Tus libros y por dónde ibas siguen a salvo en tu servidor."
+  },
+  "tvSignInLostAddress": {
+    "en": "This TV’s saved sign-in can’t be read. Enter your server’s address to connect again.",
+    "es": "No se puede leer el inicio de sesión guardado en esta tele. Escribe la dirección de tu servidor para conectarla de nuevo."
+  },
   "tvPairNew": {
     "en": "The last code ended. Here is a new one.",
     "es": "El código anterior caducó. Aquí tienes uno nuevo."
