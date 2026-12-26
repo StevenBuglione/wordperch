@@ -5,7 +5,8 @@
     tools/dev/test-files run            # check, then the Python, Node and Go tests a builder can run
     tools/dev/test-files run --clone    # the ones that need this clone's Git history or a person's computer
     tools/dev/test-files run --server   # the checks of a built server (tools/dev/rust-gate server-run calls this)
-    tools/dev/test-files run --browser  # the built web reader in Chromium, which the builders don't have
+    tools/dev/test-files run --browser  # the built web reader and the Flutter browser tests in Chromium, which the
+                                        # builders don't have
 
 `run` starts the tests side by side and prints how long each took and how many it skipped. It finds test_*.py, *.test.mjs
 and Go tests by name, so a new one runs without being listed. With --clone a skipped test fails, because no other part of
@@ -35,6 +36,8 @@ NAMED = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.(py|go|dart)|[^/]+\.test\.
 BUILT = {".git", ".dart_tool", "build", "node_modules", "target", "__pycache__", ".gradle", "Pods"}
 LIMIT = 900
 DART = "apps/flutter/test/"
+# tests/integration/flutter_browser.py runs the tests in this folder in Chromium.
+BROWSER = "apps/flutter/test/browser/"
 # tools/dev/flutter-review runs every *_test.dart in that folder, then once more the files whose tag it finds as this text.
 TAG = "@Tags(['impeller'])"
 
@@ -57,8 +60,9 @@ def left_out(name, text):
     if not name.endswith("_test.dart"):
         if re.search(r"^(Future<void> |void )?main\(", text, re.MULTILINE):
             return "has tests, but flutter test runs only files named *_test.dart"
-    elif re.search(r"^@TestOn\((?!'vm'\))", text, re.MULTILINE):
-        return "is only for a browser or another system, which no run of flutter test here is"
+    elif on := re.search(r"^@TestOn\((?!'vm'\))(.*)", text, re.MULTILINE):
+        if not name.startswith(BROWSER) or not re.match(r"'(browser|chrome)'\)", on[1]):
+            return f"is only for a browser or another system, and only tests for 'browser' in {BROWSER} get one"
     elif re.search(r"""['"]impeller['"]""", text) and TAG not in text:
         return f"has the impeller tag, but tools/dev/flutter-review looks for {TAG}"
     return None
@@ -91,9 +95,9 @@ class Tests:
                 for kind, pattern in kinds.items()}
 
     def listed(self, name):
-        """What runs a file. Its own name in the table counts before a pattern that takes in its whole folder."""
-        named = [reason for pattern, reason in self.reasons if pattern == name]
-        return named or [reason for pattern, reason in self.reasons if matches(name, pattern)]
+        """What runs a file. The narrowest entry counts: a folder inside another can have its own."""
+        found = [(len(pattern), reason) for pattern, reason in self.reasons if matches(name, pattern)]
+        return [reason for length, reason in found if length == max(found)[0]]
 
     def problems(self):
         ours = {name for names in self.found().values() for name in names}
@@ -211,6 +215,8 @@ def main():
                 if code != 0:
                     failed.append(name)
                     print(output)
+                elif options.group == "browser":
+                    print("".join(f"          {line}\n" for line in output.splitlines()), end="")
     for name in absent:
         print(f"not run         {name}: this machine has neither its language nor Nix")
     print(f"test-files: {len(work) - len(failed)} of {len(work)} passed")

@@ -7643,6 +7643,46 @@
     "en": "Or in WordPerch on your phone, open Settings, Devices, Connect TV and type",
     "es": "O en WordPerch, en tu teléfono, abre Ajustes, Dispositivos, Conectar televisor y escribe"
   },
+  "tvReachOffline": {
+    "en": "This TV isn’t connected",
+    "es": "Esta tele no está conectada"
+  },
+  "tvReachOfflineNote": {
+    "en": "Check the Wi-Fi or the network cable. WordPerch then carries on by itself.",
+    "es": "Revisa el wifi o el cable de red. Después, WordPerch continúa solo."
+  },
+  "tvReachTailscaleOff": {
+    "en": "Tailscale isn’t connected",
+    "es": "Tailscale no está conectado"
+  },
+  "tvReachTailscaleOffNote": {
+    "en": "This TV reaches your server through Tailscale. Open Tailscale and turn it on. WordPerch then carries on by itself.",
+    "es": "Esta tele llega a tu servidor a través de Tailscale. Abre Tailscale y actívalo. Después, WordPerch continúa solo."
+  },
+  "tvReachTailscaleMissing": {
+    "en": "Tailscale isn’t on this TV",
+    "es": "Tailscale no está en esta tele"
+  },
+  "tvReachTailscaleMissingNote": {
+    "en": "This TV reaches your server through Tailscale. Install Tailscale on this TV and sign in. WordPerch then carries on by itself.",
+    "es": "Esta tele llega a tu servidor a través de Tailscale. Instala Tailscale en esta tele e inicia sesión. Después, WordPerch continúa solo."
+  },
+  "tvReachGetTailscale": {
+    "en": "Get Tailscale",
+    "es": "Obtener Tailscale"
+  },
+  "tvReachNetworkSettings": {
+    "en": "Network settings",
+    "es": "Ajustes de red"
+  },
+  "tvSignInLost": {
+    "en": "This TV’s saved sign-in can’t be read, so it needs to connect again. Your books and your place in them are safe on your server.",
+    "es": "No se puede leer el inicio de sesión guardado en esta tele, así que hay que conectarla de nuevo. Tus libros y por dónde ibas siguen a salvo en tu servidor."
+  },
+  "tvSignInLostAddress": {
+    "en": "This TV’s saved sign-in can’t be read. Enter your server’s address to connect again.",
+    "es": "No se puede leer el inicio de sesión guardado en esta tele. Escribe la dirección de tu servidor para conectarla de nuevo."
+  },
   "tvPairNew": {
     "en": "The last code ended. Here is a new one.",
     "es": "El código anterior caducó. Aquí tienes uno nuevo."
