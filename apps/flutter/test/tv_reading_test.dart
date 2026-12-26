@@ -142,9 +142,10 @@ void main() {
     expect(tv.playing, isFalse);
     final at = tv.r.offset;
     await sofa.press(right);
-    expect(tv.r.offset, greaterThan(at));
+    expect(tv.r.offset, at);
     await sofa.press(play);
     expect(tv.playing, isTrue);
+    expect(tv.r.offset, greaterThan(at));
     await sofa.press(play);
     expect(tv.playing, isFalse);
   });

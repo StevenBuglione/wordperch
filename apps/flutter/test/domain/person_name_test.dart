@@ -36,4 +36,22 @@ void main() {
       check(name, null, name, letter);
     }
   });
+
+  test('a person\'s letter is their own, not the one of their title', () {
+    expect(
+      [
+        for (final name in [
+          'Mr. Darcy',
+          'Mrs. Bennet',
+          'Lady Catherine de Bourgh',
+          'Elizabeth',
+          'Doña Inés',
+          'Sr. Ávila',
+          'Captain',
+        ])
+          PersonName.initial(name),
+      ],
+      ['D', 'B', 'C', 'E', 'I', 'Á', 'C'],
+    );
+  });
 }

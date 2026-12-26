@@ -40,9 +40,11 @@ class BackupDetails extends StatelessWidget {
             PhoneRow(w.backupsSize, value: fileSize(backup.bytes)),
           ],
           elevated: true,
-          footer: backup.origin == BackupOrigin.beforeRestore
-              ? w.backupsOriginRestoreNote
-              : null,
+          footer: [
+            if (backup.origin == BackupOrigin.beforeRestore)
+              w.backupsOriginRestoreNote,
+            w.backupsKeyWhere,
+          ].join(' '),
         ),
         PhoneGroup([
           PhoneRow(

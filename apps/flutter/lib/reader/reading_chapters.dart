@@ -11,7 +11,10 @@ class ReadingChapters {
   final void Function() changed;
   List<Json> _sections = [], _contents = [];
   PrintedChapters? _printed;
-  bool _looked = false;
+  bool _looked = false, _settled = false;
+
+  bool get settled => _settled;
+  bool get known => _settled && _sections.isNotEmpty;
 
   List<Json> get sections => _sections;
   set sections(List<Json> value) {
@@ -80,6 +83,7 @@ class ReadingChapters {
       if (r.closed || details == null) return details;
       sections = (details['sections'] as List? ?? []).cast<Json>();
       contents = (details['contents'] as List? ?? []).cast<Json>();
+      _settled = true;
       completed.addAll(
         sections
             .where((e) => e['completed'] == true)
@@ -88,6 +92,8 @@ class ReadingChapters {
       changed();
       return details;
     } on ApiFailure catch (_) {
+      _settled = true;
+      if (!r.closed) changed();
       return null;
     }
   }

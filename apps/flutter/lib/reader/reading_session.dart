@@ -281,7 +281,7 @@ class ReadingSession extends ChangeNotifier {
     look,
     changed: notifyListeners,
     done: () {
-      if (following != null) {
+      if (offset < text.length || following != null) {
         onFocusBoundary?.call();
       } else {
         unawaited(complete('focus', automatic: true));

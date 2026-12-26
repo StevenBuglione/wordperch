@@ -36,6 +36,11 @@ int outlineAt(List<OutlineEntry> entries, int section, int offset) {
   return found;
 }
 
+int _numberIn(RegExpMatch found, int digits) => switch (found[digits]) {
+  final said? => int.tryParse(said) ?? 0,
+  null => _roman(found[digits + 1]!),
+};
+
 bool _after(OutlineEntry entry, int section, int offset) =>
     entry.section > section ||
     entry.section == section && entry.offset > offset;
@@ -67,14 +72,28 @@ int _roman(String numeral) {
   return sum;
 }
 
+final _led = RegExp(
+  r'^(?:(?:chapter|cap[ií]tulo)\s+)?(?:(\d+)|([ivxlc]+))\s*[.:—–-]\s*(\S.*)$',
+  caseSensitive: false,
+);
+
+final _trailed = RegExp(
+  r'^(\S.*?)\s+(?:chapter|cap[ií]tulo)\s+(?:(\d+)|([ivxlc]+))\s*[.:]?$',
+  caseSensitive: false,
+);
+
+String withoutItsNumber(String name, int number) {
+  final said = name.trim();
+  if (_led.firstMatch(said) case final found?) {
+    return _numberIn(found, 1) == number ? found[3]! : name;
+  }
+  final found = _trailed.firstMatch(said);
+  return found != null && _numberIn(found, 2) == number ? found[1]! : name;
+}
+
 bool onlyItsNumber(String name, int number) {
   final found = _bare.firstMatch(name.trim());
-  if (found == null) return false;
-  final said = switch (found[1]) {
-    final digits? => int.tryParse(digits),
-    null => _roman(found[2]!),
-  };
-  return said == number;
+  return found != null && _numberIn(found, 1) == number;
 }
 
 const _label = r'(?:chapter|cap[ií]tulo)\s*(?:(\d{1,3})|([ivxlc]+))';

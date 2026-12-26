@@ -13,6 +13,8 @@
     <string name="backups_running_note">Todos pueden seguir leyendo. Puedes salir de esta página.</string>
     <string name="backups_nightly_note">Tu servidor hace una copia cada noche. Guarda las de una semana y una de cada una de las cuatro semanas anteriores. Las copias que haces tú se quedan hasta que las elimines.</string>
     <string name="backups_no_nightly_note">Las copias nocturnas están desactivadas en este servidor.</string>
+    <string name="backups_key_note">Las copias no incluyen la clave de tu servidor. Guarda una copia de ella en otro lugar o, si restauras en otra computadora, habrá que volver a conectar las cuentas conectadas a tu servidor.</string>
+    <string name="backups_key_where">La clave no está aquí. Es el archivo que termina en .tink en la carpeta de datos de tu servidor.</string>
     <string name="backups_saved">Copias guardadas</string>
     <string name="backups_origin_manual">Hecha por ti</string>
     <string name="backups_origin_nightly">Nocturna</string>
