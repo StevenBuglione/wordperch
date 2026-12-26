@@ -72,6 +72,8 @@ impl Ports<Sqlite> for Shelf {
             message: value["id"].as_str().unwrap().to_owned(),
             thread: "chat".to_owned(),
             text: value["text"].as_str().unwrap().to_owned(),
+            href: None,
+            start: None,
             chapter: value["section"].as_i64(),
             created_at: value["at"].as_i64().unwrap_or(START),
         };
