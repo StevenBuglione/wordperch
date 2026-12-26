@@ -4,7 +4,7 @@ The [local preview](implementation.md) has a separate verification record. The r
 
 Dated results below record what ran on that day, with the client and server builds of the time. Their commands are not repeated here when they no longer exist. Use [the Flutter verification guide](../../contributing/flutter-client.md) and [Rust development](../../contributing/rust.md) for the current checks. An earlier result never grants the current client access to a live provider.
 
-The server-backed live labs (the Claude reader lab and `intelligence-lab`'s `openrouter-server` and `openrouter-recap`) are not part of the current server. A new live run needs a lab built for it first, and each run needs the owner's approval.
+The earlier server-backed live labs (the Claude reader lab and `intelligence-lab`'s `openrouter-server` and `openrouter-recap`) are not part of the current server. The [live chat lab](provider-lab.md#live-chat-lab) runs one chat with Claude or ChatGPT against it. Each live run needs the owner's approval.
 
 [Implementation plan](../11-intelligence.md) · [Integration contracts](contracts.md) · [Provider review record](providers.md#decision-record)
 
