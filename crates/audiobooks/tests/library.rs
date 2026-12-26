@@ -529,3 +529,22 @@ fn music_stays_with_its_chapter_when_another_is_removed() {
     home.correct(1, Correction::Undo);
     assert_eq!(music(), ["heard:2"]);
 }
+
+#[test]
+fn numbers_that_only_count_the_chapters_are_not_shown() {
+    let home = Home::new();
+    let mut told = marked();
+    for (number, mark) in (1..).zip(&mut told.marks) {
+        mark.title = mark.title.take().map(|title| format!("{number:02} {title}"));
+    }
+    home.put("Tide.m4b", &told);
+    home.scan();
+    let titles = || home.shown().into_iter().map(|chapter| chapter.0).collect::<Vec<_>>();
+    assert_eq!(titles(), ["Dawn", "Noon", "Dusk"]);
+    let title = Correction::Title {
+        chapter: 0,
+        title: "01 First light",
+    };
+    assert!(matches!(home.correct(0, title), Corrected::Done(_)));
+    assert_eq!(titles(), ["01 First light", "Noon", "Dusk"]);
+}

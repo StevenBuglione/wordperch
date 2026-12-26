@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -270,6 +271,29 @@ void main() {
       expect(find.text('The Crossing'), findsOne);
       expect(find.text('Listen').hitTestable(), findsOne);
       expect(find.text('Start'), findsNothing);
+    });
+  });
+
+  testWidgets('a long chapter name takes two lines, and nothing stands in '
+      'for a description', (tester) async {
+    const name = 'Advice from a Caterpillar on a Mushroom';
+    final shelf = _Shelf(_recorded(1));
+    shelf.audio.chapters = [
+      chapter(0, 0, title: 'The Pier'),
+      chapter(0, 30000, title: name),
+      chapter(1, 0, title: 'The Crossing'),
+    ];
+    await _open(tester, shelf, (tour) async {
+      final book = CatalogBook.fromJson(_recorded(1));
+      (tester.state(find.byType(Workspace)) as dynamic).open(book);
+      await tour.settle();
+      final one = tester.getSize(find.text('The Pier'));
+      final two = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(name), matching: find.byType(RichText)),
+      );
+      expect(two.size.height, greaterThan(one.height * 1.7));
+      expect(two.didExceedMaxLines, isFalse);
+      expect(find.textContaining('3 chapters'), findsNothing);
     });
   });
 

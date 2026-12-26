@@ -2,6 +2,8 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_audiobooks_api::{Chapter, Chapters, Corrected, Correction, Edit};
 use wordperch_store::Result;
 
+use crate::counted;
+
 const LONGEST_TITLE: usize = 300;
 
 #[derive(Debug, Clone)]
@@ -46,6 +48,7 @@ fn told(db: &Connection, recording: &str) -> Result<Vec<Own>> {
             .map_or(0, |before| before.nth.saturating_add(1));
         found.push(own);
     }
+    counted::without_numbers(found.iter_mut().map(|own| &mut own.chapter).collect());
     Ok(found)
 }
 

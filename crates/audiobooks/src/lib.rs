@@ -2,6 +2,7 @@ use workspace_hack as _;
 
 mod archive;
 mod chapters;
+mod counted;
 mod entries;
 mod grouping;
 mod music;

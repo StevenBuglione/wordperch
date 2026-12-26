@@ -451,6 +451,7 @@ class _Chapter extends StatelessWidget {
     final n = section['chapter'] as int?;
     final notes = section['notes'] as int? ?? 0;
     final phone = d.mobile && !d.short;
+    final wraps = phone && n == null;
     final selected = detail.current == at;
     final done = section['completed'] == true;
     final own = (section['title'] as String?)?.trim();
@@ -542,7 +543,7 @@ class _Chapter extends StatelessWidget {
                 spacing: 12,
                 children: [
                   Expanded(
-                    flex: inline ? 3 : 2,
+                    flex: inline || wraps ? 3 : 2,
                     child: inline
                         ? Row(
                             children: [
@@ -573,12 +574,12 @@ class _Chapter extends StatelessWidget {
                             tv ? 28 : 17,
                             color: tint,
                             bold: selected,
-                            lines: 1,
+                            lines: wraps ? 2 : 1,
                           ),
                   ),
                   if (!stacked)
                     Flexible(
-                      flex: inline ? 1 : 2,
+                      flex: inline || wraps ? 1 : 2,
                       child: Align(
                         alignment: AlignmentDirectional.centerEnd,
                         child: FittedBox(fit: BoxFit.scaleDown, child: meta),
