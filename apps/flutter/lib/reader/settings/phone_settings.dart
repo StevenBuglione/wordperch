@@ -15,6 +15,7 @@ import '../owner_page.dart' if (dart.library.js_interop) '../owner_web.dart';
 import '../primary_bar.dart';
 import '../shelves.dart';
 import '../slots.dart';
+import '../wide/settings.dart';
 import 'heading.dart';
 import 'phone_account_page.dart';
 import 'phone_ai.dart';
@@ -79,16 +80,23 @@ extension SettingsRowLook on SettingsRow {
   };
 }
 
+typedef SettingsBeside = ({
+  SettingsRow? chosen,
+  Future<void> Function(SettingsRow row) choose,
+});
+
 class PhoneSettings extends StatefulWidget {
   const PhoneSettings(
     this.session, {
     required this.open,
     this.initial,
+    this.beside,
     super.key,
   });
   final LibrarySession session;
   final BookAction open;
   final String? initial;
+  final SettingsBeside? beside;
   @override
   State<PhoneSettings> createState() => _PhoneSettingsState();
 }
@@ -120,15 +128,20 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     } on Object catch (_) {}
   }
 
-  Future<void> open(SettingsRow row) async {
-    await Navigator.of(context).push(
+  Future<void> _show(SettingsRow row) => switch (widget.beside) {
+    final beside? => beside.choose(row),
+    null => Navigator.of(context).push(
       SettingsDetail<void>(
         sheet: staysInSettingsSheet(context),
         builder: (_) => row.page(session, widget.open),
         settings: RouteSettings(arguments: row.location(context.words)),
         reduced: MediaQuery.disableAnimationsOf(context),
       ),
-    );
+    ),
+  };
+
+  Future<void> open(SettingsRow row) async {
+    await _show(row);
     if (row.administers) await session.refreshReader();
     if (mounted && (row.administers || row == SettingsRow.help)) {
       await _stand();
@@ -163,6 +176,8 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     final sheet = ModalRoute.of(context) is ModalBottomSheetRoute;
     final name = session.reader.name;
     final rows = SettingsRow.visible(standing, asks: session.activity != null);
+    final beside = widget.beside;
+    final still = beside?.chosen != null;
     Widget item(SettingsRow row, int? paired) => PhoneRow(
       row.title(w),
       leading: PreferenceIcon(row.name, row.icon),
@@ -174,6 +189,9 @@ class _PhoneSettingsState extends State<PhoneSettings> {
         SettingsRow.aiActivity => ActivityStanding(session.activity!),
         _ => null,
       },
+      disclosure: !still,
+      selected: still ? row == beside?.chosen : null,
+      open: still && row == beside?.chosen,
       onTap: () => unawaited(open(row)),
     );
     Widget group(Set<SettingsRow> wanted, [int? paired]) => PhoneGroup(
@@ -184,7 +202,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     return FutureBuilder(
       future: summary,
       builder: (context, facts) {
-        return PhoneSettingsPage(w.settingsTitle, [
+        final groups = [
           if (standing.finishes || session.reader.finishAccount)
             PhoneGroup([
               PhoneRow(
@@ -195,7 +213,9 @@ class _PhoneSettingsState extends State<PhoneSettings> {
                   Icons.person_add_alt_1_outlined,
                 ),
                 subtitle: standing.finishes
-                    ? w.finishAccountRow
+                    ? (displayOf(context).roomy
+                          ? w.wideFinishAccountRow
+                          : w.finishAccountRow)
                     : w.finishAccountReaderRow,
                 onTap: () => unawaited(finishAccount()),
               ),
@@ -206,6 +226,9 @@ class _PhoneSettingsState extends State<PhoneSettings> {
               emphasis: true,
               leading: ExcludeSemantics(child: AccountPortrait(name, 58)),
               subtitle: name,
+              disclosure: !still,
+              selected: still ? beside?.chosen == SettingsRow.account : null,
+              open: beside?.chosen == SettingsRow.account,
               onTap: () => unawaited(open(SettingsRow.account)),
             ),
           ], elevated: sheet),
@@ -221,7 +244,10 @@ class _PhoneSettingsState extends State<PhoneSettings> {
             SettingsRow.library,
           }, facts.data?.devices),
           group({SettingsRow.server, SettingsRow.claim, SettingsRow.help}),
-        ], sheet: sheet);
+        ];
+        return beside == null
+            ? PhoneSettingsPage(w.settingsTitle, groups, sheet: sheet)
+            : SettingsIndex(w.settingsTitle, groups);
       },
     );
   }

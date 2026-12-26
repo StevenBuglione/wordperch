@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../domain/cover_shape.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../artwork.dart';
@@ -77,7 +78,8 @@ class _StartOnTvState extends State<StartOnTv> {
                 widget.session,
                 book,
                 _cover,
-                cut: CoverCut.seated,
+                cut: CoverCut.own,
+                most: CoverShape.seat,
               ),
             ),
             radius: 8,

@@ -6,6 +6,7 @@ import '../../data/catalog.dart';
 import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -13,6 +14,8 @@ import '../library_session.dart';
 import '../search/result_tiles.dart';
 import '../search/results_model.dart';
 import '../shelves.dart';
+import '../wide/column.dart';
+import '../wide/parts.dart';
 import 'author_page.dart';
 import 'authors_list.dart';
 import 'book_shelf.dart';
@@ -66,6 +69,17 @@ class _SearchFoundState extends State<SearchFound> {
     null => null,
   };
 
+  static Widget _noteRoom(BuildContext context, Widget note) =>
+      displayOf(context).roomy
+      ? ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: WideColumn.words),
+          child: note,
+        )
+      : note;
+
+  static Widget _stacked(List<Widget> parts) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: parts);
+
   List<Widget> _none(BuildContext context) {
     final words = context.words;
     final near = hits.suggestion, canAsk = widget.ask != null;
@@ -115,7 +129,7 @@ class _SearchFoundState extends State<SearchFound> {
     final authors = hits.authors.where((one) => one != promoted).toList();
     final shown = all || books.length <= _few + 1 ? books : books.take(_few);
     final others = books.isNotEmpty || series.isNotEmpty || authors.isNotEmpty;
-    return [
+    final lead = [
       if (promoted != null) ...[
         _BestGroup(widget.session, promoted, () => widget.group(promoted)),
         FoundGroupBooks(
@@ -128,8 +142,9 @@ class _SearchFoundState extends State<SearchFound> {
         ),
       ] else if (best != null)
         _BestBook(widget.session, best, widget.open),
+    ];
+    final also = [
       if (others) ...[
-        gap(34),
         FrontHeading(words.libraryAlsoMatching),
         for (final book in shown)
           ShelfRow(
@@ -153,6 +168,18 @@ class _SearchFoundState extends State<SearchFound> {
             last: one == authors.last,
           ),
       ],
+    ];
+    return [
+      if (displayOf(context).roomy)
+        Abreast(gap: 8, [
+          for (final part in [lead, also])
+            if (part.isNotEmpty) _stacked(part),
+        ])
+      else ...[
+        ...lead,
+        if (others) gap(34),
+        ...also,
+      ],
       if (hits.people.isNotEmpty) ...[
         gap(34),
         FrontHeading(words.libraryPeople),
@@ -167,7 +194,7 @@ class _SearchFoundState extends State<SearchFound> {
               : words.librarySearchInNotes,
         ),
         for (final note in hits.notes)
-          _FoundNote(note, () => widget.note(note)),
+          _noteRoom(context, _FoundNote(note, () => widget.note(note))),
       ],
       if (_ask case final ask?) ...[gap(20), ask],
     ];

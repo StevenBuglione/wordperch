@@ -39,6 +39,9 @@ import 'settings/reading.dart';
 import 'shelves.dart';
 import 'slots.dart';
 import 'typefaces.dart';
+import 'wide/settings.dart';
+import 'wide/settings_start.dart';
+import 'wide/steps.dart';
 
 class WorkspaceLinks {
   WorkspaceLinks(
@@ -46,9 +49,11 @@ class WorkspaceLinks {
     this.session,
     this.open,
     this.read,
+    this.hear,
     this.select,
     this.ask,
     this.settings,
+    this.framed,
     this.collectionBar,
   );
   final WidgetBuilder collectionBar;
@@ -56,9 +61,11 @@ class WorkspaceLinks {
   final LibrarySession session;
   final BookAction open;
   final Future<void> Function(CatalogBook, [String?]) read;
+  final Future<void> Function(CatalogBook) hear;
   final void Function(ReaderLocation) select;
   final void Function(ReaderLocation, CatalogBook?) ask;
   final Widget Function({String? initial}) settings;
+  final Widget Function([SettingsStart? start]) framed;
   int _generation = 0;
 
   void cancel() => _generation++;
@@ -88,18 +95,35 @@ class WorkspaceLinks {
     final version = ++_generation;
     bool active() => context.mounted && version == _generation;
     final id = route.id;
-    void page(Widget content, String title) {
+    void page(
+      Widget content,
+      String title, {
+      bool still = false,
+      ReaderLocation? at,
+    }) {
       if (active()) {
         unawaited(
           showPage<void>(
             context,
             content,
-            location: ReaderLocation(route.parts, title),
+            allowSnapshotting: !still,
+            location: at ?? ReaderLocation(route.parts, title),
           ),
         );
       }
     }
 
+    if (displayOf(context).roomy && !session.api.isDisplay) {
+      if (settingsStart(session, open, route, scan: scan, handoff: handoff)
+          case final start?) {
+        return page(
+          framed(start),
+          PageSteps.base.title,
+          still: true,
+          at: PageSteps.base,
+        );
+      }
+    }
     try {
       switch (route.key) {
         case 'home':
@@ -127,11 +151,14 @@ class WorkspaceLinks {
           if (id != null) page(FinishedBook(session, id), 'Finished');
         case 'book':
         case 'reader':
+        case 'listen':
           if (id == null) return;
           final book = await session.catalog.book(id);
           if (!active()) return;
           if (route.key == 'book') {
             open(book);
+          } else if (route.key == 'listen') {
+            unawaited(hear(book));
           } else {
             unawaited(read(book, route.parts.elementAtOrNull(2)));
           }
@@ -215,7 +242,11 @@ class WorkspaceLinks {
           } else if (id == 'openrouter' &&
               session.reader.canAsk &&
               !session.api.isDisplay) {
-            page(settings(), 'Settings');
+            page(
+              displayOf(context).roomy ? framed() : settings(),
+              'Settings',
+              still: displayOf(context).roomy,
+            );
             await WidgetsBinding.instance.endOfFrame;
             if (context.mounted && active()) {
               await reviewTerms(

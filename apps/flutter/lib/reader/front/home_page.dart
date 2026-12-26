@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/activity.dart';
 import '../../data/api/models.g.dart' show HomeHighlight;
 import '../../data/catalog.dart';
 import '../../data/discovery.dart';
@@ -22,6 +23,9 @@ import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../returning/home_card.dart';
 import '../shelves.dart';
+import '../wide/home.dart';
+import '../wide/opening.dart';
+import '../wide/parts.dart';
 import 'book_shelf.dart';
 import 'empty_shelf.dart';
 import 'home_feed.dart';
@@ -90,7 +94,11 @@ class _FrontHomeState extends State<FrontHome> {
   void _load() => _feed = HomeFeed(session, home, _wpm!);
 
   void _all(String title, List<CatalogBook> books) => unawaited(
-    showBookGrid(context, title, CoverGrid(session, books, widget.details)),
+    showBookGrid(
+      context,
+      title,
+      CoverGrid(session, books, widget.details, framed: true),
+    ),
   );
 
   List<Widget> _sections(BuildContext context) => [
@@ -223,28 +231,45 @@ class _FrontHomeState extends State<FrontHome> {
 
   Widget? _week() => switch (_feed.activity) {
     null => null,
-    final load => FutureBuilder(
-      future: load,
-      builder: (context, found) {
-        final activity = found.data;
-        if (activity == null) return const SizedBox.shrink();
-        final days = WeekOfReading.of(activity);
-        if (days.every((day) => day.minutes == 0)) {
-          return const SizedBox.shrink();
-        }
-        return _spaced(
-          WeekOfReading(
-            days,
-            () => unawaited(
-              showPage<void>(context, ActivityPage(session, widget.details)),
-            ),
-          ),
-        );
-      },
-    ),
+    final load => _weekOf(load, headed: displayOf(context).roomy),
   };
 
+  Widget _weekOf(Future<ReadingActivity?> load, {required bool headed}) =>
+      FutureBuilder(
+        future: load,
+        builder: (context, found) {
+          final activity = found.data;
+          if (activity == null) return const SizedBox.shrink();
+          final days = WeekOfReading.of(activity);
+          if (days.every((day) => day.minutes == 0)) {
+            return const SizedBox.shrink();
+          }
+          return _own(
+            WeekOfReading(
+              days,
+              () => unawaited(
+                showPage<void>(context, ActivityPage(session, widget.details)),
+              ),
+              headed: headed,
+            ),
+          );
+        },
+      );
+
+  List<HomeSection> _wide(BuildContext context) => [
+    for (final id in widget.rows.phoneLayout)
+      if (!_feed.leavesOut(id))
+        for (final child in _section(context, id))
+          (id: id, child: child, shelf: child is HomeShelf || id == 'personal'),
+    if (_feed.small)
+      if (_onShelf(context) case final rest?)
+        (id: 'rest', child: rest, shelf: false),
+  ];
+
   static bool _spacesItself(Widget section) => section is FutureBuilder;
+
+  Widget _own(Widget child) =>
+      displayOf(context).roomy ? child : _spaced(child);
 
   static Widget _spaced(Widget child) =>
       Padding(padding: const EdgeInsets.only(top: 46), child: child);
@@ -287,7 +312,9 @@ class _FrontHomeState extends State<FrontHome> {
 
   @override
   Widget build(BuildContext context) => ReachTop(
-    heading: const PhoneHomeTitle(),
+    heading: displayOf(context).roomy
+        ? WideTitle(context.words.appTabHome)
+        : const PhoneHomeTitle(),
     (context, status) => RefreshIndicator(
       edgeOffset: status,
       onRefresh: widget.refresh,
@@ -309,7 +336,17 @@ class _FrontHomeState extends State<FrontHome> {
                     padding: const EdgeInsets.only(top: 8),
                     child: LateLine(late),
                   ),
-                if (home.featured case final book?)
+                if (home.featured case final book?
+                    when displayOf(context).roomy)
+                  WideOpening(
+                    session,
+                    book,
+                    passage: home.passage,
+                    details: widget.details,
+                    read: home.canRead ? widget.read : null,
+                    listen: home.canRead ? widget.listen : null,
+                  )
+                else if (home.featured case final book?)
                   HomeOpening(
                     session,
                     book,
@@ -318,8 +355,11 @@ class _FrontHomeState extends State<FrontHome> {
                     listen: home.canRead ? widget.listen : null,
                   ),
                 ?_return(),
-                for (final section in _sections(context))
-                  _spacesItself(section) ? section : _spaced(section),
+                if (displayOf(context).roomy)
+                  WideSections(_wide(context))
+                else
+                  for (final section in _sections(context))
+                    _spacesItself(section) ? section : _spaced(section),
               ]
             : [EmptyShelf(session, arriving: session.arriving)],
       ),

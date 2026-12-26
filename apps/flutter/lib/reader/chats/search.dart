@@ -127,6 +127,7 @@ class ChatSearchBar extends StatelessWidget {
       title: title,
       name: w.appTabChats,
       label: w.aiChatsSearch,
+      hint: w.aiChatsSearch,
       close: w.commonClose,
       open: search.open,
       field: search.field,

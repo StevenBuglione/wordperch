@@ -67,9 +67,10 @@ class MarkedLine extends StatelessWidget {
 }
 
 class WeekOfReading extends StatelessWidget {
-  const WeekOfReading(this.days, this.open, {super.key});
+  const WeekOfReading(this.days, this.open, {this.headed = false, super.key});
   final List<({DateTime day, int minutes})> days;
   final VoidCallback open;
+  final bool headed;
 
   static List<({DateTime day, int minutes})> of(ReadingActivity activity) {
     final read = {
@@ -88,6 +89,7 @@ class WeekOfReading extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = context.words;
     final total = spellMinutes(context, _total) ?? '';
+    if (headed) return _headed(context, total);
     final large = largeText(context);
     return Press(
       '$total ${words.libraryReadThisWeek}',
@@ -104,23 +106,7 @@ class WeekOfReading extends StatelessWidget {
           children: [
             Flexible(
               fit: large ? FlexFit.loose : FlexFit.tight,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  text(
-                    total,
-                    PhoneText.heading.size,
-                    weight: FontWeight.w700,
-                    tracking: -.55,
-                  ),
-                  text(
-                    words.libraryReadThisWeek,
-                    PhoneText.second.size,
-                    color: quiet(context),
-                  ),
-                ],
-              ),
+              child: _said(context, total),
             ),
             _WeekBars(days),
           ],
@@ -130,13 +116,54 @@ class WeekOfReading extends StatelessWidget {
       grow: false,
     );
   }
+
+  Widget _said(BuildContext context, String total) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      text(
+        total,
+        PhoneText.heading.size,
+        weight: FontWeight.w700,
+        tracking: -.55,
+      ),
+      text(
+        context.words.libraryReadThisWeek,
+        PhoneText.second.size,
+        color: quiet(context),
+      ),
+    ],
+  );
+
+  Widget _headed(BuildContext context, String total) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      FrontHeading(context.words.libraryYourWeek),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+        child: FrontPanel(
+          '$total ${context.words.libraryReadThisWeek}',
+          open,
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 22,
+            children: [
+              _said(context, total),
+              _WeekBars(days, tall: 100, thick: 20),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _WeekBars extends StatelessWidget {
-  const _WeekBars(this.days);
+  const _WeekBars(this.days, {this.tall = 54, this.thick});
   final List<({DateTime day, int minutes})> days;
-
-  static const tall = 54.0;
+  final double tall;
+  final double? thick;
 
   @override
   Widget build(BuildContext context) {
@@ -144,9 +171,12 @@ class _WeekBars extends StatelessWidget {
     final letters = MaterialLocalizations.of(context).narrowWeekdays;
     final most = days.fold(1, (m, day) => day.minutes > m ? day.minutes : m);
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisSize: thick == null ? MainAxisSize.min : MainAxisSize.max,
+      mainAxisAlignment: thick == null
+          ? MainAxisAlignment.start
+          : MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: 9,
+      spacing: thick == null ? 9 : 0,
       children: [
         for (final (i, day) in days.indexed)
           Column(
@@ -154,7 +184,7 @@ class _WeekBars extends StatelessWidget {
             spacing: 5,
             children: [
               Container(
-                width: 11,
+                width: thick ?? 11,
                 height: day.minutes == 0
                     ? 3
                     : 6 + day.minutes / most * (tall - 6),

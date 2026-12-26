@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
-import '../ui/couch/button.dart';
-import 'components.dart';
 import 'i18n/language.dart';
 
 Map<String, String> ratingNames(ReaderStrings words) => {
@@ -27,25 +25,6 @@ class RatingChoices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final names = ratingNames(context.words).entries;
-    if (displayOf(context).couch) {
-      return Wrap(
-        spacing: 24,
-        runSpacing: 24,
-        alignment: WrapAlignment.center,
-        children: [
-          for (final MapEntry(:key, :value) in names)
-            Semantics(
-              selected: rating == key,
-              child: CouchButton(
-                value,
-                rating == key ? Icons.check : null,
-                () => busy ? null : choose(key),
-                first: key == 'loved',
-              ),
-            ),
-        ],
-      );
-    }
     return Wrap(
       spacing: 8,
       runSpacing: 6,
@@ -76,7 +55,6 @@ class FinishedStep extends StatelessWidget {
   final bool primary;
 
   @override
-  Widget build(BuildContext context) => displayOf(context).couch
-      ? CouchButton(name, icon, run)
-      : action(name, icon, run, primary: primary);
+  Widget build(BuildContext context) =>
+      action(name, icon, run, primary: primary);
 }

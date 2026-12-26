@@ -164,11 +164,10 @@ void main() {
     );
   });
 
-  testWidgets('a large screen still opens on the question', (tester) async {
+  testWidgets('a large screen opens the chats of a phone', (tester) async {
     await PhoneTour.run(tester, screen: const Size(1366, 1024), (tour) async {
       await tour.tap('Chats');
-      expect(find.byType(ChatStage), findsNothing);
-      expect(find.text('Not about a book'), findsNothing);
+      expect(find.byType(ChatStage), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

@@ -203,6 +203,7 @@ class PhoneRow extends StatelessWidget {
     this.inset = true,
     this.roomy = false,
     this.selected,
+    this.open = false,
     this.tint,
     this.valueColor,
     this.menu = false,
@@ -215,6 +216,7 @@ class PhoneRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool disclosure, emphasis, inset, roomy;
   final bool? selected;
+  final bool open;
   final Color? tint, valueColor;
 
   @override
@@ -290,6 +292,7 @@ class PhoneRow extends StatelessWidget {
           splashFactory: NoSplash.splashFactory,
           highlightColor: tone.ink.withValues(alpha: .1),
           child: Container(
+            color: open ? tone.ink.withValues(alpha: .1) : null,
             constraints: const BoxConstraints(minHeight: 52),
             padding: EdgeInsetsDirectional.fromSTEB(
               inset ? 20 : 0,

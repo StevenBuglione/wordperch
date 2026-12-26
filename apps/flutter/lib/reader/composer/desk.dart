@@ -178,6 +178,11 @@ class ChatDesk extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
+  void turnAway() {
+    if (!focus.hasFocus) return;
+    focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+  }
+
   void _focused() {
     if (focus.hasFocus) writing.value = true;
     _publish();

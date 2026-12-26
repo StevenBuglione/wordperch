@@ -27,8 +27,8 @@ class NotesLight extends StatelessWidget {
     return Positioned(
       top: -edge.top,
       bottom: -edge.bottom,
-      left: 0,
-      right: 0,
+      left: -edge.left,
+      right: -edge.right,
       child: IgnorePointer(
         child: ToneGround(
           canvas,

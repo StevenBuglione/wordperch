@@ -22,7 +22,7 @@ class RemoteTalk extends StatefulWidget {
   static const _composer = 62.0;
 
   static double room(RemoteDesk desk) =>
-      _composer + (desk.shows ? AnswerWhere.height + 18 : 0);
+      _composer + (desk.shows && desk.answers ? AnswerWhere.height + 18 : 0);
 
   static double foot(BuildContext context) => math.max(
     MediaQuery.viewInsetsOf(context).bottom + 10,
@@ -62,6 +62,14 @@ class _RemoteTalkState extends State<RemoteTalk> {
       } on Object catch (_) {}
     }
     if (mounted) await hub.start(asked?.target, book: book);
+    _ready();
+  }
+
+  void _ready() {
+    if (!mounted) return;
+    final chat = hub.desk;
+    desk.answers =
+        chat.chat.models != null && !chat.unconnected || hub.live.ready;
   }
 
   void _occupied() =>
@@ -108,6 +116,7 @@ class _RemoteTalkState extends State<RemoteTalk> {
   }
 
   void _speaks() {
+    _ready();
     if (!_talked || !_onTv) return;
     final thread = hub.live.state?.thread;
     if (thread != null && thread != _shown) _show(thread);
@@ -132,6 +141,7 @@ class _RemoteTalkState extends State<RemoteTalk> {
 
   void _answers() {
     if (!mounted) return;
+    _ready();
     final chat = hub.desk.chat;
     if (_due && chat.error != null) {
       _due = false;
@@ -196,7 +206,7 @@ class _RemoteTalkState extends State<RemoteTalk> {
             live: hub.live,
           ),
         ),
-        if (desk.shows)
+        if (desk.shows && desk.answers)
           ListenableBuilder(
             listenable: hub.desk.height,
             builder: (context, child) => Positioned(

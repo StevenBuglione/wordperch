@@ -256,7 +256,9 @@ fn waits(cx: &Context<'_>) -> anyhow::Result<()> {
         "the phone's view: {ours}"
     );
     let asks = |action: &str| cx.client.post(cx.reader(), &requests, &json!({"action": action}));
-    refused(&asks("size:up")?, 409, "display_cannot")?;
+    for newer in ["size:up", "card:{\"title\":\"harbour\"}", "uncard"] {
+        refused(&asks(newer)?, 409, "display_cannot")?;
+    }
     refused(&asks("text:note-1:hello")?, 409, "display_field_closed")?;
     asks("speed:350")?.expect(202)?;
     asks("text:search-1:lantern")?.expect(202)?;

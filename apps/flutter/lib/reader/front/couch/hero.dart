@@ -7,6 +7,7 @@ import '../../../kit.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/couch/film_window.dart';
 import '../../../ui/text_ruler.dart';
+import '../../../ui/wp_glyph.dart';
 import '../../library_session.dart';
 import '../seated_cover.dart';
 import 'look.dart';
@@ -28,21 +29,26 @@ class CouchHeroPage extends StatelessWidget {
     this.cover = 640,
     this.most = 4,
     this.tale,
+    this.mark,
+    this.asks,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
+  final IconData? mark;
+  final String? asks;
   final Widget ways;
   final HeroFacts badge, first, second;
   final double height, floor, coverTop, cover;
   final int most;
   final BookTale? tale;
 
-  static const _gap = 24.0, _beside = 1140.0;
+  static const _gap = 24.0, _beside = 1140.0, _asks = 26.0;
 
   @override
   Widget build(BuildContext context) {
     final buttons = CouchButton.heightIn(context);
+    final asked = asks == null ? 0.0 : CouchSize.lines(context, _asks, 1) + 14;
     return SizedBox(
       height: height,
       child: Stack(
@@ -69,7 +75,7 @@ class CouchHeroPage extends StatelessWidget {
             start: CouchSize.edge,
             top: 128,
             width: 1080,
-            height: floor - buttons - _gap - 128,
+            height: floor - buttons - asked - _gap - 128,
             child: _turning(
               context,
               _Told(
@@ -80,11 +86,27 @@ class CouchHeroPage extends StatelessWidget {
                 second: second,
                 most: most,
                 tale: tale,
+                mark: mark,
                 key: ValueKey(book.id),
               ),
               AlignmentDirectional.bottomStart,
             ),
           ),
+          if (asks case final line?)
+            PositionedDirectional(
+              start: CouchSize.edge,
+              top: floor - buttons - asked,
+              width: _beside,
+              child: Semantics(
+                liveRegion: true,
+                child: text(
+                  line,
+                  _asks,
+                  color: Tones.of(context).ink.withValues(alpha: .7),
+                  lines: 1,
+                ),
+              ),
+            ),
           PositionedDirectional(
             start: CouchSize.edge,
             top: floor - buttons,
@@ -150,6 +172,7 @@ class _Told extends StatefulWidget {
     required this.second,
     required this.most,
     this.tale,
+    this.mark,
     super.key,
   });
   final LibrarySession session;
@@ -157,6 +180,7 @@ class _Told extends StatefulWidget {
   final HeroFacts badge, first, second;
   final int most;
   final BookTale? tale;
+  final IconData? mark;
 
   @override
   State<_Told> createState() => _ToldState();
@@ -216,7 +240,10 @@ class _ToldState extends State<_Told> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (badge.isNotEmpty) ...[_Badge(badge, _badge), gap(10)],
+            if (badge.isNotEmpty) ...[
+              _Badge(badge, _badge, widget.mark),
+              gap(10),
+            ],
             title.widget(widget.book.title),
             gap(12),
             if (first.isNotEmpty)
@@ -260,8 +287,9 @@ class _ToldState extends State<_Told> {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.line, this.size);
+  const _Badge(this.line, this.size, this.mark);
   final String line;
+  final IconData? mark;
   final double size;
 
   @override
@@ -271,7 +299,23 @@ class _Badge extends StatelessWidget {
       color: Tones.of(context).ink.withValues(alpha: .17),
       borderRadius: BorderRadius.circular(12),
     ),
-    child: text(line, size, weight: FontWeight.w600, tracking: -.2, lines: 1),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 10,
+      children: [
+        if (mark case final sign?)
+          WpGlyph(sign, size: size, color: Tones.of(context).ink),
+        Flexible(
+          child: text(
+            line,
+            size,
+            weight: FontWeight.w600,
+            tracking: -.2,
+            lines: 1,
+          ),
+        ),
+      ],
+    ),
   );
 }
 

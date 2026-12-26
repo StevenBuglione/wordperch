@@ -170,7 +170,6 @@ Future<Server> show(
     DisplayScope(
       screen?.couch ?? false,
       phoneScreen: screen?.mobile ?? true,
-      tabletScreen: screen?.tabletTools,
       child: MaterialApp(
         supportedLocales: readerLocales,
         localizationsDelegates: const [

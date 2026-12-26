@@ -17,6 +17,7 @@ import '../composer/book_tint.dart';
 import '../i18n/language.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../wide/column.dart';
 import 'doors.dart';
 import 'home.dart' show talkAbout;
 import 'light.dart';
@@ -178,7 +179,7 @@ class _JournalPageState extends State<JournalPage> {
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
-              slivers: [
+              slivers: WideColumn.slivers(context, [
                 SliverToBoxAdapter(child: SizedBox(height: status + 68)),
                 SliverToBoxAdapter(child: _head(context, journal)),
                 SliverToBoxAdapter(
@@ -281,12 +282,12 @@ class _JournalPageState extends State<JournalPage> {
                     height: PhoneChrome.clearanceOf(context) + 40,
                   ),
                 ),
-              ],
+              ]),
             ),
           ),
           PositionedDirectional(
             top: 8,
-            start: 16,
+            start: displayOf(context).roomy ? WideColumn.side(context) : 16,
             child: GlassSurface(
               child: circle(
                 w.commonBack,

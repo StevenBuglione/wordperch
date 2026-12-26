@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../perch/look.dart';
 import '../settings/route.dart';
 import 'balanced.dart';
@@ -217,12 +218,16 @@ class SceneCard extends StatelessWidget {
                   moment,
                   palette: perchPalette(context),
                   ground: preferenceSurface(context),
+                  framed: displayOf(context).roomy,
                 ),
               ),
             ),
             if (tapBird case final tap?)
               Positioned.fromRect(
-                rect: SceneMeasure.birdAt(room.maxWidth),
+                rect: SceneMeasure.birdAt(
+                  room.maxWidth,
+                  framed: displayOf(context).roomy,
+                ),
                 child: ExcludeSemantics(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,

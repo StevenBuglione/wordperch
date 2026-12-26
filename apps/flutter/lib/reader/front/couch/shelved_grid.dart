@@ -79,6 +79,7 @@ Widget shelvedBook(
   LibrarySession session,
   CatalogBook book,
 ) => HoldHint(
+  session,
   child: Poster(
     session,
     CoverRef.of(book),

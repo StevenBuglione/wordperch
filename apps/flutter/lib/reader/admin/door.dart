@@ -291,7 +291,9 @@ class _AdminEntrance extends State<AdminEntrance> {
                 waiting != null
                     ? w.adminDoorWaiting
                     : asking
-                    ? w.adminDoorAskTitle
+                    ? (displayOf(context).roomy
+                          ? w.wideAdminDoorAskTitle
+                          : w.adminDoorAskTitle)
                     : w.adminDoorTitle,
                 26,
                 bold: true,

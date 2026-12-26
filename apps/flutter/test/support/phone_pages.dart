@@ -934,4 +934,7 @@ const unopened = <String, String>{
   '_ArrangeTabs': _wide,
   'CollectionPage': _wide,
   '_Detail': _wide,
+  'WideBook': _wide,
+  'WideNested': _wide,
+  'WideSettings': _wide,
 };

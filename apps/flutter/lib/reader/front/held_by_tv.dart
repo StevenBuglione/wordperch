@@ -16,17 +16,20 @@ import 'parts.dart';
 import 'reading_button.dart';
 
 class OnTheTv extends StatelessWidget {
-  const OnTheTv(this.tv, {super.key});
+  const OnTheTv(this.tv, {this.centered = true, super.key});
   final RemoteNow tv;
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
     final words = context.words, ink = Tones.of(context).coverCaption;
     final rests = tv.mode != 'pages' && !tv.playing;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
+      padding: EdgeInsets.symmetric(horizontal: centered ? 32 : 0),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: centered
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.start,
         spacing: 8,
         children: [
           WpGlyph(Icons.tv, size: 19, color: ink),
@@ -40,7 +43,7 @@ class OnTheTv extends StatelessWidget {
                 PhoneText.body.size,
                 tracking: -.35,
                 color: ink,
-                align: TextAlign.center,
+                align: centered ? TextAlign.center : TextAlign.start,
               ),
             ),
           ),

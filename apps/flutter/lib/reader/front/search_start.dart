@@ -8,6 +8,7 @@ import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../data/recent_finds.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/whole_words.dart';
 import '../collection_page.dart';
@@ -17,6 +18,7 @@ import '../library_session.dart';
 import '../looks_again.dart';
 import '../rereads.dart';
 import '../shelves.dart';
+import '../wide/parts.dart';
 import 'book_shelf.dart';
 import 'cover_faces.dart';
 import 'empty_shelf.dart';
@@ -141,6 +143,14 @@ class SearchStartState extends State<SearchStart> with Rereads<SearchStart> {
     child: Builder(builder: _start),
   );
 
+  static Widget _few(BuildContext context, List<Widget> rows) {
+    final all = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: rows,
+    );
+    return displayOf(context).roomy ? Abreast([all]) : all;
+  }
+
   Widget _start(BuildContext context) {
     final words = context.words;
     final found = page;
@@ -170,13 +180,15 @@ class SearchStartState extends State<SearchStart> with Rereads<SearchStart> {
           ],
           if (small) ...[
             FrontHeading(words.libraryOnShelfNow),
-            for (final (i, book) in found!.books.indexed)
-              ShelfRow(
-                widget.session,
-                book,
-                widget.open,
-                last: i == found.books.length - 1,
-              ),
+            _few(context, [
+              for (final (i, book) in found!.books.indexed)
+                ShelfRow(
+                  widget.session,
+                  book,
+                  widget.open,
+                  last: i == found.books.length - 1,
+                ),
+            ]),
           ] else if (tiles.isNotEmpty) ...[
             FrontHeading(words.libraryBrowseYours),
             TilePairs([

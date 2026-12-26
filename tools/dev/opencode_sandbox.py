@@ -138,7 +138,7 @@ def check_key_file(path: Path) -> Path:
     if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != me or stat.S_IMODE(folder.st_mode) != 0o700:
         raise Refused("the kept key's directory must be 0700 and owned by you")
     real = path.resolve()
-    for forbidden in (REPO, Path.home() / "wordperch-stable"):
+    for forbidden in (REPO, Path.home() / "wordperch-stable", Path.home() / ".local/share/wordperch"):
         if forbidden.exists() and real.is_relative_to(forbidden.resolve()):
             raise Refused("the kept key must be outside the repository and the household install")
     return real

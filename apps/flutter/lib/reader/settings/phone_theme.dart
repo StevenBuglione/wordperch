@@ -111,28 +111,33 @@ class PhoneThemePage extends StatelessWidget {
           key: const ValueKey(PhoneSetting.language),
         ),
       ]),
-      PhoneGroup([
-        kept(
-          PhoneSetting.reduceTransparency,
-          'solid',
-          w.settingsReduceTransparency,
-        ),
-        if (look.enabled('detail') ||
-            MediaQuery.accessibleNavigationOf(context))
+      PhoneGroup(
+        [
           kept(
-            PhoneSetting.screenReaderDetail,
-            'detail',
-            w.phoneReadHighlights,
+            PhoneSetting.reduceTransparency,
+            'solid',
+            w.settingsReduceTransparency,
           ),
-        if (look.enabled('bold'))
-          kept(PhoneSetting.boldText, 'bold', w.settingsBoldText),
-        if (look.enabled('motion'))
-          kept(PhoneSetting.reduceMotion, 'motion', w.settingsReduceMotion),
-        if (look.enabled('ring'))
-          kept(PhoneSetting.focusRing, 'ring', w.settingsFocusRing),
-        if (!look.enabled('follow'))
-          kept(PhoneSetting.followVoice, 'follow', w.settingsFollowVoice),
-      ], footer: w.phoneAccessNote),
+          if (look.enabled('detail') ||
+              MediaQuery.accessibleNavigationOf(context))
+            kept(
+              PhoneSetting.screenReaderDetail,
+              'detail',
+              w.phoneReadHighlights,
+            ),
+          if (look.enabled('bold'))
+            kept(PhoneSetting.boldText, 'bold', w.settingsBoldText),
+          if (look.enabled('motion'))
+            kept(PhoneSetting.reduceMotion, 'motion', w.settingsReduceMotion),
+          if (look.enabled('ring'))
+            kept(PhoneSetting.focusRing, 'ring', w.settingsFocusRing),
+          if (!look.enabled('follow'))
+            kept(PhoneSetting.followVoice, 'follow', w.settingsFollowVoice),
+        ],
+        footer: displayOf(context).roomy
+            ? w.widePhoneAccessNote
+            : w.phoneAccessNote,
+      ),
       if (look.rearranged)
         PhoneGroup([
           SettingsItem(
