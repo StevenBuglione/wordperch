@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -27,7 +28,7 @@ class _Host {
   final asked = <String>[];
   final opened = <String>[];
   bool ready = true, shows = true;
-  bool? wanted;
+  bool through = false;
   int _turn = 0;
 
   void _bind(Future<Object?>? Function(MethodCall)? answer) => tester
@@ -38,8 +39,8 @@ class _Host {
   Future<Object?> _answer(MethodCall call) async {
     asked.add(call.method);
     switch (call.method) {
-      case 'want':
-        wanted = call.arguments as bool;
+      case 'seeThrough':
+        through = call.arguments as bool;
       case 'ready':
         return ready;
       case 'open':
@@ -189,7 +190,7 @@ void main() {
     expect(host.opened, isEmpty);
     await rested(couch);
     expect(host.opened.single, endsWith('/api/v2/play/main?ticket=t1'));
-    expect(host.wanted, isTrue);
+    expect(host.through, isTrue);
     await host.tell('ended');
     await couch.settle();
     expect(host.playing, isFalse);
@@ -261,6 +262,60 @@ void main() {
     await couch.menu('Home');
     await rested(couch);
     expect(host.opened, hasLength(2));
+  });
+
+  sofa('only Home has the see-through window', (couch) async {
+    await rested(couch);
+    expect(host.through, isTrue);
+    final pages = ['Library', 'Chats', 'Notebook', 'Search', 'Settings'];
+    for (final page in pages) {
+      await couch.menu(page);
+      await couch.settle(40);
+      expect(host.through, isFalse, reason: page);
+      if (page == 'Settings') await couch.back();
+      await couch.menu('Home');
+      await couch.settle(40);
+      expect(host.through, isTrue, reason: 'back from $page');
+    }
+  });
+
+  sofa('a book over Home gives the see-through window back', (couch) async {
+    await rested(couch);
+    await couch.press(Remote.select);
+    await couch.settle(40);
+    expect(host.through, isFalse);
+    await couch.tester.binding.handlePopRoute();
+    for (var i = 0; i < 4; i++) {
+      await couch.tester.pump(const Duration(milliseconds: 100));
+      expect(host.through, isFalse, reason: 'not while the page still moves');
+    }
+    await couch.settle(40);
+    expect(host.through, isTrue);
+  });
+
+  test('nothing but Home asks for the see-through window', () {
+    List<String> naming(String root, Pattern words) => [
+      for (final file in Directory(root).listSync(recursive: true))
+        if (file is File && RegExp(r'\.(dart|kt|java)$').hasMatch(file.path))
+          if (file.readAsStringSync().contains(words)) file.path,
+    ]..sort();
+    expect(naming('lib', RegExp(r'HomeWindow\(\n')), [
+      'lib/reader/front/couch/shell.dart',
+    ]);
+    expect(naming('lib', '.homeShows('), [
+      'lib/reader/front/couch/home_window.dart',
+    ]);
+    expect(naming('lib', '.seeThrough('), ['lib/data/book_trailers.dart']);
+    expect(naming('lib', 'wordperch/film'), ['lib/data/film_screen.dart']);
+    const host = 'android/app/src/main';
+    const bridge = '$host/kotlin/com/wordperch/app/FilmBridge.kt';
+    expect(
+      naming(host, RegExp('setZOrderOnTop|TransparencyMode|TRANSPARENT')),
+      [bridge],
+    );
+    expect(naming(host, '.lend('), [
+      '$host/kotlin/com/wordperch/app/WatchBridge.kt',
+    ]);
   });
 
   sofa('leaving the app stops it', (couch) async {
@@ -338,7 +393,8 @@ void main() {
 
   sofa('the switch turns it off and asks for no window', (couch) async {
     await still(couch);
-    expect(host.wanted, isFalse);
+    expect(host.through, isFalse);
+    expect(host.asked, isNot(contains('seeThrough')));
   }, settings: {'appearance.v1': '{"trailers":false}'});
 
   sofa('a metered connection or a solid app window shows none', (couch) async {
@@ -348,13 +404,14 @@ void main() {
 
   sofa('a server without films asks for no window', (couch) async {
     await still(couch);
-    expect(host.wanted, isFalse);
+    expect(host.through, isFalse);
+    expect(host.asked, isNot(contains('seeThrough')));
   }, replies: _replies(films: const []));
 
   sofa('Home stands while the films are slow', (couch) async {
     expect(find.text('Salt Roads'), findsWidgets);
     await still(couch);
-    expect(host.wanted, isNull);
+    expect(host.asked, isNot(contains('seeThrough')));
   }, replies: _replies(trailers: () => Completer<http.Response>().future));
 
   sofa('Home stands when the films fail', (couch) async {

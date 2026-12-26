@@ -1,7 +1,6 @@
 package com.wordperch.app
 
 import android.app.Activity
-import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.media.MediaPlayer
@@ -26,7 +25,9 @@ class FilmBridge(private val activity: Activity, messenger: BinaryMessenger) {
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("film").apply { start() }
     private val work = Handler(thread.looper)
-    private var seesThrough = wanted(activity)
+    private val television = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    private var seesThrough = false
+    private var home = false
     private var player: MediaPlayer? = null
     private var screen: SurfaceView? = null
     private var turn = 0
@@ -38,8 +39,8 @@ class FilmBridge(private val activity: Activity, messenger: BinaryMessenger) {
 
     private fun handle(call: MethodCall, reply: MethodChannel.Result) {
         when (call.method) {
-            "want" -> {
-                settings(activity).edit().putBoolean(WANTED, call.arguments == true).apply()
+            "seeThrough" -> {
+                home = call.arguments == true && television
                 matchWindow()
                 reply.success(null)
             }
@@ -65,7 +66,7 @@ class FilmBridge(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     private fun matchWindow() {
-        val through = lent || wanted(activity)
+        val through = lent || home
         if (through == seesThrough) return
         val drawn = drawing(activity.findViewById(android.R.id.content)) ?: return
         if (!through) close()
@@ -175,13 +176,6 @@ class FilmBridge(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     companion object {
-        private const val WANTED = "film.window"
         private const val PATIENCE = 500L
-
-        private fun settings(context: Context) = context.getSharedPreferences("wordperch", Context.MODE_PRIVATE)
-
-        fun wanted(context: Context) =
-            context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) &&
-                settings(context).getBoolean(WANTED, false)
     }
 }

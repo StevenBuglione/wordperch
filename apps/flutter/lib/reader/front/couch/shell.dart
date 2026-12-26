@@ -10,6 +10,7 @@ import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../primary_bar.dart';
+import 'home_window.dart';
 import 'lit.dart';
 
 typedef CouchDoor = ({Destination item, Widget page});
@@ -105,8 +106,12 @@ class _HomeSky extends StatelessWidget {
     listenable: session,
     builder: (_, _) => FutureBuilder(
       future: session.home,
-      builder: (_, found) =>
-          FilmWindow(child: BookSky(session, found.data?.featured, veil: veil)),
+      builder: (_, found) => HomeWindow(
+        session.trailers,
+        child: FilmWindow(
+          child: BookSky(session, found.data?.featured, veil: veil),
+        ),
+      ),
     ),
   );
 }

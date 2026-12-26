@@ -7,7 +7,6 @@ import android.os.Bundle;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
-import io.flutter.embedding.android.TransparencyMode;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
 import java.io.IOException;
@@ -26,12 +25,6 @@ public class MainActivity extends FlutterActivity {
     private ParagraphBridge paragraphs;
     private FilmBridge film;
     private WatchBridge watch;
-
-    @NonNull
-    @Override
-    public TransparencyMode getTransparencyMode() {
-        return FilmBridge.Companion.wanted(this) ? TransparencyMode.transparent : super.getTransparencyMode();
-    }
 
     @Override
     protected void onCreate(Bundle state) {
