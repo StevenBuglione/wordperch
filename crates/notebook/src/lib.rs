@@ -10,6 +10,7 @@ mod markdown;
 mod model;
 mod order;
 mod plan;
+mod printed;
 mod read;
 mod record;
 mod tidy;

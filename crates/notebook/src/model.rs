@@ -10,9 +10,10 @@ use wordperch_core::utf16;
 use wordperch_notebook_api::{PAGE_LINK, Place};
 use wordperch_store::{CachedReads as _, Error, Result};
 
-const PAGE: &str = "p.id, p.book_id, p.kind, p.author, p.title, p.title_by, p.title_places, p.title_revision, \
-    p.title_change, p.layout, p.layout_by, p.layout_change, p.chapter, p.revision, p.created_at, p.updated_at, \
-    p.deleted_at, p.state_change";
+const PAGE: &str = "p.id, p.book_id, p.kind, p.author, p.title, p.title_by, p.title_places, p.title_revision, p.title_change, p.layout, p.layout_by, p.layout_change, (SELECT min((SELECT c.number FROM reading_chapter c WHERE c.edition_id=s.value->>'$.edition'
+                AND c.href=s.value->>'$.href' AND c.utf16_offset<=s.value->>'$.start'
+                ORDER BY c.utf16_offset DESC LIMIT 1))
+              FROM notebook_block k, json_each(k.sources) s WHERE k.page_id=p.id), p.revision, p.created_at, p.updated_at, p.deleted_at, p.state_change";
 const BLOCK: &str = "b.id, b.sort, b.kind, b.text, b.depth, b.fields, b.spans, b.sources, b.author, b.places, \
     b.revision, b.content_change, b.order_change";
 
@@ -216,23 +217,32 @@ pub(crate) fn all_pages(db: &Connection, reader: &str) -> Result<Vec<Page>> {
         .collect::<rusqlite::Result<_>>()?)
 }
 
+fn numbered(db: &Connection, mut blocks: Vec<Block>) -> Result<Vec<Block>> {
+    for block in &mut blocks {
+        crate::printed::content(db, &mut block.content)?;
+    }
+    Ok(blocks)
+}
+
 pub(crate) fn blocks(db: &Connection, page: &str) -> Result<Vec<Block>> {
-    Ok(db
+    let blocks = db
         .prepare_cached(&format!(
             "SELECT {BLOCK} FROM notebook_block b WHERE b.page_id=? ORDER BY b.sort, b.id"
         ))?
         .query_map([page], block_row)?
-        .collect::<rusqlite::Result<_>>()?)
+        .collect::<rusqlite::Result<_>>()?;
+    numbered(db, blocks)
 }
 
 pub(crate) fn touched_blocks(db: &Connection, page: &str, change: &str) -> Result<Vec<Block>> {
-    Ok(db
+    let blocks = db
         .prepare_cached(&format!(
             "SELECT {BLOCK} FROM notebook_block b WHERE b.page_id=?1 AND (b.content_change=?2 OR b.order_change=?2)
              ORDER BY b.sort, b.id"
         ))?
         .query_map([page, change], block_row)?
-        .collect::<rusqlite::Result<_>>()?)
+        .collect::<rusqlite::Result<_>>()?;
+    numbered(db, blocks)
 }
 
 pub(crate) fn save_page(db: &Connection, reader: &str, page: &Page) -> Result<()> {

@@ -94,6 +94,12 @@ fn seed(db: &rusqlite::Connection, base: &str, key: &[u8]) {
             rusqlite::params![href, at(spine), at(text.len())],
         )
         .unwrap();
+        db.execute(
+            "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+             VALUES('e1',?1,0,?3,?2,1,1,0)",
+            rusqlite::params![href, at(spine) + 1, at(text.len())],
+        )
+        .unwrap();
     }
     for (thread, reader, said) in [
         ("t1", "r1", "Who is Jory?"),

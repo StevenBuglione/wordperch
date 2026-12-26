@@ -8,6 +8,7 @@ use wordperch_library_api::notes::Notes;
 use wordperch_reading_api::account::Account;
 use wordperch_reading_api::evidence::Evidence;
 use wordperch_reading_api::position::Position;
+use wordperch_reading_api::printed::Printed;
 
 pub trait Config<D: Db> {
     type Permissions: Permissions<D>;
@@ -19,4 +20,5 @@ pub trait Config<D: Db> {
     type Account: Account<D>;
     type Evidence: Evidence<D>;
     type Position: Position<D>;
+    type Printed: Printed<D>;
 }

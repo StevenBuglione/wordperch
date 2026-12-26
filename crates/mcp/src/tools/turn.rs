@@ -196,7 +196,12 @@ fn chapter_tool() -> Tool {
             &["chapter"],
             vec![
                 Text("book_id", TURN_BOOK, Some(200), &[]),
-                Whole("chapter", "The chapter's number, from list_chapters.", 1, 100_000),
+                Whole(
+                    "chapter",
+                    "The chapter's number, exactly as list_chapters gives it. A part the book doesn't number has 0 or a number below it: never say that one.",
+                    -100_000,
+                    100_000,
+                ),
                 Whole(
                     "offset",
                     "Where to start, in characters into the chapter. Defaults to 0.",

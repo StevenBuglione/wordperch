@@ -167,6 +167,7 @@ mod tests {
             updated_at: 1,
             edition: kept.edition.clone(),
             chapter_title: None,
+            place: (1, 40),
         }];
         highlights(&kept.server, &mut found).await;
         assert_eq!(found[0].chapter_title.as_deref(), Some("Salt & Rope"));

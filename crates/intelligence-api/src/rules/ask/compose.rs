@@ -5,6 +5,7 @@ use super::search::{
 };
 use super::{AskAnswer, AskMoment, Blocks, Draft, Pending, Prose, STOPPED, UNANSWERED, moment, moment_at, same};
 use crate::rules::pattern::{Case, P, Regex};
+use crate::rules::scope::order;
 use crate::rules::text::{remove_suffix, string, trim, u};
 
 impl Pending {
@@ -133,7 +134,7 @@ impl Pending {
     }
 
     fn draft_moments(&self, draft: &Draft) -> Vec<AskMoment> {
-        let mut out: Vec<AskMoment> = Vec::new();
+        let mut out: Vec<((i32, bool), AskMoment)> = Vec::new();
         for m in &draft.moments {
             let Some((p, excerpt)) = usize::try_from(m.excerpt)
                 .ok()
@@ -147,14 +148,16 @@ impl Pending {
             if !loosely_grounded(&label, excerpt) {
                 continue;
             }
-            if out.iter().any(|o| o.chapter == p.chapter) {
+            let at = order(p.chapter);
+            if out.iter().any(|(known, _)| *known == at) {
                 continue;
             }
-            out.push(moment(p, &label, &sentence_with(&p.text, &self.focus)));
+            out.push((at, moment(p, &label, &sentence_with(&p.text, &self.focus))));
         }
-        out.sort_by_key(|m| m.chapter);
+
+        out.sort_by_key(|(at, _)| *at);
         out.truncate(5);
-        out
+        out.into_iter().map(|(_, moment)| moment).collect()
     }
 
     fn explain(&self, result: AskAnswer) -> AskAnswer {
@@ -169,7 +172,7 @@ impl Pending {
         let lang = format!("root = Stack([Summary(), {evidence}()])");
         let mut chapters: Vec<i32> = Vec::new();
         for m in moments {
-            if !chapters.contains(&m.chapter) {
+            if self.numbered && m.chapter > 0 && !chapters.contains(&m.chapter) {
                 chapters.push(m.chapter);
             }
         }
@@ -221,11 +224,11 @@ impl Pending {
         }
         let moments: Vec<AskMoment> = order
             .iter()
-            .filter_map(|&(i, span)| Some(moment_at(self.passages.get(i.checked_sub(1)?)?, span)))
+            .filter_map(|&(i, span)| Some(moment_at(self.passages.get(i.checked_sub(1)?)?, span, self.numbered)))
             .collect();
         let mut chapters: Vec<i32> = Vec::new();
         for m in &moments {
-            if !chapters.contains(&m.chapter) {
+            if self.numbered && m.chapter > 0 && !chapters.contains(&m.chapter) {
                 chapters.push(m.chapter);
             }
         }

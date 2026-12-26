@@ -16,9 +16,12 @@ fn ids(scraps: &[NoteScrap]) -> Vec<&str> {
     scraps.iter().map(|scrap| scrap.id.as_str()).collect()
 }
 
-fn from(id: &str, kind: &str, source: &str, chapter: i64) -> Value {
-    json!({"id": id, "kind": "paragraph", "text": "From it.",
-        "sources": [{"kind": kind, "id": source, "chapter": chapter}]})
+fn placed_at(kind: &str, id: &str, section: i64) -> Value {
+    json!({"kind": kind, "id": id, "edition": "first", "href": format!("s{section}"), "start": 0, "end": 10})
+}
+
+fn from(id: &str, kind: &str, source: &str, section: i64) -> Value {
+    json!({"id": id, "kind": "paragraph", "text": "From it.", "sources": [placed_at(kind, source, section)]})
 }
 
 #[test]
@@ -73,7 +76,7 @@ fn scraps_for_a_model_stop_at_the_readers_place() {
 fn a_page_and_its_questions_know_their_chapter_after_every_change() {
     let bench = Bench::new();
     let question = json!({"id": "own", "kind": "prompt", "text": "Who?",
-        "sources": [{"kind": "message", "id": "q", "chapter": 8}, {"kind": "note", "id": "n", "chapter": 6}]});
+        "sources": [placed_at("message", "q", 8), placed_at("note", "n", 6)]});
     let blocks = [
         from("x", "note", "n1", 5),
         from("y", "note", "n2", 3),
@@ -102,11 +105,44 @@ fn a_page_and_its_questions_know_their_chapter_after_every_change() {
     assert_eq!(chapters(), (Some(5), Some(6), Some(5)));
     bench.undo(&removed);
     assert_eq!(chapters(), (Some(3), Some(6), Some(3)));
-    let earlier = json!({"type": "change", "block": "x", "sources": [{"kind": "passage", "chapter": 1}]});
+    let earlier = json!({"type": "change", "block": "x", "sources": [{"kind": "passage", "edition": "first", "href": "s1", "start": 0, "end": 5}]});
     let changed = bench.edit("my-page-a", &[earlier]);
     assert_eq!(chapters().0, Some(1));
     bench.undo(&changed);
     assert_eq!(chapters().0, Some(3));
+}
+
+#[test]
+fn a_page_shows_the_number_the_book_prints_at_each_place() {
+    let bench = Bench::new();
+    bench.prints("s2", 0, None);
+    bench.prints("s2", 100, Some(4));
+    bench.prints("s2", 900, Some(5));
+    let source = |start: i64| json!({"kind": "passage", "edition": "first", "href": "s2", "start": start, "end": start + 5, "chapter": 2});
+    let block = |id: &str, source: Value| json!({"id": id, "kind": "prompt", "text": id, "sources": [source]});
+    let nowhere = json!({"kind": "message", "id": "q", "chapter": 2});
+    let blocks = [
+        block("preface", source(0)),
+        block("late", source(900)),
+        block("early", source(899)),
+        block("nowhere", nowhere),
+    ];
+    bench.done(HAND, vec![Step::Make(page("a", Some("tide"), &blocks))]);
+    let shown = |id: &str| bench.block("my-page-a", id).sources.unwrap()[0].chapter;
+    assert_eq!(
+        ["preface", "early", "late", "nowhere"].map(shown),
+        [None, Some(4), Some(5), None]
+    );
+    let journal = Notebook::journal::<Shelf>(&bench.db, "ann", "tide", None).unwrap();
+    assert_eq!(journal.pages[0].chapter, Some(4));
+    let asked = |text: &str| journal.questions.iter().find(|q| q.text == text).unwrap().chapter;
+    assert_eq!(
+        (asked("late"), asked("early"), asked("preface")),
+        (Some(5), Some(4), Some(4)),
+        "a question without a number of its own takes its page's"
+    );
+    bench.prints("s2", 100, Some(7));
+    assert_eq!(shown("early"), Some(7), "a number read later is right at once");
 }
 
 #[test]

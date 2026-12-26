@@ -143,7 +143,7 @@ impl<S: Services> Asking<S> {
         match saved {
             Some((gone, messages)) if newly_private || gone != said.gone => {
                 said.gone = gone;
-                said.turns = recalled(&messages, false, None);
+                said.turns = recalled(&messages, None::<&HashSet<String>>);
             }
             None if newly_private => said.turns.retain(|turn| turn.by_reader),
             Some(_) | None => {}

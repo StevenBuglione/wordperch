@@ -8,10 +8,14 @@ use super::text::{int, trimmed};
 
 mod names;
 mod printed;
+mod stretches;
 
 pub use names::{Name, Names};
 use printed::printed;
+pub use stretches::Size;
+use stretches::beside;
 
+pub const RULE: i64 = 1;
 const DEEPEST: u8 = 2;
 const FEWEST: usize = 2;
 const SHORTEST: usize = 2;
@@ -30,6 +34,8 @@ pub struct Chapter {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Division {
     at: At,
+    title: String,
+    listed: bool,
     chapter: Option<Chapter>,
 }
 
@@ -73,11 +79,17 @@ fn divisions(entries: &[(At, &Entry)]) -> Vec<Division> {
     let shown: Vec<_> = entries.iter().filter(|(_, entry)| entry.depth <= depth).collect();
     let same = shown.chunk_by(|a, b| a.0 == b.0).filter_map(|same| {
         let own = same.iter().filter(|(_, entry)| entry.depth == depth);
-        let mut found = own.filter_map(|(_, entry)| printed(&entry.title));
-        let only = found.next().filter(|_| found.next().is_none());
+        let found: Vec<_> = own
+            .filter_map(|(_, entry)| Some((printed(&entry.title)?, &entry.title)))
+            .collect();
+        let listed = !found.is_empty() || same.iter().any(|(_, entry)| beside(&entry.title));
+        let only = <[_; 1]>::try_from(found).ok().map(|[only]| only);
+        let (at, last) = same.last()?;
         Some(Division {
-            at: same.first()?.0,
-            chapter: only.map(|title| Chapter {
+            at: *at,
+            title: only.as_ref().map_or(&last.title, |(_, title)| *title).clone(),
+            listed,
+            chapter: only.map(|(title, _)| Chapter {
                 number: title.number,
                 title: title.name,
             }),
@@ -163,6 +175,7 @@ impl<'a> Numbers<'a> {
         let after = || self.newest(limit).map(|newest| newest + ended);
         Scope {
             up_to: now.map(|now| now.number).or_else(after),
+            numbered: !self.is_empty(),
             passages: limit.passages.iter().flat_map(|passage| self.cut(passage)).collect(),
             notes: limit.notes.clone(),
         }
@@ -210,7 +223,9 @@ fn in_pieces(limit: &Scope, between: u16) -> Scope {
             let end = last.start + int(last.text.len());
             usize::try_from(passage.start - end).ok()
         };
-        let last = whole.last_mut().filter(|last| last.href == passage.href);
+        let last = whole
+            .last_mut()
+            .filter(|last| last.href == passage.href && last.chapter == passage.chapter);
         if let Some((last, gap)) = last.and_then(|last| gap(last).map(|gap| (last, gap))) {
             let filled = if gap == 1 { between } else { LINE };
             last.text.extend(std::iter::repeat_n(filled, gap));
@@ -226,6 +241,7 @@ fn in_pieces(limit: &Scope, between: u16) -> Scope {
     };
     Scope {
         up_to: limit.up_to,
+        numbered: limit.numbered,
         passages: whole.iter().flat_map(cut).collect(),
         notes: limit.notes.clone(),
     }

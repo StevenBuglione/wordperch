@@ -8,8 +8,12 @@ pub struct Position {
 }
 
 impl Position {
-    pub fn label(&self) -> String {
-        chapters_label(&self.chapters)
+    pub fn label(&self, numbered: bool) -> String {
+        if numbered {
+            chapters_label(&self.chapters)
+        } else {
+            String::new()
+        }
     }
 }
 
@@ -250,14 +254,22 @@ fn number_of(word: &[u16]) -> Option<i32> {
         .map(|&(_, n)| n)
 }
 
+fn plain(question: &str) -> Vec<u16> {
+    let straight = |c| if c == 0x2019 { u16::from(b'\'') } else { c };
+    lower(&u(question)).into_iter().map(straight).collect()
+}
+
+pub(crate) fn chapter_asked(question: &str) -> Option<i32> {
+    let q = plain(question);
+    let found = patterns().chapter_number.find(&q, 0)?;
+    number_of(found.group(&q, 1)).filter(|&number| number > 0)
+}
+
 pub fn ask_position(question: &str, up_to: i32) -> Option<Position> {
     if up_to < 1 {
         return None;
     }
-    let q: Vec<u16> = lower(&u(question))
-        .into_iter()
-        .map(|c| if c == 0x2019 { u16::from(b'\'') } else { c })
-        .collect();
+    let q = plain(question);
     let span = |from: i32, to: i32| Position {
         chapters: (from.max(1)..=to.min(up_to)).collect(),
         ahead: None,

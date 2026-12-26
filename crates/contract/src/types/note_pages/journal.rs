@@ -111,7 +111,10 @@ pub struct NoteScrap {
     #[wire(description = "What the reader wrote or asked; empty for a highlight.")]
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, description = "The chapter's number, counted from the start of the book.")]
+    #[wire(
+        optional,
+        description = "The number the book prints for this chapter. Left out where it prints none."
+    )]
     pub chapter: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

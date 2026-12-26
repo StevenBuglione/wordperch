@@ -66,7 +66,11 @@ async fn round<S: Services>(api: &Arc<Api<S>>, at: i64, failed: &mut BTreeSet<St
 }
 
 pub(in crate::api) async fn quiet<S: Services>(api: &Arc<Api<S>>, at: i64) -> bool {
-    let since = at - QUIET_FOR;
+    quiet_for(api, at, QUIET_FOR).await
+}
+
+pub(in crate::api) async fn quiet_for<S: Services>(api: &Arc<Api<S>>, at: i64, long: i64) -> bool {
+    let since = at - long;
     if !api.activity.quiet_since(since.div_euclid(1000)) {
         return false;
     }

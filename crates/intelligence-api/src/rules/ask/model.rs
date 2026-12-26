@@ -95,7 +95,10 @@ pub fn for_model(scope: &Scope, question: &str, previous: Option<&str>) -> Pendi
     asked.brief.excerpts = excerpts
         .iter()
         .zip(&asked.passages)
-        .map(|(text, p)| format!("(Chapter {}) {}", p.chapter, string(text)))
+        .map(|(text, p)| match scope.says(p.chapter) {
+            Some(chapter) => format!("({chapter}) {}", string(text)),
+            None => string(text),
+        })
         .collect();
     asked.excerpts = excerpts;
     asked.trusting()
@@ -116,6 +119,7 @@ mod tests {
         };
         Scope {
             up_to: Some(2),
+            numbered: true,
             passages: vec![
                 line(1, 0, "Mara rowed to the lighthouse."),
                 line(1, 31, "The bell rang twice."),

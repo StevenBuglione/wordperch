@@ -233,6 +233,7 @@ fn thinking_and_pictures_are_judged_by_one_rule() {
         for (text, thinking, voice) in written.cases {
             let scope = Scope {
                 up_to: Some(1),
+                numbered: true,
                 passages: vec![Passage {
                     chapter: 1,
                     href: "c1".into(),

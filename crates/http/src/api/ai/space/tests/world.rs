@@ -166,6 +166,13 @@ impl World {
                 )
                 .unwrap();
             self.blocks(id, wide(spine), (href, text));
+            self.db
+                .execute(
+                    "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+                     VALUES(?1,?2,0,length(?3),?4,1,1,0)",
+                    params![id, *href, text.as_str(), wide(spine) + 1],
+                )
+                .unwrap();
         }
     }
 

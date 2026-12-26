@@ -158,13 +158,6 @@ fn apply(db: &Connection, take: &[&Candidate]) -> rusqlite::Result<Applied> {
                 }
                 (next, "merge")
             }
-            (Kind::File, _) => (
-                Note {
-                    chapter: value.parse().ok(),
-                    ..base
-                },
-                "file",
-            ),
             _ if tags(&base.body).iter().any(|t| t == value) => (base, "tag"),
             _ => (tagged(&base, value), "tag"),
         };

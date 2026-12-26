@@ -215,7 +215,7 @@ impl StudyPage {
         if self.withheld < 0
             || self
                 .from
-                .is_some_and(|from| from < 1 || self.sources.iter().any(|s| s.chapter < from))
+                .is_some_and(|from| from < 1 || self.sources.iter().any(|s| s.chapter > 0 && s.chapter < from))
         {
             return false;
         }
@@ -234,7 +234,7 @@ impl StudyPage {
         }
         let up_to = self.up_to.unwrap_or(0);
         if self.sources.iter().any(|s| {
-            !(1..=up_to).contains(&s.chapter)
+            !(0..=up_to).contains(&s.chapter)
                 || s.start < 0
                 || s.end <= s.start
                 || utf16::is_blank(&s.quote)

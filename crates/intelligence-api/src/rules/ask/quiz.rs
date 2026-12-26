@@ -184,17 +184,15 @@ pub(crate) fn named(person: &str) -> Regex {
 
 pub fn study_sources(scope: &Scope, request: &SourceRequest) -> Vec<StudySource> {
     let Some(up_to) = scope.up_to else { return Vec::new() };
-    if request.chapter.is_some_and(|c| !(1..=up_to).contains(&c)) {
+    let known = |c: i32| (1..=up_to).contains(&c) || scope.passages.iter().any(|p| p.chapter == c);
+    if request.chapter.is_some_and(|c| !known(c)) || request.from.is_some_and(|c| !(1..=up_to).contains(&c)) {
         return Vec::new();
     }
-    let from = request.from.unwrap_or(1);
-    if !(1..=up_to).contains(&from) {
-        return Vec::new();
-    }
+    let onward = |p: &Passage| request.from.is_none_or(|from| p.chapter.abs() >= from);
     let passages: Vec<Passage> = scope
         .passages
         .iter()
-        .filter(|p| (from..=up_to).contains(&p.chapter) && request.chapter.is_none_or(|c| p.chapter == c))
+        .filter(|p| onward(p) && request.chapter.is_none_or(|c| p.chapter == c))
         .cloned()
         .collect();
     let mut notes: HashMap<&str, Vec<(i32, i32)>> = HashMap::new();
@@ -282,7 +280,7 @@ fn sources_of(chosen: &[Passage], anchored: bool, notes: &HashMap<&str, Vec<(i32
             .take(5)
             .collect();
         let source = StudySource {
-            chapter: p.chapter,
+            chapter: p.chapter.max(0),
             href: p.href.clone(),
             start: p.start,
             end: p.end.min(p.start + int(quote.len())),
