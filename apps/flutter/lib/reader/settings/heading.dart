@@ -99,7 +99,7 @@ class UnderHeading extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             _Room(
-              status + SettingsHeading.height(context),
+              status + header.room(context),
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
@@ -318,27 +318,71 @@ class SettingsHeading extends StatelessWidget {
     );
   }
 
-  Widget _besideTabs(BuildContext context) => GlassGroup(
-    child: Container(
-      height: height(context),
-      alignment: Alignment.topCenter,
-      padding: EdgeInsets.fromLTRB(
-        WideColumn.side(context),
-        8,
-        WideColumn.side(context),
-        0,
+  static const _start = 56.0;
+
+  bool _framed(BuildContext context) =>
+      SettingsPane.of(context) == null && WideBody.of(context) != null;
+
+  bool _lowered(BuildContext context) {
+    final middle = TopMiddle.of(context);
+    if (middle == 0 || !_framed(context)) return false;
+    final side = WideColumn.side(context);
+    final width = MediaQuery.sizeOf(context).width - 2 * side;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: title,
+        style: type(17, optical: true, weight: FontWeight.w600, tracking: -.12),
       ),
-      child: BarRow(
-        leading: inSheet
-            ? null
-            : leading ?? _back(context, context.words.commonBack),
-        title: rides ? RidingTitle(_label(context)) : _label(context),
-        trailing: actions.isEmpty
-            ? null
-            : Row(mainAxisSize: MainAxisSize.min, children: actions),
+      textScaler: MediaQuery.textScalerOf(
+        context,
+      ).clamp(maxScaleFactor: BarTitle.usual),
+      textDirection: Directionality.of(context),
+    )..layout();
+    final long = painter.width;
+    painter.dispose();
+    return long > TopMiddle.beside(width, middle) - _start;
+  }
+
+  double room(BuildContext context) =>
+      height(context) + (_lowered(context) ? 32 : 0);
+
+  Widget _besideTabs(BuildContext context) {
+    final lowered = _lowered(context);
+    final name = rides || lowered
+        ? RidingTitle(_label(context))
+        : _label(context);
+    return GlassGroup(
+      child: Container(
+        height: room(context),
+        alignment: Alignment.topCenter,
+        padding: EdgeInsets.symmetric(
+          horizontal: WideColumn.side(context),
+        ).copyWith(top: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BarRow(
+              leading: inSheet
+                  ? null
+                  : leading ?? _back(context, context.words.commonBack),
+              title: lowered ? const SizedBox.shrink() : name,
+              trailing: actions.isEmpty
+                  ? null
+                  : Row(mainAxisSize: MainAxisSize.min, children: actions),
+            ),
+            if (lowered)
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: name,
+                ),
+              ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   static double height(BuildContext context) {
     final regular = displayOf(context).short
@@ -354,11 +398,10 @@ class SettingsHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final framed =
-        SettingsPane.of(context) == null && WideBody.of(context) != null;
+    final framed = _framed(context);
     if (framed && TopMiddle.of(context) > 0) return _besideTabs(context);
     return SizedBox(
-      height: height(context),
+      height: room(context),
       child: GlassGroup(
         child: Padding(
           padding: EdgeInsets.symmetric(

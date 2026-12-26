@@ -142,7 +142,9 @@ TextStyle typeOn(
 }
 
 class BarTitle extends StatelessWidget {
-  const BarTitle(this.child, {this.most = 1.35, super.key});
+  const BarTitle(this.child, {this.most = usual, super.key});
+
+  static const usual = 1.35;
   final Widget child;
   final double most;
 
