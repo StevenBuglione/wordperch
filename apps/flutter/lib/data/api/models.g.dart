@@ -8136,6 +8136,59 @@ final class ChapterCompleteInput {
   };
 }
 
+final class ChapterCorrection {
+  const ChapterCorrection({
+    required this.version,
+    required this.revision,
+    required this.kind,
+    this.chapter,
+    this.title,
+    this.startMs,
+  });
+
+  factory ChapterCorrection.fromJson(Json json) => ChapterCorrection(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
+    kind: switch (json['kind']) { final v? => ChapterCorrectionKind.fromJson(v), _ => throw const FormatException('kind') },
+    chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    title: switch (json['title']) { null => null, final v => v as String },
+    startMs: switch (json['startMs']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String version;
+  final int revision;
+  final ChapterCorrectionKind kind;
+  final int? chapter;
+  final String? title;
+  final int? startMs;
+
+  Json toJson() => {
+    'version': version,
+    'revision': revision,
+    'kind': kind.toJson(),
+    if (chapter != null) 'chapter': chapter!,
+    if (title != null) 'title': title!,
+    if (startMs != null) 'startMs': startMs!,
+  };
+}
+
+enum ChapterCorrectionKind {
+  title('title'),
+  start('start'),
+  remove('remove'),
+  undo('undo');
+
+  const ChapterCorrectionKind(this.wire);
+  final String wire;
+
+  static ChapterCorrectionKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ChapterCorrectionKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class ChapterDebrief {
   const ChapterDebrief({
     required this.chapter,
@@ -8814,6 +8867,30 @@ final class CopyProgress {
   Json toJson() => {
     'done': done,
     'total': total,
+  };
+}
+
+final class CorrectedChapters {
+  const CorrectedChapters({
+    required this.version,
+    required this.revision,
+    required this.chapters,
+  });
+
+  factory CorrectedChapters.fromJson(Json json) => CorrectedChapters(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
+    chapters: switch (json['chapters']) { final v? => [for (final e in v as List) AudiobookChapter.fromJson(e as Json)], _ => throw const FormatException('chapters') },
+  );
+
+  final String version;
+  final int revision;
+  final List<AudiobookChapter> chapters;
+
+  Json toJson() => {
+    'version': version,
+    'revision': revision,
+    'chapters': [for (final e in chapters) e.toJson()],
   };
 }
 

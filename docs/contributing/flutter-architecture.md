@@ -23,7 +23,7 @@ Two people can use one phone or browser, one after the other. Anything stored on
 
 A value stored without a name by an older version is dropped, because nobody can know whose it was. That goes for saved books too, except one with a place not yet sent and a list from before places were listed: older versions never handed those to another reader. The page that lists saved books then says once that some downloads were removed, without naming them. The place kept that way may be the earlier reader's, so it is never saved over a place the server already has for the present reader: if it is further on, the book asks which of the two to keep the next time it opens.
 
-Whenever the app reaches the server, `Downloads.reached` asks for each saved book as the present reader. A book the server answers with `book_not_found` is removed with its text and pictures. If it held a place not yet sent, that place goes too and is never sent. Any other answer, or none, removes nothing.
+Whenever the app reaches the server, `Downloads.reached` asks for each saved book as the present reader. A book the server answers with `book_not_found` is removed with its text, pictures and recording. If it held a place not yet sent, that place goes too and is never sent. Any other answer, or none, removes nothing.
 
 Reminder choices are kept, since they say nothing about anyone. Notes are the exception: Settings asks before it adds them to an account.
 

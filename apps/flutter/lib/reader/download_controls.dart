@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
-import '../data/offline/saved_copy.dart';
+import '../data/offline/kept_item.dart';
 import '../ui/row_ring.dart';
 import 'account_controls.dart';
 import 'book_keep.dart';
@@ -21,7 +21,7 @@ String sizeLabel(int bytes) {
   return parts % 10 == 0 ? '${parts ~/ 10} MB' : '${parts / 10} MB';
 }
 
-String entryLabel(SavedEntry e) =>
+String entryLabel(KeptItem e) =>
     [?e.book.author, sizeLabel(e.bytes)].join(', ');
 const unsentPlace =
     "Your place here hasn't reached your server yet. It stays until it's sent.";
@@ -41,6 +41,42 @@ double keptPixels(BuildContext context) =>
     MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
 
 enum KeepLook { phone, row, card }
+
+class KeepSwitch extends StatelessWidget {
+  const KeepSwitch(
+    this.title,
+    this.said,
+    this.kept,
+    this.change, {
+    required this.look,
+    super.key,
+  });
+  final String title, said;
+  final bool kept;
+  final ValueChanged<bool>? change;
+  final KeepLook look;
+
+  @override
+  Widget build(BuildContext context) {
+    if (look == KeepLook.phone) {
+      return RowRing(
+        beyond: 12,
+        (focused) => SwitchListTile.adaptive(
+          onFocusChange: focused,
+          contentPadding: EdgeInsets.zero,
+          title: Text(title),
+          subtitle: Text(said),
+          value: kept,
+          onChanged: change,
+        ),
+      );
+    }
+    final row = PhoneToggle(title, kept, change, subtitle: said);
+    return look == KeepLook.card
+        ? DecoratedBox(decoration: factsPane(context), child: row)
+        : row;
+  }
+}
 
 class KeepBook extends StatefulWidget {
   const KeepBook(
@@ -87,27 +123,12 @@ class _KeepBook extends State<KeepBook> {
       final change = keep.progress == null
           ? (bool on) => keep.change(on, keptPixels(context))
           : null;
-      if (widget.look != KeepLook.phone) {
-        final row = PhoneToggle(
-          w.settingsFeatureKeep,
-          kept,
-          change,
-          subtitle: label,
-        );
-        return widget.look == KeepLook.card
-            ? DecoratedBox(decoration: factsPane(context), child: row)
-            : row;
-      }
-      return RowRing(
-        beyond: 12,
-        (focused) => SwitchListTile.adaptive(
-          onFocusChange: focused,
-          contentPadding: EdgeInsets.zero,
-          title: Text(w.settingsFeatureKeep),
-          subtitle: Text(label),
-          value: kept,
-          onChanged: change,
-        ),
+      return KeepSwitch(
+        w.settingsFeatureKeep,
+        label,
+        kept,
+        change,
+        look: widget.look,
       );
     },
   );
@@ -121,12 +142,12 @@ class SavedSettings extends StatefulWidget {
 }
 
 class _SavedSettings extends State<SavedSettings> {
-  late Future<List<SavedEntry>> saved = _list();
+  late Future<List<KeptItem>> saved = _list();
   bool dropped = false;
 
-  Future<List<SavedEntry>> _list() async {
-    final books = widget.downloads.books, entries = await books.list();
-    dropped = await books.takeDropped() || dropped;
+  Future<List<KeptItem>> _list() async {
+    final entries = await widget.downloads.items();
+    dropped = await widget.downloads.books.takeDropped() || dropped;
     return entries;
   }
 
@@ -134,13 +155,13 @@ class _SavedSettings extends State<SavedSettings> {
     if (mounted) setState(() => saved = _list());
   }
 
-  String? note(List<SavedEntry> entries) => dropped
+  String? note(List<KeptItem> entries) => dropped
       ? context.words.settingsDownloadsDropped
       : entries.isEmpty
       ? context.words.settingsDownloadsNoneNote
       : null;
 
-  Future<void> remove([SavedEntry? entry]) async {
+  Future<void> remove([KeptItem? entry]) async {
     if (!await confirmNote(
           context,
           entry == null
@@ -155,7 +176,7 @@ class _SavedSettings extends State<SavedSettings> {
       return;
     }
     try {
-      final stayed = await widget.downloads.books.remove(entry?.id);
+      final stayed = await widget.downloads.remove(entry);
       if (stayed > 0 && mounted) toast(context, unsentPlace);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
@@ -168,7 +189,7 @@ class _SavedSettings extends State<SavedSettings> {
     refresh();
   }
 
-  List<Widget> phoneGroups(List<SavedEntry> entries, int waiting, int total) {
+  List<Widget> phoneGroups(List<KeptItem> entries, int waiting, int total) {
     final w = context.words;
     return [
       PhoneGroup([

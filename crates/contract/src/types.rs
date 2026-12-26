@@ -81,7 +81,8 @@ pub use assistant::{
 };
 pub use audiobooks::{
     Audiobook, AudiobookChapter, AudiobookDetails, AudiobookList, AudiobookPart, AudiobookPlace, AudiobookPlaceSave,
-    AudiobookState, BookRecording, DisplayAudiobookPlaceSave, DisplayAudiobookPlaceSaved, StaleAudiobookPlace,
+    AudiobookState, BookRecording, ChapterCorrection, ChapterCorrectionKind, CorrectedChapters,
+    DisplayAudiobookPlaceSave, DisplayAudiobookPlaceSaved, StaleAudiobookPlace,
 };
 pub use auth::{
     AccountEnrollment, AccountFinish, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,

@@ -1,8 +1,8 @@
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
-use wordperch_audiobooks_api::{Asked, Audiobook, Chapter, Listed, Page, Part, Place, State, Stored, StoredPart};
+use wordperch_audiobooks_api::{Asked, Audiobook, Listed, Page, Part, Place, State, Stored, StoredPart};
 use wordperch_store::{Error, Result};
 
-use crate::places;
+use crate::{chapters, places};
 
 const SHOWN: &str =
     "b.id,b.connection_id,b.title,b.authors,b.series,r.narrator,r.state,r.length_ms,b.cover IS NOT NULL,
@@ -107,21 +107,6 @@ fn parts(db: &Connection, recording: &str) -> Result<Vec<Part>> {
     Ok(parts.collect::<rusqlite::Result<_>>()?)
 }
 
-fn chapters(db: &Connection, recording: &str) -> Result<Vec<Chapter>> {
-    let mut query = db.prepare_cached(
-        "SELECT title,part,start_ms,end_ms FROM audiobook_chapter WHERE recording_id=? ORDER BY chapter",
-    )?;
-    let chapters = query.query_map([recording], |r| {
-        Ok(Chapter {
-            title: r.get(0)?,
-            part: r.get(1)?,
-            start_ms: r.get(2)?,
-            end_ms: r.get(3)?,
-        })
-    })?;
-    Ok(chapters.collect::<rusqlite::Result<_>>()?)
-}
-
 pub(crate) fn audiobook(db: &Connection, asked: Asked<'_>, id: &str) -> Result<Option<Audiobook>> {
     let sql = format!(
         "SELECT {SHOWN},{PLACE},b.about,b.language,b.year,r.left_out,r.version,r.id {FROM}
@@ -147,7 +132,10 @@ pub(crate) fn audiobook(db: &Connection, asked: Asked<'_>, id: &str) -> Result<O
         return Ok(None);
     };
     book.parts = parts(db, &recording)?;
-    book.chapters = chapters(db, &recording)?;
+    book.chapters = chapters::read(db, &recording)?
+        .into_iter()
+        .map(|own| own.chapter)
+        .collect();
     Ok(Some(book))
 }
 

@@ -101,6 +101,9 @@ class AudiobookShelf {
         from,
       );
 
+  MusicSound sound(String id, int part, String version) =>
+      AudiobookFile(this, id, part);
+
   Uri address(String id, int part) => api.address(
     Operation.getAudiobookPart,
     path: {'audiobook': id, 'part': '$part'},
