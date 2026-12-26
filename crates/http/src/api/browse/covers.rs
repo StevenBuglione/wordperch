@@ -46,6 +46,7 @@ pub(in crate::api) fn shelf_covers<S: Services>(
     let lists = Lists {
         reading: &reading,
         finished: &finished,
+        recorded: &[],
     };
     let mut held = Vec::with_capacity(shelves.len());
     for shelf in shelves {

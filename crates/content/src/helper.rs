@@ -70,6 +70,9 @@ pub enum Job {
     FilmRead {
         files: Vec<PathBuf>,
     },
+    Audiobook {
+        files: Vec<PathBuf>,
+    },
     CoverCheck {
         path: PathBuf,
     },
@@ -120,6 +123,9 @@ pub enum JobResult {
     Audio(crate::audio::Answer),
     Films {
         films: Vec<Option<crate::film::Film>>,
+    },
+    Audiobook {
+        recordings: Vec<Option<crate::audiobook::Recording>>,
     },
     Cover(crate::cover::Checked),
     Portrait {

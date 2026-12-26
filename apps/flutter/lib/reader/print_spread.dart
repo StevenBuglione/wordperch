@@ -1,6 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+Alignment towardSpine(List<int> pages, int page, bool rtl) => pages.length < 2
+    ? Alignment.center
+    : (page == pages.first) != rtl
+    ? Alignment.centerRight
+    : Alignment.centerLeft;
+
 class PrintSpread extends StatefulWidget {
   const PrintSpread({
     super.key,

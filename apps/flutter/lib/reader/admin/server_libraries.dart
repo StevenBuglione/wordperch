@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/server_libraries.dart';
+import '../../ui/heard_focus.dart';
 import '../../ui/wp_symbol.dart';
 import '../i18n/language.dart';
 import '../market/parts.dart';
@@ -20,7 +21,6 @@ import 'library_changes.dart';
 import 'library_order.dart';
 import 'library_page.dart';
 import 'library_words.dart';
-import 'matches.dart';
 import 'place.dart';
 import 'tidy_up.dart';
 import 'waiting_files.dart';
@@ -250,18 +250,20 @@ class _Shelves extends StatelessWidget {
       hint: note,
       button: true,
       enabled: add != null,
-      excludeSemantics: true,
+
       onTap: add,
-      child: SettingsLine(
-        title,
-        detail: note,
-        leading: tile,
-        trailing: MarketCapsule(
-          w.ownerLibraryAddButton,
-          add,
-          fill: Tones.of(context).ink.withValues(alpha: .1),
+      child: HeardFocus(
+        child: SettingsLine(
+          title,
+          detail: note,
+          leading: tile,
+          trailing: MarketCapsule(
+            w.ownerLibraryAddButton,
+            add,
+            fill: Tones.of(context).ink.withValues(alpha: .1),
+          ),
+          open: add,
         ),
-        open: add,
       ),
     );
   }
@@ -284,12 +286,6 @@ class _Shelves extends StatelessWidget {
             await openPreference<void>(context, WaitingFiles(api, targets));
             if (page.mounted) await page.reload();
           },
-        ),
-      if (libraries.length > 1)
-        SettingsLine(
-          w.ownerLibraryTwice,
-          leading: const PlainTile(WpSymbol.copy, _grey),
-          open: () => openPreference<void>(context, LibraryMatches(api)),
         ),
     ];
     return [if (lines.isNotEmpty) SettingsGroup(lines)];

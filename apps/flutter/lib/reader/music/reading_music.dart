@@ -10,11 +10,11 @@ import '../../speech/live_voice.dart';
 import '../../speech/music_output.dart';
 import '../library_session.dart';
 import '../now_playing.dart';
-import '../reading_session.dart';
 import 'desk.dart';
 import 'phone_player.dart';
 import 'player.dart';
 import 'remote_player.dart';
+import 'scored_book.dart';
 
 enum MusicHold { voice, question, call, away, rest, preview, parked, listen }
 
@@ -29,7 +29,7 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
     this.screenReader = false,
     this.unlocked,
   }) {
-    choices.reading(r.edition.id, _chapters());
+    choices.reading(r.musicEdition, r.musicChapters);
     _pressed = choices.pressed;
     _href = r.href;
     WidgetsBinding.instance.addObserver(this);
@@ -50,7 +50,7 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
   static const grace = Duration(seconds: 60);
 
   final LibrarySession session;
-  final ReadingSession r;
+  final ScoredBook r;
   MusicDesk get desk => session.music;
   final String book;
   final bool screenReader;
@@ -93,16 +93,6 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
     if (!on || _due == null) return null;
     return player?.trouble;
   }
-
-  List<MusicChapter> _chapters() => [
-    for (final href in r.edition.chapters)
-      (
-        href: href,
-        title:
-            r.sections.where((s) => s['href'] == href).firstOrNull?['title']
-                as String?,
-      ),
-  ];
 
   void _changed() {
     if (_closed || _telling) return;
@@ -259,8 +249,11 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
 
   void _read() {
     if (_closed) return;
-    if (choices.edition == r.edition.id && r.sections.isNotEmpty) {
-      choices.chapters = _chapters();
+    final chapters = r.musicChapters;
+    if (choices.edition == r.musicEdition &&
+        (chapters.length != choices.chapters.length ||
+            chapters.any((chapter) => chapter.title != null))) {
+      choices.chapters = chapters;
     }
     if (r.href == _href) return;
     _turning?.cancel();
@@ -302,7 +295,7 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
       try {
         final followed = await desk.shelf.follow(
           book,
-          r.edition.id,
+          r.musicEdition,
           from,
           _href,
         );
@@ -480,6 +473,14 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
 
   void _signal(MusicSignal signal) {
     switch (signal) {
+      case MusicSignal.play ||
+              MusicSignal.pause ||
+              MusicSignal.toggle ||
+              MusicSignal.next ||
+              MusicSignal.back ||
+              MusicSignal.ahead
+          when r.showsItself:
+        return;
       case MusicSignal.interrupted:
         final player = this.player;
         if (player is PhonePlayer && playing) player.hush();
@@ -502,7 +503,9 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
       case MusicSignal.ended ||
           MusicSignal.failed ||
           MusicSignal.waiting ||
-          MusicSignal.sounding:
+          MusicSignal.sounding ||
+          MusicSignal.back ||
+          MusicSignal.ahead:
         return;
     }
   }
@@ -542,7 +545,7 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
     final player = this.player;
     if (player is! PhonePlayer) return;
     final track = player.track;
-    if (!on || track == null || NowPlaying.shown.value) {
+    if (!on || track == null || NowPlaying.shown.value || r.showsItself) {
       player.output.show(null);
       return;
     }
@@ -562,6 +565,8 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
       play: words.play,
       pause: words.pause,
       heading: words.heading,
+      back: null,
+      ahead: null,
     ));
   }
 

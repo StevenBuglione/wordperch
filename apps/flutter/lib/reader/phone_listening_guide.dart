@@ -180,7 +180,13 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
   }
 
   Widget _lit(BuildContext context, Widget stage) => pageMeetsEdges(context)
-      ? ListenTheme(widget.session, widget.book, widget.player.r, child: stage)
+      ? ListenTheme(
+          widget.session,
+          widget.book,
+          () => widget.player.r.look,
+          changes: widget.player.r,
+          child: stage,
+        )
       : BookLight(
           widget.session,
           widget.book,

@@ -54,7 +54,9 @@ import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/activity_button.dart';
 import 'library_session.dart';
-import 'listen_controller.dart';
+import 'listening/heard_book.dart';
+import 'listening/heard_door.dart';
+import 'listening/play_book.dart';
 import 'listening_dock.dart';
 import 'live/call_strip.dart';
 import 'lock/scope.dart';
@@ -89,6 +91,7 @@ import 'shelves.dart';
 import 'step_aside.dart';
 import 'tablet_sidebar.dart';
 import 'tv/dock.dart';
+import 'tv/heard_dock.dart';
 import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
@@ -204,7 +207,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           resumes: true,
           opened: rememberChat,
           read: read,
-          listen: (book) => unawaited(read(book, null, null, true)),
+          listen: (book) => unawaited(hear(book)),
         )
         ..live.on.addListener(called)
         ..desk.writing.addListener(wrote);
@@ -641,9 +644,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         unawaited(read(book, place, null, false, null, null, null, null, way));
     session.takeHanded = (tv) =>
         unawaited(openHanded(context, session, tv, notesDoors()));
+    session.playRecording = (book) => unawaited(playRecording(book));
     session.catchUpOn = (book) => unawaited(catchUp(book));
     session.keepDocked = (book) async {
-      final player = listening.item?.player;
+      final player = listening.item?.voice;
       if (player == null || player.r.bookId != book) return;
       player.pause();
       await player.r.save();
@@ -711,6 +715,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     calling.dispose();
     _tvDock?.dispose();
     dropTvSign();
+    door.dispose();
     listening.dispose();
     typeHint?.dispose();
     guests?.dispose();
@@ -769,11 +774,29 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       MiniPlayer(
         session,
         item,
-        (frame) => read(item.book, null, null, true, null, key, frame),
-        choose: (move) => held(move, item.book, key, listening: item.player.r),
+        (frame) => item.heard
+            ? playRecording(item.player, dock: key, lifted: frame)
+            : read(item.book, null, null, true, null, key, frame),
+        choose: (move) => switch (item.voice) {
+          final voice? => held(move, item.book, key, listening: voice.r),
+          null => heldRecording(move, item.player, key),
+        },
         key: key,
         collapse: collapse,
       );
+
+  void heldRecording(HeldMove move, HeardBook book, GlobalKey? dock) {
+    switch (move) {
+      case HeldMove.tv:
+        withTv();
+      case HeldMove.about:
+        if (book.shelved case final shelved?) open(shelved);
+      case _:
+        unawaited(
+          playRecording(book, dock: dock, contents: move == HeldMove.contents),
+        );
+    }
+  }
 
   void held(
     HeldMove move,
@@ -831,6 +854,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       (launch) => read(spot.book, null, null, false, null, key, null, launch),
       () => session.rememberReading(null),
       choose: (move) => held(move, spot.book, key, ready: spot.ready),
+      play: () => unawaited(hear(spot.book)),
       tv: offer?.beside(spot.book.id, withTv),
       ask:
           widget.reader.canAsk &&
@@ -942,6 +966,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (parked != null) {
       return parked.player.canPause
           ? parked.player.toggle()
+          : parked.heard
+          ? parked.player.toggle()
           : unawaited(speak(parked.book));
     }
     final book = (await session.home).featured;
@@ -954,18 +980,65 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Future<void> catchUp(CatalogBook book) =>
       read(book, null, null, true, null, null, null, null, null, false, true);
 
-  Future<void> hear(CatalogBook book, [GlobalKey? dock]) => read(
-    book,
-    null,
-    null,
-    true,
-    null,
-    dock,
-    null,
-    null,
-    null,
-    displayOf(context).couch,
+  Future<void> hear(CatalogBook book, [GlobalKey? dock]) =>
+      book.recording?.playable ?? false
+      ? playBook(context, session, book)
+      : read(
+          book,
+          null,
+          null,
+          true,
+          null,
+          dock,
+          null,
+          null,
+          null,
+          displayOf(context).couch,
+        );
+
+  Rect? _boundsOf(GlobalKey? dock) =>
+      switch ((dock ?? dockKey).currentContext?.findRenderObject()) {
+        final RenderBox box when box.hasSize =>
+          box.localToGlobal(Offset.zero) & box.size,
+        _ => null,
+      };
+
+  late final door = HeardDoor(
+    session,
+    listening,
+    parked: (item) {
+      if (mounted) setState(() {});
+      if (session.api.isDisplay) controlDocked(item);
+    },
   );
+
+  Future<void> playRecording(
+    HeardBook book, {
+    GlobalKey? dock,
+    Rect? lifted,
+    bool contents = false,
+  }) async {
+    if (listening.saving || atBook) return;
+    final same = door.holds(book.id);
+    if (listening.item != null && !same) {
+      if (!await finishListening(context, listening) || !mounted) {
+        return book.dispose();
+      }
+    }
+    final from = same ? _boundsOf(dock) : null;
+    atBook = true;
+    final instead = await door.show(
+      context,
+      book,
+      from: from,
+      lifted: from == null ? null : lifted,
+      contents: contents,
+    );
+    atBook = false;
+    if (!mounted) return;
+    session.refresh();
+    if (instead != null) await read(instead);
+  }
 
   Future<void> read(
     CatalogBook book, [
@@ -981,36 +1054,27 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     bool recalls = false,
   ]) async {
     if (listening.saving) return;
+    if (book.recorded) return playBook(context, session, book);
     final parked = listening.item;
     final same =
         parked != null &&
+        !parked.heard &&
         parked.book.id == book.id &&
         href == null &&
         citation == null &&
         person == null &&
         (move == null || move == HeldMove.contents);
+    await door.rest();
+    if (!mounted) return;
     if (parked != null && !same) {
-      try {
-        final saved = await listening.finish();
-        if (!mounted) return;
-        if (!saved) {
-          toast(context, context.words.clientYourPlaceChanged);
-          return;
-        }
-        setState(() {});
-      } on Object catch (e) {
-        if (mounted) toast(context, humanError(e));
-        return;
-      }
+      if (!await finishListening(context, listening) || !mounted) return;
+      setState(() {});
     }
     final display = displayOf(context);
     final dockViewport = MediaQuery.sizeOf(context);
-    final origin = (sourceDock ?? dockKey).currentContext?.findRenderObject();
-    final dockBounds = same && origin is RenderBox && origin.hasSize
-        ? origin.localToGlobal(Offset.zero) & origin.size
-        : null;
+    final dockBounds = same ? _boundsOf(sourceDock) : null;
     final departing = same ? listening.take(expanding: true) : null;
-    var resume = departing?.player;
+    var resume = departing?.voice;
     CatalogBook? current = book;
     while (mounted && current != null) {
       lastBook = current;
@@ -1049,7 +1113,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             minimize: (player) {
               setState(() => listening.park((book: reading, player: player)));
               if (session.api.isDisplay) {
-                controlDocked(reading, player);
+                controlDocked((book: reading, player: player));
                 unawaited(player.r.save().catchError((Object _) => false));
               }
             },
@@ -1097,7 +1161,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Future<void> openOnTv(String id, ReadingWay? way) async {
     final raw = await session.catalog.details(id);
     final book = CatalogBook.fromJson(raw['book'] as Json);
-    if (!mounted || book.id != id || raw['canRead'] == false) return;
+    if (!mounted ||
+        book.id != id ||
+        raw['canRead'] == false && !book.recorded) {
+      return;
+    }
     final reading = session.tv?.current;
     if (reading == null) {
       if (session.filmOnTv.value != null) await homeOnTv();
@@ -1127,7 +1195,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     tab(Destination.home, reopen: true);
   }
 
-  TvDock? _tvDock;
+  DockedOnTv? _tvDock;
   OverlayEntry? _tvSign;
 
   void dropTvSign() {
@@ -1136,16 +1204,15 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _tvSign = null;
   }
 
-  void controlDocked(CatalogBook book, ListenController player) {
-    final docked = _tvDock = TvDock(
-      session,
-      player,
-      () => context.words,
-      AwakeScope.of(context),
-    );
+  void controlDocked(ListeningItem item) {
+    final awake = AwakeScope.of(context), player = item.player;
+    final docked = _tvDock = switch (item.voice) {
+      final voice? => TvDock(session, voice, () => context.words, awake),
+      null => HeardDock(player, awake),
+    };
     dropTvSign();
     final sign = _tvSign = OverlayEntry(
-      builder: (_) => TvPlaying(session, book, player),
+      builder: (_) => TvPlaying(session, item),
     );
     if (displayOf(context).couch) Navigator.of(context).overlay?.insert(sign);
     void left() {
@@ -1393,7 +1460,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             final item => ListeningCapsule(
               session,
               item,
-              () => unawaited(read(item.book, null, null, true)),
+              () => unawaited(
+                item.heard
+                    ? playRecording(item.player)
+                    : read(item.book, null, null, true),
+              ),
             ),
           },
           safeBottom: widget.safeBottom,

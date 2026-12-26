@@ -90,7 +90,32 @@ fn blank_to_none(value: Option<&str>) -> Option<&str> {
     value.map(utf16::trim).filter(|v| !utf16::is_blank(v))
 }
 
-fn identified_work(db: &Connection, connection: &str, isbn: &str) -> rusqlite::Result<Option<String>> {
+#[derive(Clone, Copy)]
+struct Told<'a> {
+    isbn: &'a str,
+    recorded: bool,
+}
+
+struct Identified(HashMap<String, (String, bool)>);
+
+impl Identified {
+    fn none() -> Self {
+        Self(HashMap::new())
+    }
+
+    fn work(&self, db: &Connection, connection: &str, book: &str) -> rusqlite::Result<Option<String>> {
+        let Some((isbn, recorded)) = self.0.get(book) else {
+            return Ok(None);
+        };
+        let told = Told {
+            isbn,
+            recorded: *recorded,
+        };
+        identified_work(db, connection, told)
+    }
+}
+
+fn identified_work(db: &Connection, connection: &str, told: Told<'_>) -> rusqlite::Result<Option<String>> {
     let works: Vec<String> = db
         .prepare_cached(
             "SELECT DISTINCT b.book_id FROM catalog_book b LEFT JOIN catalog_series s
@@ -98,13 +123,14 @@ fn identified_work(db: &Connection, connection: &str, isbn: &str) -> rusqlite::R
              WHERE b.isbn13=? AND NOT (b.connection_id='native-folders'
                 AND s.library_id IN (SELECT connection_id FROM library_member WHERE provider='added-private')) LIMIT 2",
         )?
-        .query_map([isbn], |r| r.get(0))?
+        .query_map([told.isbn], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let [work] = works.as_slice() else { return Ok(None) };
     let here = db
         .query_row_cached(
-            "SELECT 1 FROM library_copy WHERE work_id=? AND connection_id=? LIMIT 1",
-            params![work, connection],
+            "SELECT 1 FROM library_copy c LEFT JOIN catalog_book b ON b.copy_id=c.id
+             WHERE c.work_id=? AND c.connection_id=? AND COALESCE(b.recorded,0)=? LIMIT 1",
+            params![work, connection, told.recorded],
             |_| Ok(()),
         )
         .optional()?
@@ -126,7 +152,7 @@ fn native_ids(
     db: &Connection,
     series: &Series<'_>,
     chapters: &[String],
-    isbns: &HashMap<String, Option<String>>,
+    known: &Identified,
 ) -> Result<Vec<(String, Copy)>> {
     let source = series.connection;
     let id = &series.id;
@@ -150,12 +176,7 @@ fn native_ids(
                 params![id, copy],
             )?;
         }
-        let copy = copies::find_or_create(db, source, id, chapter, series.now, || {
-            match isbns.get(chapter).and_then(Option::as_deref) {
-                Some(isbn) => identified_work(db, source, isbn),
-                None => Ok(None),
-            }
-        })?;
+        let copy = copies::find_or_create(db, source, id, chapter, series.now, || known.work(db, source, chapter))?;
         rows.push((chapter.clone(), copy));
     }
     Ok(rows)
@@ -165,18 +186,13 @@ fn book_ids(
     db: &Connection,
     series: &Series<'_>,
     chapters: &[String],
-    isbns: &HashMap<String, Option<String>>,
+    known: &Identified,
 ) -> Result<Vec<(String, Copy)>> {
     if series.connection == "native-folders" {
-        return native_ids(db, series, chapters, isbns);
+        return native_ids(db, series, chapters, known);
     }
     let (connection, id, now) = (series.connection, series.id.as_str(), series.now);
-    let identified = |book: &str| -> rusqlite::Result<Option<String>> {
-        match isbns.get(book).and_then(Option::as_deref) {
-            Some(isbn) => identified_work(db, connection, isbn),
-            None => Ok(None),
-        }
-    };
+    let identified = |book: &str| known.work(db, connection, book);
     let create =
         |chapter: &str, book: &str| copies::find_or_create(db, connection, id, chapter, now, || identified(book));
     let adopt = |copy: Copy, book: &str| -> Result<Copy> {
@@ -260,9 +276,17 @@ pub fn store_books(
         .collect();
     let private = crate::members::is_private(db, &listing.section)?;
     let ids = if private || crate::members::is_shared(db, &listing.section)? {
-        book_ids(db, &series, &chapters, &HashMap::new())?
+        book_ids(db, &series, &chapters, &Identified::none())?
     } else {
-        book_ids(db, &series, &chapters, &isbns)?
+        let told = chapters
+            .iter()
+            .zip(books)
+            .filter_map(|(chapter, book)| {
+                let isbn = isbns.get(chapter)?.clone()?;
+                Some((chapter.clone(), (isbn, book.recorded())))
+            })
+            .collect();
+        book_ids(db, &series, &chapters, &Identified(told))?
     };
     let works = distinct(ids.iter().map(|(_, copy)| copy.work.clone()));
     let mut known = HashSet::new();
@@ -318,8 +342,8 @@ fn insert_books(
     let single = series.single;
     let mut insert = db.prepare_cached(
         "INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, book_id, position, number, title, sort_title,
-             summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id, tags, format, isbn13, only_chapter)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+             summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id, tags, format, isbn13, only_chapter, recorded)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     )?;
     let mut people = Vec::new();
     for (index, (book, chapter)) in books.iter().zip(chapters).enumerate() {
@@ -328,7 +352,7 @@ fn insert_books(
             .ok_or(Error::Failure("NoSuchElementException"))?;
         let title = title(book, &series.name, single, index);
         let key = if single { WHOLE_SERIES } else { chapter.as_str() };
-        insert.execute(rusqlite::params_from_iter::<[&dyn rusqlite::ToSql; 23]>([
+        insert.execute(rusqlite::params_from_iter::<[&dyn rusqlite::ToSql; 24]>([
             &series.connection,
             &series.id,
             &key,
@@ -352,6 +376,7 @@ fn insert_books(
             &text::format_of(&book.formats),
             &isbns.get(chapter).cloned().flatten(),
             &single.then_some(chapter),
+            &book.recorded(),
         ]))?;
         for (at, (person, name)) in writers(book)?.into_iter().enumerate() {
             people.push((key, person, name, at));
@@ -411,9 +436,13 @@ fn sum_up(
         .first()
         .and_then(|c| ids.get(c.as_str()))
         .map(|c| c.work.clone());
+    let works = distinct(ids.values().map(|copy| copy.work.clone()))
+        .iter()
+        .map(|work| crate::works::canonical(db, work))
+        .collect::<rusqlite::Result<HashSet<_>>>()?;
     db.execute(
         "UPDATE catalog_series SET book_count=?, detail_changed_at=? || ':' || changed_at, first_book=?, author=? WHERE connection_id=? AND upstream_id=?",
-        params![count(books.len()), FORMAT, first, author, series.connection, series.id],
+        params![count(works.len()), FORMAT, first, author, series.connection, series.id],
     )?;
     Ok(())
 }

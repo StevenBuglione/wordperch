@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -9,6 +10,7 @@ import '../destinations.dart';
 import '../i18n/language.dart';
 import '../navigation.dart';
 import '../primary_bar.dart';
+import '../settings/phone_rows.dart';
 import 'room.dart';
 
 class WideTabs extends StatelessWidget {
@@ -175,9 +177,56 @@ class _Tab extends StatelessWidget {
 }
 
 class WideMenu extends StatelessWidget {
-  const WideMenu(this.nav, {required this.name, super.key});
+  const WideMenu(
+    this.nav, {
+    required this.name,
+    required this.unread,
+    super.key,
+  });
   final PrimaryBar nav;
   final String name;
+  final ValueListenable<int> unread;
+
+  Widget _profile(BuildContext context, bool away) {
+    final words = context.words, tones = Tones.of(context);
+    return ValueListenableBuilder(
+      valueListenable: unread,
+      builder: (context, count, _) => Semantics(
+        container: true,
+        value: count > 0 ? words.accountBadgeNew(count) : null,
+        child: Press(
+          words.settingsAccount,
+          () => nav.account?.call(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            decoration: BoxDecoration(
+              color: away ? tones.ink.withValues(alpha: .12) : null,
+              borderRadius: BorderRadius.circular(UiCorner.card),
+            ),
+            child: Row(
+              spacing: 11,
+              children: [
+                AccountPortrait(name, 32),
+                Expanded(
+                  child: text(
+                    name,
+                    PhoneText.body.size,
+                    lines: 1,
+                    tracking: -.3,
+                    weight: away ? FontWeight.w600 : null,
+                    color: away ? GlassSurface.selection(context) : tones.ink,
+                  ),
+                ),
+                if (count > 0) UnreadCount(unread),
+              ],
+            ),
+          ),
+          radius: UiCorner.card,
+          grow: false,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -231,39 +280,7 @@ class WideMenu extends StatelessWidget {
                 ],
               ),
             ),
-            Press(
-              words.settingsAccount,
-              () => nav.account?.call(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                decoration: BoxDecoration(
-                  color: away
-                      ? Tones.of(context).ink.withValues(alpha: .12)
-                      : null,
-                  borderRadius: BorderRadius.circular(UiCorner.card),
-                ),
-                child: Row(
-                  spacing: 11,
-                  children: [
-                    AccountPortrait(name, 32),
-                    Expanded(
-                      child: text(
-                        name,
-                        PhoneText.body.size,
-                        lines: 1,
-                        tracking: -.3,
-                        weight: away ? FontWeight.w600 : null,
-                        color: away
-                            ? GlassSurface.selection(context)
-                            : Tones.of(context).ink,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              radius: UiCorner.card,
-              grow: false,
-            ),
+            _profile(context, away),
           ],
         ),
       ),

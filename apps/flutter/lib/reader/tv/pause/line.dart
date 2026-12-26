@@ -23,12 +23,13 @@ class PauseLine extends StatelessWidget {
     required this.left,
     required this.lit,
     this.mark = gold,
-    this.still = true,
+    this.paused = true,
     super.key,
   });
+  final bool paused;
   final double place, at;
   final String gone, left;
-  final bool lit, still;
+  final bool lit;
   final Color mark;
 
   static const tall = 78.0;
@@ -82,7 +83,7 @@ class PauseLine extends StatelessWidget {
                           lines: 1,
                         ),
                       ),
-                      if (!stepping && still)
+                      if (paused && !stepping)
                         LayoutId(id: _Time.paused, child: const _Paused()),
                     ],
                   ),

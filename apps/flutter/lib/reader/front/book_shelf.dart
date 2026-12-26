@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../artwork.dart';
-import '../book_standing.dart';
 import '../cover_press.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -131,7 +130,7 @@ class _GridBook extends StatelessWidget {
 String? bookStanding(BuildContext context, CatalogBook book) =>
     switch (book.status) {
       'finished' => context.words.libraryFilterFinished,
-      'reading' => context.words.readSoFar(book),
+      'reading' => soFar(context, book),
       _ => readingLength(context, book),
     };
 
@@ -155,7 +154,7 @@ class ShelfRow extends StatelessWidget {
     final standing =
         this.standing ??
         (book.status == 'reading'
-            ? context.words.readSoFarShort(book)
+            ? soFar(context, book, short: true)
             : bookStanding(context, book));
     return CoverPress(
       session,

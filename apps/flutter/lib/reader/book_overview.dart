@@ -7,10 +7,10 @@ import '../data/discovery.dart';
 import '../kit.dart';
 import '../ui/named_line.dart';
 import 'book_labels.dart';
-import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'facts.dart';
 import 'front/reading_length.dart';
 import 'i18n/language.dart';
 import 'reading_time.dart';
@@ -54,7 +54,9 @@ extension BookSummary on Details {
   String facts(BuildContext context) {
     final w = context.words;
     final genre = genres.firstOrNull;
-    final m = StyleScope.pace(context).minutes(book.words, book.minutes);
+    final m = book.recorded
+        ? null
+        : StyleScope.pace(context).minutes(book.words, book.minutes);
     final h = m == null ? 0 : (m + 30) ~/ 60;
     final kind = [
       if (genre != null) genre[0].toUpperCase() + genre.substring(1),
@@ -160,13 +162,16 @@ class BookProgress extends StatelessWidget {
     final d = displayOf(context);
     final w = context.words;
     final ended = book.finishedAt;
-    final time = (book.chapter ?? book.chapterTitle) == null || ended != null
+    final time =
+        (book.chapter ?? book.chapterTitle) == null ||
+            ended != null ||
+            book.heard?.percent != null
         ? null
         : StyleScope.pace(context).minutes(book.wordsLeft, book.minutesLeft);
     final label = [
       if (ended != null) finishedOn(context, ended),
-      w.readSoFar(book),
-      if (time != null) bookTimeLeft(w, time),
+      soFar(context, book),
+      if (time != null) keptTogether(context, bookTimeLeft(w, time), 15),
     ].join(', ');
     if (d.panelLayout) {
       return NamedLine(

@@ -293,7 +293,7 @@ pub(super) fn series_page<S: Services>(
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
-    add_own_facts::<S>(db, principal, &mut books)?;
+    add_own_facts::<S>(db, view, principal, &mut books)?;
     let author = most(rows.iter().flat_map(|b| b.writers.iter().cloned()));
     let next = first_max(books.iter().filter(|b| b.status == "reading"), |b| {
         states.get(&b.id).map_or(0, |s| s.recency)

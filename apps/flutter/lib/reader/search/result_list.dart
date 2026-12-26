@@ -4,9 +4,9 @@ import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../kit.dart';
 import '../artwork.dart';
-import '../book_standing.dart';
 import '../collection_page.dart';
 import '../components.dart';
+import '../front/reading_length.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
@@ -219,7 +219,7 @@ class _Results extends State<ResultList> {
                           ),
                           text(
                             book.percent > 0
-                                ? context.words.readSoFarShort(book)
+                                ? soFar(context, book, short: true)
                                 : book.author ?? '',
                             22,
                             color: muted,

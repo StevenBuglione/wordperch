@@ -4524,7 +4524,11 @@
           {
             "name": "status",
             "in": "query",
-            "schema": {"type": "string", "enum": ["all", "reading", "unread", "finished"], "default": "all"}
+            "schema": {
+              "type": "string",
+              "enum": ["all", "reading", "unread", "finished", "listening"],
+              "default": "all"
+            }
           },
           {
             "name": "sort",
@@ -6338,6 +6342,180 @@
         }
       }
     },
+    "/api/v2/display/me/audiobooks": {
+      "get": {
+        "operationId": "displayAudiobooks",
+        "description": "What was found in the folder libraries this reader may open. An ebook of the same title is not joined to it.",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "How many to skip",
+            "schema": {"type": "integer", "minimum": 0, "default": 0}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "This reader's audiobooks, by title",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookList"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/audiobooks/{audiobook}": {
+      "parameters": [
+        {
+          "name": "audiobook",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "displayAudiobook",
+        "responses": {
+          "200": {
+            "description": "The audiobook",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookDetails"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/audiobooks/{audiobook}/cover": {
+      "parameters": [
+        {
+          "name": "audiobook",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "displayAudiobookCover",
+        "parameters": [
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "The longest side in pixels. A larger size may be answered.",
+            "schema": {"type": "integer", "minimum": 64, "maximum": 1024, "default": 320}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cover",
+            "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/audiobooks/{audiobook}/parts/{part}": {
+      "parameters": [
+        {
+          "name": "audiobook",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {
+          "name": "part",
+          "in": "path",
+          "required": true,
+          "description": "Counted from 0",
+          "schema": {"type": "integer", "minimum": 0}
+        }
+      ],
+      "get": {
+        "operationId": "displayAudiobookPart",
+        "description": "The file as it is stored, never converted.",
+        "parameters": [
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "Bytes, as in RFC 9110",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole part",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "206": {
+            "description": "The bytes asked for",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "416": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/audiobooks/{audiobook}/place": {
+      "parameters": [
+        {
+          "name": "audiobook",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "displayAudiobookPlace",
+        "responses": {
+          "200": {
+            "description": "The reader's saved place",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookPlace"}}}
+          },
+          "204": {"description": "No place yet"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "displaySaveAudiobookPlace",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayAudiobookPlaceSave"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Saved, or kept because another device saved a place since",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayAudiobookPlaceSaved"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books/{id}/chapter-people": {
       "get": {
         "operationId": "displayChapterPeople",
@@ -7851,7 +8029,11 @@
           {
             "name": "status",
             "in": "query",
-            "schema": {"type": "string", "enum": ["all", "reading", "unread", "finished"], "default": "all"}
+            "schema": {
+              "type": "string",
+              "enum": ["all", "reading", "unread", "finished", "listening"],
+              "default": "all"
+            }
           },
           {
             "name": "sort",
@@ -12132,7 +12314,7 @@
       ],
       "get": {
         "operationId": "getMeBookMusic",
-        "description": "The music this reader chose for a book and its chapters.",
+        "description": "The music this reader chose for a book and its chapters. An audiobook's own ID names the recording, which has its own choices.",
         "parameters": [
           {
             "name": "edition",
@@ -12203,6 +12385,198 @@
           "503": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "displayFollowBookMusic"
+      }
+    },
+    "/api/v2/me/audiobooks": {
+      "get": {
+        "operationId": "getAudiobooks",
+        "description": "What was found in the folder libraries this reader may open. An ebook of the same title is not joined to it.",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "How many to skip",
+            "schema": {"type": "integer", "minimum": 0, "default": 0}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "This reader's audiobooks, by title",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookList"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayAudiobooks"
+      }
+    },
+    "/api/v2/me/audiobooks/{audiobook}": {
+      "parameters": [
+        {
+          "name": "audiobook",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "getAudiobook",
+        "responses": {
+          "200": {
+            "description": "The audiobook",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookDetails"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayAudiobook"
+      }
+    },
+    "/api/v2/me/audiobooks/{audiobook}/cover": {
+      "parameters": [
+        {
+          "name": "audiobook",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "getAudiobookCover",
+        "parameters": [
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "The longest side in pixels. A larger size may be answered.",
+            "schema": {"type": "integer", "minimum": 64, "maximum": 1024, "default": 320}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cover",
+            "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayAudiobookCover"
+      }
+    },
+    "/api/v2/me/audiobooks/{audiobook}/parts/{part}": {
+      "parameters": [
+        {
+          "name": "audiobook",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {
+          "name": "part",
+          "in": "path",
+          "required": true,
+          "description": "Counted from 0",
+          "schema": {"type": "integer", "minimum": 0}
+        }
+      ],
+      "get": {
+        "operationId": "getAudiobookPart",
+        "description": "The file as it is stored, never converted.",
+        "parameters": [
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "Bytes, as in RFC 9110",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole part",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "206": {
+            "description": "The bytes asked for",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "416": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayAudiobookPart"
+      }
+    },
+    "/api/v2/me/audiobooks/{audiobook}/place": {
+      "parameters": [
+        {
+          "name": "audiobook",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "getAudiobookPlace",
+        "responses": {
+          "200": {
+            "description": "The reader's saved place",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookPlace"}}}
+          },
+          "204": {"description": "No place yet"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayAudiobookPlace"
+      },
+      "put": {
+        "operationId": "saveAudiobookPlace",
+        "description": "Saves the place with the same check as a place in a text: a place another device saved since is given back with 412. When the files changed, 409 audiobook_changed says to ask for the audiobook again.",
+        "parameters": [
+          {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string"}},
+          {"name": "WordPerch-Reader", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "If-Match", "in": "header", "required": false, "schema": {"type": "string"}},
+          {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookPlaceSave"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The saved place",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookPlace"}}}
+          },
+          "412": {
+            "description": "Another device saved a place since",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaleAudiobookPlace"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "428": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displaySaveAudiobookPlace"
       }
     },
     "/api/v2/admin/screen/links": {
@@ -16893,6 +17267,108 @@
           "usedTemporaryChapter": {"type": ["string", "null"]}
         }
       },
+      "Audiobook": {
+        "type": "object",
+        "required": ["id", "library", "title", "authors", "state", "cover", "addedAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "library": {"type": "string", "description": "The library whose folder holds it"},
+          "title": {"type": "string"},
+          "authors": {"type": "array", "items": {"type": "string"}},
+          "series": {"type": "string"},
+          "narrator": {"type": "string"},
+          "state": {
+            "$ref": "#/components/schemas/AudiobookState",
+            "description": "protected says that the files are copy-protected and can't be played here, unreadable that no file of it could be read"
+          },
+          "lengthMs": {"type": "integer", "description": "Left out while the length of a part isn't known"},
+          "cover": {"type": "boolean", "description": "Whether it has a cover to ask for"},
+          "addedAt": {"type": "integer"},
+          "place": {
+            "$ref": "#/components/schemas/AudiobookPlace",
+            "description": "Where this reader is. Left out before they begin."
+          }
+        }
+      },
+      "AudiobookChapter": {
+        "type": "object",
+        "required": ["part", "startMs"],
+        "properties": {
+          "title": {"type": "string", "description": "Left out when the files give it no name"},
+          "part": {"type": "integer", "description": "The part it begins and ends in, counted from 0"},
+          "startMs": {"type": "integer", "description": "Milliseconds from the start of that part"},
+          "endMs": {
+            "type": "integer",
+            "description": "Left out for the last chapter of a part whose length isn't known"
+          }
+        }
+      },
+      "AudiobookDetails": {
+        "type": "object",
+        "required": ["audiobook", "leftOut", "version", "parts", "chapters"],
+        "properties": {
+          "audiobook": {"$ref": "#/components/schemas/Audiobook"},
+          "about": {"type": "string"},
+          "language": {"type": "string"},
+          "year": {"type": "integer"},
+          "leftOut": {"type": "integer", "description": "Files of it that couldn't be read and are left out"},
+          "version": {"type": "string", "description": "Names the parts and their order. Send it back with a place."},
+          "parts": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AudiobookPart"},
+            "description": "In the order they are played"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AudiobookChapter"},
+            "description": "In order, and without gaps inside a part"
+          }
+        }
+      },
+      "AudiobookList": {
+        "type": "object",
+        "required": ["audiobooks", "total"],
+        "properties": {
+          "audiobooks": {"type": "array", "items": {"$ref": "#/components/schemas/Audiobook"}},
+          "total": {"type": "integer", "description": "How many there are in all"}
+        }
+      },
+      "AudiobookPart": {
+        "type": "object",
+        "required": ["mediaType", "bytes"],
+        "properties": {
+          "mediaType": {"type": "string", "description": "Such as audio/mp4. A device may have no decoder for it."},
+          "bytes": {"type": "integer"},
+          "lengthMs": {"type": "integer"}
+        }
+      },
+      "AudiobookPlace": {
+        "type": "object",
+        "required": ["part", "atMs", "revision", "savedAt"],
+        "properties": {
+          "part": {"type": "integer", "description": "The part being played, counted from 0"},
+          "atMs": {"type": "integer", "description": "Milliseconds from the start of that part"},
+          "heardMs": {
+            "type": "integer",
+            "description": "Milliseconds from the start of the audiobook. Left out while the length of an earlier part isn't known."
+          },
+          "revision": {"type": "integer"},
+          "savedAt": {"type": "integer"},
+          "savedBy": {"type": "string", "description": "The device that saved it"}
+        }
+      },
+      "AudiobookPlaceSave": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "part", "atMs"],
+        "properties": {
+          "version": {"type": "string", "description": "The version of the audiobook being played"},
+          "part": {"type": "integer"},
+          "atMs": {"type": "integer"},
+          "device": {"type": "string"}
+        }
+      },
+      "AudiobookState": {"type": "string", "enum": ["ready", "protected", "unreadable"]},
       "Author": {
         "type": "object",
         "additionalProperties": false,
@@ -17694,6 +18170,31 @@
         "required": ["revision", "private"],
         "properties": {"revision": {"type": "integer"}, "private": {"type": "boolean"}}
       },
+      "BookRecording": {
+        "type": "object",
+        "required": ["id", "alone", "playable", "latest"],
+        "properties": {
+          "id": {"type": "string", "description": "The audiobook to ask for and to play"},
+          "alone": {
+            "type": "boolean",
+            "description": "True when the library has no text of the book, so that it can only be listened to"
+          },
+          "playable": {"type": "boolean", "description": "False when its files are copy-protected or can't be read"},
+          "narrator": {"type": "string"},
+          "lengthMs": {"type": "integer", "description": "Left out while the length of a part isn't known"},
+          "leftMs": {"type": "integer", "description": "What this reader has yet to hear"},
+          "percent": {
+            "type": "integer",
+            "description": "How much this reader has heard. Left out before they begin.",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "latest": {
+            "type": "boolean",
+            "description": "True when the reader last used the recording rather than the text"
+          }
+        }
+      },
       "BookScreen": {
         "type": "object",
         "additionalProperties": false,
@@ -17928,7 +18429,13 @@
       "ChapterMusic": {
         "type": "object",
         "required": ["href", "music"],
-        "properties": {"href": {"type": "string"}, "music": {"$ref": "#/components/schemas/MusicChoice"}}
+        "properties": {
+          "href": {
+            "type": "string",
+            "description": "A chapter of the edition, or heard:0, heard:1 and so on in an audiobook"
+          },
+          "music": {"$ref": "#/components/schemas/MusicChoice"}
+        }
       },
       "ChapterPeople": {
         "type": "object",
@@ -18516,6 +19023,31 @@
         "type": "object",
         "required": ["code"],
         "properties": {"code": {"type": "string", "pattern": "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$"}}
+      },
+      "DisplayAudiobookPlaceSave": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "part", "atMs"],
+        "properties": {
+          "version": {"type": "string", "description": "The version of the audiobook being played"},
+          "part": {"type": "integer"},
+          "atMs": {"type": "integer"},
+          "expectedRevision": {
+            "type": "integer",
+            "description": "The revision this place follows. Another device's newer place is then kept."
+          }
+        }
+      },
+      "DisplayAudiobookPlaceSaved": {
+        "type": "object",
+        "required": ["saved"],
+        "properties": {
+          "saved": {
+            "type": "boolean",
+            "description": "False when another device saved a place since, which is the one given"
+          },
+          "place": {"$ref": "#/components/schemas/AudiobookPlace"}
+        }
       },
       "DisplayBookOpen": {
         "type": "object",
@@ -19395,6 +19927,10 @@
             "type": "integer",
             "description": "The year the work first came out, negative for BC; year is the edition's."
           },
+          "recording": {
+            "$ref": "#/components/schemas/BookRecording",
+            "description": "The recording of the book, when the library has one."
+          },
           "coverState": {
             "type": "string",
             "enum": ["none", "replaced", "original"],
@@ -19574,7 +20110,7 @@
           "finishes": {"type": "integer"},
           "goals": {"type": "integer"},
           "shelves": {"type": "integer", "description": "Collections and smart shelves put back."},
-          "music": {"type": "integer", "description": "Books and chapters whose chosen music was put back."},
+          "music": {"type": "integer", "description": "Books, recordings and chapters whose chosen music was put back."},
           "pages": {"type": "integer", "description": "Notebook pages that were put back."},
           "alreadyHere": {"type": "integer"},
           "missingBooks": {"type": "array", "items": {"type": "string"}},
@@ -20035,7 +20571,8 @@
           "work": {"type": "string"},
           "title": {"type": "string"},
           "library": {"type": "string", "description": "The library of the work's first entry, in the owner's order."},
-          "writers": {"type": "array", "items": {"type": "string"}, "default": []}
+          "writers": {"type": "array", "items": {"type": "string"}, "default": []},
+          "recording": {"type": "boolean", "description": "True when it is a recording without a text."}
         }
       },
       "MetadataBatchList": {
@@ -23986,6 +24523,10 @@
             "type": "integer",
             "description": "The year the work first came out, negative for BC; year is the edition's."
           },
+          "recording": {
+            "$ref": "#/components/schemas/BookRecording",
+            "description": "The recording of the book, when the library has one."
+          },
           "coverState": {
             "type": "string",
             "enum": ["none", "replaced", "original"],
@@ -24024,7 +24565,12 @@
           "all": {"type": "integer", "minimum": 0},
           "reading": {"type": "integer", "minimum": 0},
           "unread": {"type": "integer", "minimum": 0},
-          "finished": {"type": "integer", "minimum": 0}
+          "finished": {"type": "integer", "minimum": 0},
+          "listening": {
+            "type": "integer",
+            "description": "Books with a recording. Left out when there are none.",
+            "minimum": 1
+          }
         }
       },
       "ShelfInput": {
@@ -24352,6 +24898,11 @@
           "acceptedAt": {"type": "integer"},
           "revision": {"type": "integer"}
         }
+      },
+      "StaleAudiobookPlace": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {"code": {"type": "string"}, "current": {"$ref": "#/components/schemas/AudiobookPlace"}}
       },
       "StaleCheckpoint": {
         "type": "object",

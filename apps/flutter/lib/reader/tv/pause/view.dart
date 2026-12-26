@@ -21,8 +21,11 @@ class PauseView extends StatelessWidget {
     required this.time,
     this.mark = gold,
     this.here,
+    this.paused = true,
+    this.heard = false,
     super.key,
   });
+  final bool paused, heard;
   final PauseDesk desk;
   final Animation<double> open;
   final Widget picture;
@@ -104,6 +107,7 @@ class PauseView extends StatelessWidget {
               left: time.left,
               lit: desk.onLine && !desk.quiet,
               mark: mark,
+              paused: paused,
             ),
             on: !up,
           ),
@@ -116,10 +120,7 @@ class PauseView extends StatelessWidget {
         here(
           _pills,
           PausePill.tall,
-          seen(
-            _Hint(this.here ?? context.words.tvPauseReadHere),
-            on: desk.stepping,
-          ),
+          seen(_Hint(heard, this.here), on: desk.stepping),
         ),
         here(
           up ? _panel : _below,
@@ -319,8 +320,9 @@ class _Above extends SingleChildLayoutDelegate {
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint(this.starts);
-  final String starts;
+  const _Hint(this.heard, this.here);
+  final bool heard;
+  final String? here;
 
   @override
   Widget build(BuildContext context) {
@@ -348,7 +350,10 @@ class _Hint extends StatelessWidget {
       child: Row(
         spacing: 46,
         children: [
-          key(words.tvPauseKeyOk, starts),
+          key(
+            words.tvPauseKeyOk,
+            here ?? (heard ? words.tvPauseListenHere : words.tvPauseReadHere),
+          ),
           key(words.tvPauseKeyBack, words.tvPauseGoBack),
         ],
       ),
@@ -396,12 +401,13 @@ class _Panel extends StatelessWidget {
               spacing: 64,
               children: [
                 Expanded(child: beside),
-                SizedBox(
-                  width:
-                      cards.length * (panel.width + PauseStrip.space) -
-                      PauseStrip.space,
-                  child: strip,
-                ),
+                if (cards.isNotEmpty)
+                  SizedBox(
+                    width:
+                        cards.length * (panel.width + PauseStrip.space) -
+                        PauseStrip.space,
+                    child: strip,
+                  ),
               ],
             ),
     );

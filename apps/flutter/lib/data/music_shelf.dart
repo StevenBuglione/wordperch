@@ -42,6 +42,24 @@ Future<void> letOwnerListen(Api api, String source) async {
 
 typedef TrackPart = ({Uint8List bytes, int length, String type, String? tag});
 
+TrackPart trackPart(Reply reply, int from) {
+  final range = RegExp(
+    r'^bytes (\d+)-\d+/(\d+)$',
+  ).firstMatch(reply.headers['content-range'] ?? '');
+  if (reply.status != 206 ||
+      range == null ||
+      int.parse(range[1]!) != from ||
+      reply.bytes.isEmpty) {
+    throw const ApiFailure(502, 'invalid_response');
+  }
+  return (
+    bytes: reply.bytes,
+    length: int.parse(range[2]!),
+    type: reply.type ?? 'application/octet-stream',
+    tag: reply.headers['etag'],
+  );
+}
+
 class MusicShelf {
   MusicShelf(this.api);
   final Api api;
@@ -142,21 +160,7 @@ class MusicShelf {
       path: {'source': source, 'item': item},
       span: (from: from, to: to),
     );
-    final range = RegExp(
-      r'^bytes (\d+)-\d+/(\d+)$',
-    ).firstMatch(reply.headers['content-range'] ?? '');
-    if (reply.status != 206 ||
-        range == null ||
-        int.parse(range[1]!) != from ||
-        reply.bytes.isEmpty) {
-      throw const ApiFailure(502, 'invalid_response');
-    }
-    return (
-      bytes: reply.bytes,
-      length: int.parse(range[2]!),
-      type: reply.type ?? 'application/octet-stream',
-      tag: reply.headers['etag'],
-    );
+    return trackPart(reply, from);
   }
 
   Uri address(String source, String item) => api.address(

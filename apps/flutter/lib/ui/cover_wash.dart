@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'cover_colors.dart';
+import 'light_mesh.dart';
 import 'scroll_value.dart';
 import 'tones.dart';
 
@@ -93,20 +94,9 @@ class _CoverWash extends State<CoverWash> with SingleTickerProviderStateMixin {
               .toColor();
     final reduced = MediaQuery.disableAnimationsOf(context);
     Widget wash(double reach) => RepaintBoundary(
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              paper.withValues(alpha: 0),
-              paper.withValues(alpha: .4),
-              paper,
-            ],
-            stops: [.34 / reach, .5 / reach, .69 / reach],
-          ),
-        ),
+      child: LightFall(
+        [paper.withValues(alpha: 0), paper.withValues(alpha: .4), paper],
+        [.34 / reach, .5 / reach, .69 / reach],
         child: FractionallySizedBox(
           alignment: Alignment.topCenter,
           heightFactor: 1 / reach,
@@ -150,7 +140,6 @@ class _WashPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final frame = Offset.zero & size;
     final p = drift.value * math.pi * 2;
     final x = math.sin(p), y = math.sin(p * 2);
     Color tint(HSLColor color, double light, double intensity) => color
@@ -159,42 +148,31 @@ class _WashPainter extends CustomPainter {
         .toColor();
 
     final base = colors.primary, accent = colors.accent;
-    void fill(Gradient gradient) =>
-        canvas.drawRect(frame, Paint()..shader = gradient.createShader(frame));
+    final light = LightMesh(size);
     void glow(
       double left,
       double top,
       double radius,
       Color color,
       double alpha,
-    ) {
-      canvas.drawRect(
-        frame,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              color.withValues(alpha: alpha),
-              color.withValues(alpha: alpha * .73),
-              color.withValues(alpha: 0),
-            ],
-            stops: const [0, .42, 1],
-            radius: radius,
-            center: Alignment(left * 2 - 1, top * 2 - 1),
-          ).createShader(frame),
-      );
-    }
+    ) => light.glow(
+      Offset(left, top),
+      radius,
+      [
+        color.withValues(alpha: alpha),
+        color.withValues(alpha: alpha * .73),
+        color.withValues(alpha: 0),
+      ],
+      const [0, .42, 1],
+    );
 
-    fill(
-      LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          tint(base, .25, .78).withValues(alpha: .82),
-          tint(base, .19, .86).withValues(alpha: .57),
-          tint(base, .12, .61).withValues(alpha: .89),
-        ],
-        stops: const [0, .46, 1],
-      ),
+    light.fall(
+      [
+        tint(base, .25, .78).withValues(alpha: .82),
+        tint(base, .19, .86).withValues(alpha: .57),
+        tint(base, .12, .61).withValues(alpha: .89),
+      ],
+      const [0, .46, 1],
     );
     glow(.95 - x * .16, .17 + y * .08, 1.05, tint(base, .42, .90), .89);
     glow(.025 + x * .18, .30 + y * .07, .84, tint(accent, .49, .91), .94);
@@ -203,23 +181,16 @@ class _WashPainter extends CustomPainter {
       glow(1.0 + y * .16, .60 - x * .12, .89, tint(accent, .37, .88), .64);
       glow(.06 + y * .19, .74 - x * .09, 1.06, tint(base, .29, .93), .73);
     }
-    fill(
-      LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          const Color(0x52000000),
-          Colors.transparent,
-          Colors.black.withValues(alpha: player ? .18 : .24),
-          Colors.black.withValues(alpha: player ? .33 : .88),
-          Colors.black.withValues(alpha: player ? .35 : 1),
-        ],
-        stops: player
-            ? const [0, .30, .46, .68, 1]
-            : const [0, .24, .39, .62, .78],
-      ),
-    );
-    canvas.drawColor(Colors.black.withValues(alpha: dim), BlendMode.srcOver);
+    light
+      ..fall([
+        const Color(0x52000000),
+        Colors.transparent,
+        Colors.black.withValues(alpha: player ? .18 : .24),
+        Colors.black.withValues(alpha: player ? .33 : .88),
+        Colors.black.withValues(alpha: player ? .35 : 1),
+      ], player ? const [0, .30, .46, .68, 1] : const [0, .24, .39, .62, .78])
+      ..flat(Colors.black.withValues(alpha: dim))
+      ..paint(canvas);
   }
 
   @override

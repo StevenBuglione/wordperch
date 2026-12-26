@@ -1,6 +1,7 @@
 mod folders;
 use std::path::PathBuf;
 use std::sync::Arc;
+use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_library_api::members::Members as _;
 use wordperch_library_api::source::SourceCalls as _;
 use wordperch_library_api::works::Works as _;
@@ -261,7 +262,11 @@ async fn change_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: Str
 
 async fn remove_library<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     sent_from_here(api, parts)?;
-    change_members(api, move |tx, now| S::LibraryMembers::remove(tx, &id, now)).await
+    change_members(api, move |tx, now| {
+        S::LibraryMembers::remove(tx, &id, now)?;
+        Ok(S::Audiobooks::forget_library(tx, &id)?)
+    })
+    .await
 }
 
 async fn change_members<S: Services>(

@@ -53,6 +53,8 @@
     <string name="library_filter_reading">⟦Ŕéåđîñĝ ŏñ⟧</string>
     <string name="library_filter_unread">⟦Ñöţ šţåŕţéđ ŏñé⟧</string>
     <string name="library_filter_finished">⟦Ƒîñîšĥéđ ŏñ⟧</string>
+    <string name="library_filter_listening">⟦Ļîšţéñîñĝ ŏñé⟧</string>
+    <string name="library_audiobook">⟦Åûđîöƀööķ ŏñé⟧</string>
     <string name="library_filter_saved">⟦Šåʋéđ ŏñ⟧</string>
     <string name="library_filter_lists">⟦Ļîšţš ŏñ⟧</string>
     <string name="library_status_finished">⟦Ƒîñîšĥéđ ŏñ⟧</string>

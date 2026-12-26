@@ -30,15 +30,16 @@ class BookTabs extends StatelessWidget {
       return _PhoneChapterHeading(
         detail.annotations,
         detail.count,
-        () => select(1),
+        detail.book.recorded ? null : () => select(1),
       );
     }
     final items = <(String, int?)>[
       (w.libraryBookChapters, detail.count),
-      (
-        d.readerChrome ? w.notesKindNotes : w.libraryBookNotebook,
-        detail.annotations,
-      ),
+      if (!detail.book.recorded)
+        (
+          d.readerChrome ? w.notesKindNotes : w.libraryBookNotebook,
+          detail.annotations,
+        ),
       if (!tv)
         (w.libraryDetails, null)
       else if (detail.enrichments.isNotEmpty)
@@ -110,7 +111,7 @@ class _PhoneChapterHeading extends StatelessWidget {
   const _PhoneChapterHeading(this.notes, this.count, this.open);
   final int notes;
   final int? count;
-  final VoidCallback open;
+  final VoidCallback? open;
 
   @override
   Widget build(BuildContext context) {
@@ -150,46 +151,47 @@ class _PhoneChapterHeading extends StatelessWidget {
               grow: false,
             ),
           ),
-          Semantics(
-            value: notes.toString(),
-            child: Press(
-              w.notesKindNotes,
-              open,
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  children: [
-                    Flexible(
-                      child: text(
-                        w.notesKindNotes,
-                        17,
-                        tracking: -.3,
-                        color: Tones.of(context).coverCaption,
-                      ),
-                    ),
-                    if (notes > 0)
+          if (open case final open?)
+            Semantics(
+              value: notes.toString(),
+              child: Press(
+                w.notesKindNotes,
+                open,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
                       Flexible(
                         child: text(
-                          '$notes',
-                          16,
-                          lines: 1,
-                          color: muted,
-                          phone: PhoneText.second,
+                          w.notesKindNotes,
+                          17,
+                          tracking: -.3,
+                          color: Tones.of(context).coverCaption,
                         ),
                       ),
-                    WpGlyph(
-                      Icons.chevron_right,
-                      size: 18,
-                      color: Tones.of(context).secondary,
-                    ),
-                  ],
+                      if (notes > 0)
+                        Flexible(
+                          child: text(
+                            '$notes',
+                            16,
+                            lines: 1,
+                            color: muted,
+                            phone: PhoneText.second,
+                          ),
+                        ),
+                      WpGlyph(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: Tones.of(context).secondary,
+                      ),
+                    ],
+                  ),
                 ),
+                grow: false,
               ),
-              grow: false,
             ),
-          ),
         ],
       ),
     );
@@ -611,7 +613,7 @@ class _Chapter extends StatelessWidget {
       ),
     );
     final href = section['href'] as String?;
-    if (!detail.canRead || href == null) return body;
+    if (!detail.opens || href == null) return body;
     return Semantics(
       selected: selected,
       value: [

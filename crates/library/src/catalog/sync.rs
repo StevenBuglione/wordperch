@@ -237,8 +237,13 @@ pub fn finish(db: &Connection, sync: Finish<'_>, now: i64) -> rusqlite::Result<(
         )?;
     }
     db.execute(
-        "UPDATE catalog_sync SET finished_at=?, series_done=series_total WHERE principal_id=? AND connection_id=?",
-        params![now, principal, connection],
+        "UPDATE catalog_sync SET finished_at=?, libraries=?, series_done=series_total WHERE principal_id=? AND connection_id=?",
+        params![
+            now,
+            serde_json::Value::from(libraries).to_string(),
+            principal,
+            connection
+        ],
     )?;
     Ok(())
 }

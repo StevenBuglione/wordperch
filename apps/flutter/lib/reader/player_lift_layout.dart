@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../domain/cover_shape.dart';
 import 'held_shape.dart' show HeldLift;
 import 'listening_layout.dart';
+import 'player_seat.dart';
 import 'portrait_dock.dart';
 
 enum LiftPart { controls, grip, jacket }
@@ -21,11 +21,11 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
     required this.expanded,
     required this.lift,
     this.held,
-    this.shape,
+    required this.seat,
   });
 
   final HeldLift? held;
-  final double? shape;
+  final PlayerSeat seat;
 
   final ListeningMetrics layout;
   final Size screen;
@@ -59,23 +59,23 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
       curve: Curves.easeInOut,
     ).transform(lift);
     final extra = math.max(0.0, free / 2) * center;
-    final peak = layout.height * (playing ? 1 : .91);
+    final opened = seat.opened(layout);
+    final peak = opened.height * (playing ? 1 : .91);
     final margin = (layout.height - peak) / 2 * lift;
-    final own = CoverShape.frame(shape);
-    final small = CoverShape.inSeat(
-      shape,
+    final bar = PlayerSeat.barOf(heard: seat.heard);
+    final small = seat.within(
       Rect.fromLTWH(
-        rtl ? size.width - 13 - PortraitDock.seat.width : 13,
+        rtl ? size.width - 13 - bar.width : 13,
         6.5,
-        PortraitDock.seat.width,
-        PortraitDock.seat.height,
+        bar.width,
+        bar.height,
       ),
     );
     final y =
         small.top + (insets.top + top - small.top) * lift + margin + extra;
     final growth = layout.largeType ? lift * (.6 + .4 * lift) : lift;
     final height = small.height + (peak - small.height) * growth;
-    final full = CoverShape.frame(shape, most: layout.broadest);
+    final own = small.width / small.height, full = opened.aspectRatio;
     final width = height * (own + (full - own) * spread);
     final left = small.left + ((size.width - width) / 2 - small.left) * spread;
     final baseline = y + height + layout.gapY + margin;
@@ -109,6 +109,6 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
       old.spread != spread ||
       old.expanded != expanded ||
       old.held != held ||
-      old.shape != shape ||
+      old.seat != seat ||
       old.lift != lift;
 }

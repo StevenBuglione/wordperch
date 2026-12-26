@@ -98,6 +98,8 @@ class NowPlaying {
         'duration': _seconds(time.whole),
       },
       'rate': player.rate,
+      'back': player.backBy,
+      'ahead': player.aheadBy,
       if (sendCover) 'artwork': ?_artwork,
     });
   }

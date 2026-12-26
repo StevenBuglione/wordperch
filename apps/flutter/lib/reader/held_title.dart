@@ -4,6 +4,7 @@ import '../kit.dart';
 import '../ui/menu_look.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
+import 'facts.dart';
 import 'held_book.dart';
 import 'held_card.dart';
 import 'i18n/language.dart';
@@ -88,49 +89,15 @@ class HeldTitle extends StatelessWidget {
           ),
         const SizedBox(height: 2),
         for (final parts in lines)
-          LayoutBuilder(
-            builder: (context, room) => _facts(context, parts, room.maxWidth),
-          ),
-      ],
-    );
-  }
-
-  Widget _facts(BuildContext context, List<String> parts, double width) {
-    final whole = HeldBook.joined(parts);
-    final apart = parts.length > 1 && _wide(context, whole) > width;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 2,
-      children: [
-        for (final line in apart ? parts : [whole])
-          text(
-            line,
+          Facts(
+            parts,
             13,
             height: 1.3,
             tracking: _tracking,
-            lines: MenuLook.of(context).large ? 4 : 2,
+            lines: large ? 4 : 2,
             color: _quiet(context),
           ),
       ],
     );
-  }
-
-  double _wide(BuildContext context, String line) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: line,
-        style: type(
-          13,
-          optical: true,
-          tracking: _tracking,
-          weight: MediaQuery.boldTextOf(context) ? FontWeight.w600 : null,
-        ),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
   }
 }

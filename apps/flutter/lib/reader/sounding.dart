@@ -1,19 +1,26 @@
 import 'package:flutter/foundation.dart';
 
 import 'listen_controller.dart';
+import 'listening/heard_book.dart';
 import 'listening_dock.dart';
 
 class Sounding extends ChangeNotifier {
   ListeningDock? _dock;
   ValueListenable<bool>? _calling;
-  ListenController? _player;
+  HeardBook? _player;
+  List<Listenable> _heard = const [];
   bool _on = false;
 
   bool get on => _on;
 
   void hush() {
-    _player?.pause();
-    _player?.r.music?.pause();
+    final player = _player;
+    player?.pause();
+    final music = switch (player) {
+      ListenController(:final r) => r.music,
+      _ => player?.music,
+    };
+    music?.pause();
   }
 
   void follow(ListeningDock dock, ValueListenable<bool> calling) {
@@ -31,18 +38,28 @@ class Sounding extends ChangeNotifier {
     _calling = null;
   }
 
-  void _hear(ListenController? next) {
+  void _hear(HeardBook? next) {
     if (next == _player) return;
-    if (_player?.r case final before?) {
-      before.speaking.removeListener(_look);
-      before.music?.removeListener(_look);
+    for (final before in _heard) {
+      before.removeListener(_look);
     }
     _player = next;
-    if (next?.r case final now?) {
-      now.speaking.addListener(_look);
-      now.music?.addListener(_look);
+    _heard = switch (next) {
+      null => const [],
+      ListenController(:final r) => [r.speaking, ?r.music],
+      _ => [next],
+    };
+    for (final now in _heard) {
+      now.addListener(_look);
     }
   }
+
+  bool get _playing => switch (_player) {
+    null => false,
+    ListenController(:final r) =>
+      r.speaking.value || (r.music?.playing ?? false),
+    final recorded => recorded.playing || (recorded.music?.playing ?? false),
+  };
 
   void _docked() {
     _hear(_dock?.item?.player);
@@ -50,10 +67,7 @@ class Sounding extends ChangeNotifier {
   }
 
   void _look() {
-    final now =
-        (_calling?.value ?? false) ||
-        (_player?.r.speaking.value ?? false) ||
-        (_player?.r.music?.playing ?? false);
+    final now = (_calling?.value ?? false) || _playing;
     if (now == _on) return;
     _on = now;
     notifyListeners();

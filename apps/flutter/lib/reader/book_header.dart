@@ -9,12 +9,13 @@ import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'book_overview.dart';
-import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'components.dart';
 import 'cover_stage.dart';
+import 'front/reading_length.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'listening/recorded_line.dart';
 import 'loan_actions.dart';
 import 'phone_book_actions.dart';
 
@@ -55,7 +56,14 @@ class BookHeading extends StatelessWidget {
 
     Widget cover(double h) => linkedJacket(
       context,
-      BookCover(session, book, h, lifted: true, cut: CoverCut.whole),
+      BookCover(
+        session,
+        book,
+        h,
+        lifted: true,
+        marked: false,
+        cut: CoverCut.whole,
+      ),
       key: jacketKey,
     );
     if (d.mobile && tab != 0) {
@@ -184,7 +192,7 @@ class BookHeading extends StatelessWidget {
                   shortChapter(w, book.chapterSaid, book.chapterTitle) ?? '',
                   line: (chapter) => d.progressCaption(context, [
                     if (chapter.isNotEmpty) chapter,
-                    w.readSoFar(book),
+                    soFar(context, book),
                   ]),
                   16,
                   color: Tones.of(context).coverCaption,
@@ -201,10 +209,12 @@ class BookHeading extends StatelessWidget {
                   color: muted,
                   align: centered ? TextAlign.center : TextAlign.start,
                 ),
+              if (book.recording case final copy? when copy.playable)
+                RecordedLine(book, copy),
               if (book.loan case final loan?) LoanLine(loan),
             ],
           ),
-          actions: docked && detail.canRead ? null : actions,
+          actions: docked && detail.opens ? null : actions,
           aside: d.short && d.sideTitle && seriesLink != null
               ? Align(
                   alignment: AlignmentDirectional.bottomEnd,
@@ -255,7 +265,7 @@ class _BookControls extends StatelessWidget {
     final w = context.words;
     final book = detail.book;
     final tv = d.couch;
-    if (d.readerChrome && detail.canRead) {
+    if (d.readerChrome && detail.opens || book.heard != null && !tv) {
       return PhoneBookActions(session, book, read: read, listen: listen);
     }
     if (tv && !detail.canRead) {

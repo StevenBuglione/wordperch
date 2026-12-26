@@ -149,7 +149,7 @@ fn catalog_results<S: Services>(
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
-    add_own_facts::<S>(db, principal, &mut books)?;
+    add_own_facts::<S>(db, view, principal, &mut books)?;
     let mut writers = S::LibraryCatalogSearch::view_authors_matching(view, db, &q)?;
     writers.sort_by_key(|a| Reverse(a.books));
     let mut authors: Vec<AuthorRow> = writers

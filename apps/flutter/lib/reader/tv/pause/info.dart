@@ -30,34 +30,43 @@ class PauseInfo extends StatelessWidget {
     initialData: BookTales.of(session).now(book),
     builder: (context, found) {
       final tale = found.requireData;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          gap(6),
-          FittedWords(
-            _facts(context.words, tale),
-            27,
-            weight: FontWeight.w600,
-            height: 1.25,
-            lines: 1,
-            book: false,
-          ),
-          gap(14),
-          if (tale.about case final about?)
-            Expanded(
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.15,
-                child: text(
-                  about,
-                  29,
-                  height: 1.4,
-                  color: white.withValues(alpha: .86),
-                  lines: 4,
-                ),
-              ),
-            ),
-        ],
-      );
+      return PauseFacts(_facts(context.words, tale), tale.about);
     },
+  );
+}
+
+class PauseFacts extends StatelessWidget {
+  const PauseFacts(this.facts, this.about, {super.key});
+  final String facts;
+  final String? about;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      gap(6),
+      FittedWords(
+        facts,
+        27,
+        weight: FontWeight.w600,
+        height: 1.25,
+        lines: 1,
+        book: false,
+      ),
+      gap(14),
+      if (about case final about?)
+        Expanded(
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: text(
+              about,
+              29,
+              height: 1.4,
+              color: white.withValues(alpha: .86),
+              lines: 4,
+            ),
+          ),
+        ),
+    ],
   );
 }

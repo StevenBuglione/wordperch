@@ -36,6 +36,10 @@ const AFTER_SNAPSHOT: &[&str] = &[
     "UPDATE reader_music SET item='a-2', title='Fog', updated_at=1700005000 WHERE principal_id='alice' AND href=''",
     "DELETE FROM reader_music WHERE principal_id='alice' AND href='c1.xhtml'",
     "UPDATE reader_music_book SET switched_on=0, updated_at=1700005000 WHERE principal_id='alice'",
+    "UPDATE audiobook_place SET at_ms=55000, revision=4, saved_at=1700009000, saved_by='TV' WHERE principal_id='alice'",
+    "UPDATE audiobook_music SET item='a-2', title='Fog', updated_at=1700009000 WHERE principal_id='alice' AND chapter=-1",
+    "DELETE FROM audiobook_music WHERE principal_id='alice' AND chapter=0",
+    "UPDATE audiobook_music_on SET switched_on=0, updated_at=1700009000 WHERE principal_id='alice'",
     "INSERT INTO library_series VALUES('storm')",
     "INSERT INTO library_copy VALUES('storm', 'storm', 'kavita', '3', '0', 'origin', 1700002007, NULL)",
     "INSERT INTO reading_edition VALUES('storm-e', 'storm', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'epub-text-v1')",
@@ -111,6 +115,15 @@ fn counts(list: &[(&str, usize)]) -> Counts {
     list.iter().map(|(name, count)| ((*name).to_owned(), *count)).collect()
 }
 
+const REMOVED: &[&str] = &[
+    "notes",
+    "drafts",
+    "bookmarks",
+    "book marks",
+    "music choices",
+    "music choices for audiobooks",
+];
+
 fn each_once(names: &[&str]) -> Counts {
     names.iter().map(|name| ((*name).to_owned(), 1)).collect()
 }
@@ -143,10 +156,7 @@ fn writes_after_a_snapshot_survive_a_rollback() {
     let result = import_writes(&run.restored, &file).unwrap();
     assert_eq!(result.kept_newer, counts(&[("notes", 1)]));
     assert_eq!(result.skipped, counts(&[("notes: its book is not on this server", 1)]));
-    assert_eq!(
-        result.removed,
-        each_once(&["notes", "drafts", "bookmarks", "book marks", "music choices"])
-    );
+    assert_eq!(result.removed, each_once(REMOVED));
 
     let promoted = open(&run.promoted);
     let mut expected = restored::after_a_restore(readers::read(&promoted, run.newest));

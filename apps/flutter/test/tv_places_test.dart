@@ -183,7 +183,15 @@ void main() {
   ) async {
     final here = await bothMoved(sofa, home, r);
     expect(find.text('Kitchen phone is in chapter 2'), findsOneWidget);
-    expect(find.text('The House on the Far Bank · 6 min ago'), findsOneWidget);
+    for (final fact in ['The House on the Far Bank', '6 min ago']) {
+      expect(
+        find.descendant(
+          of: find.byType(TwoPlaces),
+          matching: find.textContaining(fact),
+        ),
+        findsOneWidget,
+      );
+    }
     expect(
       find.descendant(
         of: find.byType(TwoPlaces),

@@ -19,7 +19,7 @@ pub use wordperch_library_api::fitting::{
 use crate::Library;
 pub(crate) use author::{Agreement, INITIAL, MIDDLE_LEFT_OUT, Spelled, TURNED_AROUND, agreement, split};
 pub(crate) use numbers::{numbers, numbers_among, whole};
-pub(crate) use placing::{seen, shelf};
+pub(crate) use placing::{NATIVE, shared, shelf};
 pub(crate) use title::series_core;
 
 const SURE: u32 = 90;

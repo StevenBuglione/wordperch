@@ -4,6 +4,7 @@ import '../../kit.dart';
 import '../../ui/phone_transport.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../listening/heard_cover.dart';
 import '../listening_dock.dart';
 import 'chips.dart';
 
@@ -31,7 +32,11 @@ class ListeningCapsule extends StatelessWidget {
                   padding: const EdgeInsetsDirectional.only(start: 12, end: 1),
                   child: SizedBox(
                     height: 46,
-                    child: Center(child: CoverThumb(session, item.book.id, 30)),
+                    child: Center(
+                      child: item.heard
+                          ? HeardCover(session, item.book, const Size(30, 30))
+                          : CoverThumb(session, item.book.id, 30),
+                    ),
                   ),
                 ),
                 grow: false,

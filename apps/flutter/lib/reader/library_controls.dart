@@ -18,6 +18,7 @@ Map<String, String> libraryFilters(ReaderStrings w) => {
   'reading': w.libraryFilterReading,
   'unread': w.libraryFilterUnread,
   'finished': w.libraryFilterFinished,
+  'listening': w.libraryFilterListening,
   'saved': w.libraryFilterSaved,
   'lists': w.libraryFilterLists,
   'shelves': w.libraryFilterShelves,

@@ -18,6 +18,7 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use rusqlite::Connection;
+use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_contract::types as t;
 use wordperch_folders_api::NATIVE;
 use wordperch_folders_api::adding::{
@@ -355,6 +356,7 @@ pub(super) fn forget<S: Services>(db: &Connection, reader: &str, now: i64) -> wo
         return Ok(Vec::new());
     };
     S::LibraryMembers::drop_private(db, &gone.library)?;
+    S::Audiobooks::forget_library(db, &gone.library)?;
     looking::keep_listed::<S>(db)?;
     Ok(gone.books)
 }

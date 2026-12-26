@@ -24,11 +24,19 @@ class NativeMusic implements MusicOutput {
   void Function(MusicSignal signal)? onSignal;
   @override
   void Function(double seconds, double? length)? onPlace;
+  @override
+  void Function(double seconds)? onSeek;
 
   static Future<Object?> _incoming(MethodCall call) async {
     final values = call.arguments as Map;
     if (values['player'] case final int id) {
       return _open[id]?._event(call.method, values);
+    }
+    if (values['seek'] case final num seconds) {
+      for (final player in _open.values.toList()) {
+        player.onSeek?.call(seconds.toDouble());
+      }
+      return null;
     }
     final signal = MusicSignal.values.asNameMap()[call.method];
     if (signal != null) {
@@ -117,6 +125,8 @@ class NativeMusic implements MusicOutput {
   void seek(double seconds) => _tell('seek', {'seconds': seconds});
   @override
   void volume(double level) => _tell('volume', {'level': level});
+  @override
+  void rate(double times) => _tell('rate', {'times': times});
 
   @override
   void clear() {
@@ -167,6 +177,8 @@ class NativeMusic implements MusicOutput {
       'playLabel': shown.play,
       'pauseLabel': shown.pause,
       'heading': shown.heading,
+      'backLabel': shown.back,
+      'aheadLabel': shown.ahead,
     });
   }
 
@@ -175,6 +187,7 @@ class NativeMusic implements MusicOutput {
     _drop();
     onSignal = null;
     onPlace = null;
+    onSeek = null;
     _tell('dispose');
     final _ = _open.remove(_id);
     if (_open.isEmpty) channel.setMethodCallHandler(null);

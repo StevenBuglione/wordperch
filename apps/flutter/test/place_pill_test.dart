@@ -23,6 +23,7 @@ import 'package:wordperch_playground/ui/growing_glass.dart';
 import 'package:wordperch_playground/ui/symbol_names.dart';
 
 import 'support/phone_tour.dart';
+import 'support/unnamed_part.dart';
 
 const _pictures = String.fromEnvironment('PICTURES');
 const _screen = Size(402, 874);
@@ -114,13 +115,7 @@ void main() {
     await _reading(tester, (tour) async {
       final r = tester.widget<PlacePill>(_pill).r;
       expect(countsDown(r), isTrue);
-      r
-        ..contents = []
-        ..sections = [
-          for (final part in r.sections)
-            {...part, 'title': '', 'chapter': null},
-        ]
-        ..refresh();
+      unnamePart(r);
       await tour.settle(10);
       expect(countsDown(r), isFalse);
       expect(_lines(tester), [tour.book.title]);

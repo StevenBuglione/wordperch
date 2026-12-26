@@ -16,7 +16,9 @@ import 'held_card.dart';
 import 'held_row.dart';
 import 'held_shape.dart';
 import 'i18n/language.dart';
+import 'listening/heard_cover.dart';
 import 'navigation.dart';
+import 'player_seat.dart';
 import 'portrait_dock.dart';
 
 class HeldBar extends StatefulWidget {
@@ -142,7 +144,8 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   }
 
   void show() {
-    if (_up || ModalRoute.isCurrentOf(context) != true) return;
+    if (_up || !widget.facts.offers) return;
+    if (ModalRoute.isCurrentOf(context) != true) return;
     final box = context.findRenderObject()! as RenderBox;
     _bar = widget.margin.deflateRect(box.localToGlobal(Offset.zero) & box.size);
     _waits?.cancel();
@@ -333,39 +336,42 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
         if (mounted) _close();
       });
     }
-    return GestureDetector(
-      behavior: _down ? HitTestBehavior.opaque : null,
-      excludeFromSemantics: true,
-      onLongPressStart: _held,
-      onLongPressMoveUpdate: _slid,
-      onLongPressEnd: _letGo,
-      child: Listener(
-        onPointerDown: _touch,
-        onPointerMove: _moved,
-        onPointerUp: _lifted,
-        onPointerCancel: _lifted,
-        child: OverlayPortal(
-          controller: _portal,
-          overlayChildBuilder: _above,
-          child: AnimatedBuilder(
-            animation: _swell,
-            builder: (context, bar) => Transform.translate(
-              offset: Offset(
-                0,
-                -HeldShape.raised * _swell.value * widget.grows.sign,
+    return PopScope(
+      canPop: !_up,
+      child: GestureDetector(
+        behavior: _down ? HitTestBehavior.opaque : null,
+        excludeFromSemantics: true,
+        onLongPressStart: _held,
+        onLongPressMoveUpdate: _slid,
+        onLongPressEnd: _letGo,
+        child: Listener(
+          onPointerDown: _touch,
+          onPointerMove: _moved,
+          onPointerUp: _lifted,
+          onPointerCancel: _lifted,
+          child: OverlayPortal(
+            controller: _portal,
+            overlayChildBuilder: _above,
+            child: AnimatedBuilder(
+              animation: _swell,
+              builder: (context, bar) => Transform.translate(
+                offset: Offset(
+                  0,
+                  -HeldShape.raised * _swell.value * widget.grows.sign,
+                ),
+                child: Transform.scale(
+                  scale: 1 + HeldShape.grown * _swell.value,
+                  child: bar,
+                ),
               ),
-              child: Transform.scale(
-                scale: 1 + HeldShape.grown * _swell.value,
-                child: bar,
-              ),
-            ),
-            child: ExcludeSemantics(
-              excluding: _up,
-              child: HeroMode(
-                enabled: !_up,
-                child: GlassFade(
-                  _up ? 0 : GlassFade.of(context),
-                  child: widget.bar(show),
+              child: ExcludeSemantics(
+                excluding: _up,
+                child: HeroMode(
+                  enabled: !_up,
+                  child: GlassFade(
+                    _up ? 0 : GlassFade.of(context),
+                    child: widget.bar(show),
+                  ),
                 ),
               ),
             ),
@@ -516,7 +522,10 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
       Offset(0, widget.grows.rise(card, _height, HeldCardSize.head)) * by;
 
   double get _across =>
-      (HeldCardSize.words - (widget.inset + PortraitDock.seat.width + 10)) *
+      (PlayerSeat.wordsOf(heard: widget.facts.heard) -
+          (widget.inset +
+              PlayerSeat.barOf(heard: widget.facts.heard).width +
+              10)) *
       (Directionality.of(context) == TextDirection.rtl ? -1 : 1);
 
   Rect _jacket(Size size, TextDirection way) => HeldShape.jacket(
@@ -525,7 +534,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     _still ? 1 : _open.value,
     widget.inset,
     rtl: way == TextDirection.rtl,
-    shape: widget.facts.shape,
+    seat: widget.facts.seat,
   );
 
   Widget _cover(BuildContext context) {
@@ -545,12 +554,18 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
             animation: _pull,
             child: FittedBox(
               fit: BoxFit.fill,
-              child: BookCover(
-                facts.session,
-                facts.book,
-                56,
-                cut: CoverCut.whole,
-              ),
+              child: facts.heard
+                  ? HeardCover(
+                      facts.session,
+                      facts.book,
+                      PlayerSeat.cardOf(heard: true).size,
+                    )
+                  : BookCover(
+                      facts.session,
+                      facts.book,
+                      56,
+                      cut: CoverCut.whole,
+                    ),
             ),
             builder: (_, cover) => Visibility.maintain(
               visible: !widget.carriesCover || _pull.value <= 0,

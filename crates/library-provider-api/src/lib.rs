@@ -7,6 +7,8 @@ pub use provider::{
 };
 use workspace_hack as _;
 
+pub const RECORDED: &str = ".audiobook";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AgeLimit {
     pub rating: i32,
@@ -88,4 +90,10 @@ pub struct BookListing {
     pub formats: Vec<String>,
     pub created_at: Option<String>,
     pub tags: Vec<String>,
+}
+
+impl BookListing {
+    pub fn recorded(&self) -> bool {
+        self.formats.iter().any(|format| format == RECORDED)
+    }
 }

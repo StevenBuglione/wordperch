@@ -27,6 +27,7 @@ use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query, View};
 use wordperch_library_api::catalog::states::BookState;
 use wordperch_library_api::home::cinema::Writer;
+use wordperch_library_api::recordings::Recording;
 use wordperch_library_api::shelves;
 use wordperch_library_api::shelves::JavaDouble;
 use wordperch_library_provider_api::AgeLimit;
@@ -95,6 +96,8 @@ pub(super) struct ShelfBook {
     authors: Vec<Writer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     first_published: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    recording: Option<Recording>,
 }
 
 #[derive(Serialize)]
@@ -113,6 +116,8 @@ struct AgentBook<'a> {
     year: Option<i32>,
     status: &'a str,
     progress_percent: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    format: Option<&'static str>,
 }
 
 impl ShelfBook {
@@ -136,6 +141,7 @@ impl ShelfBook {
             cover_state: None,
             authors: Vec::new(),
             first_published: None,
+            recording: None,
         }
     }
 
@@ -168,8 +174,19 @@ impl ShelfBook {
             year: self.year,
             status: self.status,
             progress_percent: self.progress_percent,
+            format: self.recording.as_ref().map(|recording| {
+                if recording.alone {
+                    "audiobook"
+                } else {
+                    "text and audiobook"
+                }
+            }),
         };
         serde_json::to_string(&book).unwrap_or_default()
+    }
+
+    pub(super) fn has_text(&self) -> bool {
+        self.recording.as_ref().is_none_or(|recording| !recording.alone)
     }
 
     pub(super) fn opds(&self) -> crate::opds::Book {
@@ -417,6 +434,7 @@ pub(super) async fn preview<S: Services>(
                 let lists = Lists {
                     reading: &reading,
                     finished: &finished,
+                    recorded: &[],
                 };
                 let query = rules_query::<S>(&rules, owner, base, lists, wpm);
                 Ok(S::LibraryCatalogQuery::view_books(

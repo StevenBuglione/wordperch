@@ -116,13 +116,45 @@ final someDone = [
   ),
 ];
 
+Json matchSide(String id, {bool recording = false}) => {
+  'work': id,
+  'title': 'The Salt Road',
+  'library': recording ? 'Audiobooks' : 'Books',
+  'writers': ['Mae Linden'],
+  if (recording) 'recording': true,
+};
+
+Json bookMatches({
+  List<Json> suggestions = const [],
+  List<Json> decisions = const [],
+  List<Json> links = const [],
+}) => {'suggestions': suggestions, 'links': links, 'decisions': decisions};
+
+Json linked(String copy, String title, {String joined = 'Kavita'}) => {
+  'work': 'w-$copy',
+  'copy': copy,
+  'title': title,
+  'library': 'Books',
+  'joined': joined,
+  'link': 'hash',
+  'linkedAt': 1767214800,
+};
+
+final saltRoads = <String, Object?>{
+  'a': matchSide('t'),
+  'b': matchSide('r', recording: true),
+  'reason': 'title_and_author',
+  'sameLibrary': false,
+};
+
 ServerScenario _page(
   String name,
   Json found, [
   List<String> inside = const [],
+  Json? books,
 ]) => ServerScenario(
   'Tidy up: $name',
-  {'GET admin/tidy': found},
+  {'GET admin/tidy': found, 'GET admin/works/matches': books ?? bookMatches()},
   path: const ['admin', 'libraries'],
   inside: ['Tidy up', ...inside],
 );
@@ -133,4 +165,18 @@ final tidyScenarios = [
   _page('which name', tidy(suggestions: everySuggestion), [
     'Mae Linden and M. Linden',
   ]),
+  _page('the same book', tidy(), [
+    'The Salt Road',
+  ], bookMatches(suggestions: [saltRoads])),
+  _page(
+    'joined by itself',
+    tidy(),
+    const [],
+    bookMatches(
+      links: [
+        linked('c1', 'The Brass Hour'),
+        linked('c2', 'Low Water', joined: 'Books'),
+      ],
+    ),
+  ),
 ];

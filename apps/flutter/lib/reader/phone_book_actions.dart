@@ -7,6 +7,7 @@ import '../ui/adaptive.dart';
 import 'book_labels.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'listening/heard_watch.dart';
 
 class PhoneBookActions extends StatelessWidget {
   const PhoneBookActions(
@@ -26,6 +27,33 @@ class PhoneBookActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
+    if (book.heard case final copy? when copy.playable) {
+      return Wrap(
+        alignment: WrapAlignment.center,
+        runSpacing: 10,
+        spacing: 11,
+        children: [
+          HeardWatch(
+            session,
+            book,
+            (context, playing) => action(
+              playing != null
+                  ? words.readerPlaybackPause
+                  : copy.percent == null
+                  ? words.libraryListen
+                  : words.libraryBookResume,
+              playing != null ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              playing?.pause ?? listen,
+              primary: true,
+              prominent: true,
+              size: 50,
+            ),
+          ),
+          if (!copy.alone)
+            circle(words.settingsPage, Icons.menu_book, read, size: 50),
+        ],
+      );
+    }
     return FutureBuilder<ReadingWay>(
       key: ValueKey(book.id),
       future: session.openingWay(book.id),

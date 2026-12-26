@@ -197,6 +197,7 @@ pub fn read(helper: &Helper, path: &Path) -> Result<PdfBook, PdfError> {
         JobResult::Echo { .. }
         | JobResult::Audio(_)
         | JobResult::Films { .. }
+        | JobResult::Audiobook { .. }
         | JobResult::Cover(_)
         | JobResult::PdfOutline { .. }
         | JobResult::Portrait { .. }
@@ -215,6 +216,7 @@ pub fn marks(helper: &Helper, path: &Path) -> Result<Vec<PageMark>, PdfError> {
         JobResult::Echo { .. }
         | JobResult::Audio(_)
         | JobResult::Films { .. }
+        | JobResult::Audiobook { .. }
         | JobResult::Portrait { .. }
         | JobResult::BookCover { .. }
         | JobResult::Cover(_)
@@ -237,6 +239,7 @@ pub fn read_words(helper: &Helper, path: &Path, page: usize) -> Result<BTreeMap<
         JobResult::Echo { .. }
         | JobResult::Audio(_)
         | JobResult::Films { .. }
+        | JobResult::Audiobook { .. }
         | JobResult::Cover(_)
         | JobResult::PdfOutline { .. }
         | JobResult::Portrait { .. }
@@ -269,6 +272,7 @@ pub fn render(
         JobResult::Echo { .. }
         | JobResult::Audio(_)
         | JobResult::Films { .. }
+        | JobResult::Audiobook { .. }
         | JobResult::Cover(_)
         | JobResult::PdfOutline { .. }
         | JobResult::Portrait { .. }

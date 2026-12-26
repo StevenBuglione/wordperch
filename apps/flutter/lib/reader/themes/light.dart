@@ -18,6 +18,7 @@ class ThemeLight extends StatelessWidget {
     this.page, {
     this.contrast = false,
     this.dim = .44,
+    this.ceiling,
     super.key,
   });
   final LibrarySession session;
@@ -25,6 +26,7 @@ class ThemeLight extends StatelessWidget {
   final PageTone page;
   final bool contrast;
   final double dim;
+  final double? ceiling;
 
   static double _veil(PageTone page) => switch ((page.theme, page.light)) {
     (PageTheme.perch, false) => 0,
@@ -57,6 +59,7 @@ class ThemeLight extends StatelessWidget {
               const SizedBox.expand(),
               immersive: true,
               dim: dim,
+              ceiling: ceiling,
               navigation: true,
             ),
           ),

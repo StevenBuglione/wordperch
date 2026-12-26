@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/same_books.dart';
 import '../../data/tidy_up.dart';
 import '../../ui/wp_symbol.dart';
 import '../i18n/language.dart';
@@ -15,6 +16,7 @@ import '../settings/heading.dart';
 import 'common.dart';
 import 'library_words.dart';
 import 'phone_style.dart';
+import 'same_book_rows.dart';
 import 'tidy_choice.dart';
 import 'tidy_words.dart';
 
@@ -27,7 +29,7 @@ class TidyUpRow extends StatefulWidget {
 }
 
 class _TidyUpRowState extends State<TidyUpRow> with KeepsFresh<TidyUpRow> {
-  AdminTidy? _found;
+  Untidy? _found;
 
   @override
   void initState() {
@@ -38,7 +40,7 @@ class _TidyUpRowState extends State<TidyUpRow> with KeepsFresh<TidyUpRow> {
   @override
   Future<void> look() async {
     try {
-      final found = await TidyDesk(widget.api).load();
+      final found = await SameBooks(widget.api).untidy();
       if (mounted) setState(() => _found = found);
     } on Object catch (_) {}
   }
@@ -53,9 +55,7 @@ class _TidyUpRowState extends State<TidyUpRow> with KeepsFresh<TidyUpRow> {
     final found? when !found.empty => SettingsGroup([
       SettingsLine(
         context.words.tidyTitle,
-        value: found.suggestions.isEmpty
-            ? null
-            : shownNumber(context, found.suggestions.length),
+        value: found.open == 0 ? null : shownNumber(context, found.open),
         leading: const PlainTile(WpSymbol.cards, Color(0xff5856d6)),
         open: _open,
       ),
@@ -70,12 +70,12 @@ class TidyUpPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final desk = TidyDesk(api);
+    final books = SameBooks(api);
     return PhoneOwnerStyle(
       child: PhoneSettingsPage(context.words.tidyTitle, rides: true, [
-        Live<AdminTidy>(
-          load: desk.load,
-          builder: (context, found, live) => _Found(desk, found, live),
+        Live<Untidy>(
+          load: books.untidy,
+          builder: (context, found, live) => _Found(books, found, live),
         ),
       ]),
     );
@@ -83,21 +83,24 @@ class TidyUpPage extends StatelessWidget {
 }
 
 class _Found extends StatelessWidget {
-  const _Found(this.desk, this.found, this.live);
-  final TidyDesk desk;
-  final AdminTidy found;
-  final LiveState<AdminTidy> live;
+  const _Found(this.books, this.all, this.live);
+  final SameBooks books;
+  final Untidy all;
+  final LiveState<Untidy> live;
+
+  AdminTidy get found => all.names;
+  TidyDesk get desk => TidyDesk(books.api);
 
   void _change(BuildContext context, Future<AdminTidy> Function() work) {
     final changed = context.words.tidyChanged;
     unawaited(
       live.change(() async {
         try {
-          return await work();
+          return (names: await work(), books: all.books);
         } on ApiFailure catch (failure) {
           if (!TidyDesk.outOfDate(failure)) rethrow;
           if (context.mounted) toast(context, changed);
-          return desk.load();
+          return books.untidy();
         }
       }),
     );
@@ -132,7 +135,7 @@ class _Found extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (found.suggestions.isEmpty)
+        if (all.open == 0)
           SettingsGroup(indent: ListMeasure.start, [
             SettingsLine(w.tidyNothing, detail: w.tidyNothingNote),
           ])
@@ -152,13 +155,23 @@ class _Found extends StatelessWidget {
                         : () => unawaited(_joinAll(context, spelled)),
                   ),
           ),
+        if (all.pairs case final pairs when pairs.isNotEmpty)
+          _Some(title: w.tidySameBook, [
+            for (final one in pairs) SameBookRow(books, one, live),
+          ]),
         for (final about in TidyAbout.values)
           if (found.toLookAt(about) case final some when some.isNotEmpty)
             _Some(title: tidyAsk(w, about), [
               for (final one in some) _line(context, one),
             ]),
-        if (found.done.isNotEmpty)
+        if (all.books.links case final links when links.isNotEmpty)
+          _Some(title: w.tidyByItself, footer: w.tidyByItselfNote, [
+            for (final one in links) SameBookLinked(books, one, live),
+          ]),
+        if (found.done.isNotEmpty || all.books.decisions.isNotEmpty)
           _Some(title: w.tidyDone, [
+            for (final one in all.books.decisions)
+              SameBookDone(books, one, live),
             for (final step in found.done) _step(context, step),
           ]),
       ],
@@ -189,9 +202,10 @@ class _Found extends StatelessWidget {
 }
 
 class _Some extends StatefulWidget {
-  const _Some(this.lines, {required this.title, this.action});
+  const _Some(this.lines, {required this.title, this.footer, this.action});
   final List<Widget> lines;
   final String title;
+  final String? footer;
   final Widget? action;
 
   @override
@@ -206,7 +220,7 @@ class _SomeState extends State<_Some> {
   Widget build(BuildContext context) {
     final lines = widget.lines;
     final whole = _all || lines.length <= _few + 1;
-    return SettingsGroup(title: widget.title, [
+    return SettingsGroup(title: widget.title, footer: widget.footer, [
       ...whole ? lines : lines.take(_few),
       if (!whole)
         ListAction(

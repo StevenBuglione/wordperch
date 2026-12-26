@@ -124,7 +124,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     description: None,
                     deprecated: false,
                     schema: Schema::Json(
-                        r#"{"type": "string", "enum": ["all", "reading", "unread", "finished"], "default": "all"}"#,
+                        r#"{"type": "string", "enum": ["all", "reading", "unread", "finished", "listening"], "default": "all"}"#,
                     ),
                 },
                 Parameter {

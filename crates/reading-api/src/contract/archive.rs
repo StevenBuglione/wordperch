@@ -49,7 +49,7 @@ where
     held("queue the book", R::mark(db, READER, BOOK, &queue(), NOW))?;
     let file = held(
         "export",
-        R::export(db, READER, "Ada", NOW, &checked, crate::export::Notebook::default()),
+        R::export(db, READER, "Ada", NOW, &checked, crate::export::Others::default()),
     )?;
     assert!(file.zip);
     assert_eq!(file.name, "wordperch-data.zip");
@@ -62,7 +62,7 @@ where
             "Ada",
             NOW,
             &options("json"),
-            crate::export::Notebook::default(),
+            crate::export::Others::default(),
         ),
     )?;
     assert!(!json.zip);

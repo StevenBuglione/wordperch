@@ -9,7 +9,15 @@ import '../../library_session.dart';
 import '../library_shelf.dart';
 import 'book_feed.dart';
 
-enum LibraryPart { added, all, series, authors, collections, finished }
+enum LibraryPart {
+  added,
+  all,
+  listening,
+  series,
+  authors,
+  collections,
+  finished,
+}
 
 sealed class LibraryView {
   const LibraryView();
@@ -96,7 +104,8 @@ class LibraryContents {
     PartView(:final part) => switch (part) {
       LibraryPart.added || LibraryPart.all => true,
       _ when shelf.missed.containsKey(_key(part)) => true,
-      LibraryPart.finished => shelf.tiles.containsKey('finished'),
+      LibraryPart.finished ||
+      LibraryPart.listening => shelf.tiles.containsKey(part.name),
       LibraryPart.series => shelf.series.isNotEmpty,
       LibraryPart.authors => shelf.authors.isNotEmpty,
       LibraryPart.collections => shelf.collections.isNotEmpty,
@@ -140,10 +149,10 @@ class LibraryContents {
       switch (view) {
         GenreView(:final name) => BookFeed(session, genre: name),
         PartView(part: LibraryPart.all) => BookFeed(session, sort: 'title'),
-        PartView(part: LibraryPart.finished) => BookFeed(
-          session,
-          status: 'finished',
-        ),
+        PartView(
+          part: final part && (LibraryPart.finished || LibraryPart.listening),
+        ) =>
+          BookFeed(session, status: part.name),
         _ => BookFeed(session),
       };
 
@@ -154,5 +163,6 @@ class LibraryContents {
     LibraryPart.authors => words.libraryAuthors,
     LibraryPart.collections => words.libraryCollections,
     LibraryPart.finished => words.libraryFilterFinished,
+    LibraryPart.listening => words.libraryFilterListening,
   };
 }

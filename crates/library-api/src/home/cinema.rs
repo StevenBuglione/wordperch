@@ -1,6 +1,7 @@
 use crate::catalog::states::{LibraryProgress, Located};
 use crate::catalog::sync::Arriving;
 use crate::notebook::Entry;
+use crate::recordings::Recording;
 use serde::Serialize;
 use std::collections::HashMap;
 use wordperch_core::db::Db;
@@ -70,6 +71,8 @@ pub struct Book {
     pub authors: Vec<Writer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_published: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recording: Option<Recording>,
     #[serde(skip)]
     pub offset: i32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -135,11 +138,26 @@ impl Book {
             cover_state: None,
             authors: Vec::new(),
             first_published: None,
+            recording: None,
             offset: summary.map_or(0, |s| s.offset),
             chapter_title: None,
             returning: None,
             started_in: None,
             estimate: false,
+        }
+    }
+
+    #[must_use]
+    pub fn recorded(self, recording: Recording) -> Self {
+        let heard = recording.alone || recording.latest;
+        Self {
+            progress_percent: if heard {
+                recording.percent.unwrap_or(0)
+            } else {
+                self.progress_percent
+            },
+            recording: Some(recording),
+            ..self
         }
     }
 

@@ -26,6 +26,7 @@ class BookMenuAnswers extends ChangeNotifier {
   BookKeep? keep;
 
   bool get _asks => !session.offline && !session.api.isDisplay;
+  bool get _text => !book.recorded;
 
   bool waitsFor(PairedScreen screen) => !_heard.containsKey(screen.id);
   RemoteNow? on(PairedScreen screen) => switch (_heard[screen.id]) {
@@ -43,7 +44,7 @@ class BookMenuAnswers extends ChangeNotifier {
 
   void ask() {
     if (keep == null) {
-      if (session.downloads case final downloads?) {
+      if (session.downloads case final downloads? when _text) {
         keep = BookKeep(downloads, book)..addListener(_tell);
       }
     } else {
@@ -53,7 +54,11 @@ class BookMenuAnswers extends ChangeNotifier {
       loansKnown = true;
       return;
     }
-    unawaited(askLoans());
+    if (_text) {
+      unawaited(askLoans());
+    } else {
+      loansKnown = true;
+    }
     unawaited(_askScreens());
   }
 

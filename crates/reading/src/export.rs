@@ -12,7 +12,7 @@ use crate::archive::{self, cell, int};
 use crate::text;
 
 use wordperch_reading_api::export::word_perch;
-pub use wordperch_reading_api::export::{File, Notebook, Options};
+pub use wordperch_reading_api::export::{File, Options, Others};
 
 pub fn options_checked(this: &Options) -> Result<Options> {
     let book_ok = this
@@ -105,11 +105,13 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     name: &str,
     now: i64,
     options: &Options,
-    notebook: Notebook,
+    others: Others,
 ) -> Result<File> {
     let o = options_checked(options)?;
+    let Others { notebook, recordings } = others;
     let mut names = archive::Names::new(db);
     let full = archive::archive::<L>(db, principal, now)?;
+    let full = archive::Archive { recordings, ..full };
     let mut archive = match &o.book {
         Some(book) => full.only(book),
         None => full,
@@ -200,6 +202,13 @@ fn reading_files<L: wordperch_reading_api::library::Library<wordperch_store::Sql
         "The chapters you completed, when, and how.",
         chapters_csv(archive),
     ));
+    if archive.recordings.iter().any(|recording| recording.place.is_some()) {
+        files.push((
+            "recordings.csv",
+            "Where you are in each audiobook.",
+            recordings_csv(archive),
+        ));
+    }
     if o.book.is_none() {
         let list = archive::goodreads(db, principal)?;
         files.push((
@@ -339,6 +348,28 @@ fn jdbc_string(value: rusqlite::types::ValueRef<'_>) -> String {
             String::from_utf8_lossy(t).into_owned()
         }
     }
+}
+
+fn recordings_csv(archive: &archive::Archive) -> String {
+    let mut csv = String::from("book,read_by,file,time,saved\n");
+    for recording in &archive.recordings {
+        let Some(place) = &recording.place else {
+            continue;
+        };
+        let seconds = place.at_ms.max(0) / 1_000;
+        let _ = writeln!(
+            csv,
+            "{},{},{},{}:{:02}:{:02},{}",
+            cell(&recording.title),
+            cell(recording.narrator.as_deref().unwrap_or("")),
+            i64::from(place.part) + 1,
+            seconds / 3_600,
+            seconds / 60 % 60,
+            seconds % 60,
+            java::instant(place.saved_at)
+        );
+    }
+    csv
 }
 
 fn chapters_csv(archive: &archive::Archive) -> String {

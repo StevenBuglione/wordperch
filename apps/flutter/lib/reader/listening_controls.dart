@@ -24,6 +24,8 @@ class ListeningControls extends StatelessWidget {
     required this.short,
     required this.gapY,
     this.bookmark,
+    this.credit,
+    this.bookLeft,
     this.lift = 1,
     super.key,
   }) : expanded = 1,
@@ -38,13 +40,16 @@ class ListeningControls extends StatelessWidget {
     required this.lift,
     required this.collapse,
     required bool hasBookmarks,
+    this.credit,
     super.key,
   }) : more = null,
+       bookLeft = null,
        contents = null,
        bookmark = hasBookmarks ? const SizedBox.square(dimension: 44) : null;
   final double expanded, collapse, lift;
   final HeardBook player;
   final String title;
+  final String? credit, bookLeft;
   final ValueChanged<BuildContext>? more;
   final VoidCallback? contents;
   final bool short;
@@ -106,6 +111,8 @@ class ListeningControls extends StatelessWidget {
     final mini = 1 - expanded;
     Widget surface(Widget child) =>
         d.readerChrome ? GlassSurface(overArtwork: true, child: child) : child;
+    final largeType = MediaQuery.textScalerOf(context).scale(1) > 1.28;
+    final lines = credit != null && largeType ? 2 : 1;
     final titles = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,7 +133,27 @@ class ListeningControls extends StatelessWidget {
             tracking: -.35,
             height: 1.26 - .11 * mini,
             color: Color.lerp(dim, ink, mini)!,
-            lines: 1,
+            lines: lines,
+          ),
+        if (credit case final credit? when expanded > 0)
+          ClipRect(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              heightFactor: expanded,
+              child: Opacity(
+                opacity: expanded,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: text(
+                    credit,
+                    15,
+                    tracking: -.2,
+                    color: dim,
+                    lines: lines,
+                  ),
+                ),
+              ),
+            ),
           ),
       ],
     );
@@ -202,7 +229,6 @@ class ListeningControls extends StatelessWidget {
     if (expanded == 0) {
       return heading;
     }
-    final largeType = MediaQuery.textScalerOf(context).scale(1) > 1.28;
     Widget reveal(double start, Widget child) {
       if (lift == 1) return child;
       final at = start + (largeType ? .07 : 0);
@@ -229,6 +255,7 @@ class ListeningControls extends StatelessWidget {
               child: ListeningTimeline(
                 p,
                 key: ObjectKey(p.stretch),
+                middle: bookLeft,
                 portrait: portrait,
                 height: portrait || d.short || d.sidePanels && compact
                     ? 44
@@ -344,7 +371,7 @@ class ListeningControls extends StatelessWidget {
                           tint: ink,
                         ),
                       )
-                    else
+                    else if (p is SpokenBook)
                       SizedBox.square(
                         dimension: 44,
                         child: WpGlyph(

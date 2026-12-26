@@ -1,5 +1,6 @@
 use workspace_hack as _;
 mod adding;
+mod audio;
 mod files;
 mod index;
 mod metadata;

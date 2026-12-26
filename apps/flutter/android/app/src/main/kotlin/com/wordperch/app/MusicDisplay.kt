@@ -12,9 +12,10 @@ import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.os.Bundle
 import io.flutter.plugin.common.MethodCall
 
-class MusicDisplay(private val context: Context, private val tell: (String) -> Unit) {
+class MusicDisplay(private val context: Context, private val tell: (String, Map<String, Any>) -> Unit) {
     private val notices = context.getSystemService(NotificationManager::class.java)
     private var session: MediaSession? = null
     private var shownBy: Int? = null
@@ -45,11 +46,18 @@ class MusicDisplay(private val context: Context, private val tell: (String) -> U
                 .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover)
                 .build(),
         )
+        val back = call.argument<String>("backLabel")
+        val ahead = call.argument<String>("aheadLabel")
+        val state = PlaybackState.Builder()
+        back?.let { state.addCustomAction("back", it, R.drawable.ic_listen_back_15) }
+        ahead?.let { state.addCustomAction("ahead", it, R.drawable.ic_listen_ahead_30) }
         val next = if (more) PlaybackState.ACTION_SKIP_TO_NEXT else 0L
+        val skips = if (back != null && ahead != null) SKIPS else 0L
         current.setPlaybackState(
-            PlaybackState.Builder()
+            state
                 .setActions(
-                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or next,
+                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+                        next or skips,
                 )
                 .setState(
                     if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
@@ -62,13 +70,15 @@ class MusicDisplay(private val context: Context, private val tell: (String) -> U
             NotificationChannel(CHANNEL, call.argument<String>("heading") ?: title, NotificationManager.IMPORTANCE_LOW),
         )
         val notice = notice(current, title, artist, playing)
+        back?.let { notice.addAction(action(R.drawable.ic_listen_back_15, it, "back")) }
         if (playing) {
             notice.addAction(action(R.drawable.ic_music_pause, call.argument("pauseLabel"), "pause"))
         } else {
             notice.addAction(action(R.drawable.ic_music_play, call.argument("playLabel"), "play"))
         }
         if (more) notice.addAction(action(R.drawable.ic_music_next, call.argument("nextLabel"), "next"))
-        val all = if (more) intArrayOf(0, 1) else intArrayOf(0)
+        ahead?.let { notice.addAction(action(R.drawable.ic_listen_ahead_30, it, "ahead")) }
+        val all = IntArray(1 + listOfNotNull(back, ahead).size + if (more) 1 else 0) { it }
         notice.setStyle(
             Notification.MediaStyle().setMediaSession(current.sessionToken).setShowActionsInCompactView(*all),
         )
@@ -106,8 +116,10 @@ class MusicDisplay(private val context: Context, private val tell: (String) -> U
         PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun press(name: String) {
-        if (shownBy != null) tell(name)
+    private fun press(name: String) = press(name, emptyMap())
+
+    private fun press(name: String, values: Map<String, Any>) {
+        if (shownBy != null) tell(name, values)
     }
 
     fun hide(id: Int) {
@@ -128,9 +140,15 @@ class MusicDisplay(private val context: Context, private val tell: (String) -> U
         override fun onPause() = press("pause")
         override fun onStop() = press("pause")
         override fun onSkipToNext() = press("next")
+        override fun onRewind() = press("back")
+        override fun onFastForward() = press("ahead")
+        override fun onSeekTo(place: Long) = press("seek", mapOf("seek" to place / 1000.0))
+        override fun onCustomAction(name: String, extras: Bundle?) = press(name)
     }
 
     private companion object {
         const val CHANNEL = "music"
+        const val SKIPS =
+            PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_REWIND or PlaybackState.ACTION_FAST_FORWARD
     }
 }

@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/front/seated_cover.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
 import 'package:wordperch_playground/reader/held_shape.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/player_seat.dart';
 import 'package:wordperch_playground/reader/portrait_dock.dart';
 import 'package:wordperch_playground/ui/cover_lift.dart';
 import 'package:wordperch_playground/ui/tones.dart';
@@ -170,14 +171,21 @@ void main() {
             open,
             13,
             rtl: rtl,
-            shape: shape,
+            seat: PlayerSeat(shape, heard: false),
           );
           expect(place.width / place.height, closeTo(shape, .001));
         }
       }
     }
     expect(
-      HeldShape.jacket(dock, card, 1, 13, rtl: false, shape: .675).size,
+      HeldShape.jacket(
+        dock,
+        card,
+        1,
+        13,
+        rtl: false,
+        seat: const PlayerSeat(.675, heard: false),
+      ).size,
       within(distance: .1, from: HeldCardSize.jacket.size),
     );
   });

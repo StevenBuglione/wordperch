@@ -4,6 +4,7 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/reader_exports.dart';
 import '../kit.dart';
+import '../ui/row_ring.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -45,22 +46,26 @@ class _OriginalFile extends State<OriginalFile> {
         : const WpGlyph(Icons.file_download_outlined);
     return Semantics(
       container: true,
-      child: ListTile(
-        contentPadding: phone ? EdgeInsets.zero : null,
-        leading: phone ? null : mark,
-        trailing: phone ? mark : null,
-        title: phone
-            ? text(w.libraryBookDownloadOriginal, 16, phone: PhoneText.body)
-            : Text(w.libraryBookDownloadOriginal),
-        subtitle: phone
-            ? text(
-                w.libraryBookOriginalNote,
-                14,
-                color: muted,
-                phone: PhoneText.second,
-              )
-            : Text(w.libraryBookOriginalNote),
-        onTap: busy ? null : download,
+      child: RowRing(
+        beyond: phone ? 12 : 0,
+        (focused) => ListTile(
+          onFocusChange: focused,
+          contentPadding: phone ? EdgeInsets.zero : null,
+          leading: phone ? null : mark,
+          trailing: phone ? mark : null,
+          title: phone
+              ? text(w.libraryBookDownloadOriginal, 16, phone: PhoneText.body)
+              : Text(w.libraryBookDownloadOriginal),
+          subtitle: phone
+              ? text(
+                  w.libraryBookOriginalNote,
+                  14,
+                  color: muted,
+                  phone: PhoneText.second,
+                )
+              : Text(w.libraryBookOriginalNote),
+          onTap: busy ? null : download,
+        ),
       ),
     );
   }

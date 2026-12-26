@@ -413,7 +413,7 @@ class _CouchPlayerState extends State<CouchPlayer>
             left: time.left,
             lit: true,
             mark: Colors.white,
-            still: false,
+            paused: false,
           ),
         ),
       ],
