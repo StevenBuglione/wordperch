@@ -122,7 +122,7 @@ class _KavitaMoveState extends State<KavitaMove> {
             (
               w.adminReplaceSummary(
                 libraries,
-                '${review['version']}',
+                '${review['version']}'.replaceFirst(RegExp('^v'), ''),
                 shownNumber(context, libraries),
               ),
               tones.secondary,
