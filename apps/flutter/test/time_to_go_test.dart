@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/domain/about_time.dart';
 import 'package:wordperch_playground/domain/reading_pace.dart';
+import 'package:wordperch_playground/reader/book_overview.dart';
 import 'package:wordperch_playground/reader/front/couch/here_time.dart';
 import 'package:wordperch_playground/reader/front/home_opening.dart';
 import 'package:wordperch_playground/reader/front/reading_length.dart';
@@ -50,6 +52,32 @@ void main() {
     );
     expect(HereTime.of(context, book)!.time, '28m');
     expect(HereTime.listening(context, book)!.time, '42m');
+  });
+
+  testWidgets('the page of a finished book says when it was finished', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: const [Locale('en')],
+        localizationsDelegates: const [
+          ReaderStringsDelegate(),
+          DefaultMaterialLocalizations.delegate,
+          DefaultWidgetsLocalizations.delegate,
+        ],
+        home: Material(
+          child: BookProgress(
+            Details.fromJson({
+              'book': {..._place, 'finishedAt': 1798260905, 'status': null},
+              'chapters': <Object>[],
+            }),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.textContaining('Finished '), findsOneWidget);
+    expect(find.textContaining('left'), findsNothing);
   });
 
   test('a place inside a chapter comes to the same time either way', () {

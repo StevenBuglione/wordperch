@@ -10,6 +10,7 @@ import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'front/reading_length.dart';
 import 'i18n/language.dart';
 import 'reading_time.dart';
 
@@ -157,10 +158,12 @@ class BookProgress extends StatelessWidget {
     final book = detail.book;
     final d = displayOf(context);
     final w = context.words;
-    final time = book.chapter == null
+    final ended = book.finishedAt;
+    final time = book.chapter == null || ended != null
         ? null
         : StyleScope.pace(context).minutes(book.wordsLeft, book.minutesLeft);
     final label = [
+      if (ended != null) finishedOn(context, ended),
       w.readSoFar(book),
       if (time != null) bookTimeLeft(w, time),
     ].join(', ');
