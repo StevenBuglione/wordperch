@@ -11,13 +11,14 @@ import '../library_session.dart';
 import '../tv_link.dart' show wayNamed, wayWord;
 
 class RemoteDesk extends ChangeNotifier {
-  RemoteDesk(this.session, this.id) {
+  RemoteDesk(this.session, this.id, {this.page = true}) {
     session.tvs.lookClosely(_news);
     _shown = session.tvs.named(id);
     _page(on: true);
   }
 
   void _page({required bool on}) {
+    if (!page) return;
     final offer = session.tvOffer;
     scheduleMicrotask(() => offer.pageOpened(on: on));
   }
@@ -26,6 +27,7 @@ class RemoteDesk extends ChangeNotifier {
   static const _guessLasts = Duration(milliseconds: 1800);
 
   final LibrarySession session;
+  final bool page;
   String id;
   late final _remote = RemoteControl(session.api);
   RemoteNow? _shown;
@@ -177,7 +179,7 @@ class RemoteDesk extends ChangeNotifier {
     if (field != null) await send('submit:${field.id}');
   }
 
-  Future<void Function()?> bringHere() async {
+  Future<void Function()?> bringHere({ReadingWay? way}) async {
     final shown = _shown;
     if (leaving || shown == null || !shown.reading) return null;
     leaving = true;
@@ -199,7 +201,7 @@ class RemoteDesk extends ChangeNotifier {
     final place = kept != null || here.href == null
         ? null
         : '${here.href}#${here.offset ?? 0}';
-    final move = HeldMove.of(wayNamed(here.mode));
+    final move = HeldMove.of(way ?? wayNamed(here.mode));
     return () => session.readFrom?.call(book, place: place, way: move);
   }
 

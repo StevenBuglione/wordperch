@@ -452,7 +452,9 @@ class TvLink {
 
   Future<void> _open(String id, ReadingWay? way) async {
     final here = controls.value;
-    if (here == null || here.now.book != id) return open(id, way);
+    if (here == null || here.now.book != id || current == null) {
+      return open(id, way);
+    }
     await _catchUp(here.r);
     if (way != null) here.turnTo(way);
   }
@@ -473,7 +475,9 @@ class TvLink {
       guest.leave();
     }
     final here = controls.value;
-    if (here == null || _covered) return;
+    if (here == null) return;
+    final asking = here.r.openOver.asking.value;
+    if (_covered && !(asking && word == 'play')) return;
     switch (word) {
       case 'next':
         here.nextPage();

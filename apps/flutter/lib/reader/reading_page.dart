@@ -82,6 +82,7 @@ import 'tv/ends.dart';
 import 'tv/more.dart';
 import 'tv/print.dart';
 import 'tv/themes.dart';
+import 'tv/two_places.dart';
 import 'tv_controls.dart';
 import 'tv_places.dart';
 import 'two_places.dart';
@@ -400,6 +401,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.turns.acts?.leave(TurnChoice.stay);
       return;
     }
+    if (tvPlaces?.goBack() ?? false) return;
     if (r?.cancelSeek case final cancel?) {
       cancel();
       return;
@@ -522,8 +524,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         tvPlaces = TvPlaces(
           r,
           active,
-          () => offerFurther(context, r),
+          (there) => askWhichOfTwo(context, r, there),
           followed: (place) => sayFollowed(context, r, place),
+          went: () => toast(context, context.words.tvPlaceBackReturns),
+          failed: (e) => toast(context, humanError(e)),
         );
         final tv = tvControls = TvControls(
           r,
@@ -531,6 +535,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           places: places,
           voice: listener,
         );
+        tvPlaces!.goOn = tv.play;
         _ends = TvEnds(
           context,
           widget.session,
