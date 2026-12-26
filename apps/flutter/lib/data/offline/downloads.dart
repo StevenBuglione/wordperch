@@ -487,6 +487,7 @@ class Downloads {
         if (!_active || (await Accounts(api).me()).id != reader || !_active) {
           return sent;
         }
+        if (book.unnamed && remote != null && book.beyond(remote)) continue;
         final expected = book.expectedRevision(remote);
         var current = remote;
         if (expected != null) {

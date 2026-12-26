@@ -55,17 +55,27 @@ class SavedBooks {
   List<SavedEntry> _dropUnnamed(Bucket bucket) {
     if (bucket[_whose] != null || bucket[_listed] == null) return const [];
     final entries = _decode(bucket[_index]);
+    if (entries.isEmpty) return const [];
     final unnamed = entries.where((e) => !e.waiting).toList();
-    if (unnamed.isEmpty) return const [];
-    if (bucket[_reader] == owner) bucket[_dropped] = '1';
+    if (unnamed.isNotEmpty && bucket[_reader] == owner) bucket[_dropped] = '1';
     entries.removeWhere(unnamed.contains);
     bucket[_index] = entries.isEmpty
         ? null
-        : jsonEncode([for (final entry in entries) entry.data]);
+        : jsonEncode([
+            for (final entry in entries) {...entry.data, 'placeUnnamed': true},
+          ]);
     return unnamed;
   }
 
-  Future<bool> connect() async {
+  Future<void>? _connecting;
+
+  Future<bool> connect() {
+    final connecting = _connect();
+    _connecting = connecting.then((_) {}, onError: (Object _) {});
+    return connecting;
+  }
+
+  Future<bool> _connect() async {
     var restored = false;
     await store.sendInTurn('books', () async {
       var left = const <SavedEntry>[];
@@ -98,6 +108,7 @@ class SavedBooks {
   }
 
   Future<T> _run<T>(Future<T> Function(List<SavedEntry> entries) work) async {
+    await _connecting;
     late T result;
     await store.sendInTurn('books', () async {
       String? raw;
@@ -144,7 +155,11 @@ class SavedBooks {
     if (entry == null) return null;
     final source = await files.read('book-${entry.id}');
     if (source == null) return null;
-    final copy = SavedCopy(jsonDecode(source) as Json, files);
+    final copy = SavedCopy(
+      jsonDecode(source) as Json,
+      files,
+      unnamed: entry.unnamed,
+    );
     if (copy.id != entry.id ||
         copy.edition != entry.edition ||
         copy.manifest['editionId'] != entry.edition) {
@@ -178,6 +193,7 @@ class SavedBooks {
     String edition,
     Checkpoint value, {
     required bool waiting,
+    bool unnamed = false,
     Checkpoint? replacing,
   }) => _run((entries) async {
     final index = entries.indexWhere((e) => e.id == id && e.edition == edition);
@@ -189,6 +205,7 @@ class SavedBooks {
     }
     if (replacing == null &&
         copy.waiting &&
+        !copy.unnamed &&
         copy.place!.revision > value.revision) {
       return false;
     }
@@ -199,6 +216,7 @@ class SavedBooks {
     entries[index] = SavedEntry({
       ...entries[index].data,
       'placeUnsent': waiting,
+      'placeUnnamed': waiting && unnamed,
     });
     await _replace(id, source, entries);
     return true;
