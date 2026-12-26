@@ -123,6 +123,7 @@ class _HomeTrailerState extends State<HomeTrailer>
     if (!_seenHere || _away) return _run.leave(at: TrailerSight.hidden);
     if (!_front) return _run.leave(at: TrailerSight.leaving);
     _run.card(
+      widget.book.id,
       session.trailers.workOf(widget.book.id),
       allowed:
           widget.light.hasFocus &&

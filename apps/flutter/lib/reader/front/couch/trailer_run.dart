@@ -18,7 +18,7 @@ class TrailerRun extends ChangeNotifier {
   static const _patience = Duration(seconds: 12);
 
   final _broken = <String>{};
-  String? _work;
+  String? _book, _work;
   Timer? _waiting;
   TrailerSight _sight = TrailerSight.hidden;
   bool _allowed = false, _played = false, _open = false, _gone = false;
@@ -26,10 +26,11 @@ class TrailerRun extends ChangeNotifier {
 
   TrailerSight get sight => _sight;
 
-  void card(String? work, {required bool allowed}) {
-    final other = work != _work;
+  void card(String book, String? work, {required bool allowed}) {
+    final other = book != _book || work != _work;
     if (other) {
       _stop(at: TrailerSight.leaving);
+      _book = book;
       _work = work;
       _played = false;
     }

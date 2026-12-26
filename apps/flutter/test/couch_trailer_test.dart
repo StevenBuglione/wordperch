@@ -215,6 +215,28 @@ void main() {
     expect(share(couch), 1);
   });
 
+  sofa(
+    'the next card plays the film they share',
+    (couch) async {
+      await rested(couch);
+      for (var i = 0; i < 12; i++) {
+        if (find.text('The Lamp').evaluate().length > 1) break;
+        await couch.press(Remote.arrowRight);
+      }
+      await couch.settle(40);
+      expect(host.opened, hasLength(2));
+      expect(share(couch), 1);
+    },
+    replies: {
+      ..._replies(),
+      _trailers: {
+        'books': [
+          for (final id in ['1', '2']) {'book': id, 'work': 'film-1'},
+        ],
+      },
+    },
+  );
+
   sofa('opening the book stops it', (couch) async {
     await rested(couch);
     await couch.press(Remote.select);
