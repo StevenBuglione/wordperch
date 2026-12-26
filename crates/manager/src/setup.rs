@@ -98,6 +98,7 @@ impl<H: Host> Installer<H> {
         }
         match self.set_reach(request, guide)? {
             Secured::Settled => {}
+            Secured::TurnedOff => state.notes.push(crate::secure::left_behind()),
             Secured::GaveUp(problem) => {
                 let message = format!(
                     "{} {} Until then the server works on this computer.",

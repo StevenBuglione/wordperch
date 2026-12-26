@@ -13,8 +13,8 @@ use common::tailnet::{Next, ORIGIN, SIGN_IN};
 use common::{Home, build, unsigned};
 use wordperch_address_api::{Phase, Reach, Trouble};
 use wordperch_manager_api::{
-    Books, Check, Code, Condition, Finding, Guide, Kind, Manager as _, Need, Part, PartState, Progress, Removal, Setup,
-    SetupState, Shelves, Tailscale, Watch,
+    Books, Check, Code, Condition, Finding, Guide, Kind, Manager as _, Need, Note, Part, PartState, Progress, Removal,
+    Setup, SetupState, Shelves, Tailscale, Watch,
 };
 
 #[derive(Default)]
@@ -379,6 +379,14 @@ fn turning_it_off_and_uninstalling_leave_nothing_behind() {
     let state = home.manager().setup(&off, &()).unwrap();
     assert!(state.address.unwrap().starts_with("http://"));
     assert!(!home.holds_address());
+    let points = |notes: &[Note]| {
+        notes
+            .iter()
+            .any(|note| note.message.contains("https://login.tailscale.com/admin/machines"))
+    };
+    assert!(points(&state.notes), "{:?}", state.notes);
+    let again = home.manager().setup(&off, &()).unwrap();
+    assert!(!points(&again.notes), "it was off already");
 
     home.tailscale(&[(1, Next::Is(Phase::Ready))]);
     let on = Setup {
@@ -402,7 +410,8 @@ fn turning_it_off_and_uninstalling_leave_nothing_behind() {
         confirmed: Some("wordperch".to_owned()),
         dry_run: false,
     };
-    home.manager().uninstall(&gone).unwrap();
+    let change = home.manager().uninstall(&gone).unwrap();
+    assert!(points(&change.notes), "{:?}", change.notes);
     assert_eq!(home.turns().last(), Some(&None), "it signs out first");
     assert!(!home.root().exists());
 }
