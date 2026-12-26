@@ -7,9 +7,9 @@ use super::server::{PAGE, Server};
 use super::{CHANGED, FEW_BOOKS, each_once, found, ids, page, places, rest};
 
 const LIMITED: usize = 1;
-const MARKED: &str = "Quokka";
+pub(super) const MARKED: &str = "Quokka";
 
-fn series(library: &mut Library, name: &str, section: i32, ages: &[i32]) -> i32 {
+pub(super) fn series(library: &mut Library, name: &str, section: i32, ages: &[i32]) -> i32 {
     let id = library.add_series(&format!("{MARKED} {name}"), CHANGED[0]);
     for number in 1..ages.len() {
         library.add_book(id, &format!("{MARKED} {name} {}", number + 1), CHANGED[0]);
@@ -23,13 +23,13 @@ fn series(library: &mut Library, name: &str, section: i32, ages: &[i32]) -> i32 
     id
 }
 
-fn rate(server: &Server, id: i32, rating: Option<i32>) {
+pub(super) fn rate(server: &Server, id: i32, rating: Option<i32>) {
     server.kavita.change(|library| {
         library.series.iter_mut().find(|s| s.id == id).unwrap().rated = rating;
     });
 }
 
-fn listed_again(server: &Server) {
+pub(super) fn listed_again(server: &Server) {
     server.begin_refresh();
     server.get(LIMITED, "books");
     server.until("both readers are listed again", || {
@@ -37,7 +37,7 @@ fn listed_again(server: &Server) {
     });
 }
 
-fn library_of_mixed_ratings() -> Library {
+pub(super) fn library_of_mixed_ratings() -> Library {
     let mut library = Library::generate(FEW_BOOKS, 77);
     series(&mut library, "Unrated", 1, &[0, 0]);
     series(&mut library, "Young", 1, &[3, 0]);
