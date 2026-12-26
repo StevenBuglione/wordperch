@@ -1251,28 +1251,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.elsewhere.turned();
   }
 
-  Widget settings({String? initial, SettingsStart? start}) => ReaderSettings(
-    initial: initial,
-    start: start,
-    session,
-    open: open,
-    notebook: () {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      tab(Destination.notebook, reopen: true);
-    },
-    header: SettingsHeader(
-      session: session,
-      select: (next) => tab(next, reopen: true),
-      open: open,
-      homeTab: homeTab,
-      notebookTab: notebookTab,
-      askFromBar: askFromBar,
-      profile: profile,
-    ),
-  );
+  Widget settings({String? initial, SettingsStart? start}) =>
+      displayOf(context).couch
+      ? CouchSettings(session, leave: widget.exit)
+      : ReaderSettings(session, initial: initial, start: start, open: open);
 
-  Future<void> couchSettings() =>
-      showPage<void>(context, CouchSettings(session, leave: widget.exit));
+  Future<void> couchSettings() => showPage<void>(context, settings());
 
   Widget framedSettings([SettingsStart? start]) => CollectionDock.browse(
     context,
