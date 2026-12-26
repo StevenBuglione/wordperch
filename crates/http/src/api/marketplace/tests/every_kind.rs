@@ -8,7 +8,7 @@ use super::*;
 
 type Host = <crate::Tested as crate::Services>::PluginHost;
 
-const SAMPLES: [&str; 3] = ["hello-talk", "hello-music", "hello-voice"];
+const SAMPLES: [&str; 4] = ["hello-talk", "hello-music", "hello-video", "hello-voice"];
 
 const fn example(kind: Kind) -> &'static str {
     match kind {
@@ -19,6 +19,7 @@ const fn example(kind: Kind) -> &'static str {
         Kind::Music => "hello-music",
         Kind::BackupStorage => S3_STORAGE,
         Kind::Facts => "wikipedia",
+        Kind::Video => "hello-video",
     }
 }
 
@@ -42,6 +43,7 @@ async fn works(world: &World, host: &Host, kind: Kind, id: &str) -> bool {
             };
             host.backup_storage(id, &place).is_ok()
         }
+        Kind::Video => host.video().iter().any(|one| one.id == id),
         Kind::Facts => host.sources().iter().any(|one| one.introduction().id == id),
     }
 }
@@ -115,6 +117,7 @@ async fn installed(world: &World, id: &str) {
 #[tokio::test]
 async fn a_plugin_of_every_kind_is_listed_and_can_be_turned_off_and_removed() {
     let world = World::new(passing()).await;
+    crate::api::plugins::with_drafts(&world.server).await;
     let host = world.server.plugin_host().await.unwrap();
     host.set_developer(true).await.unwrap();
     assert_eq!(

@@ -1,0 +1,108 @@
+use rusqlite::types::Value;
+use rusqlite::{Connection, OptionalExtension as _, Row, params_from_iter};
+use wordperch_store::{CachedReads as _, Error, Result};
+use wordperch_video_api::{File, FilePlace, Kind, Shown, Subject, Trailer, Viewer, WithTrailer};
+
+use crate::links::works_of;
+
+const VISIBLE: &str = "FROM screen_copies c
+    JOIN screen_works w ON w.id=c.work
+    JOIN video_items f ON f.source=c.source AND f.item=c.item
+    JOIN video_items t ON t.source=c.source AND t.parent=c.item AND t.kind='CLIP' AND t.clip='TRAILER'
+    JOIN video_versions v ON v.source=t.source AND v.item=t.item
+    WHERE EXISTS(SELECT 1 FROM video_access a
+            WHERE a.principal_id=?1 AND a.source=t.source AND a.section IN ('', t.section))
+        AND t.source IN (SELECT value FROM json_each(?2))
+        AND (?3 IS NULL OR ?3 > COALESCE(
+            (SELECT max(o.minimum_age) FROM screen_copies s JOIN video_items o ON o.source=s.source AND o.item=s.item
+             WHERE s.work=w.id AND o.minimum_age IS NOT NULL),
+            t.minimum_age, CASE WHEN ?4 THEN 0 ELSE 255 END))";
+
+fn asked(viewer: Viewer<'_>, more: &[&str]) -> Result<Vec<Value>> {
+    let sources =
+        serde_json::to_string(viewer.sources).map_err(|_| Error::Internal("the video sources could not be named"))?;
+    let mut values = vec![
+        viewer.reader.to_owned().into(),
+        sources.into(),
+        viewer.ages.map(|ages| i64::from(ages.below)).into(),
+        i64::from(viewer.ages.is_none_or(|ages| ages.unknown)).into(),
+    ];
+    values.extend(more.iter().map(|text| Value::from((*text).to_owned())));
+    Ok(values)
+}
+
+fn trailer_row(row: &Row<'_>) -> rusqlite::Result<Trailer> {
+    Ok(Trailer {
+        source: row.get(0)?,
+        item: row.get(1)?,
+        file: File {
+            version: row.get(2)?,
+            place: FilePlace {
+                folder: row.get(3)?,
+                path: row.get(4)?,
+                stamp: row.get(5)?,
+            },
+        },
+    })
+}
+
+pub(crate) fn trailer(db: &Connection, viewer: Viewer<'_>, work: &str) -> Result<Option<Trailer>> {
+    let query = format!(
+        "SELECT t.source, t.item, v.version, v.folder, v.path, v.stamp {VISIBLE} AND w.id=?5
+         ORDER BY t.source, t.title, t.item, v.version LIMIT 1"
+    );
+    let values = params_from_iter(asked(viewer, &[work])?);
+    Ok(db.query_row_cached(&query, values, trailer_row).optional()?)
+}
+
+pub(crate) fn films(db: &Connection, viewer: Viewer<'_>, subjects: &[Subject]) -> Result<Vec<Shown>> {
+    let mut out: Vec<Shown> = Vec::new();
+    for subject in subjects {
+        for (_, relation, work) in works_of(db, subject)? {
+            if out.iter().any(|shown| shown.work == work.id) {
+                continue;
+            }
+            out.push(Shown {
+                trailer: trailer(db, viewer, &work.id)?.is_some(),
+                work: work.id,
+                title: work.title,
+                year: work.year,
+                series: work.kind == Kind::Series,
+                relation,
+            });
+        }
+    }
+    Ok(out)
+}
+
+pub(crate) fn books(db: &Connection, viewer: Viewer<'_>) -> Result<Vec<WithTrailer>> {
+    let mut query = db.prepare_cached(&format!(
+        "WITH shown(work) AS MATERIALIZED (SELECT DISTINCT w.id {VISIBLE}),
+         linked AS (SELECT * FROM screen_links WHERE state='CONFIRMED' AND work IN (SELECT work FROM shown)),
+         found(book, work, own, at) AS (
+             SELECT COALESCE(a.work_id, l.book_work), l.work, 0, l.decided_at FROM linked l
+             LEFT JOIN work_alias a ON a.alias=l.book_work WHERE l.book_work IS NOT NULL
+             UNION ALL
+             SELECT b.book_id, l.work, 1, l.decided_at FROM linked l JOIN catalog_book b
+                 ON b.connection_id=l.connection_id AND b.upstream_series=l.book_series
+             WHERE NOT EXISTS (SELECT 1 FROM shown_series s WHERE s.copy_id=b.copy_id)
+             UNION ALL
+             SELECT b.book_id, l.work, 1, l.decided_at FROM linked l JOIN shown_series s
+                 ON s.connection_id=l.connection_id AND s.upstream_series=l.book_series
+             JOIN catalog_book b ON b.copy_id=s.copy_id)
+         SELECT DISTINCT book, first_value(work) OVER (PARTITION BY book ORDER BY own, at, work) FROM found ORDER BY 1"
+    ))?;
+    let rows = query.query_map(params_from_iter(asked(viewer, &[])?), |row| {
+        Ok(WithTrailer {
+            book: row.get(0)?,
+            work: row.get(1)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn may_go_on(db: &Connection, viewer: Viewer<'_>, trailer: &Trailer) -> Result<bool> {
+    let query = format!("SELECT EXISTS(SELECT 1 {VISIBLE} AND t.source=?5 AND t.item=?6 AND v.version=?7)");
+    let values = asked(viewer, &[&trailer.source, &trailer.item, &trailer.file.version])?;
+    Ok(db.query_row_cached(&query, params_from_iter(values), |row| row.get(0))?)
+}

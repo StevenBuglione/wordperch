@@ -10,6 +10,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         .or_else(|| provider_conflicts(code))
         .or_else(|| refused_input(code))
         .or_else(|| music(code))
+        .or_else(|| screen(code))
         .or_else(|| notebook(code))
         .or_else(|| unreadable_books(code))
         .or_else(|| refused_requests(code))
@@ -345,6 +346,17 @@ fn music(code: &str) -> Option<u16> {
         "music_source_not_found" | "plugin_folder_not_found" | "source_not_found" | "step_not_found" => 404,
         "plugin_folder_overlaps" | "too_many_plugin_folders" => 409,
         "plugin_folder_unavailable" | "invalid_music_choice" | "invalid_music_request" => 422,
+        _ => return None,
+    })
+}
+
+fn screen(code: &str) -> Option<u16> {
+    Some(match code {
+        "video_not_allowed" => 403,
+        "video_not_found" | "screen_film_not_found" | "screen_link_not_found" => 404,
+        "video_source_off" | "video_not_signed_in" | "video_cannot_play" | "screen_already_linked" => 409,
+        "video_too_many_playing" => 429,
+        "video_unreachable" => 503,
         _ => return None,
     })
 }

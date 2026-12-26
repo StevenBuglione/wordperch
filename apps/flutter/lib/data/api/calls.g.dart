@@ -2744,6 +2744,70 @@ final class ApiCalls {
     return _decode(() => MusicFollowed.fromJson(_json(reply) as Json));
   }
 
+  Future<ScreenLinks> adminScreenLinks({required String book, String? reader}) async {
+    final reply = await api.call(Operation.adminScreenLinks, query: {'book': book}, reader: reader);
+    return _decode(() => ScreenLinks.fromJson(_json(reply) as Json));
+  }
+
+  Future<ScreenLinks> adminScreenLinkAdd({required ScreenLinkNew body, String? reader}) async {
+    final reply = await api.call(Operation.adminScreenLinkAdd, body: body.toJson(), reader: reader);
+    return _decode(() => ScreenLinks.fromJson(_json(reply) as Json));
+  }
+
+  Future<ScreenLinks> adminScreenLinkChange({required String link, required String book, required ScreenLinkChange body, String? reader}) async {
+    final reply = await api.call(Operation.adminScreenLinkChange, path: {'link': link}, query: {'book': book}, body: body.toJson(), reader: reader);
+    return _decode(() => ScreenLinks.fromJson(_json(reply) as Json));
+  }
+
+  Future<ScreenLinks> adminScreenLinkRemove({required String link, required String book, String? reader}) async {
+    final reply = await api.call(Operation.adminScreenLinkRemove, path: {'link': link}, query: {'book': book}, reader: reader);
+    return _decode(() => ScreenLinks.fromJson(_json(reply) as Json));
+  }
+
+  Future<ScreenFilms> adminScreenFilms({String? words, String? reader}) async {
+    final reply = await api.call(Operation.adminScreenFilms, query: {'words': ?words}, reader: reader);
+    return _decode(() => ScreenFilms.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminVideo> getAdminVideo({String? reader}) async {
+    final reply = await api.call(Operation.getAdminVideo, reader: reader);
+    return _decode(() => AdminVideo.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminVideo> setAdminVideoReaders({required String source, required VideoReaders body, String? reader}) async {
+    final reply = await api.call(Operation.setAdminVideoReaders, path: {'source': source}, body: body.toJson(), reader: reader);
+    return _decode(() => AdminVideo.fromJson(_json(reply) as Json));
+  }
+
+  Future<BookScreen> getBookScreen({required String book, String? reader}) async {
+    final reply = await api.call(Operation.getBookScreen, path: {'book': book}, reader: reader);
+    return _decode(() => BookScreen.fromJson(_json(reply) as Json));
+  }
+
+  Future<VideoPlay> playVideo({required String work, required VideoPlayRequest body, String? reader}) async {
+    final reply = await api.call(Operation.playVideo, path: {'work': work}, body: body.toJson(), reader: reader);
+    return _decode(() => VideoPlay.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> playPart({required String part, String? ticket, String? reader}) async {
+    return api.call(Operation.playPart, path: {'part': part}, query: {'ticket': ?ticket}, reader: reader);
+  }
+
+  Future<BookScreen> displayBookScreen({required String book, String? reader}) async {
+    final reply = await api.call(Operation.displayBookScreen, path: {'book': book}, reader: reader);
+    return _decode(() => BookScreen.fromJson(_json(reply) as Json));
+  }
+
+  Future<BookTrailers> displayTrailers({String? reader}) async {
+    final reply = await api.call(Operation.displayTrailers, reader: reader);
+    return _decode(() => BookTrailers.fromJson(_json(reply) as Json));
+  }
+
+  Future<VideoPlay> displayVideoPlay({required String work, required VideoPlayRequest body, String? reader}) async {
+    final reply = await api.call(Operation.displayVideoPlay, path: {'work': work}, body: body.toJson(), reader: reader);
+    return _decode(() => VideoPlay.fromJson(_json(reply) as Json));
+  }
+
   Future<VoiceService> getAdminVoice({String? reader}) async {
     final reply = await api.call(Operation.getAdminVoice, reader: reader);
     return _decode(() => VoiceService.fromJson(_json(reply) as Json));
@@ -3506,6 +3570,18 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.getMeBookMusic, 200) => BookMusic.fromJson(json as Json),
     (Operation.setMeBookMusic, 200) => BookMusic.fromJson(json as Json),
     (Operation.followMeBookMusic, 200) => MusicFollowed.fromJson(json as Json),
+    (Operation.adminScreenLinks, 200) => ScreenLinks.fromJson(json as Json),
+    (Operation.adminScreenLinkAdd, 200) => ScreenLinks.fromJson(json as Json),
+    (Operation.adminScreenLinkChange, 200) => ScreenLinks.fromJson(json as Json),
+    (Operation.adminScreenLinkRemove, 200) => ScreenLinks.fromJson(json as Json),
+    (Operation.adminScreenFilms, 200) => ScreenFilms.fromJson(json as Json),
+    (Operation.getAdminVideo, 200) => AdminVideo.fromJson(json as Json),
+    (Operation.setAdminVideoReaders, 200) => AdminVideo.fromJson(json as Json),
+    (Operation.getBookScreen, 200) => BookScreen.fromJson(json as Json),
+    (Operation.playVideo, 200) => VideoPlay.fromJson(json as Json),
+    (Operation.displayBookScreen, 200) => BookScreen.fromJson(json as Json),
+    (Operation.displayTrailers, 200) => BookTrailers.fromJson(json as Json),
+    (Operation.displayVideoPlay, 200) => VideoPlay.fromJson(json as Json),
     (Operation.getAdminVoice, 200) => VoiceService.fromJson(json as Json),
     (Operation.setAdminVoice, 200) => VoiceService.fromJson(json as Json),
     (Operation.setAdminVoiceFirst, 200) => VoiceService.fromJson(json as Json),
