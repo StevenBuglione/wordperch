@@ -17,6 +17,7 @@
 #            on a generated library of 20,000 books against each path's ceiling (rust-gate large-run)
 # server, compare and perf start as soon as the binaries and the reader exist. Everything else waits for those, so ship
 # and android, which nobody waits for, leave the processors to them at first. They run even if the binaries fail.
+# flutter, ship, android and files also give way to the others whenever both want a processor.
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -32,13 +33,14 @@ touch "$work/started"   # outputs must be newer than this (the folder itself cha
 
 # A lane runs its commands in order and stops at the first failure. It records how long each took and its result.
 lane() {
-  local name=$1; shift
+  local name=$1 way=(); shift
+  [[ $name != @(flutter|ship|android|files) ]] || way=(nice -n 5)
   (
     set +e
     lane_start=$SECONDS
     for command in "$@"; do
       start=$SECONDS
-      bash -c "$command"
+      "${way[@]}" bash -c "$command"
       status=$?
       printf '== flutter-gate: %s took %ss\n' "$command" $((SECONDS - start))
       if (( status != 0 )); then
