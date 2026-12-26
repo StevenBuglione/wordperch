@@ -21,7 +21,8 @@ enum OwnerPlace {
   customPlugins('custom-plugins'),
   music('music'),
   address('address'),
-  updates('updates');
+  updates('updates'),
+  helpers('helpers');
 
   const OwnerPlace(this.path);
   final String path;
@@ -59,7 +60,7 @@ enum OwnerPlace {
     jobs,
     settings,
   ];
-  static const inPeople = [feedback];
+  static const inPeople = [feedback, helpers];
 
   bool get technical => this == advanced || inAdvanced.contains(this);
   OwnerPlace get onPhone => this == home ? advanced : this;
@@ -98,6 +99,7 @@ enum AdminTask {
     'adminMarkFeedback',
     'postAdminFeedbackIdReply',
   }),
+  helpers(OwnerPlace.helpers, {'adminHelpers', 'turnHelpers'}),
   addLibraries(OwnerPlace.libraries, {
     'adminLibraries',
     'adminLibraryAdd',

@@ -329,6 +329,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    session.speak(
+      Localizations.localeOf(context).languageCode,
+      StyleScope.pace(context).wpm,
+    );
     final paged = pagedNotes;
     if (paged && !wasPaged && notebookKey.currentState?.expanded == true) {
       olderNotes = true;
@@ -618,7 +622,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         unawaited(links.visit(widget.initial));
       }
     });
-    session.readBook = (book) => unawaited(read(book));
+    session
+      ..readBook = ((book) => unawaited(read(book)))
+      ..showBook = open;
     session.readFrom = (book, {place, way}) =>
         unawaited(read(book, place, null, false, null, null, null, null, way));
     session.takeHanded = (tv) =>

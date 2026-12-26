@@ -10,6 +10,7 @@ import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.TimeZone
 
 class ScreenBridge(private val activity: Activity, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "wordperch/screen")
@@ -28,6 +29,10 @@ class ScreenBridge(private val activity: Activity, messenger: BinaryMessenger) {
         when (call.method) {
             "stayOn" -> stayOn(call.arguments == true)
             "press" -> KEYS[call.arguments as? String]?.let { press(it, held = call.arguments == "hold") }
+            "zone" -> {
+                reply.success(TimeZone.getDefault().id)
+                return
+            }
             else -> {
                 reply.notImplemented()
                 return

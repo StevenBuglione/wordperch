@@ -15,6 +15,7 @@ import '../components.dart';
 import '../composer/hub.dart' show ChatHub;
 import '../cover_grid.dart';
 import '../device_style.dart';
+import '../helpers/on_home.dart';
 import '../i18n/language.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
@@ -318,6 +319,12 @@ class _FrontHomeState extends State<FrontHome> {
                     listen: home.canRead ? widget.listen : null,
                   ),
                 ?_return(),
+                if (home.helpers case final found? when !session.offline) ...[
+                  if (found.offer ?? false)
+                    HelperOffer(session, widget.details, book: home.featured),
+                  for (final helper in found.cards)
+                    HelperShelf(session, helper, widget.details),
+                ],
                 for (final section in _sections(context))
                   _spacesItself(section) ? section : _spaced(section),
               ]

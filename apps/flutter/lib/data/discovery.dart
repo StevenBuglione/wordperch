@@ -33,6 +33,7 @@ class Discovery {
         for (final c in result.catchUp ?? const <wire.CatchUp>[]) c.toJson(),
       ],
       highlight = result.highlight,
+      helpers = result.helpers,
       passageChapter = result.passage?.chapter,
       passage = result.passage?.text {
     List<CatalogBook> books(List<wire.HomeBook>? rows) => [
@@ -97,6 +98,7 @@ class Discovery {
   final Arrival? arriving;
   final List<Json> notes, catchUp;
   final wire.HomeHighlight? highlight;
+  final wire.HomeHelpers? helpers;
   final String? passage;
   final int? passageChapter;
   late final List<CatalogBook> upNext, titles, reading;
@@ -104,10 +106,11 @@ class Discovery {
   late final HomeReturn? returning;
   final groups = <String, List<BookRow>>{};
 
-  static Future<Discovery> load(Api api) async => Discovery(
-    await ApiCalls(
-      api,
-    ).readerHome(utcOffset: DateTime.now().timeZoneOffset.inMinutes),
+  static Future<Discovery> load(Api api, {String? language}) async => Discovery(
+    await ApiCalls(api).readerHome(
+      utcOffset: DateTime.now().timeZoneOffset.inMinutes,
+      language: language,
+    ),
   );
 }
 

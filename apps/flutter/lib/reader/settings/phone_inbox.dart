@@ -16,6 +16,8 @@ class PhoneInbox extends StatelessWidget {
     this.refresh,
     this.open,
     this.secure, {
+    required this.helper,
+    required this.pause,
     super.key,
   });
   final List<News> entries;
@@ -23,6 +25,8 @@ class PhoneInbox extends StatelessWidget {
   final RefreshCallback? refresh;
   final ValueChanged<String> open;
   final ValueChanged<News> secure;
+  final ValueChanged<String> helper;
+  final Future<void> Function(News item) pause;
 
   @override
   Widget build(BuildContext context) {
@@ -108,14 +112,47 @@ class PhoneInbox extends StatelessWidget {
                 leading: _NewsSymbol(row),
                 onTap: row.security
                     ? () => secure(row)
+                    : row.helper != null
+                    ? () => helper(row.helper!)
                     : id == null
                     ? null
                     : () => open(id),
+                below: row.helper == null ? null : _PauseHelper(row, pause),
               ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _PauseHelper extends StatelessWidget {
+  const _PauseHelper(this.row, this.pause);
+  final News row;
+  final Future<void> Function(News item) pause;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = context.words.helpersPauseOne(row.title);
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Press(
+        name,
+        () => pause(row),
+        Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          alignment: AlignmentDirectional.centerStart,
+          child: text(
+            name,
+            PhoneText.body.size,
+            tracking: -.3,
+            color: Tones.of(context).accent,
+          ),
+        ),
+        radius: UiCorner.small,
+        grow: false,
+      ),
     );
   }
 }
@@ -194,6 +231,7 @@ class _NewsSymbol extends StatelessWidget {
       'xray' => ('xray', Icons.center_focus_weak),
       'draft' => ('notes', Icons.edit_note_outlined),
       'loan' => ('connections', Icons.book_outlined),
+      'helper' => ('notes', Icons.lightbulb_outline),
       'security' => ('identity', Icons.shield_outlined),
       _ => ('feedback', Icons.mail_outline),
     };

@@ -10,6 +10,7 @@ import 'admin/backups.dart';
 import 'admin/common.dart';
 import 'admin/details.dart';
 import 'admin/feedback.dart';
+import 'admin/helpers.dart';
 import 'admin/home.dart';
 import 'admin/identity.dart';
 import 'admin/intelligence.dart';
@@ -234,6 +235,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.customPlugins => CustomPluginsBody(api),
       OwnerPlace.music => OwnerMusic(api, phone ? openPhone : move),
       OwnerPlace.address => SecureAddress(api),
+      OwnerPlace.helpers => OwnerHelpers(api),
       OwnerPlace.updates => ServerUpdates(api, phone ? openPhone : move),
     };
   }

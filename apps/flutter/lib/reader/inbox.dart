@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/discovery.dart';
+import '../data/helpers.dart' show HelperEdit;
 import '../data/reader_account.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
@@ -8,6 +11,8 @@ import 'account_controls.dart';
 import 'admin/common.dart' show dateAt;
 import 'components.dart';
 import 'devices/sign_in_notice.dart';
+import 'helpers/page.dart';
+import 'helpers/parts.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'settings/phone_feedback.dart';
@@ -49,6 +54,20 @@ class Inbox extends StatelessWidget {
           await account.seen();
           return account.inbox();
         });
+        void helper(String id) =>
+            unawaited(pushHelper<void>(c, HelperPage(session, id, open)));
+        Future<void> pause(News item) async {
+          try {
+            final done = await session.helpers.change(
+              item.helper!,
+              const HelperEdit(on: false),
+            );
+            if (c.mounted) toast(c, c.words.helpersPausedOne(done.name_));
+          } on Object catch (error) {
+            if (c.mounted) toast(c, helperProblem(c, error));
+          }
+        }
+
         if (displayOf(c).mobile) {
           return PhoneInbox(
             entries,
@@ -59,6 +78,8 @@ class Inbox extends StatelessWidget {
               await answerSecurityNotice(c, session, item);
               await refresh?.call();
             },
+            helper: helper,
+            pause: pause,
           );
         }
         if (entries.isEmpty) return Notice(context.words.clientYouReCaughtUp);
@@ -95,9 +116,13 @@ class Inbox extends StatelessWidget {
               subtitle: Text(
                 row.security ? '${row.body}\n${dateAt(c, row.at)}' : row.body,
               ),
-              trailing: id != null ? const WpGlyph(Icons.chevron_right) : null,
+              trailing: id != null || row.helper != null
+                  ? const WpGlyph(Icons.chevron_right)
+                  : null,
               onTap: row.security
                   ? () => answerSecurityNotice(c, session, row)
+                  : row.helper != null
+                  ? () => helper(row.helper!)
                   : id == null
                   ? null
                   : () => fromAccount(c, session, id, open),

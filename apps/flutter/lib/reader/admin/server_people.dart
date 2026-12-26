@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api/calls.g.dart';
 import '../../domain/server_glance.dart';
 import '../i18n/language.dart';
 import '../perch/look.dart';
@@ -59,7 +60,7 @@ class ServerPeople extends StatelessWidget {
             ),
           ),
           AdminLinkOffer(devices),
-          _PeopleLines(api, devices, () => open(OwnerPlace.feedback)),
+          _PeopleLines(api, devices, open),
           SettingsGroup([
             ListAction(
               w.readerInviteTitle,
@@ -124,10 +125,10 @@ class ServerPeople extends StatelessWidget {
 }
 
 class _PeopleLines extends StatefulWidget {
-  const _PeopleLines(this.api, this.devices, this.openMessages);
+  const _PeopleLines(this.api, this.devices, this.open);
   final Api api;
   final AdminDevices? devices;
-  final VoidCallback openMessages;
+  final ValueChanged<OwnerPlace> open;
 
   @override
   State<_PeopleLines> createState() => _PeopleLinesState();
@@ -137,6 +138,7 @@ class _PeopleLinesState extends State<_PeopleLines>
     with KeepsFresh<_PeopleLines> {
   int _unread = 0;
   int? _devices;
+  bool? _helpers;
 
   @override
   void initState() {
@@ -145,7 +147,16 @@ class _PeopleLinesState extends State<_PeopleLines>
   }
 
   @override
-  Future<void> look() async {
+  Future<void> look() => Future.wait([_glance(), _lookAtHelpers()]);
+
+  Future<void> _lookAtHelpers() async {
+    try {
+      final found = await ApiCalls(widget.api).adminHelpers();
+      if (mounted) setState(() => _helpers = found.on);
+    } on Object catch (_) {}
+  }
+
+  Future<void> _glance() async {
     try {
       final glance = ServerGlance.from(
         await widget.api.get(Operation.serverGlance),
@@ -174,7 +185,7 @@ class _PeopleLinesState extends State<_PeopleLines>
         OwnerPlace.feedback.title(w, phone: true),
         leading: const LiveTile(ServerPlace.messages),
         badge: _unread,
-        open: widget.openMessages,
+        open: () => widget.open(OwnerPlace.feedback),
       ),
       if (widget.devices case final devices?)
         SettingsLine(
@@ -188,6 +199,13 @@ class _PeopleLinesState extends State<_PeopleLines>
             await devices.open();
             await look();
           },
+        ),
+      if (_helpers case final on?)
+        SettingsLine(
+          w.helpersTitle,
+          value: on ? null : w.commonOff,
+          leading: const LiveTile(ServerPlace.helpers),
+          open: () => widget.open(OwnerPlace.helpers),
         ),
     ]);
   }

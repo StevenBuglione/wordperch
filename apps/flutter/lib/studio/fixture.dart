@@ -24,6 +24,7 @@ Api fixture({
     'notify.newBooks': 'inbox',
     'notify.xray': 'inbox',
     'notify.admin': 'inbox',
+    'notify.helpers': 'phone',
     'notify.quiet': '22-7',
     'notify.whileReading': 'hold',
     'notify.reminder': 'off',

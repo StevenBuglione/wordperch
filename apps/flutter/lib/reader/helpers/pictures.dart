@@ -1,0 +1,180 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/catalog.dart';
+import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
+import '../front/seated_cover.dart';
+import '../library_session.dart';
+
+class HelperPicture extends StatelessWidget {
+  const HelperPicture(
+    this.session, {
+    required this.example,
+    required this.books,
+    this.quote,
+    super.key,
+  });
+  final LibrarySession session;
+  final String? example;
+  final List<String> books;
+  final String? quote;
+
+  static const shape = Size(174, 148);
+
+  static const _grounds = {
+    'sunday-pick': (Color(0xff7b5bd6), Color(0xff35267a)),
+    'morning-line': (Color(0xffe59a4f), Color(0xffa3482f)),
+    'nearly-done': (Color(0xff4b6a9b), Color(0xff22334f)),
+  };
+  static const _plain = (Color(0xff6c6f7c), Color(0xff33353f));
+
+  CoverRef _book(String id) => CoverRef(id: id, title: '', named: false);
+
+  @override
+  Widget build(BuildContext context) {
+    final (light, dark) = _grounds[example] ?? _plain;
+    final covers = [for (final id in books) _book(id)];
+    return ExcludeSemantics(
+      child: MediaQuery.withNoTextScaling(
+        child: FittedBox(
+          child: Container(
+            width: shape.width,
+            height: shape.height,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [light, dark],
+              ),
+            ),
+            child: switch (example) {
+              'morning-line' => _Line(quote),
+              'nearly-done' when covers.isNotEmpty => _Nearly(
+                session,
+                covers.first,
+              ),
+              _ when covers.isNotEmpty => _Fan(session, covers),
+              'nearly-done' => const _Mark(Icons.schedule),
+              _ => const _Mark(Icons.lightbulb_outline),
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HelperTile extends StatelessWidget {
+  const HelperTile(this.picture, this.width, {this.radius, super.key});
+  final HelperPicture picture;
+  final double width;
+  final double? radius;
+
+  @override
+  Widget build(BuildContext context) => ClipRSuperellipse(
+    borderRadius: BorderRadius.circular(radius ?? UiCorner.group),
+    child: SizedBox(
+      width: width,
+      height: width * HelperPicture.shape.height / HelperPicture.shape.width,
+      child: picture,
+    ),
+  );
+}
+
+class _Mark extends StatelessWidget {
+  const _Mark(this.icon);
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) =>
+      Center(child: WpGlyph(icon, size: 58, color: Colors.white));
+}
+
+class _Fan extends StatelessWidget {
+  const _Fan(this.session, this.books);
+  final LibrarySession session;
+  final List<CoverRef> books;
+
+  Widget _side(CoverRef book, double to) => Transform.translate(
+    offset: Offset(44 * to, 8),
+    child: Transform.rotate(
+      angle: .16 * to,
+      child: SeatedCover(session, book, 84),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      if (books.length > 1) _side(books[1], -1),
+      if (books.length > 2) _side(books[2], 1),
+      SeatedCover(session, books.first, 112),
+    ],
+  );
+}
+
+class _Line extends StatelessWidget {
+  const _Line(this.quote);
+  final String? quote;
+
+  @override
+  Widget build(BuildContext context) => switch (quote) {
+    null => const _Mark(Icons.light_mode_outlined),
+    final words => Padding(
+      padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const WpGlyph(
+            Icons.light_mode_outlined,
+            size: 28,
+            color: Colors.white,
+          ),
+          const Spacer(),
+          text(
+            '“$words”',
+            words.length > 26 ? 19 : 26,
+            book: true,
+            optical: true,
+            weight: FontWeight.w500,
+            height: 1.12,
+            color: Colors.white,
+            lines: words.length > 26 ? 4 : 3,
+          ),
+        ],
+      ),
+    ),
+  };
+}
+
+class _Nearly extends StatelessWidget {
+  const _Nearly(this.session, this.book);
+  final LibrarySession session;
+  final CoverRef book;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    spacing: 12,
+    children: [
+      SeatedCover(session, book, 94),
+      Container(
+        width: 118,
+        height: 6,
+        alignment: Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .22),
+          borderRadius: BorderRadius.circular(3),
+        ),
+        child: Container(
+          width: 106,
+          decoration: BoxDecoration(
+            color: const Color(0xfff4c26b),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+      ),
+    ],
+  );
+}

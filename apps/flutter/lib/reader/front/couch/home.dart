@@ -23,6 +23,7 @@ import '../home_sections.dart';
 import '../home_words.dart';
 import 'covers.dart';
 import 'evening_desk.dart';
+import 'helper_row.dart';
 import 'hold_menu.dart';
 import 'home_hero.dart';
 import 'look.dart';
@@ -257,6 +258,14 @@ class _CouchHomeState extends State<CouchHome> {
     final shown = {for (final one in first) one.book.id};
     final shelved = _all.any((row) => row.books.length >= _least);
     return [
+      if (home.helpers case final found? when !session.offline)
+        for (final helper in found.cards)
+          CouchHelper(
+            session,
+            helper,
+            widget.details,
+            key: ValueKey(helper.id),
+          ),
       ?_stopped(),
       if (!shelved && home.titles.length >= _least)
         _lane(

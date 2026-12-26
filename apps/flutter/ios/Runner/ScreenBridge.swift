@@ -13,6 +13,10 @@ final class ScreenBridge {
         reply(UIAccessibility.isReduceTransparencyEnabled)
         return
       }
+      if call.method == "zone" {
+        reply(TimeZone.current.identifier)
+        return
+      }
       guard call.method == "stayOn", let on = call.arguments as? Bool else {
         reply(FlutterMethodNotImplemented)
         return

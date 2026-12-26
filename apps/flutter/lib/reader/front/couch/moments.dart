@@ -68,7 +68,9 @@ class StoppedHere extends StatelessWidget {
           spacing: 44,
           children: [
             SeatedCover(session, cover, 250, widest: 220),
-            Expanded(child: _Said(lines, lines.length > 260 ? 34 : 40, from)),
+            Expanded(
+              child: SaidByBook(lines, lines.length > 260 ? 34 : 40, from),
+            ),
           ],
         ),
       ),
@@ -118,7 +120,7 @@ class MarkedQuote extends StatelessWidget {
           children: [
             SizedBox(
               width: double.infinity,
-              child: _Said(quote, switch (quote.length) {
+              child: SaidByBook(quote, switch (quote.length) {
                 <= 130 => 50,
                 <= 300 => 42,
                 _ => 34,
@@ -131,8 +133,8 @@ class MarkedQuote extends StatelessWidget {
   }
 }
 
-class _Said extends StatelessWidget {
-  const _Said(this.line, this.size, this.from);
+class SaidByBook extends StatelessWidget {
+  const SaidByBook(this.line, this.size, this.from, {super.key});
   final String line;
   final double size;
   final List<String> from;

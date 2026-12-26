@@ -14,7 +14,7 @@ class GroupLight extends StatelessWidget {
     super.key,
   });
   final LibrarySession session;
-  final CatalogBook? book;
+  final CoverRef? book;
   final bool below;
   final Widget child;
 
@@ -32,7 +32,7 @@ class GroupLight extends StatelessWidget {
       children: [
         CoverTinted(
           session,
-          CoverRef.of(source),
+          source,
           (context, tint) => DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(

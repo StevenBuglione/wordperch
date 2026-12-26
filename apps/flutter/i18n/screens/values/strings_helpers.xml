@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Helpers: little things done for a reader (#416). English is the source; see docs/contributing/translations.md. -->
+<resources>
+    <string name="helpers_title">Helpers</string>
+    <string name="helpers_row_note">Little things done for you</string>
+    <string name="helpers_more">More to try</string>
+    <string name="helpers_keep">Keep</string>
+    <string name="helpers_keep_note">Nothing happens until you keep it</string>
+    <string name="helpers_preview_changed">Something changed in your library. Look again, then keep it.</string>
+    <string name="helpers_read">Read</string>
+    <string name="helpers_on">On</string>
+    <string name="helpers_on_tv">Show it on the TV</string>
+    <string name="helpers_messages">Messages a day</string>
+    <string name="helpers_messages_most">At most %1$d</string>
+    <string name="helpers_changes">Changes</string>
+    <string name="helpers_paused">Paused</string>
+    <string name="helpers_next">Next: %1$s</string>
+    <string name="helpers_remove">Remove</string>
+    <string name="helpers_remove_ask">Remove %1$s?</string>
+    <string name="helpers_remove_books">Your books stay just as they are.</string>
+    <string name="helpers_pause_instead">Pause it instead</string>
+    <string name="helpers_waiting">%1$s is waiting for you</string>
+    <string name="helpers_waiting_collection">The collection it used isn’t there any more. Choose another.</string>
+    <string name="helpers_door_ask">A short book every Sunday?</string>
+    <string name="helpers_door_note">A helper can pick one from your shelves.</string>
+    <string name="helpers_door_close">No, thanks</string>
+    <string name="helpers_make">Make a helper</string>
+    <string name="helpers_alerts">Messages from helpers</string>
+    <string name="helpers_pause_one">Pause %1$s</string>
+    <string name="helpers_paused_one">%1$s is paused</string>
+    <string name="helpers_did">What it did</string>
+    <string name="helpers_was">How it was</string>
+    <string name="helpers_did_nothing_yet">It hasn’t done anything yet.</string>
+    <string name="helpers_take_back">Take it back</string>
+    <string name="helpers_taken_back">Taken back</string>
+    <string name="helpers_told_stays">The message it sent stays sent.</string>
+    <string name="helpers_asked">You asked</string>
+    <string name="helpers_nothing_fitted">Nothing fitted</string>
+    <string name="helpers_missed">Your server was off</string>
+    <string name="helpers_was_waiting">Something it uses was missing</string>
+    <string name="helpers_failed">It didn’t work</string>
+    <string name="helpers_use_again">Use this again</string>
+    <string name="helpers_in_use">In use now</string>
+    <string name="helpers_word_now">%1$s: %2$s</string>
+    <string name="helpers_none_chosen">Nothing chosen</string>
+    <string name="helpers_no_collections">You have no collections yet. Make one in your Library.</string>
+    <string name="helpers_enough">You have as many helpers as fit. Remove one first.</string>
+    <string name="helpers_turned_off">The person who runs your server turned helpers off.</string>
+    <string name="helpers_admin_row">Little things readers have done for them</string>
+    <string name="helpers_admin_on">Readers can have helpers</string>
+    <string name="helpers_admin_note">Turned off, they stop and hide everywhere. Nothing is lost.</string>
+    <string name="helpers_admin_cost">The last seven days</string>
+    <string name="helpers_admin_count">Helpers</string>
+    <string name="helpers_admin_readers">Readers who have one</string>
+    <string name="helpers_admin_runs">Times they ran</string>
+    <string name="helpers_admin_time">Time your server spent</string>
+    <string name="helpers_admin_private">You see what they cost, never what they do.</string>
+    <string name="helpers_admin_who">Readers</string>
+    <string name="helpers_under_second">Under a second</string>
+    <string name="helpers_forgets_one">It forgets the one it picked for you.</string>
+    <string name="helpers_forgets_all">It forgets all %1$d it picked for you.</string>
+    <string name="helpers_all_books">All your books</string>
+    <string name="helpers_open_page">Open %1$s</string>
+    <plurals name="helpers_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <plurals name="helpers_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+</resources>

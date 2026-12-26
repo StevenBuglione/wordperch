@@ -32,6 +32,7 @@ enum ServerPlace {
   permissions(WpSymbol.shield, Color(0xff087fff)),
   ai(WpSymbol.sparkles, Color(0xff9b50ed)),
   setup(WpSymbol.flag, Color(0xffb25000)),
+  helpers(WpSymbol.idea, Color(0xffe8aa00)),
   aside(WpSymbol.clock, Color(0xff787880));
 
   const ServerPlace(this.symbol, this.color);

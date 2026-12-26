@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Helpers (#416). Machine-drafted: needs review by a native speaker. -->
+<resources>
+    <string name="helpers_title">Ayudantes</string>
+    <string name="helpers_row_note">Pequeñas cosas hechas para ti</string>
+    <string name="helpers_more">Otros para probar</string>
+    <string name="helpers_keep">Quedármelo</string>
+    <string name="helpers_keep_note">No pasa nada hasta que te lo quedes</string>
+    <string name="helpers_preview_changed">Algo cambió en tu biblioteca. Míralo otra vez y quédatelo.</string>
+    <string name="helpers_read">Leer</string>
+    <string name="helpers_on">Activado</string>
+    <string name="helpers_on_tv">Mostrarlo en la TV</string>
+    <string name="helpers_messages">Mensajes al día</string>
+    <string name="helpers_messages_most">Como mucho %1$d</string>
+    <string name="helpers_changes">Cambios</string>
+    <string name="helpers_paused">En pausa</string>
+    <string name="helpers_next">Próxima vez: %1$s</string>
+    <string name="helpers_remove">Eliminar</string>
+    <string name="helpers_remove_ask">¿Eliminar %1$s?</string>
+    <string name="helpers_remove_books">Tus libros se quedan como están.</string>
+    <string name="helpers_pause_instead">Mejor ponerlo en pausa</string>
+    <string name="helpers_waiting">%1$s te está esperando</string>
+    <string name="helpers_waiting_collection">La colección que usaba ya no está. Elige otra.</string>
+    <string name="helpers_door_ask">¿Un libro corto cada domingo?</string>
+    <string name="helpers_door_note">Un ayudante puede elegir uno de tus estantes.</string>
+    <string name="helpers_door_close">No, gracias</string>
+    <string name="helpers_make">Crear un ayudante</string>
+    <string name="helpers_alerts">Mensajes de ayudantes</string>
+    <string name="helpers_pause_one">Poner en pausa %1$s</string>
+    <string name="helpers_paused_one">%1$s está en pausa</string>
+    <string name="helpers_did">Lo que hizo</string>
+    <string name="helpers_was">Cómo era</string>
+    <string name="helpers_did_nothing_yet">Todavía no ha hecho nada.</string>
+    <string name="helpers_take_back">Deshacerlo</string>
+    <string name="helpers_taken_back">Deshecho</string>
+    <string name="helpers_told_stays">El mensaje que envió ya está enviado.</string>
+    <string name="helpers_asked">Lo pediste tú</string>
+    <string name="helpers_nothing_fitted">Nada encajaba</string>
+    <string name="helpers_missed">Tu servidor estaba apagado</string>
+    <string name="helpers_was_waiting">Faltaba algo que usa</string>
+    <string name="helpers_failed">No funcionó</string>
+    <string name="helpers_use_again">Volver a usar este</string>
+    <string name="helpers_in_use">En uso ahora</string>
+    <string name="helpers_word_now">%1$s: %2$s</string>
+    <string name="helpers_none_chosen">Nada elegido</string>
+    <string name="helpers_no_collections">Todavía no tienes colecciones. Crea una en tu Biblioteca.</string>
+    <string name="helpers_enough">Ya tienes todos los ayudantes que caben. Elimina uno primero.</string>
+    <string name="helpers_turned_off">Quien lleva tu servidor desactivó los ayudantes.</string>
+    <string name="helpers_admin_row">Pequeñas cosas que se hacen para los lectores</string>
+    <string name="helpers_admin_on">Los lectores pueden tener ayudantes</string>
+    <string name="helpers_admin_note">Al desactivarlos, se paran y se ocultan. No se pierde nada.</string>
+    <string name="helpers_admin_cost">Los últimos siete días</string>
+    <string name="helpers_admin_count">Ayudantes</string>
+    <string name="helpers_admin_readers">Lectores que tienen uno</string>
+    <string name="helpers_admin_runs">Veces que trabajaron</string>
+    <string name="helpers_admin_time">Tiempo que usó tu servidor</string>
+    <string name="helpers_admin_private">Ves lo que cuestan, nunca lo que hacen.</string>
+    <string name="helpers_admin_who">Lectores</string>
+    <string name="helpers_under_second">Menos de un segundo</string>
+    <string name="helpers_forgets_one">Olvida el que eligió para ti.</string>
+    <string name="helpers_forgets_all">Olvida los %1$d que eligió para ti.</string>
+    <string name="helpers_all_books">Todos tus libros</string>
+    <string name="helpers_open_page">Abrir %1$s</string>
+    <plurals name="helpers_seconds">
+        <item quantity="one">%1$d segundo</item>
+        <item quantity="other">%1$d segundos</item>
+    </plurals>
+    <plurals name="helpers_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+</resources>

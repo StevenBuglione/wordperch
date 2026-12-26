@@ -38,7 +38,10 @@ class SeriesFace extends StatelessWidget {
       heading: GroupTop(series.name),
       (context, status) => GroupLight(
         session,
-        order.front.firstOrNull,
+        switch (order.front.firstOrNull) {
+          final book? => CoverRef.of(book),
+          null => null,
+        },
         child: ListView(
           key: PageStorageKey(('front-series', series.id)),
           clipBehavior: Clip.none,
