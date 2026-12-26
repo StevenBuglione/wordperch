@@ -9,13 +9,13 @@ import '../ui/scroll_value.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
-import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'components.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'device_style.dart';
 import 'facts.dart';
+import 'front/reading_length.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'phone_book_actions.dart';
@@ -305,13 +305,13 @@ class _PositionLabel extends StatelessWidget {
               ? words.libraryChapter(chapter)
               : words.libraryChapterAndTime(chapter, time)
         : book.percent > 0
-        ? words.readSoFar(book)
+        ? soFar(context, book)
         : null;
     final progress = book.percent;
     final caption = d.progressCaption(context, [
       if ((name ?? chapter) != null && progress > 0) ...[
         name ?? words.libraryChapter(chapter!),
-        words.readSoFar(book),
+        soFar(context, book),
       ] else
         ?position,
     ]);

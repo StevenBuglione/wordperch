@@ -9,13 +9,12 @@ import '../ui/cover_lift.dart';
 import '../ui/cut_at_word.dart';
 import '../ui/ground.dart';
 import 'artwork.dart';
-import 'book_standing.dart';
 import 'collection_chrome.dart';
 import 'components.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'front/parts.dart' show readingGold;
-import 'i18n/language.dart';
+import 'front/reading_length.dart';
 import 'library_session.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
@@ -166,7 +165,7 @@ class _LibraryTile extends StatelessWidget {
             container: true,
             child: LinearProgressIndicator(
               minHeight: track,
-              semanticsLabel: context.words.readSoFar(book),
+              semanticsLabel: soFar(context, book),
               value: share / 100,
               color: readingGold(context),
               backgroundColor: Tones.of(context).control,

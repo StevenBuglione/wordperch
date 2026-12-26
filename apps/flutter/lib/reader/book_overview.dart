@@ -7,7 +7,6 @@ import '../data/discovery.dart';
 import '../kit.dart';
 import '../ui/named_line.dart';
 import 'book_labels.dart';
-import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
@@ -163,12 +162,15 @@ class BookProgress extends StatelessWidget {
     final d = displayOf(context);
     final w = context.words;
     final ended = book.finishedAt;
-    final time = (book.chapter ?? book.chapterTitle) == null || ended != null
+    final time =
+        (book.chapter ?? book.chapterTitle) == null ||
+            ended != null ||
+            book.heard?.percent != null
         ? null
         : StyleScope.pace(context).minutes(book.wordsLeft, book.minutesLeft);
     final label = [
       if (ended != null) finishedOn(context, ended),
-      w.readSoFar(book),
+      soFar(context, book),
       if (time != null) keptTogether(context, bookTimeLeft(w, time), 15),
     ].join(', ');
     if (d.panelLayout) {

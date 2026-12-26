@@ -51,6 +51,9 @@ pub(super) fn made_by(method: &Method, path: &str) -> Option<Change> {
             _ => None,
         };
     }
+    if local.starts_with("me/audiobooks/") {
+        return local.ends_with("/place").then_some(Change::Place);
+    }
     if QUIET.iter().any(|end| local.ends_with(end)) {
         return None;
     }
@@ -110,7 +113,12 @@ mod tests {
         ] {
             assert_eq!(made(&Method::POST, local), Some(Change::Shelf), "{local}");
         }
-        for local in ["editions/e1/progress", "display/editions/e1/progress"] {
+        for local in [
+            "editions/e1/progress",
+            "display/editions/e1/progress",
+            "me/audiobooks/a1/place",
+            "display/me/audiobooks/a1/place",
+        ] {
             assert_eq!(made(&Method::PUT, local), Some(Change::Place), "{local}");
         }
     }

@@ -586,7 +586,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                   providerId(id),
                 ),
         ),
-        if (v.canRead &&
+        if (v.opens &&
             v.book.loan == null &&
             !session.offline &&
             !session.api.isDisplay &&
@@ -605,7 +605,8 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             ),
             _ => BookMusicRow(session, v.book.id),
           },
-        if (!session.api.isDisplay &&
+        if (!v.book.recorded &&
+            !session.api.isDisplay &&
             !session.offline &&
             v.book.loan == null &&
             session.reader.permissions['download'] != false)

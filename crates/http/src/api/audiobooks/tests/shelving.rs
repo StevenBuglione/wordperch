@@ -193,6 +193,9 @@ async fn an_audiobook_stands_among_the_books() {
         (&detail["canRead"], &detail["book"]["recording"]),
         (&json!(false), recording)
     );
+    assert_eq!(detail["ownCover"]["found"]["name"], json!("Shelf"));
+    let known = shelf.get(&format!("books/{id}/details")).await.to_string();
+    assert!(known.contains("Shelf") && !known.contains("Kavita"), "{known}");
     for path in ["", "?size=medium"] {
         let cover = shelf
             .ask(&shelf.ann, "GET", &format!("books/{id}/cover{path}"), Value::Null)

@@ -64,6 +64,14 @@ String? placeStanding(BuildContext context, CatalogBook book) =>
       _ => readingLength(context, book),
     };
 
+String soFar(BuildContext context, CatalogBook book, {bool short = false}) {
+  final words = context.words;
+  final left = book.heard?.percent == null
+      ? null
+      : placeStanding(context, book);
+  return left ?? (short ? words.readSoFarShort(book) : words.readSoFar(book));
+}
+
 String? ratingName(BuildContext context, CatalogBook book) =>
     switch (book.rating) {
       'loved' => context.words.libraryFinishedLoved,

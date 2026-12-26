@@ -39,7 +39,8 @@ fn beneath(db: &Connection, copy: &str) -> rusqlite::Result<Option<Beneath>> {
                 ELSE json_extract(f.metadata,'$.cover') IS NULL END, COALESCE(m.name,?2)
          FROM library_copy c LEFT JOIN folder_entry f ON c.connection_id='native-folders' AND f.id=c.upstream_chapter
          LEFT JOIN added_library a ON a.connection_id=f.connection_id
-         LEFT JOIN library_member m ON m.connection_id=COALESCE(f.connection_id,c.connection_id)
+         LEFT JOIN catalog_series s ON s.connection_id=c.connection_id AND s.upstream_id=c.upstream_series
+         LEFT JOIN library_member m ON m.connection_id=COALESCE(f.connection_id,CASE WHEN c.connection_id='native-folders' THEN s.library_id END,c.connection_id)
          LEFT JOIN cover_check k ON k.copy_id=c.id WHERE c.id=?1",
     )?
     .query_row([copy, FIRST_LIBRARY], |row| {

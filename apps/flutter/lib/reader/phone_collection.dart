@@ -7,11 +7,11 @@ import '../ui/cover_lift.dart';
 import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
-import 'book_standing.dart';
 import 'components.dart';
 import 'cover_grid.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
+import 'front/reading_length.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'shelves.dart';
@@ -364,7 +364,7 @@ class _Continue extends StatelessWidget {
     final w = context.words;
     final reading = book.status == 'reading';
     final label = reading ? w.libraryAuthorReadingNow : w.libraryUpNext;
-    final info = [label, if (reading) w.readSoFar(book)].join(' · ');
+    final info = [label, if (reading) soFar(context, book)].join(' · ');
     final tone = Tones.of(context);
     final display = displayOf(context);
     if (display.mobile && !display.short) {
@@ -372,7 +372,7 @@ class _Continue extends StatelessWidget {
         label,
         if (book.volumeNumber case final number? when series)
           w.libraryVolumeNumber(number),
-        if (reading) w.readSoFar(book),
+        if (reading) soFar(context, book),
       ].join(' · ');
       final row = Row(
         spacing: 14,

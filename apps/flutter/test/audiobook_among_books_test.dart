@@ -16,11 +16,13 @@ import 'package:wordperch_playground/reader/listening/heard_book.dart';
 import 'package:wordperch_playground/reader/listening/heard_mark.dart';
 import 'package:wordperch_playground/reader/search/result_tiles.dart';
 import 'package:wordperch_playground/reader/workspace.dart';
+import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/ui/cut_at_word.dart';
 
 import 'support/audiobook.dart';
 import 'support/couch.dart';
 import 'support/front_library.dart';
+import 'support/music.dart';
 import 'support/phone_tour.dart';
 import 'support/recording.dart' as fake;
 
@@ -94,6 +96,14 @@ class _Shelf {
         'chapters': audio.chapters,
       });
     }
+    if (path == 'books/1/loans') {
+      return _said(const {
+        'enabled': true,
+        'borrowed': null,
+        'lent': <Object>[],
+        'candidates': <Object>[],
+      });
+    }
     if (path == 'me/books/1/marks') return _said(const <String, Object>{});
     if (path == 'books/1/detail') {
       return _said({
@@ -137,13 +147,15 @@ Future<List<HeardBook>> _watch(PhoneTour tour) async {
 Future<void> _open(
   WidgetTester tester,
   _Shelf shelf,
-  Future<void> Function(PhoneTour tour) body,
-) => PhoneTour.run(
+  Future<void> Function(PhoneTour tour) body, {
+  SampleMusic? music,
+}) => PhoneTour.run(
   tester,
   body,
   screen: _phone,
   state: shelf.admin ? 'owner' : 'reader',
   replies: {'*': shelf.call},
+  music: music,
 );
 
 void main() {
@@ -268,9 +280,6 @@ void main() {
       await tour.settle();
       await tour.tap('Book actions');
       await tour.settle();
-      debugPrint(
-        'SEEN ${[for (final e in find.byType(Text).evaluate()) (e.widget as Text).data].join('|')}',
-      );
       await tour.tap('Add to the book I have…');
       await tour.settle();
       expect(find.widgetWithText(TextField, 'Tide 1'), findsOne);
@@ -303,22 +312,43 @@ void main() {
       await tour.settle();
       await tour.tap('Book actions');
       await tour.settle();
-      debugPrint(
-        'SEEN ${[for (final e in find.byType(Text).evaluate()) (e.widget as Text).data].join('|')}',
-      );
       expect(find.text('Add to the book I have…'), findsNothing);
       expect(find.text('Read next'), findsWidgets);
     });
   });
 
+  testWidgets('a recording offers only what can be done with one', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      music: RecordedMusic(),
+      _Shelf(_recorded(1, percent: 41)),
+      (tour) async {
+        (tester.state(find.byType(Workspace)) as dynamic).open(
+          CatalogBook.fromJson(_recorded(1, percent: 41)),
+        );
+        await tour.settle();
+        await tour.tap('Book actions');
+        await tour.settle();
+        expect(find.text('Start over'), findsOne);
+        expect(find.text('Lend'), findsNothing);
+        expect(find.text('Keep on this device'), findsNothing);
+        await tester.tapAt(const Offset(200, 860));
+        await tour.settle();
+        await tour.tap('Details');
+        await tour.settle();
+        expect(find.text('Music while you read'), findsOne);
+        expect(find.text('Download original'), findsNothing);
+        expect(find.textContaining('41% read'), findsNothing);
+        expect(find.textContaining('2 h 10 min left'), findsWidgets);
+      },
+    );
+  });
+
   testWidgets('the TV says how much of a recording is left', (tester) async {
     final shelf = _Shelf(_recorded(1, percent: 41));
     await Couch.app(tester, replies: {'*': shelf.call}, (couch) async {
-      debugPrint(
-        [
-          for (final e in find.byType(Text).evaluate()) (e.widget as Text).data,
-        ].join('|'),
-      );
       expect(find.textContaining('2h 10m'), findsWidgets);
     });
   });

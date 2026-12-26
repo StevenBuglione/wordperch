@@ -9,7 +9,6 @@ import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'book_overview.dart';
-import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'components.dart';
 import 'cover_stage.dart';
@@ -193,9 +192,7 @@ class BookHeading extends StatelessWidget {
                   shortChapter(w, book.chapterSaid, book.chapterTitle) ?? '',
                   line: (chapter) => d.progressCaption(context, [
                     if (chapter.isNotEmpty) chapter,
-                    ?(book.heard == null
-                        ? w.readSoFar(book)
-                        : placeStanding(context, book)),
+                    soFar(context, book),
                   ]),
                   16,
                   color: Tones.of(context).coverCaption,

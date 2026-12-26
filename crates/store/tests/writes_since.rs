@@ -149,7 +149,14 @@ fn writes_after_a_snapshot_survive_a_rollback() {
     assert_eq!(result.skipped, counts(&[("notes: its book is not on this server", 1)]));
     assert_eq!(
         result.removed,
-        each_once(&["notes", "drafts", "bookmarks", "book marks", "music choices", "music choices for audiobooks"])
+        each_once(&[
+            "notes",
+            "drafts",
+            "bookmarks",
+            "book marks",
+            "music choices",
+            "music choices for audiobooks"
+        ])
     );
 
     let promoted = open(&run.promoted);
