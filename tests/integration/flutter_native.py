@@ -103,7 +103,7 @@ class Device:
         self.tap("Start reading")
         self.wait("The Lantern")
         self.wait("Library")
-        self.accounts()
+        self.language()
         self.alerts(db, book, reader)
         self.tap("The Lantern")
         self.tap("Details")
@@ -167,8 +167,7 @@ class Device:
         print("Verified phone settings, saved book and reading modes", flush=True)
         self.review_offline()
 
-    def accounts(self):
-        # Only inspect empty preview slots. Never start a real sign-in.
+    def language(self):
         self.tap("Account")
         self.tap("Settings")
         self.tap("Theme & text")
@@ -181,18 +180,8 @@ class Device:
         self.keys("BACK")
         self.wait("Settings")
         print("Verified Android language preference and return to device default", flush=True)
-        self.tap("AI & voice")
-        self.tap("AI accounts")
-        self.tap("ChatGPT", r"ChatGPT\s+On this device · Sign in")
-        self.wait("Continue with ChatGPT")
-        self.tap("Account 1 · Switch or add")
-        self.tap("Account 2", r"Account 2\s+Sign in")
-        self.wait("Account 2 · Switch or add")
         self.keys("BACK")
-        self.wait("OpenRouter", r"OpenRouter\s+On this device · Sign in")
-        self.keys("BACK", "BACK")
         self.wait("The Lantern")
-        print("Verified Android debug-only account slots and return without sign-in", flush=True)
 
     def alerts(self, db, book, reader):
         # Check the device opt-in without contacting a distributor.

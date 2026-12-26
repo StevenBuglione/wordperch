@@ -347,10 +347,6 @@
     "en": "Edit provider",
     "es": "Editar proveedor"
   },
-  "clientEligibleModelsCanReadImagesAndReply": {
-    "en": "Eligible models can read images and reply in text. Live voice and image generation are unavailable through this sign-in.",
-    "es": "Los modelos compatibles pueden leer imágenes y responder con texto. Este inicio de sesión no permite conversar por voz en directo ni generar imágenes."
-  },
   "clientEnableTheOperatorPlanFirst": {
     "en": "Enable the operator plan first.",
     "es": "Activa primero el plan del operador."
@@ -783,10 +779,6 @@
     "en": "Passage sent to Notebook.",
     "es": "Pasaje enviado al cuaderno."
   },
-  "clientPersonalCredits": {
-    "en": "Personal credits",
-    "es": "Créditos personales"
-  },
   "clientPluginPackagesCanBeUpTo64MB": {
     "en": "Plugin packages can be up to 64 MB.",
     "es": "Los paquetes de complementos pueden ocupar hasta 64 MB."
@@ -1058,10 +1050,6 @@
   "clientTTFOTFWOFFOrWOFF2UpTo": {
     "en": "TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. Your server keeps them private to your account.",
     "es": "TTF, OTF, WOFF o WOFF2 de hasta 10 MB cada una. Añade solo fuentes que tengas derecho a usar. Se guardan en tu servidor y solo tú tienes acceso a ellas."
-  },
-  "clientTextImagesAndRecordedAudioDependOn": {
-    "en": "Text, images and recorded audio depend on the model and route. Live conversation requires separate support.",
-    "es": "El texto, las imágenes y el audio grabado dependen del modelo y la ruta. La conversación en directo requiere compatibilidad adicional."
   },
   "clientTextView": {
     "en": "Text view",
