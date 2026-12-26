@@ -101,7 +101,10 @@ void main() {
       expect(strip, findsOneWidget);
       expect(find.text('Den TV · Chapter 4'), findsOneWidget);
       await tester.tap(
-        find.descendant(of: strip, matching: find.bySemanticsLabel('Pause on Den TV')),
+        find.descendant(
+          of: strip,
+          matching: find.bySemanticsLabel('Pause on Den TV'),
+        ),
       );
       await tour.settle(6);
       expect(house.sent, ['den pause']);
