@@ -336,39 +336,42 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
         if (mounted) _close();
       });
     }
-    return GestureDetector(
-      behavior: _down ? HitTestBehavior.opaque : null,
-      excludeFromSemantics: true,
-      onLongPressStart: _held,
-      onLongPressMoveUpdate: _slid,
-      onLongPressEnd: _letGo,
-      child: Listener(
-        onPointerDown: _touch,
-        onPointerMove: _moved,
-        onPointerUp: _lifted,
-        onPointerCancel: _lifted,
-        child: OverlayPortal(
-          controller: _portal,
-          overlayChildBuilder: _above,
-          child: AnimatedBuilder(
-            animation: _swell,
-            builder: (context, bar) => Transform.translate(
-              offset: Offset(
-                0,
-                -HeldShape.raised * _swell.value * widget.grows.sign,
+    return PopScope(
+      canPop: !_up,
+      child: GestureDetector(
+        behavior: _down ? HitTestBehavior.opaque : null,
+        excludeFromSemantics: true,
+        onLongPressStart: _held,
+        onLongPressMoveUpdate: _slid,
+        onLongPressEnd: _letGo,
+        child: Listener(
+          onPointerDown: _touch,
+          onPointerMove: _moved,
+          onPointerUp: _lifted,
+          onPointerCancel: _lifted,
+          child: OverlayPortal(
+            controller: _portal,
+            overlayChildBuilder: _above,
+            child: AnimatedBuilder(
+              animation: _swell,
+              builder: (context, bar) => Transform.translate(
+                offset: Offset(
+                  0,
+                  -HeldShape.raised * _swell.value * widget.grows.sign,
+                ),
+                child: Transform.scale(
+                  scale: 1 + HeldShape.grown * _swell.value,
+                  child: bar,
+                ),
               ),
-              child: Transform.scale(
-                scale: 1 + HeldShape.grown * _swell.value,
-                child: bar,
-              ),
-            ),
-            child: ExcludeSemantics(
-              excluding: _up,
-              child: HeroMode(
-                enabled: !_up,
-                child: GlassFade(
-                  _up ? 0 : GlassFade.of(context),
-                  child: widget.bar(show),
+              child: ExcludeSemantics(
+                excluding: _up,
+                child: HeroMode(
+                  enabled: !_up,
+                  child: GlassFade(
+                    _up ? 0 : GlassFade.of(context),
+                    child: widget.bar(show),
+                  ),
                 ),
               ),
             ),
