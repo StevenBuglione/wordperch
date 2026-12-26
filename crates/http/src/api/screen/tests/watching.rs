@@ -153,6 +153,15 @@ async fn a_film_goes_on_where_it_was_left_on_any_device() {
         (&json!(3_000_000), &json!("Living room"))
     );
     assert_eq!(titles(&world.get(TV, "display/me/video/continue").await), ["The Tide"]);
+    let page = format!("me/video/works/{work}");
+    let on_phone = world.get(ANN, &page).await;
+    assert_eq!(on_phone["card"]["place"]["device"], "Living room");
+    let on_tv = world.get(TV, &format!("display/{page}")).await;
+    assert_eq!(on_tv["card"]["place"]["positionMs"], 3_000_000);
+    assert!(
+        on_tv["card"]["place"]["device"].is_null(),
+        "the TV it stopped on doesn't name itself"
+    );
 
     let phone = play(&world, ANN, &work).await;
     assert_eq!(phone["startMs"], 3_000_000);

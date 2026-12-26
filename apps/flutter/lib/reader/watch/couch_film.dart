@@ -7,6 +7,8 @@ import '../../data/films.dart';
 import '../../kit.dart';
 import '../../ui/couch/bands.dart';
 import '../../ui/couch/button.dart';
+import '../../ui/couch/glass.dart';
+import '../../ui/couch/resume_key.dart';
 import '../../ui/couch/standing.dart';
 import '../../ui/text_ruler.dart';
 import '../../ui/wp_glyph.dart';
@@ -70,15 +72,27 @@ class _CouchFilmState extends State<CouchFilm> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.black,
-    body: ListenableBuilder(
-      listenable: desk,
-      builder: (context, _) => switch ((desk.found, desk.problem)) {
-        (final found?, _) => _page(context, found),
-        (null, final problem?) => CouchFailure(session.api, problem, desk.load),
-        _ => const CouchWaiting(),
-      },
+  Widget build(BuildContext context) => ResumeKey(
+    () {
+      if (desk.plays case final card?) _play(card);
+    },
+    child: FlatGlass(
+      true,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: ListenableBuilder(
+          listenable: desk,
+          builder: (context, _) => switch ((desk.found, desk.problem)) {
+            (final found?, _) => _page(context, found),
+            (null, final problem?) => CouchFailure(
+              session.api,
+              problem,
+              desk.load,
+            ),
+            _ => const CouchWaiting(),
+          },
+        ),
+      ),
     ),
   );
 

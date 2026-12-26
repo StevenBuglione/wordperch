@@ -22,10 +22,11 @@ enum FilmPanel { info, scenes, going }
 enum FilmExit { book, page }
 
 class FilmPanels {
-  const FilmPanels(this.context, this.watching, this.leave);
+  const FilmPanels(this.context, this.watching, this.leave, this.chosen);
   final BuildContext context;
   final Watching watching;
   final ValueChanged<FilmExit> leave;
+  final VoidCallback chosen;
 
   ReaderStrings get words => context.words;
   FilmPlayer get player => watching.player;
@@ -39,7 +40,8 @@ class FilmPanels {
           value: _now(subtitles, player.subtitle) ?? words.watchSubtitlesOff,
           icon: Icons.closed_caption_outlined,
           symbol: null,
-          run: () => unawaited(chooseSubtitles(context, player)),
+          run: () =>
+              unawaited(chooseSubtitles(context, player).whenComplete(chosen)),
         ),
       if (sounds.length > 1)
         (
@@ -47,7 +49,8 @@ class FilmPanels {
           value: _now(sounds, player.sound),
           icon: Icons.volume_up_outlined,
           symbol: null,
-          run: () => unawaited(chooseSound(context, player)),
+          run: () =>
+              unawaited(chooseSound(context, player).whenComplete(chosen)),
         ),
     ];
   }

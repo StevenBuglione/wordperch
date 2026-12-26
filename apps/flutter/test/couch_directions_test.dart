@@ -153,6 +153,37 @@ void main() {
     expect(runs, 1);
   });
 
+  testWidgets('a page with something of its own to play has the Play key', (
+    tester,
+  ) async {
+    var books = 0, films = 0;
+    final couch = await Couch.page(
+      tester,
+      ResumeKey(() => books++, child: CouchButton('Any', null, () {})),
+    );
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    Route<void> page(Widget child) =>
+        PageRouteBuilder(pageBuilder: (_, _, _) => child);
+    navigator
+        .push(
+          page(ResumeKey(() => films++, child: CouchButton('A', null, () {}))),
+        )
+        .ignore();
+    await tester.pumpAndSettle();
+    await couch.press(Remote.mediaPlayPause);
+    expect((books, films), (0, 1));
+    navigator.push(page(CouchButton('Over it', null, () {}))).ignore();
+    await tester.pumpAndSettle();
+    await couch.press(Remote.mediaPlayPause);
+    expect((books, films), (1, 1), reason: 'a page over the film is no film');
+    navigator
+      ..pop()
+      ..pop();
+    await tester.pumpAndSettle();
+    await couch.press(Remote.mediaPlayPause);
+    expect((books, films), (2, 1));
+  });
+
   testWidgets('the screen reader is told what is focused', (tester) async {
     final handle = tester.ensureSemantics();
     await Couch.page(tester, CouchButton('Any', null, () {}, first: true));

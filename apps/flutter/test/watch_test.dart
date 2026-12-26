@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/reader/watch/open.dart';
+import 'package:wordperch_playground/ui/couch/glass.dart';
 
 import 'support/couch.dart';
 import 'support/films.dart';
@@ -211,6 +212,48 @@ void main() {
         expect(scene.player.subtitle, '0');
       },
     );
+
+    _visit(
+      'keeps the buttons after a long look at the subtitles',
+      tv: true,
+      plays: () => PretendPlayer(
+        subtitles: const [(id: '0', name: null, language: 'eng')],
+      ),
+      (scene) async {
+        await scene.play('lamp');
+        await scene.press(LogicalKeyboardKey.select);
+        await scene.press(LogicalKeyboardKey.arrowUp);
+        await scene.press(LogicalKeyboardKey.select);
+        await scene.tester.pump(const Duration(seconds: 15));
+        await scene.press(LogicalKeyboardKey.select);
+        await scene.tester.pump(const Duration(seconds: 7));
+        await scene.tour.settle(2);
+        expect(find.text('Scenes').hitTestable(), findsOneWidget);
+      },
+    );
+
+    _visit('plays the film of its page with the Play key', tv: true, (
+      scene,
+    ) async {
+      await scene.film('lamp');
+      await scene.press(LogicalKeyboardKey.mediaPlayPause);
+      expect(scene.player.opened.single.path, endsWith('lamp.mp4'));
+      await scene.press(LogicalKeyboardKey.mediaPlayPause);
+      expect(scene.player.state, FilmState.paused);
+      expect(scene.player.opened, hasLength(1));
+    });
+
+    _visit('keeps the book’s colour out of a film', tv: true, (scene) async {
+      bool flat() =>
+          find.byType(CouchGlass).hitTestable().evaluate().every(FlatGlass.at);
+      await scene.film('lamp');
+      expect(find.byType(CouchGlass).hitTestable(), findsWidgets);
+      expect(flat(), isTrue);
+      await scene.play('lamp');
+      await scene.press(LogicalKeyboardKey.select);
+      expect(find.byType(CouchGlass).hitTestable(), findsWidgets);
+      expect(flat(), isTrue);
+    });
 
     _visit('goes to the next episode after ten seconds', tv: true, (
       scene,

@@ -6,7 +6,7 @@ class ResumeKey extends StatefulWidget {
   final VoidCallback run;
   final Widget child;
 
-  static _ResumeKeyState? _now;
+  static final _all = <_ResumeKeyState>[];
   static final _play = {
     LogicalKeyboardKey.mediaPlay,
     LogicalKeyboardKey.mediaPlayPause,
@@ -15,7 +15,9 @@ class ResumeKey extends StatefulWidget {
   static bool plays(LogicalKeyboardKey key) => _play.contains(key);
 
   static KeyEventResult handle(KeyEvent event) {
-    final now = _now;
+    final now = _all.reversed
+        .where((one) => one == _all.first || one.shown)
+        .firstOrNull;
     if (now == null || !_play.contains(event.logicalKey)) {
       return KeyEventResult.ignored;
     }
@@ -28,15 +30,17 @@ class ResumeKey extends StatefulWidget {
 }
 
 class _ResumeKeyState extends State<ResumeKey> {
+  bool get shown => ModalRoute.of(context)?.isCurrent ?? true;
+
   @override
   void initState() {
     super.initState();
-    ResumeKey._now = this;
+    ResumeKey._all.add(this);
   }
 
   @override
   void dispose() {
-    if (ResumeKey._now == this) ResumeKey._now = null;
+    ResumeKey._all.remove(this);
     super.dispose();
   }
 

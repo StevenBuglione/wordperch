@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use axum::http::request::Parts;
 use axum::response::Response;
+use rusqlite::Connection;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use wordperch_accounts_api::devices::Devices as _;
 use wordperch_accounts_api::display::Display as _;
@@ -287,10 +288,7 @@ pub(super) async fn report<S: Services>(
     let (device, session) = (reader.device, reader.grant.digest);
     api.db(move |store| {
         store.write(|tx| {
-            let device: Option<String> = match &device {
-                Some(device) => S::AccountsDisplay::device_name(tx, device)?,
-                None => S::AccountsDevices::name_of(tx, &session)?,
-            };
+            let device = named::<S>(tx, device.as_deref(), &session)?;
             let report = Report {
                 play: &play.id,
                 started_at: play.started_at,
@@ -304,6 +302,17 @@ pub(super) async fn report<S: Services>(
     })
     .await?;
     Ok(no_content())
+}
+
+pub(super) fn named<S: Services>(
+    db: &Connection,
+    device: Option<&str>,
+    session: &[u8; 32],
+) -> Result<Option<String>, Error> {
+    match device {
+        Some(device) => S::AccountsDisplay::device_name(db, device),
+        None => S::AccountsDevices::name_of(db, session),
+    }
 }
 
 pub(super) async fn end<S: Services>(

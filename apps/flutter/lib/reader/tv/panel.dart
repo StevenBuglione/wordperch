@@ -12,53 +12,59 @@ Future<T?> showTvPanel<T>(
   BuildContext context,
   WidgetBuilder builder, {
   bool dims = true,
-}) => showGeneralDialog<T>(
-  context: context,
-  barrierDismissible: true,
-  barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-  barrierColor: Color(dims ? 0x66000000 : 0x00000000),
-  transitionDuration: motion(context, 260),
-  pageBuilder: (context, _, _) => ToneScope(
-    Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
-    child: Align(
-      alignment: AlignmentDirectional.topEnd,
-      child: Padding(
-        padding: const EdgeInsets.all(36),
-        child: SizedBox(
-          width: tvPanelWidth,
-          child: CouchGlass(
-            radius: 44,
-            child: Material(
-              type: MaterialType.transparency,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(44),
-                child: builder(context),
+}) {
+  final flat = FlatGlass.at(context);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Color(dims ? 0x66000000 : 0x00000000),
+    transitionDuration: motion(context, 260),
+    pageBuilder: (context, _, _) => FlatGlass(
+      flat,
+      child: ToneScope(
+        Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
+        child: Align(
+          alignment: AlignmentDirectional.topEnd,
+          child: Padding(
+            padding: const EdgeInsets.all(36),
+            child: SizedBox(
+              width: tvPanelWidth,
+              child: CouchGlass(
+                radius: 44,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(44),
+                    child: builder(context),
+                  ),
+                ),
               ),
             ),
           ),
         ),
       ),
     ),
-  ),
-  transitionBuilder: (context, animation, _, child) {
-    final eased = CurvedAnimation(
-      parent: animation,
-      curve: curve,
-      reverseCurve: Curves.easeInCubic,
-    );
-    final from = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
-    return SlideTransition(
-      position: Tween(
-        begin: Offset(
-          MediaQuery.disableAnimationsOf(context) ? 0 : .5 * from,
-          0,
-        ),
-        end: Offset.zero,
-      ).animate(eased),
-      child: child,
-    );
-  },
-);
+    transitionBuilder: (context, animation, _, child) {
+      final eased = CurvedAnimation(
+        parent: animation,
+        curve: curve,
+        reverseCurve: Curves.easeInCubic,
+      );
+      final from = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
+      return SlideTransition(
+        position: Tween(
+          begin: Offset(
+            MediaQuery.disableAnimationsOf(context) ? 0 : .5 * from,
+            0,
+          ),
+          end: Offset.zero,
+        ).animate(eased),
+        child: child,
+      );
+    },
+  );
+}
 
 class TvPanel extends StatelessWidget {
   const TvPanel(this.title, this.child, {this.below, super.key});

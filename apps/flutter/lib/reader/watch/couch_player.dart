@@ -253,21 +253,24 @@ class _CouchPlayerState extends State<CouchPlayer>
     },
     child: ToneScope(
       Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Focus(
-          focusNode: _node,
-          autofocus: true,
-          onKeyEvent: _key,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              FilmScreen(watching.player),
-              ListenableBuilder(
-                listenable: Listenable.merge([watching, desk, _open]),
-                builder: (context, _) => _over(context),
-              ),
-            ],
+      child: FlatGlass(
+        true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Focus(
+            focusNode: _node,
+            autofocus: true,
+            onKeyEvent: _key,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                FilmScreen(watching.player),
+                ListenableBuilder(
+                  listenable: Listenable.merge([watching, desk, _open]),
+                  builder: (context, _) => _over(context),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -408,7 +411,7 @@ class _CouchPlayerState extends State<CouchPlayer>
 
   Widget _pause(BuildContext context, VideoCard card) {
     final words = context.words, about = watching.about;
-    final panels = FilmPanels(context, watching, _leave);
+    final panels = FilmPanels(context, watching, _leave, desk.stir);
     desk
       ..buttons = panels.buttons
       ..panels = panels.all;

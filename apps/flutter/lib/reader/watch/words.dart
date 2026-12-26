@@ -114,4 +114,4 @@ String sceneName(ReaderStrings words, VideoMark mark, int index) =>
     };
 
 String sceneTime(ReaderStrings words, VideoMark mark) =>
-    mark.startMs < 60000 ? words.watchStart : filmTime(words, mark.startMs);
+    mark.startMs < 1000 ? words.watchStart : filmTime(words, mark.startMs);

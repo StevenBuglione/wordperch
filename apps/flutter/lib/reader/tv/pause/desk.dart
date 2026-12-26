@@ -129,6 +129,10 @@ class PauseDesk extends ChangeNotifier {
     notifyListeners();
   }
 
+  void stir() {
+    if (_open) _changed();
+  }
+
   void _changed() {
     _quiet = false;
     _wait();

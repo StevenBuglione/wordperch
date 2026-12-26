@@ -11,6 +11,7 @@ use wordperch_store::now;
 use wordperch_video_api::{About, Films as _, Format, Kind, Order, Page, Playable, Shelf, Watching as _};
 
 use super::links::relation;
+use super::play::named;
 use super::{Watcher, ages, invalid, not_found, wire};
 use crate::Services;
 use crate::api::Api;
@@ -99,6 +100,13 @@ fn file(found: &Playable) -> Option<VideoFile> {
     })
 }
 
+fn elsewhere(work: &mut VideoWork, here: &str) {
+    let episodes = work.seasons.iter_mut().flat_map(|season| &mut season.episodes);
+    for place in episodes.chain([&mut work.card]).filter_map(|card| card.place.as_mut()) {
+        place.device.take_if(|device| device == here);
+    }
+}
+
 fn whole(about: About, books: Vec<VideoBook>) -> VideoWork {
     let seasons = about.seasons.into_iter().map(|season| VideoSeason {
         work: season.work,
@@ -136,6 +144,7 @@ pub(super) async fn work<S: Services>(
     let (upstream, view, _) = view(api, &reader).await?;
     watcher.ages = ages(upstream.age, display);
     watcher.shared = display;
+    let (device, session) = (reader.device, reader.grant.digest);
     let found = api
         .db(move |store| {
             store.read(|db| {
@@ -156,12 +165,16 @@ pub(super) async fn work<S: Services>(
                     })
                 });
                 let books = books.collect();
-                Ok(Some((about, books)))
+                Ok(Some((about, books, named::<S>(db, device.as_deref(), &session)?)))
             })
         })
         .await?;
-    let (about, books) = found.ok_or_else(not_found)?;
-    Ok(ok(&whole(about, books)))
+    let (about, books, here) = found.ok_or_else(not_found)?;
+    let mut work = whole(about, books);
+    if let Some(here) = here {
+        elsewhere(&mut work, &here);
+    }
+    Ok(ok(&work))
 }
 
 async fn may_see<S: Services>(api: &Arc<Api<S>>, watcher: Watcher, work: String) -> Result<(), Stop> {
