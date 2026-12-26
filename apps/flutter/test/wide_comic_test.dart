@@ -21,8 +21,9 @@ void main() {
   Future<void> comic(
     WidgetTester tester,
     Size screen,
-    Future<void> Function(PhoneTour tour) body,
-  ) => PhoneTour.run(
+    Future<void> Function(PhoneTour tour) body, {
+    String layout = 'comic',
+  }) => PhoneTour.run(
     tester,
     (tour) async {
       await tour.show(ReadingPage(tour.session, tour.book, null));
@@ -30,7 +31,8 @@ void main() {
       await body(tour);
     },
     screen: screen,
-    layout: 'comic',
+    layout: layout,
+    settings: const {'reader.pdfView.test': 'original'},
   );
 
   double left(WidgetTester t, int page) => t.getRect(paper(page)).left;
@@ -79,4 +81,20 @@ void main() {
       await picture(tour, 'chosen');
     });
   });
+
+  for (final (screen, whole) in const [
+    (Size(1194, 834), true),
+    (Size(1440, 900), true),
+    (Size(834, 1194), false),
+  ]) {
+    testWidgets('A PDF at $screen shows its whole first page: $whole', (
+      t,
+    ) async {
+      await comic(t, screen, layout: 'pdf', (tour) async {
+        await picture(tour, 'pdf-${screen.width}');
+        final page = t.getRect(paper(0));
+        expect(page.top >= 68 && page.bottom <= screen.height - 72, whole);
+      });
+    });
+  }
 }

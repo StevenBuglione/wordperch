@@ -52,8 +52,7 @@ class _PrintedReader extends State<PrintedReader> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    controller.preferFullPage =
-        displayOf(context).sidePanels && !controller.layout.comic;
+    controller.preferFullPage = _sideways(context) && !controller.layout.comic;
   }
 
   @override
@@ -77,6 +76,11 @@ class _PrintedReader extends State<PrintedReader> {
     if (result != null && mounted) {
       controller.to(layout.pageOf(result.href, result.offset));
     }
+  }
+
+  bool _sideways(BuildContext c) {
+    final d = displayOf(c);
+    return d.roomy && d.w > d.h;
   }
 
   bool phone(BuildContext c) {
@@ -114,9 +118,8 @@ class _PrintedReader extends State<PrintedReader> {
           l = p.layout,
           d = displayOf(context),
           r = widget.reader;
-      final size = MediaQuery.sizeOf(context);
       final facing = d.roomy;
-      final wide = facing && size.width > size.height;
+      final wide = _sideways(context);
       final mode = l.comic ? r.look.comicLayout(wide) : 'scroll';
       final rtl = l.comic && r.look.rightToLeft(l.rtl);
       final scrolling = mode == 'scroll';
@@ -138,7 +141,7 @@ class _PrintedReader extends State<PrintedReader> {
       }
 
       final end = IssueEnd(r, widget.book, widget.close);
-      final framed = scrolling && d.sidePanels && p.fit;
+      final framed = scrolling && wide && p.fit;
       final safe = MediaQuery.paddingOf(context);
       final body = p.end
           ? end
@@ -232,7 +235,7 @@ class _PrintedReader extends State<PrintedReader> {
                     next: !p.end && (!last || l.comic) ? () => turn(1) : null,
                     child: Padding(
                       padding: framed
-                          ? const EdgeInsets.only(top: 68, bottom: 68)
+                          ? EdgeInsets.only(top: 68, bottom: safe.bottom + 72)
                           : scrolling && !p.end
                           ? EdgeInsets.zero
                           : safe,
