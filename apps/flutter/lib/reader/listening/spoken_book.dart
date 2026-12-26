@@ -1,6 +1,6 @@
 import '../../domain/chapter_span.dart';
-import '../../domain/reading_pace.dart';
 import '../../domain/narration.dart';
+import '../../domain/reading_pace.dart';
 import '../chapter_name.dart';
 import '../i18n/language.dart';
 import '../music/reading_music.dart';

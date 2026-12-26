@@ -180,7 +180,10 @@ void main() {
       view.player.toggle();
       await tour.settle(40);
       expect(titles, isNotEmpty);
-      expect(titles.last, chapterLine(tour.context.words, (view.player as SpokenBook).r));
+      expect(
+        titles.last,
+        chapterLine(tour.context.words, (view.player as SpokenBook).r),
+      );
       view.player.pause();
     });
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
