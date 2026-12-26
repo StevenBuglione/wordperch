@@ -11,6 +11,7 @@ import '../domain/text_anchor.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'composer/book_chat.dart';
 import 'composer/open_book.dart';
@@ -85,8 +86,7 @@ class _Word extends StatefulWidget {
 class _WordState extends State<_Word> {
   late final definition = widget.lookup.fetch();
   final languageSearch = TextEditingController();
-  late String? language =
-      wordLanguages.containsKey(widget.reader.look.translateTo)
+  late String? language = wordLanguages.contains(widget.reader.look.translateTo)
       ? widget.reader.look.translateTo
       : null;
   Future<Json>? translation;
@@ -266,8 +266,8 @@ class _WordState extends State<_Word> {
         text(
           data['defineReason'] as String? ??
               (data['needsAccount'] == true
-                  ? 'Connect an AI account for definitions.'
-                  : 'No definition for this word.'),
+                  ? context.words.readerWordDefineNeedsAccount
+                  : context.words.readerWordNoDefinition),
           16,
           color: muted,
           phone: PhoneText.second,
@@ -275,23 +275,27 @@ class _WordState extends State<_Word> {
     ],
   );
 
+  String _comesUp(Json data) {
+    final words = context.words, count = data['count'] as int;
+    if (count == 0) {
+      return data['upTo'] == null
+          ? words.clientStartReadingToSeeMentions
+          : words.clientNoMentionsYet;
+    }
+    return switch (data['firstChapter']) {
+      final int first => words.readerXrayMentionsFirst(count, count, first),
+      _ => words.readerXrayMentions(count, count),
+    };
+  }
+
   Widget _mentions(Json data) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      text(
-        data['upTo'] == null
-            ? context.words.clientStartReadingToSeeMentions
-            : data['count'] == 0
-            ? context.words.clientNoMentionsYet
-            : '${data['count']} mentions · First in chapter ${data['firstChapter']}',
-        16,
-        color: muted,
-        phone: PhoneText.second,
-      ),
+      text(_comesUp(data), 16, color: muted, phone: PhoneText.second),
       for (final m in items(data, 'moments'))
         ListTile(
           title: text(
-            'Chapter ${m['chapter']}',
+            chapterOfPassage(context.words, widget.reader, m),
             14,
             color: muted,
             phone: PhoneText.second,
@@ -315,7 +319,9 @@ class _WordState extends State<_Word> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 text(
-                  'Translate into ${wordLanguages[language]}',
+                  context.words.readerWordTranslateInto(
+                    languageName(context.words, language!),
+                  ),
                   15,
                   bold: true,
                   color: muted,
@@ -340,7 +346,7 @@ class _WordState extends State<_Word> {
                 ] else
                   text(
                     data['translateReason'] as String? ??
-                        'This word couldn’t be translated.',
+                        context.words.readerWordNotTranslated,
                     15,
                   ),
               ],
@@ -372,8 +378,10 @@ class _WordState extends State<_Word> {
         valueListenable: languageSearch,
         builder: (c, value, _) {
           final term = value.text.trim().toLowerCase();
-          final matches = wordLanguages.entries.where(
-            (e) => e.key == term || e.value.toLowerCase().contains(term),
+          final matches = wordLanguages.where(
+            (code) =>
+                code == term ||
+                languageName(context.words, code).toLowerCase().contains(term),
           );
           if (matches.isEmpty) {
             return text(
@@ -388,9 +396,9 @@ class _WordState extends State<_Word> {
             children: [
               for (final item in matches)
                 ChoiceChip(
-                  label: Text(item.value),
-                  selected: language == item.key,
-                  onSelected: (_) => choose(item.key),
+                  label: Text(languageName(context.words, item)),
+                  selected: language == item,
+                  onSelected: (_) => choose(item),
                 ),
             ],
           );
@@ -399,3 +407,21 @@ class _WordState extends State<_Word> {
     ],
   );
 }
+
+String languageName(ReaderStrings words, String code) => switch (code) {
+  'es' => words.readerWordLangEs,
+  'fr' => words.readerWordLangFr,
+  'de' => words.readerWordLangDe,
+  'it' => words.readerWordLangIt,
+  'pt' => words.readerWordLangPt,
+  'nl' => words.readerWordLangNl,
+  'sv' => words.readerWordLangSv,
+  'pl' => words.readerWordLangPl,
+  'ru' => words.readerWordLangRu,
+  'ja' => words.readerWordLangJa,
+  'zh' => words.readerWordLangZh,
+  'ko' => words.readerWordLangKo,
+  'ar' => words.readerWordLangAr,
+  'hi' => words.readerWordLangHi,
+  _ => words.readerWordLangEn,
+};
