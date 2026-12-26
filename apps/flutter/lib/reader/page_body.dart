@@ -433,7 +433,9 @@ class _PageBody extends State<PageBody> {
               }
 
               Widget spread() {
-                if (columns == 1) return render(page.start, page.end);
+                if (columns == 1 || current.pictureOnly) {
+                  return render(page.start, page.end);
+                }
                 final cut = current.page(page.start).end;
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

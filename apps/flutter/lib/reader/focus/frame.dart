@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
+import '../chapter_reading.dart';
 import '../chat/phone_passage.dart';
 import '../components.dart';
 import '../device_style.dart';
@@ -279,7 +280,9 @@ class _FocusFrameState extends State<FocusFrame> {
                               valueListenable: preview,
                               builder: (c, point, _) => plain(
                                 Text(
-                                  r.playback.contextAt(point),
+                                  point == null
+                                      ? r.playback.context
+                                      : r.contextNear(point),
                                   textAlign: TextAlign.center,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
@@ -471,7 +474,7 @@ class _FocusFrameState extends State<FocusFrame> {
                               LinearProgressIndicator(
                                 semanticsLabel: w.clientChapterProgress,
                                 minHeight: stacked && width < 520 ? 3 : 2,
-                                value: r.fraction,
+                                value: r.chapterShare,
                                 color: progress,
                                 backgroundColor: appearance == null
                                     ? glass

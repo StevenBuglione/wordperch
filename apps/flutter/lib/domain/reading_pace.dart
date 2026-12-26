@@ -1,3 +1,5 @@
+import 'printed_chapters.dart';
+
 typedef ChapterTime = ({int? chapter, int? book});
 
 class ReadingPace {
@@ -23,8 +25,17 @@ class ReadingPace {
   ChapterTime remaining(
     List<Map<String, dynamic>> chapters,
     String href,
-    int offset,
-  ) {
+    int offset, [
+    PrintedChapters? printed,
+  ]) {
+    if (printed?.leftFrom(href, offset) case (:final chapter, :final after)) {
+      final left = minutes(chapter.words, chapter.minutes);
+      final rest = minutes(after.words, after.minutes);
+      return (
+        chapter: left,
+        book: left == null && rest == null ? null : (left ?? 0) + (rest ?? 0),
+      );
+    }
     final here = chapters.where((s) => s['href'] == href).firstOrNull;
     if (here == null) return (chapter: null, book: null);
     final length = here['length'] as int? ?? 0;

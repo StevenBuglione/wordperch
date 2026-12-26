@@ -20,7 +20,7 @@ use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::Stop;
-use super::catalog::{Reader, Upstream, current, library_failed, with_upstream_and};
+use super::catalog::{Opening, Reader, Upstream, current, library_failed, with_upstream_and};
 use super::own_cover::{self, Chosen};
 use super::prepare::access::{lent_copy, lost};
 use crate::Services;
@@ -238,9 +238,17 @@ pub(super) struct Own<K> {
     pub(super) series: Series,
     pub(super) chapter: String,
     pub(super) title: String,
+    pub(super) beside: Vec<Reader>,
 }
 
 impl<K> Own<K> {
+    pub(super) fn opened(self) -> Opening<K> {
+        Opening {
+            upstream: self.upstream,
+            sources: self.beside,
+        }
+    }
+
     pub(super) fn label(&self) -> String {
         let section =
             wordperch_library_api::catalog::query::section(&self.upstream.source.connection, &self.series.library_id);
@@ -341,7 +349,7 @@ async fn permitted_copy<S: Services>(
             continue;
         };
         match from_source(api, source, copy, order).await {
-            Ok(opened) => return Ok(opened),
+            Ok((own, files)) => return Ok((Own { beside: sources, ..own }, files)),
             Err(Stop::Fail(Error::Failure("book_not_found"))) => {}
             Err(stop @ Stop::Library(_)) => failure = Some(stop),
             Err(other) => return Err(other),
@@ -394,6 +402,7 @@ async fn from_source<S: Services>(
             series: detail,
             chapter: copy.chapter,
             title,
+            beside: Vec::new(),
         },
         files,
     ))

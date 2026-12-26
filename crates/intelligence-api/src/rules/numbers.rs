@@ -6,13 +6,17 @@ use super::returning::Spot;
 use super::scope::{Passage, Scope, paragraphs};
 use super::text::{int, trimmed};
 
+mod names;
 mod printed;
 
+pub use names::{Name, Names};
 use printed::printed;
 
 const DEEPEST: u8 = 2;
 const FEWEST: usize = 2;
 const SHORTEST: usize = 2;
+const SPACE: u16 = 0x20;
+const LINE: u16 = 0x0A;
 
 type At = (usize, usize);
 
@@ -111,6 +115,14 @@ impl<'a> Numbers<'a> {
         self.division(href, offset)?.chapter.as_ref()
     }
 
+    pub fn same_chapter(&self, one: (&str, i32), other: (&str, i32)) -> bool {
+        match (self.division(one.0, one.1), self.division(other.0, other.1)) {
+            (Some(first), Some(second)) => first.at == second.at,
+            (None, None) => one.0 == other.0,
+            _ => false,
+        }
+    }
+
     pub fn holding(&self, href: &str, start: i32, end: i32) -> i32 {
         let first = self.division(href, start);
         let last = self.division(href, (end - 1).max(start));
@@ -184,6 +196,14 @@ fn piece(passage: &Passage, from: usize, to: usize) -> Option<Passage> {
 }
 
 pub(super) fn in_paragraphs(limit: &Scope) -> Scope {
+    in_pieces(limit, SPACE)
+}
+
+pub(super) fn in_stored_parts(limit: &Scope) -> Scope {
+    in_pieces(limit, LINE)
+}
+
+fn in_pieces(limit: &Scope, between: u16) -> Scope {
     let mut whole: Vec<Passage> = Vec::new();
     for passage in &limit.passages {
         let gap = |last: &Passage| {
@@ -192,7 +212,8 @@ pub(super) fn in_paragraphs(limit: &Scope) -> Scope {
         };
         let last = whole.last_mut().filter(|last| last.href == passage.href);
         if let Some((last, gap)) = last.and_then(|last| gap(last).map(|gap| (last, gap))) {
-            last.text.extend(std::iter::repeat_n(0x0A, gap));
+            let filled = if gap == 1 { between } else { LINE };
+            last.text.extend(std::iter::repeat_n(filled, gap));
             last.text.extend(&passage.text);
         } else {
             whole.push(passage.clone());

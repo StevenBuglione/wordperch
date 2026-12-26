@@ -14,7 +14,9 @@ Recorded on 2026-12-18 for [#275](https://github.com/StevenBuglione/wordperch/is
 tools/dev/perf-compare           # the main gate's perf lane runs it on the gate's binaries
 ```
 
-`perf stat -e instructions:u` counts the server's user-space instructions while one client replays the reader's requests below 40 times (`tests/integration/conformance.py --replay 40`, 520 requests), after a short warm-up pass. Instruction counts barely move on a busy machine, unlike latency. Three runs of the shipping package on the workstation gave 1,682,315, 1,682,614 and 1,684,341 instructions per request, a spread of 0.12%. The gate keeps the lowest of three runs and fails when it is more than 1% above the baseline that `tools/dev/perf-baseline.json` records for that processor model.
+`perf stat -e instructions:u` counts the server's user-space instructions while one client replays the reader's requests below 40 times (`tests/integration/conformance.py --replay 40`, 520 requests), after a short warm-up pass and once the server is at rest. The gate keeps the middle of nine runs and fails when it is more than 1% above the baseline that `tools/dev/perf-baseline.json` records for that processor model.
+
+The first server gave three runs within 0.12% of each other. By 2026-12-25 one build's runs were up to 4% apart, so the lowest of three passed or failed by luck, and a change that made opening a book 69% dearer got through (`669a039d0`, 1.53 M to 2.58 M instructions). The baseline is the middle of nine runs of `34bdd4fe3`, the commit the previous baseline came from: 1,325,390, between 1,298,061 and 1,341,017. To find which kind of request a rise comes from, compare the medians of several `tests/integration/conformance.py --replay 60 --each` runs of both builds. Apart from the first kind, they differ by about 0.3%.
 
 ### Load
 

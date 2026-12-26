@@ -227,7 +227,9 @@ class BookTurnerState extends State<BookTurner> {
       );
     }
     final end = _page(layout, leaf.start).end;
-    if (widget.columns == 1) return _side(leaf, layout, leaf.start, end);
+    if (widget.columns == 1 || layout.pictureOnly) {
+      return _side(leaf, layout, leaf.start, end);
+    }
     final cut = layout.page(leaf.start).end;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

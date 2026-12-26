@@ -5,6 +5,60 @@ use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
     PathItem {
+        path: "/api/v2/display/books/{id}/chapter-people",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "displayChapterPeople",
+            summary: None,
+            description: None,
+            needs: Needs::Permission(Permission::ReadOwn),
+            parameters: &[
+                Parameter {
+                    name: "id",
+                    location: Location::Path,
+                    required: Some(true),
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string"}"#),
+                },
+                Parameter {
+                    name: "href",
+                    location: Location::Query,
+                    required: Some(true),
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string"}"#),
+                },
+                Parameter {
+                    name: "at",
+                    location: Location::Query,
+                    required: Some(true),
+                    description: Some("The place in the text of href. Nothing after it is told."),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer"}"#),
+                },
+            ],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "Who has appeared in this chapter up to the place, with one sentence of the book each. Never asks an AI.",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ChapterPeople>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("422"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/display/books/{id}/xray",
         parameters: &[],
         operations: &[Operation {

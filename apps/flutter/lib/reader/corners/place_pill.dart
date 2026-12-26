@@ -9,6 +9,7 @@ import '../../domain/read_share.dart';
 import '../../domain/reading_pace.dart';
 import '../../kit.dart';
 import '../chapter_name.dart';
+import '../chapter_reading.dart';
 import '../grown_from.dart';
 import '../held_bar.dart';
 import '../held_book.dart';
@@ -81,12 +82,10 @@ class _PlacePillState extends State<PlacePill> {
   };
 
   int? get _minutes => switch (widget.way) {
-    ReadingWay.focus => math.max(
-      1,
-      (r.playback.timeLeft().inSeconds / 60).round(),
-    ),
+    ReadingWay.focus => math.max(1, (r.focusLeft().inSeconds / 60).round()),
     ReadingWay.listen => math.max(1, widget.player!.chapterMinutes.round()),
-    ReadingWay.page => _pace.remaining(r.sections, r.href, r.offset).chapter,
+    ReadingWay.page =>
+      _pace.remaining(r.sections, r.href, r.offset, r.printed).chapter,
   };
 
   String? _left(ReaderStrings words) {
@@ -108,7 +107,7 @@ class _PlacePillState extends State<PlacePill> {
 
   List<List<String>> _lines(ReaderStrings words) {
     final minutes = _minutes;
-    final time = _pace.remaining(r.sections, r.href, r.offset);
+    final time = _pace.remaining(r.sections, r.href, r.offset, r.printed);
     final rest = switch (time) {
       (:final chapter?, :final book?) => (minutes ?? chapter) + book - chapter,
       _ => null,

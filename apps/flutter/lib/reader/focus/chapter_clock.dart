@@ -2,15 +2,16 @@ import 'package:flutter/widgets.dart';
 
 import '../../domain/read_share.dart';
 import '../../kit.dart';
+import '../chapter_reading.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 
 String chapterClock(ReaderStrings words, ReadingSession r, {double? preview}) {
-  final fraction = preview ?? r.fraction;
+  final fraction = preview ?? r.chapterShare;
   final percent = readPercent(fraction);
   final remaining = fraction >= 1
       ? Duration.zero
-      : r.playback.timeLeft(preview: preview);
+      : r.focusLeft(preview: preview);
   final seconds = (remaining.inMilliseconds + 999) ~/ 1000;
   String digits(int value) => value.toString().padLeft(2, '0');
   final minutes = seconds ~/ 60;

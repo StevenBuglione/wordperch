@@ -85,23 +85,50 @@ fn strictest(a: Option<AgeLimit>, b: Option<AgeLimit>) -> Option<AgeLimit> {
     }
 }
 
+pub(in crate::api) struct Opening<K> {
+    pub(in crate::api) upstream: Upstream<K>,
+    pub(in crate::api) sources: Vec<Reader>,
+}
+
 pub(in crate::api) async fn combined<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
 ) -> Result<Upstream<S::KavitaClient>, Stop> {
-    let sources = available(api, reader).await?;
+    combined_with(api, reader, None).await
+}
+
+pub(in crate::api) async fn combined_with<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    opened: Option<Opening<S::KavitaClient>>,
+) -> Result<Upstream<S::KavitaClient>, Stop> {
+    let (mut opened, known) = opened
+        .filter(|opened| opened.upstream.source.grant.id == reader.grant.id && opened.upstream.others.is_empty())
+        .map(|opened| (opened.upstream, opened.sources))
+        .unzip();
+    let sources = match known.filter(|sources: &Vec<Reader>| !sources.is_empty()) {
+        Some(sources) => sources,
+        None => available(api, reader).await?,
+    };
     if sources.len() == 1 && sources.first().is_some_and(|s| s.connection == reader.connection) {
-        return with_upstream(api, reader).await;
+        return match opened.filter(|opened| opened.source.connection == reader.connection) {
+            Some(opened) => Ok(opened),
+            None => with_upstream(api, reader).await,
+        };
     }
+    let mut accessible = Vec::new();
     let mut pending = tokio::task::JoinSet::new();
     for (index, source) in sources.into_iter().enumerate() {
+        if let Some(opened) = opened.take_if(|opened| opened.source.connection == source.connection) {
+            accessible.push((index, opened));
+            continue;
+        }
         let state = Arc::clone(api);
         pending.spawn(async move {
             let access = with_upstream(&state, &source).await;
             (index, source.connection, access)
         });
     }
-    let mut accessible = Vec::new();
     let mut missed = Vec::new();
     let mut reason = super::super::served::unavailable();
     while let Some(result) = pending.join_next().await {

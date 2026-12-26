@@ -6332,6 +6332,33 @@
         }
       }
     },
+    "/api/v2/display/books/{id}/chapter-people": {
+      "get": {
+        "operationId": "displayChapterPeople",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "href", "in": "query", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "at",
+            "in": "query",
+            "required": true,
+            "description": "The place in the text of href. Nothing after it is told.",
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Who has appeared in this chapter up to the place, with one sentence of the book each. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterPeople"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books/{id}/xray": {
       "get": {
         "operationId": "displayXray",
@@ -8475,6 +8502,34 @@
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
+      }
+    },
+    "/api/v2/books/{id}/chapter-people": {
+      "get": {
+        "operationId": "readerChapterPeople",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "href", "in": "query", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "at",
+            "in": "query",
+            "required": true,
+            "description": "The place in the text of href. Nothing after it is told.",
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Who has appeared in this chapter up to the place, with one sentence of the book each. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterPeople"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayChapterPeople"
       }
     },
     "/api/v2/books/{id}/xray": {
@@ -16821,6 +16876,40 @@
         "required": ["href", "music"],
         "properties": {"href": {"type": "string"}, "music": {"$ref": "#/components/schemas/MusicChoice"}}
       },
+      "ChapterPeople": {
+        "type": "object",
+        "required": ["state", "people"],
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "known: people can be shown. nobody: nobody can be shown at this place. unsure: the names in what was read so far aren't reliable enough to show.",
+            "enum": ["known", "nobody", "unsure"]
+          },
+          "people": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ChapterPerson"},
+            "description": "In the order they come into the chapter, eight at most. Empty unless the state is known."
+          }
+        }
+      },
+      "ChapterPerson": {
+        "type": "object",
+        "required": ["name", "quote", "href", "start", "end", "here"],
+        "properties": {
+          "name": {"type": "string"},
+          "quote": {
+            "type": "string",
+            "description": "One whole sentence of the book, 110 characters at most, always from before the place."
+          },
+          "href": {"type": "string"},
+          "start": {"type": "integer"},
+          "end": {"type": "integer"},
+          "here": {
+            "type": "boolean",
+            "description": "Whether the sentence is from this chapter. Otherwise it is from an earlier one."
+          }
+        }
+      },
       "Checkpoint": {
         "type": "object",
         "required": ["href", "offset", "revision"],
@@ -23256,7 +23345,12 @@
         "properties": {
           "id": {"type": "string"},
           "text": {"type": "string"},
-          "chapter": {"type": "integer", "description": "Only for order: the chapter it is from.", "minimum": 1}
+          "chapter": {"type": "integer", "description": "Only for order: the chapter it is from.", "minimum": 1},
+          "name": {
+            "type": "integer",
+            "description": "Only for order, with names: the position in it of the chapter it is from.",
+            "minimum": 0
+          }
         }
       },
       "TestJudge": {
@@ -23297,6 +23391,17 @@
         "description": "order: put the choices in the order the book tells them. voice: who says the lit words. place: which chapter the lit words are from. words: answer in your own words.",
         "enum": ["order", "voice", "place", "words"]
       },
+      "TestName": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": {"type": "string"},
+          "part": {
+            "type": "string",
+            "description": "The heading above it, such as Book Two, when the book has several."
+          }
+        }
+      },
       "TestQuestion": {
         "type": "object",
         "required": ["id", "kind", "choices", "answer", "from"],
@@ -23311,7 +23416,7 @@
           "answer": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "The ids of the right choices: all of them in the right order for order, one for voice. For place the right chapter is in from."
+            "description": "The ids of the right choices: all of them in the right order for order, one for voice. For place the right chapter is in from, or in name."
           },
           "from": {"$ref": "#/components/schemas/StudySource", "description": "The passage that shows the answer."},
           "lit": {
@@ -23321,8 +23426,13 @@
           "prompt": {"type": "string", "description": "Only for words: the question written with the catch-up."},
           "chapter": {
             "type": "integer",
-            "description": "Only for words without a prompt: the chapter to tell about.",
+            "description": "Only for words without a prompt, when chapters are numbered: the chapter to tell about.",
             "minimum": 1
+          },
+          "name": {
+            "type": "integer",
+            "description": "Only with names: the position in it, from 0, of the chapter from is in. It is the right answer for place, and the chapter to tell about for words without a prompt.",
+            "minimum": 0
           },
           "judged": {"type": "boolean", "description": "Only for words: an answer can be sent and is judged."}
         }
@@ -23339,6 +23449,11 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/TestChapter"},
             "description": "Every numbered chapter up to the reader's place."
+          },
+          "names": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TestName"},
+            "description": "Only when the book prints no usable chapter numbers, and chapters is empty: every chapter up to the reader's place by name, in order. Two can have the same name."
           },
           "questions": {
             "type": "array",

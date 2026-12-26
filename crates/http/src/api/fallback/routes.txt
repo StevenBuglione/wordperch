@@ -754,6 +754,8 @@ health
                 (method:POST) *
             recap-scopes
               (method:GET) *
+            chapter-people
+              (method:GET) *
             catch-up
               (method:GET) *
               (method:POST) *
@@ -1077,6 +1079,8 @@ health
             run
               (method:POST) *
           recap-scopes
+            (method:GET) *
+          chapter-people
             (method:GET) *
           catch-up
             (method:GET) *

@@ -20,6 +20,7 @@ import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
 import 'themes/listen.dart';
+import 'words_ahead.dart';
 import 'workspace_control.dart';
 
 class ListenView extends StatefulWidget {
@@ -242,7 +243,10 @@ class _UpNext extends StatelessWidget {
       child: Column(
         children: [
           text(
-            chapterLine(context.words, player.r, (player.r.section + 1, 0)) ??
+            chapterLine(context.words, player.r, (
+                  player.r.following ?? player.r.section + 1,
+                  0,
+                )) ??
                 context.words.readerChapterNext,
             27,
             bold: true,
