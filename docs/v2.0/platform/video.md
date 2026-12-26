@@ -1,12 +1,18 @@
 # Films, series and trailers
 
-**A design, not built.** The owner approves it before any code. It covers a plugin contract for video, links from books
+**Approved on December 25, 2026, and not built yet.** It covers a plugin contract for video, links from books
 to their films, trailers on Home, and playing. Outside facts were looked up on December 25, 2026
 ([sources](#sources-and-what-is-unproven)). Names and numbers are drafts.
 
 Video comes from plugins, like music. **Video files**, the official example, plays films from folders the owner chose.
 A plugin for **Plex** or Jellyfin brings a whole media server. Both end up in the same Library, Home, Search and player.
 Which book became which film, what each person watched and who may watch stay in the server, whatever plugin is there.
+
+Decided with the approval:
+
+1. No trailer plays by itself for a book the reader is in the middle of.
+2. A service's own player page opens only in a browser, never inside our apps.
+3. Converting films a device can't play comes later. Until then a media server such as Plex converts its own films.
 
 ## Four ways to play
 
