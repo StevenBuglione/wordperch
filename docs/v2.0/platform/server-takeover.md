@@ -161,6 +161,6 @@ Checked on 26 December 2026 with `tests/integration/server_takeover.py`, from `8
 | The same with a build that stops on real data | The last good build runs again by itself, with its AI settings. The iPhone isn't touched |
 | Which build the iPhone and the TV get | The one the server runs, at its own commit, after an update, after `wordperch rollback` and with `push-iphone`, `push-tv` and `status --iphone` |
 
-In the last three rows a script stood in for the Mac, one for the TV's tools and one for the build of the TV's app, and another computer did what `nix` was asked for. Everything else was the real tool in a real checkout.
+The last three rows were checked later the same day, from `8e4cbdc9f`. In them a script stood in for the Mac, one for the TV's tools and one for the build of the TV's app, and another computer did what `nix` was asked for. Everything else was the real tool in a real checkout.
 
 Not checked: a real Tailscale address, iPhone or TV, the vendors' own AI programs with a real account, and ARM.
