@@ -1,0 +1,188 @@
+"""Scroll a book and compare the place the server keeps with the words at the top of the page.
+
+Every sentence of the sample says its chapter and number, so the page itself tells which words are shown. The place is
+read from the server after each move: from the middle of a chapter, after picking a word, and across a chapter's border
+in both directions."""
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZipFile
+import re
+import tempfile
+
+from browser import expect, sync_playwright
+
+from flutter_reader import accessible, click, open_reader, reading_server
+from wording import WORDS
+
+SENTENCE = "In part {} the lantern {:04} glowed. "
+LENGTH = len(SENTENCE.format(1, 0))
+COUNT = 290
+CHAPTERS = ["a.xhtml", "b.xhtml", "c.xhtml"]
+SAYS = re.compile(r"In part (\d) the lantern (\d{4}) glowed\.")
+PIECES = """() => {
+  const found = [];
+  const walk = root => {
+    for (const e of root.querySelectorAll('*')) {
+      if (e.shadowRoot) walk(e.shadowRoot);
+      if (e.children.length || !/lantern \\d{4}/.test(e.textContent)) continue;
+      found.push([e.textContent, e.getBoundingClientRect().top]);
+    }
+  };
+  walk(document);
+  return found;
+}"""
+
+
+def publication():
+    data = BytesIO()
+    with ZipFile(data, "w") as book:
+        book.writestr("mimetype", "application/epub+zip")
+        book.writestr("META-INF/container.xml", """<container version="1.0"
+            xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf"
+            media-type="application/oebps-package+xml"/></rootfiles></container>""")
+        items = "".join(f'<item id="c{i}" href="{name}" media-type="application/xhtml+xml"/>'
+                        for i, name in enumerate(CHAPTERS))
+        spine = "".join(f'<itemref idref="c{i}"/>' for i in range(len(CHAPTERS)))
+        book.writestr("book.opf", f"""<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+            <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">lantern-scroll</dc:identifier>
+            <dc:language>en</dc:language><dc:title>The Lantern</dc:title></metadata>
+            <manifest>{items}</manifest><spine>{spine}</spine></package>""")
+        for i, name in enumerate(CHAPTERS):
+            text = "".join(SENTENCE.format(i + 1, n) for n in range(COUNT)).strip()
+            book.writestr(name, f"""<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Part {i + 1}</title></head>
+                <body><p>{text}</p></body></html>""")
+    return data.getvalue()
+
+
+class Scrolled:
+    def __init__(self, page, wp, width, height, touch):
+        self.page, self.wp, self.width, self.height = page, wp, width, height
+        self.touch = page.context.new_cdp_session(page) if touch else None
+        self.edition = None
+        page.on("request", self.heard)
+
+    def heard(self, request):
+        if found := re.search(r"/editions/([^/]+)/progress$", request.url):
+            self.edition = found[1]
+
+    def kept(self):
+        at = self.wp.request(f"editions/{self.edition}/progress", session=self.wp.reader_session)[0]
+        return CHAPTERS.index(at["href"]) + 1, at["offset"]
+
+    def pieces(self):
+        """Where each piece of text starts, as (top, chapter, offset), from the top of the page down."""
+        found = []
+        for text, top in self.page.evaluate(PIECES):
+            says = SAYS.search(text)
+            found.append((top, int(says[1]), int(says[2]) * LENGTH - says.start()))
+        return sorted(found)
+
+    def measure(self):
+        """At a chapter's start: how far down the page begins, and how many characters a pixel holds."""
+        (self.top, _, _), (below, _, offset) = self.pieces()[:2]
+        self.dense = offset / (below - self.top)
+
+    def shown(self):
+        """The words at the top of the page, counted back from the next piece below it."""
+        below = [piece for piece in self.pieces() if piece[0] > self.top + 1]
+        top, chapter, offset = below[0]
+        at = offset - (top - self.top) * self.dense
+        if at >= 0 or chapter == 1:
+            return chapter, max(0, round(at))
+        return None
+
+    def scroll(self, by):
+        x, y = self.width // 2, self.height // 2
+        if self.touch:
+            self.touch.send("Input.synthesizeScrollGesture", dict(
+                x=x, y=y + (by // 2), yDistance=-by, gestureSourceType="touch", speed=1200, preventFling=True))
+        else:
+            self.page.mouse.move(x, y)
+            self.page.mouse.wheel(0, by)
+        self.page.wait_for_timeout(2600)
+
+    def agree(self, why):
+        shown, kept = self.shown(), self.kept()
+        lines = 3 * self.dense * 30
+        print(f"  {why}: shows {shown}, server keeps {kept}", flush=True)
+        if shown is None:
+            return kept
+        assert shown[0] == kept[0] and abs(shown[1] - kept[1]) <= lines, (why, shown, kept)
+        return kept
+
+
+def verify(engine, width, height, *, touch=False):
+    errors = []
+    with tempfile.TemporaryDirectory() as folder:
+        book = Path(folder) / "book.epub"
+        book.write_bytes(publication())
+        with reading_server(publication=book) as (wp, _), engine.launch() as browser:
+            page = open_reader(browser, wp.origin, width, height, errors)
+            try:
+                print(engine.name, width, "by finger" if touch else "by wheel", flush=True)
+                on = Scrolled(page, wp, width, height, touch)
+                click(page, WORDS.settingsDisplay)
+                row = page.get_by_role("button", name=re.compile("^" + WORDS.readerTurnTitle))
+                row.click()
+                name = re.compile("^" + WORDS.readerTurnScroll)
+                page.get_by_role("checkbox", name=name).or_(page.get_by_role("menuitemradio", name=name)).or_(
+                    page.get_by_role("button", name=name)).first.click()
+                expect(row).to_have_accessible_name(re.compile(WORDS.readerTurnScroll))
+                click(page, WORDS.commonClose)
+                page.wait_for_timeout(1200)
+                on.measure()
+                step = height * 3 // 5
+
+                def again():
+                    page.reload()
+                    accessible(page)
+                    expect(page.get_by_role("button", name=WORDS.clientAddBookmark, exact=True)).to_be_attached()
+                    page.wait_for_timeout(2500)
+
+                def move(by, times, why):
+                    was = on.kept()
+                    for _ in range(times):
+                        on.scroll(by)
+                        now = on.agree(why)
+                        assert (now > was) == (by > 0), (why, was, now)
+                        was = now
+
+                for _ in range(3):
+                    on.scroll(step)
+                on.agree("from the start")
+                again()
+                on.agree("opened again in the middle")
+                move(step, 3, "on from the middle")
+                move(-step, 2, "back from the middle")
+                page.mouse.dblclick(width // 2, height // 2)
+                expect(page.get_by_role("button", name=WORDS.readerCloseSelection, exact=True)).to_be_attached()
+                page.wait_for_timeout(900)
+                move(step, 4, "on after picking a word")
+                for _ in range(40):
+                    if on.kept()[0] == 2:
+                        break
+                    on.scroll(step)
+                move(step, 1, "past the border")
+                again()
+                on.agree("opened again past the border")
+                for _ in range(6):
+                    if on.kept()[0] == 1:
+                        break
+                    on.scroll(-step)
+                move(-step, 2, "back before the border")
+                again()
+                on.agree("opened again before the border")
+                move(step, 1, "on again towards the border")
+                assert not errors, errors
+                print(engine.name, width, "the server keeps the words at the top of the page", flush=True)
+            finally:
+                page.context.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        verify(pw.chromium, 402, 874, touch=True)
+        verify(pw.chromium, 402, 874)
+        verify(pw.chromium, 1194, 834)
+        verify(pw.webkit, 402, 874)
+        verify(pw.webkit, 1194, 834)

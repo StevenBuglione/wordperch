@@ -1,10 +1,12 @@
-"""Exercise actual browser input and the reader's per-book layout preferences."""
+"""Turn, scroll, rotate and justify a book in a wide browser window. The place in the book stays through all of it."""
 import re
 
 from browser import expect, sync_playwright
 
 from flutter_reader import button, click, open_reader, reading_server
 from wording import WORDS
+
+PAGE = re.compile(r"^(?:About )?(\d+) of (\d+)$")
 
 
 def verify(engine):
@@ -14,53 +16,64 @@ def verify(engine):
         try:
             passages = page.get_by_text(re.compile("The lantern by the quay"))
 
-            def layout(name):
-                return page.get_by_role("checkbox", name=name, exact=True)
+            def pages():
+                return [int(n) for n in PAGE.match(page.get_by_role("button", name=PAGE).first.inner_text()).groups()]
 
-            def progress(percent):
-                return page.get_by_role("progressbar", name=re.compile(f"Chapter progress {percent}$"))
+            def settled(wanted):
+                for _ in range(60):
+                    at, whole = pages()
+                    if wanted(at, whole):
+                        return at, whole
+                    page.wait_for_timeout(200)
+                raise AssertionError(f"The page is {at} of {whole}")
 
-            def check_position():
-                expect(progress(at)).to_be_visible()
+            def same_place():
+                """Another layout has other pages. The place may move by the page it falls into, never further."""
+                settled(lambda at, whole: abs((at - .5) / whole - place) <= .5 / whole + .5 / count)
 
-            expect(progress(0)).to_be_visible()
-            expect(passages.first).to_be_visible()
-            page.wait_for_timeout(650)
-            page.mouse.move(650, 340)
-            page.mouse.wheel(0, 640)
-            moved = page.get_by_role("progressbar", name=re.compile(r"Chapter progress [1-9]\d*$"))
-            expect(moved).to_be_visible()
-            at = int(re.search(r"Chapter progress (\d+)", moved.get_attribute("aria-label"))[1])
-            click(page, WORDS.settingsDisplay)
-            expect(button(page, WORDS.readerScroll)).to_have_attribute("aria-current", "true")
-            click(page, WORDS.clientPageLayout)
-            click(page, "First-line indent Book")
-            layout("1.5 em").click()
-            expect(button(page, "First-line indent 1.5 em")).to_be_visible()
-            click(page, WORDS.commonBack)
-            click(page, WORDS.readerPages)
+            def turning(kind):
+                click(page, WORDS.settingsDisplay)
+                row = page.get_by_role("button", name=re.compile("^" + WORDS.readerTurnTitle))
+                row.click()
+                name = re.compile("^" + kind)
+                page.get_by_role("checkbox", name=name).or_(page.get_by_role("menuitemradio", name=name)).or_(
+                    page.get_by_role("button", name=name)).first.click()
+                expect(row).to_have_accessible_name(re.compile(kind))
+                click(page, WORDS.commonClose)
+
+            def justified():
+                click(page, WORDS.settingsDisplay)
+                click(page, WORDS.rsvpCustomize)
+                return page.get_by_role("switch", name=WORDS.readerJustify)
+
+            expect(passages).to_have_count(2)
+            settled(lambda at, whole: at == 1)
+            justified().click()
+            expect(page.get_by_role("switch", name=WORDS.readerJustify)).to_be_checked()
             click(page, WORDS.commonClose)
-            check_position()
+            for _ in range(2):
+                page.keyboard.press("PageDown")
+                page.wait_for_timeout(700)
+            at, count = settled(lambda at, whole: at > 2)
+            place = (at - .5) / count
             for width, height in [(834, 1194), (1194, 834)]:
                 page.set_viewport_size({"width": width, "height": height})
                 expect(passages).to_have_count(1 if width < 980 else 2)
-                check_position()
-            click(page, WORDS.settingsDisplay)
-            click(page, WORDS.clientPageLayout)
-            expect(button(page, "First-line indent 1.5 em")).to_be_visible()
+                same_place()
+            turning(WORDS.readerTurnScroll)
+            same_place()
+            expect(justified()).to_be_checked()
             click(page, WORDS.commonClose)
-            check_position()
-            click(page, WORDS.settingsDisplay)
-            click(page, WORDS.readerScroll)
-            click(page, WORDS.commonClose)
-            check_position()
-            expect(passages.first).to_be_visible()
-            page.wait_for_timeout(650)
-            page.mouse.move(650, 340)
-            page.mouse.wheel(0, -1200)
-            expect(progress(0)).to_be_visible()
+            now = pages()[0]
+            page.wait_for_timeout(700)
+            page.mouse.move(600, 340)
+            page.mouse.wheel(0, 900)
+            settled(lambda at, whole: at > now)
+            for _ in range(8):
+                page.mouse.wheel(0, -1200)
+            settled(lambda at, whole: at == 1)
             assert not errors, errors
-            print(engine.name, "scroll, rotate, spread and restore passed", flush=True)
+            print(engine.name, "two pages, one page, scroll, justify and the same place through each passed", flush=True)
         finally:
             page.context.close()
 
