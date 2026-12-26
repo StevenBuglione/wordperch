@@ -11,7 +11,7 @@
       "most": 600
     },
     "shelf": {
-      "label": "Which shelf",
+      "label": "Which collection",
       "kind": "shelf",
       "optional": true
     }
@@ -107,7 +107,7 @@
         {
           "for": "tonight",
           "message": {
-            "text": "Tonight: {row.title}, about {row.minutes} minutes."
+            "text": "Tonight: {row.title}, about {row.minutes}."
           }
         }
       ]

@@ -1,8 +1,12 @@
+mod calendar;
 mod english;
 mod phrase;
 mod spanish;
 mod things;
 mod traces;
+mod turning;
+
+pub(crate) use turning::{chosen_words, turn_of, turned};
 
 use std::collections::BTreeMap;
 
@@ -103,9 +107,12 @@ impl Teller<'_> {
                 });
                 turn(self.tongue.weekday(day), format!("{place}.time.day"))
             }
-            Some(_) | None => return self.fill(Phrase::EveryDay, &[&clock]),
+            Some(_) | None => {
+                let day = turn(self.tongue.every_day(), format!("{place}.time.day"));
+                return self.fill(Phrase::Every, &[&day, &clock]);
+            }
         };
-        self.fill(Phrase::EveryWeek, &[&day, &clock])
+        self.fill(Phrase::Every, &[&day, &clock])
     }
 
     fn when(&self, rule: &Rule, when: &When, place: &str) -> Sentence {
@@ -348,15 +355,18 @@ impl Teller<'_> {
     }
 }
 
-pub(crate) fn plain(creation: &Creation, chosen: &BTreeMap<String, String>, language: Language) -> Plain {
-    let tongue: &dyn Tongue = match language {
+pub(crate) fn tongue(language: Language) -> &'static dyn Tongue {
+    match language {
         Language::English => &english::English,
         Language::Spanish => &spanish::Spanish,
-    };
+    }
+}
+
+pub(crate) fn plain(creation: &Creation, chosen: &BTreeMap<String, String>, language: Language) -> Plain {
     let teller = Teller {
         creation,
         chosen,
-        tongue,
+        tongue: tongue(language),
     };
     let works = creation.rules.iter().flat_map(|rule| &rule.work);
     let asks = works.filter_map(|work| {

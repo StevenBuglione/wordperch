@@ -4,7 +4,8 @@ use wordperch_creations_api::limits;
 use wordperch_creations_api::run::{Asked, Screen, Shown, Stopped};
 
 use super::chosen_still_there;
-use super::points::{Env, Held, words};
+use super::points::{Env, Held};
+use super::said::raw;
 use super::steps::Steps;
 
 #[derive(Debug)]
@@ -72,7 +73,7 @@ impl Drawing<'_> {
             },
             Draws::Covers { books, numbered } => {
                 let rows = env.rows(books);
-                let books = rows.iter().filter_map(|row| row.get("book")).map(words);
+                let books = rows.iter().filter_map(|row| row.get("book")).map(raw);
                 Shown::Covers {
                     books: books.take(limits::SHOWN).collect(),
                     numbered: *numbered,
@@ -80,8 +81,7 @@ impl Drawing<'_> {
             }
             Draws::Path { stops, name, line } => {
                 let rows = env.rows(stops);
-                let field =
-                    |row: &wordperch_creations_api::library::Row, name: &str| row.get(name).map_or_default(words);
+                let field = |row: &wordperch_creations_api::library::Row, name: &str| row.get(name).map_or_default(raw);
                 Shown::Path(rows.iter().map(|row| (field(row, name), field(row, line))).collect())
             }
             Draws::Section { title, parts } => Shown::Section {
@@ -146,6 +146,8 @@ pub(crate) fn show<L: Library>(
             assistant: None,
             asked: 0,
             refused: 0,
+            fits: 0,
+            others: Vec::new(),
         };
         steps.all(&mut env, &show.look, &show.work)?;
         match &show.empty {

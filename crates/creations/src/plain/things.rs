@@ -37,7 +37,7 @@ impl Teller<'_> {
                 (Some(Start::Number(number)), _) => self.tongue.few(*number, source),
                 (Some(Start::Word(word)), _) => self.tongue.weekday(word),
                 (None, _) if choice.optional => self.tongue.phrase(Phrase::YourBooks).to_owned(),
-                (None, _) => format!("{}?", choice.label),
+                (None, _) => self.tongue.phrase(Phrase::Which).replace("{}", &choice.label),
             });
         turn(words, format!("choices.{id}"))
     }

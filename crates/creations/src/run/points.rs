@@ -1,17 +1,20 @@
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use wordperch_creations_api::format::{Filled, How, Piece, Point, Test};
 use wordperch_creations_api::library::{Reached, Row, Value};
 use wordperch_creations_api::run::{Asked, Because, Stopped};
 
+use super::said::said;
+
 #[derive(Debug, Clone)]
 pub(crate) struct Group {
-    pub(crate) rows: Vec<Row>,
+    pub(crate) rows: Vec<Rc<Row>>,
 }
 
 #[derive(Debug, Clone)]
 pub(crate) enum Held {
-    Rows(Vec<Row>),
+    Rows(Vec<Rc<Row>>),
     Groups(Vec<Group>),
     Number(i64),
     YesNo(bool),
@@ -19,42 +22,16 @@ pub(crate) enum Held {
 
 #[derive(Debug, Clone)]
 pub(crate) enum Here {
-    Row(Row),
+    Row(Rc<Row>),
     Group(Group),
 }
 
 #[derive(Debug)]
 pub(crate) struct Env<'a> {
     pub(crate) asked: &'a Asked<'a>,
-    pub(crate) values: BTreeMap<String, Held>,
-    pub(crate) traces: BTreeMap<String, Vec<Reached>>,
+    pub(crate) values: Rc<BTreeMap<String, Held>>,
+    pub(crate) traces: Rc<BTreeMap<String, Vec<Reached>>>,
     pub(crate) here: Option<Here>,
-}
-
-fn civil(day: i64) -> String {
-    let shifted = day + 719_468;
-    let era = shifted.div_euclid(146_097);
-    let of_era = shifted.rem_euclid(146_097);
-    let year_of_era = (of_era - of_era / 1_460 + of_era / 36_524 - of_era / 146_096) / 365;
-    let of_year = of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted_month = (5 * of_year + 2) / 153;
-    let date = of_year - (153 * shifted_month + 2) / 5 + 1;
-    let month = if shifted_month < 10 {
-        shifted_month + 3
-    } else {
-        shifted_month - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    format!("{year:04}-{month:02}-{date:02}")
-}
-
-pub(crate) fn words(value: &Value) -> String {
-    match value {
-        Value::Text(text) | Value::Book(text) => text.clone(),
-        Value::Number(number) => number.to_string(),
-        Value::Day(day) => civil(*day),
-        Value::YesNo(yes) => if *yes { "yes" } else { "no" }.to_owned(),
-    }
 }
 
 pub(crate) fn passes(left: &Value, how: How, right: &Value) -> bool {
@@ -69,13 +46,13 @@ pub(crate) fn passes(left: &Value, how: How, right: &Value) -> bool {
 impl<'a> Env<'a> {
     pub(crate) fn of(asked: &'a Asked<'a>) -> Self {
         let here = match &asked.because {
-            Because::Press(pressed) => pressed.row.clone().map(Here::Row),
+            Because::Press(pressed) => pressed.row.clone().map(|row| Here::Row(Rc::new(row))),
             Because::Time | Because::Event(_) | Because::Looking => None,
         };
         Self {
             asked,
-            values: BTreeMap::new(),
-            traces: BTreeMap::new(),
+            values: Rc::default(),
+            traces: Rc::default(),
             here,
         }
     }
@@ -83,13 +60,13 @@ impl<'a> Env<'a> {
     pub(crate) fn inside(&self, here: Here) -> Self {
         Self {
             asked: self.asked,
-            values: self.values.clone(),
-            traces: self.traces.clone(),
+            values: Rc::clone(&self.values),
+            traces: Rc::clone(&self.traces),
             here: Some(here),
         }
     }
 
-    pub(crate) fn rows(&self, name: &str) -> Vec<Row> {
+    pub(crate) fn rows(&self, name: &str) -> Vec<Rc<Row>> {
         match (name, &self.here, self.values.get(name)) {
             ("row.rows", Some(Here::Group(group)), _) => group.rows.clone(),
             (_, _, Some(Held::Rows(rows))) => rows.clone(),
@@ -168,14 +145,15 @@ impl<'a> Env<'a> {
         for piece in pieces {
             match piece {
                 Piece::Said(said) => text.push_str(said),
-                Piece::Slot(point) => text.push_str(&words(&self.value(point)?)),
+                Piece::Slot(point) => text.push_str(&self.text(point)?),
             }
         }
         Ok(text)
     }
 
     pub(crate) fn text(&self, point: &Point) -> Result<String, Stopped> {
-        self.value(point).map(|value| words(&value))
+        let value = self.value(point)?;
+        Ok(said(point, &value, self.asked.today, self.asked.language))
     }
 
     pub(crate) fn count(&self, point: &Point) -> Result<usize, Stopped> {
@@ -185,12 +163,12 @@ impl<'a> Env<'a> {
         })
     }
 
-    pub(crate) fn kept(&self, rows: Vec<Row>, tests: &[Test]) -> Result<Vec<Row>, Stopped> {
+    pub(crate) fn kept(&self, rows: Vec<Rc<Row>>, tests: &[Test]) -> Result<Vec<Rc<Row>>, Stopped> {
         let mut wanted = Vec::new();
         for test in tests {
             wanted.push((test, self.value(&test.value)?));
         }
-        let fits = |row: &Row| {
+        let fits = |row: &Rc<Row>| {
             let mut all = wanted.iter();
             all.all(|(test, value)| row.get(&test.field).is_some_and(|own| passes(own, test.how, value)))
         };

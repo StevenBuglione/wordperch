@@ -1,6 +1,7 @@
 use wordperch_creations_api::format::{Place, Source};
 
-use super::phrase::{Much, Phrase, Tongue};
+use super::calendar::{Civil, Roughly, civil, roughly, weekday};
+use super::phrase::{Much, Phrase, Title, Tongue};
 
 pub(super) struct English;
 
@@ -8,13 +9,27 @@ const FEW: [&str; 12] = [
     "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
 ];
 
+const MONTHS: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
 impl Tongue for English {
     fn phrase(&self, phrase: Phrase) -> &'static str {
         match phrase {
             Phrase::Timed => "{} it {}.",
             Phrase::Happened => "{}, it {}.",
-            Phrase::EveryDay => "every day at {}",
-            Phrase::EveryWeek => "every {} at {}",
+            Phrase::Every => "every {} at {}",
             Phrase::BookFinished => "when you finish a book",
             Phrase::ChapterFinished => "when you finish a chapter",
             Phrase::ChapterFinishedOf => "when you finish a chapter of {}",
@@ -63,7 +78,7 @@ impl Tongue for English {
             Phrase::InThisBook => "{} in it, as far as you've read",
             Phrase::SideBySide => "{}, side by side",
             Phrase::YourBooks => "your books",
-            Phrase::BooksOn => "the books on {}",
+            Phrase::BooksOn => "the books in {}",
             Phrase::NotStarted => " you haven't started",
             Phrase::Reading => " you're reading",
             Phrase::Finished => " you've finished",
@@ -81,8 +96,23 @@ impl Tongue for English {
             Phrase::AtLeast => " with at least {} {}",
             Phrase::AtMost => " with at most {} {}",
             Phrase::Today => "today",
+            Phrase::Which => "{}?",
+            Phrase::WhichNow => "{} now?",
             Phrase::AsksOnce => "It asks your AI once each time.",
             Phrase::AsksTwice => "It asks your AI twice each time: once to find them, once to check.",
+        }
+    }
+
+    fn title(&self, title: Title) -> &'static str {
+        match title {
+            Title::EachDay => "Every day",
+            Title::Day => "Which day",
+            Title::Clock => "What time",
+            Title::Count => "How many it picks",
+            Title::Most => "How many you see",
+            Title::Length => "How long it may take",
+            Title::Percent => "How far along",
+            Title::Days => "How long ago",
         }
     }
 
@@ -185,5 +215,39 @@ impl Tongue for English {
 
     fn field(&self, field: &str) -> String {
         field.trim_end_matches("-key").replace('-', " ")
+    }
+
+    fn every_day(&self) -> &'static str {
+        "day"
+    }
+
+    fn roughly(&self, minutes: i64) -> String {
+        match roughly(minutes) {
+            Roughly::Minutes(minutes) => format!("{minutes} minutes"),
+            Roughly::Hours { hours: 1, half: false } => "an hour".to_owned(),
+            Roughly::Hours { hours: 1, half: true } => "an hour and a half".to_owned(),
+            Roughly::Hours { hours, half: false } => format!("{hours} hours"),
+            Roughly::Hours { hours, half: true } => format!("{hours} and a half hours"),
+        }
+    }
+
+    fn date(&self, day: i64, today: i64) -> String {
+        match today - day {
+            0 => return "Today".to_owned(),
+            1 => return "Yesterday".to_owned(),
+            2..=6 => return self.weekday(weekday(day)),
+            _ => {}
+        }
+        let Civil { year, month, date } = civil(day);
+        let month = MONTHS.get(month).copied().unwrap_or_default();
+        if year == civil(today).year {
+            format!("{date} {month}")
+        } else {
+            format!("{date} {month} {year}")
+        }
+    }
+
+    fn yes_no(&self, yes: bool) -> &'static str {
+        if yes { "yes" } else { "no" }
     }
 }

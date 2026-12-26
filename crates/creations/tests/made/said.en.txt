@@ -1,5 +1,5 @@
 morning-line
-  Every day at [7:30 am] it picks [one] of your highlights, never the same one twice.
+  Every [day] at [7:30 am] it picks [one] of your highlights, never the same one twice.
   On Home, you see the latest one.
 nearly-done
   On Home, you see up to [six] books you're reading, at least [75]% through.

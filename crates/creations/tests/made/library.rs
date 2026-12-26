@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 
 use wordperch_creations_api::format::{Ask, ChoiceKind, Source};
 use wordperch_creations_api::library::{Assistant, Drafted, Library, Reached, Row, Value, Wanted};
-use wordperch_creations_api::run::{Asked, Because, Kept, Pressed, Screen};
+use wordperch_creations_api::run::{Asked, Because, Kept, Language, Pressed, Screen};
 
 pub(crate) const SUNDAY: i64 = 20_814;
 
@@ -156,6 +156,7 @@ impl Assistant for Stand {
 pub(crate) fn asked<'a>(chosen: &'a BTreeMap<String, Value>, kept: &'a Kept, because: Because) -> Asked<'a> {
     Asked {
         today: SUNDAY,
+        language: Language::English,
         chosen,
         kept,
         because,

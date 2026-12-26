@@ -2,11 +2,10 @@ use wordperch_creations_api::format::{Place, Source};
 use wordperch_creations_api::run::{Said, Sentence};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Phrase {
+pub(crate) enum Phrase {
     Timed,
     Happened,
-    EveryDay,
-    EveryWeek,
+    Every,
     BookFinished,
     ChapterFinished,
     ChapterFinishedOf,
@@ -75,17 +74,33 @@ pub(super) enum Phrase {
     Today,
     AsksOnce,
     AsksTwice,
+    Which,
+    WhichNow,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Much {
+pub(crate) enum Much {
     All,
     Your,
     UpTo,
     Of,
 }
 
-pub(super) trait Tongue {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Title {
+    EachDay,
+    Day,
+    Clock,
+    Count,
+    Most,
+    Length,
+    Percent,
+    Days,
+}
+
+pub(crate) trait Tongue {
+    fn title(&self, title: Title) -> &'static str;
+
     fn phrase(&self, phrase: Phrase) -> &'static str;
 
     fn place(&self, place: Place) -> &'static str;
@@ -105,6 +120,14 @@ pub(super) trait Tongue {
     fn clock(&self, hour: u8, minute: u8) -> String;
 
     fn field(&self, field: &str) -> String;
+
+    fn every_day(&self) -> &'static str;
+
+    fn roughly(&self, minutes: i64) -> String;
+
+    fn date(&self, day: i64, today: i64) -> String;
+
+    fn yes_no(&self, yes: bool) -> &'static str;
 }
 
 pub(super) fn said(words: impl Into<String>) -> Sentence {

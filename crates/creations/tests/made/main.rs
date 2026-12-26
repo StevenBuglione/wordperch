@@ -4,6 +4,7 @@
     reason = "an example that cannot be read or run fails its test"
 )]
 
+mod changing;
 mod examples;
 mod hostile;
 mod library;

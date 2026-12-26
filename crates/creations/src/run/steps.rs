@@ -1,11 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use wordperch_creations_api::format::{Ask, Creation, Does, Kind, Look, Source, Work};
-use wordperch_creations_api::library::{Assistant, Drafted, Library, Reached, Row, Value, Wanted};
+use wordperch_creations_api::library::{Assistant, Drafted, Library, Only, Reached, Row, Value, Wanted};
 use wordperch_creations_api::limits;
 use wordperch_creations_api::run::Stopped;
 
 use super::points::{Env, Group, Held, Here, passes};
+use super::said::raw;
 use crate::kept::{visible, within};
 
 pub(crate) struct Steps<'a, L, A> {
@@ -14,6 +16,8 @@ pub(crate) struct Steps<'a, L, A> {
     pub(crate) assistant: Option<&'a A>,
     pub(crate) asked: usize,
     pub(crate) refused: usize,
+    pub(crate) fits: usize,
+    pub(crate) others: Vec<Row>,
 }
 
 fn chance(day: i64, row: &Row) -> u64 {
@@ -23,13 +27,13 @@ fn chance(day: i64, row: &Row) -> u64 {
     })
 }
 
-fn grouped(rows: Vec<Row>, by: &[String], least: i64) -> Vec<Group> {
-    let mut groups: BTreeMap<Vec<Option<Value>>, Vec<Row>> = BTreeMap::new();
+fn grouped(rows: Vec<Rc<Row>>, by: &[String], least: i64) -> Vec<Group> {
+    let mut groups: BTreeMap<Vec<Option<Value>>, Vec<Rc<Row>>> = BTreeMap::new();
     for row in rows {
         let key: Vec<Option<Value>> = by.iter().map(|field| row.get(field).cloned()).collect();
         groups.entry(key).or_default().push(row);
     }
-    let enough = |rows: &Vec<Row>| i64::try_from(rows.len()).is_ok_and(|count| count >= least);
+    let enough = |rows: &Vec<Rc<Row>>| i64::try_from(rows.len()).is_ok_and(|count| count >= least);
     groups.into_values().filter(enough).map(|rows| Group { rows }).collect()
 }
 
@@ -40,7 +44,7 @@ fn behind(env: &Env<'_>, does: &Does) -> Vec<Reached> {
                 Here::Row(row) => vec![row],
                 Here::Group(group) => group.rows,
             });
-            rows.flat_map(|row| row.reached).collect()
+            rows.flat_map(|row| row.reached.clone()).collect()
         }
         Does::Compare { left, right, .. } => {
             let mut both = env.trace(left);
@@ -69,8 +73,8 @@ fn fits(ask: &Ask, drafted: &Drafted, about: &[String]) -> bool {
 }
 
 impl<L: Library, A: Assistant> Steps<'_, L, A> {
-    fn look(&self, env: &Env<'_>, look: &Look) -> Result<Vec<Row>, Stopped> {
-        let mut rows = if let Source::List(id) = &look.from {
+    fn look(&self, env: &Env<'_>, look: &Look) -> Result<Vec<Rc<Row>>, Stopped> {
+        let rows: Vec<Row> = if let Source::List(id) = &look.from {
             let rows = env.asked.kept.get(id).map_or_default(Vec::as_slice);
             let list = self.creation.list(id);
             list.map_or_default(|list| visible(list, rows, self.library))
@@ -82,7 +86,7 @@ impl<L: Library, A: Assistant> Steps<'_, L, A> {
         if rows.len() > limits::LOOKED {
             return Err(Stopped::TooMuch(look.name.clone()));
         }
-        rows = env.kept(rows, &look.tests)?;
+        let mut rows = env.kept(rows.into_iter().map(Rc::new).collect(), &look.tests)?;
         if let Some(sort) = &look.sort {
             rows.sort_by(|one, other| one.get(&sort.by).cmp(&other.get(&sort.by)));
             if sort.down {
@@ -101,7 +105,15 @@ impl<L: Library, A: Assistant> Steps<'_, L, A> {
             book: None,
             chapter: None,
             shelf: None,
+            only: Vec::new(),
         };
+        for test in &look.tests {
+            wanted.only.push(Only {
+                field: test.field.clone(),
+                how: test.how,
+                value: env.value(&test.value)?,
+            });
+        }
         if let Some(point) = &look.book {
             wanted.book = Some(env.text(point)?);
         }
@@ -112,7 +124,7 @@ impl<L: Library, A: Assistant> Steps<'_, L, A> {
         }
         if let Some(id) = &look.shelf {
             let optional = self.creation.choice(id).is_some_and(|choice| choice.optional);
-            wanted.shelf = env.asked.chosen.get(id).map(super::points::words);
+            wanted.shelf = env.asked.chosen.get(id).map(raw);
             if wanted.shelf.is_none() && !optional {
                 return Err(Stopped::ChooseAgain(id.clone()));
             }
@@ -122,7 +134,7 @@ impl<L: Library, A: Assistant> Steps<'_, L, A> {
 
     fn ask(&mut self, env: &Env<'_>, ask: &Ask) -> Result<Vec<Row>, Stopped> {
         let rows = env.rows(&ask.about);
-        let texts = |row: &Row| {
+        let texts = |row: &Rc<Row>| {
             let all = row.values.values().filter_map(|value| match value {
                 Value::Text(text) => Some(text.clone()),
                 Value::Number(_) | Value::Day(_) | Value::YesNo(_) | Value::Book(_) => None,
@@ -175,6 +187,14 @@ impl<L: Library, A: Assistant> Steps<'_, L, A> {
         Ok(sure.map(|(row, _)| row).collect())
     }
 
+    fn chosen_from(&mut self, mut rows: Vec<Rc<Row>>, count: usize) -> Held {
+        self.fits = rows.len();
+        let others = rows.iter().skip(count).take(limits::OTHERS);
+        self.others = others.map(|row| Row::clone(row)).collect();
+        rows.truncate(count);
+        Held::Rows(rows)
+    }
+
     fn work(&mut self, env: &Env<'_>, work: &Work) -> Result<Held, Stopped> {
         Ok(match &work.does {
             Does::Keep { of, tests } => Held::Rows(env.kept(env.rows(of), tests)?),
@@ -192,15 +212,13 @@ impl<L: Library, A: Assistant> Steps<'_, L, A> {
                 Held::Rows(rows)
             }
             Does::First { of, count } => {
-                let mut rows = env.rows(of);
-                rows.truncate(env.count(count)?);
-                Held::Rows(rows)
+                let rows = env.rows(of);
+                self.chosen_from(rows, env.count(count)?)
             }
             Does::Pick { of, count } => {
                 let mut rows = env.rows(of);
                 rows.sort_by_cached_key(|row| chance(env.asked.today, row));
-                rows.truncate(env.count(count)?);
-                Held::Rows(rows)
+                self.chosen_from(rows, env.count(count)?)
             }
             Does::Group { of, by, least } => Held::Groups(grouped(env.rows(of), by, *least)),
             Does::Count(of) => Held::Number(i64::try_from(env.each(of).len()).unwrap_or(i64::MAX)),
@@ -213,19 +231,20 @@ impl<L: Library, A: Assistant> Steps<'_, L, A> {
                     .or_else(|| along.last());
                 Held::Number(next.copied().unwrap_or(0))
             }
-            Does::Ask(ask) => Held::Rows(self.ask(env, ask)?),
+            Does::Ask(ask) => Held::Rows(self.ask(env, ask)?.into_iter().map(Rc::new).collect()),
         })
     }
 
     pub(crate) fn all(&mut self, env: &mut Env<'_>, looks: &[Look], works: &[Work]) -> Result<(), Stopped> {
         for look in looks {
             let rows = self.look(env, look)?;
-            env.values.insert(look.name.clone(), Held::Rows(rows));
+            Rc::make_mut(&mut env.values).insert(look.name.clone(), Held::Rows(rows));
         }
         for work in works {
             let held = self.work(env, work)?;
-            env.traces.insert(work.name.clone(), behind(env, &work.does));
-            env.values.insert(work.name.clone(), held);
+            let behind = behind(env, &work.does);
+            Rc::make_mut(&mut env.traces).insert(work.name.clone(), behind);
+            Rc::make_mut(&mut env.values).insert(work.name.clone(), held);
         }
         Ok(())
     }

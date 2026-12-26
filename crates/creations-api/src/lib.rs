@@ -30,6 +30,7 @@ pub mod limits {
     pub const ASKS: usize = 1;
     pub const ASKED_ROWS: usize = 20;
     pub const SHOWN: usize = 200;
+    pub const OTHERS: usize = 4;
     pub const LOOKED: usize = 20_000;
 }
 
@@ -45,6 +46,29 @@ pub trait Creations {
     fn needs(creation: &Creation) -> Vec<Need>;
 
     fn plain(creation: &Creation, chosen: &BTreeMap<String, String>, language: run::Language) -> run::Plain;
+
+    fn starts(creation: &Creation) -> BTreeMap<String, library::Value>;
+
+    fn chosen_words(
+        creation: &Creation,
+        chosen: &BTreeMap<String, library::Value>,
+        lost: &[String],
+        language: run::Language,
+    ) -> BTreeMap<String, String>;
+
+    fn turn(
+        file: &str,
+        chosen: &BTreeMap<String, library::Value>,
+        place: &str,
+        language: run::Language,
+    ) -> Option<run::Turn>;
+
+    fn turned(
+        file: &str,
+        chosen: &mut BTreeMap<String, library::Value>,
+        place: &str,
+        value: &str,
+    ) -> Result<String, Problem>;
 
     fn run<L: library::Library, A: library::Assistant>(
         creation: &Creation,

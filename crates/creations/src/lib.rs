@@ -13,18 +13,11 @@ use workspace_hack as _;
 
 use wordperch_creations_api::format::{Creation, Place};
 use wordperch_creations_api::library::{Assistant, Library, Value};
-use wordperch_creations_api::run::{Asked, Before, Change, Kept, Language, Plain, Ran, Shown, Stopped};
+use wordperch_creations_api::run::{Asked, Before, Change, Kept, Language, Plain, Ran, Shown, Stopped, Turn};
 use wordperch_creations_api::{Need, Problem};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Creations;
-
-impl Creations {
-    #[inline]
-    pub fn starts(creation: &Creation) -> BTreeMap<String, Value> {
-        run::starts(creation)
-    }
-}
 
 impl wordperch_creations_api::Creations for Creations {
     #[inline]
@@ -40,6 +33,31 @@ impl wordperch_creations_api::Creations for Creations {
     #[inline]
     fn plain(creation: &Creation, chosen: &BTreeMap<String, String>, language: Language) -> Plain {
         plain::plain(creation, chosen, language)
+    }
+
+    #[inline]
+    fn starts(creation: &Creation) -> BTreeMap<String, Value> {
+        run::starts(creation)
+    }
+
+    #[inline]
+    fn chosen_words(
+        creation: &Creation,
+        chosen: &BTreeMap<String, Value>,
+        lost: &[String],
+        language: Language,
+    ) -> BTreeMap<String, String> {
+        plain::chosen_words(creation, chosen, lost, language)
+    }
+
+    #[inline]
+    fn turn(file: &str, chosen: &BTreeMap<String, Value>, place: &str, language: Language) -> Option<Turn> {
+        plain::turn_of(file, chosen, place, language)
+    }
+
+    #[inline]
+    fn turned(file: &str, chosen: &mut BTreeMap<String, Value>, place: &str, value: &str) -> Result<String, Problem> {
+        plain::turned(file, chosen, place, value)
     }
 
     #[inline]

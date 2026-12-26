@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::format::ChoiceKind;
 use crate::library::{Row, Value};
 
 pub type Kept = BTreeMap<String, Vec<Row>>;
@@ -21,6 +22,7 @@ pub enum Because {
 #[derive(Debug)]
 pub struct Asked<'a> {
     pub today: i64,
+    pub language: Language,
     pub chosen: &'a BTreeMap<String, Value>,
     pub kept: &'a Kept,
     pub because: Because,
@@ -46,6 +48,8 @@ pub enum Change {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ran {
     pub changes: Vec<Change>,
+    pub fits: usize,
+    pub others: Vec<Row>,
     pub asked: usize,
     pub refused: usize,
 }
@@ -125,6 +129,27 @@ pub struct Said {
 }
 
 pub type Sentence = Vec<Said>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pickable {
+    pub value: String,
+    pub words: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Turns {
+    One(Vec<Pickable>),
+    Clock,
+    Own(ChoiceKind),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Turn {
+    pub title: String,
+    pub now: String,
+    pub optional: bool,
+    pub turns: Turns,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Plain {

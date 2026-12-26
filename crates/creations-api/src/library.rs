@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::format::{Ask, ChoiceKind, Source};
+use crate::format::{Ask, ChoiceKind, How, Source};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Value {
@@ -39,11 +39,19 @@ impl Row {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Only {
+    pub field: String,
+    pub how: How,
+    pub value: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wanted<'a> {
     pub source: &'a Source,
     pub book: Option<String>,
     pub chapter: Option<i64>,
     pub shelf: Option<String>,
+    pub only: Vec<Only>,
 }
 
 pub trait Library {

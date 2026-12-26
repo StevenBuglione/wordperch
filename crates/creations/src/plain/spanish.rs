@@ -1,6 +1,7 @@
 use wordperch_creations_api::format::{Place, Source};
 
-use super::phrase::{Much, Phrase, Tongue};
+use super::calendar::{Civil, Roughly, civil, roughly, weekday};
+use super::phrase::{Much, Phrase, Title, Tongue};
 
 pub(super) struct Spanish;
 
@@ -8,13 +9,27 @@ const FEW: [&str; 12] = [
     "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce",
 ];
 
+const MONTHS: [&str; 12] = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+];
+
 impl Tongue for Spanish {
     fn phrase(&self, phrase: Phrase) -> &'static str {
         match phrase {
             Phrase::Timed => "{} {}.",
             Phrase::Happened => "{}, {}.",
-            Phrase::EveryDay => "cada día a {}",
-            Phrase::EveryWeek => "cada {} a {}",
+            Phrase::Every => "cada {} a {}",
             Phrase::BookFinished => "cuando terminas un libro",
             Phrase::ChapterFinished => "cuando terminas un capítulo",
             Phrase::ChapterFinishedOf => "cuando terminas un capítulo de {}",
@@ -81,8 +96,23 @@ impl Tongue for Spanish {
             Phrase::AtLeast => " con {} {} o más",
             Phrase::AtMost => " con {} {} como mucho",
             Phrase::Today => "hoy",
+            Phrase::Which => "¿{}?",
+            Phrase::WhichNow => "¿{} ahora?",
             Phrase::AsksOnce => "Le pregunta a tu IA una vez cada vez.",
             Phrase::AsksTwice => "Le pregunta a tu IA dos veces cada vez: una para buscar y otra para comprobar.",
+        }
+    }
+
+    fn title(&self, title: Title) -> &'static str {
+        match title {
+            Title::EachDay => "Cada día",
+            Title::Day => "Qué día",
+            Title::Clock => "A qué hora",
+            Title::Count => "Cuántos elige",
+            Title::Most => "Cuántos ves",
+            Title::Length => "Cuánto puede durar",
+            Title::Percent => "Cuánto llevas leído",
+            Title::Days => "Hace cuánto",
         }
     }
 
@@ -203,5 +233,39 @@ impl Tongue for Spanish {
             other => return other.replace('-', " "),
         };
         known.to_owned()
+    }
+
+    fn every_day(&self) -> &'static str {
+        "día"
+    }
+
+    fn roughly(&self, minutes: i64) -> String {
+        match roughly(minutes) {
+            Roughly::Minutes(minutes) => format!("{minutes} minutos"),
+            Roughly::Hours { hours: 1, half: false } => "una hora".to_owned(),
+            Roughly::Hours { hours: 1, half: true } => "una hora y media".to_owned(),
+            Roughly::Hours { hours, half: false } => format!("{hours} horas"),
+            Roughly::Hours { hours, half: true } => format!("{hours} horas y media"),
+        }
+    }
+
+    fn date(&self, day: i64, today: i64) -> String {
+        match today - day {
+            0 => return "Hoy".to_owned(),
+            1 => return "Ayer".to_owned(),
+            2..=6 => return format!("El {}", self.weekday(weekday(day))),
+            _ => {}
+        }
+        let Civil { year, month, date } = civil(day);
+        let month = MONTHS.get(month).copied().unwrap_or_default();
+        if year == civil(today).year {
+            format!("{date} de {month}")
+        } else {
+            format!("{date} de {month} de {year}")
+        }
+    }
+
+    fn yes_no(&self, yes: bool) -> &'static str {
+        if yes { "sí" } else { "no" }
     }
 }

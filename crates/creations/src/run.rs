@@ -1,4 +1,5 @@
 pub(crate) mod points;
+mod said;
 mod show;
 mod steps;
 
@@ -9,6 +10,7 @@ use wordperch_creations_api::library::{Assistant, Library, Row, Value};
 use wordperch_creations_api::run::{Asked, Because, Change, Ran, Stopped};
 
 use points::{Env, Held, Here};
+use said::raw;
 use steps::Steps;
 
 fn chosen_still_there<L: Library>(creation: &Creation, asked: &Asked<'_>, library: &L) -> Result<(), Stopped> {
@@ -37,7 +39,7 @@ fn other_book(rule: &Rule, asked: &Asked<'_>) -> bool {
 
 fn joined(env: &Env<'_>, books: &str, keep: &str) -> Vec<String> {
     let rows = env.rows(books);
-    let ids = rows.iter().filter_map(|row| row.get("book")).map(points::words);
+    let ids = rows.iter().filter_map(|row| row.get("book")).map(raw);
     ids.filter(|id| id != keep).collect()
 }
 
@@ -53,8 +55,8 @@ fn deed(env: &Env<'_>, does: &Deed) -> Result<Option<Change>, Stopped> {
             };
             Some(Change::Set {
                 list: list.clone(),
-                after: env.filled(row, before.clone())?,
-                before,
+                after: env.filled(row, Row::clone(&before))?,
+                before: Row::clone(&before),
             })
         }
         Deed::Message { .. } if matches!(env.asked.because, Because::Press(_)) => None,
@@ -65,7 +67,7 @@ fn deed(env: &Env<'_>, does: &Deed) -> Result<Option<Change>, Stopped> {
             (!books.is_empty()).then_some(Change::Join { keep, books })
         }
         Deed::Send { to, text } => Some(Change::Send {
-            to: env.asked.chosen.get(to).map_or_default(points::words),
+            to: env.asked.chosen.get(to).map_or_default(raw),
             text: env.text(text)?,
         }),
     })
@@ -107,6 +109,8 @@ pub(crate) fn run<L: Library, A: Assistant>(
         assistant,
         asked: 0,
         refused: 0,
+        fits: 0,
+        others: Vec::new(),
     };
     let mut env = Env::of(asked);
     steps.all(&mut env, &rule.look, &rule.work)?;
@@ -116,6 +120,8 @@ pub(crate) fn run<L: Library, A: Assistant>(
     }
     ran.asked = steps.asked;
     ran.refused = steps.refused;
+    ran.fits = steps.fits;
+    ran.others = steps.others;
     Ok(ran)
 }
 

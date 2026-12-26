@@ -1,5 +1,5 @@
 morning-line
-  Cada día a [las 7:30] elige [uno] de tus resaltados, sin repetir.
+  Cada [día] a [las 7:30] elige [uno] de tus resaltados, sin repetir.
   En Inicio ves lo último.
 nearly-done
   En Inicio ves hasta [seis] libros que estás leyendo, con al menos el [75] % leído.
@@ -13,7 +13,7 @@ sunday-pick
   Cada [domingo] a [las 16:00] elige [uno] de [tus libros] que no has empezado, de [3 horas] como mucho, sin repetir, y te envía un mensaje. También puedes tocar «Pick another».
   En Inicio ves los últimos [seis].
 suspects
-  Cuando terminas un capítulo de [Which book?], le pregunta a tu IA sobre él: «[Who could be guilty, and what do they say they were doing?]», y añade las respuestas a «Suspects».
+  Cuando terminas un capítulo de [¿Which book?], le pregunta a tu IA sobre él: «[Who could be guilty, and what do they say they were doing?]», y añade las respuestas a «Suspects».
   En la TV al pausar y en su página ves «Suspects».
 word-cards
   Cuando buscas una palabra, va a «Cards».
@@ -22,8 +22,8 @@ word-cards
   Cuando tocas «Not yet», vuelve dentro de [una semana].
   En Inicio ves lo que ha elegido.
 book-club
-  Cuando terminas un capítulo de [Which book?], te pide «One line about this chapter».
-  Cuando tocas «Send to the club», envía lo que escribiste a [Where the club reads it?].
+  Cuando terminas un capítulo de [¿Which book?], te pide «One line about this chapter».
+  Cuando tocas «Send to the club», envía lo que escribiste a [¿Where the club reads it?].
   Al final de un capítulo puedes tocar «Send to the club».
   En su página ves «What you sent».
 journey
@@ -32,5 +32,5 @@ found-twice
   Cuando tocas «Keep this one», reúne en ese los libros con el mismo título y autor.
   En su página ves tus libros con el mismo título y autor, uno al lado del otro.
 reading-order
-  Cuando terminas un libro de [Which list?], elige [el siguiente] que no has empezado y te envía un mensaje.
-  En Inicio ves hasta [doce] libros de [Which list?] que no has terminado.
+  Cuando terminas un libro de [¿Which list?], elige [el siguiente] que no has empezado y te envía un mensaje.
+  En Inicio ves hasta [doce] libros de [¿Which list?] que no has terminado.
