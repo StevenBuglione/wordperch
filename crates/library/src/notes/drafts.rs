@@ -14,11 +14,8 @@ pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> 
     .collect()
 }
 
-const DRAFT_COLUMNS: &str = concat!(
-    "id, book_id, href, start_offset, end_offset, quote, body, ",
-    printed!("note_draft", "start_offset"),
-    ", from_device, created_at"
-);
+const DRAFT_COLUMNS: &str = "id, book_id, href, start_offset, end_offset, quote, body, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=note_draft.edition_id AND c.href=note_draft.href
+                AND c.utf16_offset<=note_draft.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), from_device, created_at";
 
 fn draft(r: &Row<'_>) -> rusqlite::Result<Draft> {
     Ok(Draft {

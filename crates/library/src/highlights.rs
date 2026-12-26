@@ -87,15 +87,12 @@ fn words(text: &str) -> Vec<&str> {
 }
 
 pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::Result<Vec<Highlight>> {
-    let mut sql = String::from(concat!(
-        "SELECT n.id, n.book_id, n.href, n.start_offset, n.quote, n.body, ",
-        printed!("n", "start_offset"),
-        ", n.created_at, n.updated_at, n.placement,
+    let mut sql = String::from("SELECT n.id, n.book_id, n.href, n.start_offset, n.quote, n.body, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=n.edition_id AND c.href=n.href
+                AND c.utf16_offset<=n.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), n.created_at, n.updated_at, n.placement,
          (SELECT title FROM catalog_book c WHERE c.book_id = n.book_id
             ORDER BY EXISTS(SELECT 1 FROM private_copy own WHERE own.id=c.copy_id) LIMIT 1), n.edition_id,
          (SELECT s.rowid FROM reading_resource s WHERE s.edition_id=n.edition_id AND s.href=n.href)
-         FROM reader_note n WHERE n.principal_id=?",
-    ));
+         FROM reader_note n WHERE n.principal_id=?");
     let mut args: Vec<rusqlite::types::Value> = vec![principal.to_owned().into()];
     if let Some(book) = &filter.book {
         sql.push_str(" AND n.book_id=?");

@@ -4,11 +4,8 @@ use wordperch_library_api::home::date::Date;
 use wordperch_store::CachedReads as _;
 
 const DAY: i64 = 86_400;
-const COLUMNS: &str = concat!(
-    "n.id, n.book_id, n.edition_id, n.href, n.start_offset, n.placement IS NULL, n.quote, ",
-    printed!("n", "start_offset"),
-    ", n.created_at"
-);
+const COLUMNS: &str = "n.id, n.book_id, n.edition_id, n.href, n.start_offset, n.placement IS NULL, n.quote, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=n.edition_id AND c.href=n.href
+                AND c.utf16_offset<=n.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), n.created_at";
 
 fn read(row: &Row<'_>) -> rusqlite::Result<Older> {
     Ok(Older {
