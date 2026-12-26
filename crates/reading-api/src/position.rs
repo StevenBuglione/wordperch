@@ -1,6 +1,7 @@
 use wordperch_core::db::Db;
 use wordperch_core::reading::checkpoint::Checkpoint;
 use wordperch_core::reading::checkpoint::CheckpointRequest;
+use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::catalog::states::LivePlace;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +75,7 @@ pub trait Position<D: Db> {
         user: &str,
         edition: &str,
         live: Option<LivePlace<'_>>,
+        within: Option<&View>,
     ) -> Result<Option<Opening>, D::Failure>;
     fn export_recovery(
         db: &D::Conn,

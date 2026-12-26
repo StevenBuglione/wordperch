@@ -1,4 +1,5 @@
 mod gate;
+mod query;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
@@ -22,16 +23,18 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
-use wordperch_library_api::highlights::{ExportRequest, Filter};
+use wordperch_library_api::highlights::ExportRequest;
 use wordperch_library_api::{loans, notebook, notes, suggestions};
 use wordperch_signals::hub::Forget;
 use wordperch_store::Error;
 
 use gate::{Gate, expected};
+use query::{Number, Query};
 
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, id_in, library, no_content, ok, token, trusted, untrusted};
 use super::changes;
+use super::key_limit;
 use super::support::private;
 use crate::Services;
 use crate::api::access::Token;
@@ -174,58 +177,6 @@ async fn act<S: Services, T: Send + 'static>(
     Ok(done)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Number {
-    Absent,
-    Invalid,
-    Is(i64),
-}
-
-struct Query(crate::query::Query);
-
-impl Query {
-    fn of(parts: &Parts) -> Self {
-        Self(crate::query::Query::of(&parts.uri).unwrap_or_default())
-    }
-
-    fn get(&self, name: &str) -> Option<&str> {
-        self.0.get(name)
-    }
-
-    fn number(&self, name: &str) -> Number {
-        match self.get(name).map(utf16::to_long) {
-            None => Number::Absent,
-            Some(None) => Number::Invalid,
-            Some(Some(n)) => Number::Is(n),
-        }
-    }
-
-    fn revision(&self) -> Result<Option<i32>, Stop> {
-        let wrong = || Stop::Fail(Error::Failure("invalid_note"));
-        match self.number("expectedRevision") {
-            Number::Absent => Ok(None),
-            Number::Invalid => Err(wrong()),
-            Number::Is(n) => i32::try_from(n).map(Some).map_err(|_| wrong()),
-        }
-    }
-
-    fn filter(&self) -> Result<Filter, Stop> {
-        let seconds = |name| match self.number(name) {
-            Number::Invalid => Err(Stop::Fail(Error::Failure("invalid_highlight_query"))),
-            Number::Is(n) => Ok(Some(n)),
-            Number::Absent => Ok(None),
-        };
-        let given = |name| self.get(name).filter(|v| !v.is_empty()).map(str::to_owned);
-        Ok(Filter {
-            q: self.get("q").unwrap_or_default().to_owned(),
-            book: given("book"),
-            tag: given("tag"),
-            from: seconds("from")?,
-            to: seconds("to")?,
-        })
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct NoteChange {
@@ -243,7 +194,9 @@ async fn change_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String
         expected: expected(&call.parts, "X-WordPerch-Reader"),
         ..Gate::default()
     };
+    let limit = key_limit::of_request(api, &call.parts).await?;
     let (reader, note) = act(api, token, false, gate, true, move |db, g, now| {
+        limit.checks::<S>(db, "note_not_found", |db| S::LibraryNotes::book_of(db, &id))?;
         let note = S::LibraryNotes::change(db, &g.id, &id, &change.body, now, change.expected_revision)?;
         Ok((g.id.clone(), note))
     })
@@ -261,7 +214,9 @@ async fn delete_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
         expected: expected(parts, "X-WordPerch-Reader"),
         ..Gate::default()
     };
+    let limit = key_limit::of_request(api, parts).await?;
     let (reader, note, mut texts) = act(api, token, false, gate, true, move |db, g, _| {
+        limit.checks::<S>(db, "note_not_found", |db| S::LibraryNotes::book_of(db, &id))?;
         let note = S::LibraryNotes::one(db, &g.id, &id)?.map(|(note, _)| note);
         let mut wordings = Vec::new();
         if note.is_some() {
@@ -288,7 +243,9 @@ async fn revisions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) ->
     early(library(api).await)?;
     path_id(&id, "note_not_found")?;
     let token = token(api, parts, false).await?;
+    let limit = key_limit::of_request(api, parts).await?;
     let revisions = act(api, token, false, Gate::default(), false, move |db, g, _| {
+        limit.checks::<S>(db, "note_not_found", |db| S::LibraryNotes::book_of(db, &id))?;
         S::LibraryNotes::revisions(db, &g.id, &id)
     })
     .await?;
@@ -391,6 +348,7 @@ async fn notebook<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) 
             .as_deref()
             .is_some_and(|a| !(1..=256).contains(&utf16::utf16_len(a)));
     let first = before.is_none();
+    let limit = key_limit::of_request(api, parts).await?;
     let page = super::account::personal(api, parts, display, false, move |db, g, now| {
         if refused {
             return Err(Error::Failure("invalid_catalog_query"));
@@ -399,7 +357,13 @@ async fn notebook<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) 
             Number::Is(n) => n,
             Number::Absent | Number::Invalid => i64::MAX,
         };
-        let mut notes = S::LibraryNotebook::entries(db, &g.id, 61, until, after.as_deref().unwrap_or_default(), now)?;
+        let kept = limit.kept::<S>(db, &g.id)?;
+        let span = notebook::Span {
+            limit: 61,
+            before: until,
+            after: after.as_deref().unwrap_or_default(),
+        };
+        let mut notes = S::LibraryNotebook::entries(db, &g.id, span, now, kept.books())?;
         let more = notes.len() > 60;
         notes.truncate(60);
         let forms = if !display && first {
@@ -448,8 +412,10 @@ async fn highlights<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool
         refusal: checked.is_err().then_some("invalid_highlight_query"),
         ..Gate::default()
     };
+    let limit = key_limit::of_request(api, parts).await?;
     let mut page = act(api, token, display, gate, false, move |db, g, _| {
-        S::LibraryHighlights::page(db, &g.id, &checked?, cursor.as_deref())
+        let kept = limit.kept::<S>(db, &g.id)?;
+        S::LibraryHighlights::page(db, &g.id, &checked?, cursor.as_deref(), kept.books())
     })
     .await?;
     super::chapter_names::highlights(api, &mut page.highlights).await;
@@ -504,17 +470,21 @@ async fn export<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
         if expires < now {
             return Err(Stop::Fail(Error::Failure("sign_in_required")));
         }
-        api.db(move |store| store.read(|db| S::LibraryHighlights::file(db, &principal, &request, now)))
+        api.db(move |store| store.read(|db| S::LibraryHighlights::file(db, &principal, &request, now, None)))
             .await?
     } else {
         let filter = query.filter()?;
         let format = query.get("format").unwrap_or("markdown").to_owned();
         let token = token(api, parts, false).await?;
+        let limit = key_limit::of_request(api, parts).await?;
         api.db(move |store| {
             let now = wordperch_store::now();
             let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now)?;
             let request = S::LibraryHighlights::export_request_checked(&ExportRequest { format, filter })?;
-            store.read(|db| S::LibraryHighlights::file(db, &grant.id, &request, now))
+            store.read(|db| {
+                let kept = limit.kept::<S>(db, &grant.id)?;
+                S::LibraryHighlights::file(db, &grant.id, &request, now, kept.books())
+            })
         })
         .await?
     };
@@ -542,7 +512,11 @@ async fn delete_bookmark<S: Services>(
     write_allowed(api, parts).await?;
     let token = token(api, parts, display).await?;
     id_in(&id, 36..=36, "bookmark_not_found")?;
+    let limit = key_limit::of_request(api, parts).await?;
     act(api, token, display, Gate::default(), true, move |db, g, _| {
+        limit.checks::<S>(db, "bookmark_not_found", |db| {
+            S::LibraryBookmarks::book_of(db, &g.id, &id)
+        })?;
         S::LibraryBookmarks::delete(db, &g.id, &id)
     })
     .await?;

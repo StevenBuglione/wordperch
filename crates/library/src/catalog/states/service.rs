@@ -1,5 +1,6 @@
 use super::library_place;
 use super::{BookState, Connection, HashMap, LibraryProgress, LivePlace, Position, SectionWords, Summary};
+use wordperch_library_api::catalog::query::View;
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
@@ -35,8 +36,9 @@ impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
         book: &str,
         edition: Option<&str>,
         live: Option<LivePlace<'_>>,
+        within: Option<&View>,
     ) -> rusqlite::Result<Option<LibraryProgress>> {
-        library_place::library_progress(db, principal, book, edition, live)
+        library_place::library_progress(db, principal, book, edition, live, within)
     }
 
     #[inline]
@@ -45,8 +47,9 @@ impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
         principal: &str,
         book: &str,
         edition: Option<&str>,
+        within: Option<&View>,
     ) -> rusqlite::Result<Option<LibraryProgress>> {
-        library_place::library_standing(db, principal, book, edition)
+        library_place::library_standing(db, principal, book, edition, within)
     }
 
     #[inline]
@@ -71,18 +74,27 @@ impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
     }
 
     #[inline]
-    fn reading_states(db: &Connection, principal: &str) -> rusqlite::Result<HashMap<String, BookState>> {
-        super::reading_states(db, principal)
+    fn reading_states(
+        db: &Connection,
+        principal: &str,
+        within: Option<&View>,
+    ) -> rusqlite::Result<HashMap<String, BookState>> {
+        super::reading_states(db, principal, within)
     }
 
     #[inline]
-    fn reading_state(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<BookState>> {
-        super::reading_state(db, principal, book)
+    fn reading_state(
+        db: &Connection,
+        principal: &str,
+        book: &str,
+        within: Option<&View>,
+    ) -> rusqlite::Result<Option<BookState>> {
+        super::reading_state(db, principal, book, within)
     }
 
     #[inline]
-    fn opened(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(String, i64)>> {
-        super::opened(db, principal)
+    fn opened(db: &Connection, principal: &str, within: Option<&View>) -> rusqlite::Result<Vec<(String, i64)>> {
+        super::opened(db, principal, within)
     }
 
     #[inline]
@@ -94,7 +106,8 @@ impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
     fn reading_states_ordered(
         db: &Connection,
         principal: &str,
+        within: Option<&View>,
     ) -> rusqlite::Result<(HashMap<String, BookState>, Vec<String>)> {
-        super::reading_states_ordered(db, principal)
+        super::reading_states_ordered(db, principal, within)
     }
 }

@@ -240,17 +240,13 @@ fn attachment_grant<S: Services>(
     session: &[u8],
     now: i64,
 ) -> wordperch_store::Result<(wordperch_accounts_api::reader::Grant, String)> {
-    if let Some(connection) = S::AccountsReader::active_connection(db)? {
-        match S::AccountsReader::for_digest(db, session, &connection, now) {
-            Ok(grant) => return Ok::<_, Error>((grant, connection)),
-            Err(Error::Failure("sign_in_required")) => {}
-            Err(other) => return Err(other),
-        }
-    }
-    let connection = wordperch_folders_api::NATIVE;
+    let gone = || Error::Failure("sign_in_required");
+    let principal = S::AccountsReader::session_principal(db, session, now)?.ok_or_else(gone)?;
+    let sources = S::AccountsUpstream::sources_of(db, &principal, now)?;
+    let connection = sources.into_iter().next().ok_or_else(gone)?;
     Ok((
-        S::AccountsReader::for_digest(db, session, connection, now)?,
-        connection.to_owned(),
+        S::AccountsReader::for_digest(db, session, &connection, now)?,
+        connection,
     ))
 }
 
@@ -263,11 +259,7 @@ pub(super) async fn phone<S: Services>(api: &Arc<Api<S>>, session: Vec<u8>) -> R
             if grant.renew {
                 store.write(|tx| S::AccountsReader::renew(tx, &grant.digest, now))?;
             }
-            let linked = if connection == wordperch_folders_api::NATIVE {
-                super::catalog::native::link(&grant)
-            } else {
-                store.read(|db| S::AccountsUpstream::of_grant(db, &grant))?
-            };
+            let linked = store.read(|db| super::catalog::linked::<S>(db, &grant, &connection))?;
             Ok(Reader {
                 grant,
                 linked,

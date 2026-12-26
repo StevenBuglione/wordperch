@@ -41,7 +41,7 @@ pub(in crate::api) fn shelf_covers<S: Services>(
         principal: &reader.grant.id,
         connection: &reader.connection,
     };
-    let states = S::LibraryCatalogStates::reading_states(db, owner.principal)?;
+    let states = S::LibraryCatalogStates::reading_states(db, owner.principal, view.limit())?;
     let (reading, finished) = split(&states);
     let lists = Lists {
         reading: &reading,

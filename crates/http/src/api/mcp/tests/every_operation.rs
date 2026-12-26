@@ -7,7 +7,6 @@ use std::time::Duration;
 use axum::body::{Body, to_bytes};
 use futures_util::StreamExt as _;
 use wordperch_accounts_api::standing::{Caller, Standing as _};
-use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_contract::contract::{Display, Method as Verb, Operation, PathItem};
 use wordperch_crypto::tokens::verifier;
 use wordperch_permissions_api::{Administration, Ask, Of, Permission, Permissions as _, SignedIn, Through};

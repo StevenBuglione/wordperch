@@ -126,13 +126,12 @@ pub fn revoke(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()
     Ok(())
 }
 
-pub fn password(db: &Connection, login: &str, connection: &str) -> Result<Option<Login>> {
-    Ok(db
+pub fn password(db: &Connection, login: &str, now: i64) -> Result<Option<Login>> {
+    let found = db
         .query_row_cached(
-            "SELECT p.id, p.principal_id, p.verifier, p.last_used_at FROM reading_app_password p
-             JOIN library_reader r ON r.id=p.principal_id
-             WHERE p.login=? AND p.revoked_at IS NULL AND r.active=1 AND r.connection_id=?",
-            [login, connection],
+            "SELECT id, principal_id, verifier, last_used_at FROM reading_app_password
+             WHERE login=? AND revoked_at IS NULL",
+            [login],
             |r| {
                 Ok(Login {
                     id: r.get(0)?,
@@ -142,7 +141,11 @@ pub fn password(db: &Connection, login: &str, connection: &str) -> Result<Option
                 })
             },
         )
-        .optional()?)
+        .optional()?;
+    Ok(match found {
+        Some(login) if !crate::upstream::sources_of(db, &login.principal, now)?.is_empty() => Some(login),
+        Some(_) | None => None,
+    })
 }
 
 pub fn used(db: &Connection, password: &str, now: i64) -> Result<()> {

@@ -1,6 +1,5 @@
 use std::sync::Arc;
 use wordperch_accounts_api::keys::Keys as _;
-use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -46,12 +45,7 @@ pub(super) async fn check<S: Services>(
     let path = super::Respelled::path(&request).to_owned();
     let t = token.clone();
     let checked = api
-        .db(move |store| {
-            store.write(|tx| {
-                let connection = S::AccountsReader::active_connection(tx)?;
-                S::AccountsKeys::authenticate(tx, &t, connection.as_deref(), wordperch_store::now(), true)
-            })
-        })
+        .db(move |store| store.write(|tx| S::AccountsKeys::authenticate(tx, &t, wordperch_store::now(), true)))
         .await;
     let access = match checked {
         Ok(Some(access)) => Arc::new(access),
@@ -79,6 +73,10 @@ pub(super) fn logged<S: Services>(api: &Arc<Api<S>>, key: Option<KeyUse>, reply:
 impl KeyUse {
     pub(super) fn reader_token(&self) -> Option<String> {
         self.access.principal.is_some().then(|| self.token.clone())
+    }
+
+    pub(super) fn is_limited(&self) -> bool {
+        self.access.libraries.is_some()
     }
 
     pub(super) fn principal(&self) -> Option<String> {

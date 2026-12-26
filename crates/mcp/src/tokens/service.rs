@@ -1,4 +1,4 @@
-use super::{Activity, AgentAccess, Connection, Result};
+use super::{Activity, AgentAccess, Connection, Holder, Result};
 use wordperch_store::Sqlite;
 
 impl wordperch_mcp_api::tokens::Tokens<Sqlite> for crate::Mcp {
@@ -16,11 +16,10 @@ impl wordperch_mcp_api::tokens::Tokens<Sqlite> for crate::Mcp {
     fn authenticate(
         db: &Connection,
         token: &str,
-        connection: &str,
         now: i64,
-        permitted: impl FnOnce(&str) -> Result<bool>,
+        holder: impl FnOnce(&str) -> Result<Holder>,
     ) -> Result<Option<AgentAccess>> {
-        super::authenticate(db, token, connection, now, permitted)
+        super::authenticate(db, token, now, holder)
     }
 
     #[inline]

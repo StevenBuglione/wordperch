@@ -28,14 +28,8 @@ impl wordperch_accounts_api::keys::Keys<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn authenticate(
-        db: &Connection,
-        token: &str,
-        connection: Option<&str>,
-        now: i64,
-        touch: bool,
-    ) -> Result<Option<Access>> {
-        super::authenticate(db, token, connection, now, touch)
+    fn authenticate(db: &Connection, token: &str, now: i64, touch: bool) -> Result<Option<Access>> {
+        super::authenticate(db, token, now, touch)
     }
 
     #[inline]

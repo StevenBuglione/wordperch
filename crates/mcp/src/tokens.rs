@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::numeric::Wrap as _;
 use wordperch_core::utf16;
 use wordperch_crypto::tokens::{AGENT_TOKEN_PREFIX, TURN_TOKEN_PREFIX, verifier, verifier_matches};
-use wordperch_mcp_api::tokens::{Activity, shaped};
+use wordperch_mcp_api::tokens::{Activity, Holder, shaped};
 pub use wordperch_mcp_api::tokens::{AgentAccess, turn_shaped};
 use wordperch_store::Result;
 
@@ -26,17 +26,15 @@ pub fn turn_bearer(header: &str) -> Option<&str> {
 pub fn authenticate(
     db: &Connection,
     token: &str,
-    connection: &str,
     now: i64,
-    permitted: impl FnOnce(&str) -> Result<bool>,
+    holder: impl FnOnce(&str) -> Result<Holder>,
 ) -> Result<Option<AgentAccess>> {
     let digest = verifier(token);
     let row = db
         .query_row(
-            "SELECT t.id, t.principal_id, t.verifier, t.last_used_at, t.allow_changes, t.label FROM api_key t
-             JOIN library_reader r ON r.id=t.principal_id
-             WHERE t.verifier=? AND t.kind='agent' AND t.revoked_at IS NULL AND r.active=1 AND r.connection_id=?",
-            params![digest.as_slice(), connection],
+            "SELECT id, principal_id, verifier, last_used_at, allow_changes, label FROM api_key
+             WHERE verifier=? AND kind='agent' AND revoked_at IS NULL AND principal_id IS NOT NULL",
+            [digest.as_slice()],
             |r| {
                 Ok((
                     r.get::<_, String>(0)?,
@@ -55,16 +53,19 @@ pub fn authenticate(
     if !verifier_matches(token, &stored) {
         return Ok(None);
     }
+    let holder = holder(&principal)?;
+    if holder == Holder::Gone {
+        return Ok(None);
+    }
     if now - last >= 60 {
         db.execute("UPDATE api_key SET last_used_at=? WHERE id=?", params![now, id])?;
     }
-    let permitted = permitted(&principal)?;
     Ok(Some(AgentAccess {
         principal,
         token: id,
         allow_changes: allow == 1,
         label,
-        permitted,
+        permitted: holder == Holder::Allowed,
     }))
 }
 

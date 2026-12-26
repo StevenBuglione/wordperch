@@ -56,7 +56,7 @@ pub struct Login {
 }
 
 pub trait ReadingApps<D: Db> {
-    fn password(db: &D::Conn, login: &str, connection: &str) -> Result<Option<Login>, D::Failure>;
+    fn password(db: &D::Conn, login: &str, now: i64) -> Result<Option<Login>, D::Failure>;
     fn used(db: &D::Conn, password: &str, now: i64) -> Result<(), D::Failure>;
     fn downloaded(db: &D::Conn, fetch: &Fetch<'_>, now: i64) -> Result<(), D::Failure>;
     fn create(db: &D::Conn, principal: &str, label: &str, now: i64) -> Result<Created, D::Failure>;
