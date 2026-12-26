@@ -140,8 +140,9 @@ pub fn command(
 pub fn display_self(db: &Connection, verifier: &[u8], now: i64) -> Result<String> {
     db.query_row_cached(
         "SELECT d.id FROM display_device d JOIN library_reader r ON r.id=d.principal_id
-         JOIN library_active_source a ON a.connection_id=r.connection_id
-         WHERE d.verifier=? AND d.expires_at>? AND r.active=1",
+         WHERE d.verifier=? AND d.expires_at>?
+         AND ((r.active=1 AND r.connection_id=(SELECT connection_id FROM library_active_source WHERE singleton=1))
+            OR EXISTS(SELECT 1 FROM reader_account a WHERE a.principal_id=r.id))",
         params![verifier, now],
         |r| r.get(0),
     )

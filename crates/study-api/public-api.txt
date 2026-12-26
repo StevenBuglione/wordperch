@@ -82,6 +82,6 @@ reading::trait Reading< D : Db >::fn confirmed_reach (db : & D :: Conn , princip
 reading::trait Reading< D : Db >::fn evidence_text (db : & D :: Conn , edition : & str , href : & str) -> Result < String , D :: Failure >
 search::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct NoteSearchHit { pub note_id : String , pub edition_id : String , pub href : String , pub question : String , pub quote : String , pub reflection : String , pub revision : i32 , }
 search::trait Search< D : Db >
-search::trait Search< D : Db >::fn search_notes < R : crate :: reading :: Reading < D > > (db : & D :: Conn , principal : & str , query : & str ,) -> Result < Vec < NoteSearchHit > , D :: Failure >
+search::trait Search< D : Db >::fn search_notes < R : crate :: reading :: Reading < D > > (db : & D :: Conn , principal : & str , query : & str , editions : Option < & [String] > ,) -> Result < Vec < NoteSearchHit > , D :: Failure >
 trait Common< D : Db >
 trait Common< D : Db >::fn sweep (db : & D :: Conn , now : i64) -> Result < () , D :: Failure >

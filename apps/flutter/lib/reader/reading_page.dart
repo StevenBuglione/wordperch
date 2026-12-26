@@ -1254,28 +1254,31 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           ),
           child: view,
         ),
-        CornersHost(
-          widget.session,
-          widget.book,
+        CornerKeys(
           r,
-          key: ValueKey(('corners', r)),
-          places: places,
-          player: listener,
-          returning: _returned,
-          shown: controls,
-          acts: CornerActs(
-            close: () => _leaveBook(r),
-            reveal: reveal,
-            hide: hide,
-            contents: () => _contents(r),
-            look: widget.look == null ? null : (from) => _look(c, r, from),
-            places: () => _contents(r, saved: true),
-            find: () => unawaited(_find(r)),
-            ask: _canAsk ? () => _ask(r) : null,
-            talk: _canAsk ? talkingIn(r) : null,
-            notebook: notebook == null
-                ? null
-                : () => close(destination: notebook),
+          child: CornersHost(
+            widget.session,
+            widget.book,
+            r,
+            key: ValueKey(('corners', r)),
+            places: places,
+            player: listener,
+            returning: _returned,
+            shown: controls,
+            acts: CornerActs(
+              close: () => _leaveBook(r),
+              reveal: reveal,
+              hide: hide,
+              contents: () => _contents(r),
+              look: widget.look == null ? null : (from) => _look(c, r, from),
+              places: () => _contents(r, saved: true),
+              find: () => unawaited(_find(r)),
+              ask: _canAsk ? () => _ask(r) : null,
+              talk: _canAsk ? talkingIn(r) : null,
+              notebook: notebook == null
+                  ? null
+                  : () => close(destination: notebook),
+            ),
           ),
         ),
         if (_returned case final desk?)

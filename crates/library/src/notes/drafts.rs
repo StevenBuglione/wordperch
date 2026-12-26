@@ -14,6 +14,15 @@ pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> 
     .collect()
 }
 
+pub fn draft_book(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Option<String>> {
+    db.query_row_cached(
+        "SELECT book_id FROM note_draft WHERE id=? AND principal_id=?",
+        [id, principal],
+        |r| r.get(0),
+    )
+    .optional()
+}
+
 const DRAFT_COLUMNS: &str = "id, book_id, href, start_offset, end_offset, quote, body, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=note_draft.edition_id AND c.href=note_draft.href
                 AND c.utf16_offset<=note_draft.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), from_device, created_at";
 

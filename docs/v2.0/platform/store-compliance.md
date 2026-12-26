@@ -91,7 +91,7 @@ to that agent.
 
 [`store_build_test.dart`](../../../apps/flutter/test/store_build_test.dart) checks a store build in three ways:
 
-- It opens every phone page in `test/support/phone_pages.dart`, and every administration page at tablet size, unfolds what is folded, and fails if a page offers to browse, install, update or add a registry. A new page has to join that list, or `page_tops_test.dart` fails.
+- It opens every phone page in `test/support/phone_pages.dart`, shared out over the three files `test/store_pages_*_test.dart`, and every administration page at tablet size, unfolds what is folded, and fails if a page offers to browse, install, update or add a registry. A new page has to join that list, or `page_tops_test.dart` fails.
 - Every admin request about plugins or AI programs must be marked as allowed or left out, and the ones left out are never sent. A new request fails the test until someone decides.
 - Only the files it names may ask for something a store build leaves out.
 

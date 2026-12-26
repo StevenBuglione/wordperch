@@ -1,15 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../data/tv_people.dart';
 import '../../../domain/personalization.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/film_window.dart';
 import '../../../ui/couch/frame.dart';
 import '../../../ui/couch/standing.dart';
+import '../../../ui/wp_glyph.dart';
+import '../../couch/people.dart';
 import '../../destinations.dart';
 import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../primary_bar.dart';
+import '../../session_host.dart';
 import 'lit.dart';
 
 typedef CouchDoor = ({Destination item, Widget page});
@@ -46,6 +50,17 @@ class CouchShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final people = SessionHost.peopleOf(context);
+    return people == null
+        ? _frame(context, null)
+        : ListenableBuilder(
+            listenable: people,
+            builder: (context, _) => _frame(context, people),
+          );
+  }
+
+  Widget _frame(BuildContext context, TvPeople? all) {
+    final people = all?.now == null ? null : all;
     final words = context.words;
     final device = StyleScope.of(context)?.settings;
     final at = doors.indexWhere((door) => door.item == selected);
@@ -83,7 +98,15 @@ class CouchShell extends StatelessWidget {
           run: settings,
         ),
       ],
-      reader: _Reader(session, profile),
+      reader: _Reader(session, profile, people?.now),
+      people: people == null
+          ? null
+          : (first, close) => PeopleMenu(
+              people,
+              first: first,
+              close: close,
+              account: profile,
+            ),
       extra: activity,
       hint: device?.menuLearned == false ? words.couchBackForMenu : null,
       learned: device?.learnMenu,
@@ -112,7 +135,8 @@ class _HomeSky extends StatelessWidget {
 }
 
 class _Reader extends StatelessWidget {
-  const _Reader(this.session, this.open);
+  const _Reader(this.session, this.open, this.person);
+  final TvPerson? person;
   final LibrarySession session;
   final VoidCallback open;
 
@@ -127,13 +151,18 @@ class _Reader extends StatelessWidget {
   );
 
   Widget _named(BuildContext context, String name) => Press(
-    [if (name.isNotEmpty) name, context.words.settingsAccount].join(', '),
-    open,
+    [
+      if (name.isNotEmpty) name,
+      person != null ? context.words.whoReads : context.words.settingsAccount,
+    ].join(', '),
+    person != null
+        ? () => context.findAncestorStateOfType<CouchFrameState>()?.whoReads()
+        : open,
     Builder(
       builder: (context) => Row(
         spacing: 14,
         children: [
-          AccountPortrait(name, 50),
+          AccountPortrait(name, 50, tint: person?.place ?? 0),
           Expanded(
             child: text(
               name,
@@ -143,11 +172,14 @@ class _Reader extends StatelessWidget {
               lines: 1,
             ),
           ),
+          if (person != null)
+            const WpGlyph(Icons.chevron_right_rounded, size: 26),
         ],
       ),
     ),
     radius: 33,
     grow: false,
+    focusNode: context.findAncestorStateOfType<CouchFrameState>()?.nameNode,
     beyond: const EdgeInsets.all(8),
   );
 }

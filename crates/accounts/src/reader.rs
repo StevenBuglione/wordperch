@@ -22,7 +22,12 @@ pub fn active_connection(db: &Connection) -> Result<Option<String>> {
 
 pub fn grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -> Result<Grant> {
     if let Some(key) = token.filter(|t| crate::keys::token_shaped(t)) {
-        return key_grant(db, key, connection, now);
+        let grant = key_grant(db, key, now)?;
+        return if still_current(db, &grant, connection, now)? {
+            Ok(grant)
+        } else {
+            Err(Error::Failure("sign_in_required"))
+        };
     }
     let Some(token) = token.filter(|t| token_shaped(t)) else {
         return Err(Error::Failure("sign_in_required"));
@@ -88,8 +93,8 @@ pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) ->
     .ok_or(Error::Failure("sign_in_required"))
 }
 
-fn key_grant(db: &Connection, token: &str, connection: &str, now: i64) -> Result<Grant> {
-    let access = crate::keys::authenticate(db, token, Some(connection), now, false)?;
+pub(crate) fn key_grant(db: &Connection, token: &str, now: i64) -> Result<Grant> {
+    let access = crate::keys::authenticate(db, token, now, false)?;
     let Some(crate::keys::Access {
         principal: Some(principal),
         libraries,
@@ -99,10 +104,8 @@ fn key_grant(db: &Connection, token: &str, connection: &str, now: i64) -> Result
         return Err(Error::Failure("sign_in_required"));
     };
     db.query_row_cached(
-        "SELECT r.id, r.name, r.key_ciphertext FROM library_reader r
-         JOIN library_active_source a ON a.connection_id=r.connection_id
-         WHERE r.id=? AND r.active=1 AND a.connection_id=?",
-        params![principal, connection],
+        "SELECT id, name, key_ciphertext FROM library_reader WHERE id=?",
+        [&principal],
         |row| {
             Ok(Grant {
                 id: row.get(0)?,
@@ -179,8 +182,15 @@ fn native_current(db: &Connection, g: &Grant, now: i64) -> Result<bool> {
 }
 
 fn personal(db: &Connection, g: &Grant, now: i64) -> Result<bool> {
-    if g.key || !crate::local::enrolled(db, &g.id)? {
+    if !crate::local::enrolled(db, &g.id)? {
         return Ok(false);
+    }
+    if g.key {
+        return Ok(db.query_row_cached(
+            "SELECT EXISTS(SELECT 1 FROM library_reader WHERE id=? AND key_ciphertext=?)",
+            params![g.id, g.fence],
+            |row| row.get(0),
+        )?);
     }
     let live = if g.display {
         "SELECT 1 FROM display_device d JOIN library_reader r ON r.id=d.principal_id WHERE r.id=? AND r.key_ciphertext=? AND d.verifier=? AND d.expires_at>?"
@@ -388,10 +398,14 @@ pub fn still_a_reader(db: &Connection, reader: &str) -> Result<bool> {
     )?)
 }
 
-pub fn active_on(db: &Connection, connection: &str) -> Result<Vec<String>> {
+pub fn current_readers(db: &Connection) -> Result<Vec<String>> {
     Ok(db
-        .prepare_cached("SELECT id FROM library_reader WHERE active=1 AND connection_id=?")?
-        .query_map([connection], |r| r.get(0))?
+        .prepare_cached(
+            "SELECT id FROM library_reader
+             WHERE (active=1 AND connection_id=(SELECT connection_id FROM library_active_source WHERE singleton=1))
+                OR id IN (SELECT principal_id FROM reader_account)",
+        )?
+        .query_map([], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }
 

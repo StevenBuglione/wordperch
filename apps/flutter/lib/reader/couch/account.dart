@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/discovery.dart';
+import '../../data/tv_people.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../session_host.dart';
 import '../settings/account_action.dart';
 import 'rows.dart';
 import 'side.dart';
@@ -75,72 +77,93 @@ class _AccountState extends State<_Account> {
           Icons.settings_outlined,
           AccountAction.settings,
         ),
-        row(words.clientDisconnectTV, Icons.logout, AccountAction.exit),
+        row(
+          switch (_shared(context)) {
+            final person? => words.whoRemove(person.name),
+            null => words.clientDisconnectTV,
+          },
+          Icons.logout,
+          AccountAction.exit,
+        ),
       ],
     );
   }
 }
 
-Future<bool> askCouchDisconnect(BuildContext context) async =>
-    await showGeneralDialog<bool>(
-      context: context,
-      barrierColor: Tones.of(context).canvas.withValues(alpha: .9),
-      transitionDuration: motion(context, 220),
-      transitionBuilder: (_, shown, _, child) =>
-          FadeTransition(opacity: shown, child: child),
-      pageBuilder: (context, _, _) {
-        final words = context.words;
-        return Material(
-          type: MaterialType.transparency,
-          child: Center(
-            child: SizedBox(
-              width: 900,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: text(
-                      words.couchDisconnectAsk,
-                      CouchText.page,
-                      bold: true,
-                      tracking: -1.2,
-                      align: TextAlign.center,
+TvPerson? _shared(BuildContext context) =>
+    switch (SessionHost.peopleOf(context)) {
+      final people? when people.all.length > 1 => people.now,
+      _ => null,
+    };
+
+Future<bool> askCouchDisconnect(BuildContext context) async {
+  final person = _shared(context);
+  return await showGeneralDialog<bool>(
+        context: context,
+        barrierColor: Tones.of(context).canvas.withValues(alpha: .9),
+        transitionDuration: motion(context, 220),
+        transitionBuilder: (_, shown, _, child) =>
+            FadeTransition(opacity: shown, child: child),
+        pageBuilder: (context, _, _) {
+          final words = context.words;
+          return Material(
+            type: MaterialType.transparency,
+            child: Center(
+              child: SizedBox(
+                width: 900,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: text(
+                        person == null
+                            ? words.couchDisconnectAsk
+                            : words.whoRemoveAsk(person.name),
+                        CouchText.page,
+                        bold: true,
+                        tracking: -1.2,
+                        align: TextAlign.center,
+                      ),
                     ),
-                  ),
-                  gap(20),
-                  text(
-                    words.couchDisconnectNote,
-                    CouchText.body,
-                    color: muted,
-                    align: TextAlign.center,
-                    height: 1.4,
-                  ),
-                  gap(48),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 24,
-                    children: [
-                      action(
-                        words.couchStay,
-                        null,
-                        () => Navigator.pop(context, false),
-                        tv: true,
-                        first: true,
-                      ),
-                      action(
-                        words.couchDisconnect,
-                        null,
-                        () => Navigator.pop(context, true),
-                        tv: true,
-                      ),
-                    ],
-                  ),
-                ],
+                    gap(20),
+                    text(
+                      person == null
+                          ? words.couchDisconnectNote
+                          : words.whoRemoveNote,
+                      CouchText.body,
+                      color: muted,
+                      align: TextAlign.center,
+                      height: 1.4,
+                    ),
+                    gap(48),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 24,
+                      children: [
+                        action(
+                          words.couchStay,
+                          null,
+                          () => Navigator.pop(context, false),
+                          tv: true,
+                          first: true,
+                        ),
+                        action(
+                          person == null
+                              ? words.couchDisconnect
+                              : words.whoRemoveYes,
+                          null,
+                          () => Navigator.pop(context, true),
+                          tv: true,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        );
-      },
-    ) ??
-    false;
+          );
+        },
+      ) ??
+      false;
+}

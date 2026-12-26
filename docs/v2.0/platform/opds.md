@@ -6,7 +6,7 @@ Decision record for [#129](https://github.com/StevenBuglione/wordperch/issues/12
 
 - **Format.** The catalog is OPDS 1.2: Atom feeds under `/opds/` (below any configured base path). An OPDS 2.0 JSON feed is not part of this slice. The 1.2 feeds come first because e-reader apps support them most widely.
 - **What a reader sees.** A reading app sees exactly what that reader sees in WordPerch, and never another reader's books:
-  - only their Kavita account's libraries, narrowed by the owner's [permissions](../../../crates/accounts/src/permissions.rs);
+  - only the libraries they see in the app (the server's Kavita, shared folders, their own library and any linked server), narrowed by the owner's [permissions](../../../crates/accounts/src/permissions.rs);
   - only books within their age limit.
 
   Feeds are built from the library's own views. A reading app gets no second path to a book.

@@ -1,12 +1,11 @@
 import 'package:flutter/widgets.dart';
 
-final _json = InspectorSerializationDelegate(
-  service: WidgetInspectorService.instance,
-);
+InspectorSerializationDelegate _json() =>
+    InspectorSerializationDelegate(service: WidgetInspectorService.instance);
 
 String? madeIn(Widget widget) {
   if (!debugIsWidgetLocalCreation(widget)) return null;
-  final json = widget.toDiagnosticsNode().toJsonMap(_json);
+  final json = widget.toDiagnosticsNode().toJsonMap(_json());
   final made = json['creationLocation'];
   if (made is! Map) return null;
   final file = '${made['file']}'.split('/apps/flutter/').last;

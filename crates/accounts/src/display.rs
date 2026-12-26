@@ -1,11 +1,13 @@
 mod service;
+mod turn;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::verifier;
 use wordperch_store::CachedReads as _;
 
 use crate::{Error, Result, secret_token};
-pub use wordperch_accounts_api::display::{Candidate, Code, Device, SESSION_SECONDS};
+pub use turn::{answer, ask_first, asking_first, leave, take};
+pub use wordperch_accounts_api::display::{Candidate, Code, Device, SESSION_SECONDS, Turn};
 
 const PAIRING_SECONDS: i64 = 600;
 const REPLAY_SECONDS: i64 = 120;
@@ -61,7 +63,7 @@ pub fn inspect(db: &Connection, code: &str, now: i64) -> Result<Candidate> {
     .ok_or(failure("display_pairing_invalid"))
 }
 
-pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, now: i64) -> Result<()> {
+pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, ask_first: bool, now: i64) -> Result<()> {
     if inspect(db, code, now)?.id != id {
         return Err(failure("display_pairing_invalid"));
     }
@@ -69,6 +71,9 @@ pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, now: i64)
         "UPDATE display_pairing SET principal_id=? WHERE id=?",
         params![user, id],
     )?;
+    if ask_first {
+        turn::expect(db, user, id)?;
+    }
     Ok(())
 }
 
@@ -227,10 +232,13 @@ pub fn current(db: &Connection, token: &str, now: i64) -> Result<Device> {
 pub fn sign_out(db: &Transaction<'_>, token: &str) -> Result<()> {
     let digest = verifier(token);
     db.execute(
-        "DELETE FROM display_pairing WHERE id IN (SELECT id FROM display_device WHERE verifier=?)",
+        "DELETE FROM display_pairing WHERE id IN (SELECT id FROM display_device WHERE verifier=?1 OR resting=?1)",
         [digest.as_slice()],
     )?;
-    db.execute("DELETE FROM display_device WHERE verifier=?", [digest.as_slice()])?;
+    db.execute(
+        "DELETE FROM display_device WHERE verifier=?1 OR resting=?1",
+        [digest.as_slice()],
+    )?;
     Ok(())
 }
 

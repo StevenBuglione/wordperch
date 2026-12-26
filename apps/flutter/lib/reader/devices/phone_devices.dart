@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
@@ -11,6 +12,7 @@ import '../admin/decision.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../settings/fresh.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_disclosure.dart';
@@ -32,16 +34,57 @@ class PhoneDevices extends StatefulWidget {
 class _PhoneDevices extends State<PhoneDevices> {
   late final service = Devices(widget.session.api);
   late Future<SignedInDevices> devices = service.mine();
+  Set<(String, bool)> _tvs = const {};
+  Timer? _arriving;
   bool busy = false;
 
   @override
   void initState() {
     super.initState();
+    _tvs = _known;
+    widget.session.tvs.addListener(_tvsMoved);
     if (widget.initialCode case final code?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(connect(code));
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _arriving?.cancel();
+    widget.session.tvs.removeListener(_tvsMoved);
+    super.dispose();
+  }
+
+  void _awaitTv([int looks = 5]) {
+    _arriving?.cancel();
+    if (looks == 0) return;
+    _arriving = Timer(const Duration(seconds: 2), () {
+      widget.session.tvs.look();
+      unawaited(_look());
+      _awaitTv(looks - 1);
+    });
+  }
+
+  void _tvsMoved() {
+    final before = _tvs;
+    _tvs = _known;
+    if (!setEquals(before, _tvs)) unawaited(_look());
+  }
+
+  Set<(String, bool)> get _known => {
+    for (final tv in widget.session.tvs.all) (tv.id, tv.live),
+  };
+
+  Future<void> _look() async {
+    try {
+      final now = await service.mine();
+      if (!mounted || busy) return;
+      setState(() {
+        devices = SynchronousFuture(now);
+      });
+    } on ApiFailure catch (_) {}
   }
 
   void refresh() {
@@ -56,7 +99,9 @@ class _PhoneDevices extends State<PhoneDevices> {
       context,
       ConnectTvPage(widget.session.api, code: code),
     );
-    if (connected == true) refresh();
+    if (connected != true || !mounted) return;
+    refresh();
+    _awaitTv();
   }
 
   Future<void> open(SignedInDevice device) async {
@@ -157,7 +202,7 @@ class _PhoneDevices extends State<PhoneDevices> {
     Widget group(String title, List<SignedInDevice> items) => items.isEmpty
         ? const SizedBox.shrink()
         : PhoneGroup([for (final d in items) row(d)], title: title, indent: 60);
-    return PhoneSettingsPage(w.settingsSectionDevices, [
+    final page = PhoneSettingsPage(w.settingsSectionDevices, [
       Pending(
         devices,
         (all) {
@@ -234,5 +279,6 @@ class _PhoneDevices extends State<PhoneDevices> {
         ),
       ),
     ]);
+    return FreshScope(refresh: _look, child: page);
   }
 }

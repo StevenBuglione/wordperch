@@ -124,6 +124,16 @@ pub fn insert(
     })
 }
 
+pub fn book_of(db: &Connection, principal: &str, id: &str) -> Result<String> {
+    db.query_row_cached(
+        "SELECT book_id FROM reader_bookmark WHERE id=? AND principal_id=?",
+        [id, principal],
+        |r| r.get(0),
+    )
+    .optional()?
+    .ok_or(Error::Failure("bookmark_not_found"))
+}
+
 pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
     let gone = db.execute(
         "DELETE FROM reader_bookmark WHERE id=? AND principal_id=?",

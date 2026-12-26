@@ -1,5 +1,7 @@
 use super::*;
 
+mod wall;
+
 fn parsed(method: &Method, local: &str) -> Option<String> {
     route(method, local).map(|r| format!("{r:?}"))
 }

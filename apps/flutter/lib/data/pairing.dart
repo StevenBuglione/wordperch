@@ -35,10 +35,13 @@ class Pairing {
     Operation.reviewDisplayPairing,
     body: DisplayApproval(code: _code(code)).toJson(),
   );
-  Future<void> approve(String id, String code) =>
+  Future<void> approve(String id, String code, {bool askFirst = false}) =>
       ApiCalls(api).approveDisplayPairing(
         id: id,
-        body: DisplayApproval(code: _code(code)),
+        body: DisplayApproval(
+          code: _code(code),
+          askFirst: askFirst ? true : null,
+        ),
       );
 
   Future<List<Json>> devices() async =>

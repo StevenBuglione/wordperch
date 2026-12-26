@@ -163,6 +163,23 @@ pub(super) struct Reader {
     pub(super) asking: Option<Arc<Asking>>,
 }
 
+pub(super) fn linked<S: Services>(db: &Connection, grant: &Grant, connection: &str) -> wordperch_store::Result<Linked> {
+    if connection == wordperch_folders_api::NATIVE {
+        Ok(native::link(grant))
+    } else if connection.starts_with("member-") {
+        S::AccountsUpstream::scheduled(db, &grant.id, connection)
+    } else {
+        S::AccountsUpstream::of_grant(db, grant)
+    }
+}
+
+impl Reader {
+    fn key_opens(&self, library: &str) -> bool {
+        let limit = self.key_libraries.as_ref();
+        limit.is_none_or(|chosen| chosen.iter().any(|id| id == library))
+    }
+}
+
 pub(super) async fn reader<S: Services>(
     api: &Arc<Api<S>>,
     token: Option<Token>,
@@ -172,13 +189,7 @@ pub(super) async fn reader<S: Services>(
         .db(move |store| {
             let now = now();
             let read = |db: &Connection, grant: &Grant, connection: String| {
-                let linked = if connection == wordperch_folders_api::NATIVE {
-                    native::link(grant)
-                } else if connection.starts_with("member-") {
-                    S::AccountsUpstream::scheduled(db, &grant.id, &connection)?
-                } else {
-                    S::AccountsUpstream::of_grant(db, grant)?
-                };
+                let linked = linked::<S>(db, grant, &connection)?;
                 let device = if grant.display {
                     S::AccountsDisplay::device_for(db, grant.digest.as_slice())?
                 } else {
@@ -360,14 +371,12 @@ async fn reach<S: Services>(
         .await?;
     let allowed = S::AccountsUpstream::scoped_sections(granted.libraries.as_deref(), &source, &raw);
     listed.retain(|(id, _)| S::LibraryCatalogQuery::parse(id).is_some_and(|raw| allowed.iter().any(|a| a == raw)));
-    if let Some(chosen) = &reader.key_libraries {
-        listed.retain(|(id, _)| chosen.contains(id));
-    }
     for (id, _) in &mut listed {
         if let Some(raw) = S::LibraryCatalogQuery::parse(id) {
             *id = query::section(&reader.connection, raw);
         }
     }
+    listed.retain(|(id, _)| reader.key_opens(id));
     Ok((listed, account.can_download && granted.download, account.age_limit))
 }
 
@@ -448,7 +457,7 @@ async fn my_keys<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respon
         Err(other) => return Err(other),
     };
     let libraries = match reader(api, token, false).await {
-        Ok(reader) => match with_upstream(api, &reader).await {
+        Ok(reader) => match combined(api, &reader).await {
             Ok(upstream) => {
                 let mut libraries: Vec<keys::Library> = upstream
                     .libraries

@@ -109,6 +109,7 @@ devices::trait Devices< D : Db >::fn name_of (db : & D :: Conn , session : & [u8
 devices::trait Devices< D : Db >::fn rename (tx : & D :: Tx < '_ > , principal : & str , id : & str , name : & str , now : i64) -> Result < () , D :: Failure >
 devices::trait Devices< D : Db >::fn session (db : & D :: Conn , token : & str , now : i64) -> Result < Session , D :: Failure >
 devices::trait Devices< D : Db >::fn session_of (db : & D :: Conn , principal : & str , id : & str , now : i64) -> Result < Option < [u8 ; 32] > , D :: Failure >
+display::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Turn { pub id : String , pub principal : String , pub name : String , pub reader : String , pub open : bool , pub ask_first : bool , }
 display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Candidate { pub id : String , pub name : String , pub expires_at : i64 , }
 display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Device { pub id : String , pub name : String , pub expires_at : i64 , pub permissions : Option < ReaderPermissions > , }
 display::# [derive (Serialize)] # [serde (rename_all = "camelCase")] pub struct Code { pub id : String , pub code : String , pub proof : String , pub expires_at : i64 , }
@@ -116,7 +117,10 @@ display::const SESSION_SECONDS: i64
 display::impl Code : std :: fmt :: Debug
 display::impl Code::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 display::trait Display< D : Db >
-display::trait Display< D : Db >::fn approve (db : & D :: Tx < '_ > , user : & str , id : & str , code : & str , now : i64) -> Result < () , D :: Failure >
+display::trait Display< D : Db >::fn answer (db : & D :: Tx < '_ > , user : & str , id : & str , now : i64) -> Result < () , D :: Failure >
+display::trait Display< D : Db >::fn approve (db : & D :: Tx < '_ > , user : & str , id : & str , code : & str , ask_first : bool , now : i64) -> Result < () , D :: Failure >
+display::trait Display< D : Db >::fn ask_first (db : & D :: Tx < '_ > , user : & str , id : & str , first : bool , showing : bool , now : i64) -> Result < () , D :: Failure >
+display::trait Display< D : Db >::fn asking_first (db : & D :: Conn , user : & str) -> Result < Vec < String > , D :: Failure >
 display::trait Display< D : Db >::fn cancel (db : & D :: Tx < '_ > , id : & str , proof : & str) -> Result < () , D :: Failure >
 display::trait Display< D : Db >::fn create (db : & D :: Tx < '_ > , name : & str , now : i64) -> Result < Code , D :: Failure >
 display::trait Display< D : Db >::fn current (db : & D :: Conn , token : & str , now : i64) -> Result < Device , D :: Failure >
@@ -124,11 +128,13 @@ display::trait Display< D : Db >::fn device_for (db : & D :: Conn , verifier : &
 display::trait Display< D : Db >::fn device_name (db : & D :: Conn , id : & str) -> Result < Option < String > , D :: Failure >
 display::trait Display< D : Db >::fn device_principal (db : & D :: Conn , verifier : & [u8] , now : i64) -> Result < Option < String > , D :: Failure >
 display::trait Display< D : Db >::fn inspect (db : & D :: Conn , code : & str , now : i64) -> Result < Candidate , D :: Failure >
+display::trait Display< D : Db >::fn leave (db : & D :: Tx < '_ > , token : & str) -> Result < Option < (String , String) > , D :: Failure >
 display::trait Display< D : Db >::fn list (db : & D :: Conn , user : & str , now : i64) -> Result < Vec < Device > , D :: Failure >
 display::trait Display< D : Db >::fn record_provider_sign_in (db : & D :: Tx < '_ > , reader_token : & str , pairing : & str) -> Result < () , D :: Failure >
 display::trait Display< D : Db >::fn redeem (db : & D :: Tx < '_ > , id : & str , proof : & str , now : i64) -> Result < (Device , String) , D :: Failure >
 display::trait Display< D : Db >::fn revoke (db : & D :: Tx < '_ > , user : & str , id : & str) -> Result < () , D :: Failure >
 display::trait Display< D : Db >::fn sign_out (db : & D :: Tx < '_ > , token : & str) -> Result < () , D :: Failure >
+display::trait Display< D : Db >::fn take (db : & D :: Tx < '_ > , token : & str , now : i64) -> Result < Turn , D :: Failure >
 household::# [derive (Debug , Clone , Default , Serialize , Deserialize)] pub struct Found { # [serde (default)] pub libraries : Vec < String > , # [serde (default)] pub books : i32 , # [serde (default)] pub titles : Vec < String > , }
 household::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields)] pub struct Change { # [serde (default)] pub step : Option < String > , pub action : String , }
 household::# [derive (Debug , Serialize)] pub struct Progress { pub steps : Vec < Step > , pub next : Option < & 'static str > , pub ai : & 'static str , pub found : Option < Found > , pub readers : i64 , pub invitations : i64 , pub dismissed : bool , pub finished : bool , }
@@ -204,7 +210,7 @@ keys::# [derive (Serialize)] pub struct Created { pub key : Key , pub secret : S
 keys::impl Created : std :: fmt :: Debug
 keys::impl Created::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 keys::trait Keys< D : Db >
-keys::trait Keys< D : Db >::fn authenticate (db : & D :: Conn , token : & str , connection : Option < & str > , now : i64 , touch : bool ,) -> Result < Option < Access > , D :: Failure >
+keys::trait Keys< D : Db >::fn authenticate (db : & D :: Conn , token : & str , now : i64 , touch : bool) -> Result < Option < Access > , D :: Failure >
 keys::trait Keys< D : Db >::fn bearer (header : & str) -> Option < & str >
 keys::trait Keys< D : Db >::fn create (db : & D :: Tx < '_ > , principal : Option < & str > , input : & Input , now : i64) -> Result < Created , D :: Failure >
 keys::trait Keys< D : Db >::fn list (db : & D :: Conn , principal : Option < & str > , now : i64) -> Result < List , D :: Failure >
@@ -356,7 +362,7 @@ reader::trait Reader< D : Db >
 reader::trait Reader< D : Db >::fn account < T > (store : & D :: Store , grant : & Grant , write : bool , now : i64 , block : impl FnOnce (& D :: Conn) -> Result < T , D :: Failure > ,) -> Result < T , D :: Failure >
 reader::trait Reader< D : Db >::fn active_connection (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn active_name (db : & D :: Conn , reader : & str) -> Result < Option < String > , D :: Failure >
-reader::trait Reader< D : Db >::fn active_on (db : & D :: Conn , connection : & str) -> Result < Vec < String > , D :: Failure >
+reader::trait Reader< D : Db >::fn current_readers (db : & D :: Conn) -> Result < Vec < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn for_digest (db : & D :: Conn , digest : & [u8] , connection : & str , now : i64) -> Result < Grant , D :: Failure >
 reader::trait Reader< D : Db >::fn grant (db : & D :: Conn , token : Option < & str > , connection : & str , now : i64) -> Result < Grant , D :: Failure >
 reader::trait Reader< D : Db >::fn installed (db : & D :: Conn) -> Result < bool , D :: Failure >
@@ -381,7 +387,7 @@ reading_apps::trait ReadingApps< D : Db >
 reading_apps::trait ReadingApps< D : Db >::fn create (db : & D :: Conn , principal : & str , label : & str , now : i64) -> Result < Created , D :: Failure >
 reading_apps::trait ReadingApps< D : Db >::fn downloaded (db : & D :: Conn , fetch : & Fetch < '_ > , now : i64) -> Result < () , D :: Failure >
 reading_apps::trait ReadingApps< D : Db >::fn list (db : & D :: Conn , principal : & str) -> Result < List , D :: Failure >
-reading_apps::trait ReadingApps< D : Db >::fn password (db : & D :: Conn , login : & str , connection : & str) -> Result < Option < Login > , D :: Failure >
+reading_apps::trait ReadingApps< D : Db >::fn password (db : & D :: Conn , login : & str , now : i64) -> Result < Option < Login > , D :: Failure >
 reading_apps::trait ReadingApps< D : Db >::fn revoke (db : & D :: Conn , principal : & str , id : & str , now : i64) -> Result < () , D :: Failure >
 reading_apps::trait ReadingApps< D : Db >::fn used (db : & D :: Conn , password : & str , now : i64) -> Result < () , D :: Failure >
 redeemed::# [derive (Default)] pub struct RedeemedCode (Mutex < Option < Redeemed > >) ;

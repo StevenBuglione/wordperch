@@ -318,7 +318,7 @@ fn a_tv_pairs_once_and_replays_its_exchange() {
         Err(wordperch_accounts::Error::Failure("display_pairing_pending"))
     ));
     store
-        .write(|tx| display::approve(tx, "r1", &code.id, &code.code, now))
+        .write(|tx| display::approve(tx, "r1", &code.id, &code.code, false, now))
         .unwrap();
     let (first, token) = store
         .write(|tx| display::redeem(tx, &code.id, &code.proof, now))

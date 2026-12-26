@@ -13,7 +13,6 @@ import 'package:wordperch_playground/domain/owner_place.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/admin/plugins.dart';
 import 'package:wordperch_playground/reader/admin/runtime.dart';
-import 'package:wordperch_playground/reader/components.dart' show humanError;
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/market/ai_to_add.dart';
 import 'package:wordperch_playground/reader/market/item_page.dart';
@@ -22,12 +21,7 @@ import 'package:wordperch_playground/studio/owner.dart';
 import 'package:wordperch_playground/ui/adaptive.dart';
 
 import 'support/phone_pages.dart';
-import 'support/phone_tour.dart';
-
-PluginPowers powersOf({required bool store}) => PluginPowers(store: store);
-final store = powersOf(store: true);
-final direct = powersOf(store: false);
-const words = ReaderStrings('en');
+import 'support/store_pages.dart';
 
 const allowedInStores = {
   Operation.reviewAgentAccess,
@@ -54,73 +48,6 @@ const askers = {
   'lib/reader/admin/plugin_registry.dart',
   'lib/reader/admin/plugins.dart',
 };
-final offers = {
-  words.marketGet,
-  words.marketInstall,
-  words.marketUpdate,
-  words.marketUpdateAll,
-  words.marketUpdates,
-  words.marketGoBack,
-  words.marketCustom,
-  words.marketAddAi,
-  words.marketManageAi,
-  words.adminDeveloperPlugins,
-  words.adminAgentRegistry,
-  words.adminBrowse,
-  words.clientAllow,
-  humanError(const ApiFailure(403, 'not_in_this_app')),
-};
-final offering = RegExp(
-  r'\b(?:install(?!ed\b)\w*|registr(?:y|ies)|marketplace)\b',
-  caseSensitive: false,
-);
-const harmless = {'Only the person who installs it can use it for now.'};
-final aboutTheServerItself = {
-  'Updates, asking first': {words.updatesConfirm},
-  'Updates, going back asks first': {words.updatesBackConfirm},
-};
-const absentInStores = {
-  'Plugin updates',
-  'A plugin',
-  'The S3 storage plugin',
-  'Plugins from AI programs',
-};
-
-Map<String, Object> runtime({bool own = false}) => {
-  'engine': {'kind': 'podman', 'version': '5.4', 'rootless': true},
-  'harnesses': [
-    {
-      'id': 'claude',
-      'label': 'Claude Code',
-      'version': '2.1.9',
-      'installed': '2.1.4',
-      'state': 'outdated',
-    },
-    {'id': 'codex', 'label': 'ChatGPT', 'version': '2.1.9', 'state': 'missing'},
-  ],
-  'recipes': {
-    'registry': own
-        ? {
-            'address': 'example.test/recipes',
-            'keyIds': ['0a1b'],
-          }
-        : null,
-    'programs': [
-      {
-        'id': 'claude',
-        'name': 'Claude Code',
-        'version': '2.1.9',
-        'origin': 'bundled',
-        'reviewed': true,
-        'vendor': 'Anthropic',
-        'terms': 'https://example.test/terms',
-        'approved': true,
-        'sources': ['example.test'],
-      },
-    ],
-  },
-};
-final everything = <String, Object>{'admin/agent-runtime': runtime()};
 
 class Server {
   Server([PluginPowers? powers]) : powers = powers ?? direct;
@@ -420,95 +347,44 @@ void main() {
   });
 
   group('A store build offers nothing to install on', () {
-    for (final page in phonePages) {
-      testWidgets(page.name, (tester) async {
-        await _visit(tester, page, const Size(402, 3200), (tour) async {
-          var opened = true;
-          try {
-            await page.open(tour);
-          } on StateError catch (_) {
-            opened = false;
-          }
-          expect(opened, !absentInStores.contains(page.name));
-          await _offersNothing(tour, {...?aboutTheServerItself[page.name]});
-        });
-      });
-    }
     for (final place in OwnerPlace.values) {
       testWidgets('${place.name} on a tablet', (tester) async {
         final page = PhonePage(place.name, (_) async {}, music: true);
-        await _visit(tester, page, const Size(1180, 2400), (tour) async {
+        await visitPage(tester, page, const Size(1180, 2400), (tour) async {
           await tour.visit(['admin', place.path]);
-          await _offersNothing(tour);
+          await offersNothing(tour);
         });
       });
     }
+  });
+
+  test('every part of the phone pages has its own file', () {
+    expect(
+      {
+        for (final file in Directory('test').listSync())
+          if (RegExp(r'store_pages_(\d+)_test\.dart$').firstMatch(file.path)
+              case final part?)
+            int.parse(part[1]!),
+      },
+      {for (var part = 1; part <= storePageParts; part++) part},
+    );
   });
 
   testWidgets('the same check finds the offers in any other build', (
     tester,
   ) async {
     final page = PhonePage('AI', (_) async {});
-    await _visit(tester, page, const Size(402, 3200), store: false, (
+    await visitPage(tester, page, const Size(402, 3200), store: false, (
       tour,
     ) async {
       await tour.visit(['admin', 'ai']);
-      await _expand(tour);
-      expect(_found(tour), contains(words.adminAgentRegistryChoose));
+      await expandAll(tour);
+      expect(offersIn(tour), contains(words.adminAgentRegistryChoose));
       await tour.visit(['admin', 'custom-plugins']);
       expect(
-        _found(tour),
+        offersIn(tour),
         containsAll([words.clientInstallPlugin, words.adminAddRegistry]),
       );
     });
   });
-}
-
-Future<void> _visit(
-  WidgetTester tester,
-  PhonePage page,
-  Size screen,
-  Future<void> Function(PhoneTour tour) body, {
-  bool store = true,
-}) => PhoneTour.run(
-  tester,
-  body,
-  screen: screen,
-  state: page.state,
-  signedOut: page.signedOut,
-  welcomed: page.welcomed,
-  path: page.path,
-  layout: page.layout,
-  replies: {...everything, ...page.replies},
-  music: page.sampleMusic,
-  store: store,
-);
-
-Future<void> _expand(PhoneTour tour) async {
-  final folded = find.byWidgetPredicate(
-    (widget) => widget is Semantics && widget.properties.expanded == false,
-  );
-  for (var i = folded.evaluate().length - 1; i >= 0; i--) {
-    final one = folded.hitTestable();
-    if (i >= one.evaluate().length) continue;
-    await tour.tester.tap(one.at(i), warnIfMissed: false);
-    await tour.settle(3);
-  }
-}
-
-Set<String> _found(PhoneTour tour) => {
-  for (final label in tour.labels)
-    if (offers.contains(label) ||
-        offers.any((offer) => label.startsWith('$offer, ')) ||
-        offering.hasMatch(label) && !harmless.contains(label))
-      label,
-};
-
-Future<void> _offersNothing(
-  PhoneTour tour, [
-  Set<String> known = const {},
-]) async {
-  expect(_found(tour), known);
-  await _expand(tour);
-  expect(_found(tour), known);
 }

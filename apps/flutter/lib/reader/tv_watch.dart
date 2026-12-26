@@ -7,13 +7,15 @@ import '../data/api.dart';
 import '../data/remote.dart';
 
 class TvWatch extends ChangeNotifier {
-  TvWatch(Api api) : _remote = RemoteControl(api), _onTv = api.isDisplay;
+  TvWatch(Api api, {bool offline = false})
+    : _remote = RemoteControl(api),
+      _barred = offline || api.isDisplay;
 
   static const wait = Duration(seconds: 25), silence = Duration(seconds: 30);
   static const _often = Duration(seconds: 2), _seldom = Duration(seconds: 15);
 
   final RemoteControl _remote;
-  final bool _onTv;
+  final bool _barred;
   bool input = false;
   String? Function()? known;
   void Function(String mark)? changed;
@@ -25,7 +27,7 @@ class TvWatch extends ChangeNotifier {
   Object? _failure;
   int _turn = 0, _closeUp = 0, _failed = 0;
   bool _running = false, _away = false, _closed = false;
-  bool _older = false, _none = false, _silent = false;
+  bool _older = false, _silent = false;
   Timer? _hearing;
 
   List<RemoteNow> get all => _all;
@@ -36,13 +38,23 @@ class TvWatch extends ChangeNotifier {
   Iterable<RemoteNow> get reading => on.where((tv) => tv.reading);
   RemoteNow? named(String id) => _all.where((tv) => tv.id == id).firstOrNull;
 
-  bool get _wanted => hasListeners && !_away && !_closed && !_onTv && !_none;
+  bool get _wanted => hasListeners && !_away && !_closed && !_barred;
 
   @override
   void addListener(VoidCallback listener) {
     super.addListener(listener);
-    _life ??= AppLifecycleListener(onHide: _leave, onShow: _return);
+    _life ??= _follows();
     look();
+  }
+
+  AppLifecycleListener _follows() {
+    _away = switch (WidgetsBinding.instance.lifecycleState) {
+      AppLifecycleState.hidden ||
+      AppLifecycleState.paused ||
+      AppLifecycleState.detached => true,
+      _ => false,
+    };
+    return AppLifecycleListener(onHide: _leave, onShow: _return);
   }
 
   @override
@@ -62,7 +74,6 @@ class TvWatch extends ChangeNotifier {
   }
 
   void look() {
-    _none = false;
     _begin();
     _wake();
   }
@@ -142,7 +153,6 @@ class TvWatch extends ChangeNotifier {
         if (turn != _turn) return;
         _show(news.tvs, news.version);
         if (news.changed case final mark?) changed?.call(mark);
-        _none = news.tvs.isEmpty;
         if (news.version == before && took.elapsed < _often) {
           await _pause(_seldom);
         }

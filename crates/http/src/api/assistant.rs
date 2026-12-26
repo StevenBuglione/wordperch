@@ -25,6 +25,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, no_content, ok, token, trusted, untrusted};
 use super::book::{checked_edition, in_edition, with_book};
 use super::catalog::{Reader, reader};
+use super::key_limit;
 use super::prepare::contents;
 use super::reading::param;
 use crate::Ports;
@@ -244,8 +245,10 @@ async fn search_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
         return early(Err(refused("invalid_assistant_turn")));
     }
     let reader = reader(api, token, false).await?;
+    let limit = key_limit::of_request(api, parts).await?;
     let hits = read_current(api, &reader, move |db, user| {
-        S::StudySearch::search_notes::<S::StudyReading>(db, user, &query)
+        let kept = limit.kept::<S>(db, user)?;
+        S::StudySearch::search_notes::<S::StudyReading>(db, user, &query, kept.editions())
     })
     .await?;
     Ok(ok(&hits))

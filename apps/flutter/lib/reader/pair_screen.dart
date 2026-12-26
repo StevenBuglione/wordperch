@@ -6,6 +6,7 @@ import '../data/api.dart';
 import '../data/pairing.dart';
 import '../data/reader_link.dart';
 import '../data/this_device.dart';
+import '../data/tv_people.dart';
 import '../kit.dart';
 import '../ui/couch/button.dart';
 import '../ui/scan_code.dart';
@@ -20,9 +21,11 @@ class PairScreen extends StatefulWidget {
     this.connected,
     this.changeServer, {
     this.lost = false,
+    this.people,
     super.key,
   });
   final bool lost;
+  final TvPeople? people;
   final Api api;
   final VoidCallback connected;
   final VoidCallback? changeServer;
@@ -120,33 +123,47 @@ class _PairScreen extends State<PairScreen> {
   Widget build(BuildContext context) {
     final code = offer?['code'] as String?;
     final words = context.words;
-    return CoverWall(
-      widget.api,
-      SafeArea(
-        child: Row(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                child: _Instructions(
-                  error,
-                  ended: ended,
-                  lost: widget.lost,
-                  buttons: [
-                    CouchButton(
-                      words.setupPairNewCode,
-                      Icons.refresh,
-                      start,
-                      first: true,
-                    ),
-                    if (widget.changeServer case final change?)
-                      CouchButton(words.settingsUseOtherServer, null, change),
-                  ],
+    final before = widget.people?.before;
+    return PopScope(
+      canPop: before == null,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) widget.people?.back();
+      },
+      child: CoverWall(
+        widget.api,
+        SafeArea(
+          child: Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  child: _Instructions(
+                    error,
+                    ended: ended,
+                    lost: widget.lost,
+                    buttons: [
+                      CouchButton(
+                        words.setupPairNewCode,
+                        Icons.refresh,
+                        start,
+                        first: before == null,
+                      ),
+                      if (before case final one?)
+                        CouchButton(
+                          words.whoBackTo(one.name),
+                          null,
+                          () => widget.people?.back(),
+                          first: true,
+                        )
+                      else if (widget.changeServer case final change?)
+                        CouchButton(words.settingsUseOtherServer, null, change),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            gap(90),
-            SizedBox(width: 520, child: _code(words, code)),
-          ],
+              gap(90),
+              SizedBox(width: 520, child: _code(words, code)),
+            ],
+          ),
         ),
       ),
     );

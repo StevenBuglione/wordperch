@@ -182,6 +182,10 @@ pub struct RemoteScreen {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub updated_at: Option<i64>,
+    #[wire(description = "Somebody at this TV says they are this reader. The phone asks and answers with turn.")]
+    pub asks: bool,
+    #[wire(description = "The reader wants to be asked on their phone before this TV shows their things again.")]
+    pub ask_first: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

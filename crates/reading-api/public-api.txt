@@ -116,7 +116,7 @@ library::trait Library< D : Db >::fn create_shelf (db : & D :: Conn , principal 
 library::trait Library< D : Db >::fn emit_event (db : & D :: Conn , event : Event < '_ > , now : i64) -> Result < () , D :: Failure >
 library::trait Library< D : Db >::fn forget_book_results (db : & D :: Conn , principal : & str , book : & str) -> Result < () , D :: Failure >
 library::trait Library< D : Db >::fn insert_note_quietly (db : & D :: Conn , principal : & str , book : & str , edition : & str , input : & notes :: Input , now : i64 ,) -> Result < Note , D :: Failure >
-library::trait Library< D : Db >::fn library_progress (db : & D :: Conn , principal : & str , book : & str , edition : & str , live : Option < LivePlace < '_ > > ,) -> Result < Option < LibraryProgress > , D :: Error >
+library::trait Library< D : Db >::fn library_progress (db : & D :: Conn , principal : & str , book : & str , edition : & str , live : Option < LivePlace < '_ > > , within : Option < & View > ,) -> Result < Option < LibraryProgress > , D :: Error >
 library::trait Library< D : Db >::fn note_chapter (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < i32 > , D :: Error >
 library::trait Library< D : Db >::fn note_drafts (db : & D :: Conn , principal : & str) -> Result < Vec < Draft > , D :: Error >
 library::trait Library< D : Db >::fn post_to_inbox (db : & D :: Conn , item : & Post < '_ > , now : i64) -> Result < () , D :: Failure >
@@ -165,7 +165,7 @@ position::trait Position< D : Db >
 position::trait Position< D : Db >::fn book_of (db : & D :: Conn , edition : & str) -> Result < Option < String > , D :: Failure >
 position::trait Position< D : Db >::fn checkpoint (db : & D :: Conn , user : & str , edition : & str) -> Result < Option < Checkpoint > , D :: Failure >
 position::trait Position< D : Db >::fn export_recovery (db : & D :: Conn , reader : & str , edition : & str , code : & str , operation : & str , now : i64 ,) -> Result < RecoveryCode , D :: Failure >
-position::trait Position< D : Db >::fn opening (db : & D :: Conn , user : & str , edition : & str , live : Option < LivePlace < '_ > > ,) -> Result < Option < Opening > , D :: Failure >
+position::trait Position< D : Db >::fn opening (db : & D :: Conn , user : & str , edition : & str , live : Option < LivePlace < '_ > > , within : Option < & View > ,) -> Result < Option < Opening > , D :: Failure >
 position::trait Position< D : Db >::fn preview_recovery (db : & D :: Conn , reader : & str , edition : & str , code : & str , now : i64 ,) -> Result < RecoveryPreview , D :: Failure >
 position::trait Position< D : Db >::fn read_editions (db : & D :: Conn , user : & str , book : & str) -> Result < Vec < String > , D :: Failure >
 position::trait Position< D : Db >::fn restore_recovery (db : & D :: Conn , reader : & str , edition : & str , code : & str , now : i64 ,) -> Result < Checkpoint , D :: Failure >

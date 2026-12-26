@@ -62,6 +62,7 @@ pub(super) fn view_of(connection: &str, principal: &str, sections: &[String], ag
                 limit,
             }),
         }],
+        by_key: false,
     }
 }
 

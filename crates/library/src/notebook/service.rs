@@ -1,4 +1,4 @@
-use super::{Card, Connection, Entry, Grade, Note, NoteText, Result, Review};
+use super::{Card, Connection, Entry, Grade, Note, NoteText, Noted, Result, Review, Span, Within};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::notebook::Notebook<Sqlite> for crate::Library {
@@ -23,8 +23,8 @@ impl wordperch_library_api::notebook::Notebook<Sqlite> for crate::Library {
     }
 
     #[inline]
-    fn cards_due(db: &Connection, principal: &str, now: i64) -> Result<i64> {
-        super::cards_due(db, principal, now)
+    fn cards_due(db: &Connection, principal: &str, now: i64, within: Within<'_>) -> Result<i64> {
+        super::cards_due(db, principal, now, within)
     }
 
     #[inline]
@@ -48,12 +48,17 @@ impl wordperch_library_api::notebook::Notebook<Sqlite> for crate::Library {
     }
 
     #[inline]
-    fn entries(db: &Connection, principal: &str, limit: i64, before: i64, after: &str, now: i64) -> Result<Vec<Entry>> {
-        super::entries(db, principal, limit, before, after, now)
+    fn entries(db: &Connection, principal: &str, span: Span<'_>, now: i64, within: Within<'_>) -> Result<Vec<Entry>> {
+        super::entries(db, principal, span, now, within)
     }
 
     #[inline]
-    fn brief(db: &Connection, principal: &str, limit: i64) -> Result<Vec<Entry>> {
-        super::brief(db, principal, limit)
+    fn brief(db: &Connection, principal: &str, limit: i64, within: Within<'_>) -> Result<Vec<Entry>> {
+        super::brief(db, principal, limit, within)
+    }
+
+    #[inline]
+    fn noted(db: &Connection, principal: &str) -> Result<Vec<Noted>> {
+        super::noted(db, principal)
     }
 }

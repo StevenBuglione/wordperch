@@ -290,6 +290,7 @@ fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
             age: None,
             listed: None,
         }],
+        by_key: false,
     };
     store
         .read(|db| -> wordperch_store::Result<()> {

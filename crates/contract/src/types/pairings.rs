@@ -8,6 +8,12 @@ use crate::wire::Wire;
 pub struct DisplayApproval {
     #[wire(pattern = "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$")]
     pub code: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Ask this reader on their phone each time before the TV shows their things again."
+    )]
+    pub ask_first: Option<bool>,
 }
 
 impl std::fmt::Debug for DisplayApproval {
@@ -50,6 +56,37 @@ pub struct DisplayDevice {
     pub permissions: Option<ReaderPermissions>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayTurn {
+    #[wire(format = "uuid")]
+    pub id: String,
+    #[wire(description = "The TV's name.")]
+    pub name: String,
+    #[wire(description = "The person's name.")]
+    pub reader: String,
+    #[wire(description = "The person's id, so the TV keeps one row for each person.")]
+    pub reader_id: String,
+    #[wire(description = "This person is asked on their phone before the TV shows their things again.")]
+    pub ask_first: bool,
+    #[wire(description = "Whether the TV may show this person's things now.")]
+    pub open: bool,
+    #[wire(description = "The person said no on their phone just now.")]
+    pub refused: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayTurnAnswer {
+    pub yes: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayAskFirst {
+    pub on: bool,
+}
+
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct DisplayExchange {
@@ -71,4 +108,13 @@ pub struct DisplayRequest {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub api_major: Option<i64>,
+}
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<DisplayCandidate>();
+    registry.include::<DisplayCode>();
+    registry.include::<DisplayDevice>();
+    registry.include::<DisplayTurn>();
+    registry.include::<DisplayTurnAnswer>();
+    registry.include::<DisplayAskFirst>();
 }

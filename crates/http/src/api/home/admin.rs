@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use wordperch_accounts_api::reader::Reader as _;
 use wordperch_library_api::home::admin::Admin as _;
 use wordperch_library_api::home::editions::Editions as _;
 
@@ -20,8 +19,7 @@ async fn answer<S: Services, T: Send + 'static>(
     let home = api
         .db(move |store| {
             store.write(|tx| {
-                let connection =
-                    S::AccountsReader::active_connection(tx)?.ok_or(Error::Failure("reader_unavailable"))?;
+                let connection = super::first_library::<S>(tx)?;
                 let now = now();
                 let today = S::LibraryHomeEditions::today(now);
                 change(tx, &connection, today, now)?;

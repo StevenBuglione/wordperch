@@ -15,6 +15,7 @@ import '../session_host.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
+import 'tv_question.dart';
 import 'words.dart';
 
 class PhoneDevice extends StatefulWidget {
@@ -131,7 +132,8 @@ class _PhoneDevice extends State<PhoneDevice> {
                 ? null
                 : () => showRemote(context, widget.session, device.id, title),
           ),
-        ])
+          AskFirstRow(widget.session, device.id),
+        ], footer: w.tvAskFirstNote)
       else
         PhoneGroup([
           SettingsItem(

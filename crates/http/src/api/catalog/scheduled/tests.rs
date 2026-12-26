@@ -16,6 +16,7 @@ use crate::{Services, Tested};
 
 mod agents;
 mod automations;
+mod household;
 mod lending;
 mod opening;
 
@@ -44,13 +45,17 @@ impl Shelves {
     }
 
     pub(in crate::api) fn library(&self, name: &str, title: &str, owner: Option<&str>) -> String {
+        let about = format!("<dc:title>{title}</dc:title><dc:creator>Mara Ellison</dc:creator>");
+        let words = format!("The lamp of {title} is lit at dusk. ").repeat(40);
+        self.shelved(name, &book::epub(&about, &words), owner)
+    }
+
+    pub(in crate::api) fn shelved(&self, name: &str, file: &[u8], owner: Option<&str>) -> String {
         let store = self.house.server.store().unwrap();
         let files = self.house.server.library_files();
         let folder = files.root.join(name);
         fs::create_dir_all(&folder).unwrap();
-        let about = format!("<dc:title>{title}</dc:title><dc:creator>Mara Ellison</dc:creator>");
-        let words = format!("The lamp of {title} is lit at dusk. ").repeat(40);
-        fs::write(folder.join("book.epub"), book::epub(&about, &words)).unwrap();
+        fs::write(folder.join("book.epub"), file).unwrap();
         let id = store
             .write(|tx| {
                 let id = <Tested as Services>::LibraryMembers::register(tx, name, name, "folder", now())?;
@@ -71,6 +76,22 @@ impl Shelves {
             );
         }
         id
+    }
+
+    pub(in crate::api) fn keeps_the_file_of(&self, name: &str, library: &str) {
+        let digest: String = self
+            .house
+            .db
+            .query_row(
+                "SELECT digest FROM folder_entry WHERE connection_id=?",
+                [library],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let files = self.house.server.library_files();
+        fs::create_dir_all(&files.originals).unwrap();
+        let kept = files.originals.join(format!("{digest}.epub"));
+        fs::copy(files.root.join(name).join("book.epub"), kept).unwrap();
     }
 
     pub(in crate::api) async fn enroll(&self, name: &str) -> String {

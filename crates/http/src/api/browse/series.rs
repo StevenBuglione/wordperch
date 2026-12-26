@@ -175,7 +175,7 @@ pub(in crate::api) async fn series_list<S: Services>(
     let series = api
         .db(move |store| {
             store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, view.limit())?;
                 let mut series = series_groups::<S>(db, &c, &view, &states, None)?;
                 if let Some(many) = covers {
                     let picker = Picker {
@@ -273,7 +273,7 @@ pub(super) fn series_page<S: Services>(
     libraries: &[(String, String)],
     id: &str,
 ) -> wordperch_store::Result<(SeriesDetail, bool, Vec<String>)> {
-    let states = S::LibraryCatalogStates::reading_states(db, principal)?;
+    let states = S::LibraryCatalogStates::reading_states(db, principal, view.limit())?;
     let hide = hides_missing::<S>(db, principal)?;
     let found = S::LibraryCatalogQuery::view_books(
         view,

@@ -8,7 +8,7 @@ use wordperch_library_api::catalog::states::BookState;
 pub use wordperch_library_api::recordings::Recording;
 use wordperch_store::CachedReads as _;
 
-use crate::catalog::query::{JOINED, view_visible};
+use crate::catalog::query::{JOINED, opened_by, view_visible};
 
 const FINISHED: i32 = 99;
 const HEARD: &str = "p.at_ms+COALESCE((SELECT sum(q.length_ms) FROM audiobook_part q
@@ -60,7 +60,12 @@ fn any(db: &Connection) -> rusqlite::Result<bool> {
     Ok(first.optional()?.is_some())
 }
 
-fn heard_in(db: &Connection, principal: &str, book: Option<&str>) -> rusqlite::Result<Vec<(String, Heard)>> {
+fn heard_in(
+    db: &Connection,
+    principal: &str,
+    book: Option<&str>,
+    within: Option<&View>,
+) -> rusqlite::Result<Vec<(String, Heard)>> {
     if !any(db)? {
         return Ok(Vec::new());
     }
@@ -70,7 +75,8 @@ fn heard_in(db: &Connection, principal: &str, book: Option<&str>) -> rusqlite::R
          CROSS JOIN audiobook_recording r ON r.id=p.recording_id
          CROSS JOIN library_copy c ON c.connection_id='native-folders' AND c.upstream_chapter=r.audiobook_id
          CROSS JOIN catalog_book b ON b.copy_id=c.id
-         WHERE p.principal_id=?1 {of} ORDER BY p.saved_at,p.recording_id"
+         WHERE p.principal_id=?1 {of} AND {} ORDER BY p.saved_at,p.recording_id",
+        opened_by(within)
     );
     let args: Vec<&str> = std::iter::once(principal).chain(book).collect();
     db.prepare_cached(&sql)?
@@ -86,12 +92,23 @@ fn heard_in(db: &Connection, principal: &str, book: Option<&str>) -> rusqlite::R
         .collect()
 }
 
-pub(crate) fn heard(db: &Connection, principal: &str) -> rusqlite::Result<HashMap<String, Heard>> {
-    Ok(heard_in(db, principal, None)?.into_iter().collect())
+pub(crate) fn heard(
+    db: &Connection,
+    principal: &str,
+    within: Option<&View>,
+) -> rusqlite::Result<HashMap<String, Heard>> {
+    Ok(heard_in(db, principal, None, within)?.into_iter().collect())
 }
 
-pub(crate) fn heard_of(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<Heard>> {
-    Ok(heard_in(db, principal, Some(book))?.pop().map(|(_, heard)| heard))
+pub(crate) fn heard_of(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    within: Option<&View>,
+) -> rusqlite::Result<Option<Heard>> {
+    Ok(heard_in(db, principal, Some(book), within)?
+        .pop()
+        .map(|(_, heard)| heard))
 }
 
 struct Found {
@@ -213,7 +230,7 @@ pub fn recorded(db: &Connection, view: &View) -> rusqlite::Result<Vec<String>> {
 }
 
 pub fn listening(db: &Connection, view: &View, principal: &str) -> rusqlite::Result<Vec<(String, i64)>> {
-    let heard = heard(db, principal)?;
+    let heard = heard(db, principal, view.limit())?;
     let begun: Vec<&str> = heard
         .iter()
         .filter(|(_, heard)| heard.percent < FINISHED)

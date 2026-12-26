@@ -1,3 +1,5 @@
+mod turns;
+
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -9,6 +11,8 @@ use wordperch_crypto::tokens::verifier;
 use wordperch_store::now;
 
 use crate::api::signed_in::tests::{From, House, Reply};
+
+mod following;
 
 const PHONE: From<'static> = From::App("phone", "Ada%E2%80%99s%20iPhone");
 const DEN: &str = "00000000-0000-4000-8000-00000000000a";

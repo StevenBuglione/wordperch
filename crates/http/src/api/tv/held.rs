@@ -233,6 +233,7 @@ struct Screens {
     reader: String,
     seen: u64,
     all: Vec<Now>,
+    first: Vec<String>,
     lapses: Option<i64>,
 }
 
@@ -251,10 +252,11 @@ fn screens<S: Services>(db: &Connection, reader: &str, seen: u64, now: i64) -> w
         reader: reader.to_owned(),
         seen,
         all,
+        first: S::AccountsDisplay::asking_first(db, reader)?,
     })
 }
 
-fn screen(now: Now, state: Option<Arc<DisplayStateInput>>) -> RemoteScreen {
+fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first): (bool, bool)) -> RemoteScreen {
     let state = state.filter(|state| now.live && state.book_id == now.book_id);
     let state = state.as_deref();
     let shown = now.live;
@@ -285,6 +287,8 @@ fn screen(now: Now, state: Option<Arc<DisplayStateInput>>) -> RemoteScreen {
         passage_start: now.passage_start.filter(|_| shown).map(i64::from),
         passage_end: now.passage_end.filter(|_| shown).map(i64::from),
         updated_at: now.updated_at,
+        asks,
+        ask_first,
     }
 }
 
@@ -307,7 +311,13 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
         })
         .await?;
         let lives: String = found.all.iter().map(|tv| if tv.live { '1' } else { '0' }).collect();
-        let version = format!("{}-{}-{lives}", api.live.boot(), found.seen);
+        let asked = found
+            .all
+            .iter()
+            .map(|tv| api.live.asks.open(&tv.device_id, &found.reader));
+        let asked: Vec<bool> = asked.collect();
+        let asks: String = asked.iter().map(|asks| if *asks { '1' } else { '0' }).collect();
+        let version = format!("{}-{}-{lives}-{asks}", api.live.boot(), found.seen);
         let line = api.live.reader(&found.reader);
         if phone && here.is_none() {
             here = Some(api.live.phones.here(&found.reader));
@@ -315,16 +325,16 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
         let mark = api.live.mark(&line);
         let waits = known.as_ref().is_none_or(|known| *known == mark)
             && !ending
-            && !found.all.is_empty()
             && after.as_ref() == Some(&version)
             && Instant::now() < until;
         if waits && place.is_none() {
             place = api.live.place(&line);
         }
         if !waits || place.is_none() {
-            let all = found.all.into_iter().map(|now| {
+            let all = found.all.into_iter().zip(asked).map(|(now, asks)| {
                 let state = api.live.state(&now.device_id, &found.reader);
-                screen(now, state)
+                let first = found.first.contains(&now.device_id);
+                screen(now, state, (asks, first))
             });
             let reply = RemoteScreens {
                 version,
@@ -337,6 +347,11 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
         let next = lapse.map_or(until, |seconds| {
             until.min(Instant::now() + Duration::from_secs(seconds))
         });
+        let next = if asked.contains(&true) {
+            next.min(Instant::now() + super::turn::PATIENCE)
+        } else {
+            next
+        };
         tokio::select! {
             () = line.moved_from(found.seen) => {}
             () = changed(&api.live, &line, known.as_deref()) => {}
