@@ -12,7 +12,6 @@ import '../../../ui/book_cloth.dart';
 import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
 import '../../../ui/wp_glyph.dart';
-import '../../book_overview.dart';
 import '../../chapter_name.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -22,12 +21,19 @@ import 'look.dart';
 import 'nearing.dart';
 import 'poster.dart';
 
-List<BookPart> partsOf(Details details) => bookParts(
-  outlineOf(details.contents, [
+List<BookPart> partsOf(Details details) {
+  final outline = outlineOf(details.contents, [
     for (final one in details.sections) one['href'] as String,
-  ]),
-  [for (final one in details.chapters) details.sections.indexOf(one)],
-);
+  ]);
+  return switch (details.printed) {
+    null => bookParts(outline, [
+      for (final one in details.chapters) details.sections.indexOf(one),
+    ]),
+    final printed => bookParts(printed.ordered(outline), [
+      for (final at in printed.all.indexed) at.$1,
+    ]),
+  };
+}
 
 class ChapterCards extends StatefulWidget {
   const ChapterCards(

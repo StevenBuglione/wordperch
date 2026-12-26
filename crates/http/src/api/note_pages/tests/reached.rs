@@ -74,7 +74,10 @@ async fn a_journal_gathers_notes_and_questions_until_a_page_uses_them() {
         journal.scraps.iter().map(|scrap| scrap.id.as_str()).collect::<Vec<_>>(),
         ["note-near"]
     );
-    assert_eq!((journal.pages[0].chapter, journal.questions[0].chapter), (None, None));
+    assert_eq!(
+        (journal.pages[0].chapter, journal.questions[0].chapter),
+        (Some(1), Some(1))
+    );
     let empty: BookJournal = get(&world, BOB, &path).await;
     assert_eq!(empty.scrap_count, 0);
 }

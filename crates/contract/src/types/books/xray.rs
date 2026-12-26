@@ -5,6 +5,41 @@ use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+pub struct ChapterPeople {
+    pub state: ChapterPeopleState,
+    #[wire(description = "In the order they come into the chapter, eight at most. Empty unless the state is known.")]
+    pub people: Vec<ChapterPerson>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(
+    inline,
+    description = "known: people can be shown. nobody: nobody can be shown at this place. unsure: the names in what was read so far aren't reliable enough to show."
+)]
+pub enum ChapterPeopleState {
+    #[serde(rename = "known")]
+    Known,
+    #[serde(rename = "nobody")]
+    Nobody,
+    #[serde(rename = "unsure")]
+    Unsure,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct ChapterPerson {
+    pub name: String,
+    #[wire(description = "One whole sentence of the book, 110 characters at most, always from before the place.")]
+    pub quote: String,
+    pub href: String,
+    pub start: i64,
+    pub end: i64,
+    #[wire(description = "Whether the sentence is from this chapter. Otherwise it is from an earlier one.")]
+    pub here: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
 pub struct XrayDescription {
     pub name: String,
     pub offer: XrayOffer,
@@ -106,6 +141,8 @@ pub struct XrayPerson {
 }
 
 pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<ChapterPeople>();
+    registry.include::<ChapterPerson>();
     registry.include::<XrayDescription>();
     registry.include::<XrayEntry>();
     registry.include::<XrayIndex>();

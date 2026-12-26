@@ -56,25 +56,44 @@ const JOINING: &[&str] = &["de", "van", "von", "of"];
 const LONGEST: usize = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(super) struct Name {
-    pub(super) shown: String,
-    pub(super) words: Vec<String>,
-    pub(super) titled: bool,
+pub(in crate::rules) struct Name {
+    pub(in crate::rules) shown: String,
+    pub(in crate::rules) words: Vec<String>,
+    pub(in crate::rules) titled: bool,
 }
 
 impl Name {
-    pub(super) fn owns(&self) -> bool {
+    pub(in crate::rules) fn owns(&self) -> bool {
         self.words.last().is_some_and(|word| owned(word))
+    }
+
+    pub(in crate::rules) fn not_owning(mut self) -> Self {
+        if let Some(last) = self.words.last_mut().filter(|word| owned(word)) {
+            let plain = bare(last).to_owned();
+            self.shown.truncate(self.shown.len() - (last.len() - plain.len()));
+            *last = plain;
+        }
+        self
+    }
+
+    pub(in crate::rules) fn first(&self) -> Option<Self> {
+        let word = self.words.first()?;
+        let end = self.shown.find(word.as_str())? + word.len();
+        Some(Self {
+            shown: self.shown.get(..end)?.to_owned(),
+            words: vec![word.clone()],
+            titled: self.titled,
+        })
     }
 }
 
 #[derive(Debug, Clone)]
-pub(super) struct Met {
-    pub(super) name: Name,
-    pub(super) end: usize,
+pub(in crate::rules) struct Met {
+    pub(in crate::rules) name: Name,
+    pub(in crate::rules) end: usize,
 }
 
-pub(super) fn word_end(text: &[u16], from: usize) -> usize {
+pub(in crate::rules) fn word_end(text: &[u16], from: usize) -> usize {
     let mut end = from;
     while let Some(&unit) = text.get(end) {
         let inner =
@@ -105,7 +124,7 @@ fn title_end(text: &[u16], start: usize) -> Option<usize> {
     known.then_some(stop + usize::from(text.get(stop) == Some(&0x2E)))
 }
 
-pub(super) fn name_at(text: &[u16], start: usize) -> Option<Met> {
+pub(in crate::rules) fn name_at(text: &[u16], start: usize) -> Option<Met> {
     let title = title_end(text, start);
     let spaced = |end: usize| text.get(end) == Some(&0x20);
     let mut at = match title {
@@ -142,7 +161,7 @@ pub(super) fn name_at(text: &[u16], start: usize) -> Option<Met> {
     })
 }
 
-pub(super) fn names_in(text: &[u16]) -> Vec<(usize, Met)> {
+pub(in crate::rules) fn names_in(text: &[u16]) -> Vec<(usize, Met)> {
     let (mut out, mut at) = (Vec::new(), 0);
     while at < text.len() {
         if !text.get(at).is_some_and(|&unit| is_letter(unit.into())) {
@@ -160,13 +179,13 @@ pub(super) fn names_in(text: &[u16]) -> Vec<(usize, Met)> {
 }
 
 #[derive(Debug, Default)]
-pub(super) struct People {
+pub(in crate::rules) struct People {
     together: HashSet<(String, String)>,
     chapters: HashMap<String, HashSet<i32>>,
 }
 
 impl People {
-    pub(super) fn new(passages: &[Passage]) -> Self {
+    pub(in crate::rules) fn new(passages: &[Passage]) -> Self {
         let mut people = Self::default();
         for passage in passages {
             for (_, met) in names_in(&passage.text) {
@@ -187,11 +206,11 @@ impl People {
         }
     }
 
-    pub(super) fn chapters(&self, word: &str) -> usize {
+    pub(in crate::rules) fn chapters(&self, word: &str) -> usize {
         self.chapters.get(bare(word)).map_or(0, HashSet::len)
     }
 
-    pub(super) fn may_be_one(&self, a: &Name, b: &Name) -> bool {
+    pub(in crate::rules) fn may_be_one(&self, a: &Name, b: &Name) -> bool {
         a.words.iter().any(|one| {
             b.words.iter().any(|two| {
                 let pair = |x: &str, y: &str| self.together.contains(&(x.to_owned(), y.to_owned()));

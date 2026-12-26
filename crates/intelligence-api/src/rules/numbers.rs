@@ -127,6 +127,14 @@ impl<'a> Numbers<'a> {
         self.division(href, offset)?.chapter.as_ref()
     }
 
+    pub fn same_chapter(&self, one: (&str, i32), other: (&str, i32)) -> bool {
+        match (self.division(one.0, one.1), self.division(other.0, other.1)) {
+            (Some(first), Some(second)) => first.at == second.at,
+            (None, None) => one.0 == other.0,
+            _ => false,
+        }
+    }
+
     pub fn holding(&self, href: &str, start: i32, end: i32) -> i32 {
         let first = self.division(href, start);
         let last = self.division(href, (end - 1).max(start));
@@ -207,7 +215,9 @@ pub(super) fn in_paragraphs(limit: &Scope) -> Scope {
             let end = last.start + int(last.text.len());
             usize::try_from(passage.start - end).ok()
         };
-        let last = whole.last_mut().filter(|last| last.href == passage.href);
+        let last = whole
+            .last_mut()
+            .filter(|last| last.href == passage.href && last.chapter == passage.chapter);
         if let Some((last, gap)) = last.and_then(|last| gap(last).map(|gap| (last, gap))) {
             let filled = if gap == 1 { SPACE } else { LINE };
             last.text.extend(std::iter::repeat_n(filled, gap));

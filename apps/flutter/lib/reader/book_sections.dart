@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
 import '../data/discovery.dart';
+import '../domain/book_outline.dart';
 import '../domain/chapter_list.dart';
 import '../kit.dart';
 
@@ -241,8 +242,7 @@ class PhoneChapters extends StatelessWidget {
             SliverToBoxAdapter(child: _EarlierChapters(tucked, showWhole)),
           SliverList.builder(
             itemCount: chapters.length - tucked,
-            itemBuilder: (_, i) =>
-                _Chapter(detail, chapters[tucked + i], fraction, open),
+            itemBuilder: (_, i) => _Chapter(detail, tucked + i, fraction, open),
           ),
         ],
       ),
@@ -291,18 +291,16 @@ class ChapterWindow {
   ChapterWindow(this.detail);
   final Details detail;
   List<Json> get visible => detail.chapters;
-  int get initial => math.max(
-    0,
-    visible.indexWhere((s) => s['chapter'] == detail.book.chapter),
-  );
+  int get initial => math.max(0, detail.current);
 
   int get tucked => chaptersTuckedAway(
-    current: visible.indexWhere((s) => s['chapter'] == detail.book.chapter),
+    current: detail.current,
     count: visible.length,
     finished: detail.book.percent >= 100,
   );
 
   double get fraction {
+    if (detail.printed != null) return detail.currentShare;
     int before = 0, total = 0;
     int? length;
     for (final s in detail.sections) {
@@ -365,7 +363,7 @@ class BookChapters extends StatelessWidget {
     final extent = (d.couch ? 92.0 : 67.0) * scale.clamp(1.0, 4.0);
     final rows = (d.h * .48 / extent).floor().clamp(2, 8);
     final fraction = window.fraction;
-    Widget row(int i) => _Chapter(detail, chapters[i], fraction, open);
+    Widget row(int i) => _Chapter(detail, i, fraction, open);
     final limit = math.min(chapters.length, rows);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: inset),
@@ -437,9 +435,9 @@ class _ChapterList extends State<_ChapterIndex> {
 }
 
 class _Chapter extends StatelessWidget {
-  const _Chapter(this.detail, this.section, this.fraction, this.open);
+  const _Chapter(this.detail, this.at, this.fraction, this.open);
   final Details detail;
-  final Json section;
+  final int at;
   final double fraction;
   final ValueChanged<String> open;
   @override
@@ -447,13 +445,17 @@ class _Chapter extends StatelessWidget {
     final d = displayOf(context);
     final tv = d.couch;
     final w = context.words;
-    final n = section['chapter'] as int;
+    final section = detail.chapters[at];
+    final n = section['chapter'] as int?;
     final notes = section['notes'] as int? ?? 0;
     final phone = d.mobile && !d.short;
-    final selected = detail.book.chapter == n;
+    final selected = detail.current == at;
     final done = section['completed'] == true;
-    final name = w.libraryChapter(n);
-    final title = (section['title'] as String?)?.trim();
+    final own = (section['title'] as String?)?.trim();
+    final name = n == null ? own! : w.libraryChapter(n);
+    final title = n != null && own != null && onlyItsNumber(own, n)
+        ? name
+        : own;
     final minutes = StyleScope.pace(context).section(section);
     final duration = minutes == null ? null : w.libraryMinutesShort(minutes);
     final tint = selected

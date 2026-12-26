@@ -120,6 +120,16 @@ fn begins(passages: &[Passage], own: &[usize], share: Share) -> Option<Cut> {
     Some((at, 0, fits.or_else(|| spans.first().map(|span| span.1))?.min(ENDS)))
 }
 
+fn last_part(text: &[u16], share: Share) -> usize {
+    let spans = sentences(text);
+    let begins = spans.iter().rev().map(|span| span.0);
+    let fits = begins.take_while(|from| text.len() - from <= share.ends).last();
+    fits.unwrap_or_else(|| {
+        let last = spans.last().map_or(0, |span| span.0);
+        last.max(text.len().saturating_sub(ENDS))
+    })
+}
+
 fn ends(passages: &[Passage], own: &[usize], share: Share) -> Vec<Cut> {
     let mut left = share.ends;
     let mut kept = Vec::new();
@@ -129,19 +139,7 @@ fn ends(passages: &[Passage], own: &[usize], share: Share) -> Vec<Cut> {
         };
         if text.len() > left {
             if kept.is_empty() {
-                let spans = sentences(text);
-                let from = spans
-                    .iter()
-                    .rev()
-                    .map(|span| span.0)
-                    .take_while(|from| text.len() - from <= share.ends);
-                let last = || {
-                    spans
-                        .last()
-                        .map_or(0, |span| span.0)
-                        .max(text.len().saturating_sub(ENDS))
-                };
-                kept.push((at, from.last().unwrap_or_else(last), text.len()));
+                kept.push((at, last_part(text, share), text.len()));
             }
             break;
         }
