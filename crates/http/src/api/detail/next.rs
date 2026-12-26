@@ -178,7 +178,7 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, view.limit())?;
                 let query = Query {
                     text: Some(series.clone()),
                     except: Some(vec![b]),
@@ -204,7 +204,7 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
                     _ => Vec::new(),
                 };
                 let mut found = next.map(|(book, _)| shelf_book(book, &libraries, states.get(&book.id)));
-                add_own_facts::<S>(db, &p, found.as_mut_slice())?;
+                add_own_facts::<S>(db, &view, &p, found.as_mut_slice())?;
                 Ok(NextIssue { book: found, skipped })
             })
         })

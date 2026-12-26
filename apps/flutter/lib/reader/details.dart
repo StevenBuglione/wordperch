@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/audiobooks.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
+import '../data/recorded_details.dart';
 import '../data/remote.dart';
 import '../domain/reader_citation.dart';
 import '../kit.dart';
@@ -16,6 +18,7 @@ import '../ui/menu_look.dart';
 import '../ui/riding_title.dart';
 import '../ui/small_title.dart';
 import '../ui/top_row.dart';
+import 'admin/recorded_match.dart';
 import 'artwork.dart';
 import 'book_actions.dart';
 import 'book_header.dart';
@@ -29,6 +32,7 @@ import 'collection_page.dart';
 import 'components.dart';
 import 'cover_stage.dart';
 import 'desktop_escape.dart';
+import 'device_style.dart';
 import 'dock_scroll.dart';
 import 'download_controls.dart';
 import 'finished_book.dart';
@@ -37,6 +41,7 @@ import 'front/parts.dart' show FrontHeading;
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'library_session.dart';
+import 'listening/play_book.dart';
 import 'music/rows.dart';
 import 'nested_phone_bar.dart';
 import 'original_file.dart';
@@ -93,9 +98,20 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   late Future<Details> view = load();
   Future<Details> load() async {
     await widget.saved;
-    final details = Details.fromJson(
-      await widget.session.catalog.details(widget.book.id),
-    );
+    final session = widget.session;
+    final rate = mounted
+        ? StyleScope.of(context)?.settings.recordedRate ?? 1
+        : 1.0;
+    final found = await session.catalog.details(widget.book.id);
+    var details = Details.fromJson(found);
+    if (details.book case CatalogBook(recorded: true, :final recording?)) {
+      final shelf = AudiobookShelf(session.api, session.reader.id);
+      details = RecordedDetails.of(
+        found,
+        await shelf.details(recording.id),
+        rate,
+      );
+    }
     shared = details.shared;
     if (mounted) setState(() => now = details.book);
     awaitChapters(details);
@@ -132,6 +148,14 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     }
   }
 
+  void go(CatalogBook book, String? href, [ReaderCitation? citation]) =>
+      switch (RecordedDetails.chapterOf(href)) {
+        final chapter? => unawaited(
+          playBook(context, widget.session, book, chapter: chapter),
+        ),
+        null => widget.read(book, href, citation),
+      };
+
   late final answers = BookMenuAnswers(widget.session, widget.book);
   bool asked = false;
 
@@ -143,6 +167,17 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     answers
       ..ask()
       ..askMarks().ignore();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(refresh);
+    if (widget.book.recorded && !widget.session.api.isDisplay) {
+      unawaited(
+        widget.session.access.standing().then((held) => admin = held.manages),
+      );
+    }
   }
 
   void refresh() => setState(() {
@@ -205,11 +240,31 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     }
   }
 
+  bool admin = false;
+  bool get joins => admin && now.recorded && !widget.session.offline;
+
+  Future<void> join() async {
+    final session = widget.session;
+    if (!await addToOwnBook(context, session, now) || !mounted) return;
+    session.removeListener(refresh);
+    Navigator.pop(context);
+    session.refresh();
+  }
+
   Future<void> menu([
     BuildContext? trigger,
     List<BookMenuDoor> doors = const [],
   ]) async {
     final d = displayOf(context);
+    final entries = [
+      ...doors,
+      if (joins)
+        (
+          name: context.words.tidyAddToBook,
+          icon: Icons.link,
+          open: () => unawaited(join()),
+        ),
+    ];
     final chosen = trigger != null && (d.mobile || d.couch)
         ? await showGlassPopover<Object>(
             trigger,
@@ -222,12 +277,17 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
               compact: true,
               answers: answers,
               shared: shared,
-              doors: doors,
+              doors: entries,
             ),
           )
         : await showPanel<Object>(
             context,
-            BookActions(widget.session, widget.book, shared: shared),
+            BookActions(
+              widget.session,
+              widget.book,
+              shared: shared,
+              doors: entries,
+            ),
           );
     if (!mounted) return;
     setState(() => menuRevision++);
@@ -239,6 +299,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     if (!mounted) return;
     if (tv == BookMenuResult.returned) {
       stopRereading();
+      widget.session.removeListener(refresh);
       Navigator.pop(context);
       widget.session.refresh();
     } else if (tv == BookMenuResult.finish) {
@@ -275,7 +336,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
         view,
         read: (book) => widget.read(book, null),
         listen: widget.listen,
-        section: (href) => widget.read(widget.book, href),
+        section: (href) => go(now, href),
         more: (button, doors) => unawaited(menu(button, doors)),
         open: widget.open,
         retry: refresh,
@@ -359,6 +420,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                                         d.coverHeight(context, detail: true),
                                         cut: CoverCut.whole,
                                         lifted: true,
+                                        marked: false,
                                       ),
                                       key: jacketKey,
                                     ),
@@ -578,6 +640,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             session.downloads!,
             v.book,
             keep: answers.keep,
+            look: told ? KeepLook.card : KeepLook.phone,
             key: ValueKey((v.book.id, menuRevision)),
           )
         : null;
@@ -601,18 +664,32 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                 ),
         ),
         if (told) ?kept,
-        if (v.canRead &&
+        if (v.opens &&
             v.book.loan == null &&
             !session.offline &&
             !session.api.isDisplay &&
             displayOf(source).mobile)
-          BookMusicRow(session, v.book.id),
+          switch (v.book.recording) {
+            final copy? when copy.alone => BookMusicRow(
+              session,
+              copy.id,
+              heard: [
+                for (final part in v.sections)
+                  (
+                    href: part['href'] as String,
+                    title: part['title'] as String?,
+                  ),
+              ],
+            ),
+            _ => BookMusicRow(session, v.book.id),
+          },
         if (v.book.loan == null &&
             !session.offline &&
             !session.api.isDisplay &&
             displayOf(source).mobile)
           BookFilmRow(session, v.book),
-        if (!session.api.isDisplay &&
+        if (!v.book.recorded &&
+            !session.api.isDisplay &&
             !session.offline &&
             v.book.loan == null &&
             session.reader.permissions['download'] != false)
@@ -679,7 +756,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
         ),
         PhoneChapters(
           v,
-          (href) => widget.read(v.book, href),
+          (href) => go(v.book, href),
           preparing: preparing(v),
           heading: BookTabs(v, 0, select, 0),
           whole: wholeChapters,
@@ -769,7 +846,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             BookChapters(
               v,
               inset,
-              (href) => widget.read(v.book, href),
+              (href) => go(v.book, href),
               preparing: preparing(v),
               heading: BookTabs(v, selected, select, 0),
             )

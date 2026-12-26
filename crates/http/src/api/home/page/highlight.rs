@@ -19,7 +19,7 @@ pub(super) fn brought_back<S: Services>(store: &Store, ask: &Ask) -> Result<Opti
     let principal = &ask.reader.grant.id;
     let kept = |db: &Connection| -> Result<_> { Ok(S::LibraryHighlights::brought_back(db, principal, ask.day)?) };
     let mut note = store.read(kept)?;
-    if note.is_none() {
+    if note.is_none() && ask.reader.key_libraries.is_none() {
         let older = store.read(|db| Ok::<_, Error>(S::LibraryHighlights::older(db, principal, now(), ask.day)?))?;
         if older.is_empty() {
             return Ok(None);
@@ -61,7 +61,7 @@ fn shown<S: Services>(db: &Connection, ask: &Ask, note: Older) -> rusqlite::Resu
 }
 
 fn chosen<S: Services>(db: &Connection, ask: &Ask, mut older: Vec<Older>) -> Result<Option<String>> {
-    let states = S::LibraryCatalogStates::reading_states(db, &ask.reader.grant.id)?;
+    let states = S::LibraryCatalogStates::reading_states(db, &ask.reader.grant.id, ask.view.limit())?;
     let hidden = hidden::<S>(db, ask)?;
     let books: HashSet<&str> = older.iter().map(|note| note.book.as_str()).collect();
     let books: Vec<&str> = books.into_iter().filter(|book| !hidden.contains(*book)).collect();

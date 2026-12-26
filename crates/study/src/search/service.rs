@@ -7,7 +7,8 @@ impl wordperch_study_api::search::Search<Sqlite> for crate::Study {
         db: &Connection,
         principal: &str,
         query: &str,
+        editions: Option<&[String]>,
     ) -> Result<Vec<NoteSearchHit>> {
-        super::search_notes::<R>(db, principal, query)
+        super::search_notes::<R>(db, principal, query, editions)
     }
 }

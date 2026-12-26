@@ -1,0 +1,31 @@
+[package]
+name = "wordperch-audiobooks"
+description = "The audiobooks domain."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+wordperch-audiobooks-api = { path = "../audiobooks-api" }
+wordperch-content = { path = "../content" }
+wordperch-core = { path = "../core" }
+wordperch-folders-api = { path = "../folders-api" }
+wordperch-library-provider-api = { path = "../library-provider-api" }
+wordperch-reading-api = { path = "../reading-api" }
+wordperch-store = { path = "../store" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"
+wordperch-audiobooks-api = { path = "../audiobooks-api", features = ["contract"] }

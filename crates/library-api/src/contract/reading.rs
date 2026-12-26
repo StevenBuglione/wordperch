@@ -392,6 +392,22 @@ where
     Ok(())
 }
 
+fn highlights_stay_within_some_books<D: Db, L: Highlights<D>>(db: &D::Conn) -> Result<(), String>
+where
+    D::Failure: Debug,
+{
+    for (books, total) in [
+        (vec![BOOK.to_owned()], 3),
+        (vec!["another".to_owned()], 0),
+        (Vec::new(), 0),
+    ] {
+        let within = <L as Highlights<D>>::page(db, READER, &Filter::default(), None, Some(&books));
+        let within = held("page within some books", within)?;
+        assert_eq!((within.total, within.books.len()), (total, total.min(1)), "{books:?}");
+    }
+    Ok(())
+}
+
 pub fn highlights_are_filtered_by_tag_and_exported<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
@@ -418,7 +434,11 @@ where
         }),
     )?;
     assert_eq!((tagged.q.as_str(), tagged.tag.as_deref()), ("lantern", Some("sea")));
-    let all = held("page", <L as Highlights<D>>::page(db, READER, &Filter::default(), None))?;
+    let all = held(
+        "page",
+        <L as Highlights<D>>::page(db, READER, &Filter::default(), None, None),
+    )?;
+    highlights_stay_within_some_books::<D, L>(db)?;
     assert_eq!(all.total, 3);
     assert!(all.next.is_none());
     assert_eq!(all.tags, ["harbour", "sea"]);
@@ -434,7 +454,10 @@ where
             .iter()
             .all(|h| h.book_title == TITLE && h.href.as_deref().is_some_and(|href| href.starts_with(HREF)))
     );
-    let sea = held("page by tag", <L as Highlights<D>>::page(db, READER, &tagged, None))?;
+    let sea = held(
+        "page by tag",
+        <L as Highlights<D>>::page(db, READER, &tagged, None, None),
+    )?;
     assert_eq!(
         sea.highlights.iter().map(|h| h.note.as_str()).collect::<Vec<_>>(),
         ["A sign of the #Sea"]
@@ -448,20 +471,20 @@ where
         ..Filter::default()
     };
     assert_eq!(
-        held("page from", <L as Highlights<D>>::page(db, READER, &recent, None))?.total,
+        held("page from", <L as Highlights<D>>::page(db, READER, &recent, None, None))?.total,
         2
     );
     assert_eq!(
         held(
             "page of another reader",
-            <L as Highlights<D>>::page(db, OTHER, &Filter::default(), None)
+            <L as Highlights<D>>::page(db, OTHER, &Filter::default(), None, None)
         )?
         .total,
         0
     );
     refused(
         "a malformed cursor",
-        <L as Highlights<D>>::page(db, READER, &Filter::default(), Some("later")),
+        <L as Highlights<D>>::page(db, READER, &Filter::default(), Some("later"), None),
         "invalid_highlight_query",
     )?;
     highlights_are_exported_for_an_active_reader::<D, L>(db)?;
@@ -484,7 +507,7 @@ where
         "invalid_export",
     )?;
     let csv = held("csv", <L as Highlights<D>>::export_request_checked(&request("csv")))?;
-    let (bytes, name) = held("csv file", <L as Highlights<D>>::file(db, READER, &csv, NOW))?;
+    let (bytes, name) = held("csv file", <L as Highlights<D>>::file(db, READER, &csv, NOW, None))?;
     assert_eq!(name, "WordPerch highlights 2026-03-01.csv");
     let text = String::from_utf8_lossy(&bytes);
     assert!(
@@ -494,7 +517,7 @@ where
     assert_eq!(text.lines().count(), 4);
     let (bytes, name) = held(
         "markdown file",
-        <L as Highlights<D>>::file(db, READER, &request("markdown"), NOW),
+        <L as Highlights<D>>::file(db, READER, &request("markdown"), NOW, None),
     )?;
     assert_eq!(name, "WordPerch highlights 2026-03-01.md");
     let text = String::from_utf8_lossy(&bytes);
@@ -502,7 +525,7 @@ where
     assert!(text.contains(&format!("## {TITLE}")), "{text}");
     refused(
         "export as an inactive reader",
-        <L as Highlights<D>>::file(db, INACTIVE, &csv, NOW),
+        <L as Highlights<D>>::file(db, INACTIVE, &csv, NOW, None),
         "sign_in_required",
     )?;
     Ok(())

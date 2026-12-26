@@ -1,5 +1,6 @@
 use crate::archive::FORMAT;
 use crate::music::Kind;
+use crate::recorded::Recording;
 use serde::Deserialize;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -47,6 +48,8 @@ pub struct Incoming {
     pub shelves: Vec<Shelf>,
     #[serde(default)]
     pub music: Vec<Music>,
+    #[serde(default)]
+    pub recordings: Vec<Recording>,
     #[serde(default)]
     pub notebook: Option<serde_json::Value>,
     #[serde(default)]

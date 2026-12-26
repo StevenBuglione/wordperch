@@ -7,6 +7,7 @@ import '../../../kit.dart';
 import '../../../ui/couch/standing.dart';
 import '../../artwork.dart';
 import '../../library_session.dart';
+import '../../listening/heard_mark.dart';
 import '../cover_faces.dart';
 import '../covers_once_still.dart';
 
@@ -39,14 +40,19 @@ class Poster extends StatelessWidget {
         width,
         author: book.author,
       );
-      if (book.drawn || face?.missing == true) return plain;
-      if (face == null) return const SizedBox.expand();
-      return WholeCover(
-        session,
-        book,
-        Size(width, width / shape),
-        face.shape,
-        fallback: plain,
+      if (face == null && !book.drawn) return const SizedBox.expand();
+      return HeardMark.over(
+        width,
+        shown: book.recorded,
+        book.drawn || face!.missing
+            ? plain
+            : WholeCover(
+                session,
+                book,
+                Size(width, width / shape),
+                face.shape,
+                fallback: plain,
+              ),
       );
     },
   );

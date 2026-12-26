@@ -212,7 +212,8 @@ class _ListenView extends State<ListenView>
       ? ListenTheme(
           widget.session,
           widget.book,
-          player.r,
+          () => player.r.look,
+          changes: player.r,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,

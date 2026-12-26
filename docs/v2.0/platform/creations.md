@@ -178,6 +178,8 @@ who has been that far.**
 
 - A helper belongs to one reader. Nobody else sees it, its lists or its history, and that includes the admin.
 - **A shared TV** shows one only after its reader said yes to the TV for that helper. It starts off, as notes do.
+- **When someone else takes over the TV**, the rows of the one before leave with them, and what was still on its way is
+  thrown away. A helper goes on working for its reader while the TV shows someone else's things.
 - In the TV's pause view, a reader's helpers add **one** pill beside the ones that are there and never replace any. With two or
   more, the pill is called "Helpers".
 - On the TV's Home a helper is a row like the others: the newest first, then its button, then the ones before.
@@ -214,7 +216,7 @@ away gives one missed run, never a pile. Times are in the reader's own time zone
 
 ## What is stored
 
-This is the design. `V143` has the tables as built, under a placeholder number until the branch joins `main`.
+This is the design. `V145` has the tables as built.
 
 | Table | Holds | Kept |
 |---|---|---|

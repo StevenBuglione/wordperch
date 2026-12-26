@@ -3943,6 +3943,10 @@
     "en": "This phone can’t open Your server any more.",
     "es": "Este teléfono ya no puede abrir Tu servidor."
   },
+  "adminDoorApproveFirst": {
+    "en": "Approve this phone first: in Settings, open Your server.",
+    "es": "Aprueba primero este teléfono: en Ajustes, abre Tu servidor."
+  },
   "adminDoorAskTitle": {
     "en": "Approve this phone",
     "es": "Aprueba este teléfono"
@@ -4291,9 +4295,13 @@
     "en": "Daily reading reminder",
     "es": "Recordatorio diario de lectura"
   },
+  "phoneReminderElsewhere": {
+    "en": "Comes from the app on your phone or tablet, if alerts are on there.",
+    "es": "Llega desde la app de tu teléfono o tableta, si allí están activadas las alertas."
+  },
   "phoneNewsNote": {
-    "en": "Everything is still listed in your Inbox. Your phone’s own settings decide when it stays quiet.",
-    "es": "Todo sigue apareciendo en tu bandeja de entrada. Los ajustes del teléfono deciden cuándo guarda silencio."
+    "en": "New books, guides and replies count for all your devices. Everything is still listed in your Inbox. Your phone’s own settings decide when it stays quiet.",
+    "es": "Los libros nuevos, las guías y las respuestas valen para todos tus dispositivos. Todo sigue apareciendo en tu bandeja de entrada. Los ajustes del teléfono deciden cuándo guarda silencio."
   },
   "phoneQuietNote": {
     "en": "You set these before. Turn them off to let your phone decide.",
@@ -6923,10 +6931,6 @@
     "en": "Files waiting to be added",
     "es": "Archivos por añadir"
   },
-  "ownerLibraryTwice": {
-    "en": "Books you have twice",
-    "es": "Libros que tienes repetidos"
-  },
   "ownerLibraryMove": {
     "en": "Move to another Kavita",
     "es": "Cambiar a otro Kavita"
@@ -7551,6 +7555,10 @@
     "en": "Back 15 seconds",
     "es": "15 segundos atrás"
   },
+  "listenReadBy": {
+    "en": "Read by %1$s",
+    "es": "Leído por %1$s"
+  },
   "listenAheadSeconds": {
     "en": "Forward 30 seconds",
     "es": "30 segundos adelante"
@@ -7730,6 +7738,10 @@
   "tvPlaceInChapter": {
     "en": "%1$s is in chapter %2$s",
     "es": "%1$s está en el capítulo %2$s"
+  },
+  "tvPlaceAtTime": {
+    "en": "%1$s is at %2$s",
+    "es": "%1$s va por %2$s"
   },
   "tvPlaceFurtherOn": {
     "en": "%1$s is further on",
@@ -8083,6 +8095,10 @@
     "en": "Reading now",
     "es": "Leyendo ahora"
   },
+  "couchChapterPlaying": {
+    "en": "Playing now",
+    "es": "Sonando ahora"
+  },
   "couchChapterNext": {
     "en": "Next",
     "es": "Siguiente"
@@ -8162,6 +8178,10 @@
   "homeReadingOn": {
     "en": "Reading on %1$s",
     "es": "Leyendo en %1$s"
+  },
+  "homeListeningOn": {
+    "en": "Listening on %1$s",
+    "es": "Escuchando en %1$s"
   },
   "homePausedOn": {
     "en": "Paused on %1$s",
@@ -8731,6 +8751,18 @@
     "en": "You’ll need to sign in again to read on this device.",
     "es": "Tendrás que iniciar sesión de nuevo para leer en este dispositivo."
   },
+  "wideDevice": {
+    "en": "device",
+    "es": "dispositivo"
+  },
+  "widePhoneNewsNote": {
+    "en": "New books, guides and replies count for all your devices. Everything is still listed in your Inbox. This device’s own settings decide when it stays quiet.",
+    "es": "Los libros nuevos, las guías y las respuestas valen para todos tus dispositivos. Todo sigue apareciendo en tu bandeja de entrada. Los ajustes de este dispositivo deciden cuándo guarda silencio."
+  },
+  "widePhoneQuietNote": {
+    "en": "You set these before. Turn them off to let this device decide.",
+    "es": "Las configuraste antes. Desactívalas para que decida este dispositivo."
+  },
   "wideSettingsThisPhone": {
     "en": "this device",
     "es": "este dispositivo"
@@ -8770,6 +8802,54 @@
   "tvPauseFocusHere": {
     "en": "Focus from here",
     "es": "Focus desde aquí"
+  },
+  "listenElsewhereNamed": {
+    "en": "%1$s is further on in this book.",
+    "es": "%1$s va más adelante en este libro."
+  },
+  "listenReadInstead": {
+    "en": "Read instead",
+    "es": "Leer en su lugar"
+  },
+  "listenElsewhere": {
+    "en": "Another device is further on in this book.",
+    "es": "Otro dispositivo va más adelante en este libro."
+  },
+  "listenProtected": {
+    "en": "This audiobook is copy-protected, so it can’t be played here.",
+    "es": "Este audiolibro tiene protección anticopia, así que no se puede reproducir aquí."
+  },
+  "listenUnreadable": {
+    "en": "This audiobook can’t be played because its files can’t be read.",
+    "es": "No se puede reproducir este audiolibro porque no se pueden leer sus archivos."
+  },
+  "listenLeftOutOne": {
+    "en": "One file can’t be played, so it’s left out.",
+    "es": "Un archivo no se puede reproducir, así que se ha dejado fuera."
+  },
+  "listenLeftOut": {
+    "en": "%1$d files can’t be played, so they’re left out.",
+    "es": "%1$d archivos no se pueden reproducir, así que se han dejado fuera."
+  },
+  "listenChapterEndsAt": {
+    "en": "Chapter ends at %1$s",
+    "es": "El capítulo termina a las %1$s"
+  },
+  "listenLength": {
+    "en": "%1$s long",
+    "es": "Dura %1$s"
+  },
+  "listenPreviousChapter": {
+    "en": "Previous chapter",
+    "es": "Capítulo anterior"
+  },
+  "listenNextChapter": {
+    "en": "Next chapter",
+    "es": "Capítulo siguiente"
+  },
+  "listenPlayingNow": {
+    "en": "Playing now",
+    "es": "Sonando ahora"
   },
   "tvPauseFromStart": {
     "en": "From the start of the chapter",
@@ -8854,5 +8934,105 @@
   "catchUpElsewhereNamed": {
     "en": "Go to your place on %1$s",
     "es": "Ir a donde ibas en %1$s"
+  },
+  "whoReads": {
+    "en": "Who’s reading?",
+    "es": "¿Quién lee?"
+  },
+  "whoElse": {
+    "en": "Someone else",
+    "es": "Otra persona"
+  },
+  "whoIsReading": {
+    "en": "%1$s, reading now",
+    "es": "%1$s, leyendo ahora"
+  },
+  "whoAsksFirst": {
+    "en": "%1$s, asks on their phone first",
+    "es": "%1$s, pregunta antes en su teléfono"
+  },
+  "whoGone": {
+    "en": "%1$s isn’t on this TV any more.",
+    "es": "%1$s ya no está en esta tele."
+  },
+  "whoIsItYou": {
+    "en": "%1$s, is it you?",
+    "es": "%1$s, ¿eres tú?"
+  },
+  "whoSayYes": {
+    "en": "Say yes on your phone.",
+    "es": "Di que sí en tu teléfono."
+  },
+  "whoRefused": {
+    "en": "%1$s’s phone said no.",
+    "es": "El teléfono de %1$s ha dicho que no."
+  },
+  "whoUnanswered": {
+    "en": "Nobody answered on %1$s’s phone.",
+    "es": "Nadie ha respondido en el teléfono de %1$s."
+  },
+  "whoAskAgain": {
+    "en": "Ask again",
+    "es": "Preguntar otra vez"
+  },
+  "whoBackTo": {
+    "en": "Back to %1$s",
+    "es": "Volver a %1$s"
+  },
+  "whoSomeoneElse": {
+    "en": "Choose someone else",
+    "es": "Elegir a otra persona"
+  },
+  "whoRemove": {
+    "en": "Take %1$s off this TV",
+    "es": "Quitar a %1$s de esta tele"
+  },
+  "whoRemoveAsk": {
+    "en": "Take %1$s off this TV?",
+    "es": "¿Quitar a %1$s de esta tele?"
+  },
+  "whoRemoveNote": {
+    "en": "Their books, notes and places stay on your server. The others on this TV stay.",
+    "es": "Sus libros, notas y posiciones siguen en tu servidor. Los demás se quedan en esta tele."
+  },
+  "whoRemoveYes": {
+    "en": "Take off",
+    "es": "Quitar"
+  },
+  "tvConnectShows": {
+    "en": "It will show your books, notes and places.",
+    "es": "Mostrará tus libros, notas y posiciones."
+  },
+  "tvAskFirst": {
+    "en": "Ask on this phone first",
+    "es": "Preguntar antes en este teléfono"
+  },
+  "tvAskFirstOff": {
+    "en": "Anyone at this TV can switch to you.",
+    "es": "Cualquiera ante esta tele puede cambiar a ti."
+  },
+  "tvAskFirstOn": {
+    "en": "When someone switches to you, this phone asks if it’s you.",
+    "es": "Cuando alguien cambie a ti, este teléfono preguntará si eres tú."
+  },
+  "tvAskFirstNote": {
+    "en": "When someone at this TV switches to you, your phone asks if it’s you. Without it, anyone there can switch to you.",
+    "es": "Cuando alguien ante esta tele cambie a ti, tu teléfono preguntará si eres tú. Si no, cualquiera podrá cambiar a ti."
+  },
+  "tvTurnAsk": {
+    "en": "Read as %1$s on %2$s?",
+    "es": "¿Leer como %1$s en %2$s?"
+  },
+  "tvTurnBody": {
+    "en": "Your books, notes and places show there until somebody switches.",
+    "es": "Tus libros, notas y posiciones se ven ahí hasta que alguien cambie."
+  },
+  "tvTurnYes": {
+    "en": "Yes, it’s me",
+    "es": "Sí, soy yo"
+  },
+  "tvTurnNo": {
+    "en": "Not now",
+    "es": "Ahora no"
   }
 }

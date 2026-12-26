@@ -1,0 +1,94 @@
+import '../../domain/book_outline.dart' show chapterHeading;
+import '../chapter_name.dart';
+import '../i18n/language.dart';
+import '../reading_time.dart';
+import '../tv/two_places.dart' show placeAge;
+import 'heard_book.dart';
+
+extension HeardWords on HeardBook {
+  int _minutes(Duration time) =>
+      (time.inSeconds / rate / 60).round().clamp(1, 99999);
+
+  String? credit(ReaderStrings words) => [
+    ?author,
+    if (readBy case final reader?) words.listenReadBy(reader),
+  ].join(' · ').nullIfEmpty;
+
+  String? bookLeft(ReaderStrings words) => switch (leftInBook) {
+    final left? => words.readerPillBook(spelledTime(words, _minutes(left))),
+    null => null,
+  };
+
+  String? lengthOf(ReaderStrings words, HeardChapter chapter) =>
+      switch (chapter.length) {
+        final length? => spelledTime(words, _minutes(length)),
+        null => null,
+      };
+
+  String facts(ReaderStrings words) => [
+    ?author,
+    if (readBy case final reader?) words.listenReadBy(reader),
+    if (year case final year?) '$year',
+    if (bookLength case final length?)
+      words.listenLength(spelledTime(words, _minutes(length))),
+  ].join('  ·  ');
+
+  int? get chapterMinutes => switch (timeAt()) {
+    final time? => _minutes(time.left),
+    null => null,
+  };
+
+  List<String> whereNow(ReaderStrings words) => [
+    ?shortIn(words) ?? bookLeft(words),
+    if (chapterIn(words) != null)
+      if (timeAt() case final time?)
+        switch ((time.left.inSeconds / rate / 60).floor()) {
+          < 1 => words.readerHoldAlmost,
+          final minutes => words.readerHoldMinutesLeft(minutes),
+        },
+  ];
+
+  bool _has(int chapter) => chapter >= 0 && chapter < chapters.length;
+
+  String furtherOn(ReaderStrings words, HeardElsewhere there) {
+    final who = there.device ?? words.tvPlaceAnother;
+    final chapter = there.chapter, gone = there.gone;
+    if (chapter != null && chapter != chapterHere && _has(chapter)) {
+      final (:number, :name, length: _) = chapters[chapter];
+      final said = chapterHeading(name ?? '')?.number ?? number;
+      return words.tvPlaceInChapter(who, said);
+    }
+    return chapter == null && gone != null
+        ? words.tvPlaceAtTime(who, spelledTime(words, _minutes(gone)))
+        : words.tvPlaceFurtherOn(who);
+  }
+
+  List<String> furtherDetail(
+    ReaderStrings words,
+    HeardElsewhere there, {
+    required DateTime now,
+  }) => [
+    if (there.chapter case final chapter? when _has(chapter))
+      ?chapters[chapter].name,
+    placeAge(words, now.difference(there.at)),
+  ];
+
+  String? refused(ReaderStrings words) => switch (refusal) {
+    HeardRefusal.protected => words.listenProtected,
+    HeardRefusal.unreadable => words.listenUnreadable,
+    null => null,
+  };
+
+  String? leftOutIn(ReaderStrings words) => switch (leftOut) {
+    0 => null,
+    1 => words.listenLeftOutOne,
+    final many => words.listenLeftOut(many),
+  };
+
+  String chapterNamed(ReaderStrings words, HeardChapter chapter) =>
+      namedChapter(words, chapter.number, chapter.name)!;
+}
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
+}

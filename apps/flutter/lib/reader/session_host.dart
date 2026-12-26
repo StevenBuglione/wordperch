@@ -1,16 +1,21 @@
 import 'package:flutter/widgets.dart';
 
 import '../data/catalog.dart';
+import '../data/tv_people.dart';
 
 class SessionHost extends InheritedWidget {
   const SessionHost(
     this.reset, {
     this.changeServer,
+    this.people,
     required super.child,
     super.key,
   });
   final ValueChanged<ReaderIdentity?> reset;
   final VoidCallback? changeServer;
+  final TvPeople? people;
+  static TvPeople? peopleOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SessionHost>()?.people;
   static VoidCallback? serverChange(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SessionHost>()?.changeServer;
 
@@ -25,5 +30,7 @@ class SessionHost extends InheritedWidget {
 
   @override
   bool updateShouldNotify(SessionHost oldWidget) =>
-      reset != oldWidget.reset || changeServer != oldWidget.changeServer;
+      reset != oldWidget.reset ||
+      changeServer != oldWidget.changeServer ||
+      people != oldWidget.people;
 }

@@ -205,6 +205,10 @@ enum Operation {
   approveDisplayPairing('POST', '/api/v2/pairings/{id}/approve'),
   cancelDisplayPairing('POST', '/api/v2/pairings/{id}/cancel'),
   exchangeDisplayPairing('POST', '/api/v2/pairings/{id}/exchange'),
+  takeDisplayTurn('POST', '/api/v2/display/turn'),
+  leaveDisplayTurn('DELETE', '/api/v2/display/turn'),
+  answerDisplayTurn('PUT', '/api/v2/devices/{id}/turn'),
+  setDisplayAskFirst('PUT', '/api/v2/devices/{id}/ask-first'),
   askForAgentAccess('POST', '/api/v2/agent-requests'),
   exchangeAgentAccess('POST', '/api/v2/agent-requests/{id}/exchange'),
   reviewAgentAccess('POST', '/api/v2/admin/agent-requests/review'),
@@ -295,6 +299,12 @@ enum Operation {
   displayBookMusic('GET', '/api/v2/display/me/books/{book}/music'),
   displaySetBookMusic('PUT', '/api/v2/display/me/books/{book}/music'),
   displayFollowBookMusic('POST', '/api/v2/display/me/books/{book}/music/chapter'),
+  displayAudiobooks('GET', '/api/v2/display/me/audiobooks'),
+  displayAudiobook('GET', '/api/v2/display/me/audiobooks/{audiobook}'),
+  displayAudiobookCover('GET', '/api/v2/display/me/audiobooks/{audiobook}/cover'),
+  displayAudiobookPart('GET', '/api/v2/display/me/audiobooks/{audiobook}/parts/{part}'),
+  displayAudiobookPlace('GET', '/api/v2/display/me/audiobooks/{audiobook}/place'),
+  displaySaveAudiobookPlace('PUT', '/api/v2/display/me/audiobooks/{audiobook}/place'),
   displayChapterPeople('GET', '/api/v2/display/books/{id}/chapter-people'),
   displayXray('GET', '/api/v2/display/books/{id}/xray'),
   displayXrayPerson('GET', '/api/v2/display/books/{id}/xray/person'),
@@ -586,6 +596,12 @@ enum Operation {
   getMeBookMusic('GET', '/api/v2/me/books/{book}/music'),
   setMeBookMusic('PUT', '/api/v2/me/books/{book}/music'),
   followMeBookMusic('POST', '/api/v2/me/books/{book}/music/chapter'),
+  getAudiobooks('GET', '/api/v2/me/audiobooks'),
+  getAudiobook('GET', '/api/v2/me/audiobooks/{audiobook}'),
+  getAudiobookCover('GET', '/api/v2/me/audiobooks/{audiobook}/cover'),
+  getAudiobookPart('GET', '/api/v2/me/audiobooks/{audiobook}/parts/{part}'),
+  getAudiobookPlace('GET', '/api/v2/me/audiobooks/{audiobook}/place'),
+  saveAudiobookPlace('PUT', '/api/v2/me/audiobooks/{audiobook}/place'),
   adminScreenLinks('GET', '/api/v2/admin/screen/links'),
   adminScreenLinkAdd('POST', '/api/v2/admin/screen/links'),
   adminScreenLinkChange('PUT', '/api/v2/admin/screen/links/{link}'),
@@ -685,6 +701,8 @@ Operation forDisplay(Operation operation) {
     Operation.requestDisplayPairing ||
     Operation.cancelDisplayPairing ||
     Operation.exchangeDisplayPairing ||
+    Operation.takeDisplayTurn ||
+    Operation.leaveDisplayTurn ||
     Operation.showcase ||
     Operation.showcaseCover ||
     Operation.release ||
@@ -787,6 +805,12 @@ Operation forDisplay(Operation operation) {
     Operation.getMeBookMusic => Operation.displayBookMusic,
     Operation.setMeBookMusic => Operation.displaySetBookMusic,
     Operation.followMeBookMusic => Operation.displayFollowBookMusic,
+    Operation.getAudiobooks => Operation.displayAudiobooks,
+    Operation.getAudiobook => Operation.displayAudiobook,
+    Operation.getAudiobookCover => Operation.displayAudiobookCover,
+    Operation.getAudiobookPart => Operation.displayAudiobookPart,
+    Operation.getAudiobookPlace => Operation.displayAudiobookPlace,
+    Operation.saveAudiobookPlace => Operation.displaySaveAudiobookPlace,
     Operation.getBookScreen => Operation.displayBookScreen,
     Operation.playVideo => Operation.displayVideoPlay,
     Operation.readerSearch => Operation.displaySearch,

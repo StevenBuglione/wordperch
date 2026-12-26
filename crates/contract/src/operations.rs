@@ -8,6 +8,7 @@ mod admin;
 mod admin_access;
 mod agent_requests;
 mod assistant;
+mod audiobooks;
 mod auth;
 mod authors;
 mod bookmarks;
@@ -86,6 +87,7 @@ const PATHS: &[&[PathItem]] = &[
     display::ai::PATHS,
     display::me::PATHS,
     display::music::PATHS,
+    display::audiobooks::PATHS,
     display::xray::PATHS,
     display::lists::PATHS,
     display::book_actions::PATHS,
@@ -128,6 +130,7 @@ const PATHS: &[&[PathItem]] = &[
     showcase::PATHS,
     speech::PATHS,
     music::PATHS,
+    audiobooks::PATHS,
     screen::PATHS,
     voice::PATHS,
     release::PATHS,

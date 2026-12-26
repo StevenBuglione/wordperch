@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/saved_copy.dart';
+import '../ui/row_ring.dart';
 import 'account_controls.dart';
 import 'book_keep.dart';
+import 'book_overview.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'note_history.dart';
@@ -38,11 +40,20 @@ String keepNotice(BuildContext context, KeepNotice notice) {
 double keptPixels(BuildContext context) =>
     MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
 
+enum KeepLook { phone, row, card }
+
 class KeepBook extends StatefulWidget {
-  const KeepBook(this.downloads, this.book, {this.keep, super.key});
+  const KeepBook(
+    this.downloads,
+    this.book, {
+    this.keep,
+    this.look = KeepLook.phone,
+    super.key,
+  });
   final Downloads downloads;
   final CatalogBook book;
   final BookKeep? keep;
+  final KeepLook look;
   @override
   State<KeepBook> createState() => _KeepBook();
 }
@@ -72,14 +83,31 @@ class _KeepBook extends State<KeepBook> {
         ),
         _ => w.clientReadWithoutServer,
       };
-      return SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: Text(w.settingsFeatureKeep),
-        subtitle: Text(label),
-        value: keep.saved != null || keep.progress != null,
-        onChanged: keep.progress == null
-            ? (on) => keep.change(on, keptPixels(context))
-            : null,
+      final kept = keep.saved != null || keep.progress != null;
+      final change = keep.progress == null
+          ? (bool on) => keep.change(on, keptPixels(context))
+          : null;
+      if (widget.look != KeepLook.phone) {
+        final row = PhoneToggle(
+          w.settingsFeatureKeep,
+          kept,
+          change,
+          subtitle: label,
+        );
+        return widget.look == KeepLook.card
+            ? DecoratedBox(decoration: factsPane(context), child: row)
+            : row;
+      }
+      return RowRing(
+        beyond: 12,
+        (focused) => SwitchListTile.adaptive(
+          onFocusChange: focused,
+          contentPadding: EdgeInsets.zero,
+          title: Text(w.settingsFeatureKeep),
+          subtitle: Text(label),
+          value: kept,
+          onChanged: change,
+        ),
       );
     },
   );

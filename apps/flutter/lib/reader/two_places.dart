@@ -28,11 +28,19 @@ Future<WhichPlace?> askWhichPlace(
 ) async {
   final there = r.journal.remote;
   if (there == null) return WhichPlace.here;
-  final words = context.words, said = _said(context, r, there);
-  final choices = [
+  final words = context.words;
+  return askPlace(context, _said(context, r, there), [
     (words.placeKeepThere, WhichPlace.there),
     (words.placeKeepHere, WhichPlace.here),
-  ];
+  ]);
+}
+
+Future<WhichPlace?> askPlace(
+  BuildContext context,
+  String said,
+  List<(String, WhichPlace)> choices,
+) {
+  final words = context.words;
   if (displayOf(context).mobile) {
     return showCupertinoDialog<WhichPlace>(
       context: context,

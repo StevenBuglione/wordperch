@@ -18,6 +18,7 @@ struct Row {
     isbn: Option<String>,
     connection: String,
     writers: Vec<String>,
+    recorded: bool,
 }
 
 fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
@@ -33,7 +34,10 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
             .push(r.get(3)?);
     }
     let mut query = db.prepare_cached(
-        "SELECT c.work_id, b.title, b.isbn, b.connection_id, b.upstream_series,b.upstream_chapter FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id
+        "SELECT c.work_id, b.title, b.isbn, b.connection_id, b.upstream_series,b.upstream_chapter,b.recorded,
+            (SELECT s.library_id FROM catalog_series s WHERE b.connection_id='native-folders'
+                AND s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series)
+         FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id
          WHERE NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.id=c.id) ORDER BY b.rowid",
     )?;
     let rows = query.query_map([], |r| {
@@ -43,7 +47,8 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
             title: r.get(1)?,
             isbn: r.get(2)?,
             writers: writers.get(&key).cloned().unwrap_or_default(),
-            connection: key.0,
+            recorded: r.get(6)?,
+            connection: r.get::<_, Option<String>>(7)?.unwrap_or(key.0),
         })
     })?;
     rows.collect()
@@ -68,6 +73,7 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
             first.len() - 1
         });
     }
+    let texts = with_text(&all);
     let mut libraries: HashMap<&str, HashSet<&str>> = HashMap::new();
     for row in &all {
         libraries.entry(&row.work).or_default().insert(&row.connection);
@@ -79,12 +85,14 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
                 title: String::new(),
                 library: String::new(),
                 writers: Vec::new(),
+                recording: false,
             },
             |row| MatchBook {
                 work: work.to_owned(),
                 title: row.title.clone(),
                 library: name_of(&row.connection),
                 writers: row.writers.clone(),
+                recording: !texts.contains(work),
             },
         )
     };
@@ -110,7 +118,8 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
         .into_iter()
         .map(|p| {
             let (a, b) = (libraries.get(p.a.as_str()), libraries.get(p.b.as_str()));
-            let same_library = a.is_some_and(|a| a.len() == 1) && a == b;
+            let one_is_text = texts.contains(p.a.as_str()) != texts.contains(p.b.as_str());
+            let same_library = !one_is_text && a.is_some_and(|a| a.len() == 1) && a == b;
             Suggestion {
                 a: book(&p.a),
                 b: book(&p.b),
@@ -125,6 +134,13 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
         links,
         decisions,
     })
+}
+
+fn with_text(rows: &[Row]) -> HashSet<&str> {
+    rows.iter()
+        .filter(|row| !row.recorded)
+        .map(|row| row.work.as_str())
+        .collect()
 }
 
 fn same_files(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
@@ -162,7 +178,9 @@ fn auto_links(
     joined_to: &dyn Fn(&str, &str) -> String,
 ) -> rusqlite::Result<Vec<AutoLink>> {
     let mut query = db.prepare_cached(
-        "SELECT b.book_id, c.id, c.connection_id, c.link, c.linked_at, b.title FROM library_copy c
+        "SELECT b.book_id, c.id, COALESCE((SELECT s.library_id FROM catalog_series s
+                WHERE c.connection_id='native-folders' AND s.connection_id=c.connection_id
+                    AND s.upstream_id=c.upstream_series), c.connection_id), c.link, c.linked_at, b.title FROM library_copy c
          JOIN catalog_book b ON b.copy_id=c.id WHERE c.link IN ('identifier', 'hash')
          AND NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.id=c.id) ORDER BY c.linked_at DESC",
     )?;

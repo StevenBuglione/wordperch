@@ -997,6 +997,23 @@ final class ApiCalls {
     return _decode(() => DisplayDevice.fromJson(_json(reply) as Json));
   }
 
+  Future<DisplayTurn> takeDisplayTurn({String? reader}) async {
+    final reply = await api.call(Operation.takeDisplayTurn, reader: reader);
+    return _decode(() => DisplayTurn.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> leaveDisplayTurn({String? reader}) async {
+    await api.call(Operation.leaveDisplayTurn, reader: reader);
+  }
+
+  Future<void> answerDisplayTurn({required String id, required DisplayTurnAnswer body, String? reader}) async {
+    await api.call(Operation.answerDisplayTurn, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> setDisplayAskFirst({required String id, required DisplayAskFirst body, String? reader}) async {
+    await api.call(Operation.setDisplayAskFirst, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
   Future<AgentOffer> askForAgentAccess({required AgentAsk body, String? reader}) async {
     final reply = await api.call(Operation.askForAgentAccess, body: body.toJson(), reader: reader);
     return _decode(() => AgentOffer.fromJson(_json(reply) as Json));
@@ -1428,6 +1445,34 @@ final class ApiCalls {
   Future<MusicFollowed> displayFollowBookMusic({required String book, required MusicChapterChange body, String? reader}) async {
     final reply = await api.call(Operation.displayFollowBookMusic, path: {'book': book}, body: body.toJson(), reader: reader);
     return _decode(() => MusicFollowed.fromJson(_json(reply) as Json));
+  }
+
+  Future<AudiobookList> displayAudiobooks({int? offset, int? limit, String? reader}) async {
+    final reply = await api.call(Operation.displayAudiobooks, query: {'offset': ?offset?.toString(), 'limit': ?limit?.toString()}, reader: reader);
+    return _decode(() => AudiobookList.fromJson(_json(reply) as Json));
+  }
+
+  Future<AudiobookDetails> displayAudiobook({required String audiobook, String? reader}) async {
+    final reply = await api.call(Operation.displayAudiobook, path: {'audiobook': audiobook}, reader: reader);
+    return _decode(() => AudiobookDetails.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> displayAudiobookCover({required String audiobook, int? size, String? reader}) async {
+    return api.call(Operation.displayAudiobookCover, path: {'audiobook': audiobook}, query: {'size': ?size?.toString()}, reader: reader);
+  }
+
+  Future<Reply> displayAudiobookPart({required String audiobook, required String part, String? reader}) async {
+    return api.call(Operation.displayAudiobookPart, path: {'audiobook': audiobook, 'part': part}, reader: reader);
+  }
+
+  Future<AudiobookPlace> displayAudiobookPlace({required String audiobook, String? reader}) async {
+    final reply = await api.call(Operation.displayAudiobookPlace, path: {'audiobook': audiobook}, reader: reader);
+    return _decode(() => AudiobookPlace.fromJson(_json(reply) as Json));
+  }
+
+  Future<DisplayAudiobookPlaceSaved> displaySaveAudiobookPlace({required String audiobook, required DisplayAudiobookPlaceSave body, String? reader}) async {
+    final reply = await api.call(Operation.displaySaveAudiobookPlace, path: {'audiobook': audiobook}, body: body.toJson(), reader: reader);
+    return _decode(() => DisplayAudiobookPlaceSaved.fromJson(_json(reply) as Json));
   }
 
   Future<ChapterPeople> displayChapterPeople({required String id, required String href, required int at, String? reader}) async {
@@ -2834,6 +2879,34 @@ final class ApiCalls {
     return _decode(() => MusicFollowed.fromJson(_json(reply) as Json));
   }
 
+  Future<AudiobookList> getAudiobooks({int? offset, int? limit, String? reader}) async {
+    final reply = await api.call(Operation.getAudiobooks, query: {'offset': ?offset?.toString(), 'limit': ?limit?.toString()}, reader: reader);
+    return _decode(() => AudiobookList.fromJson(_json(reply) as Json));
+  }
+
+  Future<AudiobookDetails> getAudiobook({required String audiobook, String? reader}) async {
+    final reply = await api.call(Operation.getAudiobook, path: {'audiobook': audiobook}, reader: reader);
+    return _decode(() => AudiobookDetails.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> getAudiobookCover({required String audiobook, int? size, String? reader}) async {
+    return api.call(Operation.getAudiobookCover, path: {'audiobook': audiobook}, query: {'size': ?size?.toString()}, reader: reader);
+  }
+
+  Future<Reply> getAudiobookPart({required String audiobook, required String part, String? reader}) async {
+    return api.call(Operation.getAudiobookPart, path: {'audiobook': audiobook, 'part': part}, reader: reader);
+  }
+
+  Future<AudiobookPlace> getAudiobookPlace({required String audiobook, String? reader}) async {
+    final reply = await api.call(Operation.getAudiobookPlace, path: {'audiobook': audiobook}, reader: reader);
+    return _decode(() => AudiobookPlace.fromJson(_json(reply) as Json));
+  }
+
+  Future<AudiobookPlace> saveAudiobookPlace({required String audiobook, required AudiobookPlaceSave body, String? reader}) async {
+    final reply = await api.call(Operation.saveAudiobookPlace, path: {'audiobook': audiobook}, body: body.toJson(), reader: reader);
+    return _decode(() => AudiobookPlace.fromJson(_json(reply) as Json));
+  }
+
   Future<ScreenLinks> adminScreenLinks({required String book, String? reader}) async {
     final reply = await api.call(Operation.adminScreenLinks, query: {'book': book}, reader: reader);
     return _decode(() => ScreenLinks.fromJson(_json(reply) as Json));
@@ -3360,6 +3433,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.requestDisplayPairing, 201) => DisplayCode.fromJson(json as Json),
     (Operation.reviewDisplayPairing, 200) => DisplayCandidate.fromJson(json as Json),
     (Operation.exchangeDisplayPairing, 200) => DisplayDevice.fromJson(json as Json),
+    (Operation.takeDisplayTurn, 200) => DisplayTurn.fromJson(json as Json),
     (Operation.askForAgentAccess, 201) => AgentOffer.fromJson(json as Json),
     (Operation.exchangeAgentAccess, 200) => ApiKeyCreated.fromJson(json as Json),
     (Operation.reviewAgentAccess, 200) => AgentRequest.fromJson(json as Json),
@@ -3433,6 +3507,10 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayBookMusic, 200) => BookMusic.fromJson(json as Json),
     (Operation.displaySetBookMusic, 200) => BookMusic.fromJson(json as Json),
     (Operation.displayFollowBookMusic, 200) => MusicFollowed.fromJson(json as Json),
+    (Operation.displayAudiobooks, 200) => AudiobookList.fromJson(json as Json),
+    (Operation.displayAudiobook, 200) => AudiobookDetails.fromJson(json as Json),
+    (Operation.displayAudiobookPlace, 200) => AudiobookPlace.fromJson(json as Json),
+    (Operation.displaySaveAudiobookPlace, 200) => DisplayAudiobookPlaceSaved.fromJson(json as Json),
     (Operation.displayChapterPeople, 200) => ChapterPeople.fromJson(json as Json),
     (Operation.displayXray, 200) => XrayIndex.fromJson(json as Json),
     (Operation.displayXrayPerson, 200) => XrayPerson.fromJson(json as Json),
@@ -3674,6 +3752,10 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.getMeBookMusic, 200) => BookMusic.fromJson(json as Json),
     (Operation.setMeBookMusic, 200) => BookMusic.fromJson(json as Json),
     (Operation.followMeBookMusic, 200) => MusicFollowed.fromJson(json as Json),
+    (Operation.getAudiobooks, 200) => AudiobookList.fromJson(json as Json),
+    (Operation.getAudiobook, 200) => AudiobookDetails.fromJson(json as Json),
+    (Operation.getAudiobookPlace, 200) => AudiobookPlace.fromJson(json as Json),
+    (Operation.saveAudiobookPlace, 200) => AudiobookPlace.fromJson(json as Json),
     (Operation.adminScreenLinks, 200) => ScreenLinks.fromJson(json as Json),
     (Operation.adminScreenLinkAdd, 200) => ScreenLinks.fromJson(json as Json),
     (Operation.adminScreenLinkChange, 200) => ScreenLinks.fromJson(json as Json),

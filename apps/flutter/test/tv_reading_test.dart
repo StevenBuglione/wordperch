@@ -15,6 +15,7 @@ import 'package:wordperch_playground/reader/tv/row.dart';
 import 'support/couch.dart';
 import 'support/phone_tour.dart';
 import 'support/tv_sofa.dart';
+import 'support/unnamed_part.dart';
 
 const ok = LogicalKeyboardKey.select;
 const left = LogicalKeyboardKey.arrowLeft;
@@ -67,6 +68,31 @@ void main() {
       expect(at.bottom, lessThanOrEqualTo(tvScreen.height - TvPages.foot + 1));
       expect(at.left, greaterThanOrEqualTo(96));
       expect(at.right, lessThanOrEqualTo(tvScreen.width - 96 + 1));
+    }
+  });
+
+  sofa('a part without a name shows no pages or time left', (sofa) async {
+    final r = sofa.controls.r;
+    final pages = find.textContaining(RegExp(r'pages? left|Last page'));
+    String? foot() =>
+        sofa.tester.widgetList<TvFoot>(find.byType(TvFoot)).firstOrNull?.left;
+    final named = (contents: r.contents, sections: r.sections);
+    for (final way in ReadingWay.values) {
+      final page = way == ReadingWay.page;
+      sofa.controls.setMode(way);
+      await sofa.tour.settle(30);
+      page
+          ? expect(pages, findsOneWidget)
+          : expect(foot(), isNotEmpty, reason: way.name);
+      unnamePart(r);
+      await sofa.tour.settle(6);
+      page
+          ? expect(pages, findsNothing)
+          : expect(foot(), isEmpty, reason: way.name);
+      r
+        ..contents = named.contents
+        ..sections = named.sections
+        ..refresh();
     }
   });
 

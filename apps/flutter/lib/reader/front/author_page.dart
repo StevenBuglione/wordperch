@@ -328,6 +328,8 @@ class CoverButton extends StatelessWidget {
   final double height;
   final BookAction open;
 
+  static const _large = 200.0;
+
   @override
   Widget build(BuildContext context) => CoverPress(
     session,
@@ -337,7 +339,13 @@ class CoverButton extends StatelessWidget {
     linkedCover(
       context,
       book.id,
-      SeatedCover(session, CoverRef.of(book), height, framed: true),
+      SeatedCover(
+        session,
+        CoverRef.of(book),
+        height,
+        framed: true,
+        marked: height < _large,
+      ),
     ),
     radius: UiCorner.small,
   );

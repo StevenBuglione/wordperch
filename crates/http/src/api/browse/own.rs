@@ -80,11 +80,12 @@ fn listed<S: Services>(
         principal: &reader.grant.id,
         connection: &reader.connection,
     };
-    let states = S::LibraryCatalogStates::reading_states(db, owner.principal)?;
+    let states = S::LibraryCatalogStates::reading_states(db, owner.principal, asked.view.limit())?;
     let (reading, finished) = split(&states);
     let lists = Lists {
         reading: &reading,
         finished: &finished,
+        recorded: &[],
     };
     let by_shelf = Query {
         sort: "shelf".into(),
@@ -106,7 +107,7 @@ fn listed<S: Services>(
         .take(take)
         .map(|book| shelf_book(book, asked.libraries, states.get(&book.id)))
         .collect();
-    add_own_facts::<S>(db, owner.principal, &mut books)?;
+    add_own_facts::<S>(db, asked.view, owner.principal, &mut books)?;
     Ok(Listing {
         shelf,
         more: found.len() > take,

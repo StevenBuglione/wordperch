@@ -1,5 +1,6 @@
 mod authors;
 mod decisions;
+mod namesakes;
 mod series;
 #[cfg(test)]
 mod tests;
@@ -10,7 +11,7 @@ use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
 use wordperch_library_api::catalog::query::{Scope, View};
 use wordperch_library_api::tidy::{
-    About, Certainty, Decision, MOST_SUGGESTED, Place, Reason, Recorded, Side, Suggestion, Tidied, Tidy,
+    About, Certainty, Decision, MOST_SUGGESTED, Namesakes, Place, Reason, Recorded, Side, Suggestion, Tidied, Tidy,
 };
 use wordperch_store::{Result, Sqlite};
 
@@ -21,6 +22,16 @@ impl Tidy<Sqlite> for Library {
     #[inline]
     fn look(db: &Connection, active: &str, recorded: &[Recorded]) -> Result<Tidied> {
         look(db, &whole(db, active)?, recorded)
+    }
+
+    #[inline]
+    fn namesakes(db: &Connection, active: &str, recorded: &[Recorded]) -> Result<Vec<Namesakes>> {
+        namesakes::find(db, &whole(db, active)?, recorded)
+    }
+
+    #[inline]
+    fn shown_to(db: &Connection, library: &Place, readers: Vec<String>) -> Result<Option<Vec<String>>> {
+        namesakes::shown_to(db, library, readers)
     }
 
     #[inline]
@@ -115,7 +126,7 @@ fn whole(db: &Connection, active: &str) -> Result<View> {
             }),
         }
     }
-    Ok(View { sources })
+    Ok(View { sources, by_key: false })
 }
 
 fn books(suggestion: &Suggestion) -> usize {

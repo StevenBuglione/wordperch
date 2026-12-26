@@ -78,7 +78,10 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> std::result::
     if known.is_empty() {
         return Err(served::unavailable());
     }
-    let view = View { sources: known };
+    let view = View {
+        sources: known,
+        by_key: false,
+    };
     Ok(Opened {
         reader,
         view,

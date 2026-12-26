@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/reader/admin/match_cover.dart';
 import 'package:wordperch_playground/reader/server/settings_list.dart';
 
 import 'support/phone_tour.dart';
@@ -212,6 +213,145 @@ void main() {
     });
   });
 
+  testWidgets('a book and a recording of it are asked about and undone', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    var decision = '';
+    http.Response? answer(http.BaseRequest request) {
+      final path = request.url.path.replaceFirst(RegExp('.*/admin/'), '');
+      if (path == 'tidy') return _Server._said(tidy(), 200);
+      if (!path.startsWith('works/')) return null;
+      if (request.method != 'GET') {
+        final body = (request as http.Request).body;
+        asked.add('${request.method} $path $body'.trim());
+        decision = switch (request.method) {
+          'DELETE' => '',
+          _ =>
+            (jsonDecode(body) as Json)['same'] == true ? 'same' : 'different',
+        };
+        return http.Response('', 204);
+      }
+      return _Server._said({
+        'suggestions': [
+          if (decision.isEmpty) saltRoads,
+          {
+            'a': matchSide('x'),
+            'b': matchSide('y'),
+            'reason': 'title',
+            'sameLibrary': true,
+          },
+        ],
+        'links': <Object>[],
+        'decisions': [
+          if (decision.isNotEmpty)
+            {
+              'a': saltRoads['a'],
+              'b': saltRoads['b'],
+              'decision': decision,
+              'decidedAt': 1700000000,
+            },
+        ],
+      }, 200);
+    }
+
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 3200),
+      path: const ['admin', 'libraries'],
+      replies: {'*': answer},
+      (tour) async {
+        await tour.tap('Tidy up');
+        expect(_line('The Salt Road'), findsOne);
+        expect(
+          _detail(tester, 'The Salt Road'),
+          'Text, Books · Audiobook, Audiobooks',
+        );
+        await tour.tap('The Salt Road');
+        expect(find.text('Same book?'), findsWidgets);
+        expect(find.text('Title and author are the same.'), findsOne);
+        final covers = find.byType(MatchCover).hitTestable();
+        expect(covers, findsExactly(2));
+        expect(
+          tester.getBottomLeft(covers.first).dy,
+          tester.getBottomLeft(covers.last).dy,
+        );
+        final whole = find.widgetWithText(FilledButton, 'Make them one book');
+        expect(tester.getSize(whole).width, greaterThan(300));
+        await tour.tap('Make them one book');
+        await tour.settle(30);
+        expect(asked, ['POST works/decisions {"same":true,"a":"t","b":"r"}']);
+        expect(_detail(tester, 'The Salt Road'), 'Joined');
+        await tour.tap('Undo');
+        expect(asked.last, startsWith('DELETE works/decisions/t'));
+        expect(find.text('Undo'), findsNothing);
+      },
+    );
+  });
+
+  testWidgets('what WordPerch joined can be separated, and undone', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    var apart = false;
+    http.Response? answer(http.BaseRequest request) {
+      final path = request.url.path.replaceFirst(RegExp('.*/admin/'), '');
+      if (path.startsWith('tidy')) return _Server._said(tidy(), 200);
+      if (!path.startsWith('works/')) return null;
+      if (request.method != 'GET') {
+        asked.add('${request.method} $path');
+        apart = request.method == 'POST';
+        return apart
+            ? _Server._said({'copy': 'c1', 'work': 'c1'}, 200)
+            : http.Response('', 204);
+      }
+      return _Server._said(
+        bookMatches(
+          links: [
+            if (!apart) linked('c1', 'The Brass Hour'),
+            linked('c2', 'Low Water', joined: 'Books'),
+          ],
+          decisions: [
+            if (apart)
+              {
+                'a': {...matchSide('w-c1'), 'title': 'The Brass Hour'},
+                'b': {...matchSide('c1'), 'title': 'The Brass Hour'},
+                'decision': 'different',
+                'decidedAt': 1767214900,
+              },
+          ],
+        ),
+        200,
+      );
+    }
+
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 3200),
+      path: const ['admin', 'libraries'],
+      replies: {'*': answer},
+      (tour) async {
+        expect(tester.widget<SettingsLine>(_line('Tidy up')).value, isNull);
+        await tour.tap('Tidy up');
+        expect(find.text('Joined by WordPerch'), findsOne);
+        expect(_detail(tester, 'The Brass Hour'), 'In Kavita and Books');
+        expect(_detail(tester, 'Low Water'), 'Twice in Books');
+        await tester.tap(
+          find.descendant(
+            of: _line('The Brass Hour'),
+            matching: find.text('Separate'),
+          ),
+        );
+        await tour.settle(30);
+        expect(asked, ['POST works/w-c1/copies/c1/split']);
+        expect(_detail(tester, 'The Brass Hour'), 'Kept apart');
+        await tour.tap('Undo');
+        expect(asked.last, startsWith('DELETE works/decisions/'));
+        expect(_detail(tester, 'The Brass Hour'), 'In Kavita and Books');
+      },
+    );
+  });
+
   testWidgets('a long list starts short and opens whole', (tester) async {
     final many = [
       for (var i = 0; i < 20; i++)
@@ -239,7 +379,14 @@ void main() {
         (_) async => expect(_line('Tidy up'), findsNothing),
         screen: const Size(402, 3200),
         path: const ['admin', 'libraries'],
-        replies: {'GET admin/tidy': () => reply},
+        replies: {
+          'GET admin/tidy': () => reply,
+          'GET admin/works/matches': const {
+            'suggestions': <Object>[],
+            'links': <Object>[],
+            'decisions': <Object>[],
+          },
+        },
       );
     });
   }

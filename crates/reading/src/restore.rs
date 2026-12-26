@@ -38,7 +38,8 @@ pub fn parse(text: &str) -> Result<Incoming> {
         + archive.marks.len()
         + archive.ratings.len()
         + archive.chapters.len()
-        + archive.music.len();
+        + archive.music.len()
+        + archive.recordings.iter().map(|r| 1 + r.music.len()).sum::<usize>();
     if archive.format != FORMAT || archive.version != 1 || count > MAX_ITEMS {
         return Err(invalid());
     }

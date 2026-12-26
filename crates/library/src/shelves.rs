@@ -174,6 +174,9 @@ fn shelf(
     })
 }
 
+const CURRENT: &str = "((r.connection_id = ? AND r.active = 1)
+     OR EXISTS(SELECT 1 FROM reader_account a WHERE a.principal_id = r.id))";
+
 pub fn list(db: &Connection, principal: &str, connection: &str, book: Option<&str>) -> rusqlite::Result<Listed> {
     let holding: HashSet<String> = match book {
         Some(book) => db
@@ -191,7 +194,7 @@ pub fn list(db: &Connection, principal: &str, connection: &str, book: Option<&st
     let shared = db
         .prepare_cached(&format!(
             "SELECT {COLUMNS}, r.name FROM reader_shelf s JOIN library_reader r ON r.id = s.principal_id
-             WHERE s.shared = 1 AND s.principal_id <> ? AND r.connection_id = ? AND r.active = 1
+             WHERE s.shared = 1 AND s.principal_id <> ? AND {CURRENT}
              ORDER BY r.name COLLATE NOCASE, s.name COLLATE NOCASE, s.id"
         ))?
         .query_map(params![principal, connection], |r| {
@@ -205,7 +208,7 @@ pub fn get(db: &Connection, principal: &str, connection: &str, id: &str) -> Resu
     db.query_row_cached(
         &format!(
             "SELECT {COLUMNS}, r.name FROM reader_shelf s JOIN library_reader r ON r.id = s.principal_id
-             WHERE s.id = ? AND (s.principal_id = ? OR (s.shared = 1 AND r.connection_id = ? AND r.active = 1))"
+             WHERE s.id = ? AND (s.principal_id = ? OR (s.shared = 1 AND {CURRENT}))"
         ),
         params![id, principal, connection],
         |r| {

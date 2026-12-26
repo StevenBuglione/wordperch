@@ -76,13 +76,7 @@ pub trait Keys<D: Db> {
     fn revoke(db: &D::Tx<'_>, principal: Option<&str>, id: &str, now: i64) -> Result<(), D::Failure>;
     fn token_shaped(token: &str) -> bool;
     fn bearer(header: &str) -> Option<&str>;
-    fn authenticate(
-        db: &D::Conn,
-        token: &str,
-        connection: Option<&str>,
-        now: i64,
-        touch: bool,
-    ) -> Result<Option<Access>, D::Failure>;
+    fn authenticate(db: &D::Conn, token: &str, now: i64, touch: bool) -> Result<Option<Access>, D::Failure>;
     fn log_use(
         db: &D::Conn,
         access: &Access,

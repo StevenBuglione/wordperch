@@ -27,6 +27,8 @@ pub(crate) fn component(name: &str) -> bool {
         && !name.chars().any(char::is_control)
 }
 
+pub(crate) type Wanted = fn(&str) -> bool;
+
 fn book(name: &str) -> bool {
     name.rsplit_once('.').is_some_and(|(_, suffix)| {
         matches!(
@@ -73,9 +75,13 @@ pub(crate) fn stamp(meta: &Metadata) -> String {
 }
 
 pub(crate) fn open(dir: &File, path: &str) -> Result<File> {
+    open_one(dir, path, book)
+}
+
+pub(crate) fn open_one(dir: &File, path: &str, wanted: Wanted) -> Result<File> {
     let mut parts = path.split('/');
     let leaf = parts.next_back().ok_or(INVALID)?;
-    if !component(leaf) || !book(leaf) {
+    if !component(leaf) || !wanted(leaf) {
         return Err(INVALID);
     }
     let mut parent = dir.try_clone().map_err(|_| OFFLINE)?;
@@ -90,7 +96,7 @@ pub(crate) fn open(dir: &File, path: &str) -> Result<File> {
     Ok(file)
 }
 
-fn items(dir: &File) -> Result<Vec<(String, FileType)>> {
+fn items(dir: &File, wanted: Wanted) -> Result<Vec<(String, FileType)>> {
     let mut entries = Vec::new();
     for result in fs::Dir::read_from(dir).map_err(|_| OFFLINE)? {
         let entry = result.map_err(|_| OFFLINE)?;
@@ -100,7 +106,7 @@ fn items(dir: &File) -> Result<Vec<(String, FileType)>> {
         }
         let stat = fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).map_err(|_| OFFLINE)?;
         let kind = FileType::from_raw_mode(stat.st_mode);
-        if kind == FileType::Directory || (kind == FileType::RegularFile && stat.st_nlink == 1 && book(name)) {
+        if kind == FileType::Directory || (kind == FileType::RegularFile && stat.st_nlink == 1 && wanted(name)) {
             entries.push((name.to_owned(), kind));
         }
         if entries.len() > 250_000 {
@@ -112,22 +118,26 @@ fn items(dir: &File) -> Result<Vec<(String, FileType)>> {
 }
 
 pub(crate) fn roots(dir: &File) -> Result<Vec<String>> {
-    Ok(items(dir)?
+    Ok(items(dir, book)?
         .into_iter()
         .filter_map(|(name, kind)| (name != "inbox" && kind == FileType::Directory).then_some(name))
         .collect())
 }
 
 pub(crate) fn walk(dir: &File, prefix: &str, all: &mut BTreeMap<String, String>) -> Result<()> {
+    walk_for(dir, prefix, book, all)
+}
+
+pub(crate) fn walk_for(dir: &File, prefix: &str, wanted: Wanted, all: &mut BTreeMap<String, String>) -> Result<()> {
     if prefix.len() > 2048 || prefix.matches('/').count() > 32 {
         return Err(INVALID);
     }
-    for (name, kind) in items(dir)? {
+    for (name, kind) in items(dir, wanted)? {
         let path = format!("{prefix}{name}");
         if kind == FileType::Directory {
-            walk(&directory(dir, &name)?, &format!("{path}/"), all)?;
+            walk_for(&directory(dir, &name)?, &format!("{path}/"), wanted, all)?;
         } else {
-            let f = open(dir, &name)?;
+            let f = open_one(dir, &name, wanted)?;
             all.insert(path, stamp(&f.metadata().map_err(|_| OFFLINE)?));
             if all.len() > 250_000 {
                 return Err(Error::Failure("folder_too_large"));
@@ -145,7 +155,7 @@ fn intake(path: &Path) -> Result<File> {
 pub(crate) fn inbox(path: &Path) -> Result<Vec<Incoming>> {
     let dir = intake(path)?;
     let mut out = Vec::new();
-    for (name, kind) in items(&dir)? {
+    for (name, kind) in items(&dir, book)? {
         if kind == FileType::RegularFile {
             let meta = open(&dir, &name)?.metadata().map_err(|_| OFFLINE)?;
             out.push(Incoming {

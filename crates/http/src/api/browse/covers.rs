@@ -41,11 +41,12 @@ pub(in crate::api) fn shelf_covers<S: Services>(
         principal: &reader.grant.id,
         connection: &reader.connection,
     };
-    let states = S::LibraryCatalogStates::reading_states(db, owner.principal)?;
+    let states = S::LibraryCatalogStates::reading_states(db, owner.principal, view.limit())?;
     let (reading, finished) = split(&states);
     let lists = Lists {
         reading: &reading,
         finished: &finished,
+        recorded: &[],
     };
     let mut held = Vec::with_capacity(shelves.len());
     for shelf in shelves {

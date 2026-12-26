@@ -37,9 +37,11 @@ class OnTheTv extends StatelessWidget {
             child: Semantics(
               liveRegion: true,
               child: text(
-                rests
-                    ? words.homePausedOn(tv.name)
-                    : words.homeReadingOn(tv.name),
+                switch (tv.mode) {
+                  _ when rests => words.homePausedOn(tv.name),
+                  'listen' => words.homeListeningOn(tv.name),
+                  _ => words.homeReadingOn(tv.name),
+                },
                 PhoneText.body.size,
                 tracking: -.35,
                 color: ink,

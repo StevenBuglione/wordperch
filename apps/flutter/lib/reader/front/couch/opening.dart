@@ -45,7 +45,13 @@ class CouchOpening extends StatelessWidget {
                 ),
               ],
             ),
-            child: SeatedCover(session, CoverRef.of(book), cover, widest: 620),
+            child: SeatedCover(
+              session,
+              CoverRef.of(book),
+              cover,
+              widest: 620,
+              marked: false,
+            ),
           ),
           Expanded(
             child: Column(

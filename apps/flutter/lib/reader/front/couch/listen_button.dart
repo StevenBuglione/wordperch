@@ -5,6 +5,8 @@ import '../../../data/catalog.dart';
 import '../../../ui/couch/button.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../listening/heard_book.dart';
+import '../../listening/play_book.dart';
 import '../../tv_controls.dart';
 import 'here_time.dart';
 
@@ -29,6 +31,8 @@ class ListenButton extends StatefulWidget {
 
 class _ListenButtonState extends State<ListenButton> {
   late final _onTv = widget.session.onTv;
+  late final _recorded = widget.session.heard;
+  HeardBook? _copy;
   TvControls? _heard;
   bool _reads = false;
 
@@ -36,6 +40,7 @@ class _ListenButtonState extends State<ListenButton> {
   void initState() {
     super.initState();
     _onTv.addListener(_opened);
+    _recorded.addListener(_opened);
     _follow();
     _reads = _now;
   }
@@ -43,12 +48,16 @@ class _ListenButtonState extends State<ListenButton> {
   @override
   void dispose() {
     _onTv.removeListener(_opened);
+    _recorded.removeListener(_opened);
+    _copy?.removeListener(_changed);
     _heard?.removeListener(_changed);
     super.dispose();
   }
 
   bool get _now {
     final controls = _heard;
+    final copy = heardNow(widget.session, widget.book);
+    if (copy != null) return copy.playing;
     return controls != null &&
         controls.r.bookId == widget.book.id &&
         controls.playing;
@@ -57,6 +66,8 @@ class _ListenButtonState extends State<ListenButton> {
   void _follow() {
     _heard?.removeListener(_changed);
     _heard = _onTv.value?..addListener(_changed);
+    _copy?.removeListener(_changed);
+    _copy = _recorded.value?..addListener(_changed);
   }
 
   void _opened() {
@@ -87,7 +98,9 @@ class _ListenButtonState extends State<ListenButton> {
     return CouchButton(
       name,
       icon,
-      reads ? _heard!.pause : widget.open,
+      reads
+          ? heardNow(widget.session, widget.book)?.pause ?? _heard!.pause
+          : widget.open,
       value: reads ? null : place?.time,
       face: place == null
           ? null

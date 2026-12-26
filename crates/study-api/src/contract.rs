@@ -62,7 +62,7 @@ fn found<D: Db, S: Search<D>, R: crate::reading::Reading<D>>(
 where
     D::Failure: Debug,
 {
-    Ok(held("search", S::search_notes::<R>(db, principal, query))?
+    Ok(held("search", S::search_notes::<R>(db, principal, query, None))?
         .into_iter()
         .map(|hit| hit.note_id)
         .collect())
@@ -178,7 +178,21 @@ where
     assert_eq!(found::<D, S, R>(db, READER, "a")?, NOTHING);
     let edit = reflect(1, FIRST_OPERATION, "Embers remember.");
     held("edit", S::change(db, READER, EDITION, &reached.id, &edit, NOW + 1))?;
-    let found = held("search the reflection", S::search_notes::<R>(db, READER, "embers"))?;
+    for (editions, total) in [
+        (vec![EDITION.to_owned()], 1),
+        (vec!["another".to_owned()], 0),
+        (Vec::new(), 0),
+    ] {
+        let within = held(
+            "search within some editions",
+            S::search_notes::<R>(db, READER, "embers", Some(&editions)),
+        )?;
+        assert_eq!(within.len(), total, "{editions:?}");
+    }
+    let found = held(
+        "search the reflection",
+        S::search_notes::<R>(db, READER, "embers", None),
+    )?;
     assert_eq!(found.iter().map(|h| h.revision).collect::<Vec<_>>(), [2]);
     Ok(())
 }

@@ -2,12 +2,13 @@ use rusqlite::Connection;
 use std::collections::HashMap;
 use wordperch_core::reading::kavita::{KavitaProgress, kavita_time};
 use wordperch_core::utf16;
+use wordperch_library_api::catalog::query::{Query, View};
 use wordperch_library_api::home::books;
 use wordperch_library_api::home::books::Series;
 use wordperch_library_api::home::cinema::{Book, Summary};
 use wordperch_library_api::{
     catalog::query::QueryCalls as _, catalog::states::States as _, copies::Copies as _, home::books::Books as _,
-    home::cinema::Cinema as _, works::Works as _,
+    home::cinema::Cinema as _, recordings::Recordings as _, works::Works as _,
 };
 use wordperch_store::now;
 
@@ -34,13 +35,14 @@ pub(super) fn placed<S: Services>(
     principal: &str,
     book: Book,
     summary: Option<&Summary>,
+    within: Option<&View>,
 ) -> wordperch_store::Result<Book> {
     if summary.is_some_and(|s| s.checkpoint) {
         return Ok(book);
     }
     let edition = summary.map(|s| s.edition.as_str());
     Ok(
-        match S::LibraryCatalogStates::library_standing(db, principal, &book.id, edition)? {
+        match S::LibraryCatalogStates::library_standing(db, principal, &book.id, edition, within)? {
             Some(progress) => book.from_library(progress),
             None => book,
         },
@@ -104,7 +106,13 @@ fn listed<S: Services>(
         if book.author.is_none() {
             book.author = ask.authors.get(&row.id).cloned().flatten();
         }
-        list.push(placed::<S>(tx, &ask.reader.grant.id, book, summaries.get(id))?);
+        list.push(placed::<S>(
+            tx,
+            &ask.reader.grant.id,
+            book,
+            summaries.get(id),
+            ask.view.limit(),
+        )?);
     }
     Ok((list, summaries))
 }
@@ -141,7 +149,7 @@ pub(super) fn in_progress<S: Services>(
         let at = |p: &KavitaProgress| p.last_read_at.clone().unwrap_or_default();
         utf16::compare(&at(&b.1), &at(&a.1))
     });
-    let mut kavita_only = Vec::new();
+    let mut kavita_only = heard_last::<S>(tx, ask, &mut started)?;
     for (id, _) in elsewhere {
         let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, id)? else {
             continue;
@@ -149,14 +157,14 @@ pub(super) fn in_progress<S: Services>(
         if !S::LibraryCatalogQuery::view_allows(&ask.view, tx, &b)? {
             continue;
         }
-        if started.iter().any(|(s, _)| s.id == b.id) {
+        if started.iter().chain(&kavita_only).any(|(s, _)| s.id == b.id) {
             continue;
         }
         let summary = summaries.get(&b.id);
         let library = ask.library(&b.library_id).unwrap_or_default();
         let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));
         book.author = b.author().map(str::to_owned);
-        let book = placed::<S>(tx, principal, book, summary)?;
+        let book = placed::<S>(tx, principal, book, summary, ask.view.limit())?;
         kavita_only.push((book, last_read(&progress, &b.id)));
     }
     Ok(Listed {
@@ -167,6 +175,36 @@ pub(super) fn in_progress<S: Services>(
         started,
         kavita_only,
     })
+}
+
+fn heard_last<S: Services>(
+    tx: &Connection,
+    ask: &Ask,
+    started: &mut [(Book, i64)],
+) -> wordperch_store::Result<Vec<(Book, i64)>> {
+    let mut only_heard = Vec::new();
+    if ask.source != Source::Catalogue {
+        return Ok(only_heard);
+    }
+    for (id, at) in S::LibraryRecordings::listening(tx, &ask.view, &ask.reader.grant.id)? {
+        if let Some((_, last)) = started.iter_mut().find(|(book, _)| book.id == id) {
+            *last = at.max(*last);
+            continue;
+        }
+        let asked = Query {
+            only: Some(vec![id]),
+            limit: 1,
+            ..Query::default()
+        };
+        let Some(found) = S::LibraryCatalogQuery::view_books(&ask.view, tx, &asked)?.rows.pop() else {
+            continue;
+        };
+        let library = ask.library(&found.library_id).unwrap_or_default();
+        let mut book = Book::cinema(&found.id, &found.title, library, None, ask.cover(&found.id));
+        book.author = found.author().map(str::to_owned);
+        only_heard.push((book, at));
+    }
+    Ok(only_heard)
 }
 
 fn started_book(summaries: &HashMap<String, Summary>, book: &Book) -> bool {

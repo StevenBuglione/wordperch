@@ -5,7 +5,7 @@ use std::time::Duration;
 use sha2::{Digest as _, Sha256};
 use wordperch_content::cover::check_file;
 use wordperch_content::helper::{Helper, HelperError};
-use wordperch_folders_api::{NATIVE, NativeProvider as _};
+use wordperch_folders_api::NATIVE;
 use wordperch_jobs_api::kinds::COVER_CHECK;
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_kavita_api::Failure;
@@ -62,6 +62,7 @@ pub(super) fn view_of(connection: &str, principal: &str, sections: &[String], ag
                 limit,
             }),
         }],
+        by_key: false,
     }
 }
 
@@ -238,7 +239,7 @@ async fn opened<S: Services>(
         .db(move |store| {
             store.write(|tx| -> Result<_> {
                 let sections = native::sections::<S>(tx, &p)?;
-                let snapshot = S::FolderProvider::open(tx, state.store()?, state.library_files(), &p, &sections)?;
+                let snapshot = native::provider::<S>(tx, &state, &p, &sections)?;
                 Ok((
                     snapshot,
                     sections.into_iter().map(|section| section.id).collect::<Vec<_>>(),

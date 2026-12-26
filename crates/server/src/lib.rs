@@ -54,6 +54,7 @@ impl wordperch_http::Services for Wired {
     type LibraryOwnCovers = wordperch_library::Library;
     type LibraryOwnDetails = wordperch_library::Library;
     type LibraryFirstPublished = wordperch_library::Library;
+    type LibraryRecordings = wordperch_library::Library;
     type LibraryFitting = wordperch_library::Library;
     type LibraryPlacing = wordperch_library::Library;
     type LibraryTidy = wordperch_library::Library;
@@ -118,6 +119,8 @@ impl wordperch_http::Services for Wired {
     type PluginHost = wordperch_plugins::Host;
     type PluginRegistries = wordperch_plugins::registry::Registries;
     type PluginMarket = wordperch_plugins::market::Market;
+    type Audiobooks = wordperch_audiobooks::Audiobooks;
+    type FolderAudio = wordperch_folders::Folders;
     type Music = wordperch_music::Music;
     type Creations = wordperch_creations::Creations;
     type Helpers = wordperch_helpers::Helpers<Self::Creations>;

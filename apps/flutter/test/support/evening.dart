@@ -95,6 +95,7 @@ Future<void> evening(
   double textScale = 1,
   String appearance = 'DARK',
   FakeViewPadding? edges,
+  Map<String, Object> replies = const {},
 }) async {
   const speech = MethodChannel('wordperch/speech');
   final messages = tester.binding.defaultBinaryMessenger;
@@ -108,6 +109,7 @@ Future<void> evening(
     textScale: textScale,
     appearance: appearance,
     edges: edges,
+    replies: replies,
     around: (app, _) => VoiceScope(
       (agent, deeds, audio) => Conversation(
         () async {

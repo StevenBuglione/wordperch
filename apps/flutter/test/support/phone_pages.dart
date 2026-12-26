@@ -4,6 +4,7 @@ import 'package:wordperch_playground/data/adding/queue.dart';
 import 'package:wordperch_playground/data/adding/shown.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' show AgentRequest;
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/remote.dart';
 import 'package:wordperch_playground/domain/home_shape.dart';
 import 'package:wordperch_playground/domain/notebook_visuals/note_sheet.dart';
 import 'package:wordperch_playground/reader/account_enrollment.dart';
@@ -12,7 +13,6 @@ import 'package:wordperch_playground/reader/activity_page.dart';
 import 'package:wordperch_playground/reader/adding/batch.dart';
 import 'package:wordperch_playground/reader/admin/agent_access.dart';
 import 'package:wordperch_playground/reader/admin/household_devices.dart';
-import 'package:wordperch_playground/reader/admin/matches.dart';
 import 'package:wordperch_playground/reader/admin/permissions.dart';
 import 'package:wordperch_playground/reader/admin/provider_review.dart';
 import 'package:wordperch_playground/reader/admin/trusted_devices.dart';
@@ -28,6 +28,7 @@ import 'package:wordperch_playground/reader/composer/hub.dart';
 import 'package:wordperch_playground/reader/connections/library.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
 import 'package:wordperch_playground/reader/debrief.dart';
+import 'package:wordperch_playground/reader/devices/tv_question.dart';
 import 'package:wordperch_playground/reader/forget_book.dart';
 import 'package:wordperch_playground/reader/home_outline.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
@@ -887,8 +888,24 @@ final phonePages = <PhonePage>[
       ),
     ),
   ),
+  PhonePage(
+    'Is it you at the TV',
+    (t) => t.show(
+      TvTurnPage(
+        t.session,
+        RemoteNow(const {
+          'deviceId': 'tv',
+          'device': 'Living Room TV',
+          'live': false,
+          'asks': true,
+          'can': <String>[],
+          'updatedAt': 1,
+        }),
+        done: () {},
+      ),
+    ),
+  ),
   PhonePage('Trusted devices', (t) => t.prefer(TrustedDevicesPage(t.api))),
-  PhonePage('Matching copies', (t) => t.show(LibraryMatches(t.api))),
   PhonePage(
     'A person’s permissions',
     (t) => t.panel(ReaderPermissions(t.api, 'user', 'A reader')),

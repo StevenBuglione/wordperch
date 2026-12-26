@@ -9,10 +9,13 @@ import 'kept_covers.dart';
 
 KeptCovers? open(String owner) => CoverFolder(owner);
 
-Future<void> forget({Future<Directory>? caches}) async {
+Future<void> forget({String? owner, Future<Directory>? caches}) async {
   try {
     final all = await _all(caches);
-    if (await all.exists()) await all.delete(recursive: true);
+    final folder = owner == null
+        ? all
+        : Directory('${all.path}/${_name(owner)}');
+    if (await folder.exists()) await folder.delete(recursive: true);
   } on Object catch (_) {}
 }
 
@@ -38,11 +41,6 @@ class CoverFolder implements KeptCovers {
     try {
       final all = await _all(caches);
       final mine = Directory('${all.path}/${_name(owner)}');
-      if (await all.exists()) {
-        await for (final other in all.list()) {
-          if (other.path != mine.path) await other.delete(recursive: true);
-        }
-      }
       await mine.create(recursive: true);
       final found = <(DateTime, String, int)>[];
       await for (final file in mine.list()) {

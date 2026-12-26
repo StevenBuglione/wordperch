@@ -299,10 +299,20 @@ The player's controls, timeline, speed, sleep timer and lock screen don't know w
 - **Times** are given at normal speed. The screens divide them by the speed. `timeAt()` is where the reader is, and `timeAt(share)` is a point on the chapter's timeline. A source that doesn't know the chapter's length returns null, and no timeline is shown. `leftInBook` is null when the book's length isn't known.
 - **Moves** belong to the source. The screen calls `skip` for its two buttons, `jump` for the lock screen, `seek` for the timeline and `goToChapter` for the chapter list. It never counts seconds, sentences or files. `moves` only tells the buttons whether to say "Previous sentence" or "Back 15 seconds".
 - **Choices** come from the source: `rates` and `timers`. Leave out what can't be done, for example "End of chapter" (-1) when no chapter end is known.
-- **The place** belongs to the source. `save()` returns false only if another device is further on. `elsewhere` then names that device and the time, and the screen offers `goThere` and `stayHere`. The source never moves by itself.
+- **The place** belongs to the source. `save()` returns false only if another device is further on. `elsewhere` then names that device and the time it saved, with the chapter's index in `chapters` and the place counted from the start of the book, where they are known. The screen offers `goThere` and `stayHere`. `goThere` remembers the place it leaves: `goBack` returns to it and saves it. The device is null when the server doesn't know its name. The source never moves by itself.
 - **`stretch`** is an object that changes when the timeline covers something else. **`moment`** changes when the lock screen has to be told again.
+- **`id`** is stable and different for every recording. **`cover(size)`** gives the picture's bytes, or null for the drawn cover.
+- **`about`**, **`year`**, **`bookLength`** and each chapter's `length` are null when the files or the server don't say. The page leaves them out and never guesses.
 - **`refusal`** says why there is nothing to play, and **`leftOut`** counts files that were left out of a book that still plays.
 - A screen that needs the text, such as the passage, the voice choices or X-Ray, asks whether the source is a `SpokenBook` or a `ListenController`.
+
+A source without text is shown by `HeardPage` (`lib/reader/listening/heard_page.dart`). It takes the session and the `HeardBook`, and draws `TvHeard` on a TV. Open one with `LibrarySession.playRecording`, never by pushing the page. [`HeardDoor`](../../apps/flutter/lib/reader/listening/heard_door.dart) then owns the source: it stops what was playing, keeps the source in the bar when the page is minimized, and saves and disposes it when it is closed. If the same book is already playing, the door disposes the new source and shows the one that plays. `LibrarySession.heard` holds the recording that is open or in the bar, or null.
+
+If another device is further on, the page asks whether to go there. The TV asks with the card it uses for books (`tv/two_places.dart`), which names the chapter, or the time in a recording without chapters. Back within ten seconds of going there returns to the old place. A recording that plays in the bar keeps its own place, as the voice does. A source with a `refusal` shows the reason and no player. On the TV the page then has one button: "Read instead" when the source knows the book's text (`written`), otherwise "Back to the book".
+
+A time that follows a title never breaks inside. `Facts` gives it a line of its own when both don't fit, and `keptTogether` does the same inside a sentence.
+
+[`PlayerSeat`](../../apps/flutter/lib/reader/player_seat.dart) decides how a cover sits in the bar, the held card and the open page. A recording's cover stands whole; a book's fills its seat.
 
 `test/heard_book_test.dart` plays a recording without words through the same controls.
 

@@ -73,7 +73,7 @@ fn author_rows<S: Services>(
     principal: &str,
     covers: Option<usize>,
 ) -> wordperch_store::Result<Vec<AuthorRow>> {
-    let states = S::LibraryCatalogStates::reading_states(db, principal)?;
+    let states = S::LibraryCatalogStates::reading_states(db, principal, view.limit())?;
     let ids: Vec<String> = states.keys().cloned().collect();
     let mut read: HashMap<String, i64> = HashMap::new();
     let mut reading: HashSet<String> = HashSet::new();
@@ -196,7 +196,7 @@ pub(super) async fn author_of<S: Services>(
     let detail = api
         .db(move |store| {
             store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, view.limit())?;
                 let known = known::<S>(db, &c, &id, language)?.with_facts::<S>(db, &c, &id)?;
                 let query = Query {
                     author: Some(id.clone()),
@@ -212,7 +212,7 @@ pub(super) async fn author_of<S: Services>(
                     .iter()
                     .map(|b| shelf_book(b, &libraries, states.get(&b.id)))
                     .collect();
-                add_own_facts::<S>(db, &p, &mut books)?;
+                add_own_facts::<S>(db, &view, &p, &mut books)?;
                 let name = first
                     .writers
                     .iter()

@@ -70,6 +70,7 @@ void main() {
     Map<Object?, Object?> shown() => sent.last.arguments as Map;
     expect(shown()['playing'], isTrue);
     expect(shown()['title'], 'Chapter ${source.section + 1}');
+    expect((shown()['back'], shown()['ahead']), (15, 15));
     expect(
       sent.where((c) => (c.arguments as Map).containsKey('artwork')).length,
       1,

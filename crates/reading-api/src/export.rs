@@ -1,3 +1,4 @@
+use crate::recorded::Recording;
 use serde::Deserialize;
 use wordperch_core::db::Db;
 
@@ -51,9 +52,15 @@ pub struct File {
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct Others {
-    pub notebook: Option<serde_json::Value>,
+pub struct Notebook {
+    pub archived: Option<serde_json::Value>,
     pub pages: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Others {
+    pub notebook: Notebook,
+    pub recordings: Vec<Recording>,
     pub helpers: Option<serde_json::Value>,
 }
 

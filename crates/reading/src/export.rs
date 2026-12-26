@@ -108,14 +108,20 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     others: Others,
 ) -> Result<File> {
     let o = options_checked(options)?;
+    let Others {
+        notebook,
+        recordings,
+        helpers,
+    } = others;
     let mut names = archive::Names::new(db);
     let full = archive::archive::<L>(db, principal, now)?;
+    let full = archive::Archive { recordings, ..full };
     let mut archive = match &o.book {
         Some(book) => full.only(book),
         None => full,
     };
-    archive.notebook = others.notebook;
-    archive.helpers = others.helpers;
+    archive.notebook = notebook.archived;
+    archive.helpers = helpers;
     let archive_json = archive::pretty(&archive).map_err(failed)?;
     let stem = match &o.book {
         Some(book) => format!(
@@ -133,7 +139,7 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     }
     if o.format == "markdown" {
         return Ok(File {
-            bytes: markdown::markdown::<L>(db, principal, &o, now, &mut names, others.pages)?,
+            bytes: markdown::markdown::<L>(db, principal, &o, now, &mut names, notebook.pages)?,
             name: format!("{stem}-markdown.zip"),
             zip: true,
         });
@@ -159,7 +165,7 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
         archive_json,
     ));
     let mut listed: Vec<(&str, &str)> = files.iter().map(|(file, about, _)| (*file, *about)).collect();
-    if o.notes && !others.pages.is_empty() {
+    if o.notes && !notebook.pages.is_empty() {
         listed.push(("notebook/", "Your notebook's pages, one file each, linked by title."));
     }
     let readme = readme::<L>(&o, now, &listed, &mut names)?;
@@ -170,7 +176,7 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
             .map(|(file, _, body)| (file.to_owned(), body.into_bytes())),
     );
     if o.notes {
-        let pages = others.pages.into_iter();
+        let pages = notebook.pages.into_iter();
         entries.extend(pages.map(|(file, text)| (format!("notebook/{file}.md"), text.into_bytes())));
     }
     Ok(File {
@@ -201,6 +207,13 @@ fn reading_files<L: wordperch_reading_api::library::Library<wordperch_store::Sql
         "The chapters you completed, when, and how.",
         chapters_csv(archive),
     ));
+    if archive.recordings.iter().any(|recording| recording.place.is_some()) {
+        files.push((
+            "recordings.csv",
+            "Where you are in each audiobook.",
+            recordings_csv(archive),
+        ));
+    }
     if o.book.is_none() {
         let list = archive::goodreads(db, principal)?;
         files.push((
@@ -340,6 +353,28 @@ fn jdbc_string(value: rusqlite::types::ValueRef<'_>) -> String {
             String::from_utf8_lossy(t).into_owned()
         }
     }
+}
+
+fn recordings_csv(archive: &archive::Archive) -> String {
+    let mut csv = String::from("book,read_by,file,time,saved\n");
+    for recording in &archive.recordings {
+        let Some(place) = &recording.place else {
+            continue;
+        };
+        let seconds = place.at_ms.max(0) / 1_000;
+        let _ = writeln!(
+            csv,
+            "{},{},{},{}:{:02}:{:02},{}",
+            cell(&recording.title),
+            cell(recording.narrator.as_deref().unwrap_or("")),
+            i64::from(place.part) + 1,
+            seconds / 3_600,
+            seconds / 60 % 60,
+            seconds % 60,
+            java::instant(place.saved_at)
+        );
+    }
+    csv
 }
 
 fn chapters_csv(archive: &archive::Archive) -> String {

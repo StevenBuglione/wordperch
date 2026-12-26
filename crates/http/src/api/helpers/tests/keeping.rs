@@ -295,3 +295,24 @@ async fn a_book_being_read_says_what_is_left_and_never_its_whole_length() {
         (&open["wordsLeft"], &open["minutesLeft"])
     );
 }
+
+#[tokio::test]
+async fn before_it_is_kept_a_helper_says_when_it_runs_what_it_sees_and_that_it_asks_no_ai() {
+    let shelves = Shelves::new().await;
+    for (example, when, sees) in [
+        (
+            "sunday-pick",
+            "Every Sunday at 4 pm",
+            "your books and how far you are in them",
+        ),
+        ("morning-line", "Every day at 7:30 am", "your highlights and notes"),
+        ("nearly-done", "On Home", "your books and how far you are in them"),
+    ] {
+        let seen = shelves.preview(example, json!([])).await;
+        let said: String = seen["sentences"].as_array().unwrap().iter().map(words).collect();
+        assert!(said.contains(when), "{example}: {said}");
+        let may = format!("It can see {sees}. It can’t change anything, and it doesn’t ask an AI.");
+        assert_eq!(seen["may"], may);
+    }
+    assert_eq!(shelves.count("helper"), 0);
+}

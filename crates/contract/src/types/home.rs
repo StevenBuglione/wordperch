@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Arriving, BookAuthor, BorrowedLoan, CardReview, CatchUpPlace, CoverState, ShelfBookRating};
+use super::{Arriving, BookAuthor, BookRecording, BorrowedLoan, CardReview, CatchUpPlace, CoverState, ShelfBookRating};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -173,6 +173,10 @@ pub struct HomeBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub first_published: Option<i64>,
+    #[wire(description = "The recording of the book, when the library has one.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub recording: Option<BookRecording>,
     #[wire(
         description = "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
     )]

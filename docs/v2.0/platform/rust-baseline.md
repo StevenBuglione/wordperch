@@ -216,7 +216,7 @@ The server from before the work fails this check for Home and search.
 
 On that builder, with a load average of 28 to 48, the same server before the work had a p95 of 299 ms for Home in one run and 237 ms in the next, and 228 ms and 81 ms for a resume. That is why the gate counts instructions instead of time.
 
-Later, the index over the books being read (V143), counted on the development workstation. The ceilings stay as they were.
+Later, the index over the books being read (V145), counted on the development workstation. The ceilings stay as they were.
 
 | Path | Before | After |
 | --- | ---: | ---: |

@@ -184,7 +184,7 @@ impl<'a, S: Services> Own<'a, S> {
         if let Some(states) = self.states.get() {
             return Ok(states);
         }
-        let all = S::LibraryCatalogStates::reading_states(self.db, &self.reader.grant.id)?;
+        let all = S::LibraryCatalogStates::reading_states(self.db, &self.reader.grant.id, self.view.limit())?;
         let read = Read::of(&all);
         Ok(self.states.get_or_init(|| States { all, read }))
     }

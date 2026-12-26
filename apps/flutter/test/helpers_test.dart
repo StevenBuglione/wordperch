@@ -56,6 +56,12 @@ void main() {
     await _list(tour);
     await tour.tap('Sunday pick');
     expect(tour.labels, contains('Nothing happens until you keep it'));
+    expect(
+      find.text(
+        'It can see your books and how far you are in them. It can’t change anything, and it doesn’t ask an AI.',
+      ),
+      findsOneWidget,
+    );
     expect(helpers.home!['cards'], isEmpty);
     await tour.tap('How long an evening is: 3 hours');
     await tour.tap('5 hours');

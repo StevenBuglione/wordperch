@@ -78,6 +78,14 @@ pub fn lend(db: &Connection, book: &str, lender: &str, borrower: &str, now: i64,
     if lender == borrower {
         return Err(Error::Failure("invalid_loan"));
     }
+    let only_recorded = db.query_row_cached(
+        "SELECT count(*)>0 AND count(*)=sum(recorded) FROM catalog_book WHERE book_id=?",
+        [book],
+        |r| r.get::<_, Option<bool>>(0),
+    )?;
+    if only_recorded == Some(true) {
+        return Err(Error::Failure("invalid_loan"));
+    }
     if open(db, borrower, book, now)?.is_some() {
         return Err(Error::Failure("loan_exists"));
     }

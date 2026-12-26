@@ -15,6 +15,8 @@ import '../front/home_opening.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../listening/recorded_line.dart';
+import '../loan_actions.dart';
 import '../phone_book_actions.dart';
 import '../phone_chrome.dart';
 import '../primary_bar.dart';
@@ -129,7 +131,7 @@ class WideBook extends StatelessWidget {
                     slivers: [
                       SliverCrossAxisExpanded(
                         flex: 11,
-                        sliver: chapters(detail),
+                        sliver: FocusTraversalGroup(child: chapters(detail)),
                       ),
                       const SliverConstrainedCrossAxis(
                         maxExtent: 28,
@@ -140,12 +142,14 @@ class WideBook extends StatelessWidget {
                         sliver: SliverPadding(
                           padding: const EdgeInsets.only(top: 8),
                           sliver: SliverToBoxAdapter(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: 34,
-                              children: [
-                                for (final part in more) Measured(part),
-                              ],
+                            child: FocusTraversalGroup(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 34,
+                                children: [
+                                  for (final part in more) Measured(part),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -169,6 +173,14 @@ class WideBook extends StatelessWidget {
     final known = detail.book;
     final author = known.author ?? detail.writers.firstOrNull;
     final saved = session.readingSpot.value;
+    final heard = known.recording?.playable ?? false ? known.recording : null;
+    final said = known.recorded && known.percent <= 0
+        ? ''
+        : HomeOpening.standing(
+            context,
+            known,
+            saved?.book.id == known.id ? saved : null,
+          ).where((part) => part != author).join('  ·  ');
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: side),
       child: Row(
@@ -182,6 +194,7 @@ class WideBook extends StatelessWidget {
               height,
               lifted: true,
               cut: CoverCut.whole,
+              marked: false,
             ),
             key: jacketKey,
           ),
@@ -211,16 +224,21 @@ class WideBook extends StatelessWidget {
                       ),
                       gap(6),
                       if (author != null) _author(context, author),
-                      text(
-                        HomeOpening.standing(
-                          context,
-                          known,
-                          saved?.book.id == known.id ? saved : null,
-                        ).where((part) => part != author).join('  ·  '),
-                        PhoneText.body.size,
-                        tracking: -.35,
-                        color: Tones.of(context).coverCaption,
-                      ),
+                      if (said.isNotEmpty)
+                        text(
+                          said,
+                          PhoneText.body.size,
+                          tracking: -.35,
+                          color: Tones.of(context).coverCaption,
+                        ),
+                      if (heard case final copy?) RecordedLine(known, copy),
+                      if (known.loan case final loan?)
+                        text(
+                          borrowedUntil(context, loan),
+                          PhoneText.body.size,
+                          tracking: -.35,
+                          color: Tones.of(context).coverCaption,
+                        ),
                       gap(20),
                       Transform.translate(
                         offset: const Offset(-UiEdge.page, 0),
@@ -231,7 +249,7 @@ class WideBook extends StatelessWidget {
                         ),
                       ),
                       gap(16),
-                      if (detail.canRead)
+                      if (detail.opens)
                         PhoneBookActions(
                           session,
                           known,

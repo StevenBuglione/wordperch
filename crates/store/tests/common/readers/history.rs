@@ -566,6 +566,18 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
+        super::AUDIOBOOKS,
+        &[
+            r#"INSERT INTO audiobook(id,connection_id,title,authors,added_at) VALUES('tide-aloud','own-alice','The Tide, Read Aloud','["A. Writer"]',1700007000)"#,
+            "INSERT INTO audiobook_recording(id,audiobook_id,narrator,state,length_ms,version) VALUES('tide-recording','tide-aloud','N. Reader','ready',60000,'v1')",
+            "INSERT INTO audiobook_part VALUES('tide-recording',0,'Tide/1.mp3','s','m','mp3',1000,60000)",
+            "INSERT INTO audiobook_place VALUES('alice','tide-recording',0,42000,3,1700007100,'Kitchen phone')",
+            "INSERT INTO audiobook_chapter VALUES('tide-recording',0,'The Pier',0,0,60000)",
+            "INSERT INTO audiobook_music VALUES('alice','tide-recording',-1,'album','server','a-1','Harbour',1700007200),('alice','tide-recording',0,'none','','','',1700007300)",
+            "INSERT INTO audiobook_music_on VALUES('alice','tide-recording',1,1700007400)",
+        ],
+    ),
+    (
         super::HELPERS,
         &[
             r#"INSERT INTO helper VALUES('helper-1','alice','sunday-pick','Sunday pick','moon','{"format":1}','{"evening":{"number":180}}',1,'on',1,1,'request-2',1700008000,1700008000)"#,

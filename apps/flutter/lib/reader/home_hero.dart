@@ -9,12 +9,13 @@ import '../ui/scroll_value.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
-import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'components.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'device_style.dart';
+import 'facts.dart';
+import 'front/reading_length.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'phone_book_actions.dart';
@@ -48,7 +49,13 @@ class HomeHero extends StatelessWidget {
     final pair = (d.readerChrome && !d.short) && read != null && listen != null;
     final cover = linkedJacket(
       context,
-      BookCover(session, book, d.coverHeight(context), lifted: true),
+      BookCover(
+        session,
+        book,
+        d.coverHeight(context),
+        lifted: true,
+        marked: false,
+      ),
     );
     final art = d.couch
         ? cover
@@ -279,7 +286,14 @@ class _PositionLabel extends StatelessWidget {
     final minutes = StyleScope.pace(
       context,
     ).minutes(book.wordsLeft, book.minutesLeft);
-    final time = minutes == null ? null : bookTimeLeft(words, minutes);
+    final size = d.couch
+        ? 27.0
+        : d.mobile
+        ? 16.0
+        : 18.0;
+    final time = minutes == null
+        ? null
+        : keptTogether(context, bookTimeLeft(words, minutes), size);
     final chapter = book.chapterSaid;
     final name = chapter == null
         ? shortChapter(words, null, book.chapterTitle)
@@ -291,13 +305,13 @@ class _PositionLabel extends StatelessWidget {
               ? words.libraryChapter(chapter)
               : words.libraryChapterAndTime(chapter, time)
         : book.percent > 0
-        ? words.readSoFar(book)
+        ? soFar(context, book)
         : null;
     final progress = book.percent;
     final caption = d.progressCaption(context, [
       if ((name ?? chapter) != null && progress > 0) ...[
         name ?? words.libraryChapter(chapter!),
-        words.readSoFar(book),
+        soFar(context, book),
       ] else
         ?position,
     ]);
@@ -306,11 +320,7 @@ class _PositionLabel extends StatelessWidget {
       padding: EdgeInsets.only(top: d.sidePanels ? 12 : d.homeGap * .42),
       child: text(
         caption,
-        d.couch
-            ? 27
-            : d.mobile
-            ? 16
-            : 18,
+        size,
         lines: d.readerChrome ? null : 1,
         color: Tones.of(context).coverCaption,
         align: d.sideTitle ? TextAlign.start : TextAlign.center,

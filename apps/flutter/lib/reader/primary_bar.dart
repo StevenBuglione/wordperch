@@ -223,8 +223,17 @@ class _UnreadDot extends StatelessWidget {
 }
 
 class AccountPortrait extends StatelessWidget {
-  const AccountPortrait(this.name, this.size, {super.key});
+  const AccountPortrait(this.name, this.size, {this.tint = 0, super.key});
+  static const tints = [
+    (Color(0xffa9c3dd), Color(0xff405e82)),
+    (Color(0xffb3cba4), Color(0xff47754b)),
+    (Color(0xffd9b3c9), Color(0xff83476a)),
+    (Color(0xffc3b8e2), Color(0xff5b4c91)),
+    (Color(0xffa5d0cf), Color(0xff2f7072)),
+    (Color(0xffdfb7a6), Color(0xff8c4b38)),
+  ];
   final String name;
+  final int tint;
   final double size;
   @override
   Widget build(BuildContext context) {
@@ -236,6 +245,7 @@ class AccountPortrait extends StatelessWidget {
         .map((s) => s.characters.first)
         .join();
     final tone = Tones.of(context);
+    final (light, deep) = tints[tint % tints.length];
     return Container(
       width: size,
       height: size,
@@ -247,7 +257,7 @@ class AccountPortrait extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: tone == Tones.contrast
               ? [tone.canvas, tone.raised]
-              : const [Color(0xffa9c3dd), Color(0xff405e82)],
+              : [light, deep],
         ),
         border: Border.all(color: Colors.white38),
       ),

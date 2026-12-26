@@ -14,6 +14,58 @@ import 'library_session.dart';
 import 'page_room.dart';
 import 'reading_session.dart';
 
+Map<ShortcutActivator, VoidCallback> pageKeys(
+  BuildContext context,
+  ReadingSession r,
+) {
+  void next() => r.turnPage?.call(true);
+  void previous() => r.turnPage?.call(false);
+  return {
+    const SingleActivator(LogicalKeyboardKey.pageDown): next,
+    const SingleActivator(LogicalKeyboardKey.pageUp): previous,
+    if (pagesTurn(context, r.look)) ...{
+      const SingleActivator(LogicalKeyboardKey.arrowRight): next,
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): previous,
+      const SingleActivator(LogicalKeyboardKey.space): next,
+      const SingleActivator(LogicalKeyboardKey.space, shift: true): previous,
+    },
+  };
+}
+
+Map<ShortcutActivator, VoidCallback> focusKeys(ReadingSession r) => {
+  const SingleActivator(LogicalKeyboardKey.mediaPlayPause): r.toggle,
+  const SingleActivator(LogicalKeyboardKey.space): r.toggle,
+  const SingleActivator(LogicalKeyboardKey.mediaRewind): () => r.sentence(-1),
+  const SingleActivator(LogicalKeyboardKey.mediaFastForward): () =>
+      r.sentence(1),
+  const SingleActivator(LogicalKeyboardKey.arrowLeft): () => r.sentence(-1),
+  const SingleActivator(LogicalKeyboardKey.arrowRight): () => r.sentence(1),
+};
+
+class CornerKeys extends StatelessWidget {
+  const CornerKeys(this.r, {required this.child, super.key});
+  final ReadingSession r;
+  final Widget child;
+
+  static final _press = {
+    const SingleActivator(LogicalKeyboardKey.space),
+    const SingleActivator(LogicalKeyboardKey.space, shift: true),
+  };
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: r.openOver,
+    child: child,
+    builder: (context, child) => CallbackShortcuts(
+      bindings: r.openOver.any || r.listening
+          ? const {}
+          : ((r.focus ? focusKeys(r) : pageKeys(context, r))
+              ..removeWhere((key, _) => _press.contains(key))),
+      child: child!,
+    ),
+  );
+}
+
 class ReadingFrame extends StatelessWidget {
   const ReadingFrame(
     this.r,
@@ -67,39 +119,9 @@ class ReadingFrame extends StatelessWidget {
         if (pageMode) ...{
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): find,
           const SingleActivator(LogicalKeyboardKey.keyF, meta: true): find,
-          if (!controls) ...{
-            const SingleActivator(LogicalKeyboardKey.pageDown): () =>
-                r.turnPage?.call(true),
-            const SingleActivator(LogicalKeyboardKey.pageUp): () =>
-                r.turnPage?.call(false),
-            if (pagesTurn(context, r.look)) ...{
-              const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-                  r.turnPage?.call(true),
-              const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-                  r.turnPage?.call(false),
-              const SingleActivator(LogicalKeyboardKey.space): () =>
-                  r.turnPage?.call(true),
-              const SingleActivator(
-                LogicalKeyboardKey.space,
-                shift: true,
-              ): () =>
-                  r.turnPage?.call(false),
-            },
-          },
+          if (!controls) ...pageKeys(context, r),
         },
-        if (r.focus)
-          const SingleActivator(LogicalKeyboardKey.mediaPlayPause): r.toggle,
-        if (r.focus) ...{
-          const SingleActivator(LogicalKeyboardKey.space): r.toggle,
-          const SingleActivator(LogicalKeyboardKey.mediaRewind): () =>
-              r.sentence(-1),
-          const SingleActivator(LogicalKeyboardKey.mediaFastForward): () =>
-              r.sentence(1),
-          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-              r.sentence(-1),
-          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-              r.sentence(1),
-        },
+        if (r.focus) ...focusKeys(r),
       },
       child: Focus(
         focusNode: keys,

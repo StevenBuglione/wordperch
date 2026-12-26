@@ -63,6 +63,7 @@ zeroize = "1.9"
 wordperch-video-api = { path = "../video-api" }
 wordperch-music-api = { path = "../music-api" }
 wordperch-notebook-api = { path = "../notebook-api" }
+wordperch-audiobooks-api = { path = "../audiobooks-api" }
 wordperch-speech-api = { path = "../speech-api" }
 wordperch-voice-api = { path = "../voice-api" }
 wordperch-telemetry-api = { path = "../telemetry-api" }
@@ -110,4 +111,5 @@ wordperch-accounts = { path = "../accounts" }
 wordperch-video = { path = "../video" }
 wordperch-music = { path = "../music" }
 wordperch-notebook = { path = "../notebook" }
+wordperch-audiobooks = { path = "../audiobooks" }
 wordperch-speech = { path = "../speech" }

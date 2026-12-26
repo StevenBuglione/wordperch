@@ -155,6 +155,7 @@ class ListenController extends ChangeNotifier
     if (canCarryOn) toggle();
   }
 
+  @override
   bool get keepsPlaying => canPause && _surface != null;
   NowPlaying? _surface;
 

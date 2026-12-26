@@ -6,6 +6,7 @@
 use rusqlite::Connection;
 use wordperch_core::reading::kavita::ProgressLocator;
 use wordperch_library::Library;
+use wordperch_library_api::catalog::query::{Scope, View};
 use wordperch_library_api::catalog::states::{BookState, LibraryProgress, LivePlace, States as _};
 use wordperch_library_api::home::cinema::Book;
 use wordperch_store::migrations;
@@ -77,21 +78,21 @@ fn uneven() -> impl Iterator<Item = usize> {
 }
 
 fn listed(db: &Connection, book: &str) -> BookState {
-    let state = Library::reading_states(db, "ann").unwrap().remove(book).unwrap();
+    let state = Library::reading_states(db, "ann", None).unwrap().remove(book).unwrap();
     same_alone(db);
     state
 }
 
 fn same_alone(db: &Connection) {
-    let all = Library::reading_states(db, "ann").unwrap();
+    let all = Library::reading_states(db, "ann", None).unwrap();
     for book in ["lantern", "harbour", "joined", "nothing"] {
-        let alone = Library::reading_state(db, "ann", book).unwrap();
+        let alone = Library::reading_state(db, "ann", book, None).unwrap();
         assert_eq!(alone.as_ref(), all.get(book), "{book}");
     }
 }
 
 fn progress(db: &Connection, book: &str, edition: Option<&str>) -> LibraryProgress {
-    Library::library_progress(db, "ann", book, edition, None)
+    Library::library_progress(db, "ann", book, edition, None, None)
         .unwrap()
         .unwrap()
 }
@@ -146,7 +147,7 @@ fn text_prepared_without_an_opening_changes_nothing_shown() {
     reading(&db, "lantern", 16, "2026-12-01T10:00:00");
     let before = listed(&db, "lantern");
     let standing = |edition: Option<&str>| {
-        Library::library_standing(&db, "ann", "lantern", edition)
+        Library::library_standing(&db, "ann", "lantern", edition, None)
             .unwrap()
             .unwrap()
     };
@@ -211,12 +212,12 @@ fn a_place_heard_while_opening_is_kept_and_other_screens_read_the_same_one() {
         connection: "c1",
         place: &heard,
     };
-    let opening = Library::library_progress(&db, "ann", "lantern", Some(&edition), Some(live))
+    let opening = Library::library_progress(&db, "ann", "lantern", Some(&edition), Some(live), None)
         .unwrap()
         .unwrap();
     assert_eq!(at(&opening), ("c20", 12));
     assert_eq!(
-        Library::library_progress(&db, "ann", "lantern", Some(&edition), None).unwrap(),
+        Library::library_progress(&db, "ann", "lantern", Some(&edition), None, None).unwrap(),
         None,
         "working out a place keeps nothing"
     );
@@ -337,4 +338,41 @@ fn one_book_alone_reads_the_same_as_among_all() {
     .unwrap();
     same_alone(&db);
     assert_eq!(listed(&db, "joined").percent, 100);
+}
+
+fn only(connection: &str) -> View {
+    View {
+        sources: vec![Scope {
+            connection: connection.to_owned(),
+            sections: vec!["1".to_owned()],
+            age: None,
+            listed: None,
+        }],
+        by_key: true,
+    }
+}
+
+#[test]
+fn a_place_is_told_only_within_the_libraries_asked_for() {
+    let db = library();
+    reading(&db, "lantern", 16, "2026-12-01T10:00:00");
+    reading(&db, "harbour", 50, "2026-12-05T10:00:00");
+    db.execute("UPDATE catalog_book SET book_id='lantern'", []).unwrap();
+    let told = |within: Option<&View>| {
+        let all = Library::reading_states(&db, "ann", within).unwrap().remove("lantern");
+        assert_eq!(Library::reading_state(&db, "ann", "lantern", within).unwrap(), all);
+        let standing = Library::library_standing(&db, "ann", "lantern", None, within).unwrap();
+        let opened = Library::opened(&db, "ann", within).unwrap();
+        assert_eq!(
+            standing.as_ref().map(|at| at.percent),
+            all.as_ref().map(|at| at.percent)
+        );
+        assert_eq!(standing.map(|at| at.at), opened.first().map(|(_, at)| *at));
+        all.map(|state| (state.started_in.unwrap(), state.percent))
+    };
+    let (kavita, attic, elsewhere) = (only("c1"), only("member-attic"), only("elsewhere"));
+    assert_eq!(told(None), Some(("The attic".to_owned(), 50)));
+    assert_eq!(told(attic.limit()), Some(("The attic".to_owned(), 50)));
+    assert_eq!(told(kavita.limit()), Some(("Kavita".to_owned(), 40)));
+    assert_eq!(told(elsewhere.limit()), None);
 }

@@ -207,6 +207,7 @@ fn a_pick_says_how_many_fit_and_which_others() {
 fn what_stands_around_the_sentence_is_said_plainly() {
     use wordperch_creations_api::run::Around;
     let (pick, line, close) = (made("sunday-pick"), made("morning-line"), made("nearly-done"));
+    let (asks, joins) = (made("suspects"), made("found-twice"));
     let today = SUNDAY;
     let moment = |day, minute| Around::Moment { day, today, minute };
     let all = [
@@ -229,13 +230,23 @@ fn what_stands_around_the_sentence_is_said_plainly() {
         (Around::Before(&line), "Before", "Antes"),
         (
             Around::May(&pick),
-            "It can see your books and how far you are in them. It can’t change anything.",
-            "Puede ver tus libros y por dónde vas en ellos. No puede cambiar nada.",
+            "It can see your books and how far you are in them. It can’t change anything, and it doesn’t ask an AI.",
+            "Puede ver tus libros y por dónde vas en ellos. No puede cambiar nada ni pregunta a una IA.",
         ),
         (
             Around::May(&line),
-            "It can see your highlights and notes. It can’t change anything.",
-            "Puede ver tus resaltados y notas. No puede cambiar nada.",
+            "It can see your highlights and notes. It can’t change anything, and it doesn’t ask an AI.",
+            "Puede ver tus resaltados y notas. No puede cambiar nada ni pregunta a una IA.",
+        ),
+        (
+            Around::May(&asks),
+            "It can see how far you are in your books and what you have read of a book. It can’t change anything.",
+            "Puede ver por dónde vas en tus libros y lo que has leído de un libro. No puede cambiar nada.",
+        ),
+        (
+            Around::May(&joins),
+            "It can see your books. It doesn’t ask an AI.",
+            "Puede ver tus libros. No pregunta a una IA.",
         ),
         (
             Around::Stopped,

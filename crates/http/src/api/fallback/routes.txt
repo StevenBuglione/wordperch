@@ -412,6 +412,18 @@ health
             (method:GET) *
             {id}
               (method:POST) *
+        audiobooks
+          (method:GET) *
+          {id}
+            (method:GET) *
+            cover
+              (method:GET) *
+            parts
+              {part}
+                (method:GET) *
+            place
+              (method:GET) *
+              (method:PUT) *
         music
           (method:GET) *
           {source}
@@ -746,6 +758,9 @@ health
                 (method:POST) *
       display
         (method:GET) *
+        turn
+          (method:POST) *
+          (method:DELETE) *
         reading
           (method:GET) *
         phone
@@ -895,6 +910,18 @@ health
           diagnostics
             reports
               (method:POST) *
+          audiobooks
+            (method:GET) *
+            {id}
+              (method:GET) *
+              cover
+                (method:GET) *
+              parts
+                {part}
+                  (method:GET) *
+              place
+                (method:GET) *
+                (method:PUT) *
           music
             (method:GET) *
             {source}
@@ -1008,6 +1035,10 @@ health
             (method:GET) *
           commands
             (method:POST) *
+          turn
+            (method:PUT) *
+          ask-first
+            (method:PUT) *
           (method:DELETE) *
         (method:GET) *
       editions

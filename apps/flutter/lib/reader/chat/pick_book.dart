@@ -42,20 +42,25 @@ class ChatBookPicker extends StatefulWidget {
     this.scroll,
     this.selected,
     this.shortcuts = false,
+    this.start = '',
+    this.fits,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook? selected;
   final ScrollController? scroll;
   final bool shortcuts;
+  final String start;
+  final bool Function(CatalogBook book)? fits;
   @override
   State<ChatBookPicker> createState() => _ChatBookPicker();
 }
 
 class _ChatBookPicker extends State<ChatBookPicker> {
   Timer? debounce;
-  late Future<List<CatalogBook>> choices = lookup('');
-  String query = '';
+  late Future<List<CatalogBook>> choices = lookup(query);
+  late String query = widget.start;
+  late final typed = TextEditingController(text: widget.start);
   CatalogBook? suggested;
   Future<List<CatalogBook>> lookup(String term) async {
     final session = widget.session;
@@ -75,13 +80,17 @@ class _ChatBookPicker extends State<ChatBookPicker> {
       books.addAll([?hits.top, ...hits.books]);
     }
     final seen = <String>{};
-    return books.where((b) => seen.add(b.id)).toList();
+    final fits = widget.fits;
+    return books
+        .where((b) => seen.add(b.id) && (fits == null || fits(b)))
+        .toList();
   }
 
   void load() => setState(() => choices = lookup(query));
   @override
   void dispose() {
     debounce?.cancel();
+    typed.dispose();
     super.dispose();
   }
 
@@ -151,6 +160,7 @@ class _ChatBookPicker extends State<ChatBookPicker> {
   Widget build(BuildContext context) {
     final w = context.words;
     final search = TextField(
+      controller: typed,
       decoration: InputDecoration(
         hintText: w.notesFindBook,
         hintMaxLines: 1,

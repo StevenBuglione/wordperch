@@ -128,9 +128,10 @@ class MusicGlyph extends StatelessWidget {
 }
 
 class BookMusicRow extends StatefulWidget {
-  const BookMusicRow(this.session, this.book, {super.key});
+  const BookMusicRow(this.session, this.book, {this.heard, super.key});
   final LibrarySession session;
   final String book;
+  final List<MusicChapter>? heard;
 
   @override
   State<BookMusicRow> createState() => _BookMusicRowState();
@@ -143,6 +144,10 @@ class _BookMusicRowState extends State<BookMusicRow> {
   @override
   void initState() {
     super.initState();
+    final heard = widget.heard;
+    if (heard != null && choices.edition == null) {
+      choices.reading(widget.book, heard);
+    }
     unawaited(load());
   }
 

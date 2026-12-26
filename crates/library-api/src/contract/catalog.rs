@@ -31,6 +31,7 @@ fn view(section: &str, age: Option<AgeLimit>) -> View {
             age,
             listed: None,
         }],
+        by_key: false,
     }
 }
 

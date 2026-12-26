@@ -446,11 +446,11 @@ class SampleHelpers {
 
   static const _may = {
     'sunday-pick':
-        'It can see your books and how far you are in them. It can’t change anything.',
+        'It can see your books and how far you are in them. It can’t change anything, and it doesn’t ask an AI.',
     'morning-line':
-        'It can see your highlights and notes. It can’t change anything.',
+        'It can see your highlights and notes. It can’t change anything, and it doesn’t ask an AI.',
     'nearly-done':
-        'It can see your books and how far you are in them. It can’t change anything.',
+        'It can see your books and how far you are in them. It can’t change anything, and it doesn’t ask an AI.',
   };
 
   Json _preview(String example, Map<String, String> chosen) {

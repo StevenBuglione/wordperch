@@ -1,5 +1,6 @@
 use wordperch_library_api::notebook::Notebook as _;
 use wordperch_study_api::notes::Notes as _;
+mod about;
 mod notes;
 
 use std::collections::{HashMap, HashSet};
@@ -7,8 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::{
-    catalog::query::QueryCalls as _, catalog::states::States as _, catalog::text::Text as _, loans::Loans as _,
-    notes::Notes as _,
+    catalog::query::QueryCalls as _, catalog::states::States as _, loans::Loans as _, notes::Notes as _,
 };
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::marks::MarksCalls as _;
@@ -19,13 +19,13 @@ use serde::Serialize;
 use serde_json::Value;
 use wordperch_content::contents::Entry;
 use wordperch_core::numeric::Wrap as _;
-use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query, View};
 use wordperch_library_api::catalog::states;
 use wordperch_library_api::catalog::states::{Located, Summary};
 use wordperch_library_api::cover_checks::CoverChecks as _;
 use wordperch_library_api::first_published::FirstPublished as _;
 use wordperch_library_api::home::cinema::Writer;
+use wordperch_library_api::recordings::{Recording, Recordings as _};
 use wordperch_library_api::shelves::JavaDouble;
 use wordperch_store::{Error, now};
 
@@ -39,6 +39,7 @@ use super::super::own_cover::Place;
 use super::super::prepare;
 use super::names;
 use crate::Services;
+pub(in crate::api) use about::About;
 use notes::{note_card, study_notes};
 
 const FINISHED_PERCENT: i32 = 99;
@@ -77,6 +78,8 @@ pub(in crate::api) struct CinemaBook {
     authors: Vec<Writer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     first_published: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    recording: Option<Recording>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) chapter_title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -150,19 +153,6 @@ struct CinemaNote {
     author: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(in crate::api) struct About {
-    pub(in crate::api) summary: Option<String>,
-    pub(in crate::api) genres: Vec<String>,
-    pub(in crate::api) year: Option<i32>,
-    writers: Vec<String>,
-    language: Option<String>,
-    isbn: Option<String>,
-    pages: Option<i32>,
-    words: Option<i64>,
-}
-
 #[derive(Debug, Serialize)]
 pub(in crate::api) struct BookSeries {
     #[serde(serialize_with = "provider_json")]
@@ -204,12 +194,24 @@ pub(super) struct Facts {
     pub(super) book: Book,
     pub(super) rows: Vec<Book>,
     pub(super) shelf: Vec<ShelfBook>,
+    recording: Option<Recording>,
+    view: View,
 }
 
-async fn listed<S: Services>(api: &Arc<Api<S>>, view: View, id: &str) -> Result<Option<Book>, Stop> {
-    let b = id.to_owned();
+type Listed = (Book, Option<Recording>);
+
+async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &Reader, view: View, id: &str) -> Result<Option<Listed>, Stop> {
+    let (p, b) = (reader.grant.id.clone(), id.to_owned());
     Ok(api
-        .db(move |store| store.read(|db| listed_in::<S>(db, &view, &b)))
+        .db(move |store| {
+            store.read(|db| {
+                let Some(book) = listed_in::<S>(db, &view, &b)? else {
+                    return Ok(None);
+                };
+                let recording = S::LibraryRecordings::recordings(db, &view, &p, &[&b])?.remove(&b);
+                Ok(Some((book, recording)))
+            })
+        })
         .await?)
 }
 
@@ -225,7 +227,7 @@ pub(super) fn listed_in<S: Services>(db: &Connection, view: &View, id: &str) -> 
 pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<Option<Facts>, Stop> {
     let upstream = super::super::catalog::combined(api, reader).await?;
     let view = upstream.view();
-    let Some(book) = listed(api, view.clone(), id).await? else {
+    let Some((book, recording)) = listed(api, reader, view.clone(), id).await? else {
         return Ok(None);
     };
     if book.series_books <= 1 {
@@ -233,18 +235,21 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
             book,
             rows: Vec::new(),
             shelf: Vec::new(),
+            recording,
+            view,
         }));
     }
 
-    let (p, libraries, series) = (
+    let (p, seen, libraries, series) = (
         reader.grant.id.clone(),
+        view.clone(),
         upstream.libraries.clone(),
         book.upstream_series.clone(),
     );
     let (rows, shelf) = api
         .db(move |store| {
             store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, view.limit())?;
                 let query = Query {
                     series: Some(series),
                     sort: "series".into(),
@@ -256,53 +261,18 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
                     .iter()
                     .map(|r| shelf_book(r, &libraries, states.get(&r.id)))
                     .collect();
-                add_own_facts::<S>(db, &p, &mut shelf)?;
+                add_own_facts::<S>(db, &view, &p, &mut shelf)?;
                 Ok((rows, shelf))
             })
         })
         .await?;
-    Ok(Some(Facts { book, rows, shelf }))
-}
-
-fn about_of_book<S: Services>(book: &Book) -> About {
-    About {
-        summary: book.summary.clone(),
-        genres: S::LibraryCatalogText::genres(&book.genres),
-        year: book.year,
-        writers: book.writers.iter().take(4).map(|(_, name)| name.clone()).collect(),
-        language: book.language.clone(),
-        isbn: book.isbn.clone(),
-        pages: Some(book.pages).filter(|p| *p > 0),
-        words: Some(book.word_count).filter(|w| *w > 0),
-    }
-}
-
-fn about_of_series<S: Services>(meta: &wordperch_library_provider_api::SeriesMetadata) -> Option<About> {
-    let summary = meta
-        .summary
-        .as_deref()
-        .map(|s| utf16::take(&S::LibraryCatalogText::plain_text(s), 1200).into_owned())
-        .filter(|s| !utf16::is_blank(s));
-    let genres = S::LibraryCatalogText::genres(&meta.genres);
-    let writers: Vec<String> = meta
-        .writers
-        .iter()
-        .map(|w| utf16::trim(w))
-        .filter(|w| !w.is_empty())
-        .take(4)
-        .map(str::to_owned)
-        .collect();
-    let year = meta.release_year.filter(|y| (1..=9999).contains(y));
-    (summary.is_some() || !genres.is_empty() || year.is_some() || !writers.is_empty()).then_some(About {
-        summary,
-        genres,
-        year,
-        writers,
-        language: None,
-        isbn: None,
-        pages: None,
-        words: None,
-    })
+    Ok(Some(Facts {
+        book,
+        rows,
+        shelf,
+        recording,
+        view: seen,
+    }))
 }
 
 struct Opened {
@@ -312,6 +282,8 @@ struct Opened {
     about: Option<About>,
     authors: Vec<Writer>,
     place: Place,
+    recording: Option<Recording>,
+    view: View,
 }
 
 async fn opened<S: Services>(
@@ -331,13 +303,16 @@ async fn opened<S: Services>(
             .ok(),
     };
     let own = closed(api, reader, loan.as_ref(), Ok(own)).await?;
+    let recording = facts.and_then(|facts| facts.recording.clone());
     Ok(Opened {
         place: Place::of(&own, loan.is_some()),
         label: own.label(),
-        can_read: own.upstream.can_download,
+        can_read: own.upstream.can_download && !recording.as_ref().is_some_and(|recording| recording.alone),
+        recording,
+        view: facts.map_or_else(|| own.upstream.view(), |facts| facts.view.clone()),
         about: facts
-            .map(|f| about_of_book::<S>(&f.book))
-            .or_else(|| meta.as_ref().and_then(about_of_series::<S>)),
+            .map(|f| about::of_book::<S>(&f.book))
+            .or_else(|| meta.as_ref().and_then(about::of_series::<S>)),
         authors: facts.map_or_else(Vec::new, |facts| book_authors(&facts.book.writers)),
         title: own.title,
     })
@@ -400,7 +375,7 @@ fn page<S: Services>(
     if let Some(writer) = opened.about.as_ref().and_then(|a| a.writers.first()) {
         book.author = Some(writer.clone());
     }
-    library_progress::<S>(tx, p, id, summary.as_ref(), &mut book)?;
+    library_progress::<S>(tx, p, id, (summary.as_ref(), opened.view.limit()), &mut book)?;
     if let Some(loan) = S::LibraryLoans::open(tx, p, id, now())? {
         book.loan = Some(Borrowed {
             lender: S::LibraryLoans::reader_name(tx, &loan.lender)?,
@@ -408,6 +383,12 @@ fn page<S: Services>(
             due_at: loan.due_at,
             can_renew: !loan.renewed,
         });
+    }
+    if let Some(recording) = &opened.recording {
+        if recording.alone || recording.latest {
+            book.progress_percent = recording.percent.unwrap_or(0);
+        }
+        book.recording = Some(recording.clone());
     }
     if let Some(verdict) = S::ReadingMarks::verdicts(tx, p, &[id])?.remove(id) {
         let finished = book.progress_percent >= FINISHED_PERCENT || S::ReadingMarks::marks(tx, p, id)?.finished;
@@ -429,14 +410,14 @@ fn library_progress<S: Services>(
     tx: &Connection,
     principal: &str,
     id: &str,
-    summary: Option<&Summary>,
+    (summary, within): (Option<&Summary>, Option<&View>),
     book: &mut CinemaBook,
 ) -> wordperch_store::Result<()> {
     if summary.is_some_and(|s| s.checkpoint) {
         return Ok(());
     }
     let edition = summary.map(|s| s.edition.as_str());
-    let Some(progress) = S::LibraryCatalogStates::library_standing(tx, principal, id, edition)? else {
+    let Some(progress) = S::LibraryCatalogStates::library_standing(tx, principal, id, edition, within)? else {
         return Ok(());
     };
     book.progress_percent = progress.percent;
@@ -485,6 +466,7 @@ fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, 
         cover_state: None,
         authors: Vec::new(),
         first_published: None,
+        recording: None,
         chapter_title: None,
         started_in: None,
         estimate: false,

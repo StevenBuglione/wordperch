@@ -67,10 +67,11 @@ class CouchWays extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
-    final run = read, aloud = listen;
+    final run = book.recorded ? null : read, aloud = listen;
+    final spoken = aloud != null && (read != null || book.recording != null);
     return FirstWords(
       session,
-      aloud == null ? null : book,
+      aloud == null || book.recording != null ? null : book,
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
@@ -83,13 +84,14 @@ class CouchWays extends StatelessWidget {
               : MainAxisAlignment.start,
           spacing: 18,
           children: [
-            if (run != null && aloud != null)
+            if (spoken)
               ListenButton(
                 session,
                 book,
                 here: here,
                 open: () => aloud(book),
-                hold: (button) => unawaited(_choose(button)),
+                hold: (button) =>
+                    run == null ? more(button) : unawaited(_choose(button)),
               ),
             if (run != null)
               Builder(
@@ -123,7 +125,7 @@ class CouchWays extends StatelessWidget {
                 words.libraryMore,
                 Icons.more_horiz,
                 () => more(button),
-                first: run == null,
+                first: run == null && !spoken,
                 round: true,
               ),
             ),

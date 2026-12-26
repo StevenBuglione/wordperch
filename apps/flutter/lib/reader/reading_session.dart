@@ -31,7 +31,9 @@ import 'chapter_style.dart';
 import 'chapters_near.dart';
 import 'focus/playback.dart';
 import 'focus/turn_stage.dart';
+import 'music/desk.dart' show MusicChapter;
 import 'music/reading_music.dart';
+import 'music/scored_book.dart';
 import 'open_over.dart';
 import 'page_layout.dart';
 import 'pages_beside.dart';
@@ -43,7 +45,7 @@ import 'steady_place.dart';
 import 'stopped_place.dart';
 import 'words_ahead.dart';
 
-class ReadingSession extends ChangeNotifier {
+class ReadingSession extends ChangeNotifier with ScoredBook {
   ReadingSession(
     this.bookId,
     this.editions,
@@ -168,6 +170,7 @@ class ReadingSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  @override
   final ReadingSettings look;
   ReaderFonts? fonts;
   String? pageFamily;
@@ -246,8 +249,22 @@ class ReadingSession extends ChangeNotifier {
   int section = 0, offset = 0;
   int get wpm => playback.speed;
   bool listening = false;
+  @override
   final speaking = ValueNotifier(false);
+  @override
   ReadingMusic? music;
+  @override
+  String get musicEdition => edition.id;
+  @override
+  List<MusicChapter> get musicChapters => [
+    for (final href in edition.chapters)
+      (
+        href: href,
+        title:
+            sections.where((s) => s['href'] == href).firstOrNull?['title']
+                as String?,
+      ),
+  ];
   VoidCallback? stopVoice;
   final openOver = OpenOver();
   void spoken(int offset) {
@@ -270,6 +287,7 @@ class ReadingSession extends ChangeNotifier {
   bool focus = false, changed = false, _closed = false;
   bool get closed => _closed;
   String text = '';
+  @override
   String get href => edition.chapters[section];
   Timer? _pulse;
   SteadyPlace? _steady;

@@ -8,6 +8,7 @@ import 'api/models.g.dart' as wire;
 import 'arrival.dart';
 import 'cover_size.dart';
 import 'lending.dart';
+import 'recorded_copy.dart';
 
 class ReaderIdentity {
   ReaderIdentity.fromJson(Json data)
@@ -50,9 +51,11 @@ class CoverRef {
     this.percent = 0,
     this.named = true,
     this.drawn = false,
+    this.recorded = false,
   });
   CoverRef.wire(wire.CoverBook book)
     : named = true,
+      recorded = false,
       drawn = _drawn(book.coverState?.wire),
       id = book.id,
       title = book.title,
@@ -61,6 +64,7 @@ class CoverRef {
       percent = book.progressPercent ?? 0;
   CoverRef.of(CatalogBook book)
     : named = true,
+      recorded = book.recorded,
       drawn = book.drawn,
       id = book.id,
       title = book.title,
@@ -70,7 +74,7 @@ class CoverRef {
   final String id, title, status;
   final String? author;
   final int percent;
-  final bool named, drawn;
+  final bool named, drawn, recorded;
 }
 
 class BookWriter {
@@ -117,6 +121,10 @@ class CatalogBook {
             BookWriter('$id', name),
       ],
       startedIn = book['startedIn'] as String?,
+      recording = switch (book['recording']) {
+        final Json copy => RecordedCopy.of(wire.BookRecording.fromJson(copy)),
+        _ => null,
+      },
       estimate = book['estimate'] == true,
       percent = book['progressPercent'] as int? ?? 0;
 
@@ -146,6 +154,7 @@ class CatalogBook {
       year = book.year,
       status = book.status?.wire ?? 'unread',
       startedIn = book.startedIn,
+      recording = RecordedCopy.of(book.recording),
       estimate = book.estimate ?? false,
       percent = book.progressPercent ?? 0;
 
@@ -179,9 +188,16 @@ class CatalogBook {
         _ => 'unread',
       },
       startedIn = book.startedIn,
+      recording = RecordedCopy.of(book.recording),
       estimate = book.estimate ?? false,
       percent = book.progressPercent;
   final BorrowedCopy? loan;
+  final RecordedCopy? recording;
+  bool get recorded => recording?.alone ?? false;
+  RecordedCopy? get heard => switch (recording) {
+    final copy? when copy.alone || copy.latest => copy,
+    _ => null,
+  };
   final String id, title, library, status;
   final String? author, series, seriesId;
   final num? number;
@@ -210,6 +226,7 @@ class ShelfPage {
           'reading': c.reading,
           'unread': c.unread,
           'finished': c.finished,
+          'listening': ?c.listening,
         },
         null => const {},
       },

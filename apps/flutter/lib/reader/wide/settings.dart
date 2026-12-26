@@ -174,7 +174,10 @@ class _WideSettingsState extends State<WideSettings> {
     final pane = SizedBox(
       key: const ValueKey('page'),
       width: room.pane,
-      child: _pane(context, room.pane, status),
+      child: Semantics(
+        container: true,
+        child: _pane(context, room.pane, status),
+      ),
     );
     return Stack(
       fit: StackFit.expand,
@@ -231,14 +234,17 @@ class _Close extends StatelessWidget {
   const _Close();
 
   @override
-  Widget build(BuildContext context) => GlassSurface(
-    child: circle(
-      context.words.commonClose,
-      Icons.close_rounded,
-      () => Navigator.maybePop(
-        Navigator.of(context, rootNavigator: true).context,
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    child: GlassSurface(
+      child: circle(
+        context.words.commonClose,
+        Icons.close_rounded,
+        () => Navigator.maybePop(
+          Navigator.of(context, rootNavigator: true).context,
+        ),
+        flat: true,
       ),
-      flat: true,
     ),
   );
 }

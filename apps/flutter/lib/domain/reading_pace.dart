@@ -25,7 +25,14 @@ class ReadingPace {
   int _time(num words) => told(words / wpm);
 
   int? section(Map<String, dynamic>? s, {double fraction = 0}) =>
-      minutes(s?['words'] as int?, s?['minutes'] as int?, fraction: fraction);
+      switch (s?['heard']) {
+        final int whole => (whole * (1 - fraction)).round(),
+        _ => minutes(
+          s?['words'] as int?,
+          s?['minutes'] as int?,
+          fraction: fraction,
+        ),
+      };
   ChapterTime remaining(
     List<Map<String, dynamic>> chapters,
     String href,

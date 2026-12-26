@@ -212,6 +212,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the whole library's visible-libraries condition",
     ),
     allow(
+        "crates/audiobooks/src/places.rs",
+        "erase",
+        "the names of four fixed tables that keep a reader's own rows",
+    ),
+    allow(
         "crates/library/src/tidy/decisions.rs",
         "pairs",
         "one of three fixed statements that each give two places",
@@ -225,6 +230,31 @@ pub(crate) const BUILT: &[Allowed] = &[
         "crates/library/src/first_published.rs",
         "series_published",
         "the reader's visible-libraries condition and the lookup of one year, from a helper",
+    ),
+    allow(
+        "crates/library/src/catalog/states.rs",
+        "opened",
+        "a limited key's visible-libraries condition, or none",
+    ),
+    allow(
+        "crates/library/src/catalog/states/library_place.rs",
+        "all_kept",
+        "a limited key's visible-libraries condition, or none",
+    ),
+    allow(
+        "crates/library/src/catalog/states/library_place.rs",
+        "kept_of",
+        "a limited key's visible-libraries condition, or none",
+    ),
+    allow(
+        "crates/library/src/catalog/states/library_place.rs",
+        "kept_for",
+        "a limited key's visible-libraries condition, or none",
+    ),
+    allow(
+        "crates/library/src/recordings.rs",
+        "heard_in",
+        "a limited key's visible-libraries condition, or none",
     ),
     allow(
         "crates/library/src/catalog/query/lookup.rs",
@@ -275,6 +305,21 @@ pub(crate) const BUILT: &[Allowed] = &[
         "crates/library/src/notes/drafts.rs",
         "save_draft",
         "a closure given each note table's name",
+    ),
+    allow(
+        "crates/library/src/recordings.rs",
+        "found",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/recordings.rs",
+        "with_text",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/recordings.rs",
+        "recorded",
+        "the reader's visible-libraries condition",
     ),
     allow(
         "crates/reading/src/account.rs",

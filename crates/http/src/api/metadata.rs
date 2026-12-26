@@ -378,7 +378,7 @@ async fn curators<S: Services>(
             store.write(|tx| {
                 let now = wordperch_store::now();
                 admitted.still::<S>(tx)?;
-                let source = S::AccountsReader::active_connection(tx)?.ok_or(Error::Failure("source_changed"))?;
+                let source = S::AccountsReader::active_connection(tx)?.unwrap_or_default();
                 match change {
                     None => S::StudyGrants::curators(tx, &source),
                     Some((id, curator)) => Ok(vec![S::StudyGrants::set_curator(tx, &source, &id, curator, now)?]),

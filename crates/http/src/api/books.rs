@@ -3,10 +3,12 @@ mod lending;
 
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::bookmarks::Bookmarks as _;
 use wordperch_library_api::cover_checks::CoverChecks as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_library_api::recordings::Recordings as _;
 use wordperch_reading_api::feedback::Feedback as _;
 use wordperch_reading_api::marks::MarksCalls as _;
 use wordperch_reading_api::stats::StatsCalls as _;
@@ -32,6 +34,7 @@ use super::adding::book as details;
 use super::book::with_book;
 use super::catalog::{Reader, library_failed, reader, with_upstream};
 use super::chapter_names;
+use super::key_limit;
 use super::lists::{is_book, summaries, upstream_of};
 use super::own_cover;
 use super::support::private_json;
@@ -266,9 +269,18 @@ async fn add_note<S: Services>(
     }
     with_book(api, &reader, &book).await?;
     let edition = edition(api, &reader, &book).await?;
+    let limit = key_limit::of_request(api, &call.parts).await?;
     let note = in_book(api, &reader, true, move |db, g, now| {
+        let within = |book: String| limit.checks::<S>(db, "invalid_note", |_| Ok(book));
+        if let Some(id) = &input.id
+            && let Some(drafted) = S::LibraryNotes::draft_book(db, &g.id, id)?
+        {
+            within(drafted)?;
+        }
         let input = placed::<S>(db, &edition, &input)?;
-        S::LibraryNotes::insert(db, &g.id, &book, &edition, &input, now)
+        let note = S::LibraryNotes::insert(db, &g.id, &book, &edition, &input, now)?;
+        within(note.book_id.clone())?;
+        Ok(note)
     })
     .await?;
     api.space_changed(&reader.grant.id, &note.book_id);
@@ -398,6 +410,8 @@ async fn start_over<S: Services>(
         with_book(api, &reader, &book).await?;
     }
     act(api, token, display, true, move |db, g, _| {
+        let recorded = S::LibraryRecordings::audiobooks_of(db, &book)?;
+        S::Audiobooks::start_over(db, &g.id, &recorded)?;
         Ok(S::ReadingMarks::start_over(db, &g.id, &book)?)
     })
     .await?;

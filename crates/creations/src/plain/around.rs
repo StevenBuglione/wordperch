@@ -67,10 +67,12 @@ fn before(creation: &Creation, tongue: &dyn Tongue, language: Language) -> Strin
     }
 }
 
-const fn sees(need: Need, language: Language) -> Option<&'static str> {
+const fn sees(need: Need, books: bool, language: Language) -> Option<&'static str> {
     Some(match (need, language) {
         (Need::Books, Language::English) => "your books",
         (Need::Books, Language::Spanish) => "tus libros",
+        (Need::Reading, Language::English) if !books => "how far you are in your books",
+        (Need::Reading, Language::Spanish) if !books => "por dónde vas en tus libros",
         (Need::Reading, Language::English) => "how far you are in them",
         (Need::Reading, Language::Spanish) => "por dónde vas en ellos",
         (Need::Notes, Language::English) => "your highlights and notes",
@@ -83,19 +85,27 @@ const fn sees(need: Need, language: Language) -> Option<&'static str> {
 
 fn may(creation: &Creation, language: Language) -> String {
     let needs = needs(creation);
-    let all: Vec<&str> = needs.iter().filter_map(|need| sees(*need, language)).collect();
-    let changes = needs.contains(&Need::ChangeBooks);
-    let (and, can, never) = match language {
-        Language::English => (" and ", "It can see", "It can’t change anything."),
-        Language::Spanish => (" y ", "Puede ver", "No puede cambiar nada."),
+    let books = needs.contains(&Need::Books);
+    let all: Vec<&str> = needs.iter().filter_map(|need| sees(*need, books, language)).collect();
+    let never = match (needs.contains(&Need::ChangeBooks), needs.contains(&Need::Ask), language) {
+        (false, false, Language::English) => "It can’t change anything, and it doesn’t ask an AI.",
+        (false, false, Language::Spanish) => "No puede cambiar nada ni pregunta a una IA.",
+        (false, true, Language::English) => "It can’t change anything.",
+        (false, true, Language::Spanish) => "No puede cambiar nada.",
+        (true, false, Language::English) => "It doesn’t ask an AI.",
+        (true, false, Language::Spanish) => "No pregunta a una IA.",
+        (true, true, _) => "",
+    };
+    let (and, can) = match language {
+        Language::English => (" and ", "It can see"),
+        Language::Spanish => (" y ", "Puede ver"),
     };
     let list = match all.as_slice() {
         [] => String::new(),
         [one] => format!("{can} {one}. "),
         [rest @ .., last] => format!("{can} {}{and}{last}. ", rest.join(", ")),
     };
-    let text = if changes { list } else { format!("{list}{never}") };
-    text.trim_end().to_owned()
+    format!("{list}{never}").trim_end().to_owned()
 }
 
 pub(crate) fn around(around: Around<'_>, language: Language) -> String {

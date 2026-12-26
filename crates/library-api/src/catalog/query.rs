@@ -5,6 +5,14 @@ use wordperch_library_provider_api::AgeLimit;
 #[derive(Debug, Clone)]
 pub struct View {
     pub sources: Vec<Scope>,
+    pub by_key: bool,
+}
+
+impl View {
+    #[must_use]
+    pub fn limit(&self) -> Option<&Self> {
+        self.by_key.then_some(self)
+    }
 }
 
 #[derive(Debug, Clone)]

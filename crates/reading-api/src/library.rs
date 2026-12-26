@@ -1,4 +1,5 @@
 use wordperch_core::db::Db;
+use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::catalog::states::{LibraryProgress, LivePlace};
 use wordperch_library_api::events::Event;
 use wordperch_library_api::inbox::Post;
@@ -14,6 +15,7 @@ pub trait Library<D: Db> {
         book: &str,
         edition: &str,
         live: Option<LivePlace<'_>>,
+        within: Option<&View>,
     ) -> Result<Option<LibraryProgress>, D::Error>;
     fn emit_event(db: &D::Conn, event: Event<'_>, now: i64) -> Result<(), D::Failure>;
     fn post_to_inbox(db: &D::Conn, item: &Post<'_>, now: i64) -> Result<(), D::Failure>;

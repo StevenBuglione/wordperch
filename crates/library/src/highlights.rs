@@ -7,7 +7,10 @@ use wordperch_store::CachedReads as _;
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 use wordperch_core::{java, utf16};
 pub use wordperch_library_api::highlights::{BookCount, ExportRequest, Filter, Highlight, Page};
+use wordperch_library_api::notebook::Within;
 use wordperch_store::{Error, Result};
+
+use crate::notebook::listed;
 
 pub use older::{bring_back, brought_back, newest, older};
 
@@ -86,7 +89,12 @@ fn words(text: &str) -> Vec<&str> {
         .collect()
 }
 
-pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::Result<Vec<Highlight>> {
+pub fn matching(
+    db: &Connection,
+    principal: &str,
+    filter: &Filter,
+    within: Within<'_>,
+) -> rusqlite::Result<Vec<Highlight>> {
     let mut sql = String::from("SELECT n.id, n.book_id, n.href, n.start_offset, n.quote, n.body, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=n.edition_id AND c.href=n.href
                 AND c.utf16_offset<=n.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), n.created_at, n.updated_at, n.placement,
          (SELECT title FROM catalog_book c WHERE c.book_id = n.book_id
@@ -97,6 +105,10 @@ pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::
     if let Some(book) = &filter.book {
         sql.push_str(" AND n.book_id=?");
         args.push(book.clone().into());
+    }
+    if let Some(kept) = listed(within) {
+        sql.push_str(" AND n.book_id IN (SELECT value FROM json_each(?))");
+        args.push(kept.into());
     }
     if let Some(from) = filter.from {
         sql.push_str(" AND n.created_at>=?");
@@ -162,9 +174,15 @@ fn cursor(text: &str) -> Result<(i64, String)> {
     }
 }
 
-pub fn page(db: &Connection, principal: &str, filter: &Filter, after: Option<&str>) -> Result<Page> {
+pub fn page(
+    db: &Connection,
+    principal: &str,
+    filter: &Filter,
+    after: Option<&str>,
+    within: Within<'_>,
+) -> Result<Page> {
     let after = after.map(cursor).transpose()?;
-    let all = matching(db, principal, filter)?;
+    let all = matching(db, principal, filter, within)?;
     let start = after.as_ref().map_or(0, |(at, id)| {
         all.iter()
             .position(|h| h.created_at < *at || (h.created_at == *at && utf16::compare(&h.id, id).is_gt()))
@@ -187,7 +205,7 @@ pub fn page(db: &Connection, principal: &str, filter: &Filter, after: Option<&st
     let everything = if *filter == Filter::default() {
         all
     } else {
-        matching(db, principal, &Filter::default())?
+        matching(db, principal, &Filter::default(), within)?
     };
     let mut books: Vec<BookCount> = Vec::new();
     let mut counts: Vec<(String, usize)> = Vec::new();
@@ -333,7 +351,13 @@ pub fn csv(highlights: &[Highlight]) -> String {
     out
 }
 
-pub fn file(db: &Connection, principal: &str, request: &ExportRequest, now: i64) -> Result<(Vec<u8>, String)> {
+pub fn file(
+    db: &Connection,
+    principal: &str,
+    request: &ExportRequest,
+    now: i64,
+    within: Within<'_>,
+) -> Result<(Vec<u8>, String)> {
     let active = db
         .query_row_cached(
             "SELECT 1 FROM library_reader WHERE id=? AND active=1",
@@ -344,7 +368,7 @@ pub fn file(db: &Connection, principal: &str, request: &ExportRequest, now: i64)
     if active.is_none() {
         return Err(Error::Failure("sign_in_required"));
     }
-    let rows = matching(db, principal, &request.filter)?;
+    let rows = matching(db, principal, &request.filter, within)?;
     let today = day(now);
     Ok(if request.format == "csv" {
         (csv(&rows).into_bytes(), format!("WordPerch highlights {today}.csv"))

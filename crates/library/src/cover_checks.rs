@@ -14,7 +14,7 @@ const ASK_AGAIN_SECONDS: i64 = 7 * 86_400;
 
 fn unchecked(view: &View) -> String {
     format!(
-        "{JOINED} LEFT JOIN cover_check c ON c.copy_id=b.copy_id WHERE {} AND (c.copy_id IS NULL OR c.rules<>?1
+        "{JOINED} LEFT JOIN cover_check c ON c.copy_id=b.copy_id WHERE {} AND b.recorded=0 AND (c.copy_id IS NULL OR c.rules<>?1
              OR c.library_changed_at<>s.changed_at OR (c.verdict='none' AND c.checked_at<?2))",
         view_visible(view)
     )
@@ -146,7 +146,8 @@ pub fn cover_states(db: &Connection, principal: &str, books: &[&str]) -> rusqlit
     let asked = serde_json::to_string(books).unwrap_or_default();
     let mut faults: Vec<(String, i64)> = Vec::new();
     let mut statement = db.prepare_cached(
-        "SELECT b.book_id, CASE WHEN c.verdict='none' THEN 2 WHEN c.borrowed=1 OR c.verdict IN ('printed_page','blank') THEN 1
+        "SELECT b.book_id, CASE WHEN c.verdict='none' OR (b.recorded=1 AND EXISTS(SELECT 1 FROM library_copy l
+             JOIN audiobook a ON a.id=l.upstream_chapter WHERE l.id=b.copy_id AND a.cover IS NULL)) THEN 2 WHEN c.borrowed=1 OR c.verdict IN ('printed_page','blank') THEN 1
              ELSE 0 END
          FROM json_each(?) wanted CROSS JOIN catalog_book b INDEXED BY catalog_book_work ON b.book_id=wanted.value
          LEFT JOIN cover_check c ON c.copy_id=b.copy_id",

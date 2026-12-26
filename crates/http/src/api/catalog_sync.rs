@@ -437,6 +437,7 @@ async fn sync_now<S: Services, K: Client>(
             libraries: &l,
         };
         S::LibraryCatalogSync::finish(tx, sync, now)?;
+        super::tidy::join_namesakes::<S>(tx, now)?;
         S::Jobs::finish(tx, &r, "done", None, now)?;
         Ok(())
     })

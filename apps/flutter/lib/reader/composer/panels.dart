@@ -13,6 +13,7 @@ import '../../kit.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
+import '../../ui/row_ring.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/phone_sheet.dart';
 import '../chat/pick_book.dart';
@@ -211,46 +212,52 @@ class PanelLine extends StatelessWidget {
     final tone = Tones.of(context);
     return Semantics(
       selected: checked,
-      child: InkWell(
-        onTap: enabled ? run : null,
-        splashColor: Colors.transparent,
-        highlightColor: tone.ink.withValues(alpha: .08),
-        child: Opacity(
-          opacity: enabled ? 1 : .45,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Row(
-                children: [
-                  if (leading case final mark?) ...[
-                    SizedBox(width: 26, child: Center(child: mark)),
-                    gap(14),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        text(title, 17, tracking: -.2, height: 1.22),
-                        if (note case final line?)
-                          text(
-                            line,
-                            14,
-                            color: muted,
-                            height: 1.25,
-                            lines: 2,
-                            phone: PhoneText.second,
-                          ),
-                      ],
+      child: RowRing(
+        (focused) => InkWell(
+          onFocusChange: focused,
+          onTap: enabled ? run : null,
+          splashColor: Colors.transparent,
+          highlightColor: tone.ink.withValues(alpha: .08),
+          child: Opacity(
+            opacity: enabled ? 1 : .45,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    if (leading case final mark?) ...[
+                      SizedBox(width: 26, child: Center(child: mark)),
+                      gap(14),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          text(title, 17, tracking: -.2, height: 1.22),
+                          if (note case final line?)
+                            text(
+                              line,
+                              14,
+                              color: muted,
+                              height: 1.25,
+                              lines: 2,
+                              phone: PhoneText.second,
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (checked) ...[
-                    gap(10),
-                    WpGlyph(Icons.check, size: 19, color: tone.accent),
+                    if (checked) ...[
+                      gap(10),
+                      WpGlyph(Icons.check, size: 19, color: tone.accent),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

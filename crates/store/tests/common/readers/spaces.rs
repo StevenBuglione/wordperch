@@ -176,7 +176,7 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "what an admin decided about names that are there twice",
         since: super::TIDIED_UP,
-        sql: Sql::Same("SELECT * FROM tidy_step ORDER BY id"),
+        sql: Sql::Same("SELECT id,about,outcome,name,names,at FROM tidy_step ORDER BY id"),
     },
     Fact {
         name: "the names that are shown as another",
@@ -227,5 +227,20 @@ pub(crate) const FACTS: &[Fact] = &[
         name: "who may watch",
         since: super::FILMS,
         sql: Sql::Same("SELECT * FROM video_access ORDER BY principal_id, source, section"),
+    },
+    Fact {
+        name: "where a reader is in an audiobook",
+        since: super::AUDIOBOOKS,
+        sql: Sql::Same("SELECT * FROM audiobook_place ORDER BY principal_id, recording_id"),
+    },
+    Fact {
+        name: "the music a reader chose under an audiobook",
+        since: super::AUDIOBOOKS,
+        sql: Sql::Same("SELECT * FROM audiobook_music ORDER BY principal_id, recording_id, chapter"),
+    },
+    Fact {
+        name: "whether music is on under an audiobook",
+        since: super::AUDIOBOOKS,
+        sql: Sql::Same("SELECT * FROM audiobook_music_on ORDER BY principal_id, recording_id"),
     },
 ];

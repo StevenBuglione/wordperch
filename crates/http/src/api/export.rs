@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_helpers_api::Helpers as _;
+use wordperch_library_api::recordings::Recordings as _;
 use wordperch_notebook_api::Notebook as _;
 use wordperch_reading_api::export::Export as _;
 
@@ -124,13 +126,22 @@ pub(super) fn exported<S: Services>(
     } else {
         S::Helpers::archive(db, reader)?
     };
-    let helpers = (!helpers.is_empty()).then(|| serde_json::to_value(helpers));
-    let others = export::Others {
-        helpers: helpers
-            .transpose()
-            .map_err(|_| Error::Internal("the helpers could not be exported"))?,
-        notebook: (!empty).then_some(archived),
+    let helpers = (!helpers.is_empty())
+        .then(|| serde_json::to_value(helpers))
+        .transpose()
+        .map_err(|_| Error::Internal("the helpers could not be exported"))?;
+    let notebook = export::Notebook {
+        archived: (!empty).then_some(archived),
         pages: pages.into_iter().map(|page| (page.file, page.text)).collect(),
+    };
+    let mut recordings = S::Audiobooks::exported(db, reader)?;
+    for recording in &mut recordings {
+        recording.book_id = S::LibraryRecordings::book_of(db, &recording.audiobook_id)?.unwrap_or_default();
+    }
+    let others = export::Others {
+        notebook,
+        recordings,
+        helpers,
     };
     S::ReadingExport::export(db, reader, name, now, options, others)
 }

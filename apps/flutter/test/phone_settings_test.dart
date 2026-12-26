@@ -108,7 +108,6 @@ const plainFiles = [
   '$admin/person_ai.dart',
   '$admin/permissions.dart',
   '$admin/folders.dart',
-  '$admin/matches.dart',
   '$admin/slots.dart',
 ];
 
@@ -419,8 +418,10 @@ void main() {
   test('a notification switch keeps the choices it can show', () {
     expect(['phone', 'every'].every(alerts), isTrue);
     expect([null, 'inbox', 'off'].any(alerts), isFalse);
-    expect(alertRoute(on: true), 'phone');
+    expect(alertRoute(on: true), 'every');
     expect(alertRoute(on: false), 'inbox');
+    expect(alerts('phone', phone: false), isFalse);
+    expect(alerts('every', phone: false), isTrue);
     expect(reminds('21:00'), isTrue);
     expect(reminds('off'), isFalse);
     expect(reminds(null), isFalse);

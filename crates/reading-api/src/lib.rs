@@ -17,6 +17,7 @@ pub mod music;
 pub mod position;
 pub mod prepared;
 pub mod printed;
+pub mod recorded;
 pub mod remote;
 pub mod restore;
 pub mod shared;
