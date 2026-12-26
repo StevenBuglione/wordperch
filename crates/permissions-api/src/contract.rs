@@ -202,15 +202,15 @@ pub fn a_switch_turns_off_one_thing_for_everyone<T: Permissions>() {
                 administration: Administration::Confirmed,
             };
             let shares = role == Role::Admin || (switches.upload && switches.details);
-            for permission in READING {
-                let expected = if permission == Permission::ShareBooks {
-                    shares
-                } else {
-                    permission != switched
-                };
+            assert_eq!(
+                T::allows(&Ask::own(&who, Permission::ShareBooks)),
+                shares,
+                "sharing for {who:?}"
+            );
+            for permission in READING.into_iter().filter(|p| *p != Permission::ShareBooks) {
                 assert_eq!(
                     T::allows(&Ask::own(&who, permission)),
-                    expected,
+                    permission != switched,
                     "{permission:?} for {who:?}"
                 );
             }
