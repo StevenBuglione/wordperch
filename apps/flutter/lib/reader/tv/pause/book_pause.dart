@@ -196,7 +196,12 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
     _flight =
         _word == null || step != null || MediaQuery.disableAnimationsOf(context)
         ? null
-        : PausedFlight(_word!, const Size(1920, 1080), scene);
+        : PausedFlight(
+            _word!,
+            const Size(1920, 1080),
+            scene,
+            density: View.of(context).physicalSize.width / 1920,
+          );
   }
 
   void _serve(BuildContext context) {

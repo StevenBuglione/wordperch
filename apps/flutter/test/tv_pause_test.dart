@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/tv/pause/cards.dart';
 import 'package:wordperch_playground/reader/tv/pause/flight.dart';
 import 'package:wordperch_playground/reader/tv/pause/info.dart';
+import 'package:wordperch_playground/reader/tv/pause/letters.dart';
 import 'package:wordperch_playground/reader/tv/pause/line.dart';
 import 'package:wordperch_playground/reader/tv/pause/view.dart';
 import 'package:wordperch_playground/reader/tv/row.dart';
@@ -477,5 +479,48 @@ void main() {
     );
     expect(scene.height, greaterThan(200));
     scene.dispose();
+  });
+
+  testWidgets('the travelling word is pressed once, not set at every size', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      TextPainter letter(String said, double size) => TextPainter(
+        text: TextSpan(
+          text: said,
+          style: TextStyle(fontSize: size),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final signs = [letter('W', 200), letter('i', 200), letter('g', 80)];
+      final sheet = LetterSheet([
+        for (final sign in signs) (sign: sign, grain: 1),
+      ], 2);
+      expect(sheet.image.width, lessThanOrEqualTo(2050));
+      final recorder = ui.PictureRecorder();
+      sheet.draw(Canvas(recorder), [
+        (letter: 0, at: const Offset(300, 300), scale: .5, strength: 1),
+      ]);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(600, 600);
+      final bytes = (await image.toByteData())!;
+      Rect? ink;
+      for (var y = 0; y < 600; y++) {
+        for (var x = 0; x < 600; x++) {
+          if (bytes.getUint8((y * 600 + x) * 4 + 3) < 128) continue;
+          final dot = Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1);
+          ink = ink?.expandToInclude(dot) ?? dot;
+        }
+      }
+      expect(ink!.center.dx, closeTo(300, 2));
+      expect(ink.width, closeTo(signs.first.width / 2, 3));
+      expect(ink.bottom, closeTo(300, 27));
+      picture.dispose();
+      image.dispose();
+      sheet.dispose();
+      for (final sign in signs) {
+        sign.dispose();
+      }
+    });
   });
 }

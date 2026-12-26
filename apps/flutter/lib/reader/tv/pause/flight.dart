@@ -6,6 +6,7 @@ import '../../../domain/text_anchor.dart';
 import '../../../kit.dart';
 import '../../focus/word.dart';
 import '../said.dart';
+import 'letters.dart';
 
 typedef PausedWord = ({String text, WordMetrics metrics, bool phrase});
 
@@ -209,7 +210,7 @@ typedef _Letter = ({
 });
 
 class PausedFlight {
-  PausedFlight(PausedWord word, Size screen, this.scene) {
+  PausedFlight(PausedWord word, Size screen, this.scene, {double density = 1}) {
     final metrics = word.metrics;
     final points = metrics.size * (word.phrase ? .75 : 1);
     final size = metrics.measure(word.text, points, phrase: word.phrase);
@@ -229,6 +230,14 @@ class PausedFlight {
       screen.height * .47 - _from.height / 2,
     );
     _split(word.text, span, metrics.scaler);
+    if (_letters.isEmpty) return;
+    _sheet = LetterSheet([
+      for (final one in _letters) ...[
+        (sign: one.from, grain: 1),
+        (sign: one.to, grain: _finer),
+      ],
+      for (final mark in _marks) (sign: mark.sign, grain: 1),
+    ], density);
   }
 
   final PauseScene scene;
@@ -236,7 +245,9 @@ class PausedFlight {
   late final Offset _start;
   final _letters = <_Letter>[], _marks = <_Mark>[];
 
-  static const _waist = .84;
+  LetterSheet? _sheet;
+
+  static const _waist = .84, _finer = 1.5;
   static final _joined = RegExp(
     r'^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}\p{P}]+$',
     unicode: true,
@@ -326,7 +337,8 @@ class PausedFlight {
 
   void paint(Canvas canvas, Size size, double t) {
     final screen = Offset.zero & size;
-    if (_letters.isEmpty) {
+    final sheet = _sheet;
+    if (sheet == null) {
       _faded(canvas, screen, 1 - _part(t, 0, .35), () {
         _from.paint(canvas, _start);
       });
@@ -335,38 +347,31 @@ class PausedFlight {
       });
     }
     final moved = Curves.easeInOutCubicEmphasized.transform(t);
-    void set(TextPainter sign, Offset from, Offset to, double scale) {
-      final spot = Offset.lerp(from, to, moved)!;
-      canvas
-        ..save()
-        ..translate(spot.dx, spot.dy)
-        ..scale(scale);
-      sign.paint(
-        canvas,
-        Offset(
-          -sign.width / 2,
-          -sign.computeDistanceToActualBaseline(TextBaseline.alphabetic),
+    Offset spot(Offset from, Offset to) => Offset.lerp(from, to, moved)!;
+    double worn(double from, double to) => from + (to - from) * moved;
+    sheet.draw(canvas, [
+      for (final (i, mark) in _marks.indexed)
+        (
+          letter: 2 * _letters.length + i,
+          at: spot(mark.start, mark.end),
+          scale: worn(1, mark.scale),
+          strength: 1 - _part(t, 0, .2),
         ),
-      );
-      canvas.restore();
-    }
-
-    _faded(canvas, screen, 1 - _part(t, 0, .2), () {
-      for (final mark in _marks) {
-        set(mark.sign, mark.start, mark.end, 1 + (mark.scale - 1) * moved);
-      }
-    });
-    _faded(canvas, screen, 1 - _part(t, .2, .36), () {
-      for (final one in _letters) {
-        set(one.from, one.start, one.end, 1 + (_shrinks(one) - 1) * moved);
-      }
-    });
-    _faded(canvas, screen, _part(t, .12, .28), () {
-      for (final one in _letters) {
-        final whole = 1 / _shrinks(one);
-        set(one.to, one.start, one.end, whole + (1 - whole) * moved);
-      }
-    });
+      for (final (i, one) in _letters.indexed)
+        (
+          letter: 2 * i,
+          at: spot(one.start, one.end),
+          scale: worn(1, _shrinks(one)),
+          strength: 1 - _part(t, .2, .36),
+        ),
+      for (final (i, one) in _letters.indexed)
+        (
+          letter: 2 * i + 1,
+          at: spot(one.start, one.end),
+          scale: worn(1 / _shrinks(one), 1),
+          strength: _part(t, .12, .28),
+        ),
+    ]);
   }
 
   static void _faded(
@@ -383,6 +388,7 @@ class PausedFlight {
   }
 
   void dispose() {
+    _sheet?.dispose();
     _from.dispose();
     for (final mark in _marks) {
       mark.sign.dispose();

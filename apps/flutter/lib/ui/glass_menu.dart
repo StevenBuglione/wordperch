@@ -175,7 +175,12 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>>
             )
           else if (widget.heading case final title?)
             Padding(
-              padding: EdgeInsets.fromLTRB(tv ? 22 : 12, 8, tv ? 22 : 12, 4),
+              padding: EdgeInsets.fromLTRB(
+                tv ? 22 : 12,
+                tv ? 12 : 8,
+                tv ? 22 : 12,
+                tv ? 14 : 4,
+              ),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: text(
