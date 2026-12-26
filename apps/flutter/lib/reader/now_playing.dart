@@ -54,7 +54,7 @@ class NowPlaying {
       case 'resume':
         if (_interrupted) _resume();
       case 'skip':
-        final words = player.track.words.length;
+        final words = player.span.total;
         if (words == 0) return;
         final seconds = (call.arguments as num).toDouble();
         player.seek(
@@ -109,8 +109,8 @@ class NowPlaying {
       'book': book.title,
       'author': book.author,
       'playing': player.playing,
-      'elapsed': track.word(r.offset) / _wordsASecond,
-      'duration': track.words.length / _wordsASecond,
+      'elapsed': player.wordsHeard / _wordsASecond,
+      'duration': player.span.total / _wordsASecond,
       'rate': player.rate,
       if (sendCover) 'artwork': ?_artwork,
     });

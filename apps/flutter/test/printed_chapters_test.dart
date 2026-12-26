@@ -7,6 +7,7 @@ import 'package:wordperch_playground/domain/page_numbers.dart';
 import 'package:wordperch_playground/domain/reading_pace.dart';
 import 'package:wordperch_playground/reader/book_overview.dart';
 import 'package:wordperch_playground/reader/book_sections.dart';
+import 'package:wordperch_playground/reader/chapter_reading.dart';
 import 'package:wordperch_playground/reader/front/couch/chapter_place.dart';
 import 'package:wordperch_playground/reader/front/couch/chapters.dart';
 import 'package:wordperch_playground/reader/page_body.dart';

@@ -61,11 +61,8 @@ class FocusPlayback {
           text: _line.text,
         );
   String get context => _line.context(_index);
-  String contextAt(double? preview) => preview == null
-      ? context
-      : _line.context(_line.wordAt((_line.text.length * preview).round()));
-  String preview(double fraction) =>
-      _line.sample(_line.wordAt((_line.text.length * fraction).round()), count);
+  String contextAt(int offset) => _line.context(_line.wordAt(offset));
+  String wordNear(int offset) => _line.sample(_line.wordAt(offset), count);
 
   void layout(FocusLine line, int offset, {bool accessible = false}) {
     final resume = playing;

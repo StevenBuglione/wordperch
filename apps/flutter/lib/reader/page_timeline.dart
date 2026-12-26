@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/read_share.dart';
-import '../domain/text_anchor.dart';
 import '../kit.dart';
+import 'chapter_reading.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'focus/chapter_clock.dart';
@@ -14,7 +16,7 @@ String pageProgressLabel(
   ReadingSession r, {
   double? preview,
 }) {
-  final percent = readPercent(preview ?? r.fraction);
+  final percent = readPercent(preview ?? r.chapterShare);
   final left = r.remaining.chapter;
   return left == null || preview != null
       ? '$percent%'
@@ -45,10 +47,7 @@ class PageTimeline extends StatefulWidget {
 class _PageTimeline extends State<PageTimeline> {
   double? preview;
   void commit(double fraction) {
-    final r = widget.reader;
-    var at = (fraction * r.text.length).round().clamp(0, r.text.length);
-    if (!validOffsets(r.text, at, at) && at > 0) at--;
-    r.seek(at);
+    unawaited(widget.reader.goToShare(fraction.clamp(0, 1)).onError((_, _) {}));
     widget.onPreview?.call(null);
     setState(() {
       preview = null;
@@ -62,7 +61,7 @@ class _PageTimeline extends State<PageTimeline> {
     final quiet = widget.open != null;
     final d = displayOf(context);
     final ink = quiet ? pageInk(context, r) : widget.foreground;
-    final fraction = preview ?? r.fraction;
+    final fraction = preview ?? r.chapterShare;
     final percent = readPercent(fraction);
     final clock = r.focus && d.mobile;
     final label = clock

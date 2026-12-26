@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../data/api.dart' show ApiFailure;
 import '../data/server_speech.dart';
 import '../domain/aloud_time.dart';
+import '../domain/chapter_span.dart';
 import '../domain/narration.dart';
 import '../domain/server_voice.dart';
 import '../domain/text_anchor.dart';
@@ -152,27 +153,28 @@ class ListenController extends ChangeNotifier implements Speaks {
       serverVoice == null ||
       serverFailure != null ||
       (_passages?.exact ?? false);
-  double get position => track.fraction(r.offset);
+  ChapterSpan get span => ChapterSpan.words(
+    r.printed,
+    r.printed?.at(r.section, r.offset),
+    r.section,
+    track.words.length,
+    word: track.word,
+  );
+  int get wordsHeard => span.done(r.section, track.word(r.offset));
+  double get position => span.share(r.section, track.word(r.offset));
 
   double get seekStep {
-    final total = track.words.length;
+    final total = span.total;
     return total == 0 ? 1 : (170 * rate / (6 * total)).clamp(1 / total, 1.0);
   }
 
   static const wordsAMinute = AloudTime.wordsAMinute;
   double get chapterMinutes => _wordsLeft / (wordsAMinute * rate);
-  int get _wordsLeft {
-    final from = track.word(r.offset), printed = r.printed;
-    final to = printed?.at(r.section, r.offset)?.to;
-    if (printed == null || to == null) return track.words.length - from;
-    return to.section == r.section
-        ? track.word(to.offset) - from
-        : track.words.length - from + printed.beyond(r.section, to).words;
-  }
+  int get _wordsLeft => span.total - wordsHeard;
 
   int get minutesLeft => chapterMinutes.floor();
   String seekLabel(double f) {
-    final total = track.words.length;
+    final total = span.total;
     return '${track.clock((total * f).floor(), rate)} / ${track.clock(total, rate)}';
   }
 
@@ -282,7 +284,34 @@ class ListenController extends ChangeNotifier implements Speaks {
     _go(track.words[next.clamp(0, total - 1)].start);
   }
 
-  void seek(double fraction) => _go(track.target(fraction));
+  void seek(double fraction) {
+    final span = this.span, total = span.total;
+    if (total == 0) return _go(0);
+    final to = span.place((fraction * total).floor().clamp(0, total - 1));
+    if (to.section == r.section) {
+      _go(track.words[to.unit.clamp(0, track.words.length - 1)].start);
+    } else {
+      unawaited(_goTo(to));
+    }
+  }
+
+  Future<void> _goTo(SpanPlace to) async {
+    final resume = playing;
+    pause();
+    final turn = _turn;
+    try {
+      await r.load(to.section, 0);
+      if (!current(turn) || r.section != to.section) return;
+      final words = track.words;
+      _go(words.isEmpty ? 0 : words[to.unit.clamp(0, words.length - 1)].start);
+      if (resume) await _play();
+    } on Object catch (e) {
+      if (!current(turn)) return;
+      error = humanError(e);
+      _notify();
+    }
+  }
+
   void _go(int offset) {
     final resume = playing, heard = _heard;
     pause();

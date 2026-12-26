@@ -5,6 +5,7 @@ import '../../data/catalog.dart';
 import '../../domain/focus_line.dart';
 import '../../kit.dart';
 import '../chapter_name.dart';
+import '../chapter_reading.dart';
 import '../device_style.dart';
 import '../focus/canvas.dart';
 import '../focus/palette.dart';
@@ -43,7 +44,7 @@ class TvWord extends StatelessWidget {
               _Word(r, session.focusProfile),
               if (!r.turns.active)
                 TvFoot(
-                  share: r.fraction,
+                  share: r.chapterShare,
                   lead: chapterLine(context.words, r),
                   left: context.words.readerHoldMinutesLeft(
                     (r.focusLeft().inSeconds / 60).round().clamp(1, 9999),

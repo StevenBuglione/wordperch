@@ -42,10 +42,8 @@ class _Timeline extends State<ListeningTimeline> {
   Widget build(BuildContext context) {
     final p = widget.player;
     final ink = Tones.of(context).ink;
-    final total = p.track.words.length;
-    final at = preview == null
-        ? p.track.word(p.r.offset)
-        : (total * preview!).floor();
+    final total = p.span.total;
+    final at = preview == null ? p.wordsHeard : (total * preview!).floor();
     final clock = type(
       onPhone(context, 13, widget.portrait ? 14.5 : 13),
       weight: FontWeight.w600,

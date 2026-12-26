@@ -91,9 +91,6 @@ class PrintedChapters {
     );
   }
 
-  ReadingAmount beyond(int section, BookPoint to) =>
-      between((section: section + 1, offset: 0), to);
-
   String placeOf(PrintedChapter chapter) => switch (chapter.from) {
     (:final section, offset: 0) => _hrefs[section],
     (:final section, :final offset) => '${_hrefs[section]}#$offset',

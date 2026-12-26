@@ -9,6 +9,7 @@ import '../../domain/read_share.dart';
 import '../../domain/reading_pace.dart';
 import '../../kit.dart';
 import '../chapter_name.dart';
+import '../chapter_reading.dart';
 import '../grown_from.dart';
 import '../held_bar.dart';
 import '../held_book.dart';

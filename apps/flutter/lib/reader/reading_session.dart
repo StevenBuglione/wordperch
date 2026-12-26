@@ -92,17 +92,6 @@ class ReadingSession extends ChangeNotifier {
   PrintedChapters? get printed => chapters.printed;
   ChapterTime get remaining =>
       look.pace.remaining(sections, href, offset, printed);
-  Duration focusLeft({double? preview}) {
-    final whole = playback.timeLeft(preview: preview);
-    final at = preview == null
-        ? playback.position
-        : (text.length * preview).round();
-    final to = printed?.at(section, at)?.to;
-    if (to == null) return whole;
-    if (to.section == section) return whole - playback.timeFrom(to.offset);
-    final words = printed!.beyond(section, to).words;
-    return whole + Duration(milliseconds: words * 60000 ~/ playback.pace);
-  }
 
   int? _focusReturn;
   bool get returningToWord => _focusReturn == offset && !focus;
