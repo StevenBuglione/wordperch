@@ -28,8 +28,6 @@ class NoteWorkspace extends StatelessWidget {
         ? 0.0
         : tv
         ? 16.0
-        : short
-        ? 14.0
         : d.mobile
         ? 20.0
         : d.narrow
