@@ -23,7 +23,8 @@ import 'reader/awake.dart';
 import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
 import 'reader/letters_shown.dart';
-import 'ui/screen_kind.dart' if (dart.library.js_interop) 'ui/screen_kind_web.dart';
+import 'ui/screen_kind.dart'
+    if (dart.library.js_interop) 'ui/screen_kind_web.dart';
 import 'ui/steady_semantics.dart';
 
 Future<void> main() => startReader();

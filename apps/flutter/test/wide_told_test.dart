@@ -91,10 +91,7 @@ void main() {
       _window,
       type: GroupType.author,
       id: 'Mae Linden',
-      server: FrontServer(
-        [FrontServer.book(2)],
-        facts: {'2': _about(_second)},
-      ),
+      server: FrontServer([FrontServer.book(2)], facts: {'2': _about(_second)}),
       (tour) async => expect(find.text(_second), findsOneWidget),
     );
   });
@@ -116,10 +113,7 @@ void main() {
           await tour.visit(['series']);
           await tour.settle(30);
           expect(find.byType(OpenSeries), findsOneWidget);
-          expect(
-            find.text('All series'),
-            said ? findsOneWidget : findsNothing,
-          );
+          expect(find.text('All series'), said ? findsOneWidget : findsNothing);
           expect(find.byType(SeriesRow), said ? findsWidgets : findsNothing);
         },
       );
