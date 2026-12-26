@@ -132,6 +132,9 @@ void main() {
     await _until(() => screen.heard.length == 2, 'the TV’s second file');
     expect(await tv.save(), isTrue);
 
+    expect(phone.playing, isFalse);
+    phone.toggle();
+    expect(tv.playing, isFalse);
     ear.hear(5);
     expect(await phone.save(), isFalse);
     expect(phone.elsewhere?.device, 'Living room');
