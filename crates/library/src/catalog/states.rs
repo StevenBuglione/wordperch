@@ -1,4 +1,5 @@
 pub(crate) mod library_place;
+mod measure;
 mod service;
 
 use std::collections::HashMap;
@@ -16,20 +17,16 @@ pub fn minutes_for(chars: i64) -> i32 {
 }
 
 pub fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<SectionWords>> {
-    db.prepare_cached(
-        "SELECT href, LENGTH(text),
-        CASE WHEN LENGTH(t) = 0 THEN 0 ELSE 1 + LENGTH(t) - LENGTH(REPLACE(REPLACE(REPLACE(t, ' ', ''), char(10), ''), char(9), '')) END
-        FROM (SELECT href, text, TRIM(text, ' ' || char(9) || char(10) || char(13)) AS t, rowid AS r FROM reading_resource WHERE edition_id=?)
-        ORDER BY r",
-    )?
-    .query_map([edition], |r| {
-        Ok(SectionWords {
-            href: r.get(0)?,
-            length: r.get::<_, Option<i64>>(1)?.unwrap_or(0).max(0),
-            words: r.get::<_, Option<i64>>(2)?.unwrap_or(0).max(0),
-        })
-    })?
-    .collect()
+    db.prepare_cached("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .query_map([edition], |r| {
+            let (length, words) = measure::measured(r.get_ref(1)?.as_bytes_or_null()?.unwrap_or_default());
+            Ok(SectionWords {
+                href: r.get(0)?,
+                length,
+                words,
+            })
+        })?
+        .collect()
 }
 
 fn int(value: i64) -> i32 {
@@ -209,6 +206,64 @@ pub fn reading_states(db: &Connection, principal: &str) -> rusqlite::Result<Hash
     reading_states_ordered(db, principal).map(|(states, _)| states)
 }
 
+pub fn reading_state(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<BookState>> {
+    let known = known_state(db, principal, book)?;
+    let finished = db
+        .query_row_cached(
+            "SELECT 1 FROM reader_book_mark WHERE principal_id=? AND mark=? AND book_id=?",
+            params![principal, "finished", book],
+            |_| Ok(()),
+        )
+        .optional()?;
+    Ok(match finished {
+        Some(()) => Some(BookState {
+            status: "finished",
+            percent: 100,
+            recency: known.map_or(0, |state| state.recency),
+            started_in: None,
+            estimate: false,
+        }),
+        None => known,
+    })
+}
+
+fn known_state(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<BookState>> {
+    let joined = db
+        .query_row_cached("SELECT 1 FROM work_alias WHERE alias=?", [book], |_| Ok(()))
+        .optional()?;
+    if joined.is_some() {
+        return Ok(None);
+    }
+    let started = db
+        .query_row_cached(
+            "SELECT 1 FROM reading_edition e JOIN reading_checkpoint c ON c.edition_id=e.id AND c.principal_id=?1 WHERE e.series_id=?2 OR e.series_id IN (SELECT alias FROM work_alias WHERE work_id=?2) LIMIT 1",
+            [principal, book],
+            |_| Ok(()),
+        )
+        .optional()?;
+    let summary = match started {
+        Some(()) => summaries(db, principal, &[book.to_owned()])?.remove(book),
+        None => None,
+    };
+    if let Some(summary) = summary.filter(|summary| summary.checkpoint) {
+        return Ok(Some(checkpoint_state(&summary)));
+    }
+    library_place::kept_of(db, principal, book)?
+        .filter(library_place::Kept::has_pages)
+        .map(|kept| library_state(db, principal, book, kept))
+        .transpose()
+}
+
+fn checkpoint_state(summary: &Summary) -> BookState {
+    BookState {
+        status: if summary.percent >= 99 { "finished" } else { "reading" },
+        percent: summary.percent,
+        recency: summary.recency,
+        started_in: None,
+        estimate: false,
+    }
+}
+
 pub fn opened(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(String, i64)>> {
     db.prepare_cached(
         "SELECT book, max(at) AS last FROM (
@@ -263,17 +318,7 @@ pub fn reading_states_ordered(
             continue;
         };
         put.push(id.clone());
-        let label = if summary.percent >= 99 { "finished" } else { "reading" };
-        states.insert(
-            id,
-            BookState {
-                status: label,
-                percent: summary.percent,
-                recency: summary.recency,
-                started_in: None,
-                estimate: false,
-            },
-        );
+        states.insert(id, checkpoint_state(summary));
     }
     let finished: Vec<String> = db
         .prepare_cached("SELECT book_id FROM reader_book_mark WHERE principal_id=? AND mark=? ORDER BY at DESC")?

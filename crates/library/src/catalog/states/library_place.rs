@@ -87,6 +87,20 @@ pub(super) fn all_kept(db: &Connection, principal: &str) -> rusqlite::Result<Vec
     Ok(newest)
 }
 
+pub(super) fn kept_of(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<Kept>> {
+    let copies: Vec<Kept> = db
+        .prepare_cached(
+            "SELECT b.book_id, p.connection_id, COALESCE(m.name,?3), p.pages_read, b.pages, p.last_read_at, p.anchor
+             FROM catalog_book b
+             CROSS JOIN catalog_progress p ON p.principal_id=?1 AND p.connection_id=b.connection_id AND p.upstream_series=b.upstream_series AND p.upstream_chapter=b.upstream_chapter
+             LEFT JOIN library_member m ON m.connection_id=p.connection_id
+             WHERE b.book_id IN (SELECT ?2 UNION SELECT alias FROM work_alias WHERE work_id=?2) AND p.pages_read > 0",
+        )?
+        .query_map(params![principal, book, FIRST_LIBRARY], |r| Kept::read(r).map(|(_, kept)| kept))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(copies.into_iter().max_by_key(Kept::at))
+}
+
 fn kept_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Vec<Kept>> {
     db.prepare_cached(
         "SELECT b.book_id, p.connection_id, COALESCE(m.name,?3), p.pages_read, b.pages, p.last_read_at, p.anchor
