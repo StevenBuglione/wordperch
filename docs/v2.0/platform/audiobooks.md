@@ -114,7 +114,22 @@ A phone or tablet with the app can keep a recording. The book's menu has "Keep o
 - A place is written to the device first and then sent. A place that couldn't be sent is sent when the server answers again, by the rule in [The place](#the-place): if another device is more than 30 seconds further on, that place stays and the player asks.
 - If the files changed on the server, the kept copy is fetched again on Wi-Fi. The old one plays until then.
 - Files are in the app's own folder, one folder for each recording, and are left out of the phone's backup. Signing out and removing the app's data delete them. Each recording belongs to one reader. Another reader on the same phone doesn't see it.
-- An iPhone stops the download while the app is in the background and goes on when it is opened again.
+- On an iPhone, iOS fetches the files, so a download goes on in another app and with the phone locked. See [below](#downloads-on-an-iphone).
+- Android freezes the app about a minute after it leaves the screen, and the download stands still until it is opened again. With the app in front and the screen off it went on for as long as we watched, 90 seconds on an emulator.
+
+### Downloads on an iPhone
+
+`SoundKeeper` hands each missing file to the phone (`SoundCarrier`) and decides everything else as before. `SoundFetch.swift` runs the background downloads, `SoundShelf.swift` holds the rules, and `SoundBridge.swift` connects both to the app.
+
+- **All files are handed over while the app is open**, up to ten at once, with two connections. iOS delays what an app orders from the background: in a simulator by 90 seconds, then by two minutes, and the delay grows. It also pauses by itself: of two equal runs with ten files, one had nine of them after 75 seconds, and the other stood still for 105 seconds in between. A recording of more than ten files is therefore slower while the phone is locked. Two connections are a request to iOS, not a promise. Over HTTP/2, which a proxy in front of the server may speak, iOS can fetch all ten through one connection.
+- **A file counts only if everything fits:** the status, the server's name, its mark (`ETag`) and the exact size. It is moved into the recording's folder at once. "Busy" or an error of the server is tried again after 30 seconds, then after longer, up to 15 minutes. iOS adds a wait of its own if the app isn't open. "Signed out" ends the order and keeps what is there.
+- **A half-saved file goes on where it ends**, with its mark. If the rest doesn't fit exactly, the file starts over. iOS's own way to continue is used only for files it fetched from the start, because it could join the wrong pieces otherwise.
+- **iOS itself refuses mobile data and personal hotspots.** A yes for one recording moves its files to a second session that may use them.
+- **Each file belongs to a reader and a recording.** Signing out, another reader and "Stop" end the downloads. Before a file is stored, the phone checks that this reader is still signed in and still wants the recording.
+- The session cookie is in the Keychain for as long as files are ordered, readable after the first unlock and only on this device.
+- **Finishing needs no connection.** When every file has its full size, the recording is kept. If the server has a newer version, the next look at it finds that out, and the new files are fetched on Wi-Fi.
+
+If the reader closes the app by swiping it away, iOS ends its downloads. They go on when the app is opened again.
 
 ## In the reader's own data
 
@@ -126,7 +141,8 @@ A phone or tablet with the app can keep a recording. The book's menu has "Keep o
 
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
-- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart` in `apps/flutter`.
+- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/carried_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart` in `apps/flutter`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
 - `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and presses the buttons on its lock screen. It has not passed yet: on 26 December 2026 macOS 27.3 didn't let Xcode 26.6 start its test service, so no interface test could run there. The iPhone's lock screen is unchecked until that Mac has a newer Xcode.
+- `tools/dev/verify-ios-sounds`, on the Mac under its lock, checks the rules of the iPhone's downloads. With a simulator type and runtime, it also runs the real downloader in a disposable simulator against a slow server on that Mac: another app in front, a half-saved file, a busy server, a closed app, a signed-out reader and another reader. A simulator can't be locked and has no mobile data, so those need an iPhone.
 - The test files are generated tones: see [the fixtures](../../../tests/fixtures/README.md).
