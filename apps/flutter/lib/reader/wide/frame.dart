@@ -8,6 +8,7 @@ import '../../ui/top_middle.dart';
 import '../dock_scroll.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
+import '../portrait_dock.dart';
 import '../primary_bar.dart';
 import 'keys.dart';
 import 'room.dart';
@@ -59,6 +60,9 @@ class WideFrame extends StatelessWidget {
     child: FocusTraversalGroup(child: child),
   );
 
+  static double _rest(double floor, double bare, [double above = 2]) =>
+      floor > 0 ? floor + above : bare;
+
   Widget _frame(BuildContext context) {
     final around = MediaQuery.of(context);
     final room = WideRoom(around.size.width);
@@ -82,7 +86,9 @@ class WideFrame extends StatelessWidget {
               : math.max(0.0, around.size.height - box.maxHeight - clock);
           final pad = clock > 0 ? 0.0 : 14.0;
           final first = (whole ? clock : 0.0) + pad;
-          final foot = clock > 0 ? (whole ? screen.bottom : 0.0) + 2 : 18.0;
+          final floor = clock > 0 ? PortraitDock.floor(screen.bottom) : 0.0;
+          final typing = around.viewInsets.bottom > 0;
+          final foot = typing ? 6.0 : _rest(floor, 18) - below;
           final edge = WideRoom.side(width);
           return Stack(
             fit: StackFit.expand,
@@ -140,7 +146,7 @@ class WideFrame extends StatelessWidget {
                           start: WideRoom.inset,
                           width: menu,
                           top: clock > 0 ? first : WideRoom.inset,
-                          bottom: clock > 0 ? foot - 2 : WideRoom.inset,
+                          bottom: _rest(floor, WideRoom.inset, 0) - below,
                           child: _turn(
                             2,
                             WideMenu(nav, name: session.reader.name),

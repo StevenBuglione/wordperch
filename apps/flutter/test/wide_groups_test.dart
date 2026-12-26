@@ -3,16 +3,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/reader/chats/page.dart';
+import 'package:wordperch_playground/reader/collection_chrome.dart';
 import 'package:wordperch_playground/reader/collection_page.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/front/author_page.dart';
 import 'package:wordperch_playground/reader/front/authors_list.dart';
 import 'package:wordperch_playground/reader/front/groups_page.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
+import 'package:wordperch_playground/reader/front/pushed_page.dart';
 import 'package:wordperch_playground/reader/front/series_page.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
+import 'package:wordperch_playground/reader/resume_strip.dart';
 import 'package:wordperch_playground/reader/wide/ask_field.dart';
 import 'package:wordperch_playground/reader/wide/frame.dart';
+import 'package:wordperch_playground/reader/wide/room.dart';
+import 'package:wordperch_playground/reader/wide/tabs.dart';
 
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
@@ -125,6 +130,31 @@ void main() {
       },
     ),
   );
+
+  for (final (window, edges) in const [
+    (Size(834, 1194), FakeViewPadding(top: 24, bottom: 20)),
+    (Size(1440, 900), FakeViewPadding.zero),
+  ]) {
+    testWidgets(
+      'the menu and the book bar stay put when a page opens at $window',
+      (tester) =>
+          PhoneTour.run(tester, screen: window, edges: edges, (tour) async {
+            Rect at(Type part) => tester.getRect(find.byType(part).last);
+            final menu = window.width > 1400 ? WideMenu : WideTabs;
+            if (window.width > 1400) wideMenu.value = true;
+            addTearDown(() => wideMenu.value = null);
+            await tour.visit(['library']);
+            await tour.settle(20);
+            final before = [at(ResumeStrip), at(menu)];
+            final shelf = tester.element(find.byType(FrontLibrary));
+            await tour.show(
+              CollectionDock.browse(shelf, const PushedPage(SizedBox.expand())),
+            );
+            expect(find.byType(WideFrame).hitTestable(), findsOneWidget);
+            expect([at(ResumeStrip), at(menu)], before);
+          }),
+    );
+  }
 
   testWidgets(
     'authors stand two abreast where there is room',

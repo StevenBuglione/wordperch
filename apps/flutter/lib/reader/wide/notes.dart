@@ -60,7 +60,7 @@ class _NoteCard extends StatelessWidget {
     final place = [
       if (named && note.book.isNotEmpty) note.book,
       if (note.location.isNotEmpty) note.location,
-      if (note.time > 0) sayDay(context, note.time),
+      if (note.time > 0) sayDay(context, note.time * 1000),
     ].join('  ·  ');
     return FrontPanel(
       [marked, own, place].where((line) => line.isNotEmpty).join(', '),

@@ -573,17 +573,19 @@ class _BookDetails extends State<BookDetails> {
     }
     if (displayOf(source).couch) return BookGuide(v);
     final id = v.series['id'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 28,
-      children: [
-        if (v.canRead && v.book.loan == null && session.downloads != null)
-          KeepBook(
+    final kept = v.canRead && v.book.loan == null && session.downloads != null
+        ? KeepBook(
             session.downloads!,
             v.book,
             keep: answers.keep,
             key: ValueKey((v.book.id, menuRevision)),
-          ),
+          )
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 28,
+      children: [
+        if (!told) ?kept,
         BookInformation(
           v,
           told: told,
@@ -598,6 +600,7 @@ class _BookDetails extends State<BookDetails> {
                   providerId(id),
                 ),
         ),
+        if (told) ?kept,
         if (v.canRead &&
             v.book.loan == null &&
             !session.offline &&
