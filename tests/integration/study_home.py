@@ -98,6 +98,30 @@ def saved_study(*, with_position=False, keep_place=True):
             demo.stop(process)
 
 
+def scroll_to(page, control):
+    """Bring something further down the page into view. Flutter adds a row only when it comes near."""
+    size = page.viewport_size
+    page.wait_for_timeout(900)
+    for _ in range(12):
+        if control.count():
+            break
+        page.mouse.move(size["width"] / 2, size["height"] / 2)
+        page.mouse.wheel(0, 300)
+        page.wait_for_timeout(350)
+    control.wait_for()
+    page.wait_for_timeout(350)
+
+
+def open_saved(page, body, press):
+    """Open a saved note through the Notebook's list of all of them."""
+    for name in (re.compile("^" + WORDS.readerNotebook), re.compile("^" + WORDS.pagesAll),
+                 re.compile("^" + re.escape(body))):
+        step = page.get_by_role("button", name=name).first
+        scroll_to(page, step)
+        press(step)
+    page.get_by_role("heading", name=body, exact=True).wait_for()
+
+
 def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False):
     # WebKit keeps the screen's short edge across resizes. A resized phone remains a phone.
     screen = dict(width=sizes[0][0], height=sizes[0][1])
@@ -127,10 +151,10 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         def button(name):
             return page.get_by_role("button", name=name)
 
-        def upright_phone(width, height):
-            return screen["width"] < 600 and height > width
+        def sideways_phone(width, height):
+            return screen["width"] < 600 and width > height
 
-        button("Notebook" if upright_phone(*sizes[0]) else "1 card due").first.wait_for()
+        button(WORDS.readerNotebook).first.wait_for()
         for width, height in sizes:
             page.set_viewport_size(dict(width=width, height=height))
             page.wait_for_timeout(550)
@@ -140,8 +164,8 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
                 page.wait_for_timeout(600)
             capture(str(width))
             shortcuts = ["1 card due", "Saved explanation", "Saved recap"]
-            if upright_phone(width, height):
-                # An upright phone's Home has no study shortcuts. The Notebook has them.
+            if not sideways_phone(width, height):
+                # Only a phone held sideways has study shortcuts on Home. Everywhere else the Notebook has them.
                 assert not any(button(label).count() for label in shortcuts), (width, height)
                 shortcuts = []
             for label in shortcuts:
@@ -155,26 +179,17 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
                 page.mouse.wheel(0, -1000)
                 page.wait_for_timeout(500)
 
+        # The card that is due waits in the Notebook, whatever the window.
+        button(WORDS.readerNotebook).first.click(force=True)
+        button(re.compile(re.escape(WORDS.pagesWorthOne))).first.wait_for()
         for label, body in [("Saved recap", RECAP), ("Saved explanation", EXPLANATION)]:
             # A saved item opens in the Notebook, so each one starts from Home.
             if page.url != wp.origin + "/reader/#/":
                 page.goto(wp.origin + "/reader/#/")
-                if upright_phone(*sizes[-1]):
-                    # The Notebook tab keeps its open page, so start over.
-                    page.reload()
-                    accessible(page)
-            steps = [button(label)]
-            if upright_phone(*sizes[-1]):
-                steps = [button("Notebook").first, button(re.compile("^All highlights and notes")).first,
-                         button(re.compile("^" + re.escape(body))).first]
-            for step in steps:
-                step.wait_for()
-                page.wait_for_timeout(350)
-                if touch:
-                    step.tap(force=True)
-                else:
-                    step.click(force=True)
-            page.get_by_role("heading", name=body, exact=True).wait_for()
+                # The Notebook tab keeps its open page, so start over.
+                page.reload()
+                accessible(page)
+            open_saved(page, body, lambda step: step.tap(force=True) if touch else step.click(force=True))
             button("Read passage").wait_for()
             page.wait_for_timeout(350)
             capture(f"{sizes[0][0]}-{label.split()[1]}")
@@ -251,7 +266,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         page.get_by_text("No model connected", exact=False).first.wait_for()
         assert not button("ChatGPT").count()
         # A page under Models and privacy opens and comes back without writing anything.
-        listing = "Requests and costs" if sizes[0][0] < 600 else "Recent activity"
+        listing = WORDS.phoneAiRequests
         activate(button(listing).first)
         empty = page.get_by_text(WORDS.settingsNoRecentRequests, exact=True)
         empty.wait_for()
@@ -356,7 +371,9 @@ def check_book_privacy(page, wp, reader, book, capture):
     def stale_tab(route):
         route.continue_(headers={**route.request.headers, "x-wordperch-reader": "someone-else"})
 
-    privacy = page.get_by_role("switch", name=WORDS.optionsPrivacyKeepPrivate)
+    # The page of settings and the picker of a model name the same switch differently.
+    privacy = page.get_by_role("switch", name=re.compile("|".join(
+        re.escape(name) for name in (WORDS.optionsPrivacyKeepPrivate, WORDS.libraryMenuKeepPrivate))))
     picker = button("Sources only").first
     back = page.get_by_role("button", name=WORDS.commonBack, exact=True)
     path = f"me/books/{book}/intelligence"
@@ -381,10 +398,7 @@ def check_book_privacy(page, wp, reader, book, capture):
     page.goto(wp.origin + "/reader/#/")
     page.reload()
     accessible(page)
-    button("Saved explanation").wait_for()
-    page.wait_for_timeout(350)
-    activate(button("Saved explanation"))
-    page.get_by_role("heading", name=EXPLANATION, exact=True).wait_for()
+    open_saved(page, EXPLANATION, activate)
     page.wait_for_timeout(350)
     activate(page.get_by_role("tab", name=WORDS.aiFeatureExplain, exact=True))
     picker.wait_for()
@@ -394,16 +408,16 @@ def check_book_privacy(page, wp, reader, book, capture):
     open_settings(page, activate)
     page.get_by_text("Your profile changed.", exact=False).first.wait_for()
     page.wait_for_timeout(350)
-    assert not privacy.count() and not button("Recent activity").count()
+    assert not privacy.count() and not button(WORDS.phoneAiRequests).count()
     capture("profile-changed")
     page.unroute_all()
     leave_settings()
     open_settings(page, activate)
     privacy.wait_for()
     with page.expect_response("**/me/intelligence/usage") as usage:
-        activate(button("Recent activity"))
+        activate(button(WORDS.phoneAiRequests))
     assert usage.value.ok and usage.value.request.headers.get("x-wordperch-reader") == person
-    page.get_by_role("heading", name=WORDS.settingsRecentActivity, exact=True).wait_for()
+    page.get_by_role("heading", name=WORDS.phoneAiRequests, exact=True).wait_for()
     page.go_back()
     privacy.wait_for()
     assert privacy.get_attribute("aria-checked") == "false"
@@ -420,11 +434,11 @@ def check_book_privacy(page, wp, reader, book, capture):
     leave_settings()
     open_private_picker()
     capture("private-book")
-    assert not button("Models and privacy").count()
+    assert not button(WORDS.settingsIntelligenceSummary).count()
     assert page.url == wp.origin + "/reader/#/notebook"
     assert privacy.get_attribute("aria-checked") == "true"
     activate(privacy)
-    confirm = button("Use usual settings")
+    confirm = button(WORDS.optionsPrivacyUseUsual)
     confirm.wait_for()
     page.wait_for_timeout(350)
     capture("privacy-confirm")
@@ -468,7 +482,7 @@ def check_book_privacy(page, wp, reader, book, capture):
         assert confirm.is_visible() and privacy.get_attribute("aria-checked") == "true"
         assert len(changes) == 3
         capture(f"privacy-resize-{width}")
-    retry = button("Check privacy")
+    retry = button(WORDS.optionsPrivacyCheck)
     with (answered(page, "**/" + path, lambda route: route.abort()) as change,
           answered(page, "**/" + lookup, lambda route: route.abort()) as recovery):
         activate(confirm)
