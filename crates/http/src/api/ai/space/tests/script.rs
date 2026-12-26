@@ -25,6 +25,7 @@ pub(in crate::api) enum Step {
     Think(Vec<&'static str>),
     Private(&'static str),
     OwnNotes,
+    TakenBack,
     Held(&'static str, Value),
     Fill(Value),
     Hang,
@@ -71,6 +72,7 @@ fn whole(request: &TaskRequest) -> String {
 pub(in crate::api) struct Script {
     pub(in crate::api) steps: Mutex<VecDeque<Step>>,
     pub(in crate::api) asked: Mutex<Vec<Asked>>,
+    pub(in crate::api) readied: Mutex<Vec<String>>,
     pub(in crate::api) told: Mutex<Vec<Value>>,
     pub(in crate::api) token: Mutex<String>,
     pub(in crate::api) reached: Notify,
@@ -130,6 +132,16 @@ impl Scripted {
                     .unwrap();
                 String::new()
             }
+            Step::TakenBack => {
+                let store = self.api.upgrade().unwrap().store().unwrap();
+                store
+                    .write(|tx| {
+                        tx.execute("UPDATE display_device SET own_ai=0", [])
+                            .map_err(wordperch_store::Error::from)
+                    })
+                    .unwrap();
+                String::new()
+            }
             Step::Hang => {
                 self.script.reached.notify_one();
                 std::future::pending().await
@@ -183,6 +195,11 @@ impl AccountProvider for Scripted {
 
     fn disconnect<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
         Box::pin(async { Ok(Disconnection::Removed) })
+    }
+
+    fn stand_by(&self, reader: &str) {
+        let readied = format!("{} for {reader}", self.declaration.id);
+        self.script.readied.lock().unwrap().push(readied);
     }
 
     fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {

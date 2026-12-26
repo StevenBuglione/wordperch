@@ -9,6 +9,7 @@ import '../ask_controller.dart';
 import '../chat/message.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'ai_off.dart';
 import 'ask_bar.dart';
 import 'panes.dart';
 import 'phone_input.dart';
@@ -109,6 +110,8 @@ class CouchOpening extends StatelessWidget {
                       ),
                       focusNode: first,
                     )
+                  : !session.lendsAi
+                  ? CouchAiOff(focusNode: first)
                   : CouchAsk(
                       about,
                       ideas: book == null

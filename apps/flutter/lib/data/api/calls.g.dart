@@ -96,6 +96,10 @@ final class ApiCalls {
     return _decode(() => AiModels.fromJson(_json(reply) as Json));
   }
 
+  Future<void> readyMeAi({required AiModelChoice body, String? reader}) async {
+    await api.call(Operation.readyMeAi, body: body.toJson(), reader: reader);
+  }
+
   Future<AiModelFavorites> readerAiModelFavorites({required AiModelFavorites body, String? reader}) async {
     final reply = await api.call(Operation.readerAiModelFavorites, body: body.toJson(), reader: reader);
     return _decode(() => AiModelFavorites.fromJson(_json(reply) as Json));
@@ -1012,6 +1016,10 @@ final class ApiCalls {
 
   Future<void> setDisplayAskFirst({required String id, required DisplayAskFirst body, String? reader}) async {
     await api.call(Operation.setDisplayAskFirst, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> setDisplayAi({required String id, required DisplayAi body, String? reader}) async {
+    await api.call(Operation.setDisplayAi, path: {'id': id}, body: body.toJson(), reader: reader);
   }
 
   Future<AgentOffer> askForAgentAccess({required AgentAsk body, String? reader}) async {

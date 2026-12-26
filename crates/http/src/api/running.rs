@@ -87,6 +87,7 @@ impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sql
     }
 
     fn evidence(&self, db: &Connection) -> Result<()> {
+        super::tv::lent::lent::<S>(db, self.reader.device.as_deref())?;
         S::AiAsking::check_scope::<Ports<S>>(
             db,
             &self.reader.grant.id,

@@ -8,8 +8,11 @@ import '../ui/expand_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
 import 'components.dart';
+import 'front/about_sheet.dart';
+import 'front/series_order.dart';
 import 'i18n/language.dart';
 import 'i18n/language_names.dart';
+import 'notes/placed.dart';
 
 class BookSynopsis extends StatelessWidget {
   const BookSynopsis(
@@ -26,6 +29,17 @@ class BookSynopsis extends StatelessWidget {
   Widget build(BuildContext context) {
     final summary = (detail.about['summary'] as String?)?.trim();
     if (summary == null || summary.isEmpty) return const SizedBox.shrink();
+    if (SeriesOrder.before(detail) case final earlier?) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+        child: HiddenBlurb(
+          detail.book.title,
+          summary,
+          earlier: earlier,
+          size: PhoneText.body,
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       child: AnimatedSize(
@@ -231,13 +245,21 @@ class BookInformation extends StatelessWidget {
       spacing: phone ? 0 : 8,
       children: [
         if (!told) ...[
-          text(
-            about['summary'] as String? ?? w.libraryBookNoDescription,
-            phone ? 18 : 16,
-            height: phone ? 1.38 : 1.5,
-            tracking: phone ? -.25 : 0,
-            phone: PhoneText.body,
-          ),
+          switch ((about['summary'] as String?, SeriesOrder.before(detail))) {
+            (final summary?, final earlier?) => HiddenBlurb(
+              detail.book.title,
+              summary,
+              earlier: earlier,
+              size: PhoneText.body,
+            ),
+            (final summary, _) => text(
+              summary ?? w.libraryBookNoDescription,
+              phone ? 18 : 16,
+              height: phone ? 1.38 : 1.5,
+              tracking: phone ? -.25 : 0,
+              phone: PhoneText.body,
+            ),
+          },
           gap(phone ? 22 : 2),
         ],
         if (people.isNotEmpty)
@@ -312,7 +334,10 @@ class BookNotes extends StatelessWidget {
         for (final note in detail.notes)
           Builder(
             builder: (c) {
-              final chapter = note['chapter'] as String? ?? '';
+              final chapter = placeLabel(
+                c.words,
+                note['chapter'] as String? ?? '',
+              );
               final quote = note['quote'] as String?;
               final raw = note['body'] as String? ?? '';
               final words = raw == quote ? null : noteWords(raw);

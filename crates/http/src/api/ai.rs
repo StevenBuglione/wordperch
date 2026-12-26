@@ -15,7 +15,7 @@ use wordperch_providers_api::readers::ReaderProviders as _;
 use wordperch_providers_api::routes::AccountRoute as _;
 
 use super::Api;
-use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trusted, untrusted};
+use super::account::{Call, Private, Stop, act, early, finish, id_in, no_content, token, trusted, untrusted};
 use super::support::private;
 use crate::Services;
 use crate::api::access::Token;
@@ -28,7 +28,7 @@ use space::{correct_route, forget_all_route, forget_route, space_route};
 use threads::{change_route, create_route, delete_route, send_route, stop_route, thread_route, threads_route};
 use tokio::io::AsyncWriteExt as _;
 use wordperch_intelligence_api::catalog;
-use wordperch_intelligence_api::tasks::model::Event;
+use wordperch_intelligence_api::tasks::model::{Event, ModelChoice};
 use wordperch_intelligence_api::tasks::wire::{self, Mode, Wire};
 use wordperch_providers_api::AccountStatus;
 use wordperch_store::Error;
@@ -54,6 +54,7 @@ pub(super) enum Route {
     Threads { display: bool },
     Create { display: bool },
     Models { display: bool },
+    Ready,
     Favorites { display: bool },
     Thread { id: String, display: bool },
     Change { id: String, display: bool },
@@ -89,6 +90,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "threads") => Route::Threads { display },
         (&Method::POST, "threads") => Route::Create { display },
         (&Method::GET, "models") => Route::Models { display },
+        (&Method::POST, "ready") if !display => Route::Ready,
         (&Method::PUT, "models/favorites") => Route::Favorites { display },
         (method, rest) if !display && rest.starts_with("books/") => {
             let (book, part) = rest.strip_prefix("books/")?.split_once('/')?;
@@ -150,6 +152,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Threads { display } => threads_route(api, &call.parts, display).await,
         Route::Create { display } => create_route(api, &mut call, display).await,
         Route::Models { display } => models_route(api, &call.parts, display).await,
+        Route::Ready => ready_route(api, &mut call).await,
         Route::Favorites { display } => favorites_route(api, &mut call, display).await,
         Route::Thread { id, display } => thread_route(api, &call.parts, id, display).await,
         Route::Change { id, display } => change_route(api, &mut call, id, display).await,
@@ -468,6 +471,18 @@ async fn favorites_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, displa
     let favorites = input.favorites.clone();
     on_threads(api, move |t| t.favor(&reader, &favorites)).await?;
     Ok(reply(&input))
+}
+
+async fn ready_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
+    trust(api, &call.parts)?;
+    let (reader, _) = reader_id(api, &call.parts, false).await?;
+    let opened: ModelChoice = call.json(1024, "invalid_preferences").await.map_err(again)?;
+    for route in super::running::routes_for(api, &reader).await? {
+        if route.choice_id() == opened.account {
+            route.connections().stand_by(&reader);
+        }
+    }
+    Ok(no_content())
 }
 
 async fn admin_route<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {

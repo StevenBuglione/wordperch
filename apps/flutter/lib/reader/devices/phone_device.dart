@@ -142,6 +142,8 @@ class _PhoneDevice extends State<PhoneDevice> {
             onTap: busy ? null : test,
           ),
         ]),
+      if (tv && widget.session.reader.canAsk)
+        TvAiGroup(widget.session, device.id),
       PhoneGroup([
         SettingsItem(
           tv ? w.settingsDisconnect : w.settingsSignOut,

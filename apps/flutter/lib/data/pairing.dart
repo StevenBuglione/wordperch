@@ -35,14 +35,19 @@ class Pairing {
     Operation.reviewDisplayPairing,
     body: DisplayApproval(code: _code(code)).toJson(),
   );
-  Future<void> approve(String id, String code, {bool askFirst = false}) =>
-      ApiCalls(api).approveDisplayPairing(
-        id: id,
-        body: DisplayApproval(
-          code: _code(code),
-          askFirst: askFirst ? true : null,
-        ),
-      );
+  Future<void> approve(
+    String id,
+    String code, {
+    bool askFirst = false,
+    bool? ai,
+  }) => ApiCalls(api).approveDisplayPairing(
+    id: id,
+    body: DisplayApproval(
+      code: _code(code),
+      askFirst: askFirst ? true : null,
+      ai: ai,
+    ),
+  );
 
   Future<List<Json>> devices() async =>
       (jsonDecode(utf8.decode((await api.call(Operation.listDisplays)).bytes))

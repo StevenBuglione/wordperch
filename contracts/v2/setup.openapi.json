@@ -307,6 +307,22 @@
         "x-wordperch-display": "displayAiModels"
       }
     },
+    "/api/v2/me/ai/ready": {
+      "post": {
+        "operationId": "readyMeAi",
+        "description": "Says that a chat with this account is open, so the server can start the part of the sandbox that depends on no question and look at the sign-in. Nothing is asked of the account's company and nothing is charged. A reader has at most one of these waiting, and it goes when no question uses it. The reply is the same when there is nothing to prepare: the account is unknown, signed out or not agreed to.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiModelChoice"}}}
+        },
+        "responses": {
+          "204": {"description": "Heard"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/ai/models/favorites": {
       "put": {
         "operationId": "readerAiModelFavorites",
@@ -4277,6 +4293,28 @@
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayAskFirst"}}}
+        },
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/devices/{id}/ai": {
+      "put": {
+        "operationId": "setDisplayAi",
+        "description": "Whether this TV may use this reader's own AI account. Turned off, an answer the TV is waiting for stops too.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayAi"}}}
         },
         "responses": {
           "204": {"description": "Done"},
@@ -18675,6 +18713,7 @@
           }
         }
       },
+      "DisplayAi": {"type": "object", "required": ["on"], "properties": {"on": {"type": "boolean"}}},
       "DisplayApproval": {
         "type": "object",
         "required": ["code"],
@@ -18683,6 +18722,10 @@
           "askFirst": {
             "type": "boolean",
             "description": "Ask this reader on their phone each time before the TV shows their things again."
+          },
+          "ai": {
+            "type": "boolean",
+            "description": "The reader lets this TV use their own AI account. Left out, the TV can't."
           }
         }
       },
@@ -18798,6 +18841,10 @@
           "permissions": {
             "oneOf": [{"$ref": "#/components/schemas/ReaderPermissions"}, {"type": "null"}],
             "description": "What the owner lets this TV's reader do. Only in the TV's own GET /api/v2/display."
+          },
+          "ai": {
+            "type": "boolean",
+            "description": "Only in the answer to a phone that reviews a TV's code: how its Use my AI switch starts. On when the reader has an AI account and none that is paid by use."
           }
         }
       },
@@ -18986,6 +19033,10 @@
           "changed": {
             "type": "string",
             "description": "Where this reader's changes stand. Read an open page again when it differs from the last one. Send it back as known to be answered as soon as it changes."
+          },
+          "ai": {
+            "type": "boolean",
+            "description": "Whether this reader lets this TV use their own AI account. While it is false, everything that would ask it answers 403 tv_ai_off."
           }
         }
       },
@@ -19516,6 +19567,10 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "The libraries `arriving` is about, by name. Left out when the reader has only one library."
+          },
+          "silentForAWhile": {
+            "type": "boolean",
+            "description": "Whether the libraries `arriving` is about haven't answered for a minute or longer."
           },
           "featured": {"oneOf": [{"$ref": "#/components/schemas/HomeBook"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
@@ -23042,6 +23097,10 @@
           "askFirst": {
             "type": "boolean",
             "description": "The reader wants to be asked on their phone before this TV shows their things again."
+          },
+          "ai": {
+            "type": "boolean",
+            "description": "Whether the reader lets this TV use their own AI account. Change it with setDisplayAi."
           }
         }
       },
@@ -24124,6 +24183,10 @@
             "items": {"type": "string"},
             "description": "The libraries `arriving` is about, by name. Left out when the reader has only one library."
           },
+          "silentForAWhile": {
+            "type": "boolean",
+            "description": "Whether the libraries `arriving` is about haven't answered for a minute or longer."
+          },
           "letters": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/LetterAt"},
@@ -24465,6 +24528,10 @@
           },
           "paidBy": {"$ref": "#/components/schemas/PluginPayer"},
           "allowed": {"type": "boolean", "description": "Whether this reader agreed to send text to this destination"},
+          "notOnThisTv": {
+            "type": "boolean",
+            "description": "True for a TV that may not use this reader's own accounts, when they pay for this speaker. It isn't allowed there then."
+          },
           "wordTimes": {
             "type": "boolean",
             "description": "Whether some of its voices say when each word is spoken; absent from an older server"

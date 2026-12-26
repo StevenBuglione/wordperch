@@ -1,5 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/note_facts.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/notes/placed.dart';
+
+const _english = ReaderStrings('en'), _spanish = ReaderStrings('es');
 
 NoteFacts _note(
   String kind, {
@@ -29,7 +33,12 @@ void main() {
       'Mara hid the key.',
       'The harbour went dark.',
     ]);
-    expect(notes.map((n) => n.place).toSet(), {'Chapter 1  ·  The Lantern'});
+    expect(notes.map((n) => n.shelfIn(_english)).toSet(), {
+      'Chapter 1  ·  The Lantern',
+    });
+    expect(notes.map((n) => n.shelfIn(_spanish)).toSet(), {
+      'Capítulo 1  ·  The Lantern',
+    });
   });
 
   test('a highlight without a chapter is not called Highlight', () {
@@ -40,7 +49,7 @@ void main() {
       quote: 'The harbour went dark.',
     );
     expect(note.name, 'The harbour went dark.');
-    expect(note.place, 'The Lantern');
+    expect(note.shelfIn(_english), 'The Lantern');
   });
 
   test('a saved study note keeps the title it has', () {
@@ -51,7 +60,7 @@ void main() {
       body: '# Who lit the lamp\nMara did.',
     );
     expect(note.name, 'Who lit the lamp');
-    expect(note.place, 'The Lantern');
+    expect(note.shelfIn(_english), 'The Lantern');
   });
 
   test('a note of several lines is named by the first', () {
@@ -65,4 +74,18 @@ void main() {
     expect(spaced, endsWith('lantern…'));
     expect(_note('note', body: '灯' * 400).name, '${'灯' * 140}…');
   });
+
+  test(
+    'only the words the server makes up are put in the reader\'s language',
+    () {
+      expect(placeLabel(_spanish, 'Chapter 12'), 'Capítulo 12');
+      expect(placeLabel(_english, 'Chapter 12'), 'Chapter 12');
+      expect(
+        placeLabel(_spanish, 'Chapter 12: The Tide'),
+        'Chapter 12: The Tide',
+      );
+      expect(placeLabel(_spanish, 'The Tide'), 'The Tide');
+      expect(notePlace(_spanish, const {'chapter': 'text/one.xhtml'}), '');
+    },
+  );
 }

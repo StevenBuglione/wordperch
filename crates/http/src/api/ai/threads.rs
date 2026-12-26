@@ -52,6 +52,14 @@ pub(super) async fn threads_route<S: Services>(
     Ok(reply(&list))
 }
 
+async fn may_ask<S: Services>(api: &Arc<Api<S>>, token: Option<&Token>, display: bool) -> Result<(), Stop> {
+    if !display {
+        return Ok(());
+    }
+    let reader = super::super::catalog::reader(api, token.cloned(), display).await?;
+    super::super::tv::lent::may_ask(api, reader.device.as_deref()).await
+}
+
 pub(super) async fn create_route<S: Services>(
     api: &Arc<Api<S>>,
     call: &mut Call,
@@ -60,6 +68,7 @@ pub(super) async fn create_route<S: Services>(
     trust(api, &call.parts)?;
     let (reader, token) = reader_id(api, &call.parts, display).await?;
     let input: NewThread = call.json(4096, "invalid_ai_thread").await.map_err(again)?;
+    may_ask(api, token.as_ref(), display).await?;
     let title = match &input.book {
         Some(book) => {
             let opened = super::super::catalog::reader(api, token, display).await?;
@@ -174,6 +183,7 @@ pub(super) async fn send_route<S: Services>(
     let (reader, token) = reader_id(api, &call.parts, display).await?;
     let input: Outgoing = call.json(16_384, "invalid_question").await.map_err(again)?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
+    may_ask(api, token.as_ref(), display).await?;
     api.floor.wrote(&reader, &input.operation_id);
     let answerer = answers(Arc::clone(api), token, display);
     let ids = account_ids(api, &reader).await?;

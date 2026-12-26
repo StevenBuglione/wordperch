@@ -75,7 +75,10 @@ class _VoicesState extends State<VoiceChoices> {
                 onPressed: () => agree(speaker, allowed: true),
                 child: Text(w.listenServerAllow),
               )
-            else
+            else if (speaker.notOnThisTv) ...[
+              note(w.tvAiOff),
+              note(w.tvAiOffHow),
+            ] else
               note(w.listenServerElsewhere),
           ] else ...[
             Pending(

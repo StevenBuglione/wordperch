@@ -134,6 +134,9 @@ class ChatDesk extends ChangeNotifier {
   bool _wasAnswering = false;
   bool _chose = false, _moving = false, _recalled = false;
   double spot = 0;
+  int _screens = 0;
+  ({String account, DateTime at})? _readied;
+  static const _stillReady = Duration(minutes: 1);
   static const _most = 12;
   final _moments = <String, _Moment>{};
   String _key = '';
@@ -178,13 +181,38 @@ class ChatDesk extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
+  void shown() {
+    _screens++;
+    getReady();
+  }
+
+  void hidden() => _screens--;
+
+  void getReady() {
+    final model = chat.selected;
+    if (_closed || _screens == 0 || offline || answering) return;
+    if (model == null || !model.enabled) return;
+    final now = DateTime.now();
+    if (_readied case (
+      :final account,
+      :final at,
+    ) when account == model.id.account && now.difference(at) < _stillReady) {
+      return;
+    }
+    _readied = (account: model.id.account, at: now);
+    unawaited(chat.remote.ready(model.id));
+  }
+
   void turnAway() {
     if (!focus.hasFocus) return;
     focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
   }
 
   void _focused() {
-    if (focus.hasFocus) writing.value = true;
+    if (focus.hasFocus) {
+      writing.value = true;
+      getReady();
+    }
     _publish();
   }
 
@@ -432,6 +460,7 @@ class ChatDesk extends ChangeNotifier {
       scheduleMicrotask(_next);
     }
     _wasAnswering = answering;
+    getReady();
     _publish();
   }
 

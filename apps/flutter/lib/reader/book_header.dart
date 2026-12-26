@@ -13,6 +13,7 @@ import 'chapter_name.dart';
 import 'components.dart';
 import 'cover_stage.dart';
 import 'front/reading_length.dart';
+import 'front/series_order.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listening/recorded_line.dart';
@@ -221,7 +222,9 @@ class BookHeading extends StatelessWidget {
                   heightFactor: 1,
                   child: seriesLink,
                 )
-              : tv && detail.about['summary'] is String
+              : tv &&
+                    detail.about['summary'] is String &&
+                    SeriesOrder.before(detail) == null
               ? text(
                   detail.about['summary'] as String,
                   26,

@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart' show Json;
 import '../../data/discovery.dart';
 import '../../data/reader_lookup.dart';
+import '../../domain/ai_problems.dart';
 import '../../domain/reader_citation.dart';
 import '../../kit.dart';
 import '../chapter_name.dart';
@@ -14,6 +16,7 @@ import '../i18n/language.dart';
 import '../listen_controller.dart';
 import '../reading_session.dart';
 import '../xray_person.dart' show Mentions, Moment, Question, XrayTarget;
+import 'ai_off.dart';
 import 'panes.dart';
 import 'rows.dart';
 
@@ -23,12 +26,14 @@ class CouchXray extends StatefulWidget {
     this.reader, {
     this.name,
     this.listening,
+    this.lent,
     super.key,
   });
   final ReaderLookup lookup;
   final ReadingSession reader;
   final String? name;
   final ListenController? listening;
+  final ValueListenable<bool>? lent;
 
   @override
   State<CouchXray> createState() => _CouchXrayState();
@@ -128,6 +133,7 @@ class _CouchXrayState extends State<CouchXray> {
                   widget.lookup,
                   name,
                   person,
+                  lent: widget.lent,
                   reader: widget.reader,
                   see: _see,
                   node: _node,
@@ -236,10 +242,12 @@ class _Person extends StatefulWidget {
     required this.see,
     required this.node,
     required this.ask,
+    required this.lent,
   });
   final ReaderLookup lookup;
   final String name;
   final Json person;
+  final ValueListenable<bool>? lent;
   final ReadingSession reader;
   final ValueChanged<String> see;
   final FocusNode Function(String name) node;
@@ -284,7 +292,10 @@ class _PersonState extends State<_Person> {
         _notice = words.readerXrayUnverified;
       }
     } on Object catch (e) {
-      if (mounted && _request == pending) _notice = humanError(e);
+      if (mounted && _request == pending) {
+        final problem = humanError(e);
+        _notice = problem == aiNotOnThisTv ? null : problem;
+      }
     } finally {
       if (mounted && _request == pending) setState(() => _request = null);
     }
@@ -369,12 +380,17 @@ class _PersonState extends State<_Person> {
             ),
           ),
         if (_about == null && _notice == null && offer != null)
-          CouchRow(
-            _request == null
-                ? words.readerXrayDescribe
-                : words.readerXrayPreparing,
-            () => unawaited(_describe(offer)),
-            icon: Icons.auto_awesome_outlined,
+          ListenableBuilder(
+            listenable: Listenable.merge([widget.lent]),
+            builder: (context, _) => widget.lent?.value ?? true
+                ? CouchRow(
+                    _request == null
+                        ? words.readerXrayDescribe
+                        : words.readerXrayPreparing,
+                    () => unawaited(_describe(offer)),
+                    icon: Icons.auto_awesome_outlined,
+                  )
+                : const CouchAiOff(),
           ),
         CouchRow(
           words.readerXrayAskAbout,

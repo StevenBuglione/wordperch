@@ -16,6 +16,8 @@ from unified_library import add, link, upstream
 EACH_ANSWER = 4
 # The app gives up on a request after 30 seconds.
 APP_PATIENCE = 30
+# A library known to be silent holds a page up for a second at most (#388).
+BESIDE_A_SILENT_ONE = 2.5
 
 
 def look(wp, session, path):
@@ -28,6 +30,12 @@ def look(wp, session, path):
         len(page["books"]),
     )
     return page
+
+
+def held_up(wp, session, path):
+    begun = monotonic()
+    page = look(wp, session, path)
+    return page, monotonic() - begun
 
 
 def titles(page):
@@ -112,7 +120,14 @@ def silent_after_its_first_sync(library, wp, invite, owner, _state):
     library.wait = 12
     for path in ("home", "books"):
         page = look(wp, session, path)
-        assert page["books"] or page["arriving"] == "slow", page
+        assert page["books"] or page["arriving"] in ("loading", "slow"), page
+    # The server gives up on the library after 10 seconds, in the background.
+    sleep(10)
+    for path in ("home", "books") * 4:
+        page, took = held_up(wp, session, path)
+        assert page["arriving"] == "slow", page
+        assert took < BESIDE_A_SILENT_ONE, (path, took)
+        sleep(1)
     library.wait = 0
     until_shown(wp, session, "books", library.name, 30)
     print("A library that stops answering is called slow, never empty")
@@ -135,6 +150,11 @@ def one_of_two_silent(library, wp, invite, owner, _state):
             assert titles(page) == {other.name}, page
             assert page["arriving"] == "slow", page
             assert page["arrivingFrom"] == [library.name], page
+        for path in ("home", "books") * 6:
+            page, took = held_up(wp, session, path)
+            assert titles(page) == {other.name}, page
+            assert took < BESIDE_A_SILENT_ONE, (path, took)
+            sleep(1)
         library.wait = EACH_ANSWER
         until_shown(wp, session, "books", library.name, 60)
         for path in ("home", "books"):

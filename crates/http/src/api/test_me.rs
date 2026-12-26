@@ -19,6 +19,7 @@ use super::catalog::{Reader, reader};
 use super::filling::{self, Asking, Owned, stream};
 use super::prepare::contents;
 use super::support::{json, private};
+use super::tv::lent;
 use crate::{Ports, Services};
 
 mod judging;
@@ -147,7 +148,10 @@ async fn show<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String, displ
     let title = with_book_titled(api, &reader, &book).await?;
     let mut look = look(api, &reader.grant.id, (&book, &title)).await?;
     let judges = match &look.owned {
-        Some(owned) => filling::choice(api, owned, judging::TASK).await?.is_some(),
+        Some(owned) => {
+            let lent = lent::may_ask(api, reader.device.as_deref()).await.is_ok();
+            lent && filling::choice(api, owned, judging::TASK).await?.is_some()
+        }
         None => false,
     };
     for judged in look
@@ -186,6 +190,7 @@ async fn judge<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
     let Some(choice) = filling::choice(api, &owned, judging::TASK).await? else {
         return Ok(stream(&Verdict::from(State::None), None));
     };
+    lent::begin(api, &reader, &answered.operation_id).await?;
     if filling::known(api, &owned.reader, &answered.operation_id).await? {
         return Ok(stream(&Verdict::from(State::Failed), None));
     }
@@ -193,6 +198,7 @@ async fn judge<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
         choice,
         title,
         operation: answered.operation_id,
+        tv: reader.device,
     };
     let (send, rest) = oneshot::channel();
     let api = Arc::clone(api);
