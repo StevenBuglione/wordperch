@@ -120,7 +120,7 @@ Opening **Your server** asks again even when Face ID or a fingerprint opened the
 
 The prompts that start by themselves wait until the app is unlocked: "Is this you?", a sign-in notice and the first Face ID prompt on **Your server**.
 
-The server code from `wordperch admin recover` remains the last resort.
+The server code from `wordperch admin recover` ([other installs](../../../deploy/README.md#when-nobody-can-open-your-server) start it differently) remains the last resort.
 
 ## Passkeys in the phone app
 

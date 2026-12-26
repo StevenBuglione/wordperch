@@ -108,6 +108,15 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - Stop revokes the token too, so a call that was running tells nobody anything and a later call is refused. The steps so far stay, and one that was running says "Not finished".
   - A turn that ran out of time, or used its lookups and then answered nothing, ends with `ai_turn_budget`. One that answered nothing for another reason ends with `ai_answer_empty`. Neither repeats the question.
 - **Every agent gets them.** Claude, Codex, OpenCode and any other [agent harness](harness-contract.md#wordperchs-tools-and-the-conversation) must connect these tools on every task.
+
+  | Program | How its plugin connects the tools | Live result |
+  | --- | --- | --- |
+  | Claude Code | `--strict-mcp-config` with one server, `wordperch`, and only `mcp__wordperch` allowed | December 23, 2026: `search_book` and `recap` answered. WordPerch then ended the answer too early, and the fix has no live chat yet. |
+  | Codex | One required server, `mcp_servers.wordperch`, in its arguments | December 23, 2026: it called five tools, and all failed because WordPerch had already ended the answer. The fix has no live chat yet. |
+  | OpenCode | The only server in the Agent Client Protocol's `session/new` | December 14, 2026, with a free key and synthetic text: `list_chapters` answered through the bridge. Asked to read a file, run a command and open a page, it called no tool. That was OpenCode 2.5.1 with the earlier Kotlin server. |
+  | Antigravity | The only server in `session/new`, and in its settings for a voice call | December 23, 2026: a typed chat failed with plugin 1.1.1. The later plugins have no typed chat on record. |
+
+  The chats with Claude and Codex are recorded in [#227](https://github.com/StevenBuglione/wordperch/issues/227), OpenCode's in [#233](https://github.com/StevenBuglione/wordperch/issues/233) and Antigravity's in [its qualification](../intelligence/qualification.md).
 - **Steps.** Each call reports an `AgentToolEvent` to the turn: once as it starts (`running`), and once as it ends (`done`, `failed` or `refused`). `refused` means that a rule said no: text past the reader's place, a private book, another book, a used-up budget or something the reader didn't ask for. `failed` means that it went wrong. The event carries:
   - the call id, the tool and its arguments;
   - a summary with no book text ("3 matches", "4,210 words", or the reason it failed);

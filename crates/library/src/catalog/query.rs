@@ -25,15 +25,17 @@ use credits::{Credits, Rows, credits};
 pub use genres::{genre_spellings, view_genres};
 pub use groups::{view_briefs, view_groups, view_ids, view_writers};
 use lettered::{Lettered, lettered};
-pub use lookup::{book, book_by_copy, series_of, writers_of};
+pub use lookup::{book, book_by_copy, book_of, series_of, view_book, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
 use placements::Placements;
 pub(crate) use placements::placements;
 pub use rules::rule_condition;
 pub use terms::{fts_query, search_terms};
 pub use totals::{keep_series_total, series_total};
-pub(crate) use visible::opened_by;
-pub use visible::{view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books};
+pub(crate) use visible::{limited, opened_by};
+pub use visible::{
+    view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books, view_whole_books,
+};
 pub use wordperch_library_api::catalog::query::{
     Author, BY_LETTER, Book, Brief, Condition, Genre, Group, Grouping, Key, Page, Placed, Query, Series, SeriesTotal,
     Shown, View, Writers,

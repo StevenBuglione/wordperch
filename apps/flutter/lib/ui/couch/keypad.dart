@@ -218,7 +218,8 @@ class CouchKeypadState extends State<CouchKeypad> {
                     ]
                   : null,
             ),
-            child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: cap.act == KeypadAct.erase
                   ? WpGlyph(Icons.backspace_outlined, size: 42, color: color)
                   : text(

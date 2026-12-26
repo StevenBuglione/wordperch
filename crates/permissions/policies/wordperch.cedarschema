@@ -40,7 +40,7 @@ namespace WordPerch {
     context: Request,
   };
 
-  action UsePlugins, Download, Upload, EditDetails, UseAi in [Reading] appliesTo {
+  action UsePlugins, Download, Upload, EditDetails, ShareBooks, UseAi in [Reading] appliesTo {
     principal: [Person, Program],
     resource: [Server],
     context: Request,

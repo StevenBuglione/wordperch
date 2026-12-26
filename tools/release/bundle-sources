@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Makes the source archive that every published bundle promises in SOURCES.txt (#347).
+#
+#   tools/release/bundle-sources --list             what would be downloaded, and nothing else
+#   tools/release/bundle-sources [--draft] [--output FOLDER]
+#
+# It downloads about 150 MB the first time. It stops while a licence text or a copyright line still has to be put right,
+# unless --draft says the archive isn't for publishing. docs/v2.0/platform/server-manager.md explains the notices.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+output=target/bundles draft='' list=''
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --list) list=1; shift ;;
+    --draft) draft=--draft; shift ;;
+    --output) output=$2; shift 2 ;;
+    *) sed -n '2,9s/^# \?//p' "$0" >&2; exit 2 ;;
+  esac
+done
+flake=$(tools/dev/rust-flake source)
+if [[ $list ]]; then
+  exec nix build --offline --dry-run --no-link "$flake#wordperch-bundle-sources"
+fi
+version=$(<VERSION)
+[[ $draft ]] || python3 tools/licences/licences.py ready
+sources=$(nix build --no-link --print-out-paths "$flake#wordperch-bundle-sources")
+mkdir -p "$output"
+archive=$output/wordperch-$version-sources.tar
+python3 tools/licences/licences.py archive ${draft:+"$draft"} --version "$version" "$sources" "$archive"
+(cd "$output" && sha256sum "${archive##*/}")

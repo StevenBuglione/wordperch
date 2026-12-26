@@ -923,7 +923,12 @@ class NotePageViewState extends State<NotePageView>
     final book = spot?.book ?? page?.card.book;
     if (spot == null || book == null) return;
     _done();
-    final opened = await widget.doors.passage(book, spot.href, held.text);
+    final opened = await widget.doors.passage(
+      book,
+      spot.href,
+      held.text,
+      at: spot.start,
+    );
     if (!opened && mounted) toast(context, context.words.pagesPassageAway);
   }
 

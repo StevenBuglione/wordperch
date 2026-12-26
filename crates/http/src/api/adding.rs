@@ -195,13 +195,13 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
         },
         may_add: who.may::<S>(Permission::Upload),
         may_look_up: api.adding.looking.on().then_some(true),
-        starts_as: wire_audience(starts_as(&who, may_share)),
+        starts_as: wire_audience(starts_as::<S>(&who, may_share)),
         items: items.items,
     }))
 }
 
-fn starts_as(who: &Admitted, may_share: bool) -> Audience {
-    if who.is_an_admin() && may_share {
+fn starts_as<S: Services>(who: &Admitted, may_share: bool) -> Audience {
+    if may_share && who.may::<S>(Permission::OpenAdministration) {
         Audience::Everyone
     } else {
         Audience::Private
@@ -219,7 +219,7 @@ async fn announce<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Res
     let places = api.places();
     let item = personal(api, &call.parts, false, true, move |db, grant, now| {
         let may_share = may_share::<S>(db, &who)?;
-        let wanted = input.audience.map_or_else(|| starts_as(&who, may_share), audience);
+        let wanted = input.audience.map_or_else(|| starts_as::<S>(&who, may_share), audience);
         if wanted == Audience::Everyone && !may_share {
             return Err(Error::Failure("sharing_denied"));
         }

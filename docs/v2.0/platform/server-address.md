@@ -50,7 +50,7 @@ The server's own address on the home network keeps working in every case. An add
 
 **Your server → Secure address**, on the phone. It asks one question, "Who will use this server?", with "Just my devices" chosen. "Family too" first says that anyone on the internet can then reach the sign-in page. One progress bar follows the steps, and **Open Tailscale** opens the link of the step that needs a person. The page keeps looking while the server restarts.
 
-Once the address works, the page shows it, when the sign-in ends and who may connect. Changing that or turning the address off asks first. An address the owner set up is shown and can't be changed there. The row is hidden on a server that has neither.
+Once the address works, the page shows it, when the sign-in ends and who may connect. Changing that or turning the address off asks first. After turning it off, the page says that Tailscale still lists the server as expired and opens that list. An address the owner set up is shown and can't be changed there. The row is hidden on a server that has neither.
 
 **Your server** itself warns from 14 days before the sign-in ends, and when the address has stopped working. Both warnings lead to the page. `test/server_address_test.dart` covers all of this. Tablets, the web on a computer and TVs have no design of their own for it yet.
 
@@ -81,4 +81,12 @@ To move to a newer Tailscale, run `programs/address/pin tailscale.com@vX.Y.Z` wi
 
 `tests/integration/server_manager.py` runs the program from a real bundle under its real unit on Debian 12, Ubuntu 24.04 and Fedora 45, without the internet. It checks that the unit confines it, that the server keeps working when Tailscale can't be reached, and that the program follows a stop, a start, a kill, an update, a rollback, a power cut and an uninstall. All three passed on December 24, 2026, on x86-64.
 
-A real Tailscale account, a real tailnet and a real certificate haven't been tried. Nor has the program run on an ARM computer.
+A real Tailscale account was tried on December 25, 2026, on a clean Debian 12 virtual machine (x86-64):
+
+- The sign-in link came 6 seconds after setup started. The certificate and address were ready within a minute of one approval in the browser.
+- The private name had no public DNS record. After "Family too" had been on and off, the public relay didn't answer for it.
+- "Family too" took about 10 seconds to turn on. The sign-in page loaded from the internet. Books, covers, details and the address page answered 401 or 403 without a sign-in, and forged identity headers changed nothing.
+- Through the public relay, a 10.8 MB file arrived at about 3 MB a second, and one connection held for 81 seconds.
+- After a restart of the computer the address was back in 15 seconds, without a new sign-in.
+
+Not tried yet: a phone, music or a live voice conversation through the public relay, shared and tagged devices on a real tailnet, and an ARM computer. Recognising a person ("Continue as …") isn't built. The program tells the server whose device connects, and nothing uses it yet.

@@ -46,6 +46,7 @@ class CouchRow extends StatelessWidget {
     this.here = false,
     this.first = false,
     this.lines = 2,
+    this.detailLines = 1,
     this.serif = false,
     this.focusNode,
     this.focusChanged,
@@ -59,7 +60,7 @@ class CouchRow extends StatelessWidget {
   final VoidCallback run;
   final VoidCallback? hold;
   final bool chosen, filled, here, first, serif;
-  final int lines;
+  final int lines, detailLines;
   final FocusNode? focusNode;
   final ValueChanged<bool>? focusChanged;
 
@@ -105,7 +106,12 @@ class CouchRow extends StatelessWidget {
                         height: serif ? 1.36 : 1.22,
                       ),
                       if (detail case final line?)
-                        text(line, CouchText.small, color: muted, lines: 1),
+                        text(
+                          line,
+                          CouchText.small,
+                          color: muted,
+                          lines: detailLines,
+                        ),
                     ],
                   ),
                 ),

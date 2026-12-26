@@ -10,6 +10,7 @@ mod page;
 mod passages;
 mod pictures;
 mod places;
+mod planted;
 mod restores;
 pub(in crate::api) mod script;
 mod thinking;

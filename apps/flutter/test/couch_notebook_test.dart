@@ -13,11 +13,14 @@ import 'package:wordperch_playground/reader/couch/notebook_page.dart';
 import 'package:wordperch_playground/reader/couch/notes.dart';
 import 'package:wordperch_playground/reader/couch/page_changes.dart';
 import 'package:wordperch_playground/reader/front/couch/lit.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/reader/tv/book.dart';
 import 'package:wordperch_playground/studio/sample_pages.dart';
 
 import 'support/couch.dart';
+import 'support/whole_words.dart';
 
 final _asked = <String>[];
 
@@ -63,9 +66,10 @@ void _legible(WidgetTester tester, Finder within) {
       continue;
     }
     final box = element.renderObject! as RenderBox;
-    final scale = box.getTransformTo(null).getMaxScaleOnAxis() * 2;
+    final scale = box.getTransformTo(null).entry(0, 0) * 2;
+    final scaler = (element.widget as RichText).textScaler;
     expect(
-      (style?.fontSize ?? 0) * scale,
+      WholeWords.smallest(span, scaler, 14) * scale,
       greaterThanOrEqualTo(23.9),
       reason: '"$words"',
     );
@@ -114,7 +118,14 @@ void main() {
       await couch.press(Remote.arrowDown);
       await couch.press(Remote.select);
       await couch.settle(30);
-      expect(find.byType(ReadingPage), findsOneWidget);
+      final page = tester.widget<ReadingPage>(find.byType(ReadingPage));
+      final session = tester.widget<TvBook>(find.byType(TvBook)).r;
+      expect(page.citation!.anchor, endsWith('#${session.citedRange!.start}'));
+      expect(session.citedRange!.start, greaterThan(0));
+      expect(
+        find.text(const ReaderStrings('en').tvReaderCitationChanged),
+        findsNothing,
+      );
     });
   });
 

@@ -20,6 +20,7 @@ import 'common.dart';
 import 'decision_sheet.dart';
 
 const _terms = 'https://letsencrypt.org/repository/';
+final _machines = Uri.https('login.tailscale.com', '/admin/machines');
 
 class SecureAddress extends StatefulWidget {
   const SecureAddress(this.api, {super.key});
@@ -36,6 +37,7 @@ class _SecureAddressState extends State<SecureAddress>
     with KeepsFresh<SecureAddress> {
   late final _watch = ServerAddressWatch(widget.api);
   AddressChoiceReach _choice = AddressChoiceReach.private;
+  bool _signedOut = false;
   bool get _busy => _watch.busy;
 
   @override
@@ -53,8 +55,14 @@ class _SecureAddressState extends State<SecureAddress>
   @override
   Future<void> look() => _watch.look();
 
-  Future<void> _turnTo(AddressChoiceReach? reach) =>
-      _tell(() => _watch.turnTo(reach));
+  Future<void> _turnTo(AddressChoiceReach? reach) => _tell(() async {
+    final listed = switch (_watch.address) {
+      final found? => staysListed(found),
+      null => false,
+    };
+    await _watch.turnTo(reach);
+    if (mounted) setState(() => _signedOut = reach == null && listed);
+  });
 
   Future<void> _tell(Future<void> Function() change) async {
     try {
@@ -165,6 +173,13 @@ class _SecureAddressState extends State<SecureAddress>
   List<Widget> _off() {
     final w = context.words;
     return [
+      if (_signedOut)
+        PhoneGroup([
+          _action(
+            w.addressLeftOpen,
+            () => unawaited(openProvider(context, _machines)),
+          ),
+        ], footer: w.addressLeft),
       Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 18, 22),
         child: text(

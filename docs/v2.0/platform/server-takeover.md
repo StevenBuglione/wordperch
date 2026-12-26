@@ -94,7 +94,7 @@ A bundle's programs are ordinary Linux programs that expect the loader at `/lib6
 - `household release` prints the running build and its commit, as `{"build": 274, "commit": "…"}`. It says the same before and after the switch. **A script must ask this instead of reading `current/release.json` in the old folder**, which keeps naming the last build from before the switch, because going back needs that folder as it was.
 - `promote`, `rollback`, `restore`, `patch-web`, `backup`, `daily` and the other steps of the old release belong to the old server. They are refused with what replaces them, and work again after going back.
 
-`tools/release/household takeover` builds that first bundle and runs the takeover, so the numbers keep rising. `--dry-run` builds the bundle and shows the preview, `--bundle FILE` uses one that is there, and `--go-back` goes back. Bundles are kept in the old folder's `bundles/`, the last three of them.
+`tools/release/household takeover` builds that first bundle and runs the takeover, so the numbers keep rising. `--dry-run` builds the bundle and shows the preview, `--bundle FILE` uses one that is there, and `--go-back` goes back. Bundles are kept in the old folder's `bundles/`, the last three of them and the one that runs. `household prepare` can [make the next one ahead of time](../../../deploy/household/README.md#prepare-an-update-ahead-of-time).
 
 ## The AI programs
 

@@ -113,6 +113,50 @@ void main() {
     await tour.settle(8);
   }
 
+  testWidgets('who answers is said before the first call starts', (
+    tester,
+  ) async {
+    final line = Line();
+    const unasked = {
+      'agents': [
+        {
+          'id': 'home',
+          'name': 'Home voice',
+          'destination': 'voice.home.test',
+          'answeredBy': 'Claude',
+          'paidBy': 'NOBODY',
+          'allowed': false,
+          'typed': true,
+          'interrupts': true,
+          'actions': <String>[],
+          'languages': <String>[],
+          'voices': [
+            {'id': 'alto', 'name': 'Alto'},
+          ],
+        },
+      ],
+      'chosen': 'home',
+    };
+    await PhoneTour.run(
+      tester,
+      screen: phone,
+      around: line.around,
+      replies: {'GET me/voice/agents': unasked},
+      (tour) async {
+        await tour.steps(['Chats']);
+        await tour.settle(10);
+        await tour.tap('Talk');
+        await tour.settle(40);
+        expect(named('Start talking'), findsOneWidget);
+        const words =
+            'Questions about your books are answered by your Claude account.';
+        expect(named(words).hitTestable(), findsOneWidget);
+        expect(line.agents, isEmpty, reason: 'no call has started');
+        await photograph(tour, 'call-who-answers');
+      },
+    );
+  });
+
   testWidgets('a call is made ready whenever Talk comes up or is touched', (
     tester,
   ) async {

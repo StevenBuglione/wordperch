@@ -8,6 +8,7 @@ import '../kit.dart';
 import '../ui/expand_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'composer/book_chat.dart';
 import 'couch/side.dart';
@@ -171,6 +172,21 @@ class _GuideState extends State<_Guide> {
       widget.reader.listening &&
       MediaQuery.sizeOf(context).width >= ListeningGuide.spreadWidth &&
       MediaQuery.textScalerOf(context).scale(1) <= 1.25;
+  String _line(ReaderStrings words, Json entry) {
+    final total = entry['total'] as int, here = entry['mentions'] as int;
+    if (scope != 'book') {
+      final part = scope == 'page'
+          ? words.readerXrayLinePage(here, here)
+          : words.readerXrayLineChapter(here, here);
+      return '$part · ${words.readerXrayLineSoFar(total, total)}';
+    }
+    final first = entry['firstChapter'] as int;
+    return switch (chapterCalled(widget.reader, first).number) {
+      final number? => words.readerXrayMentionsFirst(total, total, number),
+      null => words.readerXrayMentions(total, total),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = this.name;
@@ -363,7 +379,11 @@ class _GuideState extends State<_Guide> {
         if (data['upTo'] != null) ...[
           if (entries.isEmpty)
             text(
-              'No people or places found in this $scope so far.',
+              switch (scope) {
+                'page' => context.words.readerXrayEmptyPage,
+                'chapter' => context.words.readerXrayEmptyChapter,
+                _ => context.words.readerXrayEmptyBook,
+              },
               16,
               color: muted,
               phone: PhoneText.second,
@@ -394,9 +414,7 @@ class _GuideState extends State<_Guide> {
                             ).ink.withValues(alpha: .09),
                             title: text(e['name'] as String, 17, bold: true),
                             subtitle: text(
-                              scope == 'book'
-                                  ? '${e['total']} mentions · First in chapter ${e['firstChapter']}'
-                                  : '${e['mentions']} here · ${e['total']} so far',
+                              _line(context.words, e),
                               14,
                               color: muted,
                               phone: PhoneText.second,
@@ -430,11 +448,7 @@ class _GuideState extends State<_Guide> {
                     tileColor: Tones.of(context).ink.withValues(alpha: .065),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14),
                     title: text(e['name'] as String, 17, bold: true),
-                    subtitle: Text(
-                      scope == 'book'
-                          ? '${e['total']} mentions · First in chapter ${e['firstChapter']}'
-                          : '${e['mentions']} here · ${e['total']} so far',
-                    ),
+                    subtitle: Text(_line(context.words, e)),
                     trailing: const WpGlyph(Icons.chevron_right),
                     onTap: () => select(e['name'] as String),
                   ),

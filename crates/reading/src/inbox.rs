@@ -9,6 +9,7 @@ use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 use crate::account;
+use crate::called::Called;
 pub use wordperch_reading_api::inbox::{Inbox, Item, Visible};
 
 const DAY: i64 = 86_400;
@@ -398,12 +399,16 @@ fn drafts<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(n
     let drafts = L::note_drafts(news.db, news.principal)?;
     let books: Vec<String> = drafts.iter().map(|d| d.book_id.clone()).collect();
     let visible = (news.visible)(&books)?;
+    let mut called = Called::new(news.db);
     for d in drafts {
         if !visible.contains(&d.book_id) {
             continue;
         }
-        let chapter = d.chapter.map_or_else(String::new, |c| format!("Chapter {c} of "));
-        let place = format!("{chapter}{}", L::book_title(news.db, &d.book_id)?);
+        let title = L::book_title(news.db, &d.book_id)?;
+        let place = match called.at(&d.edition, &d.href, d.start)? {
+            Some(chapter) => format!("{chapter} in {title}"),
+            None => title,
+        };
         let body = if utf16::is_blank(&d.body) {
             format!("A note at {place}, still to write.")
         } else {

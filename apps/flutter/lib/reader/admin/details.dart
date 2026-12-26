@@ -4,6 +4,7 @@ import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import '../settings/phone_disclosure.dart';
 import '../settings/phone_rows.dart';
+import 'code_commands.dart';
 import 'common.dart';
 import 'health.dart';
 import 'update_steps.dart';
@@ -45,21 +46,20 @@ class OwnerDetails extends StatelessWidget {
                     ? w.adminCoversNoteCount(count)
                     : w.adminCoversNote,
               ),
-              PhoneDisclosure(w.adminOwnerAccess, const [
-                Padding(padding: EdgeInsets.all(18), child: ownerRecovery),
-              ], footer: ownerRecoveryNote),
+              PhoneDisclosure(w.adminOwnerAccess, [
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: CodeCommands(
+                    api,
+                    builder: (_, commands) => CodeCommandText(commands),
+                  ),
+                ),
+              ], footer: w.adminOwnerAccessNote),
             ],
           );
         }),
   );
 }
-
-const ownerRecovery = ReadableText(
-  'docker compose exec wordperch wordperch admin recover',
-  style: TextStyle(fontFamily: 'monospace'),
-);
-const ownerRecoveryNote =
-    'If you lose this browser’s owner session, run this on the server host and enter the code on the setup page.';
 
 class _Copyable extends StatelessWidget {
   const _Copyable(this.label, this.value);

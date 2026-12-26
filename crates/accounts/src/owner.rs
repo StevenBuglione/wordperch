@@ -35,9 +35,9 @@ pub fn issue(db: &Transaction<'_>, recovery: bool, now: i64) -> Result<String> {
     let claimed = name(db)?.is_some();
     if claimed != recovery {
         return Err(crate::Error::Internal(if claimed {
-            "An owner already exists. Use admin recover."
+            "An owner already exists."
         } else {
-            "This installation has no owner. Use admin claim."
+            "This installation has no owner."
         }));
     }
     let token = secret_token()?;

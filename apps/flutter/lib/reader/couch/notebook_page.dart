@@ -106,15 +106,18 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
     if (mounted && title != null) setState(() => _book = title);
   }
 
-  Future<void> _visit(String? book, String href, String quote) async {
-    final opened = book != null && await doors.passage(book, href, quote);
+  Future<void> _visit(String? book, String href, String quote, int? at) async {
+    final opened =
+        book != null && await doors.passage(book, href, quote, at: at);
     if (!opened && mounted) toast(context, context.words.pagesPassageAway);
   }
 
   void _passage(PageBlock block) {
     final spot = block.spot;
     if (spot == null) return;
-    unawaited(_visit(spot.book ?? _page?.card.book, spot.href, block.text));
+    unawaited(
+      _visit(spot.book ?? _page?.card.book, spot.href, block.text, spot.start),
+    );
   }
 
   VoidCallback? _source(Json origin, String words) => switch (origin) {
@@ -124,6 +127,7 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
         origin['book'] as String? ?? _page?.card.book,
         href,
         origin['quote'] as String? ?? words,
+        (origin['start'] as num?)?.toInt(),
       ),
     ),
     _ => null,

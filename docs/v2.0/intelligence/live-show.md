@@ -18,14 +18,14 @@ The voice answers small talk itself. Anything about the book, any picture and an
 
 **It starts with the book open.** For a call that shows pictures, WordPerch gives the Codex agent a short brief when the call opens: the title, the chapter and its place in the book, up to 6,000 characters of text before the reader's place, the chapters so far, and up to 24 people and places with one line each. The agent answers from it first and searches at most once unless the question needs more. Lookups that don't depend on each other run together. The brief is made from what the reader has read, by the same rule as [the passage](../platform/voice-agents.md#what-wordperch-keeps): a page counts once it is turned, and a private book is refused before anything is made. It is a snapshot, so the agent is told to look up what isn't in it. The code is [`rules/brief.rs`](../../../crates/intelligence-api/src/rules/brief.rs). An agent asked by the owner's service doesn't get it.
 
-**With the owner's service**, WordPerch picks the model the chat last used, then one the reader used recently, then any connected account that can answer in prose. The question runs as an ordinary chat turn, with the same checks, limits and receipt as typing it. The voice waits for the answer and says it in its own words. If the agent can't answer, the voice is told why in plain words and told not to guess.
+**With the owner's service**, WordPerch picks the model the chat last used, then one the reader used recently, then any connected account that can answer in prose. The reader is told which one before the first call and under the voices in Settings: “Questions about your books are answered by your Claude account.” The line shows only for a voice that leaves questions to an account. The question runs as an ordinary chat turn, with the same checks, limits and receipt as typing it. The voice waits for the answer and says it in its own words. If the agent can't answer, the voice is told why in plain words and told not to guess.
 
 ## What the reader sees while waiting
 
 1. **At once, without AI.** WordPerch matches names in the spoken words with what the reader has read, and shows a passage or where a name appears. It never says what kind of name it is or how two names are related.
 2. **Then the agent's own picture.** `show`, `change`, `point` and `ask` are MCP tools on WordPerch's server, so any agent that speaks MCP can use them. The picture grows out of the first one.
 
-3. **What the agent is doing.** An app that asks for it gets [the agent's thinking and steps](../platform/voice-agents.md#the-work-behind-an-answer) while it works. No screen shows them yet.
+3. **What the agent is doing.** An app that asks for it gets [the agent's thinking and steps](../platform/voice-agents.md#the-work-behind-an-answer) while it works. The live screen shows them until the answer starts.
 
 When a picture shows depends on who made it:
 

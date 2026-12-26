@@ -276,6 +276,7 @@ class _AgentsState extends State<AgentChoices> {
         w.voiceGoes(agent.destination)
       else
         w.talkSends(agent.destination),
+      if (agent.answeredBy case final who?) w.talkAnsweredBy(who),
       if (agent.kept case final kept?) w.voiceKept(kept),
       if (agent.paidBy == PluginPayer.owner) w.listenServerPaidOwner,
       if (agent.paidBy == PluginPayer.reader && asks) w.voicePaidReader,

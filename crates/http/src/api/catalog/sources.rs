@@ -217,12 +217,11 @@ pub(in crate::api) fn borrowed_books<S: Services>(
     db: &rusqlite::Connection,
     principal: &str,
     view: &query::View,
-    connection: &str,
     now: i64,
 ) -> wordperch_store::Result<HashSet<String>> {
     let mut books = HashSet::new();
     for loan in S::LibraryLoans::borrowed(db, principal, now)? {
-        if S::LibraryCatalogQuery::view_borrows(view, db, connection, &loan.book)? {
+        if S::LibraryCatalogQuery::view_borrows(view, db, &loan.lender, &loan.book)? {
             books.insert(loan.book);
         }
     }

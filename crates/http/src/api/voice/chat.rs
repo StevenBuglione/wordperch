@@ -50,6 +50,26 @@ pub(in crate::api) struct Past<S: Services> {
     pub(in crate::api) picks: Vec<ModelChoice>,
 }
 
+pub(in crate::api) async fn picks<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+    thread: Option<String>,
+) -> Result<Vec<ModelChoice>, Stop> {
+    let threads = api.threads()?;
+    let known: SharedAccounts<S> = Arc::new(accounts::<S>(reader.to_owned(), account_ids(api, reader).await?));
+    let who = reader.to_owned();
+    Ok(api
+        .db(move |store| {
+            store.read(|db| {
+                let recent = S::AiThreads::recent(db, &who)?;
+                let Some(thread) = thread else { return Ok(recent) };
+                let chosen = threads.page(db, &who, &thread, known.as_ref())?.thread.choice;
+                Ok(chosen.into_iter().chain(recent).collect())
+            })
+        })
+        .await?)
+}
+
 pub(in crate::api) async fn past<S: Services>(
     api: &Arc<Api<S>>,
     reader: &str,

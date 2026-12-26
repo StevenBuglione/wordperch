@@ -96,6 +96,8 @@ pub struct Place {
 pub struct Draft {
     pub id: String,
     pub book_id: String,
+    #[serde(skip)]
+    pub edition: String,
     pub href: String,
     pub start: i32,
     pub end: i32,

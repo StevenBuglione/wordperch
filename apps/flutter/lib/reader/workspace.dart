@@ -241,8 +241,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return;
     }
     if (again && !search.searching) {
-      if (next == Destination.notebook && notebookFront()) return;
-      if (climbs) climb(context);
+      final front = next == Destination.notebook && notebookFront() || !climbs;
+      if (!front) climb(context);
+      final title = next.title(context.words);
+      announce(context, front ? title : context.words.appTabTop(title));
       return;
     }
     if (next == Destination.library && search.searching) {
@@ -1240,28 +1242,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.elsewhere.turned();
   }
 
-  Widget settings({String? initial, SettingsStart? start}) => ReaderSettings(
-    initial: initial,
-    start: start,
-    session,
-    open: open,
-    notebook: () {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      tab(Destination.notebook, reopen: true);
-    },
-    header: SettingsHeader(
-      session: session,
-      select: (next) => tab(next, reopen: true),
-      open: open,
-      homeTab: homeTab,
-      notebookTab: notebookTab,
-      askFromBar: askFromBar,
-      profile: profile,
-    ),
-  );
+  Widget settings({String? initial, SettingsStart? start}) =>
+      displayOf(context).couch
+      ? CouchSettings(session, leave: widget.exit)
+      : ReaderSettings(session, initial: initial, start: start, open: open);
 
-  Future<void> couchSettings() =>
-      showPage<void>(context, CouchSettings(session, leave: widget.exit));
+  Future<void> couchSettings() => showPage<void>(context, settings());
 
   Widget framedSettings([SettingsStart? start]) => CollectionDock.browse(
     context,

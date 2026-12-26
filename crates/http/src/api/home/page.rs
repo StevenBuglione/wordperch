@@ -488,10 +488,10 @@ fn borrowed<S: Services>(tx: &Connection, ask: &Ask, now: i64) -> wordperch_stor
     let summaries = S::LibraryHomeCinema::summaries(tx, principal, &ids)?;
     let mut out = Vec::new();
     for loan in lent {
-        if !S::LibraryCatalogQuery::view_borrows(&ask.view, tx, &ask.reader.connection, &loan.book)? {
+        if !S::LibraryCatalogQuery::view_borrows(&ask.view, tx, &loan.lender, &loan.book)? {
             continue;
         }
-        let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, &loan.book)? else {
+        let Some(b) = S::LibraryCatalogQuery::book_of(tx, &loan.lender, &loan.book)? else {
             continue;
         };
         let mut book = Book::cinema(
@@ -527,10 +527,9 @@ fn up_next<S: Services>(
     for id in queued.iter().filter(|id| reading.iter().all(|b| b.id != **id)).take(12) {
         if let Some(book) = listed.books.iter().find(|b| b.id == *id) {
             out.push(book.clone());
-        } else if let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, id)?
-            && (S::LibraryCatalogQuery::view_allows(&ask.view, tx, &b)?
-                || borrowed.iter().any(|(lent, _)| lent.id == *id))
-        {
+        } else if let Some((lent, _)) = borrowed.iter().find(|(lent, _)| lent.id == *id) {
+            out.push(lent.clone());
+        } else if let Some(b) = S::LibraryCatalogQuery::view_book(&ask.view, tx, &ask.reader.grant.id, id)? {
             let library = ask.library(&b.library_id).unwrap_or_default();
             let summary = listed.summaries.get(&b.id);
             let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));

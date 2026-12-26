@@ -24,7 +24,7 @@ pub fn draft_book(db: &Connection, principal: &str, id: &str) -> rusqlite::Resul
 }
 
 const DRAFT_COLUMNS: &str = "id, book_id, href, start_offset, end_offset, quote, body, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=note_draft.edition_id AND c.href=note_draft.href
-                AND c.utf16_offset<=note_draft.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), from_device, created_at";
+                AND c.utf16_offset<=note_draft.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), from_device, created_at, edition_id";
 
 fn draft(r: &Row<'_>) -> rusqlite::Result<Draft> {
     Ok(Draft {
@@ -38,6 +38,7 @@ fn draft(r: &Row<'_>) -> rusqlite::Result<Draft> {
         chapter: r.get(7)?,
         from_device: r.get(8)?,
         created_at: r.get(9)?,
+        edition: r.get(10)?,
     })
 }
 
@@ -87,6 +88,7 @@ pub fn save_draft(
     Ok(stored.unwrap_or_else(|| Draft {
         id: id.to_owned(),
         book_id: book.to_owned(),
+        edition: edition.to_owned(),
         href: input.href.clone(),
         start: input.start,
         end: input.end,

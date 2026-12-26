@@ -82,6 +82,7 @@ pub(super) mod tests {
         };
         let abilities = Abilities {
             opens: id.starts_with("opens"),
+            functions: id == "helped",
             ..Abilities::default()
         };
         let voice = Arc::new(Voice(about, abilities, Mutex::default()));

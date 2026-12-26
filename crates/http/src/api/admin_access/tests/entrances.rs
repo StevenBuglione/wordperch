@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use rusqlite::params;
 use serde_json::{Value, json};
 use wordperch_crypto::tokens::verifier;
@@ -67,6 +69,35 @@ async fn an_empty_server_is_set_up_in_a_browser_before_anyone_can_sign_in() {
         .call_from(BROWSER, ("GET", "books"), &claimed.cookie, Value::Null)
         .await;
     assert_eq!((books.status, &books.body["code"]), (401, &json!("sign_in_required")));
+}
+
+async fn status(house: &House) -> Value {
+    house
+        .call_from(BROWSER, ("GET", "setup/status"), "", Value::Null)
+        .await
+        .body
+}
+
+#[tokio::test]
+async fn a_signed_out_page_learns_the_command_that_makes_a_code_on_this_server() {
+    let mut house = House::new();
+    assert_eq!(
+        status(&house).await["codeCommand"],
+        Value::Null,
+        "nothing says how it was installed"
+    );
+    Arc::get_mut(&mut house.server).unwrap().config.upkeep.program = Some("./start");
+    let owned = status(&house).await;
+    assert_eq!(
+        owned,
+        json!({ "state": "owner_exists", "codeCommand": "./start admin recover" })
+    );
+    house.db.execute("UPDATE installation SET owner=NULL", []).unwrap();
+    let new = status(&house).await;
+    assert_eq!(
+        new,
+        json!({ "state": "claim_required", "codeCommand": "./start admin claim" })
+    );
 }
 
 #[tokio::test]
