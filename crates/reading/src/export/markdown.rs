@@ -6,6 +6,7 @@ use wordperch_core::utf16;
 use wordperch_store::{Error, Result};
 
 use super::{Options, file_name, int, tags, utc_date};
+use crate::called::Called;
 use crate::{archive, text};
 
 pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
@@ -20,8 +21,9 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
     let mut by_book: Vec<(String, Vec<String>)> = Vec::new();
     let mut used: HashSet<String> = HashSet::new();
     let mut statement = db.prepare_cached("SELECT book_id, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_note.edition_id AND c.href=reader_note.href
-                AND c.utf16_offset<=reader_note.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), quote, body, created_at, id, revision, updated_at, author FROM reader_note
+                AND c.utf16_offset<=reader_note.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), quote, body, created_at, id, revision, updated_at, author, edition_id, href, start_offset FROM reader_note
          WHERE principal_id=? ORDER BY book_id, href, start_offset")?;
+    let mut called = Called::new(db);
     let mut rows = statement.query([principal])?;
     while let Some(r) = rows.next()? {
         let book: String = r.get(0)?;
@@ -34,9 +36,11 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
         let (quote, body, id): (String, String, String) = (r.get(2)?, r.get(3)?, r.get(5)?);
         let file = note_file(&title, chapter, &quote, &body, &id, &mut used);
         let author: Option<String> = r.get(8)?;
+        let called = called.at(&r.get::<_, String>(9)?, &r.get::<_, String>(10)?, int(r.get(11)?))?;
         let note = note_md(&Note {
             book: &book_title,
             chapter,
+            called: called.as_deref(),
             quote: &quote,
             body: &body,
             id: &id,
@@ -121,6 +125,7 @@ fn strip_tags(text: &str) -> String {
 struct Note<'a> {
     book: &'a str,
     chapter: Option<i32>,
+    called: Option<&'a str>,
     quote: &'a str,
     body: &'a str,
     id: &'a str,
@@ -134,6 +139,7 @@ fn note_md(note: &Note<'_>) -> String {
     let &Note {
         book,
         chapter,
+        called,
         quote,
         body,
         id,
@@ -149,6 +155,9 @@ fn note_md(note: &Note<'_>) -> String {
     );
     if let Some(chapter) = chapter {
         let _ = writeln!(text, "chapter: {chapter}");
+    }
+    if let Some(called) = called {
+        let _ = writeln!(text, "chapter_name: {}", yaml(called));
     }
     if let Some(author) = author {
         let _ = writeln!(text, "author: {}", yaml(author));

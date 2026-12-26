@@ -9,6 +9,7 @@ use wordperch_core::{java, utf16};
 use wordperch_store::{Error, Result};
 
 use crate::archive::{self, cell, int};
+use crate::called::Called;
 use crate::text;
 
 use wordperch_reading_api::export::word_perch;
@@ -200,7 +201,7 @@ fn reading_files<L: wordperch_reading_api::library::Library<wordperch_store::Sql
     files.push((
         "chapters.csv",
         "The chapters you completed, when, and how.",
-        chapters_csv(archive),
+        chapters_csv(db, archive)?,
     ));
     if archive.recordings.iter().any(|recording| recording.place.is_some()) {
         files.push((
@@ -246,9 +247,9 @@ fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
     names: &mut archive::Names<'_>,
 ) -> Result<String> {
     let mut notes = format!("# Notes and highlights\n\nExported for {name} from your WordPerch server.\n");
-    let mut statement = db.prepare_cached("SELECT book_id, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_note.edition_id AND c.href=reader_note.href
-                AND c.utf16_offset<=reader_note.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), quote, body, created_at, id, href, start_offset, end_offset, author FROM reader_note
+    let mut statement = db.prepare_cached("SELECT book_id, quote, body, created_at, id, href, start_offset, end_offset, author, edition_id FROM reader_note
          WHERE principal_id=? ORDER BY book_id, href, start_offset")?;
+    let mut called = Called::new(db);
     let mut rows = statement.query([principal])?;
     let mut current: Option<String> = None;
     while let Some(r) = rows.next()? {
@@ -260,25 +261,26 @@ fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
             let _ = writeln!(notes, "\n## {}", names.title::<L>(&book)?);
             current = Some(book);
         }
-        let quote: String = r.get(2)?;
+        let quote: String = r.get(1)?;
+        let (href, start): (String, i32) = (r.get(5)?, int(r.get(6)?));
         let _ = writeln!(notes, "\n> {}", quote.replace('\n', "\n> "));
         let _ = writeln!(
             notes,
             "<!-- wordperch note {} {} {}-{} -->",
-            r.get::<_, String>(5)?,
-            r.get::<_, String>(6)?,
-            int(r.get(7)?),
-            int(r.get(8)?)
+            r.get::<_, String>(4)?,
+            href,
+            start,
+            int(r.get(7)?)
         );
-        if let Some(chapter) = r.get::<_, Option<i64>>(1)? {
-            let _ = write!(notes, "\nChapter {}. ", int(chapter));
+        if let Some(chapter) = called.at(&r.get::<_, String>(9)?, &href, start)? {
+            let _ = write!(notes, "\n{}. ", chapter.trim_end_matches('.'));
         }
-        notes.push_str(&utc_date(r.get(4)?));
-        if let Some(author) = r.get::<_, Option<String>>(9)? {
+        notes.push_str(&utc_date(r.get(3)?));
+        if let Some(author) = r.get::<_, Option<String>>(8)? {
             let _ = write!(notes, ". Added by {author}");
         }
         notes.push('\n');
-        let body: String = r.get(3)?;
+        let body: String = r.get(2)?;
         if !utf16::is_blank(&body) {
             let _ = writeln!(notes, "\n{body}");
         }
@@ -372,8 +374,9 @@ fn recordings_csv(archive: &archive::Archive) -> String {
     csv
 }
 
-fn chapters_csv(archive: &archive::Archive) -> String {
-    let mut csv = String::from("book,chapter_file,completed,how\n");
+fn chapters_csv(db: &Connection, archive: &archive::Archive) -> Result<String> {
+    let mut csv = String::from("book,chapter_file,completed,how,chapter\n");
+    let mut called = Called::new(db);
     for c in &archive.chapters {
         let how = match c.mode.as_str() {
             "page" => "Complete chapter",
@@ -382,13 +385,15 @@ fn chapters_csv(archive: &archive::Archive) -> String {
             "tv" => "TV",
             _ => "Read through",
         };
+        let chapter = called.within(&c.edition, &c.href)?.join("; ");
         let _ = writeln!(
             csv,
-            "{},{},{},{how}",
+            "{},{},{},{how},{}",
             cell(&c.title),
             cell(&c.href),
-            java::instant(c.completed_at)
+            java::instant(c.completed_at),
+            cell(&chapter)
         );
     }
-    csv
+    Ok(csv)
 }

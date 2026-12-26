@@ -99,6 +99,8 @@ pub struct Rating {
 pub struct Chapter {
     pub book_id: String,
     pub title: String,
+    #[serde(skip)]
+    pub edition: String,
     pub edition_sha256: String,
     pub href: String,
     pub completed_at: i64,
@@ -441,6 +443,7 @@ fn chapters<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
         out.push(Chapter {
             title: names.title::<L>(&book)?,
             edition_sha256: names.sha(&edition)?,
+            edition,
             book_id: book,
             href: r.get(2)?,
             completed_at: r.get(3)?,
