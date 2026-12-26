@@ -192,6 +192,7 @@ pub struct Pending {
     focus: Vec<Vec<u16>>,
     explained: Option<Vec<AskMoment>>,
     trusting: bool,
+    numbered: bool,
 }
 
 fn focus_of(subjects: &[String], terms: &[String]) -> Vec<Vec<u16>> {
@@ -206,8 +207,8 @@ fn focus_of(subjects: &[String], terms: &[String]) -> Vec<Vec<u16>> {
     focus
 }
 
-fn asked_of(q: &str, position: Option<&Position>) -> String {
-    match position.map(Position::label) {
+fn asked_of(q: &str, position: Option<&Position>, numbered: bool) -> String {
+    match position.map(|p| p.label(numbered)) {
         Some(label) if !label.is_empty() => format!("{q} ({label}: the passages below are all from there.)"),
         _ => q.to_owned(),
     }
@@ -215,22 +216,42 @@ fn asked_of(q: &str, position: Option<&Position>) -> String {
 
 pub fn ask(scope: &Scope, question: &str, previous: Option<&str>) -> Asked {
     let q = wordperch_core::utf16::trim(question).to_owned();
-    let Some(up_to) = scope.up_to else {
+    if scope.up_to.is_none() {
         return Asked::Done(Box::new(AskAnswer::nothing(
             &q,
             None,
             "Start reading first",
             "Ask answers from the pages you've read. Open the book, and ask again once you've started.",
         )));
-    };
+    }
+    if let Some(number) = terms::chapter_asked(&q).filter(|_| !scope.numbered) {
+        return Asked::Done(Box::new(AskAnswer::nothing(
+            &q,
+            None,
+            format!("Chapter {number}"),
+            format!(
+                "Ask doesn't know where Chapter {number} is in this book. Say its title, or something that happens in it."
+            ),
+        )));
+    }
+    let so_far = scope
+        .reached()
+        .map_or_else(String::new, |up_to| format!(", up to Chapter {up_to}"));
     let plan = plan_reading(scope, &q);
     let position = plan.as_ref().and_then(|p| p.position.clone());
     if let Some(ahead) = position.as_ref().and_then(|p| p.ahead) {
         return Asked::Done(Box::new(AskAnswer::nothing(
             &q,
-            Some(up_to),
+            scope.reached(),
             format!("Chapter {ahead}"),
-            format!("You're up to Chapter {up_to}. Chapter {ahead} is still ahead, so Ask won't look there yet."),
+            match scope.reached() {
+                Some(up_to) => {
+                    format!(
+                        "You're up to Chapter {up_to}. Chapter {ahead} is still ahead, so Ask won't look there yet."
+                    )
+                }
+                None => format!("Chapter {ahead} is still ahead, so Ask won't look there yet."),
+            },
         )));
     }
     let source = match previous {
@@ -255,20 +276,21 @@ pub fn ask(scope: &Scope, question: &str, previous: Option<&str>) -> Asked {
     let note = note_for(scope, within.as_deref(), &focus, &terms);
     if passages.is_empty() {
         let name = subjects.first();
-        let why = match (name, &position) {
-            (Some(n), Some(p)) => format!("{n} doesn't come up in {}.", p.label()),
-            (Some(n), None) => format!("{n} doesn't come up in what you've read, up to Chapter {up_to}."),
-            (None, Some(p)) => format!("Nothing in {} answers that.", p.label()),
-            (None, None) => format!("Nothing in what you've read answers that yet, up to Chapter {up_to}."),
+        let there = position.as_ref().map(|p| p.label(scope.numbered));
+        let why = match (name, there.filter(|there| !there.is_empty())) {
+            (Some(n), Some(there)) => format!("{n} doesn't come up in {there}."),
+            (Some(n), None) => format!("{n} doesn't come up in what you've read{so_far}."),
+            (None, Some(there)) => format!("Nothing in {there} answers that."),
+            (None, None) => format!("Nothing in what you've read answers that yet{so_far}."),
         };
         return Asked::Done(Box::new(AskAnswer::nothing(
             &q,
-            Some(up_to),
+            scope.reached(),
             name.map_or("Nothing yet", String::as_str),
             why,
         )));
     }
-    let brief_question = asked_of(&q, position.as_ref());
+    let brief_question = asked_of(&q, position.as_ref(), scope.numbered);
     let framing = Framing {
         scope,
         q: &q,
@@ -325,7 +347,7 @@ fn pending(
     let excerpts: Vec<Vec<u16>> = passages.iter().map(|p| excerpt_of(&p.text, &focus).0).collect();
     let mut fallback: Vec<AskMoment> = Vec::new();
     for p in &passages {
-        if fallback.iter().any(|m| m.chapter == p.chapter) {
+        if fallback.iter().any(|m| m.chapter == p.chapter.max(0)) {
             continue;
         }
         let line = sentence_with(&p.text, &focus);
@@ -333,15 +355,17 @@ fn pending(
     }
     let mut chapters: Vec<i32> = Vec::new();
     for p in &passages {
-        if !chapters.contains(&p.chapter) {
+        if scope.prints(p.chapter) && !chapters.contains(&p.chapter) {
             chapters.push(p.chapter);
         }
     }
     let first = subjects.first();
-    let title = first.cloned().unwrap_or_else(|| match position.map(Position::label) {
-        Some(label) if !label.is_empty() => label,
-        _ => string(remove_suffix(&u(q), "?")),
-    });
+    let title = first
+        .cloned()
+        .unwrap_or_else(|| match position.map(|p| p.label(scope.numbered)) {
+            Some(label) if !label.is_empty() => label,
+            _ => string(remove_suffix(&u(q), "?")),
+        });
     let moments = if fallback.len() <= 5 {
         fallback
     } else {
@@ -372,7 +396,7 @@ fn pending(
         chapters,
         used_note: note.is_some(),
         follow_ups: first.map_or_else(Vec::new, |s| vec![format!("Where does {s} first appear?")]),
-        ..AskAnswer::new(q, scope.up_to, title)
+        ..AskAnswer::new(q, scope.reached(), title)
     };
     Pending {
         brief: Brief {
@@ -390,13 +414,14 @@ fn pending(
         focus,
         explained: None,
         trusting: false,
+        numbered: scope.numbered,
     }
 }
 
 fn moment(p: &Passage, label: &[u16], quote: &[u16]) -> AskMoment {
     let (start, end) = placed(p, quote);
     AskMoment {
-        chapter: p.chapter,
+        chapter: p.chapter.max(0),
         label: string(label),
         quote: string(quote),
         before: None,
@@ -407,7 +432,7 @@ fn moment(p: &Passage, label: &[u16], quote: &[u16]) -> AskMoment {
     }
 }
 
-fn moment_at(p: &Passage, (from, to): (usize, usize)) -> AskMoment {
+fn moment_at(p: &Passage, (from, to): (usize, usize), numbered: bool) -> AskMoment {
     let said = p.text.get(from..to).unwrap_or_default();
     let cut = claims::fitting(said, LONGEST_QUOTE);
     let start = p.start + int(from);
@@ -417,8 +442,8 @@ fn moment_at(p: &Passage, (from, to): (usize, usize)) -> AskMoment {
         _ => (said.to_vec(), after),
     };
     AskMoment {
-        chapter: p.chapter,
-        label: format!("Chapter {}", p.chapter),
+        chapter: p.chapter.max(0),
+        label: super::scope::label(numbered, p.chapter),
         href: p.href.clone(),
         start,
         end: (start + int(cut)).min(p.end),
@@ -433,7 +458,7 @@ fn same(a: &[u16], b: &[u16]) -> bool {
 }
 
 fn quiz_answer(scope: &Scope, q: &str, plan: &Plan) -> AskAnswer {
-    let label = plan.label();
+    let label = plan.label(scope.numbered);
     let Some(quiz) = plan_quiz(scope, plan) else {
         let what = if label.is_empty() {
             "what you've read".to_owned()
@@ -443,7 +468,7 @@ fn quiz_answer(scope: &Scope, q: &str, plan: &Plan) -> AskAnswer {
         let title = if label.is_empty() { "Quiz".to_owned() } else { label };
         return AskAnswer::nothing(
             q,
-            scope.up_to,
+            scope.reached(),
             title,
             format!("There isn't enough in {what} yet to make a quiz from."),
         );
@@ -468,7 +493,7 @@ fn quiz_answer(scope: &Scope, q: &str, plan: &Plan) -> AskAnswer {
         });
     }
     let n = quiz.questions.len();
-    let where_ = terms::chapters_label(&quiz.chapters);
+    let where_ = quiz.about();
     let count = if n == 1 {
         "One question".to_owned()
     } else {
@@ -480,7 +505,7 @@ fn quiz_answer(scope: &Scope, q: &str, plan: &Plan) -> AskAnswer {
         )),
         moments,
         chapters: quiz.chapters,
-        ..AskAnswer::new(q, scope.up_to, format!("A quiz on {where_}"))
+        ..AskAnswer::new(q, scope.reached(), format!("A quiz on {where_}"))
     }
 }
 
@@ -488,7 +513,7 @@ pub fn explain_note(scope: &Scope, note_id: &str, question: &str) -> Asked {
     let unavailable = || {
         Asked::Done(Box::new(AskAnswer::nothing(
             question,
-            scope.up_to,
+            scope.reached(),
             "Passage unavailable",
             "Open the passage and read through the highlight to use its context here.",
         )))

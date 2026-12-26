@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use super::text::{index_of, int, is_space, trim, trimmed};
 use wordperch_core::reading::{at, is_blank, units};
+use wordperch_reading_api::printed::Begins;
 
 pub const CHAPTER_MIN_CHARS: i32 = 1000;
 
@@ -29,6 +30,7 @@ pub struct Note {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Scope {
     pub up_to: Option<i32>,
+    pub numbered: bool,
     pub passages: Vec<Passage>,
     pub notes: Vec<Note>,
 }
@@ -122,9 +124,121 @@ pub fn ask_scope<S: std::hash::BuildHasher>(
     let in_scope = read_notes(sections, &texts, &passages, notes);
     Ok(Scope {
         up_to: Some(up_to),
+        numbered: false,
         passages,
         notes: in_scope,
     })
+}
+
+pub fn label(numbered: bool, chapter: i32) -> String {
+    if numbered && chapter > 0 {
+        format!("Chapter {chapter}")
+    } else {
+        "From the book".to_owned()
+    }
+}
+
+pub const fn order(chapter: i32) -> (i32, bool) {
+    (chapter.abs(), chapter <= 0)
+}
+
+impl Scope {
+    pub const fn prints(&self, chapter: i32) -> bool {
+        self.numbered && chapter > 0
+    }
+
+    pub fn says(&self, chapter: i32) -> Option<String> {
+        self.prints(chapter).then(|| format!("Chapter {chapter}"))
+    }
+
+    pub fn label(&self, chapter: i32) -> String {
+        label(self.numbered, chapter)
+    }
+
+    pub fn called(&self, chapter: i32) -> String {
+        if !self.numbered {
+            return "a part of the book".to_owned();
+        }
+        match chapter {
+            1.. => format!("chapter {chapter}"),
+            0 => "the part before chapter 1".to_owned(),
+            after => format!("the part after chapter {}", after.abs()),
+        }
+    }
+
+    pub fn current(&self) -> Option<i32> {
+        self.begun().last().copied()
+    }
+
+    pub fn reached(&self) -> Option<i32> {
+        self.up_to.filter(|&up_to| self.prints(up_to))
+    }
+
+    pub fn begun(&self) -> Vec<i32> {
+        let mut begun: Vec<i32> = Vec::new();
+        for passage in &self.passages {
+            if begun.last() != Some(&passage.chapter) {
+                begun.push(passage.chapter);
+            }
+        }
+        begun.extend(self.up_to.filter(|&up_to| up_to > 0 && !begun.contains(&up_to)));
+        begun
+    }
+}
+
+fn named(begins: &[Begins]) -> HashMap<&str, Vec<(i32, i32)>> {
+    let mut before = 0;
+    let mut named: HashMap<&str, Vec<(i32, i32)>> = HashMap::new();
+    for one in begins {
+        before = one.number.unwrap_or(before);
+        let own = one.number.unwrap_or(-before);
+        named.entry(&one.href).or_default().push((one.offset, own));
+    }
+    named
+}
+
+fn cut_at(passage: &Passage, begins: &[(i32, i32)]) -> Vec<Passage> {
+    let ends = begins.iter().skip(1).map(|(offset, _)| *offset).chain([i32::MAX]);
+    let own = begins.iter().zip(ends);
+    let piece = |(&(from, chapter), to): (&(i32, i32), i32)| {
+        let (from, to) = (from.max(passage.start), to.min(passage.start + int(passage.text.len())));
+        let raw = passage.text.get(at(from - passage.start)..at(to - passage.start))?;
+        let (lead, tail) = trimmed(raw);
+        let text = raw.get(lead..tail).filter(|text| text.len() >= 2)?;
+        let start = from + int(lead);
+        let last = to == passage.start + int(passage.text.len());
+        Some(Passage {
+            chapter,
+            href: passage.href.clone(),
+            start,
+            end: if last { passage.end } else { start + int(text.len()) },
+            text: text.to_vec(),
+        })
+    };
+    own.filter(|((from, _), to)| *from < passage.end && *to > passage.start)
+        .filter_map(piece)
+        .collect()
+}
+
+pub fn numbered(scope: Scope, begins: &[Begins], (href, offset): (&str, i32)) -> Scope {
+    if scope.up_to.is_none() || begins.iter().all(|one| one.number.is_none()) {
+        return scope;
+    }
+    let after = |one: &Begins| one.href == href && one.offset > offset;
+    let last = begins.iter().rposition(|one| one.href == href && one.offset <= offset);
+    let reached = last.or_else(|| begins.iter().position(after)?.checked_sub(1));
+    let so_far = reached.and_then(|last| begins.get(..=last)).unwrap_or_default();
+    let named = named(begins);
+    let cut = |passage: Passage| match named.get(passage.href.as_str()) {
+        Some(begins) => cut_at(&passage, begins),
+        None => vec![Passage { chapter: 0, ..passage }],
+    };
+    Scope {
+        up_to: Some(so_far.iter().rev().find_map(|one| one.number).unwrap_or(0)),
+        numbered: true,
+        passages: scope.passages.into_iter().flat_map(cut).collect(),
+        notes: scope.notes,
+    }
 }
 
 fn read_notes(sections: &[(String, String)], texts: &[Vec<u16>], passages: &[Passage], notes: &[Note]) -> Vec<Note> {

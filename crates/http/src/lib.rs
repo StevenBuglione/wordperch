@@ -332,6 +332,7 @@ impl<S: Services> wordperch_intelligence_api::config::Config<wordperch_store::Sq
     type Account = S::ReadingAccount;
     type Evidence = S::ReadingEvidence;
     type Position = S::ReadingPosition;
+    type Printed = S::ReadingPrinted;
 }
 
 #[cfg(test)]

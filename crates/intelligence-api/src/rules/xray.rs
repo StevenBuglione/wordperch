@@ -54,18 +54,18 @@ fn scoped<'a>(
     let Some(href) = href.filter(|_| which != "book") else {
         return (Box::new(|_| true), None);
     };
-    let Some(chapter) = scope.passages.iter().find(|p| p.href == href).map(|p| p.chapter) else {
+    let within = |p: &&Passage| p.href == href && from.is_none_or(|from| p.end > from);
+    let first = || scope.passages.iter().find(|p| p.href == href);
+    let Some(chapter) = scope.passages.iter().find(within).or_else(first).map(|p| p.chapter) else {
         return (Box::new(|_| false), None);
     };
+    let shown = Some(chapter).filter(|&chapter| scope.prints(chapter));
     if which == "chapter" {
-        return (Box::new(move |p| p.chapter == chapter), Some(chapter));
+        return (Box::new(move |p| p.chapter == chapter), shown);
     }
     let href = href.to_owned();
     let (from, to) = (from.unwrap_or(0), to.unwrap_or(i32::MAX));
-    (
-        Box::new(move |p| p.href == href && p.end > from && p.start < to),
-        Some(chapter),
-    )
+    (Box::new(move |p| p.href == href && p.end > from && p.start < to), shown)
 }
 
 pub fn xray_index(
@@ -93,7 +93,7 @@ pub fn xray_index(
     let total: HashMap<&str, i32> = totals.iter().copied().collect();
     let mut firsts: HashMap<&str, i32> = HashMap::new();
     for h in &book.hits {
-        if let Some(p) = scope.passages.get(h.passage) {
+        if let Some(p) = scope.passages.get(h.passage).filter(|p| p.chapter > 0) {
             firsts.entry(h.name.as_str()).or_insert(p.chapter);
         }
     }
@@ -116,7 +116,7 @@ pub fn xray_index(
             kind: book.kind(name),
             mentions: n,
             total: total.get(name).copied().unwrap_or(n),
-            first_chapter: firsts.get(name).copied().unwrap_or(1),
+            first_chapter: firsts.get(name).copied().unwrap_or(0),
         })
         .collect();
     entries.sort_by(|a, b| {
@@ -225,7 +225,7 @@ pub(crate) fn person_in(scope: &Scope, book: &NameIndex, name: &str) -> XrayPers
     }
     person.kind = book.kind(name);
     person.total = crate::rules::text::int(mine.len());
-    person.first_chapter = chapter_of(scope, first);
+    person.first_chapter = chapter_of(scope, first).filter(|&chapter| scope.prints(chapter));
     person.chapters = chapters;
     person.connections = connections(book, name, &mine);
     person.moments = moments(scope, &mine);
@@ -287,7 +287,7 @@ fn moments(scope: &Scope, mine: &[&super::names::Hit]) -> Vec<XrayMoment> {
             let p = scope.passages.get(h.passage)?;
             let (line, start, end) = super::debrief::quoted(p, h.at, 160);
             Some(XrayMoment {
-                chapter: p.chapter,
+                chapter: p.chapter.max(0),
                 quote: crate::rules::text::string(&line),
                 href: p.href.clone(),
                 start,
@@ -362,6 +362,7 @@ mod tests {
     fn search_finds_only_people_met_so_far() {
         let scope = Scope {
             up_to: Some(3),
+            numbered: true,
             passages: passages(),
             notes: Vec::new(),
         };
@@ -383,6 +384,7 @@ mod tests {
         ));
         let further = Scope {
             up_to: Some(4),
+            numbered: true,
             passages: further,
             notes: Vec::new(),
         };

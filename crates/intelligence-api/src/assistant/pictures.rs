@@ -7,6 +7,7 @@ use wordperch_core::utf16;
 
 use super::answers::opening;
 use crate::rules::conversation::PICTURE;
+use crate::rules::scope::label;
 use crate::tasks::model::Part;
 use crate::threads::Answer;
 
@@ -17,10 +18,10 @@ static ITEM: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^\s*(?:[-*+
 pub fn citation(picture: &Value) -> Option<Part> {
     let place = picture.get("place").filter(|_| picture["source"] == "quoted")?;
     let number = |value: &Value| value.as_i64().and_then(|n| i32::try_from(n).ok());
-    let chapter = number(&picture["chapter"])?;
+    let chapter = number(&picture["chapter"]);
     Some(Part::Citation {
-        label: format!("Chapter {chapter}"),
-        chapter: Some(chapter),
+        label: label(chapter.is_some(), chapter.unwrap_or(0)),
+        chapter,
         quote: picture["quote"].as_str().map(str::to_owned),
         before: None,
         after: None,

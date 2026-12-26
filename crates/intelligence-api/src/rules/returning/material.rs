@@ -11,7 +11,7 @@ use crate::rules::forms::untitled;
 use crate::rules::names::NameIndex;
 use crate::rules::numbers::Numbers;
 use crate::rules::recap::chapter_title;
-use crate::rules::scope::{Passage, Scope};
+use crate::rules::scope::{Passage, Scope, numbered, order};
 use crate::rules::text::{int, string};
 
 const NEAR: usize = 4_000;
@@ -90,18 +90,38 @@ fn near(passages: &[Passage]) -> BTreeSet<Cut> {
     kept
 }
 
-fn begins(passages: &[Passage], own: &[usize]) -> Option<Cut> {
+#[derive(Clone, Copy)]
+struct Share {
+    begins: usize,
+    ends: usize,
+}
+
+impl Share {
+    fn of(chapters: usize) -> Self {
+        let each = EARLIER / chapters.max(1);
+        Self {
+            begins: BEGINS.min(each / 3),
+            ends: ENDS.min(each * 2 / 3),
+        }
+    }
+}
+
+fn begins(passages: &[Passage], own: &[usize], share: Share) -> Option<Cut> {
     let &at = own
         .iter()
         .find(|&&at| passages.get(at).is_some_and(|one| one.text.len() > 80))?;
     let text = &passages.get(at)?.text;
     let spans = sentences(text);
-    let fits = spans.iter().map(|span| span.1).take_while(|&to| to <= BEGINS).last();
+    let fits = spans
+        .iter()
+        .map(|span| span.1)
+        .take_while(|&to| to <= share.begins)
+        .last();
     Some((at, 0, fits.or_else(|| spans.first().map(|span| span.1))?.min(ENDS)))
 }
 
-fn ends(passages: &[Passage], own: &[usize]) -> Vec<Cut> {
-    let mut left = ENDS;
+fn ends(passages: &[Passage], own: &[usize], share: Share) -> Vec<Cut> {
+    let mut left = share.ends;
     let mut kept = Vec::new();
     for &at in own.iter().rev() {
         let Some(text) = passages.get(at).map(|passage| &passage.text) else {
@@ -114,8 +134,14 @@ fn ends(passages: &[Passage], own: &[usize]) -> Vec<Cut> {
                     .iter()
                     .rev()
                     .map(|span| span.0)
-                    .take_while(|from| text.len() - from <= ENDS);
-                kept.push((at, from.last().unwrap_or(text.len() - ENDS), text.len()));
+                    .take_while(|from| text.len() - from <= share.ends);
+                let last = || {
+                    spans
+                        .last()
+                        .map_or(0, |span| span.0)
+                        .max(text.len().saturating_sub(ENDS))
+                };
+                kept.push((at, from.last().unwrap_or_else(last), text.len()));
             }
             break;
         }
@@ -127,13 +153,14 @@ fn ends(passages: &[Passage], own: &[usize]) -> Vec<Cut> {
 
 fn earlier(limit: &Scope, taken: &BTreeSet<Cut>) -> BTreeSet<Cut> {
     let first = taken.first().map_or(0, |cut| cut.0);
-    let mut chapters: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
+    let mut chapters: BTreeMap<(i32, bool), Vec<usize>> = BTreeMap::new();
     for (at, passage) in limit.passages.iter().enumerate().take(first) {
-        chapters.entry(passage.chapter).or_default().push(at);
+        chapters.entry(order(passage.chapter)).or_default().push(at);
     }
+    let share = Share::of(chapters.len());
     let newest = || chapters.values().rev();
-    let last = newest().flat_map(|own| ends(&limit.passages, own));
-    let opening = newest().filter_map(|own| begins(&limit.passages, own));
+    let last = newest().flat_map(|own| ends(&limit.passages, own, share));
+    let opening = newest().filter_map(|own| begins(&limit.passages, own, share));
     let mut left = EARLIER;
     let mut kept: BTreeMap<usize, Cut> = BTreeMap::new();
     for cut in last.chain(opening) {
@@ -219,15 +246,14 @@ fn listed(numbers: &Numbers<'_>, passages: &[Passage], first: usize) -> String {
 }
 
 fn chapters(limit: &Scope, numbers: &Numbers<'_>) -> String {
-    let numbered = numbers.scope(limit, None);
     let titled: Vec<(i32, Option<String>)> = if numbers.is_empty() {
         let every = 1..=limit.up_to.unwrap_or(0);
         every.map(|own| (own, chapter_title(limit, own))).collect()
     } else {
-        let every = numbers.read(&numbered, None).into_iter();
+        let every = numbers.read(limit, None).into_iter();
         every.map(|own| (own.number, own.title)).collect()
     };
-    let named = people(if numbers.is_empty() { limit } else { &numbered });
+    let named = people(limit);
     let mut out = String::new();
     for (chapter, title) in titled {
         let people = named.get(&chapter).filter(|names| !names.is_empty());
@@ -277,7 +303,19 @@ fn schema() -> Value {
     ])
 }
 
+fn by_chapter(limit: &Scope, numbers: &Numbers<'_>) -> Scope {
+    let Some(last) = limit.passages.last().filter(|_| !numbers.is_empty()) else {
+        return limit.clone();
+    };
+    numbered(
+        limit.clone(),
+        &numbers.chapters(),
+        (&last.href, (last.end - 1).max(last.start)),
+    )
+}
+
 pub fn material(limit: &Scope, numbers: &Numbers<'_>, title: &str) -> Option<Material> {
+    let limit = &by_chapter(limit, numbers);
     let near = near(&limit.passages);
     let cuts =
         |from: &BTreeSet<Cut>| -> Vec<Passage> { from.iter().filter_map(|&one| cut(&limit.passages, one)).collect() };

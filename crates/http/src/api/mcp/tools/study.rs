@@ -24,7 +24,7 @@ pub(super) async fn recap<S: Services>(
     args: &Arguments<'_>,
 ) -> Result<String, Fail> {
     let book = args.required("book_id", 200)?;
-    let (from, to) = (args.int("from", 1, 100_000)?, args.int("to", 1, 100_000)?);
+    let (from, to) = (args.int("from", -100_000, 100_000)?, args.int("to", -100_000, 100_000)?);
     let reader = for_agent(api, &access.principal).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let access = access.clone();

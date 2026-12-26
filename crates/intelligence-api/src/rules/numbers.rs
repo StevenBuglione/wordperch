@@ -1,6 +1,7 @@
 use serde::Serialize;
 use wordperch_content::contents::{Contents, Entry};
 use wordperch_core::reading::at;
+use wordperch_reading_api::printed::Begins;
 
 use super::returning::Spot;
 use super::scope::{Passage, Scope, paragraphs};
@@ -139,6 +140,13 @@ impl<'a> Numbers<'a> {
         begins
     }
 
+    pub fn chapters(&self) -> Vec<Begins> {
+        let begins = self.begins().into_iter();
+        begins
+            .map(|(href, offset, number)| Begins { href, offset, number })
+            .collect()
+    }
+
     pub fn at(&self, href: &str, offset: i32) -> Option<&Chapter> {
         self.division(href, offset)?.chapter.as_ref()
     }
@@ -183,6 +191,7 @@ impl<'a> Numbers<'a> {
         let after = || self.newest(limit).map(|newest| newest + ended);
         Scope {
             up_to: now.map(|now| now.number).or_else(after),
+            numbered: !self.is_empty(),
             passages: limit.passages.iter().flat_map(|passage| self.cut(passage)).collect(),
             notes: limit.notes.clone(),
         }
@@ -238,6 +247,7 @@ pub(super) fn in_paragraphs(limit: &Scope) -> Scope {
     };
     Scope {
         up_to: limit.up_to,
+        numbered: limit.numbered,
         passages: whole.iter().flat_map(cut).collect(),
         notes: limit.notes.clone(),
     }

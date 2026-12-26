@@ -172,6 +172,7 @@ fn a_long_book_keeps_it_short() {
     }
     let scope = Scope {
         up_to: Some(200),
+        numbered: true,
         passages,
         notes: Vec::new(),
     };

@@ -97,10 +97,10 @@ impl Ports<Sqlite> for Shelf {
                 reading.unread.push_str(text);
                 continue;
             }
-            let start = reading.read.iter().filter(|held| held.chapter == section);
+            let start = reading.read.iter().filter(|held| held.chapter == Some(section));
             let start = start.map(|held| held.end + 1).max().unwrap_or(0);
             reading.read.push(Passage {
-                chapter: section,
+                chapter: Some(section),
                 href: format!("s{section}"),
                 start,
                 end: start + i64::try_from(text.encode_utf16().count()).unwrap(),

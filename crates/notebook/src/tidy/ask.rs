@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use serde_json::{Value, json};
 use wordperch_contract::types::NoteScrap;
 use wordperch_core::utf16;
-use wordperch_notebook_api::{Asking, KeptRule, KnownBlock, PLAIN, Packet, StorySoFar};
+use wordperch_notebook_api::{Asking, Excerpt, KeptRule, KnownBlock, PLAIN, Packet, StorySoFar};
 
 use super::may_be_replaced;
 use super::said::{LONGEST_NOTE, LONGEST_STORY, most_notes};
@@ -110,6 +110,13 @@ fn instructions(packet: &Packet) -> String {
     parts.into_iter().flatten().collect::<Vec<_>>().join("\n\n")
 }
 
+pub(crate) fn excerpt(at: usize, passage: &Excerpt) -> String {
+    let chapter = passage
+        .chapter
+        .map_or_else(String::new, |chapter| format!("(chapter {chapter}) "));
+    format!("[{at}] {chapter}{}", passage.text)
+}
+
 pub(crate) fn scrap(number: usize, scrap: &NoteScrap) -> String {
     let chapter = scrap
         .chapter
@@ -183,9 +190,7 @@ fn prompt(packet: &Packet) -> String {
         ("How this reader likes notes kept", theirs(&packet.rules)),
         (
             "Passages the reader has read",
-            numbered(&packet.excerpts, |at, passage| {
-                format!("[{at}] (chapter {}) {}", passage.chapter, passage.text)
-            }),
+            numbered(&packet.excerpts, |at, passage| excerpt(at, passage)),
         ),
         ("New scraps", numbered(&packet.scraps, scrap)),
         ("Pages in the notebook", pages(packet)),

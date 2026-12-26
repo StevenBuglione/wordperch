@@ -34,9 +34,7 @@ pub(super) async fn keep_chapters<S: Services>(api: &Arc<Api<S>>, edition: Strin
         .db(move |store| store.read(|db| S::ReadingPrinted::looked(db, &asked, RULE)))
         .await;
     if matches!(looked, Ok(None | Some(false))) {
-        let begins = Numbers::of(Some(contents)).begins().into_iter();
-        let begins = begins.map(|(href, offset, number)| Begins { href, offset, number });
-        keep(api, edition, Some(begins.collect())).await;
+        keep(api, edition, Some(Numbers::of(Some(contents)).chapters())).await;
     }
 }
 

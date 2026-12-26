@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::names::NameIndex;
-use super::scope::Scope;
+use super::scope::{Scope, order};
 
 const SLICES: usize = 160;
 
@@ -22,7 +22,7 @@ pub struct Slice {
 #[derive(Debug, Clone, Default)]
 pub struct Pages {
     starts: Vec<usize>,
-    chapters: BTreeMap<i32, ChapterSize>,
+    chapters: BTreeMap<(i32, bool), ChapterSize>,
     whole: usize,
 }
 
@@ -36,7 +36,7 @@ impl Pages {
     pub fn new(scope: &Scope) -> Self {
         let mut pages = Self::default();
         for passage in &scope.passages {
-            let chapter = pages.chapters.entry(passage.chapter).or_insert(ChapterSize {
+            let chapter = pages.chapters.entry(order(passage.chapter)).or_insert(ChapterSize {
                 number: passage.chapter,
                 from: pages.whole,
                 size: 0,
@@ -57,26 +57,28 @@ impl Pages {
     }
 
     pub fn place(&self, scope: &Scope, passage: usize, at: usize) -> Option<(i32, f64)> {
-        let chapter = self.chapters.get(&scope.passages.get(passage)?.chapter)?;
+        let chapter = self.chapters.get(&order(scope.passages.get(passage)?.chapter))?;
         let from = (self.starts.get(passage)? + at).saturating_sub(chapter.from);
         Some((chapter.number, part(from, chapter.size)))
     }
 
     pub fn of(&self, scope: &Scope, names: &NameIndex, wanted: impl Fn(&str) -> bool) -> Vec<Slice> {
         let wide = self.whole.div_ceil(SLICES).max(1);
-        let mut slices: BTreeMap<(i32, usize), usize> = BTreeMap::new();
+        let mut slices: BTreeMap<((i32, bool), usize), usize> = BTreeMap::new();
         for hit in names.hits.iter().filter(|hit| wanted(&hit.name)) {
             let (Some(passage), Some(start)) = (scope.passages.get(hit.passage), self.starts.get(hit.passage)) else {
                 continue;
             };
-            *slices.entry((passage.chapter, (start + hit.at) / wide)).or_default() += 1;
+            *slices
+                .entry((order(passage.chapter), (start + hit.at) / wide))
+                .or_default() += 1;
         }
         let most = slices.values().copied().max().unwrap_or(1);
-        let slice = |((chapter, slice), times): ((i32, usize), usize)| {
+        let slice = |((chapter, slice), times): (((i32, bool), usize), usize)| {
             let sized = self.chapters.get(&chapter)?;
             let middle = (slice * wide + wide / 2).clamp(sized.from, sized.from + sized.size);
             Some(Slice {
-                chapter,
+                chapter: sized.number,
                 at: part(middle - sized.from, sized.size),
                 much: part(times, most),
             })
@@ -112,6 +114,7 @@ mod tests {
         }
         Scope {
             up_to: Some(chapters),
+            numbered: true,
             passages,
             notes: Vec::new(),
         }

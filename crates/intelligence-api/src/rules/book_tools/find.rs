@@ -93,7 +93,7 @@ pub fn search(scope: &Scope, query: &str, room: i32) -> Result<Told, Failure> {
         return Err(Failure("invalid_query"));
     }
     let (mode, found) = matches(scope, &terms);
-    let mut left = room - 300 - size(&query.into());
+    let mut left = room - 500 - size(&query.into());
     let mut shown: Vec<Value> = Vec::new();
     for one in found.iter().take(MATCHES) {
         let text = &one.passage.text;
@@ -120,6 +120,7 @@ pub fn search(scope: &Scope, query: &str, room: i32) -> Result<Told, Failure> {
     });
     if count > 0 {
         super::put(&mut json, "untrusted", UNTRUSTED.into());
+        super::put_unnumbered(&mut json, scope);
     }
     Ok(Told {
         json,
