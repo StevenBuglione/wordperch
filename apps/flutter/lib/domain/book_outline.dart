@@ -145,6 +145,26 @@ int? _numberOf(RegExpMatch? found, {required bool spoken}) {
   return _roman(numeral);
 }
 
+final _numberFirst = RegExp(
+  r'^(?:\d{1,3}|[ivxlc]+)\s*[.:)–—-]\s*(?=\S)',
+  caseSensitive: false,
+);
+
+String nameWithoutNumber(String title, int number) {
+  final name = title.trim();
+  if (chapterHeading(name) case (
+    number: final said,
+    :final name,
+    captioned: _,
+  ) when said == number) {
+    return name;
+  }
+  if (onlyItsNumber(name, number)) return '';
+  return _numberOf(_leading.firstMatch(name), spoken: false) == number
+      ? name.replaceFirst(_numberFirst, '')
+      : name;
+}
+
 int? numberSaidBy(OutlineEntry entry) =>
     chapterHeading(entry.title)?.number ??
     (entry.depth > 0

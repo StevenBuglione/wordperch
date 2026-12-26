@@ -16,6 +16,7 @@ import 'i18n/language.dart';
 import 'listen_controller.dart';
 import 'place_store.dart';
 import 'reading_session.dart';
+import 'remote/card.dart';
 
 enum PlaceKept { here, saving, notYet }
 
@@ -70,6 +71,7 @@ class TvControls extends ChangeNotifier {
   ListenController? _voice;
   bool Function({bool stops})? onEnd;
   Future<bool>? Function()? settle;
+  ValueChanged<TvCard>? shows;
   int _keeping = 0;
   bool _closed = false;
 

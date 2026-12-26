@@ -175,6 +175,24 @@ void main() {
     }
   });
 
+  test('a name alone tells which sign a device gets', () {
+    for (final (name, kind) in [
+      ('Alex’s iPad', SignedInDeviceKind.tablet),
+      ('Galaxy Tab S11', SignedInDeviceKind.tablet),
+      ('Pixel Tablet', SignedInDeviceKind.tablet),
+      ('Alex’s iPhone', SignedInDeviceKind.phone),
+      ('Pixel 11', SignedInDeviceKind.phone),
+      ('Safari on iPhone', SignedInDeviceKind.browser),
+      ('Chrome on Windows', SignedInDeviceKind.browser),
+      ('Living Room TV', SignedInDeviceKind.tv),
+      ('Bedside', SignedInDeviceKind.unknown),
+      ('SM-S921B', SignedInDeviceKind.unknown),
+      (null, SignedInDeviceKind.unknown),
+    ]) {
+      expect(kindSaidBy(name), kind, reason: name);
+    }
+  });
+
   test('last activity reads as people say it', () {
     final now = DateTime(2026, 12, 22, 12);
     LastSeen unit(Duration ago) =>
