@@ -8,10 +8,12 @@ import '../data/reader_link.dart';
 import '../data/setup.dart';
 import '../data/wordperch_accounts.dart';
 import '../domain/account_rules.dart';
+import '../domain/code_commands.dart';
 import '../kit.dart';
 import '../ui/scan_code.dart';
 import '../ui/wp_glyph.dart';
 import 'account_enrollment.dart';
+import 'admin/code_commands.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'market/part.dart';
@@ -334,21 +336,17 @@ class _StepState extends State<_Step> {
           gap(12),
           field(context.words.clientServerCode, private: true),
         ];
-        final command = SelectableText(
-          'docker compose exec wordperch wordperch admin ${recover ? 'recover' : 'claim'}',
-          style: TextStyle(
-            fontFamily: 'monospace',
-            color: Tones.of(context).ink,
-          ),
-        );
+        final commands = codeCommands(s.codeCommand, recover: recover);
         result.addAll([
           ...heading(
             recover
                 ? context.words.setupOwnerSignInLabel
                 : context.words.setupBecomeOwner,
-            'Run this on the server host for a one-time code.',
+            commands.length == 1
+                ? context.words.setupPhoneOwnerRun
+                : context.words.setupPhoneOwnerRunOne,
           ),
-          command,
+          CodeCommandText(commands),
           gap(20),
           ...credentials,
           gap(20),

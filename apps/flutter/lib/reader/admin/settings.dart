@@ -4,8 +4,8 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/phone_choice.dart';
 import '../settings/phone_rows.dart';
+import 'code_commands.dart';
 import 'common.dart';
-import 'details.dart';
 import 'update_steps.dart';
 
 class OwnerSettings extends StatelessWidget {
@@ -38,6 +38,10 @@ class OwnerSettings extends StatelessWidget {
       final covers = count > 0
           ? w.adminCoversNoteCount(count)
           : w.adminCoversNote;
+      final recovery = CodeCommands(
+        api,
+        builder: (_, commands) => CodeCommandText(commands),
+      );
       if (displayOf(c).readerChrome) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,14 +93,9 @@ class OwnerSettings extends StatelessWidget {
               ),
             ], footer: w.clientLoansLast21DaysAndCanBe),
             PhoneGroup(
-              [
-                const Padding(
-                  padding: EdgeInsets.all(18),
-                  child: ownerRecovery,
-                ),
-              ],
+              [Padding(padding: const EdgeInsets.all(18), child: recovery)],
               title: w.adminOwnerAccess,
-              footer: ownerRecoveryNote,
+              footer: w.adminOwnerAccessNote,
             ),
           ],
         );
@@ -151,8 +150,11 @@ class OwnerSettings extends StatelessWidget {
       final recover = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          section(context.words.adminOwnerAccess, ownerRecoveryNote),
-          panel([ownerRecovery]),
+          section(
+            context.words.adminOwnerAccess,
+            context.words.adminOwnerAccessNote,
+          ),
+          panel([recovery]),
         ],
       );
       return LayoutBuilder(

@@ -593,9 +593,8 @@
     <string name="setup_phone_optional">Optional</string>
     <string name="setup_phone_done">Done</string>
     <string name="setup_phone_owner_about">This proves the server is yours. The code works once.</string>
-    <string name="setup_phone_owner_where">The code and a link are in the messages WordPerch shows when it starts. Paste either one.</string>
+    <string name="setup_phone_owner_where">Paste the link or the code your server showed when it was set up or started.</string>
     <string name="setup_phone_owner_again">Sign in as the owner to carry on setting up.</string>
-    <string name="setup_phone_owner_again_where">Run “wordperch admin recover” on your server to get a new code.</string>
     <string name="setup_phone_code_hint">Paste the code or link</string>
     <string name="setup_phone_account">Create your account</string>
     <string name="setup_phone_account_about">This is the account you’ll read with.</string>

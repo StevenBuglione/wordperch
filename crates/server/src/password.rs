@@ -24,7 +24,10 @@ pub(crate) fn command(username: Option<&str>) -> Result<Option<String>, String> 
 fn missing(username: Option<&str>) -> String {
     match username {
         Some(name) => format!("No WordPerch account is called {name}."),
-        None => "No single account to change. Run admin password <username>.".to_owned(),
+        None => format!(
+            "No single account to change. Run `{}`.",
+            crate::commands::here("admin password <username>")
+        ),
     }
 }
 

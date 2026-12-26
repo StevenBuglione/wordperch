@@ -39,6 +39,11 @@ def root():
     return Path(os.environ.get("WORDPERCH_MANAGED_HOME") or data / "wordperch")
 
 
+def command():
+    """The manager's own program. It hands `admin` commands to the server with the installation's settings."""
+    return root() / "manager/current/wordperch-manager"
+
+
 def record(home):
     """The manager's record when it runs this household's server, or None."""
     try:
@@ -72,7 +77,7 @@ class Managed:
 
     def ask(self, *words):
         """One question to the manager. Its own message comes back when it refuses."""
-        done = subprocess.run([str(root() / "manager/current/wordperch-manager"), "--json", *map(str, words)], stdin=subprocess.DEVNULL,
+        done = subprocess.run([str(command()), "--json", *map(str, words)], stdin=subprocess.DEVNULL,
                               capture_output=True, text=True)
         try:
             answer = json.loads(done.stdout)

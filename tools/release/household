@@ -1777,6 +1777,13 @@ def running():
     return {"build": int(build.name), "commit": json.loads((build / "release.json").read_text())["commit"]}
 
 
+def recover():
+    """Print a one-time server code from the live install, with its own settings. Nothing else it holds is shown."""
+    program = managed.command() if taken() else HOME / "start"
+    done = subprocess.run([str(program), "admin", "recover"], cwd=HOME, stdin=subprocess.DEVNULL)
+    require(done.returncode == 0, "The server's program made no code. Its message is above.")
+
+
 def status(check_iphone, expected=None):
     with maintenance("status"):
         if taken():
@@ -2148,6 +2155,7 @@ def main():
     cmd.add_parser("follow", help="Wait for a specific background batch and verify its targets without deploying").add_argument("batch")
     check = cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
     check.add_argument("--iphone", action="store_true", help="Also compare the installed iPhone version without updating")
+    cmd.add_parser("recover", help="Print a one-time code that opens Your server when nobody can sign in to it")
     cmd.add_parser("release", help="Print the build the server runs and its commit as JSON, for scripts")
     web = cmd.add_parser("patch-web", help="Switch only the verified browser files on the current server")
     web.add_argument("--rollback", action="store_true", help="Use the original browser files for this build")
@@ -2193,6 +2201,8 @@ def main():
     if arg.action == "prepare":
         # Without the maintenance lock: the server keeps running, and status keeps checking it.
         return prepare(arg.commit, arg.server_only)
+    if arg.action == "recover":
+        return recover()
     if arg.action == "release":
         print(json.dumps(running()))
         return

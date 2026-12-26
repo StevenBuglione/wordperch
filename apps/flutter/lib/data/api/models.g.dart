@@ -22014,16 +22014,20 @@ enum SetupStatusState {
 final class SetupStatus {
   const SetupStatus({
     required this.state,
+    this.codeCommand,
   });
 
   factory SetupStatus.fromJson(Json json) => SetupStatus(
     state: switch (json['state']) { final v? => SetupStatusState.fromJson(v), _ => throw const FormatException('state') },
+    codeCommand: switch (json['codeCommand']) { null => null, final v => v as String },
   );
 
   final SetupStatusState state;
+  final String? codeCommand;
 
   Json toJson() => {
     'state': state.toJson(),
+    if (codeCommand != null) 'codeCommand': codeCommand!,
   };
 }
 

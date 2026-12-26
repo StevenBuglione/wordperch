@@ -124,6 +124,8 @@ To pause between steps, use `build NUMBER`, `rehearse NUMBER`, `promote NUMBER` 
 
 ## Storage and recovery
 
+If nobody can open Your server any more, run `./tools/release/household recover`. It prints a one-time code from the live install, using the install's own settings, and works before and after [the manager took the server over](../../docs/v2.0/platform/server-takeover.md). Enter the code in the app under **Settings › I run this server**.
+
 The user services run from `~/wordperch-stable`, outside the repository. Keep this folder private (mode 0700). The stable launcher refuses to start with an absent database or key.
 
 | Path | Purpose |
