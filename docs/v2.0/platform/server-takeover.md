@@ -122,7 +122,7 @@ Checked on 26 December 2026 with `tests/integration/server_takeover.py`, from `8
 | What | Result |
 | --- | --- |
 | The preview | Changes no file. On NixOS without the loader nothing starts and nothing changes |
-| The takeover | 22 to 26 seconds in all, of which **the server was away for 3 to 4 seconds**. The longest seen in any run was 5.2 seconds |
+| The takeover | 20 to 26 seconds in all, of which **the server was away for 3 to 4 seconds**. The longest seen in any run was 5.2 seconds |
 | What came along | 60 answers of the API are the same before and after, and again after a restart of the machine. The old service refuses to start beside the new one |
 | Somebody reads on during the switch | No place the server had accepted is lost |
 | Going back | 3 seconds, of which the server was away for 2 |
