@@ -134,7 +134,7 @@ Future<void> handOff(
   Notebook notebook,
   String book,
   String href,
-  int chapter,
+  int? chapter,
   int start,
   String quote, {
   bool speak = false,

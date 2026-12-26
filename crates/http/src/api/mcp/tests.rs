@@ -587,6 +587,7 @@ async fn a_chat_without_a_book_sees_the_library_and_only_its_own_messages() {
 
 mod acting;
 mod opening;
+mod printed;
 mod private_books;
 mod recorded;
 mod shelves;

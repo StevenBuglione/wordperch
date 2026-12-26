@@ -5,11 +5,12 @@ import 'reading_session.dart';
 import 'words_ahead.dart';
 
 extension ChapterReading on ReadingSession {
-  int get _place => focus && offset < text.length ? playback.position : offset;
+  int get reachedAt =>
+      focus && offset < text.length ? playback.position : offset;
 
   ChapterSpan get chapterSpan => ChapterSpan.letters(
     printed,
-    printed?.at(section, _place),
+    printed?.at(section, reachedAt),
     section,
     text.length,
   );
@@ -22,7 +23,7 @@ extension ChapterReading on ReadingSession {
 
   int get nextFile => following ?? section + 1;
 
-  BookPoint get nextChapter => switch (printed?.at(section, _place)?.to) {
+  BookPoint get nextChapter => switch (printed?.at(section, reachedAt)?.to) {
     final to? when to.section == section => to,
     _ => (section: nextFile, offset: 0),
   };
@@ -35,7 +36,7 @@ extension ChapterReading on ReadingSession {
 
   bool get chapterGoesOn => printed?.runsInto(nextFile) ?? false;
 
-  double get chapterShare => chapterSpan.share(section, _place);
+  double get chapterShare => chapterSpan.share(section, reachedAt);
 
   SpanPlace placeAt(double share) {
     final span = chapterSpan;
@@ -68,10 +69,10 @@ extension ChapterReading on ReadingSession {
   }
 
   Duration focusLeft({double? preview}) {
-    final end = printed?.at(section, _place)?.to;
+    final end = printed?.at(section, reachedAt)?.to;
     if (end == null) return playback.timeLeft(preview: preview);
     final at = preview == null
-        ? (section: section, unit: _place)
+        ? (section: section, unit: reachedAt)
         : placeAt(preview);
     if (at.section != section) {
       return _reading((section: at.section, offset: at.unit), end);

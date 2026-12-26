@@ -145,6 +145,7 @@ async fn asked<S: Services>(api: &Arc<Api<S>>, owned: &Owned, asking: &Asking<S>
             instructions,
             prompt,
             schema,
+            extras: &[],
             budget: BUDGET,
         },
         passages: passages.iter().map(|one| utf16::from_units(&one.text)).collect(),

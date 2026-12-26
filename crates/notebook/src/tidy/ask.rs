@@ -273,6 +273,7 @@ pub(crate) fn asking(packet: &Packet) -> Asking {
         instructions: format!("{}\n\n{limit}", instructions(packet)),
         prompt: prompt(packet),
         schema: schema(packet),
+        extras: wonder::extras(&packet.wonder),
         budget: BUDGET,
         passages: packet.excerpts.iter().map(|excerpt| excerpt.text.clone()).collect(),
     }

@@ -11,6 +11,7 @@ import '../../ui/text_ruler.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import '../book_standing.dart';
+import '../chapter_name.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -51,10 +52,10 @@ class HomeOpening extends StatelessWidget {
     BuildContext context,
     CatalogBook book,
     ReadingSpot? saved, {
-    String? Function(int chapter, String? title)? named,
+    String? Function(int? chapter, String? title)? named,
   }) {
     final words = context.words;
-    final chapter = saved?.chapter ?? book.chapter;
+    final chapter = saved == null ? book.chapter : saved.chapter;
     final percent = saved?.percent ?? book.percent;
     if (percent <= 0 && saved == null) {
       return [?book.author, ?readingLength(context, book)];
@@ -77,8 +78,10 @@ class HomeOpening extends StatelessWidget {
     };
     final title = saved == null ? book.chapterTitle : saved.chapterTitle;
     return [
-      if (chapter != null)
-        named?.call(chapter, title) ?? words.libraryChapter(chapter),
+      ?(named ?? (number, title) => shortChapter(words, number, title))(
+        chapter,
+        title,
+      ),
       _toGo(context, left) ??
           (guessed ? words.readSoFar(book) : words.libraryPercentRead(percent)),
     ];

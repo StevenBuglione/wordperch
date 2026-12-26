@@ -93,6 +93,7 @@ pub(crate) fn asking(trying: &Trying) -> Asking {
         instructions: instructions(trying),
         prompt: prompt(trying),
         schema: schema(trying),
+        extras: &[],
         budget: BUDGET,
         passages: Vec::new(),
     }

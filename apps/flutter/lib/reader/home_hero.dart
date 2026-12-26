@@ -10,6 +10,7 @@ import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'book_standing.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
@@ -279,18 +280,23 @@ class _PositionLabel extends StatelessWidget {
       context,
     ).minutes(book.wordsLeft, book.minutesLeft);
     final time = minutes == null ? null : bookTimeLeft(words, minutes);
-    final position = book.chapter != null
+    final chapter = book.chapter;
+    final name = chapter == null
+        ? shortChapter(words, null, book.chapterTitle)
+        : null;
+    final position = name != null
+        ? [name, ?time].join(', ')
+        : chapter != null
         ? time == null
-              ? words.libraryChapter(book.chapter)
-              : words.libraryChapterAndTime(book.chapter, time)
+              ? words.libraryChapter(chapter)
+              : words.libraryChapterAndTime(chapter, time)
         : book.percent > 0
         ? words.readSoFar(book)
         : null;
-    final chapter = book.chapter;
     final progress = book.percent;
     final caption = d.progressCaption(context, [
-      if (chapter != null && progress > 0) ...[
-        words.libraryChapter(chapter),
+      if ((name ?? chapter) != null && progress > 0) ...[
+        name ?? words.libraryChapter(chapter!),
         words.readSoFar(book),
       ] else
         ?position,

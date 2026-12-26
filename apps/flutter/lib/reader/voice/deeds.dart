@@ -90,10 +90,10 @@ class VoiceDeeds extends ChangeNotifier {
       quote: question.quote,
       ahead: question.ahead ?? false,
       chapter: switch (question.action) {
-        'chapter' ||
-        'back' ||
-        'forward' ||
-        'return' => hands.chapterAt(question.place.href),
+        'chapter' || 'back' || 'forward' || 'return' => hands.chapterAt((
+          href: question.place.href,
+          offset: question.place.offset,
+        )),
         _ => null,
       },
     ),

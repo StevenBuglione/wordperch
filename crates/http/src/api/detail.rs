@@ -29,7 +29,7 @@ use super::own_cover;
 use super::prepare;
 use crate::Services;
 
-pub(in crate::api) use page::book_detail;
+pub(in crate::api) use page::{SectionInfo, book_detail};
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {

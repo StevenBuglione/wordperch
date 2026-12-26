@@ -6,6 +6,8 @@ use crate::model::clip;
 
 const LINE: usize = 240;
 
+const EXTRAS: [&str; 2] = ["chapter_question", "settled"];
+
 const SETTLED: &str = "- settled: only for a thought under What they thought about earlier chapters that the passages \
 have settled since. question is its number such as w1. text is one plain sentence saying what the book says now. Never \
 say whether they were right or wrong. quote is the exact words that settle it, from a later chapter than the one they \
@@ -21,6 +23,14 @@ fn asked(chapter: i64) -> String {
          in: you believed the captain. quote is the words of chapter {chapter} the question is about, copied exactly \
          from a passage marked with that chapter. Leave the texts empty if nothing in the chapter is open."
     )
+}
+
+pub(super) const fn extras(wonder: &Wonder) -> &'static [&'static str] {
+    if wonder.chapter.is_none() && wonder.unsettled.is_empty() {
+        &[]
+    } else {
+        &EXTRAS
+    }
 }
 
 pub(super) fn instructions(wonder: &Wonder) -> impl Iterator<Item = String> {

@@ -467,7 +467,7 @@ void main() {
         expect(find.text('Look back'), findsOne);
         await read.tour.tap('Look back');
         await read.tour.settle(40);
-        expect(tester.widget<Debrief>(find.byType(Debrief)).chapter, 2);
+        expect(tester.widget<Debrief>(find.byType(Debrief)).chapter.number, 2);
         final sheet = tester.state(
           find.byType(ContentsSheet, skipOffstage: false),
         );

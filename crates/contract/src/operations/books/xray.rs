@@ -3,6 +3,25 @@ use crate::operations::{
 };
 use crate::types as t;
 
+pub(in crate::operations) const WITHIN_HREF: Parameter = Parameter {
+    name: "href",
+    location: Location::Query,
+    required: None,
+    description: Some(
+        "With at, a place inside the chapter. A book whose files hold several chapters is then told by its printed chapter.",
+    ),
+    deprecated: false,
+    schema: Schema::Json(r#"{"type": "string"}"#),
+};
+pub(in crate::operations) const WITHIN_AT: Parameter = Parameter {
+    name: "at",
+    location: Location::Query,
+    required: None,
+    description: Some("The place in the text of href."),
+    deprecated: false,
+    schema: Schema::Json(r#"{"type": "integer"}"#),
+};
+
 pub(in crate::operations) const PATHS: &[PathItem] = &[
     PathItem {
         path: "/api/v2/books/{id}/chapter-people",
@@ -289,6 +308,8 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     deprecated: false,
                     schema: Schema::Json(r#"{"type": "integer"}"#),
                 },
+                WITHIN_HREF,
+                WITHIN_AT,
             ],
             body: None,
             responses: &[

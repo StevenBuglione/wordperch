@@ -119,18 +119,23 @@ class Details {
       sections = items(data, 'sections'),
       notes = items(data, 'notes'),
       contents = items(data, 'contents'),
+      _stopped = (data['book'] as Json)['sectionHref'] as String?,
+      _told = (data['printedChapters'] as List?)?.cast<Json>(),
       enrichments = items(data, 'enrichments'),
       about = data['about'] as Json? ?? {},
       series = data['series'] as Json? ?? {};
   final CatalogBook book;
   final bool canRead, shared;
   final List<Json> sections, notes, contents, enrichments;
+  final String? _stopped;
+  final List<Json>? _told;
   final Json about, series;
 
   late final printed = PrintedChapters.of(
     contents: contents,
     sections: sections,
     files: [for (final one in sections) one['href'] as String],
+    told: _told,
   );
 
   late final List<Json> chapters = switch (printed) {
@@ -145,10 +150,10 @@ class Details {
 
   late final int current = switch (printed) {
     null => chapters.indexWhere((one) => one['chapter'] == book.chapter),
-    _ when book.chapter == null || book.percent <= 0 => -1,
+    _ when book.percent <= 0 => -1,
     final printed => switch (printed.named(
       book.chapterTitle ?? '',
-      sections.indexWhere((one) => one['chapter'] == book.chapter),
+      sections.indexWhere((one) => one['href'] == _stopped),
     )) {
       final at when at >= 0 => at,
       _ => printed.all.indexWhere((one) => one.holds(_reached(printed))),

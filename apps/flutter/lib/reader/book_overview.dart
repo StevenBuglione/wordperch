@@ -159,7 +159,7 @@ class BookProgress extends StatelessWidget {
     final d = displayOf(context);
     final w = context.words;
     final ended = book.finishedAt;
-    final time = book.chapter == null || ended != null
+    final time = (book.chapter ?? book.chapterTitle) == null || ended != null
         ? null
         : StyleScope.pace(context).minutes(book.wordsLeft, book.minutesLeft);
     final label = [

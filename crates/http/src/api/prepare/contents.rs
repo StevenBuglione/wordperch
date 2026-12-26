@@ -1,20 +1,24 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use wordperch_content::contents::{Contents, VERSION};
 use wordperch_content::{comic, ebooks, epub, pdf};
+use wordperch_intelligence_api::rules::debrief::Part;
 use wordperch_library_api::offline::Offline as _;
 use wordperch_reading_api::edition::Edition as _;
+use wordperch_reading_api::printed::{Printed as _, Stretch};
 
 use super::format::{self, Format, Unread};
 use super::pages::{self, Lru};
 use super::{files, lock, routes};
 use crate::Services;
 use crate::api::Api;
+use chapters::{Books, Chapters, Known};
 use numbers::keep_chapters;
 
+mod chapters;
 mod numbers;
 
 pub(super) use numbers::start;
@@ -26,6 +30,7 @@ pub(super) struct Kept {
     read: Mutex<Lru<Arc<Contents>>>,
     gate: tokio::sync::Semaphore,
     waiting: Mutex<HashSet<String>>,
+    chapters: Mutex<Books>,
 }
 
 impl Default for Kept {
@@ -34,6 +39,39 @@ impl Default for Kept {
             read: Mutex::new(Lru::new(256)),
             gate: tokio::sync::Semaphore::new(2),
             waiting: Mutex::default(),
+            chapters: Mutex::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(in crate::api) struct Named {
+    pub(in crate::api) title: Option<String>,
+    pub(in crate::api) number: Option<i32>,
+    pub(in crate::api) words_left: Option<i32>,
+    pub(in crate::api) chapters: Option<i32>,
+}
+
+impl Named {
+    pub(in crate::api) const fn printed(&self) -> bool {
+        self.chapters.is_some()
+    }
+
+    pub(in crate::api) fn of(printed: Vec<Stretch>, place: &Place) -> Option<Self> {
+        Some(Self::within(&Chapters::of(printed)?, &place.spot()))
+    }
+
+    fn within(chapters: &Chapters, place: &Spot<'_>) -> Self {
+        let offset = i32::try_from(place.offset).unwrap_or(i32::MAX);
+        let here = chapters.at(place.href, offset);
+        let (number, words_left) = here
+            .as_ref()
+            .map_or((None, None), |here| (here.number, Some(here.words_left)));
+        Self {
+            title: here.and_then(|here| here.title),
+            number,
+            words_left,
+            chapters: Some(chapters.count),
         }
     }
 }
@@ -43,6 +81,33 @@ pub(in crate::api) struct Place {
     pub(in crate::api) edition: String,
     pub(in crate::api) href: String,
     pub(in crate::api) offset: usize,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(in crate::api) struct Spot<'a> {
+    pub(in crate::api) edition: &'a str,
+    pub(in crate::api) href: &'a str,
+    pub(in crate::api) offset: usize,
+}
+
+impl From<Spot<'_>> for Place {
+    fn from(spot: Spot<'_>) -> Self {
+        Self {
+            edition: spot.edition.to_owned(),
+            href: spot.href.to_owned(),
+            offset: spot.offset,
+        }
+    }
+}
+
+impl Place {
+    fn spot(&self) -> Spot<'_> {
+        Spot {
+            edition: &self.edition,
+            href: &self.href,
+            offset: self.offset,
+        }
+    }
 }
 
 fn kept_file<S: Services>(api: &Api<S>, digest: &str) -> PathBuf {
@@ -61,9 +126,12 @@ fn known<S: Services>(api: &Api<S>, digest: &str) -> Option<Arc<Contents>> {
 
 fn digest_of<S: Services>(db: &rusqlite::Connection, edition: &str) -> wordperch_store::Result<Option<String>> {
     let source = S::ReadingEdition::source(db, edition)?;
-    Ok(source
-        .filter(|(digest, version)| version != pdf::PDFBOX_TEXT_VERSION && S::LibraryOffline::is_digest(digest))
-        .map(|(digest, _)| digest))
+    Ok(source.and_then(|(digest, version)| with_contents::<S>(digest, &version)))
+}
+
+fn with_contents<S: Services>(digest: String, version: &str) -> Option<String> {
+    let may = version != pdf::PDFBOX_TEXT_VERSION && S::LibraryOffline::is_digest(&digest);
+    may.then_some(digest)
 }
 
 async fn blocking<S: Services, T: Send + 'static>(
@@ -176,45 +244,108 @@ pub(in crate::api) async fn of_edition<S: Services>(api: &Arc<Api<S>>, edition: 
     tokio::time::timeout(PATIENCE, reading).await.ok()?.ok()?
 }
 
+fn spots(places: &[Option<Place>]) -> Vec<Option<Spot<'_>>> {
+    places.iter().map(|place| place.as_ref().map(Place::spot)).collect()
+}
+
+fn name_each(
+    places: &[Option<Spot<'_>>],
+    known: &[Option<Arc<Known>>],
+    mut contents: impl FnMut(&str) -> Option<Arc<Contents>>,
+) -> Vec<Named> {
+    let mut name = |(place, known): (&Option<Spot<'_>>, &Option<Arc<Known>>)| {
+        let (place, known) = (place.as_ref()?, known.as_ref()?);
+        if let Some(chapters) = &known.chapters {
+            return Some(Named::within(chapters, place));
+        }
+        let digest = known.digest.as_deref().filter(|_| !place.href.is_empty())?;
+        Some(Named {
+            title: Some(contents(digest)?.at(place.href, place.offset)?.title.clone()),
+            ..Named::default()
+        })
+    };
+    places
+        .iter()
+        .zip(known)
+        .map(|each| name(each).unwrap_or_default())
+        .collect()
+}
+
+pub(in crate::api) fn from_memory<S: Services>(api: &Api<S>, places: &[Option<Spot<'_>>]) -> Option<Vec<Named>> {
+    let (books, _) = chapters::remembered(api, places);
+    if places
+        .iter()
+        .zip(&books)
+        .any(|(place, book)| place.is_some() && book.is_none())
+    {
+        return None;
+    }
+    let mut complete = true;
+    let named = name_each(places, &books, |digest| {
+        let found = lock(&api.prepare.contents.read).get(digest);
+        complete &= found.is_some();
+        found
+    });
+    complete.then_some(named)
+}
+
 fn look_up<S: Services>(
     api: &Api<S>,
     db: &rusqlite::Connection,
     places: &[Option<Place>],
-) -> wordperch_store::Result<(Vec<Option<String>>, Vec<String>)> {
-    let mut books: HashMap<&str, Option<Arc<Contents>>> = HashMap::new();
-    let mut missing = Vec::new();
-    for place in places.iter().flatten() {
-        if books.contains_key(place.edition.as_str()) {
-            continue;
+) -> wordperch_store::Result<(Vec<Named>, Vec<String>)> {
+    let books = chapters::look_up(api, db, places)?;
+    let mut missing: Vec<String> = Vec::new();
+    let named = name_each(&spots(places), &books, |digest| {
+        if missing.iter().any(|one| one == digest) {
+            return None;
         }
-        let digest = digest_of::<S>(db, &place.edition)?;
-        let read = digest.as_ref().and_then(|digest| known(api, digest));
-        if read.is_none() {
-            missing.extend(digest);
+        let found = known(api, digest);
+        if found.is_none() {
+            missing.push(digest.to_owned());
         }
-        books.insert(&place.edition, read);
-    }
-    let title = |place: &Place| {
-        let contents = books.get(place.edition.as_str())?.as_ref()?;
-        Some(contents.at(&place.href, place.offset)?.title.clone())
-    };
-    let titles = places.iter().map(|place| title(place.as_ref()?)).collect();
-    Ok((titles, missing))
+        found
+    });
+    Ok((named, missing))
 }
 
-pub(in crate::api) async fn titles<S: Services>(api: &Arc<Api<S>>, places: Vec<Option<Place>>) -> Vec<Option<String>> {
-    let unnamed = vec![None; places.len()];
-    if places.iter().all(Option::is_none) {
-        return unnamed;
+pub(in crate::api) async fn named<S: Services>(api: &Arc<Api<S>>, places: Vec<Option<Place>>) -> Vec<Named> {
+    if let Some(named) = from_memory(api, &spots(&places)) {
+        return named;
     }
+    let unnamed = vec![Named::default(); places.len()];
     let state = Arc::clone(api);
     let found = api.db(move |store| store.read(|db| look_up(&state, db, &places))).await;
-    let Ok((titles, mut missing)) = found else {
+    let Ok((named, mut missing)) = found else {
         return unnamed;
     };
     missing.retain(|digest| files::is_file(&api.prepare.dirs.original::<S>(digest)));
     read_later(api, missing);
-    titles
+    named
+}
+
+pub(in crate::api) async fn printed<S: Services>(api: &Arc<Api<S>>, edition: &str) -> Vec<Stretch> {
+    let asked = edition.to_owned();
+    let read = api.db(move |store| {
+        store.read(|db| {
+            let found = S::ReadingPrinted::stretches(db, std::slice::from_ref(&asked))?;
+            Ok(found.into_values().next().unwrap_or_default())
+        })
+    });
+    read.await.unwrap_or_default()
+}
+
+pub(in crate::api) async fn chapter_around<S: Services>(
+    api: &Arc<Api<S>>,
+    edition: &str,
+    href: &str,
+    at: i32,
+) -> Option<(Option<i32>, Vec<Part>)> {
+    Chapters::of(printed(api, edition).await)?.around(href, at)
+}
+
+pub(in crate::api) async fn titles<S: Services>(api: &Arc<Api<S>>, places: Vec<Option<Place>>) -> Vec<Option<String>> {
+    named(api, places).await.into_iter().map(|named| named.title).collect()
 }
 
 #[cfg(test)]

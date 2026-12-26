@@ -1,5 +1,5 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/book_sections.dart';
 import 'package:wordperch_playground/reader/chapter_reading.dart';
 import 'package:wordperch_playground/reader/front/couch/chapter_place.dart';
 import 'package:wordperch_playground/reader/front/couch/chapters.dart';
+import 'package:wordperch_playground/reader/front/home_opening.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_spot.dart';
 
@@ -144,6 +145,36 @@ void main() {
       (title: 'Part One', first: 0, last: 1),
       (title: 'Part Two', first: 2, last: 3),
     ]);
+  });
+
+  testWidgets('Home says the printed chapter and its minutes', (tester) async {
+    CatalogBook book(int? chapter, [String? title]) => CatalogBook.fromJson({
+      'id': 'tern',
+      'title': 'The Tern',
+      'library': 'Home',
+      'chapter': ?chapter,
+      'chapters': 17,
+      'chapterTitle': title,
+      'chapterWordsLeft': 2000,
+      'progressPercent': 35,
+    });
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (found) {
+            context = found;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    String said(CatalogBook book) =>
+        HomeOpening.standing(context, book, null).first;
+    expect(said(book(7)), 'Chapter 7');
+    expect(said(book(7, 'The Tern')), 'Chapter 7');
+    expect(said(book(24, 'CHAPTER XXIV.')), 'Chapter 24');
+    expect(said(book(null, 'Prologue')), 'Prologue');
   });
 
   testWidgets('Page and Focus count to the next heading', (tester) async {

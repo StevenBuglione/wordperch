@@ -1,6 +1,6 @@
 import 'printed_chapters.dart';
 
-typedef SpanPart = ({int section, int first, int count});
+typedef SpanPart = ({int section, int first, int count, int size});
 typedef SpanPlace = ({int section, int unit});
 
 class ChapterSpan {
@@ -44,48 +44,50 @@ class ChapterSpan {
     required int Function(ReadingAmount amount) there,
   }) {
     if (printed == null || chapter == null) {
-      return ChapterSpan([(section: section, first: 0, count: length)]);
+      return ChapterSpan([_part(section, 0, length)]);
     }
     final PrintedChapter(:from, :to) = chapter;
     final last = to.offset > 0 ? to.section : to.section - 1;
-    return ChapterSpan([
-      for (var i = from.section; i <= last; i++)
-        if (i == section)
-          _part(
-            i,
-            i == from.section ? here(from.offset) : 0,
-            i == to.section ? here(to.offset) : length,
-          )
-        else
-          (
-            section: i,
-            first: i == from.section
-                ? there(printed.between((section: i, offset: 0), from))
-                : 0,
-            count: there(
-              printed.between(
-                i == from.section ? from : (section: i, offset: 0),
-                i == to.section ? to : (section: i + 1, offset: 0),
-              ),
-            ),
-          ),
-    ]);
+    SpanPart part(int i) {
+      final start = i == from.section ? from : (section: i, offset: 0);
+      final size = there(
+        printed.between(
+          start,
+          i == to.section ? to : (section: i + 1, offset: 0),
+        ),
+      );
+      if (i != section) {
+        final first = there(printed.between((section: i, offset: 0), start));
+        return (section: i, first: first, count: size, size: size);
+      }
+      return _part(
+        i,
+        i == from.section ? here(from.offset) : 0,
+        i == to.section ? here(to.offset) : length,
+        from.section == last ? null : size,
+      );
+    }
+
+    return ChapterSpan([for (var i = from.section; i <= last; i++) part(i)]);
   }
 
-  static SpanPart _part(int section, int first, int end) =>
-      (section: section, first: first, count: end > first ? end - first : 0);
+  static SpanPart _part(int section, int first, int end, [int? size]) {
+    final count = end > first ? end - first : 0;
+    return (section: section, first: first, count: count, size: size ?? count);
+  }
 
   final List<SpanPart> parts;
 
-  int get total => parts.fold(0, (sum, part) => sum + part.count);
+  int get total => parts.fold(0, (sum, part) => sum + part.size);
 
   int done(int section, int unit) {
     var sum = 0;
     for (final part in parts) {
       if (part.section == section) {
-        return sum + (unit - part.first).clamp(0, part.count);
+        final gone = (unit - part.first).clamp(0, part.count);
+        return sum + _scaled(gone, part.count, part.size);
       }
-      sum += part.count;
+      sum += part.size;
     }
     return sum;
   }
@@ -98,12 +100,16 @@ class ChapterSpan {
   SpanPlace place(int done) {
     var left = done < 0 ? 0 : done;
     for (final part in parts) {
-      if (left < part.count) {
-        return (section: part.section, unit: part.first + left);
+      if (left < part.size) {
+        final unit = part.first + _scaled(left, part.size, part.count);
+        return (section: part.section, unit: unit);
       }
-      left -= part.count;
+      left -= part.size;
     }
     final end = parts.last;
     return (section: end.section, unit: end.first + end.count);
   }
+
+  static int _scaled(int amount, int whole, int other) =>
+      whole == other || whole == 0 ? amount : (amount * other / whole).round();
 }

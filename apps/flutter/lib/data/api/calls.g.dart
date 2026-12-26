@@ -1570,8 +1570,8 @@ final class ApiCalls {
     return _decode(() => CompletedChapters.fromJson(_json(reply) as Json));
   }
 
-  Future<ChapterDebrief> displayChapterDebrief({required String id, required int chapter, String? reader}) async {
-    final reply = await api.call(Operation.displayChapterDebrief, path: {'id': id}, query: {'chapter': chapter.toString()}, reader: reader);
+  Future<ChapterDebrief> displayChapterDebrief({required String id, required int chapter, String? href, int? at, String? reader}) async {
+    final reply = await api.call(Operation.displayChapterDebrief, path: {'id': id}, query: {'chapter': chapter.toString(), 'href': ?href, 'at': ?at?.toString()}, reader: reader);
     return _decode(() => ChapterDebrief.fromJson(_json(reply) as Json));
   }
 
@@ -1946,8 +1946,8 @@ final class ApiCalls {
     return _decode(() => ReadingReach.fromJson(_json(reply) as Json));
   }
 
-  Future<ChapterDebrief> getBooksIdDebrief({required String id, required int chapter, String? reader}) async {
-    final reply = await api.call(Operation.getBooksIdDebrief, path: {'id': id}, query: {'chapter': chapter.toString()}, reader: reader);
+  Future<ChapterDebrief> getBooksIdDebrief({required String id, required int chapter, String? href, int? at, String? reader}) async {
+    final reply = await api.call(Operation.getBooksIdDebrief, path: {'id': id}, query: {'chapter': chapter.toString(), 'href': ?href, 'at': ?at?.toString()}, reader: reader);
     return _decode(() => ChapterDebrief.fromJson(_json(reply) as Json));
   }
 
