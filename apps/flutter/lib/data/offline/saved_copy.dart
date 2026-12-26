@@ -29,6 +29,7 @@ class SavedEntry {
   String get edition => data['editionId'] as String;
   bool get automatic => data['automatic'] == true;
   bool get waiting => data['placeUnsent'] == true;
+  bool get unnamed => waiting && data['placeUnnamed'] == true;
   int get pages => data['pages'] as int? ?? 0;
   bool get listsPictures => data['listsPictures'] == true;
   Map<String, int?> get pictures =>
@@ -46,9 +47,10 @@ class SavedEntry {
 }
 
 class SavedCopy {
-  SavedCopy(this.data, this.files);
+  SavedCopy(this.data, this.files, {this.unnamed = false});
   final Json data;
   final BookFiles files;
+  final bool unnamed;
   String get id => data['bookId'] as String;
   String get edition => data['editionId'] as String;
   Json get manifest => data['manifest'] as Json;
@@ -77,9 +79,13 @@ class SavedCopy {
   }
 
   int? expectedRevision(Checkpoint? remote) {
-    final local = place!;
     if (remote == null) return 0;
-    if (remote.revision == local.revision) return remote.revision;
+    if (!unnamed && remote.revision == place!.revision) return remote.revision;
+    return beyond(remote) ? remote.revision : null;
+  }
+
+  bool beyond(Checkpoint remote) {
+    final local = place!;
     int order(Checkpoint point) {
       final pages = layout;
       if (pages != null) {
@@ -101,8 +107,6 @@ class SavedCopy {
     }
 
     final a = order(local), b = order(remote);
-    return (a > b || a == b && local.offset > remote.offset)
-        ? remote.revision
-        : null;
+    return a > b || a == b && local.offset > remote.offset;
   }
 }
