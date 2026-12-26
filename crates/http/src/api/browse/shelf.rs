@@ -155,8 +155,15 @@ fn counted<S: Services>(
     base: &Query,
     lists: Lists<'_>,
 ) -> wordperch_store::Result<Counts> {
-    let n = S::LibraryCatalogQuery::view_counts(view, db, base, &[lists.reading, lists.finished, lists.recorded])?;
-    let &[all, reading, finished, recorded, ..] = n.as_slice() else {
+    let groups = [lists.reading, lists.finished, lists.recorded];
+    let asked = if lists.recorded.is_empty() {
+        groups.get(..2).unwrap_or(&groups)
+    } else {
+        &groups
+    };
+    let n = S::LibraryCatalogQuery::view_counts(view, db, base, asked)?;
+    let recorded = n.get(3).copied().unwrap_or(0);
+    let &[all, reading, finished, ..] = n.as_slice() else {
         return Err(Error::Internal(
             "the catalog counted fewer groups than it was asked for",
         ));

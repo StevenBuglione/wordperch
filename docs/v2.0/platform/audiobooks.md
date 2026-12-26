@@ -13,6 +13,8 @@ The server puts a recording and a text together only by an ISBN that both name, 
 - **Tidy up** asks "Same book?" and shows both covers side by side. The answer can be taken back there.
 - The menu on the recording's own page has **Add to the book I have…**.
 
+A server without a single recording pays nothing noticeable for them: each part of a page first looks into the index of recordings (`any` in `crates/library/src/recordings.rs`) and stops there when it is empty. The answer isn't kept anywhere, so it is right as soon as the first recording comes or the last one goes.
+
 Several recordings of one audiobook have a place in the tables, but nobody can choose between them yet.
 
 ## Which files

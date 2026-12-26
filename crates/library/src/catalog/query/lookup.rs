@@ -3,6 +3,8 @@ use wordperch_store::CachedReads as _;
 
 use rusqlite::Connection;
 
+use crate::fitting::NATIVE;
+
 use super::{BOOK_COLUMNS, Book, JOINED, View, added, marks, placements, read_book, scoped};
 
 const PRIVATE: &str =
@@ -70,9 +72,10 @@ pub fn writers_of(this: &View, db: &Connection, books: &[String]) -> rusqlite::R
 
 pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Option<Book>> {
     use rusqlite::OptionalExtension as _;
+    let text_first = if connection == NATIVE { "b.recorded," } else { "" };
     db.query_row_cached(
         &format!(
-            "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND +b.connection_id=? ORDER BY b.recorded, {PRIVATE}, b.copy_id LIMIT 1"
+            "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND +b.connection_id=? ORDER BY {text_first} {PRIVATE}, b.copy_id LIMIT 1"
         ),
         [id, connection],
         |r| read_book(r, 21),

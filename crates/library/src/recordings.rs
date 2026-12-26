@@ -51,12 +51,24 @@ impl Heard {
     }
 }
 
+fn any(db: &Connection) -> rusqlite::Result<bool> {
+    let first = db.query_row_cached(
+        "SELECT 1 FROM catalog_book INDEXED BY catalog_book_recording WHERE recorded=1 LIMIT 1",
+        [],
+        |_| Ok(()),
+    );
+    Ok(first.optional()?.is_some())
+}
+
 fn heard_in(
     db: &Connection,
     principal: &str,
     book: Option<&str>,
     within: Option<&View>,
 ) -> rusqlite::Result<Vec<(String, Heard)>> {
+    if !any(db)? {
+        return Ok(Vec::new());
+    }
     let of = if book.is_some() { "AND b.book_id=?2" } else { "" };
     let sql = format!(
         "SELECT b.book_id,{HEARD},r.length_ms,p.saved_at FROM audiobook_place p
@@ -164,6 +176,9 @@ pub fn recordings(
     principal: &str,
     books: &[&str],
 ) -> rusqlite::Result<HashMap<String, Recording>> {
+    if books.is_empty() || !any(db)? {
+        return Ok(HashMap::new());
+    }
     let mut all: HashMap<String, Recording> = found(db, view, principal, &listed(books.iter().copied()))?
         .into_iter()
         .map(|found| (found.book, found.recording))
@@ -204,6 +219,9 @@ pub fn book_of(db: &Connection, audiobook: &str) -> rusqlite::Result<Option<Stri
 }
 
 pub fn recorded(db: &Connection, view: &View) -> rusqlite::Result<Vec<String>> {
+    if !any(db)? {
+        return Ok(Vec::new());
+    }
     let sql = format!(
         "SELECT DISTINCT b.book_id {JOINED} WHERE b.recorded=1 AND {}",
         view_visible(view)
