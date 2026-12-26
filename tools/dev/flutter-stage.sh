@@ -6,6 +6,17 @@ if ! command -v flutter >/dev/null; then
 fi
 stage_tool="$root/tools/dev/stage_reuse.py"
 
+# Names what the build does from here on. steps_taken then says how long each named step took.
+step() {
+  local now=$SECONDS
+  [[ -z ${doing:-} ]] || spent="${spent:+$spent, }$doing $((now - began)) s"
+  doing="$1" began=$now
+}
+steps_taken() {
+  step ""
+  echo "Time: $spent. All of it: $SECONDS s"
+}
+
 # These make the folder $1 hold exactly the sources a reader is built from. Files are compared by content, so an
 # unchanged file keeps its date and a compiler can reuse its work. A file that is gone here is removed there.
 # What Flutter and CocoaPods generate is never copied from this checkout, and stays where it was generated.

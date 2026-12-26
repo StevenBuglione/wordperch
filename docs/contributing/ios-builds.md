@@ -38,6 +38,23 @@ Where the time goes in a clean archive before this work, from one timed log:
 | Swift and Objective-C packages and the app's own code | about 24 s |
 | Dart code, assets, symbols and packaging | about 50 s |
 
+And now, from one run of each on December 26, 2026, on the same Mac with the reader as it is today:
+
+| Step | Archive, clean | Archive, repeated | Development build, clean | Development build, repeated |
+| --- | --- | --- | --- | --- |
+| Sources | 1 s | 1 s | 1 s | 1 s |
+| `flutter pub get` | 2 s | 1 s | 1 s | Skipped |
+| Project configuration, with `pod install` | 15 s | 6 s | 13 s | Skipped |
+| Xcode: Swift package graph | 3 s | 1 s | Not separate | Not separate |
+| Xcode: Swift and Objective-C code | 25 s | 8 s | Not separate | Not separate |
+| Xcode: Dart code, assets, symbols and packaging | 76 s | 65 s | Not separate | Not separate |
+| Xcode in all | 104 s | 75 s | 97 s | 8 s |
+| All of it | 122 s | 83 s | 112 s | 9 s |
+
+Only the build number differed in the repeated archive, and nothing in the repeated development build. These totals can't be compared with the medians of December 22 further up: the reader has grown since, each build ran once, and the Mac was still indexing files during the first archive. Dart code is now most of an archive, and it is compiled from nothing every time on purpose.
+
+Every iPhone, simulator and archive build now ends with a `Time:` line that gives the seconds for each step: waiting for another build, sources, packages, project configuration, pods, Xcode, and the checks or the copy of the app. A development build that skips the packages and the project configuration leaves them out. The log of a signed release has the line too. Xcode's step includes the Dart code.
+
 Signing hasn't been timed since these changes. The last signed archives before them, builds 229 to 241, took 93 to 108 s in all.
 
 A changed Dart file costs about 40 seconds whatever else is reused: Flutter compiles the whole reader to one kernel file (23 s) and then to machine code (17 s), and release mode has no incremental form of either step.
