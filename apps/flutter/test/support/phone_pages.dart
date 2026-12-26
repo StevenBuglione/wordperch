@@ -938,6 +938,7 @@ const unopened = <String, String>{
   'CouchNews': _tv,
   'CouchCards': _tv,
   'CouchPage': _tv,
+  'CouchLibraryFind': _tv,
   'CouchSettings': _tv,
   'CouchSheet': _tv,
   'CouchTalkPage': _tv,
@@ -963,5 +964,7 @@ const unopened = <String, String>{
   'WideNotebook': _wide,
   'FoundBeside': _wide,
   'WideNested': _wide,
-  'WideSettings': _wide,
+  'SettingsFrame': _wide,
+  'WideAccount': _wide,
+  'WideTheme': _wide,
 };

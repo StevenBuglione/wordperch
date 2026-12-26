@@ -201,19 +201,17 @@ class _FrontLibraryState extends State<FrontLibrary>
       for (final (i, book) in shelf.newest.indexed)
         ShelfRow(widget.session, book, open, last: i == shelf.newest.length - 1)
     else
-      WideRow(
-        Builder(
-          builder: (context) => ShelfGrid(
-            widget.session,
-            shelf.newest,
-            open,
-            named: shelf.isSmall,
-            across: displayOf(context).abreast
-                ? WideLibrary.across(pageRoom(context))
-                : shelf.isSmall
-                ? 2
-                : 3,
-          ),
+      Builder(
+        builder: (context) => ShelfGrid(
+          widget.session,
+          shelf.newest,
+          open,
+          named: shelf.isSmall,
+          across: displayOf(context).abreast
+              ? WideLibrary.across(context, pageRoom(context))
+              : shelf.isSmall
+              ? 2
+              : 3,
         ),
       ),
   ];
@@ -448,13 +446,19 @@ class _FrontLibraryState extends State<FrontLibrary>
           _find,
           widget.open,
           key: const PageStorageKey('front-library'),
-          hint: found == null || found.total == 0
+          hint: (found?.total ?? 0) == 0
               ? null
               : context.words.librarySearchYourLibrary,
           clip: Clip.none,
           top: SizedBox(height: status),
           bottom: SizedBox(height: PhoneChrome.clearanceOf(context) + 24),
-          slivers: [SliverList.list(children: body)],
+          slivers: [
+            SliverList.list(
+              children: (found?.total ?? 0) == 0
+                  ? body
+                  : [for (final part in body) WideRow(part)],
+            ),
+          ],
         ),
       ),
     );

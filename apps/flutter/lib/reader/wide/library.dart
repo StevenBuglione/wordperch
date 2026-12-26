@@ -54,7 +54,11 @@ class WideLibrary extends StatefulWidget {
 
   static const _cover = 138.0;
 
-  static int across(double width) => (width / _cover).floor().clamp(4, 14);
+  static int across(BuildContext context, double width) {
+    final grown = MediaQuery.textScalerOf(context).scale(10) / 13.5;
+    final cover = _cover * math.max(1, grown);
+    return (width / cover).floor().clamp(grown > 1 ? 3 : 4, 14);
+  }
 
   static bool fits(BuildContext context) {
     final display = displayOf(context);
@@ -348,7 +352,7 @@ class WideLibraryWaiting extends StatelessWidget {
     final side = WideRoom.sideOf(context);
     final gap = displayOf(context).spacing;
     final width = MediaQuery.sizeOf(context).width - 2 * side;
-    final across = WideLibrary.across(width);
+    final across = WideLibrary.across(context, width);
     final cover = (width - (across - 1) * gap) / across;
     Widget shape(double wide, double tall, double corner) => DecoratedBox(
       decoration: BoxDecoration(
