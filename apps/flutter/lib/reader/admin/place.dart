@@ -59,3 +59,14 @@ extension OwnerPlaceLook on OwnerPlace {
         if (path.isNotEmpty) path,
       ], title(w, phone: phone));
 }
+
+bool broadPlace(String? path) => switch (OwnerPlace.fromPath(path)) {
+  OwnerPlace.overview ||
+  OwnerPlace.readers ||
+  OwnerPlace.libraries ||
+  OwnerPlace.plugins ||
+  OwnerPlace.backups ||
+  OwnerPlace.problems ||
+  OwnerPlace.updates => true,
+  _ => false,
+};

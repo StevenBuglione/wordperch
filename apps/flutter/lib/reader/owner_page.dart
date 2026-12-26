@@ -41,10 +41,11 @@ import 'market/plugins_page.dart';
 import 'session_host.dart';
 import 'settings/fresh.dart';
 import 'settings/heading.dart';
+import 'settings/pane.dart';
 import 'settings/phone_rows.dart';
 import 'settings/route.dart';
 
-class OwnerPage extends StatefulWidget {
+class OwnerPage extends StatefulWidget implements BroadSettings {
   const OwnerPage(
     this.access, {
     super.key,
@@ -55,6 +56,9 @@ class OwnerPage extends StatefulWidget {
   final Access access;
   final bool reader, runsServer;
   final String? initial;
+
+  @override
+  bool get broad => broadPlace(initial);
   @override
   State<OwnerPage> createState() => _OwnerPage();
 }
@@ -300,6 +304,16 @@ class _OwnerPage extends State<OwnerPage> {
 
   Widget away(Object failure) => ServerAway(failure, recheck);
 
+  Widget paned(BuildContext context, Widget form) => SettingsPane.holds(context)
+      ? Align(
+          alignment: AlignmentDirectional.topStart,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: form,
+          ),
+        )
+      : form;
+
   Widget phonePage(BuildContext context) {
     final w = context.words;
     final phone = displayOf(context).mobile;
@@ -329,13 +343,15 @@ class _OwnerPage extends State<OwnerPage> {
                 Pending(
                   check,
                   (overview) {
-                    if (overview == null) {
-                      return signIn();
-                    }
+                    if (overview == null) return paned(context, signIn());
                     return Align(
                       alignment: Alignment.topCenter,
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 760),
+                        constraints: BoxConstraints(
+                          maxWidth: SettingsPane.holds(context)
+                              ? double.infinity
+                              : 760,
+                        ),
                         child: SizedBox(
                           key: ValueKey((place, revision)),
                           width: double.infinity,

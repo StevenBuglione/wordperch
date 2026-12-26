@@ -156,6 +156,8 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
         constraints: BoxConstraints(
           maxWidth: displayOf(context).couch
               ? 960
+              : SettingsPane.holds(context)
+              ? double.infinity
               : settingsColumn(context, 760),
         ),
         child: Column(
