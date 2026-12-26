@@ -161,8 +161,9 @@ void checkPageTops(
   Size screen, {
   double textScale = 1,
   String appearance = 'DARK',
+  Set<String>? only,
 }) {
-  _sideways = screen.width > screen.height;
+  _sideways = screen.width > screen.height && screen.height < 510;
   if (_sideways) {
     _above = 0;
     _below = 21;
@@ -172,6 +173,7 @@ void checkPageTops(
   final seen = <String>{};
   var opened = 0;
   for (final (index, page) in phonePages.indexed) {
+    if (only?.contains(page.name) == false) continue;
     testWidgets('${page.name} clears its bars', (tester) async {
       await PhoneTour.run(
         tester,
@@ -251,6 +253,10 @@ void checkPageTops(
         music: page.sampleMusic,
       );
     });
+  }
+  if (only != null) {
+    test('Every page asked for is opened', () => expect(opened, only.length));
+    return;
   }
   test('Every page in the source is opened or named', () {
     if (opened < phonePages.length) {
