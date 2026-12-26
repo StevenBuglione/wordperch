@@ -32,6 +32,7 @@ This page describes how the server behaves and why. For how to build and check i
 | `backup verify <dir>`, `backup restore <dir> <dest>` | Checks a snapshot; restores it into a new folder and says on standard error which plugins come back and which to install |
 | `backup export-since <snapshot> <writes.json>`, `backup import-writes <writes.json>` | Carries a reader's writes made after a snapshot onto a restored database |
 | `backup before-update <dir>`, `backup return-to <snapshot> <dir>` | For [the server manager](server-manager.md). The first writes a snapshot with links to the originals. The second prepares that snapshot's database to take the live one's place, keeping who is signed in now and access withdrawn since |
+| `backup hand-back <snapshot> <dir>` | For [going back to a server from before the manager](server-takeover.md#going-back). Prepares the snapshot's database with today's access: what was withdrawn since stays withdrawn, and changed passwords stay changed |
 | `plugins install FILE --grant P,Q` | Installs a plugin package into a stopped server and approves exactly those permissions |
 | `plugins shelf` | Fails unless every plugin that ships with this build is beside it, complete and reviewed. The Nix build runs it |
 | `agents check` | Reports whether this host can run the configured agent programs, as one JSON line |

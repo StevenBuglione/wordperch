@@ -59,7 +59,7 @@ Once the address works, the page shows it, when the sign-in ends and who may con
 - Certificates are public. The name of the server and of the tailnet appear in the public certificate logs. The name is `shelf-` and six random letters, so it doesn't say what runs there.
 - The program is built without Tailscale's log upload.
 - Tailscale's library accepts the Let's Encrypt terms when it asks for the first certificate. The setup says so before anyone chooses.
-- The TLS key and the Let's Encrypt account key are files in `address/tailscale`, readable only by the server's user. They aren't in backups. Turning the address off signs the device out of the tailnet and deletes them.
+- The TLS key and the Let's Encrypt account key are files in `address/tailscale`, readable only by the server's user. They aren't in backups. Turning the address off signs the device out of the tailnet and deletes them. Tailscale keeps the device in its list as expired until the owner removes it there, and `wordperch` says so with a link.
 - With "Family too", anyone on the internet can reach the sign-in page.
 
 ## Building it

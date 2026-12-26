@@ -1,16 +1,15 @@
 # Taking over a server from before the manager
 
-[The server manager](server-manager.md) installs, updates and removes WordPerch. A household server from before it runs from its own folder, `~/wordperch-stable`, and is updated by [`tools/release/household`](../../../deploy/household/README.md). `wordperch takeover` moves such a server under the manager. This page is the plan: what the old folder holds, where each part goes, what stays and how it goes back.
-
-Status: planned on December 25, 2026. [What is proven](#what-is-proven) says how far it is.
+[The server manager](server-manager.md) installs, updates and removes WordPerch. A household server from before it runs from its own folder, `~/wordperch-stable`, and is updated by [`tools/release/household`](../../../deploy/household/README.md). `wordperch takeover` moves such a server under the manager, and `wordperch takeover --go-back` returns to it. This page says what the old folder holds, where each part goes, what stays, how it goes back and [what is proven](#what-is-proven).
 
 ## The rules
 
 - The old folder is only read. Nothing in it is moved, changed or deleted, so the old server can start again at any time with its data as it was at the switch.
-- Only one of the two servers is ever running or set to start with the computer.
+- Only one of the two servers is ever running or set to start with the computer. A file beside the old unit (`wordperch-stable.service.d/`) keeps it from starting, by hand or at boot, until going back removes it. Apart from that, a server holds `server.lock` in its data folder, and a second one on the same data refuses to start.
 - The server keeps its port, its web address, its key and its data. Phones, TVs and browsers don't notice, and nobody pairs or signs in again.
 - Until the new server is ready and holds everything the old one held, any failure, a killed process or a power cut ends with the old server running.
 - No value of a setting is ever shown, only its name.
+- The version that is tried on the copy reaches nothing outside the computer: `WORDPERCH_REHEARSAL=1` starts no background work, it has a port of its own, no Podman and none of the AI programs, and nobody asks it for anything but its readiness.
 
 ## What the old folder holds and where it goes
 
@@ -67,22 +66,23 @@ If the power goes between `switch` and `keep`, the new service starts through th
 
 ## Going back
 
-`wordperch takeover --go-back` returns to the old server, at any time while its folder is there:
+`wordperch takeover --go-back` returns to the old server, at any time while its folder is there. With `--dry-run` it prepares everything, throws it away and lists what would happen and what would stay behind:
 
 1. The new server stops.
 2. What readers did since the switch goes to `kept/<time>/writes.json`: places, bookmarks, notes and highlights. This is [the same export](server-manager.md#going-back) a rollback makes.
-3. The old service starts and has to become ready. If it doesn't, the new server runs again.
-4. The new server's data moves to `kept/<time>/`, so nothing is lost and another takeover starts clean.
+3. **What was withdrawn since stays withdrawn.** `backup hand-back` prepares a copy of the old database from the switch with today's access: removed devices, sessions, keys and readers are gone, roles are today's and changed passwords stay changed. Sign-ins made since come along. The new server has stopped by then, so a door that was closed in the last second counts too. If today's access can't be read, going back stops before anything has changed. The old database of the moment of the switch is moved to `kept/<time>/` in the old folder, and this is the only thing going back changes there.
+4. The old service may start again, starts and has to become ready. If it doesn't, the new server runs again.
+5. The new server's data moves to `kept/<time>/`, so nothing is lost and another takeover starts clean.
 
-The answer names the command that adds the saved writes to the old server. The rest of what happened since, such as chats, new sign-ins and access that was withdrawn, stays behind in `kept`. **Access withdrawn after the switch is back on the old server**, so withdraw it there again.
+The answer names the command that adds the saved writes to the old server. The rest of what happened since, such as chats and new settings, stays behind in `kept`, and the preview counts it. What readers deleted since is there again, because the old database is from before.
 
 ## NixOS
 
-A bundle's programs are ordinary Linux programs that expect the loader at `/lib64/ld-linux-x86-64.so.2`. NixOS has one only with `programs.nix-ld.enable = true`. Without it the manager doesn't start at all, and NixOS prints its own explanation. The content helper and the sandbox's programs bring everything with them. What has to be shown on a real NixOS machine:
+A bundle's programs are ordinary Linux programs that expect the loader at `/lib64/ld-linux-x86-64.so.2`. NixOS has one only with `programs.nix-ld.enable = true`. Without it the manager doesn't start at all, and NixOS prints its own explanation. The content helper and the sandbox's programs bring everything with them. The preview starts each of the bundle's programs on this computer and refuses with a sentence when one doesn't.
 
-- the manager and server start from a terminal, from a user service, at boot before anyone signs in, and with the empty environment of a rehearsal;
-- the services find `systemctl` and Podman;
-- the server knows the computer's time zone, which updates at night depend on.
+**If nix-ld is turned off later**, the running server keeps running until its next start. Then `wordperch.service` fails (`203/EXEC`), and so does the `wordperch` command. The data is untouched. Turn nix-ld back on, rebuild and run `systemctl --user start wordperch.service`. The old server doesn't need nix-ld. Going back does, because the manager carries it out, so go back before turning nix-ld off for good.
+
+**A Nix clean-up can't take anything from the installed version.** A bundle holds no path into `/nix/store`: its programs are in the manager's folder, and the loader belongs to the NixOS system that is running. AI programs that the old settings name are copied. A copied program that Nix built could still need its libraries from the store. The household's are the makers' own files, which don't. The old releases keep their garbage collector roots in `gcroots/`, so going back works after a clean-up too.
 
 ## Updates afterwards
 
@@ -90,17 +90,31 @@ A bundle's programs are ordinary Linux programs that expect the loader at `/lib6
 
 - **Before the switch** nothing about it changes.
 - **After it**, the command builds a bundle from `origin/main` with the next private build number instead of a release for the old folder. `wordperch update --file <bundle> --unsigned` installs it, with the manager's rehearsal, backup and way back. The iPhone and TV parts are the ones from before and follow the manager's build.
-- `rollback` and `status` go to the manager. `promote`, `restore`, `patch-web` and the daily snapshot belong to the old server and are refused, with the command that replaces them.
+- `status`, `push-iphone` and `push-tv` follow the build the manager runs.
+- `promote`, `rollback`, `restore`, `patch-web`, `backup`, `daily` and the other steps of the old release belong to the old server. They are refused with what replaces them, and work again after going back.
 
-`tools/release/household takeover` builds that first bundle and runs the takeover, so the numbers keep rising.
+`tools/release/household takeover` builds that first bundle and runs the takeover, so the numbers keep rising. `--dry-run` builds the bundle and shows the preview, `--bundle FILE` uses one that is there, and `--go-back` goes back. Bundles are kept in the old folder's `bundles/`, the last three of them.
 
 ## What makes the switch risky
 
-- **Two folders with the same people in them.** After the switch, starting `wordperch-stable.service` by hand would open yesterday's data. The port is taken, so it can't while the new server runs.
 - **Going back leaves things behind**, as above. The longer the new server has run, the more.
-- **nix-ld is now part of the server.** A change to the NixOS configuration that removes it stops WordPerch at its next start.
+- **nix-ld is now part of the server** on NixOS. See [above](#nixos).
+- **The new nightly backup holds less than the old one.** See [below](#the-nightly-backup-and-the-key).
+- **The old folder is still needed** for the iPhone and TV updates, `ai.json`, the bundles and going back. Don't delete it.
 - **The AI programs are listed as they were.** A release that needs another program keeps that provider off until `ai.json` names it, as before.
+
+## The nightly backup and the key
+
+The old timer's snapshots held the database, everything in `assets/` and `plugins/`, and the key, on the same disk. The server's own nightly backup holds the database and the originals. It leaves out covers and plugins, which come back by themselves or from the shelf, and the key on purpose: whoever gets hold of a backup can't read the sign-ins saved in it.
+
+So one file has to be kept somewhere else: `data/key.tink`. The takeover ends by naming it and saying how to copy it, and never shows what is in it. The old folder keeps its own `data/key.tink` with the same key, so nothing is at risk on the first day. After the old folder is gone, or the disk, that copy is what counts.
+
+A backup restored without its key starts. Readers sign in with their passwords, and books from a folder are there with everybody's places. What was sealed doesn't open: Kavita sign-ins, so its library stays away, and the saved keys of other services. `wordperch doctor` and the server's own page of problems say which of the two it is: `key_lost` when the file is missing, `key_wrong` when it belongs to another server. With the right file back in place everything opens again.
+
+[Encrypted copies](backup-storage.md) in the owner's own storage hold the key, and the recovery key opens them.
+
+**Not in the app yet:** Backups says what is backed up every night and doesn't mention the key until it is missing. The smallest honest place is one more sentence in the text above the list of backups (`backups.dart`): these backups don't hold the server's key, so keep a copy of `key.tink` somewhere else.
 
 ## What is proven
 
-Nothing yet.
+RESULTS
