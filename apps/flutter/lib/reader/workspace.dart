@@ -1177,6 +1177,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     context,
     settings(start: start),
     bar: collectionBar,
+    seat: WideSettings.seat,
   );
 
   Future<void> profile() async {

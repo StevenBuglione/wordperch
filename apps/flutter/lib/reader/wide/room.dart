@@ -7,6 +7,9 @@ import '../../data/menu_choice.dart';
 import '../../data/offline/platform_store.dart';
 import '../../ui/adaptive.dart';
 
+typedef HeldSeat =
+    ({double start, double width}) Function(double width, double letters);
+
 enum WideStep { upright, sideways, broad }
 
 class WideRoom {

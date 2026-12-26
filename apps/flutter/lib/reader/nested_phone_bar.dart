@@ -15,7 +15,13 @@ class NestedPhoneBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (WideBody.of(context)) {
-    final page? => WideNested(session, tabs, page, held: player),
+    WideBody(:final page, :final seat) => WideNested(
+      session,
+      tabs,
+      page,
+      held: player,
+      seat: seat,
+    ),
     null => ScrollingPhoneBar(
       nav: tabs,
       dest: tabs.selected ?? Destination.home,

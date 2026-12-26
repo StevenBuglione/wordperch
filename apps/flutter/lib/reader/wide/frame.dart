@@ -25,6 +25,7 @@ class WideFrame extends StatelessWidget {
     this.account,
     this.held,
     this.heldWidth,
+    this.seat,
     this.composer,
     this.escape,
     super.key,
@@ -34,6 +35,7 @@ class WideFrame extends StatelessWidget {
   final Widget light, child;
   final Widget? leading, trailing, account, held, composer;
   final double? heldWidth;
+  final HeldSeat? seat;
   final VoidCallback? escape;
 
   static const _bar = 48.0, _drop = 6.0;
@@ -73,6 +75,7 @@ class WideFrame extends StatelessWidget {
     final tabs = WideTabs.measure(context, nav, foldable: room.besides);
     final drop = !open && tabs.crowded ? WideTabs.height + 8 : 0.0;
     final held = composer == null ? this.held : null;
+    final seat = this.seat?.call(width, around.textScaler.scale(17) / 17);
     return Material(
       type: MaterialType.transparency,
       child: LayoutBuilder(
@@ -191,8 +194,8 @@ class WideFrame extends StatelessWidget {
                         ),
                       if (held case final bar?)
                         PositionedDirectional(
-                          start: start,
-                          width: width,
+                          start: start + (seat?.start ?? 0),
+                          width: seat?.width ?? width,
                           bottom: foot,
                           child: Center(
                             child: ConstrainedBox(

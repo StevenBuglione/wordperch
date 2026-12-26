@@ -41,6 +41,11 @@ class WideSettings extends StatefulWidget {
   final ReaderLocation Function(SettingsRow row) place;
   final SettingsStart? start;
 
+  static ({double start, double width}) seat(double width, double letters) {
+    final room = _Room(width, letters);
+    return (start: room.start + room.list + room.gap, width: room.pane);
+  }
+
   @override
   State<WideSettings> createState() => _WideSettingsState();
 }
@@ -151,8 +156,7 @@ class _WideSettingsState extends State<WideSettings> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    _beside = width >= WideRoom.columns;
+    _beside = _Room.of(context).beside;
     return PopScope(
       canPop: !_deep,
       onPopInvokedWithResult: (popped, _) {
@@ -166,7 +170,7 @@ class _WideSettingsState extends State<WideSettings> {
   }
 
   Widget _laid(BuildContext context, double status) {
-    final room = _Room.of(context, beside: _beside);
+    final room = _Room.of(context);
     final pane = SizedBox(
       key: const ValueKey('page'),
       width: room.pane,
@@ -240,22 +244,23 @@ class _Close extends StatelessWidget {
 }
 
 class _Room {
-  const _Room(this.start, this.list, this.gap, this.pane);
+  const _Room._(this.start, this.list, this.gap, this.pane);
 
-  factory _Room.of(BuildContext context, {required bool beside}) {
-    final width = MediaQuery.sizeOf(context).width;
+  factory _Room.of(BuildContext context) => _Room(
+    MediaQuery.sizeOf(context).width,
+    MediaQuery.textScalerOf(context).scale(17) / 17,
+  );
+
+  factory _Room(double width, double letters) {
     final free = width - 2 * WideRoom.side(width);
-    if (!beside) {
+    if (width < WideRoom.columns) {
       final pane = math.min(free, column) + 2 * _edge;
-      return _Room((width - pane) / 2, 0, 0, pane);
+      return _Room._((width - pane) / 2, 0, 0, pane);
     }
-    final scale = (MediaQuery.textScalerOf(context).scale(17) / 17).clamp(
-      1.0,
-      1.25,
-    );
+    final scale = letters.clamp(1.0, 1.25);
     final whole = math.min(free, _both);
     final list = (whole * .3).clamp(280.0, 340.0) * scale;
-    return _Room(
+    return _Room._(
       (width - whole) / 2 - _edge,
       list + _edge,
       _apart - _edge,
@@ -265,6 +270,8 @@ class _Room {
 
   static const column = 760.0, _both = 1130.0, _apart = 30.0, _edge = 16.0;
   final double start, list, gap, pane;
+
+  bool get beside => list > 0;
 }
 
 class _Root extends StatelessWidget {

@@ -7,6 +7,7 @@ import 'landscape_dock.dart';
 import 'phone_chrome.dart';
 import 'portrait_dock.dart';
 import 'wide/nested.dart';
+import 'wide/room.dart';
 
 class CollectionChrome extends InheritedWidget {
   const CollectionChrome(
@@ -66,15 +67,17 @@ class CollectionDock extends StatefulWidget {
     BuildContext context,
     Widget child, {
     WidgetBuilder? bar,
+    HeldSeat? seat,
   }) {
     final dock = bar ?? CollectionChrome.of(context);
     return dock == null || !displayOf(context).mobile
         ? child
-        : CollectionDock(dock, child: child);
+        : CollectionDock(dock, seat: seat, child: child);
   }
 
-  const CollectionDock(this.bar, {required this.child, super.key});
+  const CollectionDock(this.bar, {required this.child, this.seat, super.key});
   final WidgetBuilder bar;
+  final HeldSeat? seat;
   final Widget child;
 
   @override
@@ -93,7 +96,11 @@ class _CollectionDockState extends State<CollectionDock> {
       return CollectionChrome(
         bar,
         jacketSource: ModalRoute.settingsOf(context)?.arguments,
-        child: WideBody(child, child: Builder(builder: bar)),
+        child: WideBody(
+          child,
+          seat: widget.seat,
+          child: Builder(builder: bar),
+        ),
       );
     }
     final visible =

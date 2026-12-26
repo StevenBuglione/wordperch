@@ -4,16 +4,18 @@ import '../../kit.dart';
 import '../library_session.dart';
 import '../primary_bar.dart';
 import 'frame.dart';
+import 'room.dart';
 
 class WideBody extends InheritedWidget {
-  const WideBody(this.page, {required super.child, super.key});
+  const WideBody(this.page, {this.seat, required super.child, super.key});
   final Widget page;
+  final HeldSeat? seat;
 
-  static Widget? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<WideBody>()?.page;
+  static WideBody? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WideBody>();
 
   @override
-  bool updateShouldNotify(WideBody old) => old.page != page;
+  bool updateShouldNotify(WideBody old) => old.page != page || old.seat != seat;
 }
 
 class WideNested extends StatelessWidget {
@@ -22,12 +24,14 @@ class WideNested extends StatelessWidget {
     this.nav,
     this.page, {
     required this.held,
+    this.seat,
     super.key,
   });
   final LibrarySession session;
   final PrimaryBar nav;
   final Widget page;
   final Widget? held;
+  final HeldSeat? seat;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +44,7 @@ class WideNested extends StatelessWidget {
         session: session,
         light: ColoredBox(color: canvas),
         held: held,
+        seat: seat,
         child: page,
       ),
     );

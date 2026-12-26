@@ -1,11 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/navigation.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
 import 'package:wordperch_playground/reader/settings/phone_account_page.dart';
 import 'package:wordperch_playground/reader/settings/phone_notifications.dart';
 import 'package:wordperch_playground/reader/settings/phone_theme.dart';
+import 'package:wordperch_playground/reader/shelf_player.dart';
 import 'package:wordperch_playground/reader/typefaces.dart';
 import 'package:wordperch_playground/reader/wide/settings.dart';
 
@@ -49,6 +51,41 @@ void main() {
         await tour.settle(20);
         expect(find.byType(PhoneNotificationsPage), findsOneWidget);
         expect(find.byType(PhoneThemePage), findsNothing);
+      });
+    });
+  }
+
+  for (final (window, scale) in const [
+    (Size(1000, 800), 1.0),
+    (_side, 1.0),
+    (_side, 1.9),
+    (_web, 1.0),
+    (Size(1920, 1080), 1.0),
+  ]) {
+    testWidgets('the book bar keeps to the page at $window, $scale', (
+      tester,
+    ) async {
+      await _in(tester, window, scale: scale, (tour) async {
+        final bar = tester.getRect(
+          find.byWidgetPredicate((part) => part is ShelfPlayer).hitTestable(),
+        );
+        final list = tester.getRect(find.byType(SettingsIndex));
+        final page = tester.getRect(find.byType(PhoneAccountPage));
+        expect(bar.left, greaterThan(list.right));
+        expect(bar.right, lessThanOrEqualTo(page.right));
+        expect(bar.center.dx, moreOrLessEquals(page.center.dx, epsilon: 1));
+        await tester.scrollUntilVisible(
+          _row('Help'),
+          120,
+          scrollable: find
+              .descendant(
+                of: find.byType(SettingsIndex),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tour.settle(10);
+        expect(_row('Help').hitTestable(), findsOneWidget);
       });
     });
   }
