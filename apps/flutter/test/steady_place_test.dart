@@ -7,16 +7,32 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
+import 'package:wordperch_playground/data/offline/book_files.dart';
+import 'package:wordperch_playground/data/offline/downloads.dart';
+import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/reader/steady_place.dart';
 
+import 'queue_fixture.dart';
+
 final _text = 'The boat came in late and nobody was on the quay. ' * 80;
 const _chapters = ['a', 'b', 'c'];
+
+class _Files implements BookFiles {
+  final contents = <String, String>{};
+  @override
+  Future<String?> read(String name) async => contents[name];
+  @override
+  Future<void> put(String name, String value) async => contents[name] = value;
+  @override
+  Future<void> remove(String name) async => contents.remove(name);
+}
 
 class _Server {
   int section = 0, offset = 0, revision = 1;
   String by = 'Phone';
   int saves = 0;
+  bool away = false;
 
   void tv(int chapter, int at) {
     section = chapter;
@@ -71,10 +87,26 @@ class _Server {
     return _json(_place);
   }
 
+  Future<SavedBooks> kept() async {
+    final store = MemoryStore()..data['notes.lastReader'] = 'ann';
+    final books = SavedBooks(store, _Files(), 'ann');
+    final saved = await books.keep({
+      'bookId': 'harbor',
+      'title': 'The Harbor',
+      'editionId': 'one',
+      'manifest': manifest,
+      'savedAt': 1,
+      'texts': {for (final href in _chapters) 'block-$href': _text},
+    });
+    expect(saved, isTrue);
+    return books;
+  }
+
   late final api = Api(
     Uri.parse('https://example.test'),
     client: MockClient((request) async {
       final path = request.url.path;
+      if (away) throw http.ClientException('no network');
       if (path.endsWith('/prepare')) {
         return _json({
           'editionId': 'one',
@@ -104,11 +136,13 @@ class _Server {
 void main() {
   void phone(
     String name,
-    Future<void> Function(WidgetTester, _Server, ReadingSession) body,
-  ) => testWidgets(
+    Future<void> Function(WidgetTester, _Server, ReadingSession) body, {
+    bool downloaded = false,
+  }) => testWidgets(
     name,
     (tester) => DeviceStorage({}).isolate(() async {
       final server = _Server();
+      final books = downloaded ? await server.kept() : null;
       ReadingSession? opened;
       unawaited(
         ReadingSession.open(
@@ -116,6 +150,9 @@ void main() {
           'ann',
           'harbor',
           null,
+          downloads: books == null
+              ? null
+              : Downloads(books, server.api, 'ann', allowed: true),
         ).then((r) => opened = r),
       );
       for (var i = 0; i < 50 && opened == null; i++) {
@@ -149,6 +186,23 @@ void main() {
     await wait(tester, SteadyPlace.often * 3);
     expect(server.saves, 1, reason: 'a book lying open is not saved again');
   });
+
+  phone('a place read without a network arrives when the network is back', (
+    tester,
+    server,
+    r,
+  ) async {
+    server.away = true;
+    r.seek(500);
+    await wait(tester, SteadyPlace.rest);
+    await wait(tester, SteadyPlace.often);
+    expect(server.saves, 0);
+    server.away = false;
+    await wait(tester, SteadyPlace.often);
+    expect(server.place, ('a', 500));
+    await wait(tester, SteadyPlace.often * 3);
+    expect(server.saves, 1);
+  }, downloaded: true);
 
   phone('a book read aloud is saved every few seconds', (
     tester,

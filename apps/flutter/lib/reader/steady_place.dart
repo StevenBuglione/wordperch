@@ -30,7 +30,9 @@ class SteadyPlace {
   }
 
   Future<void> keep() async {
-    if (_closed || _busy || !reader.changed) return;
+    if (_closed || _busy) return;
+    if (reader.saving.unsent) reader.changed = true;
+    if (!reader.changed) return;
     _busy = true;
     try {
       await reader.save();
