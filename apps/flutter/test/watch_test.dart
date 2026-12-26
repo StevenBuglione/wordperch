@@ -354,6 +354,60 @@ void main() {
       expect(find.text('Continue Watching'), findsOneWidget);
     });
 
+    _visit('saves the very picture it stopped on', tv: true, (scene) async {
+      await scene.play('lamp');
+      await scene.press(LogicalKeyboardKey.select);
+      const stopped = Duration(minutes: 64, milliseconds: 39);
+      scene.player.becomes(FilmState.paused, at: stopped);
+      await scene.tour.settle();
+      expect(
+        scene.server.reports.last.$2['positionMs'],
+        stopped.inMilliseconds,
+      );
+      final said = scene.server.reports.length;
+      scene.player.becomes(FilmState.paused);
+      await scene.tour.settle();
+      expect(scene.server.reports, hasLength(said));
+    });
+
+    _visit('saves the place after the server forgot the film', tv: true, (
+      scene,
+    ) async {
+      await scene.play('lamp');
+      scene.server.forgotten.add('play-lamp-0');
+      scene.player.becomes(FilmState.playing, at: const Duration(minutes: 71));
+      await scene.press(LogicalKeyboardKey.select);
+      expect(scene.server.reports.last.$1, 'play-lamp-1');
+      expect(scene.server.reports.last.$2['positionMs'], 71 * 60000);
+      expect(scene.player.opened, hasLength(1));
+      expect(scene.player.state, FilmState.paused);
+    });
+
+    _visit('waits for a film that is just being found again', tv: true, (
+      scene,
+    ) async {
+      scene.server
+        ..refuses = 'video_not_found'
+        ..refusesWith = 404;
+      await scene.play('lamp');
+      expect(find.text('The film can’t be reached right now.'), findsOneWidget);
+      await scene.press(LogicalKeyboardKey.select);
+      expect(find.textContaining('can’t'), findsNothing);
+      scene.server.refuses = null;
+      await scene.tester.pump(const Duration(seconds: 3));
+      await scene.tour.settle();
+      expect(scene.player.at, const Duration(minutes: 64));
+      expect(scene.player.state, FilmState.playing);
+    });
+
+    _visit('asks once more before it blames the TV', tv: true, (scene) async {
+      await scene.play('lamp');
+      scene.player.becomes(FilmState.failed);
+      await scene.tester.pump(const Duration(seconds: 2));
+      await scene.tour.settle();
+      expect(scene.player.state, FilmState.playing);
+    });
+
     _visit('stays paused through a break', tv: true, (scene) async {
       await scene.play('lamp');
       await scene.press(LogicalKeyboardKey.select);

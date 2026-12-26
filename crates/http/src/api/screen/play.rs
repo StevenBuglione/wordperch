@@ -14,7 +14,7 @@ use wordperch_video_api::{
     Card, FilePlace, Films as _, Format, Mark, Opened, Report, Trailer, Trailers as _, Watching as _,
 };
 
-use super::{Watcher, installed, not_found, stopped, wire};
+use super::{Watcher, index, installed, not_found, stopped, wire};
 use crate::Services;
 use crate::api::Api;
 use crate::api::access::Token;
@@ -234,10 +234,16 @@ pub(super) async fn start<S: Services>(
     let token = early(token(api, &call.parts, display).await)?;
     let reader = reader(api, token.clone(), display).await?;
     let watcher = Watcher::of(api, &reader, display).await?;
-    let found = found(api, &watcher, work, part).await?;
+    let found = match found(api, &watcher, work, part).await {
+        Ok(found) => found,
+        Err(stop) => {
+            index::missed(api, &watcher.sources).await;
+            return Err(stop);
+        }
+    };
     let place = &found.video.file.place;
     if let Err(stop) = opened(api, &watcher, &found.video.source, place).await {
-        api.screen.look.notify_one();
+        index::missed(api, &watcher.sources).await;
         return Err(stop);
     }
     let format = Format::of(&place.path).ok_or(Stop::Fail(Error::Failure("video_cannot_play")))?;

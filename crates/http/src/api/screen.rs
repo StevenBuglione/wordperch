@@ -13,7 +13,8 @@ mod tests;
 mod watching;
 mod wire;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -132,6 +133,7 @@ pub(super) struct State {
     playing: play::Playing,
     pictures: artwork::Kept,
     look: Arc<Notify>,
+    missed: Mutex<Option<Instant>>,
 }
 
 fn invalid() -> Stop {

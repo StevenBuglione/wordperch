@@ -15,6 +15,8 @@ class FilmServer {
   bool offTv = false;
   String? refuses;
   int refusesWith = 409;
+  int _plays = 0;
+  final forgotten = <String>{};
   final asked = <String>[];
   final reports = <(String, Json)>[];
   final states = <Json>[];
@@ -347,7 +349,7 @@ class FilmServer {
         ? int.parse(work.split('-')[1])
         : null;
     return _say({
-      'play': 'play-$work',
+      'play': 'play-$work-${_plays++}',
       'address': '/api/v2/video/$work.mp4',
       'mediaType': 'video/mp4',
       'startMs': trailer ? 0 : places[work]?['positionMs'] ?? 0,
@@ -360,6 +362,7 @@ class FilmServer {
   }
 
   http.Response _report(String play, Json sent) {
+    if (forgotten.contains(play)) return http.Response('', 404);
     reports.add((play, sent));
     return http.Response('', 204);
   }

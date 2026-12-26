@@ -1,5 +1,5 @@
-use std::sync::{Arc, Weak};
-use std::time::Duration;
+use std::sync::{Arc, PoisonError, Weak};
+use std::time::{Duration, Instant};
 
 use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_plugins_api::host::{Host as _, PluginVideo};
@@ -10,10 +10,12 @@ use super::{installed, measure};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
+use crate::api::plugins::folders;
 
 const EVERY: Duration = Duration::from_mins(15);
 const AT_MOST: Duration = Duration::from_mins(5);
 const BETWEEN_LOOKS: Duration = Duration::from_secs(5);
+const BETWEEN_SEARCHES: Duration = Duration::from_secs(5);
 
 pub(in crate::api) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     tokio::spawn(watch(Arc::downgrade(api)));
@@ -62,6 +64,23 @@ pub(super) async fn everything<S: Services>(api: &Arc<Api<S>>) -> Result<(), Sto
         measure::plugin(api, &plugin).await?;
     }
     Ok(())
+}
+
+pub(super) async fn missed<S: Services>(api: &Arc<Api<S>>, sources: &[String]) {
+    api.screen.look.notify_one();
+    {
+        let mut last = api.screen.missed.lock().unwrap_or_else(PoisonError::into_inner);
+        if last.is_some_and(|last| last.elapsed() < BETWEEN_SEARCHES) {
+            return;
+        }
+        *last = Some(Instant::now());
+    }
+    let Some(plugins) = api.running_plugins().await else {
+        return;
+    };
+    if let Err(stop) = folders::look_again(&plugins, sources.to_vec()).await {
+        tracing::warn!(why = said(&stop), "the folders with films could not be looked at again");
+    }
 }
 
 async fn one<S: Services>(api: &Arc<Api<S>>, plugin: &PluginVideo) -> Result<(), Stop> {

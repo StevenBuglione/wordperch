@@ -195,6 +195,29 @@ async fn a_film_goes_on_where_it_was_left_on_any_device() {
 }
 
 #[tokio::test]
+async fn a_film_that_went_away_comes_back_with_its_place() {
+    let (world, work) = world().await;
+    let playing = play(&world, TV, &work).await;
+    report(&world, TV, &playing, 3_000_000).await;
+    let film = world.films().join("The Tide (2020).mp4");
+    let aside = world.api.config.shared.join("aside");
+    std::fs::rename(&film, &aside).unwrap();
+    let again = format!("admin/plugins/{FILES}/look");
+    assert_eq!(world.send(ANN, "POST", &again, &Value::Null).await.0, 202);
+    world.look().await;
+    assert_eq!(
+        titles(&world.get(TV, "display/me/video/continue").await),
+        Vec::<&str>::new()
+    );
+    std::fs::rename(&aside, &film).unwrap();
+    let path = format!("display/me/video/works/{work}/play");
+    let refused = world.refused(TV, "POST", &path, &json!({"part": "main"})).await;
+    assert_eq!(refused, (404, "video_not_found".to_owned()));
+    world.look().await;
+    assert_eq!(play(&world, TV, &work).await["startMs"], 3_000_000);
+}
+
+#[tokio::test]
 async fn a_film_kept_off_the_tv_is_gone_from_it_and_a_folder_from_whom_it_is_kept() {
     let (world, work) = world().await;
     let off = format!("me/video/works/{work}/off-tv");

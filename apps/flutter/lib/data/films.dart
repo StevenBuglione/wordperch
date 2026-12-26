@@ -27,6 +27,8 @@ export 'api/models.g.dart'
 
 enum FilmOrder { title, added }
 
+enum Told { saved, forgotten, lost }
+
 class Films extends ChangeNotifier {
   Films(this.api, {this.offline = false}) : _calls = ApiCalls(api);
   final Api api;
@@ -127,7 +129,7 @@ class Films extends ChangeNotifier {
 
   Uri addressOf(VideoPlay play) => api.server.resolve(play.address);
 
-  Future<void> report(String play, Duration at, Duration? length) async {
+  Future<Told> report(String play, Duration at, Duration? length) async {
     final body = VideoReport(
       positionMs: at.inMilliseconds,
       durationMs: length?.inMilliseconds,
@@ -136,7 +138,10 @@ class Films extends ChangeNotifier {
       await (api.isDisplay
           ? _calls.displayVideoReport(play: play, body: body)
           : _calls.reportVideo(play: play, body: body));
-    } on ApiFailure catch (_) {}
+      return Told.saved;
+    } on ApiFailure catch (failure) {
+      return failure.status == 404 ? Told.forgotten : Told.lost;
+    }
   }
 
   Future<void> end(String play) async {

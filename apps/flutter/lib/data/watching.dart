@@ -39,14 +39,16 @@ class Watching extends ChangeNotifier {
 
   static const stride = Duration(seconds: 10);
   static const countdown = 10, mostUntouched = 3;
-  static const triesAway = 3;
+  static const triesAway = 3, triesAsked = 6;
   static const patience = [
     Duration(seconds: 1),
     Duration(seconds: 2),
+    Duration(seconds: 3),
     Duration(seconds: 4),
+    Duration(seconds: 5),
     Duration(seconds: 8),
-    Duration(seconds: 15),
-    Duration(seconds: 15),
+    Duration(seconds: 10),
+    Duration(seconds: 12),
   ];
 
   VideoCard? _card;
@@ -107,7 +109,7 @@ class Watching extends ChangeNotifier {
     _about = null;
     _trouble = null;
     _over = _ran = _broken = false;
-    _seen = at;
+    _seen = at ?? (beginning ? Duration.zero : null);
     _was = FilmState.opening;
     notifyListeners();
     unawaited(_tell(card.work, turn));
@@ -144,27 +146,43 @@ class Watching extends ChangeNotifier {
 
   Future<void> again() async {
     final card = _card;
-    if (card != null) await start(card, trailer: _trailer, at: _seen);
+    if (card == null || _trouble == null) return;
+    if (_about == null) unawaited(_tell(card.work, _turn));
+    _trouble = null;
+    _goesOn = true;
+    await _mend(atOnce: true);
   }
 
-  Future<void> _mend() async {
+  void _breaks() {
+    final play = _play, seen = _seen;
+    if (play != null && seen != null && _ran && !_trailer) {
+      unawaited(films.report(play.play, seen, length));
+    }
+    _goesOn = !_ran || _was != FilmState.paused;
+    unawaited(_mend());
+  }
+
+  Future<void> _mend({bool atOnce = false}) async {
     final turn = _turn, card = _card;
-    final sound = player.sound, subtitle = player.subtitle;
     if (card == null) return;
+    final sound = player.sound, subtitle = player.subtitle;
+    _broken = true;
     _reports?.cancel();
     _play = null;
+    notifyListeners();
+    var trouble = FilmTrouble.away;
     for (final (tried, pause) in patience.indexed) {
-      await Future<void>.delayed(pause);
+      if (!atOnce || tried > 0) await Future<void>.delayed(pause);
       if (turn != _turn || _closed) return;
       final VideoPlay play;
       try {
         play = await films.play(card.work, trailer: _trailer);
       } on ApiFailure catch (failure) {
         if (turn != _turn || _closed) return;
-        if (failure.status case >= 400 && < 500) break;
-        final away = failure.code == 'video_unreachable';
-        if (away && tried + 1 >= triesAway) break;
-        continue;
+        final most = atOnce ? triesAsked : triesAway;
+        if (_waitsFor(failure, tried + 1 < most)) continue;
+        if (failure.code == 'video_cannot_play') trouble = FilmTrouble.cannot;
+        break;
       }
       if (turn != _turn || _closed) {
         await films.end(play.play);
@@ -174,25 +192,45 @@ class Watching extends ChangeNotifier {
       _was = FilmState.opening;
       final from = _seen ?? Duration(milliseconds: play.startMs);
       await player.open(films.addressOf(play), start: from);
-      if (await _runs(turn)) {
-        if (!_goesOn) await player.pause();
-        if (_seen case final to? when to != from) await player.seek(to);
-        if (subtitle != null) await player.chooseSubtitles(subtitle);
-        if (sound != null && sound != player.sound) {
-          await player.chooseSound(sound);
-        }
-        if (turn != _turn || _closed) return;
-        _broken = false;
-        _reportEvery(play);
-        return notifyListeners();
-      }
+      final runs = await _runs(turn);
       if (turn != _turn || _closed) return;
+      if (runs) {
+        await _mended(turn, play, from, sound, subtitle);
+        return;
+      }
       _play = null;
       await films.end(play.play);
+      if (_ran) continue;
+      trouble = FilmTrouble.cannot;
+      break;
     }
     if (turn != _turn || _closed) return;
     _broken = false;
-    _trouble = FilmTrouble.away;
+    _trouble = trouble;
+    notifyListeners();
+  }
+
+  static bool _waitsFor(ApiFailure failure, bool more) => switch (failure) {
+    ApiFailure(status: 404) || ApiFailure(code: 'video_unreachable') => more,
+    ApiFailure(:final status) => status < 400 || status >= 500,
+  };
+
+  Future<void> _mended(
+    int turn,
+    VideoPlay play,
+    Duration from,
+    String? sound,
+    String? subtitle,
+  ) async {
+    if (!_goesOn) await player.pause();
+    if (_seen case final to? when to != from) await player.seek(to);
+    if (subtitle != null) await player.chooseSubtitles(subtitle);
+    if (sound != null && sound != player.sound) await player.chooseSound(sound);
+    if (turn != _turn || _closed) return;
+    _broken = false;
+    _ran = true;
+    _seen ??= from;
+    _reportEvery(play);
     notifyListeners();
   }
 
@@ -290,30 +328,46 @@ class Watching extends ChangeNotifier {
     final now = at;
     if (_reported == now) return;
     _reported = now;
-    await films.report(play.play, now, length);
-    if (play != _play) return;
-    _kept = now;
+    final turn = _turn;
+    final saved = await _save(now, length);
+    if (turn != _turn) return;
+    if (saved) {
+      _kept = now;
+    } else if (_reported == now) {
+      _reported = null;
+    }
     notifyListeners();
+  }
+
+  Future<bool> _save(Duration now, Duration? length) async {
+    final play = _play, card = _card;
+    if (play == null || card == null) return false;
+    final told = await films.report(play.play, now, length);
+    if (told != Told.forgotten || play != _play) return told == Told.saved;
+    final VideoPlay again;
+    try {
+      again = await films.play(card.work);
+    } on ApiFailure catch (_) {
+      return false;
+    }
+    if (play != _play) {
+      await films.end(again.play);
+      return false;
+    }
+    _play = again;
+    return await films.report(again.play, now, length) == Told.saved;
   }
 
   void _heard() {
     if (_closed || _broken) return;
     final now = player.state;
-    if (now == FilmState.playing || now == FilmState.paused) {
-      _ran = true;
+    if (now == FilmState.playing) _ran = true;
+    if (_ran && (now == FilmState.playing || now == FilmState.paused)) {
       _seen = player.at;
     }
     if (now == FilmState.ended && _was != FilmState.ended) _ended();
-    if (now == FilmState.failed && _was != FilmState.failed) {
-      if (_ran) {
-        _broken = true;
-        _goesOn = _was != FilmState.paused;
-        unawaited(_mend());
-      } else {
-        _trouble = FilmTrouble.cannot;
-      }
-    }
-    if (now == FilmState.paused && _was == FilmState.playing) {
+    if (now == FilmState.failed && _was != FilmState.failed) return _breaks();
+    if (now == FilmState.paused && _ran && !_over) {
       unawaited(report());
     }
     _was = now;
@@ -340,7 +394,7 @@ class Watching extends ChangeNotifier {
     final play = _play, whole = length;
     if (play == null || _trailer || whole == null) return;
     _reported = whole;
-    await films.report(play.play, whole, whole);
+    if (!await _save(whole, whole) && _reported == whole) _reported = null;
   }
 
   Future<void> _goOn() async {
@@ -371,9 +425,10 @@ class Watching extends ChangeNotifier {
     _stopCount();
     _reports?.cancel();
     _reports = null;
+    if (_play == null) return;
+    if (!_over) await report();
     final play = _play;
     if (play == null) return;
-    if (!_over) await report();
     _play = null;
     await player.close();
     await films.end(play.play);
