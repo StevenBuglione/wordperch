@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../typography.dart';
@@ -179,24 +180,18 @@ class LineFlight {
   }
 
   void _stray() {
-    var first = 0;
-    while (first < _words.length) {
-      var next = first + 1;
-      while (next < _words.length &&
-          _words[next].from.dy == _words[first].from.dy &&
-          _words[next].to.dy == _words[first].to.dy) {
-        next++;
+    final groups = _words
+        .splitBetween(
+          (one, next) => one.from.dy != next.from.dy || one.to.dy != next.to.dy,
+        )
+        .sortedBy((group) => group.length);
+    var room = _words.length ~/ 3;
+    for (final group in groups) {
+      room -= group.length;
+      if (room < 0 || group.length * 4 > _words.length) return;
+      for (final word in group) {
+        word.strays = true;
       }
-      if ((next - first) * 4 <= _words.length) {
-        for (var i = first; i < next; i++) {
-          _words[i].strays = true;
-        }
-      }
-      first = next;
-    }
-    if (_words.where((word) => word.strays).length * 3 <= _words.length) return;
-    for (final word in _words) {
-      word.strays = false;
     }
   }
 

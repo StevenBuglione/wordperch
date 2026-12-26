@@ -256,6 +256,17 @@ void main() {
       'from': {...question['from'] as Map<String, dynamic>, 'href': 'c'},
     };
     final inBook = sampleRound(round([placed(novelVoice), placed(plainWords)]));
+    Map<String, dynamic> unnumbered(Map<String, dynamic> question) => {
+      ...question,
+      'from': {...question['from'] as Map<String, dynamic>, 'chapter': 0},
+    };
+    final withoutNumbers = sampleRound({
+      ...round([
+        unnumbered(placed(novelVoice)),
+        unnumbered({...placed(novelWords)}),
+      ]),
+      'chapters': const <Object>[],
+    });
 
     testWidgets(
       'a missed line opens in the book',
@@ -272,6 +283,21 @@ void main() {
         expect(find.byType(TestPage), findsNothing);
         expect(r.href, 'c');
       }, rounds: SampleRounds(found: inBook)),
+    );
+
+    testWidgets(
+      'a missed line without a chapter still says that it opens',
+      (tester) => returning(tester, SampleReturns(away: away), (tour, r) async {
+        await _tap(tour, 'Test me');
+        await _tap(tour, 'Jane', frames: 34);
+        expect(find.textContaining('Chapter'), findsNothing);
+        await _tap(tour, 'Next');
+        await _tap(tour, 'Show me the passage');
+        await _tap(tour, 'Done');
+        await _tap(tour, 'Show me the passage', frames: 40);
+        expect(find.byType(TestPage), findsNothing);
+        expect(r.href, 'c');
+      }, rounds: SampleRounds(found: withoutNumbers)),
     );
 
     testWidgets(

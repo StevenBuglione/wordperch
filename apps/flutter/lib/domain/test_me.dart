@@ -102,11 +102,9 @@ class TestAnswer {
 
 CatchUpItem? worthAnotherLook(TestQuestion question) => switch (question.kind) {
   TestKind.voice || TestKind.place => CatchUpItem(question.line, question.from),
-  TestKind.order => switch (question.choices
-      .where((one) => one.chapter == question.from.chapter)
-      .firstOrNull) {
-    final event? => CatchUpItem(event.text, question.from),
-    null => null,
-  },
+  TestKind.order => CatchUpItem(
+    question.choice(question.answer.last).text,
+    question.from,
+  ),
   TestKind.words => null,
 };

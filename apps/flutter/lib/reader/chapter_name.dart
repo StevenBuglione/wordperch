@@ -45,6 +45,13 @@ String chapterTitleOf(ReadingSession r, [(int section, int offset)? place]) =>
 
 String? namedChapter(ReaderStrings words, int? number, String? title) {
   final name = title?.trim() ?? '';
+  final heading = chapterHeading(name);
+  if (heading case (:final number, name: '', captioned: _)) {
+    return words.libraryChapter(number);
+  }
+  if (heading case (:final number, :final name, captioned: true)) {
+    return words.readerChapterNamed(number, name);
+  }
   if (number != null && (name.isEmpty || onlyItsNumber(name, number))) {
     return words.libraryChapter(number);
   }
