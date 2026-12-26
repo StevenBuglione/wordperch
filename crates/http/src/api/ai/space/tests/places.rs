@@ -120,7 +120,7 @@ async fn a_new_edition_keeps_the_places_it_can_match_and_leaves_out_the_rest() {
     let mut sections = first_text();
     sections[0].1 = format!("A new foreword about this edition.\n\n{}", sections[0].1);
     sections[2].1 = lines("Page #: nothing here is as it was before.", 80);
-    world.edition("e1b", super::world::BOOK, &sections);
+    world.edition("e1b", BOOK, &sections);
     world.open_at(ANN, "e1b", "one", 1_600);
     let page = world.space(ANN).await;
     let texts: Vec<&Value> = page["known"]
@@ -163,7 +163,7 @@ async fn an_older_chat_waits_for_the_end_when_its_edition_is_unknown() {
     let world = World::new();
     world.read(ANN, "e1", "one", 4_000);
     world.old_chat(ANN, "old", "Who rang the bell?", "Jory did.");
-    world.edition("e1b", super::world::BOOK, &first_text());
+    world.edition("e1b", BOOK, &first_text());
     world.open_at(ANN, "e1b", "two", 1_000);
     assert_eq!(world.space(ANN).await["laterChats"], 1);
     let told = world.told(ANN, "search_chats", json!({"query": "bell"})).await;

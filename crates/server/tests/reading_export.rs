@@ -227,11 +227,10 @@ fn notes_export_as_markdown_and_json() {
         .read(|db| Ok::<_, Error>(archive::archive::<wordperch_library::Library>(db, "ann", NOW)?))
         .unwrap();
     assert_eq!(archive.notes[0].tags, ["quote"]);
-    let authors: Vec<_> = archive.notes.iter().map(|note| note.author.as_deref()).collect();
-    assert_eq!(authors, [Some("Desk helper"), None]);
+    let authors = archive.notes.iter().map(|note| note.author.as_deref());
+    assert!(authors.eq([Some("Desk helper"), None]));
     let chapters: Vec<_> = archive.notes.iter().map(|note| note.chapter).collect();
     assert_eq!(chapters, [Some(5), Some(6)], "by place, not the number that was stored");
-
     let markdown = options(json!({"format": "markdown", "folder": "Vault"}));
     let file = store
         .read(|db| {
