@@ -19,6 +19,7 @@ import '../../shelves.dart';
 import '../../test_me/open.dart';
 import '../home_opening.dart';
 import 'evening_desk.dart';
+import 'going.dart';
 import 'here_time.dart';
 import 'hero.dart';
 import 'hold_menu.dart';
@@ -228,7 +229,7 @@ class _HomeHeroState extends State<HomeHero> {
                   if (widget.books.length > 1)
                     Positioned(
                       top: 872,
-                      child: _Dots(widget.books.length, _at),
+                      child: GoingPart(child: _Dots(widget.books.length, _at)),
                     ),
                 ],
               ),

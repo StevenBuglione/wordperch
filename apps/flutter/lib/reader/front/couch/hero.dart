@@ -10,6 +10,7 @@ import '../../../ui/text_ruler.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../library_session.dart';
 import '../seated_cover.dart';
+import 'going.dart';
 import 'look.dart';
 import 'tales.dart';
 
@@ -76,20 +77,22 @@ class CouchHeroPage extends StatelessWidget {
             top: 128,
             width: 1080,
             height: floor - buttons - asked - _gap - 128,
-            child: _turning(
-              context,
-              _Told(
-                session,
-                book,
-                badge: badge,
-                first: first,
-                second: second,
-                most: most,
-                tale: tale,
-                mark: mark,
-                key: ValueKey(book.id),
+            child: GoingPart(
+              child: _turning(
+                context,
+                _Told(
+                  session,
+                  book,
+                  badge: badge,
+                  first: first,
+                  second: second,
+                  most: most,
+                  tale: tale,
+                  mark: mark,
+                  key: ValueKey(book.id),
+                ),
+                AlignmentDirectional.bottomStart,
               ),
-              AlignmentDirectional.bottomStart,
             ),
           ),
           if (asks case final line?)
@@ -97,13 +100,15 @@ class CouchHeroPage extends StatelessWidget {
               start: CouchSize.edge,
               top: floor - buttons - asked,
               width: _beside,
-              child: Semantics(
-                liveRegion: true,
-                child: text(
-                  line,
-                  _asks,
-                  color: Tones.of(context).ink.withValues(alpha: .7),
-                  lines: 1,
+              child: GoingPart(
+                child: Semantics(
+                  liveRegion: true,
+                  child: text(
+                    line,
+                    _asks,
+                    color: Tones.of(context).ink.withValues(alpha: .7),
+                    lines: 1,
+                  ),
                 ),
               ),
             ),
@@ -115,7 +120,7 @@ class CouchHeroPage extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
-                child: ways,
+                child: GoingPart(child: ways),
               ),
             ),
           ),
@@ -145,6 +150,24 @@ class _Standing extends StatelessWidget {
   final double height;
 
   @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      const Positioned.fill(child: GoingPart(child: _Shade())),
+      GoingPart(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: SeatedCover(session, book, height, widest: 480, marked: false),
+        ),
+      ),
+    ],
+  );
+}
+
+class _Shade extends StatelessWidget {
+  const _Shade();
+
+  @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(14),
@@ -155,10 +178,6 @@ class _Standing extends StatelessWidget {
           offset: Offset(0, 50),
         ),
       ],
-    ),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: SeatedCover(session, book, height, widest: 480, marked: false),
     ),
   );
 }
@@ -374,32 +393,4 @@ class TitleFit {
       lines: lines,
     ),
   );
-}
-
-class GoesWithScroll extends StatelessWidget {
-  const GoesWithScroll({
-    required this.child,
-    this.from = 260,
-    this.over = 420,
-    super.key,
-  });
-  final Widget child;
-  final double from, over;
-
-  @override
-  Widget build(BuildContext context) {
-    final scroll = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
-    return scroll == null
-        ? child
-        : ListenableBuilder(
-            listenable: scroll,
-            builder: (context, child) => Opacity(
-              opacity: scroll.hasPixels
-                  ? (1 - (scroll.pixels - from) / over).clamp(0, 1)
-                  : 1,
-              child: child,
-            ),
-            child: child,
-          );
-  }
 }
