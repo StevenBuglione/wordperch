@@ -171,6 +171,15 @@ fn an_empty_account_exports_every_file() {
     );
 }
 
+fn print_two_chapters_in_one_file(db: &rusqlite::Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "INSERT INTO library_series(id) VALUES('tide');
+         INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('e1', 'tide', 'x', 'v1');
+         INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+         VALUES('e1', 'c1.xhtml', 0, 8, 5, 1, 1, 0), ('e1', 'c1.xhtml', 8, 99, 6, 1, 1, 0);",
+    )
+}
+
 #[test]
 fn notes_export_as_markdown_and_json() {
     let (_dir, store) = store();
@@ -183,12 +192,7 @@ fn notes_export_as_markdown_and_json() {
                     params![id, href, start, start + 3, body, NOW, NOW + 86_400, (id == "n1").then_some("Desk helper")],
                 )?;
             }
-            db.execute_batch(
-                "INSERT INTO library_series(id) VALUES('tide');
-                 INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('e1', 'tide', 'x', 'v1');
-                 INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
-                 VALUES('e1', 'c1.xhtml', 0, 8, 5, 1, 1, 0), ('e1', 'c1.xhtml', 8, 99, 6, 1, 1, 0);",
-            )?;
+            print_two_chapters_in_one_file(db)?;
             db.execute(
                 "INSERT INTO ask_history(id, principal_id, book_id, question, up_to, created_at) VALUES('q', 'ann', 'b1', 'Who?', NULL, ?)",
                 [NOW],

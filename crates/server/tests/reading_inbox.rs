@@ -134,7 +134,9 @@ fn seed(db: &Connection) {
     edition(db, "e-wide", "wide", &[40, 1200, 1200]);
     edition(db, "e-near", "near", &[1200]);
     db.execute_batch(
-        "INSERT INTO confirmed_reading_range VALUES('ann', 'e-wide', 's1.xhtml', 0, 1200);
+        "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+         VALUES('e-wide', 's1.xhtml', 0, 1200, 2, 1, 1, 0);
+         INSERT INTO confirmed_reading_range VALUES('ann', 'e-wide', 's1.xhtml', 0, 1200);
          INSERT INTO reading_checkpoint(principal_id, edition_id, href, utf16_offset, revision, saved_at) VALUES('ann', 'e-wide', 's2.xhtml', 10, 1, 1);
          INSERT INTO reading_checkpoint(principal_id, edition_id, href, utf16_offset, revision, saved_at) VALUES('ann', 'e-near', 's0.xhtml', 600, 1, 1);",
     )

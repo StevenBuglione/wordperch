@@ -72,6 +72,10 @@ impl From<Told> for Answer {
     }
 }
 
+fn short(summary: &str) -> String {
+    utf16::take(sentence(summary), 120).into_owned()
+}
+
 pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> String {
     let id = grant.begin();
     let numbered = numbered(api, grant, call).await;
@@ -86,10 +90,7 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
         chars: 0,
         spent: None,
     };
-    let failed = |summary: &str| {
-        let summary = utf16::take(sentence(summary), 120).into_owned();
-        grant.emit(event("failed", Some(summary)));
-    };
+    let failed = |summary: &str| grant.emit(event("failed", Some(short(summary))));
     let unmet = |reason: &str, words: &str| match rule(reason) {
         Some(told) => grant.emit(ToolEvent {
             spent: (reason == SPENT).then_some(if id.is_some() { Limit::Text } else { Limit::Steps }),

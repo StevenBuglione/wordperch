@@ -216,8 +216,10 @@ fn a_part_without_a_number_is_never_called_a_chapter() {
         notes: Vec::new(),
     };
     let index = xray_index(&scope, "book", None, None, None).unwrap();
-    assert!(!index.entries.is_empty());
-    assert!(index.entries.iter().all(|entry| entry.first_chapter == 1), "{index:?}");
+    assert!(
+        index.entries.len() > 2 && index.entries.iter().all(|entry| entry.first_chapter == 1),
+        "{index:?}"
+    );
     let page = xray_person(&scope, "Elizabeth");
     let same = |counts: &[i32]| matches!(counts, [first, second] if first == second && *first > 0);
     assert!(page.first_chapter.is_none() && same(&page.chapters), "{page:?}");

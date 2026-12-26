@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 use serde_json::{Value, json};
 
 use super::ask::{LEAST_POINTS, MOST_POINTS};
+use super::earlier::earlier;
 use super::{MOST_FROM, MOST_OPEN, MOST_PATH, MOST_PRESENT, index};
 use crate::rules::ahead::owner;
 use crate::rules::ask::sentences;
@@ -11,13 +12,10 @@ use crate::rules::forms::untitled;
 use crate::rules::names::NameIndex;
 use crate::rules::numbers::Numbers;
 use crate::rules::recap::chapter_title;
-use crate::rules::scope::{Passage, Scope, numbered, order};
+use crate::rules::scope::{Passage, Scope, numbered};
 use crate::rules::text::{int, string};
 
 const NEAR: usize = 4_000;
-const BEGINS: usize = 300;
-const ENDS: usize = 600;
-const EARLIER: usize = 24_000;
 const HIGHLIGHTS: usize = 8;
 const PEOPLE: usize = 8;
 
@@ -52,6 +50,9 @@ answer away. At most 90 characters.
 - ask.points: what a good answer says, one thing to a point. Two to four, 70 characters each. If the passages don't \
 answer a question like that, leave ask.text empty and ask.points without any.";
 
+const LEFT_OUT: &str = "- The reader has read more than you are given: everything before passage 1 is left out. You don't know what \
+happens there. Never say or guess what happened there, and never write as if you had seen it.";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Material {
     pub passages: Vec<Passage>,
@@ -60,9 +61,9 @@ pub struct Material {
     pub schema: Value,
 }
 
-type Cut = (usize, usize, usize);
+pub(super) type Cut = (usize, usize, usize);
 
-fn length((_, from, to): Cut) -> usize {
+pub(super) fn length((_, from, to): Cut) -> usize {
     to - from
 }
 
@@ -88,89 +89,6 @@ fn near(passages: &[Passage]) -> BTreeSet<Cut> {
         break;
     }
     kept
-}
-
-#[derive(Clone, Copy)]
-struct Share {
-    begins: usize,
-    ends: usize,
-}
-
-impl Share {
-    fn of(chapters: usize) -> Self {
-        let each = EARLIER / chapters.max(1);
-        Self {
-            begins: BEGINS.min(each / 3),
-            ends: ENDS.min(each * 2 / 3),
-        }
-    }
-}
-
-fn begins(passages: &[Passage], own: &[usize], share: Share) -> Option<Cut> {
-    let &at = own
-        .iter()
-        .find(|&&at| passages.get(at).is_some_and(|one| one.text.len() > 80))?;
-    let text = &passages.get(at)?.text;
-    let spans = sentences(text);
-    let fits = spans
-        .iter()
-        .map(|span| span.1)
-        .take_while(|&to| to <= share.begins)
-        .last();
-    Some((at, 0, fits.or_else(|| spans.first().map(|span| span.1))?.min(ENDS)))
-}
-
-fn last_part(text: &[u16], share: Share) -> usize {
-    let spans = sentences(text);
-    let begins = spans.iter().rev().map(|span| span.0);
-    let fits = begins.take_while(|from| text.len() - from <= share.ends).last();
-    fits.unwrap_or_else(|| {
-        let last = spans.last().map_or(0, |span| span.0);
-        last.max(text.len().saturating_sub(ENDS))
-    })
-}
-
-fn ends(passages: &[Passage], own: &[usize], share: Share) -> Vec<Cut> {
-    let mut left = share.ends;
-    let mut kept = Vec::new();
-    for &at in own.iter().rev() {
-        let Some(text) = passages.get(at).map(|passage| &passage.text) else {
-            break;
-        };
-        if text.len() > left {
-            if kept.is_empty() {
-                kept.push((at, last_part(text, share), text.len()));
-            }
-            break;
-        }
-        kept.push((at, 0, text.len()));
-        left -= text.len();
-    }
-    kept
-}
-
-fn earlier(limit: &Scope, taken: &BTreeSet<Cut>) -> BTreeSet<Cut> {
-    let first = taken.first().map_or(0, |cut| cut.0);
-    let mut chapters: BTreeMap<(i32, bool), Vec<usize>> = BTreeMap::new();
-    for (at, passage) in limit.passages.iter().enumerate().take(first) {
-        chapters.entry(order(passage.chapter)).or_default().push(at);
-    }
-    let share = Share::of(chapters.len());
-    let newest = || chapters.values().rev();
-    let last = newest().flat_map(|own| ends(&limit.passages, own, share));
-    let opening = newest().filter_map(|own| begins(&limit.passages, own, share));
-    let mut left = EARLIER;
-    let mut kept: BTreeMap<usize, Cut> = BTreeMap::new();
-    for cut in last.chain(opening) {
-        if length(cut) > left {
-            break;
-        }
-        if let std::collections::btree_map::Entry::Vacant(free) = kept.entry(cut.0) {
-            free.insert(cut);
-            left -= length(cut);
-        }
-    }
-    kept.into_values().collect()
 }
 
 fn cut(passages: &[Passage], (at, from, to): Cut) -> Option<Passage> {
@@ -312,12 +230,21 @@ fn by_chapter(limit: &Scope, numbers: &Numbers<'_>) -> Scope {
     )
 }
 
+fn instructions(left_out: bool) -> String {
+    if left_out {
+        INSTRUCTIONS.replacen("\n\nThe fields\n", &format!("\n{LEFT_OUT}\n\nThe fields\n"), 1)
+    } else {
+        INSTRUCTIONS.to_owned()
+    }
+}
+
 pub fn material(limit: &Scope, numbers: &Numbers<'_>, title: &str) -> Option<Material> {
     let limit = &by_chapter(limit, numbers);
     let near = near(&limit.passages);
     let cuts =
         |from: &BTreeSet<Cut>| -> Vec<Passage> { from.iter().filter_map(|&one| cut(&limit.passages, one)).collect() };
-    let (before, last, marked) = (cuts(&earlier(limit, &near)), cuts(&near), marked(limit));
+    let earlier = earlier(limit, near.first().map_or(0, |cut| cut.0));
+    let (before, last, marked) = (cuts(&earlier.cuts), cuts(&near), marked(limit));
     last.last()?;
     let sections = [
         ("The book", title.to_owned()),
@@ -338,8 +265,9 @@ pub fn material(limit: &Scope, numbers: &Numbers<'_>, title: &str) -> Option<Mat
         prompt: prompt.collect::<Vec<_>>().join("\n\n"),
         passages: [before, marked, last].concat(),
         instructions: format!(
-            "{INSTRUCTIONS}\n\nMore than {MOST_OPEN} open, {MOST_PRESENT} present, {MOST_PATH} path, {MOST_POINTS} \
-             ask.points or {MOST_FROM} passages are thrown away, and an ask with fewer than {LEAST_POINTS} points is too."
+            "{}\n\nMore than {MOST_OPEN} open, {MOST_PRESENT} present, {MOST_PATH} path, {MOST_POINTS} \
+             ask.points or {MOST_FROM} passages are thrown away, and an ask with fewer than {LEAST_POINTS} points is too.",
+            instructions(earlier.left_out)
         ),
         schema: schema(),
     })

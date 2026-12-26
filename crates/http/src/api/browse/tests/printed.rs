@@ -1,6 +1,7 @@
 use rusqlite::params;
 use serde_json::{Value, json};
 use wordperch_library_api::highlights::{ExportRequest, Filter, Highlights as _};
+use wordperch_library_api::notebook::Notebook as _;
 
 use super::stocked::{PLAIN, Stocked, Volume};
 
@@ -130,4 +131,31 @@ async fn exports_and_earlier_versions_show_it_too() {
         let every = earlier.as_array().or_else(|| earlier["revisions"].as_array()).unwrap();
         assert!(every.iter().all(|one| one["chapter"].as_i64() == number), "{earlier}");
     }
+}
+
+#[tokio::test]
+async fn automations_and_agents_are_told_it_too() {
+    type Kept = <crate::Tested as crate::Services>::LibraryNotebook;
+    let stocked = library(true).await;
+    mark_everywhere(&stocked).await;
+    let db = &stocked.linked.house.db;
+    let mut printed = PLACES.map(|(_, _, number)| number.map(|number| i32::try_from(number).unwrap()));
+    printed.sort_unstable();
+    let sorted = |mut found: Vec<Option<i32>>| {
+        found.sort_unstable();
+        found
+    };
+    let written = Kept::notes_in_order(db, &stocked.ada, "one").unwrap();
+    assert_eq!(
+        sorted(written.into_iter().map(|(_, _, chapter)| chapter).collect()),
+        printed
+    );
+    let recent = Kept::recent_notes(db, &stocked.ada, 50).unwrap();
+    assert_eq!(sorted(recent.into_iter().map(|note| note.chapter).collect()), printed);
+    stocked.run(
+        "INSERT INTO ai_card_review(principal_id, note_id, note_revision) SELECT principal_id, id, 1 FROM reader_note",
+        [],
+    );
+    let cards = Kept::cards(db, &stocked.ada, true, 50, 10).unwrap();
+    assert_eq!(sorted(cards.into_iter().map(|card| card.2).collect()), printed);
 }

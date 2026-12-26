@@ -188,10 +188,7 @@ fn prompt(packet: &Packet) -> String {
     let sections = [
         ("The book", book),
         ("How this reader likes notes kept", theirs(&packet.rules)),
-        (
-            "Passages the reader has read",
-            numbered(&packet.excerpts, |at, passage| excerpt(at, passage)),
-        ),
+        ("Passages the reader has read", numbered(&packet.excerpts, excerpt)),
         ("New scraps", numbered(&packet.scraps, scrap)),
         ("Pages in the notebook", pages(packet)),
         (
