@@ -1883,6 +1883,29 @@ def main_commit(report, server_only):
     return commit
 
 
+def named_commit(name):
+    """The full commit [name] stands for in this checkout."""
+    found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "--end-of-options", name + "^{commit}"],
+                           text=True, capture_output=True).stdout.strip()
+    require(re.fullmatch("[0-9a-f]{40}", found), f"This checkout has no commit {name}. Fetch it first.")
+    return found
+
+
+def lower_priority():
+    """Leaves the computer to whatever else runs, such as the main gate. Nix builds in its own service, which doesn't
+    follow this process's priority, so it gets half the processors and one build at a time."""
+    os.nice(19)
+    limits = [os.environ.get("NIX_CONFIG", ""), f"cores = {max(1, (os.cpu_count() or 2) // 2)}", "max-jobs = 1"]
+    os.environ["NIX_CONFIG"] = "\n".join(line for line in limits if line)
+
+
+def prepare(name, server_only):
+    """What `update` would build for one commit, made ahead of time. It installs nothing."""
+    require(taken(), "`household prepare` works once WordPerch's own manager runs this server. "
+                     "Until then `household update` builds what it installs.")
+    managed.Managed(globals()).prepare(named_commit(name), server_only, lambda message: print(message, flush=True))
+
+
 def still_on_main(commit):
     # Pushes during a long batch are expected (tools/release/household-detached). Promote the tested
     # commit as long as main still contains it; a rewritten main stops the batch.
@@ -2119,6 +2142,9 @@ def main():
     batch.add_argument("--dry-run", action="store_true", help="Check main and show the planned update without building or deploying")
     batch.add_argument("--background", action="store_true", help="Run the batch in the user service manager and print its private log path")
     batch.add_argument("--wait", action="store_true", help="Run in the background service, wait for completion and verify each selected target")
+    ahead = cmd.add_parser("prepare", help="Build what an update to one commit would install, and install nothing")
+    ahead.add_argument("commit", help="The commit the update will install, usually origin/main")
+    ahead.add_argument("--server-only", action="store_true", help="Skip the Mac and the iPhone app")
     cmd.add_parser("follow", help="Wait for a specific background batch and verify its targets without deploying").add_argument("batch")
     check = cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
     check.add_argument("--iphone", action="store_true", help="Also compare the installed iPhone version without updating")
@@ -2154,7 +2180,7 @@ def main():
     under_manager = taken()
     if under_manager and (why := managed.refusal(arg.action)):
         raise HouseholdError(why)
-    if arg.action in ("update", "follow", "push-iphone", "patch-web", "takeover") or (arg.action == "status" and arg.iphone):
+    if arg.action in ("update", "follow", "push-iphone", "patch-web", "takeover", "prepare") or (arg.action == "status" and arg.iphone):
         os.chdir(Path(__file__).resolve().parents[2])
     if arg.action == "follow":
         return follow(arg.batch)
@@ -2164,6 +2190,9 @@ def main():
             arg.codex_archive, opencode_archive=arg.opencode_archive)
     if arg.action == "status":
         return status(arg.iphone)
+    if arg.action == "prepare":
+        # Without the maintenance lock: the server keeps running, and status keeps checking it.
+        return prepare(arg.commit, arg.server_only)
     if arg.action == "release":
         print(json.dumps(running()))
         return

@@ -157,6 +157,8 @@ Each slot gets its own relay port (relay_port, then the next ports up), so its s
 
 ## Household releases without blocking work
 
+To shorten the install, run `tools/release/household prepare origin/main` while the main gate checks that commit. It [builds everything and installs nothing](../../deploy/household/README.md#prepare-an-update-ahead-of-time).
+
 `household update` builds from a checkout sitting on `origin/main`, so a release started from a development worktree holds that checkout for the whole batch. Before promoting, it checks that `main` still contains the tested commit. Pushes made during the batch are fine; a rewritten `main` stops it.
 
 Run releases from their own clone instead:

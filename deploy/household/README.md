@@ -62,6 +62,7 @@ The command serializes maintenance, chooses the next private build number and re
 | Print the running build and its commit for a script | `./tools/release/household release` |
 | Also confirm the configured iPhone has the server's build and version | `./tools/release/household status --iphone` |
 | Update just the server and browser | `./tools/release/household update --server-only` |
+| Build an update ahead of time without installing anything | `./tools/release/household prepare origin/main` |
 | Go back to the build the active one replaced, keeping the data. After a schema change it names the backup to restore instead | `./tools/release/household rollback` |
 | The server is ready and the phone was locked or unreachable | Unlock or reconnect it, then run `./tools/release/household push-iphone` |
 | The Mac disconnected during source transfer or compilation | Rerun `update` from the same commit. It preserves a partial source upload and resends from Git, or waits for an existing signing job. If the signing state is unclear, inspect the private `archive.log` on the Mac. |
@@ -72,6 +73,22 @@ The command serializes maintenance, chooses the next private build number and re
 The optional iPhone status check asks the paired Mac to read the installed version. It never builds, signs or installs anything. It returns a failure for a mismatch, a missing app or a phone it cannot verify within a minute. The usual maintenance exit code 75 still takes priority. If the phone is ahead of the server, investigate the difference before attempting another update.
 
 If the installed app lookup fails without a lock warning, the Mac waits two seconds and retries the lookup once. It never repeats an installation automatically. If the check still fails, reconnect or unlock the paired phone and repeat `status --iphone`. A failed check can mean the Mac lost contact after a successful installation. The Mac reports a short recovery message and keeps its command arguments and signing paths out of the release log. Only use `push-iphone` when the server is already current and the phone is behind.
+
+### Prepare an update ahead of time
+
+Once WordPerch's own manager runs the server, everything an update builds can be made before the update starts, for example while the main gate still checks the same commit. Preparing installs nothing: the running server, the iPhone and the TV stay as they are.
+
+```sh
+./tools/release/household prepare origin/main
+```
+
+- **What it makes.** The server bundle with the web reader in it, the plugins that belong to it, and the signed iPhone app on the Mac. Add `--server-only` to leave the Mac out.
+- **It gives way.** The build runs at the lowest priority, and Nix gets half the processors and one build at a time.
+- **An update uses it only for exactly the same commit.** The next `update` looks at the bundle's own manifest. For any other commit, a damaged bundle or a build number the server has passed, it builds as usual. `update --dry-run` says which it would do.
+- **The checks still count.** Preparing doesn't run them. The update asks whether the main gate passed this commit since, and otherwise runs the missing checks before it installs anything.
+- **One build at a time.** A second `prepare` is refused while something is being built. An `update` waits for a preparation that is running, and `status` keeps answering.
+
+If the Mac doesn't answer, the server bundle is kept and the command ends with an error. Run the same command again for the iPhone app alone, or let the update sign it. The newest three bundles are kept in the household folder's `bundles/`, and always the one that runs.
 
 ### Browser checks
 
