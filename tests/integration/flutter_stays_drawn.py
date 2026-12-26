@@ -22,7 +22,7 @@ MENUS = 6
 ARGUMENTS = {"chromium": ["--disable-background-networking", "--enable-unsafe-swiftshader"], "webkit": []}
 FLAT = 40
 # The glass alone reaches 45 where a row's words belong. With its words the row reaches 173.
-WORDS = 100
+LETTERED = 100
 SPREAD = """async ([png, box]) => {
     const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob());
     const canvas = new OffscreenCanvas(image.width, image.height), ink = canvas.getContext('2d');
@@ -96,7 +96,7 @@ def verify(engine, root):
             button(page, WORDS.clientBookActions).click()
             page.wait_for_timeout(1300)
             row = page.get_by_role("button", name=WORDS.libraryMenuMarkFinished, exact=True).first
-            seen.drawn(f"The menu's words, opening {opening}", row.bounding_box(), WORDS)
+            seen.drawn(f"The menu's words, opening {opening}", row.bounding_box(), LETTERED)
             page.keyboard.press("Escape")
             page.wait_for_timeout(800)
         button(page, WORDS.libraryStart).or_(page.get_by_role("button", name=re.compile("^(Resume|Start reading)"))).first.click()

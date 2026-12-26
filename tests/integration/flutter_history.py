@@ -1,4 +1,5 @@
 """Browser navigation on a synthetic library. No user or provider data."""
+import re
 from urllib.parse import quote
 
 from browser import expect, sync_playwright
@@ -105,7 +106,6 @@ def verify(browser, width, height, open_notes=older_notes):
             click(page, WORDS.librarySearchClear)
             page.wait_for_function("localStorage.getItem('wordperch.search.recent') === null")
             page.goto(reader + "#/settings/accessibility")
-            phone = page.viewport_size["width"] < 600
             expect(page.get_by_role("heading", name=WORDS.phoneThemeText)).to_be_visible()
             solid = page.get_by_role("switch", name=WORDS.settingsReduceTransparency, exact=False)
             solid.click()
@@ -115,21 +115,6 @@ def verify(browser, width, height, open_notes=older_notes):
             expect(solid).to_be_checked()
             assert not errors, errors
             print(browser.browser_type.name, "deep links, Back, Forward, overlay, tabs, display setting and reload passed", flush=True)
-            return
-            bold = page.get_by_role("switch", name=WORDS.settingsBoldText, exact=False)
-            loose = page.get_by_role("checkbox", name=WORDS.readerLayoutLoose, exact=True)
-            bold.click()
-            loose.click()
-            expect(bold).to_be_checked()
-            expect(loose).to_be_checked()
-            page.reload()
-            accessible(page)
-            expect(bold).to_be_checked()
-            expect(loose).to_be_checked()
-            assert page.evaluate("localStorage.getItem('wordperch.a11y.bold')") == "on"
-            assert page.evaluate("localStorage.getItem('wordperch.reader.letters')") == "loose"
-            assert not errors, errors
-            print(browser.browser_type.name, "deep links, Back, Forward, overlay, tabs, accessibility and reload passed", flush=True)
         finally:
             page.context.close()
 

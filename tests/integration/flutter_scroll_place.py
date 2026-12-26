@@ -6,10 +6,11 @@ in both directions."""
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
+from time import monotonic
 import re
 import tempfile
 
-from browser import expect, sync_playwright
+from browser import PATIENCE, expect, sync_playwright
 
 from flutter_reader import accessible, click, open_reader, reading_server
 from wording import WORDS
@@ -99,15 +100,20 @@ class Scrolled:
         else:
             self.page.mouse.move(x, y)
             self.page.mouse.wheel(0, by)
-        self.page.wait_for_timeout(2600)
+        self.page.wait_for_timeout(600)
 
     def agree(self, why):
-        shown, kept = self.shown(), self.kept()
+        """Wait until the server holds the words shown. The reader saves a moment after the page stands still."""
         lines = 3 * self.dense * 30
+        started = monotonic()
+        while True:
+            shown, kept = self.shown(), self.kept()
+            near = shown and shown[0] == kept[0] and abs(shown[1] - kept[1]) <= lines
+            if near or monotonic() - started > (8 if shown else 3) * PATIENCE:
+                break
+            self.page.wait_for_timeout(200)
         print(f"  {why}: shows {shown}, server keeps {kept}", flush=True)
-        if shown is None:
-            return kept
-        assert shown[0] == kept[0] and abs(shown[1] - kept[1]) <= lines, (why, shown, kept)
+        assert near or shown is None, (why, shown, kept)
         return kept
 
 

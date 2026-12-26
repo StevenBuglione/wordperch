@@ -17,7 +17,7 @@ def verify(browser, filename):
         page = open_reader(browser, wp.origin, 834, 1194, errors)
         try:
             if orchard:
-                click(page, WORDS.setupContinue)
+                page.keyboard.press("PageDown")
                 expect(page.get_by_role("img", name="A stone well")).to_be_visible()
             marker = page.get_by_role("button", name=re.compile("^Footnote"))
             marker.click()
@@ -26,7 +26,7 @@ def verify(browser, filename):
             click(page, WORDS.commonClose)
             expect(button(page, WORDS.clientReadingMode)).to_be_visible()
             if not orchard and not page.get_by_role("img").count():
-                click(page, WORDS.setupContinue)
+                page.keyboard.press("PageDown")
             expect(page.get_by_role("img").first).to_be_visible()
             assert not errors, errors
             print(browser.browser_type.name, filename, "illustration and footnote passed", flush=True)

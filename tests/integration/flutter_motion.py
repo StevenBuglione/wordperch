@@ -17,7 +17,7 @@ from time import monotonic, sleep
 
 from browser import expect, sync_playwright
 from flutter_home import SIZES
-from flutter_reader import accessible, button, find_all_books, older_notes, reading_modes, reading_server
+from flutter_reader import accessible, button, find_all_books, older_notes, playing, reading_modes, reading_server, waiting
 from flutter_startup import sample
 from wording import WORDS
 
@@ -136,12 +136,12 @@ def journey(browser, context, origin, size):
     expect(mode).to_be_in_viewport()
     page.wait_for_timeout(400)
     tap(mode)
-    play = button(page, WORDS.readerChromePlay)
+    play = waiting(page)
     expect(play).to_be_in_viewport()
     page.wait_for_timeout(600)
     with measure("rsvp"):
         tap(play)
-        expect(button(page, WORDS.readerChromeMore)).to_have_count(0)
+        expect(playing(page)).to_be_attached()
         page.wait_for_timeout(1400)
         page.mouse.click(width / 2, height * .4)
         expect(play).to_be_in_viewport()

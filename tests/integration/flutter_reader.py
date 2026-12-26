@@ -59,6 +59,15 @@ def find_all_books(page):
     raise AssertionError("Library has no heading for all of its books")
 
 
+def playing(page):
+    return page.get_by_role("button", name=re.compile(rf"^{WORDS.readerPlaybackPause}\b")).first
+
+
+def waiting(page):
+    """Focus says the word and the speed in the same button as Play."""
+    return page.get_by_role("button", name=re.compile(rf"^{WORDS.readerChromePlay}\b")).first
+
+
 def speed(page, wpm):
     target = button(page, f"{WORDS.readerGesturesPlaybackSpeed}, {wpm} wpm")
     expect(target).to_be_visible()

@@ -81,3 +81,50 @@
     setTimeout(() => { if (left === watched && document.activeElement !== left.field) end(); });
   }, true);
 })();
+
+// Works around Flutter 3.50.3. See "Turning the screen while writing" in docs/contributing/flutter-client.md.
+// With a screen reader's tree on, Flutter puts the tree in a new order when the window changes its size. The browser
+// takes the focus from a field that is moved, and what is typed next goes nowhere. Where the browser can move an
+// element and leave its focus alone, the field is moved that way. Safari can't yet. It drops the focus without telling
+// Flutter, so for a moment after a new size the field gets it back.
+(() => {
+  const isField = element => element?.dataset?.semanticsRole === 'text-field';
+
+  if (typeof Element.prototype.moveBefore === 'function') {
+    const moves = (parent, moved) => {
+      const now = document.activeElement;
+      return isField(now) && parent.isConnected && moved?.isConnected && moved.contains(now);
+    };
+    const {insertBefore} = Node.prototype, {append} = Element.prototype;
+    Node.prototype.insertBefore = function (moved, before) {
+      if (!moves(this, moved)) return insertBefore.call(this, moved, before);
+      this.moveBefore(moved, before);
+      return moved;
+    };
+    Element.prototype.append = function (...added) {
+      if (added.length === 1 && moves(this, added[0])) this.moveBefore(added[0], null);
+      else append.apply(this, added);
+    };
+    return;
+  }
+
+  const settling = 1500, leaving = new Set(['Tab', 'Escape', 'Enter']);
+  let field = null, until = 0;
+
+  function keep() {
+    const now = document.activeElement;
+    if (performance.now() > until || !field?.isConnected || (now !== field && now !== document.body)) field = null;
+    if (!field) return;
+    if (now !== field) field.focus({preventScroll: true});
+    requestAnimationFrame(keep);
+  }
+
+  addEventListener('resize', () => {
+    until = performance.now() + settling;
+    if (field || !isField(document.activeElement)) return;
+    field = document.activeElement;
+    requestAnimationFrame(keep);
+  }, true);
+  addEventListener('pointerdown', () => { field = null; }, true);
+  addEventListener('keydown', event => { if (leaving.has(event.key)) field = null; }, true);
+})();

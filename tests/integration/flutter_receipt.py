@@ -44,7 +44,7 @@ def verify(engine, width, height):
             expect(page.get_by_text("1,040 in")).to_be_visible()
             expect(page.get_by_text("The provider answered with Fixture A. You chose Fixture B.")).to_be_visible()
             click(page, WORDS.commonDone)
-            expect(button(page, "Test myself")).to_be_visible()
+            expect(button(page, WORDS.studyAboutAnswer)).to_be_visible()
             assert reads == operations and len(operations) == 1 and not errors, (reads, operations, errors)
             print(engine.name, "reader-scoped receipt, substituted model and return passed", flush=True)
         except Exception:

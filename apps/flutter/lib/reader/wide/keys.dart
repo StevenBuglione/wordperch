@@ -126,6 +126,10 @@ class WideKeys extends StatefulWidget {
 
 class _WideKeysState extends State<WideKeys> {
   final _scope = FocusScopeNode(debugLabel: 'Wide page');
+  final _writing = switch (FocusManager.instance.primaryFocus) {
+    null || FocusScopeNode() => false,
+    _ => true,
+  };
 
   @override
   void initState() {
@@ -157,7 +161,11 @@ class _WideKeysState extends State<WideKeys> {
     },
     child: _KeyList(
       widget.keys.lastOrNull?.run,
-      child: FocusScope(node: _scope, autofocus: true, child: widget.child),
+      child: FocusScope(
+        node: _scope,
+        autofocus: !_writing,
+        child: widget.child,
+      ),
     ),
   );
 }
