@@ -5,7 +5,7 @@ use wordperch_video_api::{File, FilePlace, Kind, Shown, Subject, Trailer, Viewer
 
 use crate::links::works_of;
 
-const VISIBLE: &str = "FROM screen_copies c
+const WATCHABLE: &str = "FROM screen_copies c
     JOIN screen_works w ON w.id=c.work
     JOIN video_items f ON f.source=c.source AND f.item=c.item
     JOIN video_items t ON t.source=c.source AND t.parent=c.item AND t.kind='CLIP' AND t.clip='TRAILER'
@@ -48,7 +48,7 @@ fn trailer_row(row: &Row<'_>) -> rusqlite::Result<Trailer> {
 
 pub(crate) fn trailer(db: &Connection, viewer: Viewer<'_>, work: &str) -> Result<Option<Trailer>> {
     let query = format!(
-        "SELECT t.source, t.item, v.version, v.folder, v.path, v.stamp {VISIBLE} AND w.id=?5
+        "SELECT t.source, t.item, v.version, v.folder, v.path, v.stamp {WATCHABLE} AND w.id=?5
          ORDER BY t.source, t.title, t.item, v.version LIMIT 1"
     );
     let values = params_from_iter(asked(viewer, &[work])?);
@@ -77,7 +77,7 @@ pub(crate) fn films(db: &Connection, viewer: Viewer<'_>, subjects: &[Subject]) -
 
 pub(crate) fn books(db: &Connection, viewer: Viewer<'_>) -> Result<Vec<WithTrailer>> {
     let mut query = db.prepare_cached(&format!(
-        "WITH shown(work) AS MATERIALIZED (SELECT DISTINCT w.id {VISIBLE}),
+        "WITH shown(work) AS MATERIALIZED (SELECT DISTINCT w.id {WATCHABLE}),
          linked AS (SELECT * FROM screen_links WHERE state='CONFIRMED' AND work IN (SELECT work FROM shown)),
          found(book, work, own, at) AS (
              SELECT COALESCE(a.work_id, l.book_work), l.work, 0, l.decided_at FROM linked l
@@ -102,7 +102,7 @@ pub(crate) fn books(db: &Connection, viewer: Viewer<'_>) -> Result<Vec<WithTrail
 }
 
 pub(crate) fn may_go_on(db: &Connection, viewer: Viewer<'_>, trailer: &Trailer) -> Result<bool> {
-    let query = format!("SELECT EXISTS(SELECT 1 {VISIBLE} AND t.source=?5 AND t.item=?6 AND v.version=?7)");
+    let query = format!("SELECT EXISTS(SELECT 1 {WATCHABLE} AND t.source=?5 AND t.item=?6 AND v.version=?7)");
     let values = asked(viewer, &[&trailer.source, &trailer.item, &trailer.file.version])?;
     Ok(db.query_row_cached(&query, params_from_iter(values), |row| row.get(0))?)
 }
