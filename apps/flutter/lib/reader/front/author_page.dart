@@ -21,6 +21,7 @@ import 'about_sheet.dart';
 import 'author_desk.dart';
 import 'author_hero.dart';
 import 'author_shelf.dart';
+import 'book_words.dart';
 import 'fact_strip.dart';
 import 'group_light.dart';
 import 'group_parts.dart';
@@ -126,7 +127,20 @@ class AuthorFace extends StatelessWidget {
     AuthorShelf shelf,
     AuthorNext? next,
   ) => [
-    if (next != null) SideBySide([_NextBook(session, next, open)]),
+    if (next != null)
+      SideBySide([
+        _NextBook(session, next, open),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+          child: BookWords(
+            session,
+            next.book,
+            size: PhoneText.body,
+            lines: 7,
+            heading: context.words.readerAboutTitle(next.book.title),
+          ),
+        ),
+      ], gap: 28),
     for (final (i, part) in _shelves(context, shelf, next).indexed) ...[
       if (i > 0 || next != null) gap(44),
       WideRow(part, bleeds: part is! LongShelf),

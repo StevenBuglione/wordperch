@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -50,8 +51,10 @@ class BesideTalk extends StatefulWidget {
     required this.turned,
     required this.look,
     required this.child,
+    this.find,
     super.key,
   });
+  final VoidCallback? find;
   final ChatHub? hub;
   final BesideLook look;
   final PagePassage? passage;
@@ -142,7 +145,18 @@ class _BesideTalk extends State<BesideTalk> {
             height: panel.height,
             child: hub == null
                 ? const SizedBox.shrink()
-                : _Panel(hub, panel, leave, look.tone),
+                : CallbackShortcuts(
+                    bindings: {
+                      if (widget.find case final find?)
+                        for (final command in [true, false])
+                          SingleActivator(
+                            LogicalKeyboardKey.keyF,
+                            meta: command,
+                            control: !command,
+                          ): find,
+                    },
+                    child: _Panel(hub, panel, leave, look.tone),
+                  ),
           ),
         ],
       ),

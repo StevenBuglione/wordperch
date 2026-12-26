@@ -16,12 +16,4 @@ void main() {
     );
     expect(lastWords('Chapter 3', ['Chapter 3']), 'Chapter 3');
   });
-
-  test('a sentence never stops at a title before a name', () {
-    expect(
-      lastWords('He was among those who waited on Mr.', const []),
-      'He was among those who waited on…',
-    );
-    expect(lastWords('So said Mr. Bennet.', const []), 'So said Mr. Bennet.');
-  });
 }

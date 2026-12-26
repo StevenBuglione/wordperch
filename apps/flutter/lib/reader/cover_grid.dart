@@ -17,6 +17,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
+import 'wide/column.dart';
 
 double libraryInset(BuildContext context) {
   final d = displayOf(context);
@@ -59,10 +60,17 @@ Future<void> showBookGrid(BuildContext context, String title, CoverGrid grid) =>
     );
 
 class CoverGrid extends StatelessWidget {
-  const CoverGrid(this.session, this.books, this.open, {super.key});
+  const CoverGrid(
+    this.session,
+    this.books,
+    this.open, {
+    this.framed = false,
+    super.key,
+  });
   final LibrarySession session;
   final List<CatalogBook> books;
   final BookAction open;
+  final bool framed;
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -79,7 +87,11 @@ class CoverGrid extends StatelessWidget {
     double? lastWidth;
     SliverGrid? grid;
     return SliverPadding(
-      padding: EdgeInsets.symmetric(horizontal: libraryInset(context)),
+      padding: EdgeInsets.symmetric(
+        horizontal: framed && d.roomy
+            ? WideColumn.side(context)
+            : libraryInset(context),
+      ),
       sliver: SliverLayoutBuilder(
         builder: (context, box) {
           final width = box.crossAxisExtent;

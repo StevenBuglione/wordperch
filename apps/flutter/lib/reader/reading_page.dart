@@ -1073,6 +1073,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           passage: _asked,
           leave: _alone,
           turned: _pageKeys.requestFocus,
+          find: switch (reader) {
+            final r? => () => unawaited(_find(r)),
+            _ => null,
+          },
           look: BesideLook.of(context, reader),
           child: ReaderAskHost(
             widget.session,
@@ -1199,7 +1203,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   Future<void> _find(ReadingSession r) async {
     final cornered = controls && pageMeetsEdges(context);
     hide();
-    await findInBook(context, r, widget.book.id);
+    await findInBook(askHost.currentContext ?? context, r, widget.book.id);
     if (cornered) reveal();
   }
 

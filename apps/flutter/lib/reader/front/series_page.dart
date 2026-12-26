@@ -74,10 +74,11 @@ class SeriesFace extends StatelessWidget {
     );
   }
 
-  Widget _steps(SeriesOrder order) => ReadingSteps(
+  Widget _steps(SeriesOrder order, {bool tells = false}) => ReadingSteps(
     session,
     order,
     open,
+    tells: tells,
     nextSummary: series.nextSummary == series.summary
         ? null
         : series.nextSummary,
@@ -90,12 +91,10 @@ class SeriesFace extends StatelessWidget {
   ) {
     final page = MediaQuery.sizeOf(context);
     final about = _about(context, order);
-    final told = [
-      if (about != null) ...[
-        about,
-        if (facts.length > 1) ...[gap(28), FactStrip(facts)],
-      ],
-    ];
+    final room = page.width - 2 * WideRoom.side(page.width);
+    final said =
+        ReadingSteps.roomToTell(context, room + 2 * UiEdge.page) &&
+        order.ordered.any((v) => v.book?.id == series.summaryBook);
     final opening = _Opening(
       session,
       series,
@@ -103,20 +102,15 @@ class SeriesFace extends StatelessWidget {
       open,
       large: WideOpening.name(context),
     );
-    final side = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: told,
-    );
-    final beside = page.width >= WideRoom.columns;
     return [
       FrontBeside(
         CoverFan.fitting(
           session,
           order.front,
           tall: WideOpening.coverHeight(page) * .8,
-          wide: (page.width - 2 * WideRoom.side(page.width)) * .45,
+          wide: room * .45,
         ),
-        about != null || facts.length < 2
+        facts.length < 2
             ? opening
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,15 +118,8 @@ class SeriesFace extends StatelessWidget {
               ),
       ),
       gap(44),
-      if (told.isEmpty)
-        SideBySide([_steps(order)])
-      else if (beside)
-        SideBySide([_steps(order), side], shares: const [11, 8], gap: 28)
-      else ...[
-        WideRow(side),
-        gap(30),
-        WideRow(_steps(order)),
-      ],
+      if (about != null && !said) ...[WideRow(about), gap(30)],
+      WideRow(_steps(order, tells: true)),
     ];
   }
 

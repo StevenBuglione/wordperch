@@ -94,7 +94,11 @@ class _FrontHomeState extends State<FrontHome> {
   void _load() => _feed = HomeFeed(session, home, _wpm!);
 
   void _all(String title, List<CatalogBook> books) => unawaited(
-    showBookGrid(context, title, CoverGrid(session, books, widget.details)),
+    showBookGrid(
+      context,
+      title,
+      CoverGrid(session, books, widget.details, framed: true),
+    ),
   );
 
   List<Widget> _sections(BuildContext context) => [

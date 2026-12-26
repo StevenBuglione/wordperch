@@ -1,7 +1,3 @@
-final _dangling = RegExp(
-  r'\s+(?:Mr|Mrs|Ms|Dr|St|Sr|Sra|Prof|Rev|Capt|Col|Gen|Lt)\.$',
-);
-
 String lastWords(String passage, Iterable<String> headings) {
   var words = passage.trim();
   for (final heading in headings) {
@@ -13,5 +9,5 @@ String lastWords(String passage, Iterable<String> headings) {
       break;
     }
   }
-  return words.replaceFirst(_dangling, '…');
+  return words;
 }

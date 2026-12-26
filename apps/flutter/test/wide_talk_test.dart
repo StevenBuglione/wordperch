@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/composer/hub.dart';
+import 'package:wordperch_playground/reader/find_sheet.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
@@ -63,6 +64,27 @@ void main() {
       });
     });
   }
+
+  testWidgets(
+    'the search in a book is centred with its page',
+    variant: const TargetPlatformVariant({TargetPlatform.linux}),
+    (tester) async {
+      await asking(tester, const Size(1920, 1080), (tour, reader) async {
+        final page = tester.getRect(find.byType(PageBody));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tour.settle(30);
+        final sheet = tester.getRect(find.byType(FindSheet));
+        expect(sheet.width, 540);
+        expect(sheet.center.dx, moreOrLessEquals(page.center.dx, epsilon: 1));
+        await tester.tapAt(Offset(sheet.right + 60, sheet.center.dy));
+        await tour.settle(30);
+        expect(find.byType(FindSheet), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    },
+  );
 
   for (final (appearance, tone) in [
     ('DARK', Tones.phoneDark),

@@ -159,13 +159,7 @@ class _FrontGroupsState extends State<FrontGroups> {
   }
 
   List<Widget> _seriesFirst(List<CollectionRef> all) {
-    bool open(CollectionRef one) =>
-        one.status == 'reading' ||
-        one.read > 0 && one.read < (one.count ?? one.read);
-    final begun = [
-      ...all.where((one) => one.status == 'reading'),
-      ...all.where((one) => one.status != 'reading' && open(one)),
-    ].take(_openMost);
+    final begun = _begun(all);
     return [
       if (begun.isNotEmpty) ...[
         FrontHeading(context.words.libraryInProgress),
@@ -180,8 +174,28 @@ class _FrontGroupsState extends State<FrontGroups> {
             gap(12),
           ],
       ],
-      gap(14),
+      if (_listed && begun.isNotEmpty && displayOf(context).roomy) ...[
+        gap(38),
+        FrontHeading(context.words.libraryAllSeries),
+      ] else
+        gap(14),
     ];
+  }
+
+  List<CollectionRef> _begun(List<CollectionRef> all) {
+    bool open(CollectionRef one) =>
+        one.status == 'reading' ||
+        one.read > 0 && one.read < (one.count ?? one.read);
+    return [
+      ...all.where((one) => one.status == 'reading'),
+      ...all.where((one) => one.status != 'reading' && open(one)),
+    ].take(_openMost).toList();
+  }
+
+  bool get _listed {
+    final all = groups;
+    if (authors || all == null || !displayOf(context).roomy) return true;
+    return _begun(all).length < all.length;
   }
 
   Widget? _sorts() {
@@ -238,7 +252,7 @@ class _FrontGroupsState extends State<FrontGroups> {
             ? WideTitle(title, tools: [?_sorts()])
             : GroupTop(title, back: !widget.tab, trailing: _sorts()),
         lead: _lead(onTop ? null : title),
-        rows: rows,
+        rows: _listed ? rows : const [],
         row: (group, {required last}) => authors
             ? WriterRow(widget.session, group, () => _open(group), last: last)
             : SeriesRow(widget.session, group, () => _open(group), last: last),
