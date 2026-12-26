@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 class OpenOver extends ChangeNotifier {
   final _closers = <Object, VoidCallback>{};
   final _above = <Object>{};
+  final asking = ValueNotifier(false);
 
   bool get any => _closers.isNotEmpty;
   bool get crowds => _closers.keys.any((owner) => !_above.contains(owner));

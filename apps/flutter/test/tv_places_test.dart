@@ -8,6 +8,7 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/reader/contents/names.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
+import 'package:wordperch_playground/reader/tv/two_places.dart';
 
 import 'support/couch.dart';
 import 'support/phone_tour.dart';
@@ -146,7 +147,7 @@ void main() {
       app(sofa, awake);
       await sofa.tour.settle();
       expect((r.href, r.offset), (there, place));
-      expect(find.text(w.tvPlaceTwo), findsNothing);
+      expect(find.byType(TwoPlaces), findsNothing);
       expect(
         find.text(
           w.tvPlaceFollowedNamed(
@@ -161,23 +162,90 @@ void main() {
     });
   }
 
-  sofa('both moved: the TV asks, and never writes over the phone', (
+  Future<int> bothMoved(TvSofa sofa, Home home, ReadingSession r) async {
+    await sofa.press(right, 4);
+    await pass(sofa, 3);
+    home.phone(r.edition.chapters[1], 30, ago: 360);
+    await sofa.tester.sendKeyEvent(right);
+    await pass(sofa, 2);
+    expect(find.byType(TwoPlaces), findsOneWidget);
+    expect((home.by, home.offset), ('Kitchen phone', 30));
+    return r.offset;
+  }
+
+  sofa('both moved: the TV asks, and staying keeps its place', (
     sofa,
     home,
     r,
   ) async {
-    await sofa.press(right, 4);
-    await pass(sofa, 3);
-    home.phone(r.href, 0);
-    await sofa.tester.sendKeyEvent(right);
-    await pass(sofa, 2);
-    final here = r.offset;
-    expect(find.text(w.tvPlaceTwo), findsOneWidget);
-    expect((home.by, home.offset), ('Kitchen phone', 0));
-    expect(Couch(sofa.tester).lit, [w.tvPlaceStay]);
+    final here = await bothMoved(sofa, home, r);
+    expect(find.text('Kitchen phone is in chapter 2'), findsOneWidget);
+    expect(find.textContaining('6 min ago'), findsOneWidget);
+    expect(Couch(sofa.tester).lit, [w.readerChromeGoThere]);
+    await sofa.press(right);
     await sofa.press(LogicalKeyboardKey.select);
     await pass(sofa, 2);
+    expect(find.byType(TwoPlaces), findsNothing);
     expect((home.by, home.offset), ('TV', here));
+  });
+
+  sofa('both moved: Back stays here', (sofa, home, r) async {
+    final here = await bothMoved(sofa, home, r);
+    await sofa.tester.binding.handlePopRoute();
+    await pass(sofa, 2);
+    expect(find.byType(TwoPlaces), findsNothing);
+    expect(sofa.session.onTv.value, isNotNull);
+    expect((home.by, home.offset), ('TV', here));
+  });
+
+  sofa('Back soon after going there returns to where the TV was', (
+    sofa,
+    home,
+    r,
+  ) async {
+    final from = (r.href, await bothMoved(sofa, home, r));
+    await sofa.press(LogicalKeyboardKey.select);
+    await pass(sofa, 2);
+    expect((r.href, r.offset), (home.href, 30));
+    expect(home.by, 'Kitchen phone');
+    expect(find.text(w.tvPlaceBackReturns), findsOneWidget);
+    await sofa.tester.binding.handlePopRoute();
+    await pass(sofa, 3);
+    expect((r.href, r.offset), from);
+    expect((home.by, home.href, home.offset), ('TV', from.$1, from.$2));
+  });
+
+  sofa('later on Back leaves the book at the phone\'s place', (
+    sofa,
+    home,
+    r,
+  ) async {
+    await bothMoved(sofa, home, r);
+    await sofa.press(LogicalKeyboardKey.select);
+    await pass(sofa, 11);
+    await sofa.tester.binding.handlePopRoute();
+    await sofa.tour.settle();
+    expect(sofa.session.onTv.value, isNull);
+    expect((home.by, home.offset), ('Kitchen phone', 30));
+  });
+
+  sofa('without an answer both places stay until the reader goes on', (
+    sofa,
+    home,
+    r,
+  ) async {
+    final here = await bothMoved(sofa, home, r);
+    await pass(sofa, 21);
+    expect(find.byType(TwoPlaces), findsNothing);
+    await pass(sofa, 65);
+    expect(find.byType(TwoPlaces), findsNothing);
+    expect((home.by, home.offset), ('Kitchen phone', 30));
+    expect(r.offset, here);
+    await sofa.press(right);
+    await pass(sofa, 3);
+    expect(find.byType(TwoPlaces), findsNothing);
+    expect(r.offset, greaterThan(here));
+    expect((home.by, home.href, home.offset), ('TV', r.href, r.offset));
   });
 
   sofa('a lost connection: the place goes out when it is back', (
@@ -203,7 +271,7 @@ void main() {
     home.losesReplies = false;
     await sofa.press(right);
     await pass(sofa, 9);
-    expect(find.text(w.tvPlaceTwo), findsNothing);
+    expect(find.byType(TwoPlaces), findsNothing);
     expect((home.href, home.offset), (r.href, r.offset));
   });
 
