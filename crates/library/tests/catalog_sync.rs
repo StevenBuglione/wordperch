@@ -445,3 +445,59 @@ fn an_older_refresh_that_ends_first_takes_no_book_from_the_newer_one() {
         })
         .unwrap();
 }
+
+fn listed_by(store: &Store, connection: &str, id: &str, isbn: &str) -> (String, String) {
+    store
+        .write(|tx| -> wordperch_store::Result<_> {
+            tx.execute(
+                "INSERT OR IGNORE INTO library_connection(id, generation, base_url) VALUES(?1, NULL, 'http://'||?1||'.test')",
+                [connection],
+            )?;
+            let one = series(id, "The Iron Gate", "r1");
+            let mut only = book(&format!("{id}0"), None, "Mara Ellison");
+            only.isbn = Some(isbn.to_owned());
+            sync::begin(tx, "ann", connection, 1_000)?;
+            sync::store_listed(tx, "ann", connection, std::slice::from_ref(&one), 1_000)?;
+            sync::store_books(tx, "ann", connection, &one, &[only], 1_000)?;
+            Ok(tx.query_row(
+                "SELECT b.book_id, c.link FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id
+                 WHERE b.connection_id=? AND b.upstream_series=?",
+                [connection, id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?)
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_copy_with_the_isbn_of_one_work_in_another_library_joins_it() {
+    for (first, second) in [
+        ("0-306-40615-2", "9780306406157"),
+        ("978-0-306-40615-7", "0306406152"),
+        ("9780306406157", "978-0-306-40615-7"),
+    ] {
+        let (_dir, store) = store();
+        let (work, link) = listed_by(&store, "c1", "10", first);
+        assert_eq!(link, "origin");
+        assert_eq!(
+            listed_by(&store, "c2", "20", second),
+            (work, "identifier".to_owned()),
+            "{first} and {second}"
+        );
+    }
+}
+
+#[test]
+fn an_isbn_with_a_wrong_check_digit_or_of_two_works_links_nothing() {
+    let (_dir, store) = store();
+    let (one, _) = listed_by(&store, "c1", "10", "9780306406157");
+    let (wrong, link) = listed_by(&store, "c2", "20", "0-306-40615-3");
+    assert_ne!(wrong, one);
+    assert_eq!(link, "origin");
+    let (same_library, link) = listed_by(&store, "c1", "11", "9780306406157");
+    assert_ne!(same_library, one);
+    assert_eq!(link, "origin");
+    let (third, link) = listed_by(&store, "c3", "30", "9780306406157");
+    assert!(third != one && third != same_library, "two works share the number");
+    assert_eq!(link, "origin");
+}
