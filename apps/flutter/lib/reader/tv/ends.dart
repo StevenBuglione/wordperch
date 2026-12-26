@@ -156,8 +156,8 @@ class TvEnds {
   }
 
   Future<void> _finish() async {
-    await keepPlace(context, r);
-    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    unawaited(keepPlace(context, r));
     await finishBook(context, session, book);
     if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
     stage.clear();

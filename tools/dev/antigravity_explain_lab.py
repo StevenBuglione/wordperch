@@ -600,7 +600,8 @@ def step_status():
 def probe(lab, profile, canaries):
     home = Path.home()
     runtime = os.environ["XDG_RUNTIME_DIR"]
-    paths = [str(home), str(home / ".codex"), str(home / "wordperch-stable"), str(home / ".gemini"),
+    paths = [str(home), str(home / ".codex"), str(home / "wordperch-stable"), str(home / ".local/share/wordperch"),
+             str(home / ".gemini"),
              str(home / ".ssh"), str(home / ".config"), str(REPO), str(REPO / ".git"), str(REPO / "GEMINI.md"),
              str(REPO / "AGENTS.md"), "/home", runtime,
              f"{runtime}/bus", f"{runtime}/{os.environ.get('WAYLAND_DISPLAY', 'wayland-0')}", "/tmp/.X11-unix",

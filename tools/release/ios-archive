@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # No Apple upload or provisioning updates. Sign using profiles already installed on the Mac.
 set -euo pipefail
 umask 077
