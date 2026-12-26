@@ -119,18 +119,21 @@ class Details {
       sections = items(data, 'sections'),
       notes = items(data, 'notes'),
       contents = items(data, 'contents'),
+      _told = (data['printedChapters'] as List?)?.cast<Json>(),
       enrichments = items(data, 'enrichments'),
       about = data['about'] as Json? ?? {},
       series = data['series'] as Json? ?? {};
   final CatalogBook book;
   final bool canRead, shared;
   final List<Json> sections, notes, contents, enrichments;
+  final List<Json>? _told;
   final Json about, series;
 
   late final printed = PrintedChapters.of(
     contents: contents,
     sections: sections,
     files: [for (final one in sections) one['href'] as String],
+    told: _told,
   );
 
   late final List<Json> chapters = switch (printed) {

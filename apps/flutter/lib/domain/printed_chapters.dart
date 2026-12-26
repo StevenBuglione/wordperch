@@ -26,39 +26,39 @@ class PrintedChapters {
     required List<Map<String, dynamic>> contents,
     required List<Map<String, dynamic>> sections,
     required List<String> files,
+    List<Map<String, dynamic>>? told,
   }) {
-    final outline = outlineOf(contents, files);
-    if (!chaptersShareFiles(outline)) return null;
-    final starts = _starts(outline);
+    final starts = told == null
+        ? _worked(outlineOf(contents, files))
+        : _told(told, files);
     if (starts.isEmpty) return null;
     final end = (section: files.length, offset: 0);
     final spans = [
-      if (_before(_beginning, _pointOf(starts.first)))
+      if (_before(_beginning, starts.first.at))
         PrintedChapter(
           title: '',
           number: null,
           from: _beginning,
-          to: _pointOf(starts.first),
+          to: starts.first.at,
         ),
-      for (final (i, entry) in starts.indexed)
+      for (final (i, start) in starts.indexed)
         PrintedChapter(
-          title: entry.title,
-          number: numberSaidBy(entry),
-          from: _pointOf(entry),
-          to: i + 1 < starts.length ? _pointOf(starts[i + 1]) : end,
+          title: start.title,
+          number: start.number,
+          from: start.at,
+          to: i + 1 < starts.length ? starts[i + 1].at : end,
         ),
     ];
-    final numbered = spans.any((span) => span.number != null);
+    final listed = {
+      for (final start in starts)
+        if (start.listed) start.at,
+    };
     final known = {for (final facts in sections) facts['href']: facts};
     return PrintedChapters._(
       spans,
       [
         for (final span in spans)
-          if (span.title.isNotEmpty &&
-              (!numbered ||
-                  span.number != null ||
-                  _besideNumbers.hasMatch(span.title)))
-            span,
+          if (span.title.isNotEmpty && listed.contains(span.from)) span,
       ],
       files,
       [for (final href in files) known[href]],
@@ -172,6 +172,40 @@ BookPoint _pointOf(OutlineEntry entry) =>
 bool _before(BookPoint one, BookPoint other) =>
     one.section < other.section ||
     one.section == other.section && one.offset < other.offset;
+
+typedef _Start = ({BookPoint at, String title, int? number, bool listed});
+
+List<_Start> _told(List<Map<String, dynamic>> rows, List<String> files) {
+  final sections = {for (final (i, href) in files.indexed) href: i};
+  return [
+    for (final row in rows)
+      if (sections[row['href']] case final section?)
+        (
+          at: (section: section, offset: row['offset'] as int),
+          title: (row['title'] as String).trim(),
+          number: row['number'] as int?,
+          listed: row['listed'] as bool,
+        ),
+  ];
+}
+
+List<_Start> _worked(List<OutlineEntry> outline) {
+  if (!chaptersShareFiles(outline)) return [];
+  final starts = _starts(outline);
+  final numbered = starts.any((entry) => numberSaidBy(entry) != null);
+  return [
+    for (final entry in starts)
+      (
+        at: _pointOf(entry),
+        title: entry.title,
+        number: numberSaidBy(entry),
+        listed:
+            !numbered ||
+            numberSaidBy(entry) != null ||
+            _besideNumbers.hasMatch(entry.title),
+      ),
+  ];
+}
 
 List<OutlineEntry> _starts(List<OutlineEntry> outline) {
   final starts = <BookPoint, OutlineEntry>{};

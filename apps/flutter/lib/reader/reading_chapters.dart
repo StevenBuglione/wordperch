@@ -10,6 +10,7 @@ class ReadingChapters {
   final ReadingSession r;
   final void Function() changed;
   List<Json> _sections = [], _contents = [];
+  List<Json>? _told;
   PrintedChapters? _printed;
   bool _looked = false;
 
@@ -25,6 +26,12 @@ class ReadingChapters {
     _looked = false;
   }
 
+  List<Json>? get told => _told;
+  set told(List<Json>? value) {
+    _told = value;
+    _looked = false;
+  }
+
   PrintedChapters? get printed {
     if (_looked) return _printed;
     _looked = true;
@@ -32,6 +39,7 @@ class ReadingChapters {
       contents: _contents,
       sections: _sections,
       files: r.edition.chapters,
+      told: _told,
     );
   }
 
@@ -80,6 +88,7 @@ class ReadingChapters {
       if (r.closed || details == null) return details;
       sections = (details['sections'] as List? ?? []).cast<Json>();
       contents = (details['contents'] as List? ?? []).cast<Json>();
+      told = (details['printedChapters'] as List?)?.cast<Json>();
       completed.addAll(
         sections
             .where((e) => e['completed'] == true)
