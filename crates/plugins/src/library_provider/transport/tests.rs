@@ -1,3 +1,5 @@
+mod service;
+
 use super::{Arc, Failure, MAX_REQUESTS, Permit, Remote, exposed, json};
 use std::sync::atomic::{AtomicBool, Ordering};
 

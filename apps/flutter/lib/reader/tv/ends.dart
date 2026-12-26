@@ -16,6 +16,7 @@ import '../i18n/language.dart';
 import '../kept_place.dart';
 import '../library_session.dart';
 import '../listen_controller.dart';
+import '../past_chapter.dart';
 import '../reading_session.dart';
 import '../test_me/open.dart';
 import '../tv_controls.dart';
@@ -59,7 +60,7 @@ class TvEnds {
         stops ||
         way == ReadingWay.focus && r.stretch.finishedChapter() ||
         way != ReadingWay.listen && MediaQuery.accessibleNavigationOf(context);
-    final words = context.words;
+    final words = context.words, past = r.pastHere;
     final turn = last
         ? turnToEnd(words, session, r, book: book.title)
         : turnToNext(words, session, r, pace: _pace(way), waits: waits);
@@ -70,7 +71,7 @@ class TvEnds {
       TurnActs(
         advance: () => last ? Future.value(false) : _next(at, to, way, turn),
         begin: () => _begin(way),
-        leave: _leave,
+        leave: (choice) => _leave(choice, past),
       ),
     );
     unawaited(_findTest(at));
@@ -122,14 +123,14 @@ class TvEnds {
     }
   }
 
-  void _leave(TurnChoice choice) {
-    final number = r.chapter(r.href), round = _round;
+  void _leave(TurnChoice choice, PastChapter? past) {
+    final round = _round;
     switch (choice) {
       case TurnChoice.close:
         stage.clear();
         close();
-      case TurnChoice.review when number != null:
-        unawaited(_visit(() => lookBack(context, session, book, r, number)));
+      case TurnChoice.review when past != null:
+        unawaited(_visit(() => lookBack(context, session, book, r, past)));
       case TurnChoice.test when round != null:
         unawaited(_visit(() => _test(round)));
       case TurnChoice.proceed:
@@ -158,5 +159,8 @@ class TvEnds {
     await keepPlace(context, r);
     if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
     await finishBook(context, session, book);
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    stage.clear();
+    close();
   }
 }

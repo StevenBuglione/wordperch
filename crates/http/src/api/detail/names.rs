@@ -2,25 +2,56 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use wordperch_content::contents::{Contents, Entry};
+use wordperch_reading_api::printed::Stretch;
 
 use super::super::Api;
-use super::super::prepare::contents;
-use super::page::{BookDetail, SectionInfo};
+use super::super::prepare::contents::{self, Named, Place};
+use super::page::{BookDetail, CinemaBook, PrintedStart, SectionInfo};
 use crate::Services;
 
 pub(super) async fn name<S: Services>(api: &Arc<Api<S>>, detail: &mut BookDetail) {
     let Some(edition) = detail.book.edition_id.clone() else {
         return;
     };
-    let Some(contents) = contents::of_edition(api, &edition).await else {
+    if let Some(contents) = contents::of_edition(api, &edition).await {
+        name_sections(&contents, &mut detail.sections);
+        detail.contents = rows(&contents, &detail.sections);
+        detail.book.chapter_title = detail.book.section_href.as_ref().and_then(|href| {
+            let offset = usize::try_from(detail.book.offset).unwrap_or(0);
+            Some(contents.at(href, offset)?.title.clone())
+        });
+    }
+    let printed = contents::printed(api, &edition).await;
+    detail.printed_chapters = printed.iter().filter_map(start).collect();
+    say_printed(&edition, printed, &mut detail.book);
+}
+
+fn start(stretch: &Stretch) -> Option<PrintedStart> {
+    let title = stretch.title.clone().filter(|_| stretch.starts)?;
+    Some(PrintedStart {
+        title,
+        number: stretch.number,
+        href: stretch.href.clone(),
+        offset: stretch.offset,
+        listed: stretch.listed,
+    })
+}
+
+fn say_printed(edition: &str, printed: Vec<Stretch>, book: &mut CinemaBook) {
+    let place = Place {
+        edition: edition.to_owned(),
+        href: book.section_href.clone().unwrap_or_default(),
+        offset: usize::try_from(book.offset).unwrap_or(0),
+    };
+    let Some(named) = Named::of(printed, &place) else {
         return;
     };
-    name_sections(&contents, &mut detail.sections);
-    detail.contents = rows(&contents, &detail.sections);
-    detail.book.chapter_title = detail.book.section_href.as_ref().and_then(|href| {
-        let offset = usize::try_from(detail.book.offset).unwrap_or(0);
-        Some(contents.at(href, offset)?.title.clone())
-    });
+    book.chapters = named.chapters;
+    if book.section_href.is_some() {
+        book.chapter = named.number;
+        book.chapter_title = named.title;
+        book.chapter_words_left = named.words_left;
+    }
 }
 
 pub(super) fn name_sections(contents: &Contents, sections: &mut [SectionInfo]) {

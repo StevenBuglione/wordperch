@@ -158,6 +158,7 @@ pub(crate) fn asking(whole: &Whole) -> Asking {
             .join("\n\n"),
         prompt: prompt(whole),
         schema: schema(),
+        extras: &[],
         budget: BUDGET,
         passages: whole.excerpts.iter().map(|excerpt| excerpt.text.clone()).collect(),
     }

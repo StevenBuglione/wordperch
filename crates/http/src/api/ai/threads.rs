@@ -63,7 +63,7 @@ pub(super) async fn create_route<S: Services>(
     let title = match &input.book {
         Some(book) => {
             let opened = super::super::catalog::reader(api, token, display).await?;
-            Some(super::super::book::series_name(api, &opened, book).await?)
+            Some(super::super::book::with_book_titled(api, &opened, book).await?)
         }
         None => None,
     };

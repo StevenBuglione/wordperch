@@ -9,6 +9,7 @@ clone = [
   "tests/integration/test_frozen_clients.py", # reads the whole history
   "tests/integration/test_git_hooks.py",      # needs Lefthook
   "tests/integration/test_household.py",      # six of its rehearsals need user namespaces, which the builders refuse
+  "tests/integration/test_managed.py",        # reads bundles, whose zstd needs Python 3.14 like the household's
   "tests/integration/test_remote_sync.py",    # tools/dev/remote asks Git which files to send
   "tools/dev/test_remote.py",                 # loads tools/dev/remote, which needs the clone
 ]
@@ -25,10 +26,12 @@ server = [
   "tests/integration/wasm_library.py",
 ]
 
-# Scripts that open the gate's web reader in Chromium, where the gate's Git clone is. A builder has no browser.
+# Scripts that open the gate's web reader, or run the Flutter tests for a browser, in Chromium, where the gate's Git clone
+# is. A builder has no browser.
 browser = [
   "tests/integration/reader_javascript.py",
   "tests/integration/reader_firefox_canvas.py",
+  "tests/integration/flutter_browser.py",
 ]
 
 # Tests that another part of the gate runs.
@@ -60,6 +63,10 @@ files = ["tests/integration/conformance.py"]
 by = "flutter test in tools/dev/flutter-review check"
 files = ["apps/flutter/test/**"]
 
+[[elsewhere]]
+by = "tests/integration/flutter_browser.py, in tools/dev/test-files run --browser"
+files = ["apps/flutter/test/browser/**"]
+
 # Files in tests/integration that check nothing themselves.
 [[helper]]
 why = "a stand-in service, a fixture or shared code that the checks import or start"
@@ -82,6 +89,9 @@ files = [
   "tests/integration/server_requests.py",
   "tests/integration/server_secure.py",
   "tests/integration/server_setup.py",
+  "tests/integration/server_takeover.nix",
+  "tests/integration/server_takeover_home.py",
+  "tests/integration/server_takeover_parts.py",
   "tests/integration/servers.py",
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",
@@ -218,4 +228,8 @@ files = ["tests/integration/preview_checks.py"]
 
 [[by_hand]]
 why = "needs QEMU, two built bundles and the cloud images of Debian, Ubuntu and Fedora"
-files = ["tests/integration/server_agent.py", "tests/integration/server_manager.py"]
+files = [
+  "tests/integration/server_agent.py",
+  "tests/integration/server_manager.py",
+  "tests/integration/server_takeover.py",
+]

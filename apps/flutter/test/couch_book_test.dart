@@ -105,7 +105,7 @@ void main() {
     expect(card('READING NOW'), findsOneWidget);
     expect(card('NEXT'), findsOneWidget);
     expect(card('The Tide'), findsOneWidget);
-    expect(card('7m'), findsOneWidget);
+    expect(card('5m'), findsOneWidget);
     await couch.press(Remote.arrowRight);
     await couch.press(Remote.select);
     expect(did.last, 'c8');
@@ -152,7 +152,7 @@ void main() {
     tester,
   ) async {
     final (couch, _) = await open(tester, _book());
-    expect(find.textContaining('About 3 hours'), findsOneWidget);
+    expect(find.textContaining('About 2 hours'), findsOneWidget);
     for (var i = 0; i < 6 && couch.focused != 'About this book'; i++) {
       await couch.press(Remote.arrowRight);
     }
@@ -164,7 +164,7 @@ void main() {
     expect(
       find.descendant(
         of: panel,
-        matching: find.textContaining('about 3 hours'),
+        matching: find.textContaining('about 2 hours'),
       ),
       findsOneWidget,
     );
@@ -186,7 +186,7 @@ void main() {
     expect(couch.focused, 'Chapter 1');
     expect(card('READING NOW'), findsNothing);
     expect(card('READ'), findsNothing);
-    expect(card('15m'), findsWidgets);
+    expect(card('10m'), findsWidgets);
   });
 
   testWidgets('Details lists only what is known about the book', (

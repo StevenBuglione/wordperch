@@ -6,6 +6,7 @@ import '../../domain/reading_pace.dart';
 import '../chapter_reading.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../past_chapter.dart';
 import '../reading_session.dart';
 
 List<int> _lengths(ReadingSession r) => [
@@ -13,10 +14,7 @@ List<int> _lengths(ReadingSession r) => [
 ];
 
 bool _looksBack(LibrarySession session, ReadingSession r) =>
-    r.printed == null &&
-    r.chapter(r.href) != null &&
-    !session.offline &&
-    session.reader.canAsk;
+    r.pastHere != null && !session.offline && session.reader.canAsk;
 
 FocusTurn turnToNext(
   ReaderStrings words,
@@ -45,7 +43,7 @@ FocusTurn turnToNext(
     heading: heading,
     minutes: begins == null
         ? ReadingPace(pace).section(facts)
-        : ReadingPace.voice(
+        : ReadingPace(
             pace,
           ).minutes(printed!.between(begins.from, begins.to).words, null),
     waits: waits,

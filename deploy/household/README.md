@@ -4,6 +4,18 @@ Use one WordPerch server for the browser, iPhone and Android TV. It is the Rust 
 
 The Playground has separate data and a separate port. A Git push never changes the reading installation. GitHub Actions runs only [Release Please](../../docs/contributing/releases.md). A release tag records the source version. Continue increasing the private device build number on every update, even after the switch to `0.x` beta versions.
 
+## Move the server to WordPerch's own manager
+
+[`wordperch`](../server-manager.md) installs and updates a server without Nix. It can take this household over: the data is copied, the web address and every paired device stay the same, and one command goes back. [Taking over a server from before the manager](../../docs/v2.0/platform/server-takeover.md) explains each step.
+
+```sh
+./tools/release/household takeover --dry-run   # builds the first bundle and lists what would happen
+./tools/release/household takeover
+./tools/release/household takeover --go-back   # at any time afterwards
+```
+
+`household update` stays the one command for everything after it. It then builds a bundle and gives it to the manager instead of making a release in `~/wordperch-stable`. `status`, `push-iphone` and `push-tv` follow it. Steps that belong to the old server, such as `backup` and `promote`, are refused with what replaces them. Everything below about releases and snapshots describes the server before the switch and after going back.
+
 ## Update the server, browser and iPhone together
 
 See [device support](../../docs/v2.0/DEVICE_SUPPORT.md) for what each device gets from an update, and the candidate record to keep.
@@ -47,6 +59,7 @@ The command serializes maintenance, chooses the next private build number and re
 | Situation | Command |
 | --- | --- |
 | Check the active build, browser files and latest backup | `./tools/release/household status` |
+| Print the running build and its commit for a script | `./tools/release/household release` |
 | Also confirm the configured iPhone has the server's build and version | `./tools/release/household status --iphone` |
 | Update just the server and browser | `./tools/release/household update --server-only` |
 | Go back to the build the active one replaced, keeping the data. After a schema change it names the backup to restore instead | `./tools/release/household rollback` |

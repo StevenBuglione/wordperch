@@ -19,7 +19,7 @@ use crate::api::support::{cookie, error};
 
 async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Option<String> {
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned)?;
-    if !api.serves_library().await {
+    if !api.serves_books().await {
         return None;
     }
     let grant = api

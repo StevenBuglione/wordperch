@@ -267,7 +267,7 @@ void main() {
   ) async {
     await _reading(tester, (tour) async {
       await _view(tour, 1);
-      expect(_lines(tester), [matches(r'^\d+ min left in chapter$')]);
+      expect(_lines(tester), [matches(r'^\d+ min of listening left$')]);
       await tester.tap(
         find.bySemanticsLabel(RegExp(r'^The River Gate, .*\. Contents$')),
       );

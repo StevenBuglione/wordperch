@@ -11,6 +11,7 @@ import '../../ui/text_ruler.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import '../book_standing.dart';
+import '../chapter_name.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -18,6 +19,7 @@ import '../reading_spot.dart';
 import '../shelves.dart';
 import 'author_page.dart';
 import 'cover_faces.dart';
+import 'held_by_tv.dart';
 import 'parts.dart';
 import 'reading_button.dart';
 import 'reading_length.dart';
@@ -51,10 +53,10 @@ class HomeOpening extends StatelessWidget {
     BuildContext context,
     CatalogBook book,
     ReadingSpot? saved, {
-    String? Function(int chapter, String? title)? named,
+    String? Function(int? chapter, String? title)? named,
   }) {
     final words = context.words;
-    final chapter = saved?.chapter ?? book.chapter;
+    final chapter = saved == null ? book.chapter : saved.chapter;
     final percent = saved?.percent ?? book.percent;
     if (percent <= 0 && saved == null) {
       return [?book.author, ?readingLength(context, book)];
@@ -70,15 +72,17 @@ class HomeOpening extends StatelessWidget {
       _ when guessed => null,
       final ready? =>
         ready.look.pace
-            .remaining(ready.sections, ready.href, ready.offset)
+            .remaining(ready.sections, ready.href, ready.offset, ready.printed)
             .chapter,
       null when moved || (book.chapterWordsLeft ?? 0) <= 0 => null,
       null => StyleScope.pace(context).minutes(book.chapterWordsLeft, null),
     };
     final title = saved == null ? book.chapterTitle : saved.chapterTitle;
     return [
-      if (chapter != null)
-        named?.call(chapter, title) ?? words.libraryChapter(chapter),
+      ?(named ?? (number, title) => shortChapter(words, number, title))(
+        chapter,
+        title,
+      ),
       _toGo(context, left) ??
           (guessed ? words.readSoFar(book) : words.libraryPercentRead(percent)),
     ];
@@ -128,14 +132,20 @@ class HomeOpening extends StatelessWidget {
             ),
           ),
         ),
-        ValueListenableBuilder(
-          valueListenable: session.readingSpot,
-          builder: (context, spot, _) {
+        ListenableBuilder(
+          listenable: Listenable.merge([session.readingSpot, session.tvOffer]),
+          builder: (context, _) {
+            final spot = session.readingSpot.value;
+            final tv = session.tvOffer.holding(book.id);
             final saved = spot?.book.id == book.id ? spot : null;
-            final said = _together(context, standing(context, book, saved));
-            final share = saved == null ? book.share : saved.share;
+            final said = tv == null
+                ? _together(context, standing(context, book, saved))
+                : '';
+            final share =
+                tv?.percent ?? (saved == null ? book.share : saved.share);
             return Column(
               children: [
+                if (tv != null) ...[gap(5), OnTheTv(tv)],
                 if (said.isNotEmpty) ...[
                   gap(5),
                   Padding(
@@ -167,7 +177,9 @@ class HomeOpening extends StatelessWidget {
                             ResumeWatch(
                               session,
                               book.id,
-                              child: _Ways(session, book, run, listen),
+                              child: tv == null
+                                  ? _Ways(session, book, run, listen)
+                                  : TakeOver(session, tv),
                             ),
                         ],
                       ),

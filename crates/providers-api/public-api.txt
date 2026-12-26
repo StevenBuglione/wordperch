@@ -144,7 +144,7 @@ task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct StudyItem { pub pas
 task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct StudySpec { pub mode : String , pub count : i32 , pub lens : Option < String > , pub depth : Option < String > , pub focus : Vec < String > , }
 task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct TaskResult { pub draft : Draft , pub usage : Usage , }
 task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Turn { pub by_reader : bool , pub model : Option < String > , pub text : String , }
-task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Written { pub name : & 'static str , pub instructions : String , pub prompt : String , pub schema : Value , pub budget : i64 , }
+task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Written { pub name : & 'static str , pub instructions : String , pub prompt : String , pub schema : Value , pub extras : & 'static [& 'static str] , pub budget : i64 , }
 task::# [derive (Debug , Clone)] pub struct Aloud { pub guide : String , pub tools : Arc < dyn wordperch_voice_api :: LiveTools > , }
 task::# [derive (Debug , Clone)] pub struct Drawing (pub Arc < dyn wordperch_voice_api :: LiveTools >) ;
 task::const KNOWN: & str

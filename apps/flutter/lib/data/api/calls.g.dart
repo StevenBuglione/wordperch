@@ -1555,8 +1555,8 @@ final class ApiCalls {
     return _decode(() => DisplayPhone.fromJson(_json(reply) as Json));
   }
 
-  Future<DisplayWaiting> getDisplayCommands({String? after, int? wait, String? reader}) async {
-    final reply = await api.call(Operation.getDisplayCommands, query: {'after': ?after, 'wait': ?wait?.toString()}, reader: reader);
+  Future<DisplayWaiting> getDisplayCommands({String? after, int? wait, String? known, String? reader}) async {
+    final reply = await api.call(Operation.getDisplayCommands, query: {'after': ?after, 'wait': ?wait?.toString(), 'known': ?known}, reader: reader);
     return _decode(() => DisplayWaiting.fromJson(_json(reply) as Json));
   }
 
@@ -1570,8 +1570,8 @@ final class ApiCalls {
     return _decode(() => CompletedChapters.fromJson(_json(reply) as Json));
   }
 
-  Future<ChapterDebrief> displayChapterDebrief({required String id, required int chapter, String? reader}) async {
-    final reply = await api.call(Operation.displayChapterDebrief, path: {'id': id}, query: {'chapter': chapter.toString()}, reader: reader);
+  Future<ChapterDebrief> displayChapterDebrief({required String id, required int chapter, String? href, int? at, String? reader}) async {
+    final reply = await api.call(Operation.displayChapterDebrief, path: {'id': id}, query: {'chapter': chapter.toString(), 'href': ?href, 'at': ?at?.toString()}, reader: reader);
     return _decode(() => ChapterDebrief.fromJson(_json(reply) as Json));
   }
 
@@ -1607,8 +1607,8 @@ final class ApiCalls {
     await api.call(Operation.revokeDisplay, path: {'id': id}, reader: reader);
   }
 
-  Future<RemoteScreens> getDevicesNow({String? after, int? wait, int? input, String? reader}) async {
-    final reply = await api.call(Operation.getDevicesNow, query: {'after': ?after, 'wait': ?wait?.toString(), 'input': ?input?.toString()}, reader: reader);
+  Future<RemoteScreens> getDevicesNow({String? after, int? wait, String? known, int? input, String? reader}) async {
+    final reply = await api.call(Operation.getDevicesNow, query: {'after': ?after, 'wait': ?wait?.toString(), 'known': ?known, 'input': ?input?.toString()}, reader: reader);
     return _decode(() => RemoteScreens.fromJson(_json(reply) as Json));
   }
 
@@ -1946,8 +1946,8 @@ final class ApiCalls {
     return _decode(() => ReadingReach.fromJson(_json(reply) as Json));
   }
 
-  Future<ChapterDebrief> getBooksIdDebrief({required String id, required int chapter, String? reader}) async {
-    final reply = await api.call(Operation.getBooksIdDebrief, path: {'id': id}, query: {'chapter': chapter.toString()}, reader: reader);
+  Future<ChapterDebrief> getBooksIdDebrief({required String id, required int chapter, String? href, int? at, String? reader}) async {
+    final reply = await api.call(Operation.getBooksIdDebrief, path: {'id': id}, query: {'chapter': chapter.toString(), 'href': ?href, 'at': ?at?.toString()}, reader: reader);
     return _decode(() => ChapterDebrief.fromJson(_json(reply) as Json));
   }
 
@@ -1978,6 +1978,19 @@ final class ApiCalls {
   Stream<TestJudged> displayJudgeTestMe({required String id, required TestJudge body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
       .lines(Operation.displayJudgeTestMe, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
       .map((line) => _decode(() => TestJudged.fromJson(_line(line) as Json)));
+
+  Future<ChapterQuestions> readerChapterQuestion({required String id, String? reader}) async {
+    final reply = await api.call(Operation.readerChapterQuestion, path: {'id': id}, reader: reader);
+    return _decode(() => ChapterQuestions.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> readerAnswerChapterQuestion({required String id, required String question, required ChapterQuestionAnswer body, String? reader}) async {
+    await api.call(Operation.readerAnswerChapterQuestion, path: {'id': id, 'question': question}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> readerSawChapterQuestion({required String id, required String question, required ChapterQuestionShown body, String? reader}) async {
+    await api.call(Operation.readerSawChapterQuestion, path: {'id': id, 'question': question}, body: body.toJson(), reader: reader);
+  }
 
   Future<List<ModelOption>> adminIntelligence({String? reader}) async {
     final reply = await api.call(Operation.adminIntelligence, reader: reader);
@@ -3378,6 +3391,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.bookMetadataSuggestions, 200) => Suggestions.fromJson(json as Json),
     (Operation.readerTestMe, 200) => TestRound.fromJson(json as Json),
     (Operation.displayTestMe, 200) => TestRound.fromJson(json as Json),
+    (Operation.readerChapterQuestion, 200) => ChapterQuestions.fromJson(json as Json),
     (Operation.adminIntelligence, 200) => [for (final e in json as List) ModelOption.fromJson(e as Json)],
     (Operation.listProviderGrants, 200) => [for (final e in json as List) LocalProviderGrant.fromJson(e as Json)],
     (Operation.changeProviderGrant, 200) => LocalProviderGrant.fromJson(json as Json),

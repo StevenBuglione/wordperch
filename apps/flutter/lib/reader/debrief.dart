@@ -12,6 +12,7 @@ import 'asking_page.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'past_chapter.dart';
 import 'study/book_intro.dart';
 import 'study/phone_page.dart';
 import 'test_me/open.dart';
@@ -27,7 +28,7 @@ class Debrief extends StatefulWidget {
   });
   final LibrarySession session;
   final CatalogBook book;
-  final int chapter;
+  final PastChapter chapter;
   final void Function(String href, int offset) read;
   final VoidCallback? keep;
   @override
@@ -73,8 +74,11 @@ class _Debrief extends State<Debrief> {
     null => Navigator.pop(context),
   };
 
-  Future<Json> fetch() =>
-      widget.session.browse.debrief(widget.book.id, widget.chapter);
+  Future<Json> fetch() => widget.session.browse.debrief(
+    widget.book.id,
+    widget.chapter.filed,
+    widget.chapter.at,
+  );
   Future<void> save(Json item, String key) async {
     if (pending.contains(key) || saved.contains(key)) return;
     setState(() => pending.add(key));
@@ -89,7 +93,7 @@ class _Debrief extends State<Debrief> {
             ? quote.substring(0, quote.length - 1)
             : quote,
         'body': '',
-        'chapter': widget.chapter,
+        'chapter': ?widget.chapter.number,
       });
       saved.add(key);
       if (mounted && !displayOf(context).mobile) {
@@ -119,13 +123,15 @@ class _Debrief extends State<Debrief> {
     );
   }
 
+  String _name() => widget.chapter.name(context.words);
+
   String question(Json item) {
     final who = (item['names'] as List? ?? []).take(3).join(' and ');
     if (who.isNotEmpty) {
-      return "What's happening with $who in Chapter ${widget.chapter}?";
+      return "What's happening with $who in ${_name()}?";
     }
     final quote = (item['quote'] as String).characters.take(160).join();
-    return 'What does this passage in Chapter ${widget.chapter} mean: “$quote”';
+    return 'What does this passage in ${_name()} mean: “$quote”';
   }
 
   Widget moment(Json item, bool tv) {
@@ -220,7 +226,7 @@ class _Debrief extends State<Debrief> {
       context,
       widget.session,
       widget.book,
-      context.words.studyChapter(widget.chapter),
+      _name(),
       Builder(
         builder: (context) => Pending(result, (data) {
           final moments = items(data, 'moments'),
@@ -234,7 +240,7 @@ class _Debrief extends State<Debrief> {
                 action(
                   context.words.libraryHomeRecap,
                   null,
-                  () => ask('Recap chapter ${widget.chapter}'),
+                  () => ask('Recap ${_name()}'),
                   tv: tv,
                 ),
               if (round case final round?)

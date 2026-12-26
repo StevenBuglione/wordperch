@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use serde_json::Value;
 use wordperch_contract::types::{NotePageChangeOrigin, NoteScrap, NoteSource};
 use wordperch_core::utf16;
-use wordperch_notebook_api::{Edits, KnownBlock, KnownPage, Packet, Passage, StorySoFar, Tidying};
+use wordperch_notebook_api::{Edits, KnownBlock, KnownPage, Packet, Passage, StorySoFar, Tidying, Wonders};
 
 use super::ahead::Ahead;
 use super::answer::{self, Answer, Kind, Note, number};
@@ -34,6 +34,7 @@ const NAMED: usize = 160;
 const NAMED_PAGE: usize = 110;
 
 mod questions;
+mod quiet;
 mod story;
 mod summary;
 mod their_way;
@@ -196,7 +197,13 @@ pub(super) fn judged(packet: &Packet, answer: &Value) -> Judged<Option<Tidying>>
         Some(ask) => judge.ask(ask)?,
         None => false,
     };
-    judge.finish(&answer, answered.as_deref(), told, asked)
+    let (wonders, left) = judge.wonders(&answer);
+    let mut tidying = judge.finish(&answer, answered.as_deref(), told, asked)?;
+    if let Some(tidying) = &mut tidying {
+        tidying.wonders = wonders;
+        tidying.dropped.extend(left);
+    }
+    Ok(tidying)
 }
 
 impl Judge<'_> {
@@ -575,6 +582,7 @@ impl Judge<'_> {
             about: answer.about.name().to_owned(),
             asked,
             dropped: self.dropped,
+            wonders: Wonders::default(),
         }))
     }
 }

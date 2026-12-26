@@ -5,14 +5,20 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/progress.dart';
 import '../data/reading_journal.dart';
-import '../ui/couch/button.dart';
 import 'components.dart';
 import 'contents/names.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
 class TvPlaces with WidgetsBindingObserver {
-  TvPlaces(this.reader, this.visible, this.offer, {this.followed}) {
+  TvPlaces(
+    this.reader,
+    this.visible,
+    this.ask, {
+    this.followed,
+    this.went,
+    this.failed,
+  }) {
     reader.addListener(moved);
     reader.waiting?.open.add(reader.bookId);
     WidgetsBinding.instance.addObserver(this);
@@ -24,21 +30,26 @@ class TvPlaces with WidgetsBindingObserver {
       (_) => persist(compare: true),
     );
   }
-  static const again = Duration(seconds: 5);
+  static const again = Duration(seconds: 5), wayBack = Duration(seconds: 10);
   final ReadingSession reader;
   final bool Function() visible;
-  final Future<void> Function() offer;
+  final Future<bool?> Function(Checkpoint there) ask;
   final void Function(Checkpoint place)? followed;
+  final VoidCallback? went;
+  final ValueChanged<ApiFailure>? failed;
+  VoidCallback? goOn;
   late final Timer playback, check;
-  Timer? turn, _retry;
-  Location? last;
+  Timer? turn, _retry, _forget;
+  Location? last, _unanswered;
+  ({int section, int offset})? _from;
   bool _disposed = false, _busy = false, _wake = false;
 
+  Location get _here => (href: reader.href, offset: reader.offset);
   bool get _moving => reader.playing || reader.speaking.value;
 
   void moved() {
     if (_disposed) return;
-    final point = (href: reader.href, offset: reader.offset);
+    final point = _here;
     if (point == last) return;
     last = point;
     turn?.cancel();
@@ -92,11 +103,14 @@ class TvPlaces with WidgetsBindingObserver {
 
   Future<void> _meet(Checkpoint there) async {
     final journal = reader.journal;
+    if (_unanswered case final left?) {
+      if (left == _here && !_moving) return;
+      return _keep(there);
+    }
     if (!reader.changed && !_moving) {
-      final here = (href: reader.href, offset: reader.offset);
       if (!visible()) return;
       journal.take(there);
-      if (here == (href: there.href, offset: there.offset)) {
+      if (_here == (href: there.href, offset: there.offset)) {
         journal.acceptRevision();
         return;
       }
@@ -105,15 +119,76 @@ class TvPlaces with WidgetsBindingObserver {
       return;
     }
     if (reader.near(there) || _moving && !reader.ahead(there)) {
-      journal.take(there);
-      journal.acceptRevision();
-      reader.changed = true;
-      await reader.save();
-      return;
+      return _keep(there);
     }
     if (!visible()) return;
     journal.take(there);
-    await offer();
+    await _choose(there);
+  }
+
+  Future<void> _keep(Checkpoint there) async {
+    _unanswered = null;
+    reader.journal
+      ..take(there)
+      ..acceptRevision();
+    reader.changed = true;
+    await reader.save();
+  }
+
+  bool _hold() {
+    final moving = _moving;
+    reader.pause();
+    reader.stopVoice?.call();
+    return moving;
+  }
+
+  Future<void> _choose(Checkpoint there) async {
+    final moving = _hold();
+    final goes = await ask(there);
+    if (_disposed || reader.journal.remote != there) return;
+    switch (goes) {
+      case null:
+        _unanswered = _here;
+        return;
+      case false:
+        await _keep(there);
+      case true:
+        final from = (section: reader.section, offset: reader.offset);
+        try {
+          await reader.useRemote();
+        } on ApiFailure catch (e) {
+          failed?.call(e);
+          rethrow;
+        }
+        if (_disposed) return;
+        _from = from;
+        _forget = Timer(wayBack, () => _from = null);
+        went?.call();
+    }
+    if (moving && !_disposed) goOn?.call();
+  }
+
+  bool goBack() {
+    final from = _from;
+    if (from == null) return false;
+    _from = null;
+    _forget?.cancel();
+    unawaited(_return(from));
+    return true;
+  }
+
+  Future<void> _return(({int section, int offset}) from) async {
+    final moving = _hold();
+    try {
+      await reader.load(from.section, from.offset);
+    } on ApiFailure catch (e) {
+      failed?.call(e);
+      return;
+    }
+    if (_disposed) return;
+    reader.changed = true;
+    await persist();
+    if (moving && !_disposed) goOn?.call();
   }
 
   void dispose() {
@@ -123,6 +198,7 @@ class TvPlaces with WidgetsBindingObserver {
     reader.waiting?.open.remove(reader.bookId);
     turn?.cancel();
     _retry?.cancel();
+    _forget?.cancel();
     playback.cancel();
     check.cancel();
   }
@@ -139,68 +215,4 @@ void sayFollowed(BuildContext context, ReadingSession r, Checkpoint place) {
     final device? => words.tvPlaceFollowedNamed(chapter, device),
     null => words.tvPlaceFollowed(chapter),
   });
-}
-
-Future<void> offerFurther(BuildContext context, ReadingSession reader) async {
-  final there = reader.journal.remote;
-  if (there == null) return;
-  reader.pause();
-  reader.stopVoice?.call();
-  final ahead = reader.ahead(there);
-  final chapter = _chapter(context, reader, there);
-  final here = _chapter(context, reader, (
-    href: reader.href,
-    offset: reader.offset,
-    revision: 0,
-    device: null,
-    at: null,
-  ));
-  final move = await showDialog<bool>(
-    context: context,
-    builder: (context) {
-      final words = context.words;
-      return AlertDialog(
-        title: Text(words.tvPlaceTwo),
-        content: Text(
-          chapter != here
-              ? switch (there.device) {
-                  final device? => words.tvPlaceTwoNamed(device, chapter, here),
-                  null => words.tvPlaceTwoBody(chapter, here),
-                }
-              : switch ((there.device, ahead)) {
-                  (final device?, true) => words.tvPlaceOnNamed(device),
-                  (final device?, false) => words.tvPlaceBackNamed(device),
-                  (null, true) => words.tvPlaceOn,
-                  (null, false) => words.tvPlaceBack,
-                },
-        ),
-        actions: [
-          CouchButton(
-            words.readerChromeGoThere,
-            null,
-            () => Navigator.pop(context, true),
-            first: ahead,
-          ),
-          CouchButton(
-            words.tvPlaceStay,
-            null,
-            () => Navigator.pop(context, false),
-            first: !ahead,
-          ),
-        ],
-      );
-    },
-  );
-  if (!context.mounted || reader.journal.remote != there) return;
-  try {
-    if (move == true) {
-      await reader.useRemote();
-    } else {
-      reader.journal.acceptRevision();
-      reader.changed = true;
-      await reader.save();
-    }
-  } on ApiFailure catch (e) {
-    if (context.mounted) toast(context, humanError(e));
-  }
 }

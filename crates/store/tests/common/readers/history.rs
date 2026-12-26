@@ -544,4 +544,11 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO tidy_apart VALUES('series','kavita','series-1','kavita','series-9','step-2')",
         ],
     ),
+    (
+        super::CHAPTER_QUESTION,
+        &[
+            r#"INSERT INTO notebook_question VALUES('asked-1','alice','harbor',1,'Does Kay mean to come back?','[{"text":"Yes","thought":"you believed Kay"},{"text":"No","thought":"you doubted Kay"}]','{"href":"one.xhtml","start":3,"end":20}','{"book":"harbor","edition":"harbor-e","section":0,"offset":40}',1700007200000,1700007300000,'request-1',0,1,1700007310000)"#,
+            r#"INSERT INTO notebook_question_settled VALUES('asked-1','Kay came back.','{"href":"two.xhtml","start":3,"end":20}','{"book":"harbor","edition":"harbor-e","section":1,"offset":40}',1700007400000,NULL,NULL)"#,
+        ],
+    ),
 ];

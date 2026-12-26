@@ -8,10 +8,11 @@ use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, Sign
 use super::table::admits;
 use super::{
     Api, access, account, adding, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts,
-    annotations, ask, assistant, automations, backups, books, catalog, catch_up, compress, copies, covers, detail,
-    diagnostics, display, glance, home, jobs, keys, library_setup, limit, marketplace, mcp, metadata, music,
-    new_password, note_pages, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys, sessions,
-    setup, setup_progress, sign_in, signed_in, speech, study, study_ops, test_me, updates, voice,
+    annotations, ask, assistant, automations, backups, books, catalog, catch_up, changes, chapter_question, compress,
+    copies, covers, detail, diagnostics, display, glance, home, jobs, keys, library_setup, limit, marketplace, mcp,
+    metadata, music, new_password, note_pages, oidc, opds, owner, plugins, push, readers, reading, reading_apps,
+    script_keys, sessions, setup, setup_progress, sign_in, signed_in, speech, study, study_ops, test_me, updates,
+    voice,
 };
 use crate::Services;
 
@@ -68,7 +69,20 @@ impl<S: Services> Api<S> {
         let signs_in = route.signs_in();
         let shrinks = compress::readable(&route).then(|| crate::reader::accepts_gzip(request.headers()));
         let working = self.activity.change(request.method());
-        let reply = self.answered(request, route).await?;
+        let reply = match changes::made_by(request.method(), request.uri().path()) {
+            None => self.answered(request, route).await?,
+            Some(change) => {
+                let (reply, reader) = changes::noted(self.answered(request, route)).await;
+                let mut reply = reply?;
+                let mark = reader
+                    .filter(|_| reply.status().is_success())
+                    .and_then(|reader| self.live.changed(&reader, change));
+                if let Some(mark) = mark {
+                    changes::told(&mut reply, &mark);
+                }
+                reply
+            }
+        };
         drop(working);
         if let Some(token) = signs_in.then(|| signed_in::issued::<S>(&reply)).flatten() {
             signed_in::welcome(self, &told, token).await;
@@ -202,6 +216,7 @@ impl<S: Services> Api<S> {
             Assisted::StudyOps(route) => study_ops::serve(self, request, route).await,
             Assisted::CatchUp(route) => catch_up::serve(self, request, route).await,
             Assisted::TestMe(route) => test_me::serve(self, request, route).await,
+            Assisted::ChapterQuestion(route) => chapter_question::serve(self, request, route).await,
         }
     }
 }

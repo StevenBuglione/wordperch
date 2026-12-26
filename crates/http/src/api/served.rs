@@ -187,6 +187,38 @@ pub(super) mod tests {
         assert_eq!(sources(&db), ["http://kavita.test"]);
     }
 
+    #[tokio::test]
+    async fn a_server_with_only_its_own_books_is_ready_for_a_tv() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = migrated(dir.path());
+        let api = Arc::new(api(dir.path(), true, None));
+        let ready = async || {
+            let asked = axum::extract::Request::get("/api/v2/capabilities")
+                .body(axum::body::Body::empty())
+                .unwrap();
+            let reply = crate::api::sessions::capabilities(&api, asked).await;
+            let body = axum::body::to_bytes(reply.into_body(), 1024).await.unwrap();
+            serde_json::from_slice::<serde_json::Value>(&body).unwrap()["libraryConfigured"]
+                .as_bool()
+                .unwrap()
+        };
+        assert!(!ready().await, "nobody has set this server up");
+        db.execute_batch(
+            "INSERT INTO library_connection(id, base_url) VALUES('native-folders', '');
+             INSERT INTO library_member(connection_id, key, name, provider, position, enabled, owner_link, added_at)
+                 VALUES('native-folders', 'books', 'Books', 'folder', 1, 1, X'01', 0);",
+        )
+        .unwrap();
+        assert!(
+            ready().await,
+            "a TV can be paired with a server that has books and no Kavita"
+        );
+        assert!(
+            !api.serves_library().await,
+            "no library outside this server is connected"
+        );
+    }
+
     #[test]
     fn the_start_up_writes_wait_for_a_served_library() {
         let dir = tempfile::tempdir().unwrap();

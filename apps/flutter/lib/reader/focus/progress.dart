@@ -56,7 +56,10 @@ class _ProgressPopoverState extends State<ProgressPopover> {
     final r = widget.r, tv = widget.tv, w = context.words;
     final small = !tv && MediaQuery.sizeOf(context).height < 510;
     final time = r.remaining;
-    final left = widget.player?.minutesLeft ?? time.chapter;
+    final left = switch (widget.player?.minutesLeft) {
+      final minutes? => minutes < 1 ? 1 : minutes,
+      null => time.chapter,
+    };
     final chapter = readPercent(widget.player?.position ?? r.chapterShare);
     final share = r.bookFraction;
     String duration(int m) => spelledTime(w, m);

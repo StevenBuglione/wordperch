@@ -4,15 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/browse.dart';
 import '../../collection_page.dart' show showGroup;
-import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../rereads.dart';
 import '../../shelves.dart';
 import '../groups_page.dart' show GroupSort, fileGroups;
 import '../parts.dart';
 import 'feed_grid.dart';
 import 'look.dart';
 import 'shelved_grid.dart';
+import 'unreached.dart';
 
 class CouchGroups extends StatefulWidget {
   const CouchGroups(this.session, this.open, this.type, {super.key});
@@ -24,7 +25,12 @@ class CouchGroups extends StatefulWidget {
   State<CouchGroups> createState() => _CouchGroupsState();
 }
 
-class _CouchGroupsState extends State<CouchGroups> {
+class _CouchGroupsState extends State<CouchGroups> with Rereads<CouchGroups> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => unawaited(_load());
+
   List<CollectionRef>? _groups;
   List<CollectionRef> _rows = const [];
   GroupSort _sort = GroupSort.filed;
@@ -36,14 +42,7 @@ class _CouchGroupsState extends State<CouchGroups> {
   @override
   void initState() {
     super.initState();
-    widget.session.addListener(_load);
     unawaited(_load());
-  }
-
-  @override
-  void dispose() {
-    widget.session.removeListener(_load);
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -98,7 +97,7 @@ class _CouchGroupsState extends State<CouchGroups> {
             SliverToBoxAdapter(
               child: _problem == null
                   ? const SizedBox(height: 420, child: CouchWaiting())
-                  : Notice(humanError(_problem!), retry: _load),
+                  : CouchFailure(widget.session.api, _problem!, _load),
             )
           else if (all.isEmpty)
             SliverToBoxAdapter(

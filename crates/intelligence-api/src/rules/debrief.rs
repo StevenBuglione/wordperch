@@ -4,8 +4,10 @@ use serde::Serialize;
 
 use super::ask::sentences;
 use super::book_names::{BookNames, Hit};
+use super::numbers::in_paragraphs;
 use super::scope::{Passage, Scope};
-use super::text::{int, string, take, trim_end};
+use super::study::clipped;
+use super::text::{int, string, u};
 use super::xray::tally;
 use wordperch_core::utf16;
 
@@ -30,7 +32,6 @@ pub struct ChapterDebrief {
     pub notes: i32,
 }
 
-const ELLIPSIS: u16 = 0x2026;
 const MARKS: [u16; 3] = [0x22, 0x201C, 0x201D];
 
 fn bare(text: &[u16], (mut from, mut to): (usize, usize)) -> (usize, usize) {
@@ -50,8 +51,9 @@ pub(crate) fn quoted(p: &Passage, at: usize, limit: usize) -> (Vec<u16>, i32, i3
     let (line, kept) = if whole.len() <= limit {
         (whole.to_vec(), whole.len())
     } else {
-        let short = trim_end(take(whole, limit - 1));
-        ([short, &[ELLIPSIS]].concat(), short.len())
+        let short = u(&clipped(&string(whole), limit));
+        let kept = short.len().saturating_sub(1);
+        (short, kept)
     };
     let start = p.start + int(from);
     (line, start, (start + int(kept)).min(p.end))
@@ -80,18 +82,32 @@ fn empty(chapter: i32) -> ChapterDebrief {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Part {
+    pub href: String,
+    pub start: i32,
+    pub end: i32,
+}
+
 pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
-    let Some(up_to) = scope.up_to else {
-        return empty(chapter);
-    };
-    if !(1..=up_to).contains(&chapter) {
+    if scope.up_to.is_none_or(|up_to| !(1..=up_to).contains(&chapter)) {
         return empty(chapter);
     }
+    debrief(scope, chapter, &|p| p.chapter == chapter)
+}
+
+pub fn printed_debrief(scope: &Scope, chapter: i32, parts: &[Part]) -> ChapterDebrief {
+    let holds = |p: &Passage, part: &Part| part.href == p.href && (part.start..part.end).contains(&p.start);
+    debrief(scope, chapter, &|p| parts.iter().any(|part| holds(p, part)))
+}
+
+fn debrief(scope: &Scope, chapter: i32, inside: &dyn Fn(&Passage) -> bool) -> ChapterDebrief {
+    let scope = &in_paragraphs(scope);
     let book = BookNames::new(scope);
     let counts: HashMap<&str, i32> = tally(book.hits.iter().map(|h| h.name.as_str())).into_iter().collect();
     let count = |name: &str| counts.get(name).copied().unwrap_or(0);
     let hits: Vec<&Hit> = book.people().collect();
-    let here = |h: &Hit| scope.passages.get(h.passage).is_some_and(|p| p.chapter == chapter);
+    let here = |h: &Hit| scope.passages.get(h.passage).is_some_and(inside);
     let mut firsts: Vec<&Hit> = Vec::new();
     let mut first_of: HashMap<&str, usize> = HashMap::new();
     for &h in &hits {
@@ -126,7 +142,7 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
     }
     let within = |note: &super::scope::Note| {
         let holds = |p: &&Passage| p.href == note.href && p.start < note.end && note.start < p.end;
-        scope.passages.iter().find(holds).is_some_and(|p| p.chapter == chapter)
+        scope.passages.iter().find(holds).is_some_and(inside)
     };
     let mut mine: Vec<&super::scope::Note> = scope.notes.iter().filter(|note| within(note)).collect();
     let noted = int(mine.len());
@@ -135,12 +151,12 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
         let title = if utf16::is_blank(&n.body) {
             "You highlighted this".to_owned()
         } else {
-            format!("You wrote: {}", utf16::take(&n.body, 80))
+            format!("You wrote: {}", clipped(&n.body, 80))
         };
         moments.push(DebriefMoment {
             kind: "note",
             title,
-            quote: utf16::take(&n.quote, 200).into_owned(),
+            quote: clipped(&n.quote, 200),
             href: n.href.clone(),
             start: n.start,
             end: n.end,

@@ -17,6 +17,7 @@ use wordperch_store::{Error, Result, Store, now};
 use super::Api;
 use super::account::Stop;
 use super::ai::space::{ai_on, settle};
+use super::chapter_question::wondering;
 use crate::hosts::Handle;
 use crate::{Ports, Services};
 
@@ -221,7 +222,8 @@ fn prepared<S: Services>(store: &Store, reader: &str, book: &str, now: i64) -> R
     if left_something::<S>(store, stopped, now)?.is_none() {
         return Ok(None);
     }
-    store.read(|db| S::Notebook::packet::<Ports<S>>(db, reader, book, now * 1_000))
+    let packet = store.read(|db| S::Notebook::packet::<Ports<S>>(db, reader, book, now * 1_000))?;
+    wondering::<S>(store, reader, packet)
 }
 
 async fn tidied<S: Services>(api: &Arc<Api<S>>, run: &Run, kind: &str, now: i64) -> Result<()> {
@@ -338,7 +340,8 @@ async fn tried_again<S: Services>(
                 return Err(Error::Failure(PRIVATE));
             }
             settle::<S>(store, &user, &about, None)?;
-            store.read(|db| S::Notebook::packet::<Ports<S>>(db, &user, &about, at * 1_000))
+            let packet = store.read(|db| S::Notebook::packet::<Ports<S>>(db, &user, &about, at * 1_000))?;
+            wondering::<S>(store, &user, packet)
         })
         .await?;
     let Some(packet) = packet else {

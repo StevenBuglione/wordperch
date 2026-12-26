@@ -175,7 +175,7 @@ struct Connection {
 
 async fn live<S: Services>(api: &Arc<Api<S>>, mut call: Call) -> Response {
     let token = cookie(&call.parts.headers, READER_COOKIE).map(|t| Token::of(&call.parts, t.to_owned()));
-    let served = api.serves_library().await;
+    let served = api.serves_books().await;
     let upgrade = match WebSocketUpgrade::from_request_parts(&mut call.parts, &()).await {
         Ok(upgrade) => upgrade,
         Err(refused) => return refused.into_response(),
@@ -456,7 +456,9 @@ async fn fence<S: Services>(api: &Arc<Api<S>>, token: Token, open: &voice::Open)
     if !voice::place_valid(&open.href, open.offset) {
         return Err(Fence::Denied("invalid_question"));
     }
-    let title = super::book::series_name(api, &reader, &book).await.map_err(thrown)?;
+    let title = super::book::with_book_titled(api, &reader, &book)
+        .await
+        .map_err(thrown)?;
     let edition = if open.shows || open.saves || open.purpose.is_some() {
         super::books::edition(api, &reader, &book).await.ok()
     } else {

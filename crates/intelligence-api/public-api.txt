@@ -166,16 +166,18 @@ openrouter::const API: & str
 openrouter::const MODELS: & str
 openrouter::fn api_refusal (var : & impl Fn (& str) -> Option < String >) -> Option < & 'static str >
 openrouter::impl Addresses::fn read (var : & impl Fn (& str) -> Option < String >) -> Result < Self , String >
-preferences::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Preferences { # [serde (default = "auto")] pub default_model : String , # [serde (default)] pub tasks : Map < String , Value > , # [serde (default)] pub favorites : Vec < String > , # [serde (default = "yes")] pub local_only : bool , # [serde (default)] pub rank_favorites : bool , # [serde (default = "yes")] pub open_router_free_only : bool , # [serde (default)] pub open_router_free_model : Option < String > , # [serde (default)] pub open_router_free_accepted_at : Option < i64 > , # [serde (default)] pub chat_favorites : Vec < ModelChoice > , # [serde (default)] pub keep_notes : Option < bool > , }
+preferences::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Preferences { # [serde (default = "auto")] pub default_model : String , # [serde (default)] pub tasks : Map < String , Value > , # [serde (default)] pub favorites : Vec < String > , # [serde (default = "yes")] pub local_only : bool , # [serde (default)] pub rank_favorites : bool , # [serde (default = "yes")] pub open_router_free_only : bool , # [serde (default)] pub open_router_free_model : Option < String > , # [serde (default)] pub open_router_free_accepted_at : Option < i64 > , # [serde (default)] pub chat_favorites : Vec < ModelChoice > , # [serde (default)] pub keep_notes : Option < bool > , # [serde (default)] pub ask_about_chapters : Option < bool > , }
 preferences::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stored { pub revision : i64 , pub settings : Preferences , }
 preferences::const fn yes () -> bool
 preferences::fn auto () -> String
 preferences::impl Preferences : Default
+preferences::impl Preferences::fn asks_about_chapters (& self) -> bool
 preferences::impl Preferences::fn default () -> Self
 preferences::impl Preferences::fn encode (& self) -> String
 preferences::impl Preferences::fn keeps_notes (& self) -> bool
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , reader : & str) -> Result < Stored , D :: Failure >
+preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >::fn stop_asking_about_chapters (db : & D :: Conn , reader : & str) -> Result < () , D :: Failure >
 returning::# [derive (Debug , Clone , Copy)] pub struct Whose < 'a > { pub reader : & 'a str , pub book : & 'a str , pub edition : & 'a str , }
 returning::# [derive (Debug , Clone , Default)] pub struct Seen { pub stopped : Option < Stopped > , pub limit : Scope , pub plain : Plain , pub told : Option < Told < Cited > > , pub ask : Option < Ask < Cited > > , pub outdated : bool , pub whole : bool , pub asks : bool , }
 returning::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Made { pub place : Place , pub model : String , pub page : Page < Spot > , }
@@ -269,7 +271,9 @@ rules::conversation::fn conversation_message (messages : & [Message] , number : 
 rules::conversation::fn message_text (message : & Message) -> String
 rules::debrief::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct ChapterDebrief { pub chapter : i32 , pub moments : Vec < DebriefMoment > , pub met : Vec < String > , pub notes : i32 , }
 rules::debrief::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct DebriefMoment { pub kind : & 'static str , pub title : String , pub quote : String , pub href : String , pub start : i32 , pub end : i32 , pub names : Vec < String > , }
+rules::debrief::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Part { pub href : String , pub start : i32 , pub end : i32 , }
 rules::debrief::fn chapter_debrief (scope : & Scope , chapter : i32) -> ChapterDebrief
+rules::debrief::fn printed_debrief (scope : & Scope , chapter : i32 , parts : & [Part]) -> ChapterDebrief
 rules::history::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct History { pub turns : Vec < Turn > , pub left_out : usize , }
 rules::history::const LONGEST: usize
 rules::history::const RECALLED: usize
@@ -675,7 +679,7 @@ tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq , Dese
 tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Threads { pub threads : Vec < Thread > , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Context { pub kind : String , pub label : String , # [serde (default)] pub book : Option < String > , # [serde (default)] pub up_to_chapter : Option < i32 > , # [serde (default)] pub quote : Option < String > , # [serde (default)] pub locator : Option < String > , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Thread { pub id : String , pub title : String , pub mode : String , pub book : Option < String > , pub book_title : Option < String > , pub pinned : bool , pub archived : bool , pub choice : Option < ModelChoice > , pub created_at : i64 , pub updated_at : i64 , pub preview : Option < String > , pub live_task : Option < String > , pub messages : i32 , pub later : bool , pub found : Option < String > , }
-tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub enum Event { Snapshot (Vec < Task >) , Changed (Box < Task >) , Step { id : String , step : Step , } , Text { id : String , delta : String , } , Reasoning { id : String , delta : String , source : ReasoningSource , } , Tool { id : String , call : ToolCall , } , Ping , Thread (Box < Thread >) , Message (Box < Message >) , Space (String) , Notebook { page : String , revision : i64 , change : Option < String > , } , }
+tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub enum Event { Snapshot (Vec < Task >) , Changed (Box < Task >) , Step { id : String , step : Step , } , Text { id : String , delta : String , } , Reasoning { id : String , delta : String , source : ReasoningSource , } , Tool { id : String , call : ToolCall , } , Ping , Marked (String) , Thread (Box < Thread >) , Message (Box < Message >) , Space (String) , Notebook { page : String , revision : i64 , change : Option < String > , } , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub struct SendResult { pub message : Message , pub thread : Thread , pub task : String , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub struct ThreadPage { pub thread : Thread , pub messages : Vec < Message > , }
 tasks::model::thread::impl Context : Wire

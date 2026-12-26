@@ -19,6 +19,7 @@ import 'package:wordperch_playground/reader/tv/pause/line.dart';
 import 'package:wordperch_playground/reader/tv/pause/view.dart';
 import 'package:wordperch_playground/reader/tv/row.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
+import 'package:wordperch_playground/ui/couch/glass.dart';
 
 import 'support/couch.dart';
 import 'support/phone_tour.dart';
@@ -422,6 +423,27 @@ void main() {
     'end': start + 40,
     'here': here,
   };
+
+  sofa(
+    'a focused card leaves room beside it',
+    replies: people('known', [person('Mara', 20), person('Jory', 60)]),
+    (sofa) async {
+      await sofa.press(down);
+      await sofa.press(right);
+      await sofa.press(down);
+      await sofa.tour.settle();
+      Rect pane(int at) => sofa.tester.getRect(
+        find
+            .descendant(
+              of: find.byType(PausePane).at(at),
+              matching: find.byType(CouchGlass),
+            )
+            .first,
+      );
+      expect(pane(0).width, greaterThan(PausePersonCard.width + 8));
+      expect(pane(1).left - pane(0).right, greaterThanOrEqualTo(20));
+    },
+  );
 
   sofa(
     'people come from the book and never from further on',

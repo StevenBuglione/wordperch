@@ -104,7 +104,8 @@ class BookPanels {
   }
 
   PausePanel _info() {
-    final (:section, first: offset, count: _) = source.span.parts.first;
+    final (:section, first: offset, count: _, size: _) =
+        source.span.parts.first;
     return PausePanel(
       BookPanel.info,
       words.tvPauseInfo,
@@ -155,8 +156,8 @@ class BookPanels {
     if (rows.length < 2) return null;
     final here = math.max(0, outlineAt(rows, r.section, r.offset));
     final pace = tv.way == ReadingWay.listen
-        ? voicePace(context)
-        : ReadingPace.voice(r.wpm);
+        ? ReadingPace.aloud(tv.voice?.rate ?? 1)
+        : ReadingPace(r.wpm);
     final printed = r.printed, shared = <int>{}, seen = <int>{};
     for (final row in rows) {
       if (!seen.add(row.section)) shared.add(row.section);

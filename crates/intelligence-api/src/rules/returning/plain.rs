@@ -5,8 +5,8 @@ use serde::Serialize;
 use super::{Cited, Spot, Texts, index};
 use crate::rules::ask::sentences;
 use crate::rules::numbers::Numbers;
-use crate::rules::scope::{Note, Scope};
-use crate::rules::text::{any_of, int, is_space};
+use crate::rules::scope::{Note, Passage, Scope};
+use crate::rules::text::{any_of, int, is_letter, is_lower, is_space, is_upper, string, trimmed, u};
 
 const LAST_LINES: usize = 250;
 const LONGEST_LINE: usize = 400;
@@ -39,6 +39,7 @@ pub struct Plain {
 impl Plain {
     #[must_use]
     pub fn numbered(mut self, limit: &Scope, numbers: &Numbers<'_>) -> Self {
+        self.last_lines = self.last_lines.and_then(|lines| of_one_chapter(lines, numbers));
         let notes = self.notes.iter_mut().map(|note| &mut note.from);
         for from in self.last_lines.iter_mut().chain(&mut self.highlights).chain(notes) {
             numbers.put(&mut from.spot);
@@ -54,6 +55,40 @@ impl Plain {
         self.chapters = named.split_off(named.len().saturating_sub(CHAPTERS));
         self
     }
+}
+
+fn of_one_chapter(lines: Cited, numbers: &Numbers<'_>) -> Option<Cited> {
+    let spot = &lines.spot;
+    let Some(begins) = numbers.begins_within(&spot.href, spot.start, spot.end) else {
+        return Some(lines);
+    };
+    let words = u(&lines.quote);
+    let (before, after) = words.split_at_checked(index(begins - spot.start))?;
+    let heading = after.iter().position(|&unit| unit == u16::from(b'\n'));
+    let told = heading.and_then(|to| after.get(to..)).unwrap_or_default();
+    let (from, kept) = if tells(told) {
+        (begins + int(after.len() - told.len()), told)
+    } else if before.is_empty() {
+        return Some(lines);
+    } else {
+        (spot.start, before)
+    };
+    let (lead, tail) = trimmed(kept);
+    let quote = kept.get(lead..tail).filter(|quote| !quote.is_empty())?;
+    let start = from + int(lead);
+    Some(Cited {
+        quote: string(quote),
+        spot: Spot {
+            start,
+            end: start + int(quote.len()),
+            ..lines.spot
+        },
+    })
+}
+
+fn tells(words: &[u16]) -> bool {
+    let any = |of: fn(u32) -> bool| words.iter().any(|&unit| of(unit.into()));
+    any(is_letter) && (any(is_lower) || !any(is_upper))
 }
 
 fn whole(text: &[u16], (from, to): (usize, usize)) -> bool {
@@ -74,7 +109,8 @@ pub fn last_lines(texts: &Texts, chapter: i32, (href, offset): (&str, i32)) -> O
         .into_iter()
         .map(|(from, to)| (from + skipped, to + skipped))
         .collect();
-    let last = spans.iter().rposition(|&span| whole(read, span))?;
+    let told = |&(from, to): &(usize, usize)| whole(read, (from, to)) && read.get(from..to).is_some_and(tells);
+    let last = spans.iter().rposition(told)?;
     let (_, end) = *spans.get(last)?;
     let fits = |&&(from, _): &&(usize, usize)| end - from <= LAST_LINES;
     let first = spans.get(..=last)?.iter().rev().take_while(fits).last();
@@ -96,7 +132,9 @@ pub fn last_lines(texts: &Texts, chapter: i32, (href, offset): (&str, i32)) -> O
 }
 
 pub fn plain(limit: &Scope, texts: &Texts, newest: &[String]) -> Plain {
-    let last = limit.passages.last();
+    let mut files: Vec<&Passage> = limit.passages.iter().rev().collect();
+    files.dedup_by(|one, other| one.href == other.href);
+    let last_of = |last: &Passage| last_lines(texts, last.chapter, (&last.href, last.end));
     let nearest = |note: &&Note| {
         let at = limit.passages.iter().rposition(|read| read.href == note.href);
         Reverse((at, note.start))
@@ -118,7 +156,7 @@ pub fn plain(limit: &Scope, texts: &Texts, newest: &[String]) -> Plain {
         .filter_map(|id| limit.notes.iter().find(|note| note.id == *id))
         .find(|note| !note.body.trim().is_empty());
     Plain {
-        last_lines: last.and_then(|last| last_lines(texts, last.chapter, (&last.href, last.end))),
+        last_lines: files.into_iter().take(2).find_map(last_of),
         highlights: marked.into_iter().filter_map(from).take(HIGHLIGHTS).collect(),
         notes: written
             .and_then(|note| {
@@ -132,3 +170,6 @@ pub fn plain(limit: &Scope, texts: &Texts, newest: &[String]) -> Plain {
         chapters: Vec::new(),
     }
 }
+
+#[cfg(test)]
+mod tests;

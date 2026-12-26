@@ -17,6 +17,7 @@ import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../notebook_index.dart';
+import '../../rereads.dart';
 import '../../search/results_model.dart';
 import '../../search/search_route.dart';
 import '../../shelves.dart';
@@ -25,6 +26,7 @@ import 'find_entry.dart';
 import 'search_field.dart';
 import 'search_found.dart';
 import 'search_start.dart';
+import 'unreached.dart';
 
 typedef VisitPassage =
     void Function(CatalogBook book, String href, String? quote);
@@ -51,7 +53,12 @@ class CouchSearch extends StatefulWidget {
   State<CouchSearch> createState() => _CouchSearchState();
 }
 
-class _CouchSearchState extends State<CouchSearch> {
+class _CouchSearchState extends State<CouchSearch> with Rereads<CouchSearch> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => _refresh();
+
   static const _rests = Duration(milliseconds: 150);
   static const _left = 518.0, _right = 20.0;
 
@@ -78,14 +85,12 @@ class _CouchSearchState extends State<CouchSearch> {
   @override
   void initState() {
     super.initState();
-    session.addListener(_refresh);
     widget.route.asked.addListener(_asked);
     unawaited(_model.find(_input.text.trim()));
   }
 
   @override
   void dispose() {
-    session.removeListener(_refresh);
     widget.route.asked.removeListener(_asked);
     _wait?.cancel();
     _found.dispose();
@@ -185,7 +190,7 @@ class _CouchSearchState extends State<CouchSearch> {
     final words = context.words;
     return switch (_model) {
       ResultsModel(:final error?) => Center(
-        child: Notice(humanError(error), retry: _refresh),
+        child: CouchFailure(session.api, error, _refresh),
       ),
       ResultsModel(:final result?) => CouchFound(
         session,
