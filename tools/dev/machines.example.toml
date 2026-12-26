@@ -37,7 +37,7 @@ job_cpus = 8
 job_memory = "30G"
 min_free_gb = 100
 dir = "/big/disk/wordperch-builds"
-hide = ["~/wordperch-stable"]
+hide = ["~/wordperch-stable", "~/.local/share/wordperch"]
 
 [machines.mac]
 ssh = "you@mac.local"

@@ -10,7 +10,10 @@ server_takeover.nix, and --nix-server the server Nix built for the old version, 
 The parts: `switch` takes over, compares what every app is told, restarts the machine, goes back, takes over again and
 updates. `silent` watches every program the trial starts and every connection it asks for. `planted` breaks the
 takeover and going back at each step, with the updater killed and with the power cut. `backup` lets the new server make
-its own nightly backup and restores it on another machine. `tool` does the switch with `household takeover`. docs/v2.0/platform/server-takeover.md describes the takeover.
+its own nightly backup and restores it on another machine. `tool` does the switch with `household takeover`. Two more run on NixOS only. `programs` has readers signed in to
+a stand-in AI program that runs in Podman, and compares its container, its voice and what the old and the new service are
+given. `household` builds and installs releases with `household update --wait`, and runs only with --flutter and
+--pub-cache, on a machine built with `workshop = true`. docs/v2.0/platform/server-takeover.md describes the takeover.
 """
 import argparse
 from http.client import HTTPException
@@ -27,12 +30,15 @@ import traceback
 
 from server_manager import NEVER_STARTS, ORCHARD, SQL, STOPS_ON_REAL_DATA, Machine, Wordperch, call, image, repack, told
 import server_takeover_parts
+import server_takeover_programs
+import server_takeover_releases
 from server_takeover_home import CHANGED, PASSWORD, STABLE, Household, Refused, differences, refused
 
 FOLDER = "/home/ada/.local/share/wordperch"
 OLD, NEW, TIMER = "wordperch-stable.service", "wordperch.service", "wordperch-backup.timer"
 UPDATER = "wordperch-update.service"
 PARTS = ("switch", "silent", "tool", "planted", "backup")
+NIXOS_PARTS = ("programs", "household")
 LOADER = "/lib64/ld-linux-x86-64.so.2"
 # Asks the server many times a second, and says how long it didn't answer.
 WATCHER = """
@@ -368,12 +374,13 @@ def check(system, args, files, old, tree):
         try:
             with told(system, "a household lives on a server from before the manager"):
                 trial.prepare(tree, args)
-            for part in args.only or PARTS:
+            for part in args.only or (*PARTS, *(NIXOS_PARTS[:1 + bool(args.flutter)] if system == "nixos" else ())):
                 if trial.active(NEW):
                     trial.go_back()
                 with told(system, f"passed the part {part}"):
                     {"switch": switches, "silent": server_takeover_parts.silent, "tool": server_takeover_parts.tool, "planted": server_takeover_parts.planted,
-                     "backup": server_takeover_parts.backup}[part](trial, args)
+                     "backup": server_takeover_parts.backup, "programs": server_takeover_programs.programs,
+                     "household": server_takeover_releases.releases}[part](trial, args)
         except BaseException:
             print(subprocess.run([*machine.ssh("ada"), f"cat progress.txt {FOLDER}/operation.json; systemctl --user --no-pager status "
                                   f"{OLD} {NEW}; journalctl --user --no-pager | tail -60"], capture_output=True, text=True,
@@ -399,13 +406,20 @@ def main():
     parser.add_argument("--strace", type=Path, help="its folder in /nix/store, instead of the one on the PATH")
     parser.add_argument("--images", type=whole, default=Path("target/machines").resolve())
     parser.add_argument("--work", type=Path, help="where to keep the machines' disks while they run")
-    parser.add_argument("--only", action="append", choices=PARTS)
+    parser.add_argument("--only", action="append", choices=PARTS + NIXOS_PARTS)
+    parser.add_argument("--flutter", type=Path, help="this computer's Flutter SDK, for the part household")
+    parser.add_argument("--pub-cache", type=Path, default=Path.home() / ".pub-cache")
+    parser.add_argument("--builder", help="a command in front of `nix build` for the part household, such as a build queue's")
     parser.add_argument("--system", action="append", choices=("debian", "nixos"))
     parser.add_argument("--keep", action="store_true", help="wait before ending a machine something failed on")
     args = parser.parse_args()
     systems = args.system or ["debian", *(["nixos"] if args.nixos else [])]
     if "nixos" in systems and not (args.nixos and args.nixos_key and args.nix_server):
         parser.error("NixOS needs --nixos, --nixos-key and --nix-server")
+    if set(args.only or ()) & set(NIXOS_PARTS) and systems != ["nixos"]:
+        parser.error("the parts programs and household run with --system nixos")
+    if "household" in (args.only or ()) and not args.flutter:
+        parser.error("the part household needs --flutter")
     args.qemu = args.qemu or Path(shutil.which("qemu-system-x86_64")).resolve().parents[1]
     args.strace = args.strace or Path(shutil.which("strace")).resolve().parents[1]
     args.images.mkdir(parents=True, exist_ok=True)
