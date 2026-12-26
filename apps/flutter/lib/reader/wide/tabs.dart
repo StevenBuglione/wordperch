@@ -17,6 +17,7 @@ class WideTabs extends StatelessWidget {
 
   static const height = 48.0;
   static const _most = 1.35, _narrow = 760.0, _tools = 146.0;
+  static const _talk = 250.0;
 
   static double _pad(BuildContext context, {required bool mark}) =>
       MediaQuery.sizeOf(context).width < _narrow ? 11 : (mark ? 13 : 17);
@@ -41,7 +42,7 @@ class WideTabs extends StatelessWidget {
     return width;
   }
 
-  static bool crowds(
+  static ({double bar, bool crowded}) measure(
     BuildContext context,
     PrimaryBar nav, {
     required bool foldable,
@@ -60,7 +61,7 @@ class WideTabs extends StatelessWidget {
     final held = scale.clamp(maxScaleFactor: _most);
     final marks = (foldable ? 1 : 0) + (nav.search == null ? 0 : 1);
     var bar = 8 + marks * (21 + 2 * _pad(context, mark: true));
-    var title = _tools;
+    var title = nav.selected == Destination.ask ? _talk : _tools;
     for (final name in names) {
       bar +=
           _long(name, PhoneText.body.size, held) +
@@ -70,7 +71,10 @@ class WideTabs extends StatelessWidget {
         _long(name, 34, scale, weight: FontWeight.w700, tracking: -.95),
       );
     }
-    return (width - bar) / 2 - WideRoom.side(width) < title;
+    return (
+      bar: bar,
+      crowded: (width - bar) / 2 - WideRoom.side(width) < title,
+    );
   }
 
   @override
@@ -160,15 +164,9 @@ class _Tab extends StatelessWidget {
 }
 
 class WideMenu extends StatelessWidget {
-  const WideMenu(
-    this.nav, {
-    required this.name,
-    this.own = const [],
-    super.key,
-  });
+  const WideMenu(this.nav, {required this.name, super.key});
   final PrimaryBar nav;
   final String name;
-  final List<Widget> own;
 
   @override
   Widget build(BuildContext context) {
@@ -217,23 +215,6 @@ class WideMenu extends StatelessWidget {
                         Destination.authors,
                       ])
                         door(part, under: true),
-                  ],
-                  if (own.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        12,
-                        26,
-                        12,
-                        6,
-                      ),
-                      child: text(
-                        words.libraryCollections,
-                        PhoneText.note.size,
-                        weight: FontWeight.w600,
-                        color: Tones.of(context).secondary,
-                      ),
-                    ),
-                    ...own,
                   ],
                 ],
               ),

@@ -13,6 +13,7 @@ import '../../domain/task_state.dart' show taskRunning;
 import '../../domain/thinking.dart';
 import '../../domain/wire_values.dart' show items;
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/keyboard_drag.dart';
@@ -27,6 +28,7 @@ import '../i18n/language.dart';
 import '../page_top.dart';
 import '../thinking/lead.dart';
 import '../thinking/words.dart';
+import '../wide/column.dart';
 import 'desk.dart';
 import 'place.dart';
 
@@ -167,7 +169,9 @@ class _TurnsState extends State<Turns> {
         return false;
       }
       final busy = desk.focus.hasFocus || desk.hasDraft || desk.answering;
-      if (travel > 64 && at > 90 && !busy) desk.writing.value = false;
+      if (travel > 64 && at > 90 && !busy && !displayOf(context).roomy) {
+        desk.writing.value = false;
+      }
       if (travel < -28 || at < 24) desk.writing.value = true;
     }
     return false;
@@ -319,6 +323,7 @@ class _TurnsState extends State<Turns> {
                   box.maxHeight - widget.top - 14 - bottom,
                 );
                 scroll.within(room);
+                final side = WideColumn.side(context, most: WideColumn.words);
                 return AnswerRoom(
                   top: top,
                   bottom: bottom,
@@ -331,7 +336,7 @@ class _TurnsState extends State<Turns> {
                       keyboardDismissBehavior: KeyboardDrag.follows
                           ? ScrollViewKeyboardDismissBehavior.manual
                           : ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
+                      padding: EdgeInsets.fromLTRB(side, top, side, bottom),
                       itemCount: turns.length,
                       findChildIndexCallback: (key) {
                         final at = turns.indexWhere((turn) => turn.key == key);

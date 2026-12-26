@@ -8,12 +8,14 @@ import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
+import '../../ui/top_middle.dart';
 import '../../ui/wp_glyph.dart';
 import '../book_standing.dart';
 import '../composer/panels.dart' show pickHighlight;
 import '../i18n/language.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../wide/column.dart';
 import 'actions.dart';
 import 'cards.dart';
 import 'cover.dart';
@@ -119,7 +121,7 @@ class RoomPageState extends State<RoomPage> {
                   ),
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  slivers: [
+                  slivers: WideColumn.slivers(context, [
                     SliverToBoxAdapter(child: SizedBox(height: status)),
                     SliverToBoxAdapter(child: _subject(context)),
                     if (widget.room is BookRoom)
@@ -155,18 +157,22 @@ class RoomPageState extends State<RoomPage> {
                         (_, top) => SizedBox(height: top + DockRoom.rest),
                       ),
                     ),
-                  ],
+                  ]),
                 ),
               ),
             ),
-            PositionedDirectional(top: 6, start: 20, child: _back(context)),
+            PositionedDirectional(
+              top: 6,
+              start: WideColumn.side(context),
+              child: _back(context),
+            ),
             Positioned(
               top: 6,
-              left: 76,
-              right: 76,
+              left: WideColumn.side(context) + 56,
+              right: WideColumn.side(context) + 56,
               height: 46,
-              child: Center(
-                child: ArrivingTitle(
+              child: ClearOfMiddle(
+                ArrivingTitle(
                   under: PhoneChrome.statusOf(context) + 52,
                   SmallTitle(widget.room.name),
                 ),

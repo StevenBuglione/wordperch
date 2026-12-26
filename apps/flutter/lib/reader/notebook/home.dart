@@ -16,6 +16,7 @@ import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../settings/heading.dart';
 import '../settings/phone_ai.dart';
+import '../wide/column.dart';
 import 'covers.dart';
 import 'doors.dart';
 import 'kept_lines.dart';
@@ -125,11 +126,14 @@ class _NotesHomeState extends State<NotesHome> {
                   slivers: [
                     SliverToBoxAdapter(child: SizedBox(height: 74 + status)),
                     if (searching)
-                      ...foundNotes(
+                      ...WideColumn.slivers(
                         context,
-                        widget.search,
-                        page: widget.page,
-                        note: widget.note,
+                        foundNotes(
+                          context,
+                          widget.search,
+                          page: widget.page,
+                          note: widget.note,
+                        ),
                       )
                     else if (home == null || !shelf.settled)
                       _waiting(context)
@@ -148,8 +152,8 @@ class _NotesHomeState extends State<NotesHome> {
             ),
             Positioned(
               top: 6,
-              left: UiEdge.page,
-              right: UiEdge.page,
+              left: WideColumn.side(context),
+              right: WideColumn.side(context),
               child: TitleSearch(
                 title: PhoneTitle(w.appTabNotes, landscape: false),
                 name: w.appTabNotes,
@@ -184,7 +188,7 @@ class _NotesHomeState extends State<NotesHome> {
       if (shelf.unread)
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(UiEdge.page, 0, UiEdge.page, 18),
+            padding: EdgeInsets.fromLTRB(_edge(context), 0, _edge(context), 18),
             child: text(
               w.pagesUnread,
               15,
@@ -204,101 +208,111 @@ class _NotesHomeState extends State<NotesHome> {
         ),
         SliverToBoxAdapter(child: _said(context, home, book, empty: empty)),
       ],
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-        sliver: SliverList.list(
-          children: [
-            if (home.rest case final rest?)
-              SizedBox(width: double.infinity, child: NotesResting(rest)),
-            if (book == null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 26),
-                child: NotesPills(
-                  write: () => widget.write(null),
-                  writeLabel: w.pagesWrite,
-                ),
-              ),
-            AnimatedSize(
-              duration: motion(context, 260),
-              curve: curve,
-              alignment: Alignment.topCenter,
-              child: due == 0
-                  ? const SizedBox(width: double.infinity)
-                  : NotesRow(
-                      name: w.pagesWorth,
-                      detail: due == 1
-                          ? w.pagesWorthOne
-                          : w.pagesWorthMany(due),
-                      icon: Icons.history,
-                      run: () => unawaited(
-                        showPage<void>(
-                          context,
-                          CardRound(session.notebook, shelf.due),
-                        ),
-                      ),
-                    ),
-            ),
-            if (!empty)
-              NotesRow(
-                name: w.pagesAll,
-                detail: w.pagesAllDetail,
-                icon: Icons.highlight_outlined,
-                run: widget.older,
-              ),
-            if (shelf.desk.lastWay != null)
-              NotesRow(
-                name: w.notebookLookWay,
-                detail: w.pagesWayDetail,
-                icon: Icons.tune,
-                run: () => unawaited(
-                  showPage<void>(
-                    context,
-                    WayPage(
-                      widget.doors,
-                      book: book == null
-                          ? null
-                          : (id: book.book, title: book.title),
-                    ),
-                    allowSnapshotting: false,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-      if (home.recent.isNotEmpty) ...[
-        SliverToBoxAdapter(child: NotesHeading(w.pagesRecent)),
+      ...WideColumn.slivers(context, [
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-          sliver: SliverList.builder(
-            itemCount: home.recent.length,
-            itemBuilder: (context, i) {
-              final page = home.recent[i];
-              final from = home.books
-                  .where((book) => book.book == page.book)
-                  .firstOrNull
-                  ?.title;
-              return NotesRow(
-                name: pageTitle(w, page),
-                detail: page.kind == PageKind.book
-                    ? w.pagesWhole
-                    : [
-                        ?from,
-                        if (page.chapter case final chapter?)
-                          w.liveChapter(chapter),
-                        if (from == null && page.title.trim().isNotEmpty)
-                          page.preview,
-                      ].join(', '),
-                icon: pageIcon(page.kind),
-                trailing: sayDay(context, page.changed),
-                run: () => widget.page(page),
-              );
-            },
+          sliver: SliverList.list(
+            children: [
+              if (home.rest case final rest?)
+                SizedBox(width: double.infinity, child: NotesResting(rest)),
+              if (book == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 26),
+                  child: NotesPills(
+                    write: () => widget.write(null),
+                    writeLabel: w.pagesWrite,
+                  ),
+                ),
+              AnimatedSize(
+                duration: motion(context, 260),
+                curve: curve,
+                alignment: Alignment.topCenter,
+                child: due == 0
+                    ? const SizedBox(width: double.infinity)
+                    : NotesRow(
+                        name: w.pagesWorth,
+                        detail: due == 1
+                            ? w.pagesWorthOne
+                            : w.pagesWorthMany(due),
+                        icon: Icons.history,
+                        run: () => unawaited(
+                          showPage<void>(
+                            context,
+                            CardRound(session.notebook, shelf.due),
+                          ),
+                        ),
+                      ),
+              ),
+              if (!empty)
+                NotesRow(
+                  name: w.pagesAll,
+                  detail: w.pagesAllDetail,
+                  icon: Icons.highlight_outlined,
+                  run: widget.older,
+                ),
+              if (shelf.desk.lastWay != null)
+                NotesRow(
+                  name: w.notebookLookWay,
+                  detail: w.pagesWayDetail,
+                  icon: Icons.tune,
+                  run: () => unawaited(
+                    showPage<void>(
+                      context,
+                      WayPage(
+                        widget.doors,
+                        book: book == null
+                            ? null
+                            : (id: book.book, title: book.title),
+                      ),
+                      allowSnapshotting: false,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
-      ],
+        if (home.recent.isNotEmpty) ...[
+          SliverToBoxAdapter(child: NotesHeading(w.pagesRecent)),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+            sliver: SliverList.builder(
+              itemCount: home.recent.length,
+              itemBuilder: (context, i) {
+                final page = home.recent[i];
+                final from = home.books
+                    .where((book) => book.book == page.book)
+                    .firstOrNull
+                    ?.title;
+                return NotesRow(
+                  name: pageTitle(w, page),
+                  detail: page.kind == PageKind.book
+                      ? w.pagesWhole
+                      : [
+                          ?from,
+                          if (page.chapter case final chapter?)
+                            w.liveChapter(chapter),
+                          if (from == null && page.title.trim().isNotEmpty)
+                            page.preview,
+                        ].join(', '),
+                  icon: pageIcon(page.kind),
+                  trailing: sayDay(context, page.changed),
+                  run: () => widget.page(page),
+                );
+              },
+            ),
+          ),
+        ],
+      ]),
     ];
   }
+
+  static double _edge(BuildContext context) =>
+      WideColumn.side(context, most: WideColumn.reading);
+
+  static double _middle(BuildContext context, double own) =>
+      displayOf(context).roomy ? WideColumn.side(context, most: _worth) : own;
+
+  static const _worth = 520.0;
 
   Widget _said(
     BuildContext context,
@@ -320,7 +334,12 @@ class _NotesHomeState extends State<NotesHome> {
     ].join(', ');
     final line = telling ? worth.text : book.title;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(UiEdge.page, 26, UiEdge.page, 34),
+      padding: EdgeInsets.fromLTRB(
+        _middle(context, UiEdge.page),
+        26,
+        _middle(context, UiEdge.page),
+        34,
+      ),
       child: Column(
         children: [
           AnimatedSwitcher(
@@ -403,7 +422,12 @@ class _NotesHomeState extends State<NotesHome> {
     return SliverFillRemaining(
       hasScrollBody: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(44, 0, 44, 120),
+        padding: EdgeInsets.fromLTRB(
+          _middle(context, 44),
+          0,
+          _middle(context, 44),
+          120,
+        ),
         child: Center(
           child: !shelf.unread
               ? const CircularProgressIndicator.adaptive()
@@ -439,7 +463,12 @@ class _NotesHomeState extends State<NotesHome> {
     return SliverFillRemaining(
       hasScrollBody: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(30, 0, 30, 60),
+        padding: EdgeInsets.fromLTRB(
+          _middle(context, 30),
+          0,
+          _middle(context, 30),
+          60,
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

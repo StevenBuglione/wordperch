@@ -5,19 +5,20 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/faded_glass.dart';
-import '../../ui/pane_stack.dart';
 import '../../ui/paper_glow.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../chats/arriving.dart';
-import '../chats/line.dart';
 import '../chats/waiting.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
+import '../wide/column.dart';
 import 'book_tint.dart';
 import 'chips.dart';
 import 'desk.dart';
+import 'header.dart';
 import 'notice_room.dart';
 import 'panels.dart';
 import 'turns.dart';
@@ -96,7 +97,10 @@ class ChatPage extends StatelessWidget {
               child: ValueListenableBuilder(
                 valueListenable: desk.height,
                 builder: (context, height, _) {
-                  final bottom = height + 12 + safeBottom;
+                  final below = displayOf(context).roomy
+                      ? PhoneChrome.clearanceOf(context)
+                      : safeBottom;
+                  final bottom = height + 12 + below;
                   if (arriving != null) {
                     return const WaitingWords(top: header);
                   }
@@ -122,8 +126,8 @@ class ChatPage extends StatelessWidget {
             ),
             Positioned(
               top: 6,
-              left: 20,
-              right: 20,
+              left: WideColumn.side(context),
+              right: WideColumn.side(context),
               child: ValueListenableBuilder(
                 valueListenable: desk.roomy,
                 builder: (context, covered, head) => IgnorePointer(
@@ -137,7 +141,7 @@ class ChatPage extends StatelessWidget {
                     ),
                   ),
                 ),
-                child: _Header(
+                child: ChatHeader(
                   desk,
                   models: models,
                   back: back,
@@ -153,155 +157,6 @@ class ChatPage extends StatelessWidget {
         ),
       );
     },
-  );
-}
-
-class _Header extends StatelessWidget {
-  const _Header(
-    this.desk, {
-    required this.models,
-    this.showHistory,
-    this.back,
-    this.playing,
-    this.closes = false,
-  });
-  final bool closes;
-  final Widget? playing;
-  final ChatDesk desk;
-  final ValueChanged<BuildContext> models;
-  final VoidCallback? showHistory, back;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = Tones.of(context);
-    final arriving = ChatArrival.of(context)?.chat;
-    final title = arriving?.title ?? desk.chat.thread?['title'] as String?;
-    final model = desk.chat.selected;
-    final account = PhoneChrome.accountOf(context);
-    final name = model?.label ?? context.words.composerPickModel;
-    final talking = title != null && (arriving != null || !desk.empty);
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          if (back case final leave?)
-            GlassSurface(
-              child: circle(
-                closes ? context.words.commonClose : context.words.composerBack,
-                closes ? Icons.close : Icons.arrow_back_ios_new,
-                leave,
-                flat: true,
-                size: 46,
-              ),
-            )
-          else if (showHistory case final open?)
-            SharedPiece(
-              'chats',
-              lands: true,
-              child: GlassSurface(
-                child: circle(
-                  context.words.composerHistory,
-                  Icons.short_text_rounded,
-                  open,
-                  flat: true,
-                  size: 46,
-                ),
-              ),
-            ),
-          Expanded(
-            child: desk.unconnected
-                ? const SizedBox.shrink()
-                : Center(
-                    child: _Capsule(
-                      desk.empty && arriving == null,
-                      Builder(
-                        builder: (button) => Press(
-                          '${context.words.composerPickModel}, $name',
-                          () => models(button),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: BarTitle(
-                              most: talking ? 1.2 : 1.35,
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  if (talking)
-                                    ChatTitle(
-                                      arriving?.id ??
-                                          desk.chat.thread!['id'] as String,
-                                      title,
-                                      lands: true,
-                                    ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(
-                                        child: text(
-                                          name,
-                                          talking ? 13.5 : 17,
-                                          phone: talking
-                                              ? PhoneText.note
-                                              : null,
-                                          weight: talking
-                                              ? FontWeight.w500
-                                              : FontWeight.w600,
-                                          tracking: talking ? -.05 : -.3,
-                                          color: talking ? muted : white,
-                                          height: 1.2,
-                                          lines: 1,
-                                        ),
-                                      ),
-                                      gap(4),
-                                      WpGlyph(
-                                        Icons.expand_more,
-                                        size: talking ? 12 : 15,
-                                        color: tone.secondary,
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          grow: false,
-                          radius: UiCorner.group,
-                        ),
-                      ),
-                    ),
-                  ),
-          ),
-          if (playing case final now?) ...[now, if (!desk.empty) gap(8)],
-          if (desk.empty && playing != null)
-            const SizedBox.shrink()
-          else if (desk.empty && account != null)
-            account
-          else
-            GlassSurface(
-              child: circle(
-                context.words.composerFresh,
-                Icons.edit_square,
-                desk.fresh,
-                flat: true,
-                size: 46,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Capsule extends StatelessWidget {
-  const _Capsule(this.bare, this.child);
-  final bool bare;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 8),
-    child: bare
-        ? BesideGlass(child)
-        : GlassSurface(child: SizedBox(height: 46, child: child)),
   );
 }
 
@@ -368,13 +223,14 @@ class _Empty extends StatelessWidget {
         if (room < 48) return const SizedBox.shrink();
         final tight = room < 330;
         final large = MediaQuery.textScalerOf(context).scale(17) > 26;
+        final side = WideColumn.side(context, most: WideColumn.words);
         final cover = (room * .40).clamp(120.0, 230.0);
         final beside = tight && room >= 150 && box.maxWidth >= 480;
         final rows = desk.unconnected || desk.offline || (tight && !beside)
             ? const <(String, IconData, VoidCallback)>[]
             : starters(context);
         return Padding(
-          padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
+          padding: EdgeInsets.fromLTRB(side, top, side, bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

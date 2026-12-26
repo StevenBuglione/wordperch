@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/top_middle.dart';
 import '../dock_scroll.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
@@ -22,13 +23,14 @@ class WideFrame extends StatelessWidget {
     this.trailing,
     this.account,
     this.held,
+    this.composer,
     this.escape,
     super.key,
   });
   final PrimaryBar nav;
   final LibrarySession session;
   final Widget light, child;
-  final Widget? leading, trailing, account, held;
+  final Widget? leading, trailing, account, held, composer;
   final VoidCallback? escape;
 
   static const _bar = 48.0;
@@ -62,9 +64,9 @@ class WideFrame extends StatelessWidget {
     final menu = WideRoom.menuWidth(context);
     final start = open ? menu + WideRoom.inset : 0.0;
     final width = around.size.width - start;
-    final drop = !open && WideTabs.crowds(context, nav, foldable: room.besides)
-        ? WideTabs.height + 8
-        : 0.0;
+    final tabs = WideTabs.measure(context, nav, foldable: room.besides);
+    final drop = !open && tabs.crowded ? WideTabs.height + 8 : 0.0;
+    final held = composer == null ? this.held : null;
     return Material(
       type: MaterialType.transparency,
       child: LayoutBuilder(
@@ -111,7 +113,14 @@ class WideFrame extends StatelessWidget {
                           clearance:
                               below + foot + (held == null ? 0 : _bar + 14),
                           status: clock + pad + drop,
-                          child: child,
+                          backgroundInsets: EdgeInsetsDirectional.only(
+                            start: start,
+                            top: above + first + drop,
+                          ).resolve(Directionality.of(context)),
+                          child: TopMiddle(
+                            open || drop > 0 ? 0 : tabs.bar,
+                            child: child,
+                          ),
                         ),
                       ),
                     ),
@@ -158,6 +167,19 @@ class WideFrame extends StatelessWidget {
                           end: edge,
                           top: first + 5 + drop,
                           child: _turn(3, tool),
+                        ),
+                      if (composer case final field?)
+                        PositionedDirectional(
+                          start: start,
+                          width: width,
+                          top: first,
+                          bottom: foot,
+                          child: MediaQuery(
+                            data: around.copyWith(
+                              size: Size(width, around.size.height),
+                            ),
+                            child: _turn(5, field),
+                          ),
                         ),
                       if (held case final bar?)
                         PositionedDirectional(

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'faded_glass.dart';
 import 'riding_title.dart';
 import 'small_title.dart';
+import 'top_middle.dart';
 import 'typography.dart';
 
 class TopRow extends StatelessWidget {
@@ -68,7 +69,12 @@ class BarRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomMultiChildLayout(
-    delegate: _BarRowLayout(height, gap, Directionality.of(context)),
+    delegate: _BarRowLayout(
+      height,
+      gap,
+      Directionality.of(context),
+      TopMiddle.of(context),
+    ),
     children: [
       if (large case final large?)
         LayoutId(id: _Part.large, child: BesideGlass(large)),
@@ -86,32 +92,54 @@ class PlacedTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomSingleChildLayout(
-    delegate: _PlacedTitleLayout(start, end, Directionality.of(context)),
+    delegate: _PlacedTitleLayout(
+      start,
+      end,
+      Directionality.of(context),
+      TopMiddle.of(context),
+    ),
     child: title,
   );
 }
 
-double titleStart(double width, double start, double end, double title) {
+double titleRoom(double width, double start, double end, double middle) {
+  final room = width - start - end;
+  return math.max(
+    0,
+    middle == 0
+        ? room
+        : math.min(room, TopMiddle.beside(width, middle) - start),
+  );
+}
+
+double titleStart(
+  double width,
+  double start,
+  double end,
+  double title, [
+  double middle = 0,
+]) {
+  if (middle > 0) return start;
   final centred = (width - title) / 2;
   if (centred >= math.max(start, end)) return centred;
   return start == 0 ? 0 : start + (width - start - end - title) / 2;
 }
 
 class _PlacedTitleLayout extends SingleChildLayoutDelegate {
-  _PlacedTitleLayout(this.start, this.end, this.direction);
-  final double start, end;
+  _PlacedTitleLayout(this.start, this.end, this.direction, this.middle);
+  final double start, end, middle;
   final TextDirection direction;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
       BoxConstraints(
-        maxWidth: math.max(0, constraints.maxWidth - start - end),
+        maxWidth: titleRoom(constraints.maxWidth, start, end, middle),
         maxHeight: constraints.maxHeight,
       );
 
   @override
   Offset getPositionForChild(Size size, Size child) {
-    final left = titleStart(size.width, start, end, child.width);
+    final left = titleStart(size.width, start, end, child.width, middle);
     return Offset(
       direction == TextDirection.ltr ? left : size.width - left - child.width,
       (size.height - child.height) / 2,
@@ -120,14 +148,17 @@ class _PlacedTitleLayout extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_PlacedTitleLayout old) =>
-      old.start != start || old.end != end || old.direction != direction;
+      old.start != start ||
+      old.end != end ||
+      old.middle != middle ||
+      old.direction != direction;
 }
 
 enum _Part { leading, large, title, trailing }
 
 class _BarRowLayout extends MultiChildLayoutDelegate {
-  _BarRowLayout(this.height, this.gap, this.direction);
-  final double height, gap;
+  _BarRowLayout(this.height, this.gap, this.direction, this.middle);
+  final double height, gap, middle;
   final TextDirection direction;
 
   @override
@@ -173,11 +204,14 @@ class _BarRowLayout extends MultiChildLayoutDelegate {
     }
     final title = layoutChild(
       _Part.title,
-      BoxConstraints(maxWidth: room, maxHeight: size.height),
+      BoxConstraints(
+        maxWidth: titleRoom(size.width, start, end, middle),
+        maxHeight: size.height,
+      ),
     );
     place(
       _Part.title,
-      titleStart(size.width, start, end, title.width),
+      titleStart(size.width, start, end, title.width, middle),
       title,
       within(title),
     );
@@ -185,5 +219,8 @@ class _BarRowLayout extends MultiChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_BarRowLayout old) =>
-      old.height != height || old.gap != gap || old.direction != direction;
+      old.height != height ||
+      old.gap != gap ||
+      old.middle != middle ||
+      old.direction != direction;
 }

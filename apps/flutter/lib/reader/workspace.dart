@@ -92,6 +92,7 @@ import 'tv/dock.dart';
 import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
+import 'wide/composer_turn.dart';
 import 'wide/frame.dart';
 import 'wide/room.dart';
 import 'workspace_control.dart';
@@ -1328,7 +1329,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         history: showingHistory,
         toggleHistory: showHistory,
         safeBottom: widget.safeBottom,
-        raised: shelfPlayer(context) != null,
+        raised: shelfPlayer(context) != null && !displayOf(context).roomy,
         talk: (back) => ChatPage(
           hub.desk,
           active: selected == Destination.ask,
@@ -1566,26 +1567,41 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         onPopInvokedWithResult: (popped, _) {
           if (!popped) back();
         },
-        child: WideFrame(
-          nav: nav as PrimaryBar,
-          session: session,
-          account: account,
-          escape: stepBack,
-          light: WorkspaceLight(session, selected, homeScroll),
-          held: player == null
-              ? null
-              : StepAside(
-                  PlayerAside(
-                    session,
-                    player,
-                    home: selected == Destination.home,
+        child: ComposerTurn(
+          chats ? hub.desk.writing : null,
+          (writing) => WideFrame(
+            nav: nav as PrimaryBar,
+            session: session,
+            account: account,
+            escape: stepBack,
+            light: WorkspaceLight(session, selected, homeScroll),
+            composer: writing && selected == Destination.ask
+                ? ListenableBuilder(
+                    listenable: Listenable.merge([rooms, hub.desk, calling]),
+                    builder: (context, _) => ChatDock(
+                      hub.desk,
+                      active: true,
+                      safeBottom: 0,
+                      talk: hub.talk,
+                      live: hub.live,
+                    ),
+                  )
+                : null,
+            held: player == null
+                ? null
+                : StepAside(
+                    PlayerAside(
+                      session,
+                      player,
+                      home: selected == Destination.home,
+                    ),
+                    0,
                   ),
-                  0,
-                ),
-          child: CollectionChrome(
-            collectionBar,
-            removedBook: removedBook,
-            child: body,
+            child: CollectionChrome(
+              collectionBar,
+              removedBook: removedBook,
+              child: body,
+            ),
           ),
         ),
       );

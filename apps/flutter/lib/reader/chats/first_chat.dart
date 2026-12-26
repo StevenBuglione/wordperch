@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/discovery.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../i18n/language.dart';
+import '../wide/column.dart';
 import 'cover.dart';
 import 'dock_line.dart';
 import 'rooms.dart';
@@ -27,7 +29,11 @@ class _FirstChatState extends State<FirstChat> {
     final w = context.words;
     final tone = Tones.of(context);
     final large = MediaQuery.textScalerOf(context).scale(17) > 26;
-    final side = large ? 24.0 : 36.0;
+    final side = displayOf(context).roomy
+        ? WideColumn.side(context, most: 520)
+        : large
+        ? 24.0
+        : 36.0;
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
         controller: widget.scroll,
