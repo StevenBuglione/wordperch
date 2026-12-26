@@ -366,7 +366,7 @@ class _PageBody extends State<PageBody> {
                   if (kIsWeb && d.roomy)
                     (
                       context.words.composerCopyAnswer,
-                      Icons.copy_rounded,
+                      Icons.copy_outlined,
                       () =>
                           copyPassage(context, source, range, 0, source.length),
                     ),
