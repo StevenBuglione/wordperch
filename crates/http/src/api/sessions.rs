@@ -133,13 +133,15 @@ pub(super) fn reader_profile<S: Services>(
     token: &str,
     now: i64,
 ) -> wordperch_store::Result<reader::Profile> {
-    let (grant, permissions, library_available, username) = store.read(|db| -> wordperch_store::Result<_> {
-        let grant = S::AccountsLocal::profile(db, Some(token), now)?;
-        let permissions = S::AccountsPermissions::read(db, &grant.id)?;
-        let available = S::AccountsReader::source_for(db, &grant, now)?.is_some();
-        let username = S::AccountsLocal::username(db, &grant.id)?;
-        Ok((grant, permissions, (!available).then_some(false), username))
-    })?;
+    let (grant, permissions, library_available, username, helpers) =
+        store.read(|db| -> wordperch_store::Result<_> {
+            let grant = S::AccountsLocal::profile(db, Some(token), now)?;
+            let permissions = S::AccountsPermissions::read(db, &grant.id)?;
+            let available = S::AccountsReader::source_for(db, &grant, now)?.is_some();
+            let username = S::AccountsLocal::username(db, &grant.id)?;
+            let helpers = super::helpers::allowed::<S>(db, &grant.id).is_ok().then_some(true);
+            Ok((grant, permissions, (!available).then_some(false), username, helpers))
+        })?;
     if grant.renew {
         store.write(|tx| S::AccountsReader::renew(tx, &grant.digest, now))?;
     }
@@ -151,6 +153,7 @@ pub(super) fn reader_profile<S: Services>(
         word_perch_account: username.is_some().then_some(true),
         finish_account: username.is_none().then_some(true),
         username,
+        helpers,
         permissions,
     })
 }

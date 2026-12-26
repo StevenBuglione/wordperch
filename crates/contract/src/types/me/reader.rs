@@ -49,6 +49,12 @@ pub struct Reader {
         description = "True until this reader has a WordPerch username and password of their own"
     )]
     pub finish_account: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "True where this reader can have helpers. Left out once an administrator turned them off"
+    )]
+    pub helpers: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

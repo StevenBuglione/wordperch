@@ -18461,6 +18461,7 @@ final class Reader {
     this.wordPerchAccount,
     this.username,
     this.finishAccount,
+    this.helpers,
   });
 
   factory Reader.fromJson(Json json) => Reader(
@@ -18472,6 +18473,7 @@ final class Reader {
     wordPerchAccount: switch (json['wordPerchAccount']) { null => null, final v => v as bool },
     username: switch (json['username']) { null => null, final v => v as String },
     finishAccount: switch (json['finishAccount']) { null => null, final v => v as bool },
+    helpers: switch (json['helpers']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -18482,6 +18484,7 @@ final class Reader {
   final bool? wordPerchAccount;
   final String? username;
   final bool? finishAccount;
+  final bool? helpers;
 
   Json toJson() => {
     'id': id,
@@ -18492,6 +18495,7 @@ final class Reader {
     if (wordPerchAccount != null) 'wordPerchAccount': wordPerchAccount!,
     if (username != null) 'username': username!,
     if (finishAccount != null) 'finishAccount': finishAccount!,
+    if (helpers != null) 'helpers': helpers!,
   };
 }
 

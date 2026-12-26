@@ -1551,6 +1551,15 @@
     "/api/v2/me/inbox": {
       "get": {
         "operationId": "readerInbox",
+        "parameters": [
+          {
+            "name": "helpers",
+            "in": "query",
+            "required": false,
+            "description": "The app knows news of the kind `helper`. Without it a helper's message comes as `admin`",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "responses": {
           "200": {
             "description": "The reader's news, newest first",
@@ -5958,6 +5967,15 @@
     "/api/v2/display/me/inbox": {
       "get": {
         "operationId": "displayInbox",
+        "parameters": [
+          {
+            "name": "helpers",
+            "in": "query",
+            "required": false,
+            "description": "The app knows news of the kind `helper`. Without it a helper's message comes as `admin`",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "responses": {
           "200": {
             "description": "The reader's news, newest first",
@@ -21980,6 +21998,10 @@
           "finishAccount": {
             "type": "boolean",
             "description": "True until this reader has a WordPerch username and password of their own"
+          },
+          "helpers": {
+            "type": "boolean",
+            "description": "True where this reader can have helpers. Left out once an administrator turned them off"
           }
         }
       },

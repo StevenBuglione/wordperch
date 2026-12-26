@@ -130,7 +130,7 @@ pub(super) fn tells(creation: &Creation) -> bool {
     thens.into_iter().any(|then| matches!(then.does, Deed::Message { .. }))
 }
 
-pub(super) fn allowed<S: Services>(db: &Connection, principal: &str) -> Result<()> {
+pub(in crate::api) fn allowed<S: Services>(db: &Connection, principal: &str) -> Result<()> {
     if S::Helpers::server_off(db)? || S::Helpers::reader(db, principal)?.off {
         return Err(Error::Failure("helpers_off"));
     }

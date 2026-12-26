@@ -10,6 +10,7 @@ mod told;
 mod writing;
 
 pub(super) use home::on_home;
+pub(super) use pages::allowed;
 #[cfg(test)]
 pub(super) use timer::round;
 pub(super) use timer::spawn;

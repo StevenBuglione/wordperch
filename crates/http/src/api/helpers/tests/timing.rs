@@ -3,7 +3,6 @@ use wordperch_store::now;
 
 use super::super::timer::round;
 use super::{PATH, Shelves, ids};
-use crate::api::signed_in::tests::From;
 
 impl Shelves {
     fn next(&self) -> i64 {
@@ -19,12 +18,9 @@ impl Shelves {
     }
 
     async fn messages(&self) -> Vec<Value> {
-        let linked = &self.stocked.linked;
-        let all = linked
-            .house
-            .inbox(From::App("phone", "Test phone"), &linked.cookie)
-            .await;
-        all.into_iter().filter(|item| item["kind"] == "helper").collect()
+        let inbox = self.done("GET", "me/inbox?helpers=true", Value::Null).await;
+        let all = inbox["items"].as_array().unwrap().iter();
+        all.filter(|item| item["kind"] == "helper").cloned().collect()
     }
 }
 
@@ -43,6 +39,11 @@ async fn a_due_helper_runs_once_and_tells_its_reader() {
     let page = shelves.done("GET", &format!("{PATH}/{id}"), Value::Null).await;
     assert_eq!(ids(&page["card"])[0], ids(&promised["card"])[0]);
     let told = shelves.messages().await;
+    let older = shelves.done("GET", "me/inbox", Value::Null).await;
+    assert_eq!(
+        (&older["items"][0]["kind"], older["items"][0].get("helperId")),
+        (&json!("admin"), None)
+    );
     assert_eq!(told.len(), 1);
     assert_eq!(
         (&told[0]["helperId"], &told[0]["title"]),

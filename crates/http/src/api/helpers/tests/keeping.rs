@@ -189,9 +189,11 @@ async fn an_admin_turns_helpers_off_and_sees_only_their_cost() {
     assert_eq!((everybody.status, &everybody.body["on"]), (200, &json!(false)));
     let (status, body) = shelves.ask("GET", &own, Value::Null).await;
     assert_eq!((status, &body["code"]), (403, &json!("helpers_off")));
+    assert_eq!(shelves.done("GET", "me", Value::Null).await.get("helpers"), None);
     assert_eq!(shelves.ask("GET", PATH, Value::Null).await.0, 403);
 
     house.call("PUT", "admin/helpers", &owner, json!({ "on": true })).await;
+    assert_eq!(shelves.done("GET", "me", Value::Null).await["helpers"], true);
     let ada = &shelves.stocked.ada;
     house
         .call("PUT", "admin/helpers", &owner, json!({ "reader": ada, "on": false }))

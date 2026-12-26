@@ -24,7 +24,7 @@ async fn a_helper_runs_on_books_that_came_from_the_reader_alone() {
     let page = home.get(&home.ada, &own).await;
     let picked = &page["card"]["books"][0];
     assert_eq!(picked["title"], "The Lantern Road", "{added} {page}");
-    let told = home.get(&home.ada, "me/inbox").await;
+    let told = home.get(&home.ada, "me/inbox?helpers=true").await;
     let mut told = told["items"].as_array().unwrap().iter();
     assert!(told.any(|item| item["kind"] == "helper"));
 }

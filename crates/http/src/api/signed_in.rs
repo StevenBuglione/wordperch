@@ -35,7 +35,7 @@ use super::account::{Call, Private, Stop, finish, no_content, ok, untrusted};
 use super::account_changes::{self, Change};
 use super::admin_access::{confirmed, password_guards};
 use super::sign_in::READER_COOKIE;
-use super::support::{cookie, error, header};
+use super::support::{cookie, error, header, query};
 use crate::Services;
 
 const DISPLAY_COOKIE: &str = "wordperch-display";
@@ -43,6 +43,7 @@ const KIND: &str = "x-wordperch-device-kind";
 const NAME: &str = "x-wordperch-device-name";
 const REMEMBERED: usize = 4096;
 pub(super) const SECURITY: &str = "security";
+const HELPER: &str = "helper";
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -399,6 +400,7 @@ impl Told {
 pub(super) struct Notices {
     named: bool,
     acts: bool,
+    helpers: bool,
 }
 
 impl Notices {
@@ -406,6 +408,7 @@ impl Notices {
         Self {
             named: parts.headers.contains_key(KIND),
             acts: !display && !super::script_keys::carried(parts),
+            helpers: query(&parts.uri, "helpers").as_deref() == Some("true"),
         }
     }
 
@@ -416,6 +419,12 @@ impl Notices {
         mut inbox: Inbox,
         now: i64,
     ) -> wordperch_store::Result<Inbox> {
+        if !self.helpers {
+            for item in inbox.items.iter_mut().filter(|item| item.kind == HELPER) {
+                item.helper_id = None;
+                "admin".clone_into(&mut item.kind);
+            }
+        }
         if !inbox.items.iter().any(|item| item.kind == SECURITY) {
             return Ok(inbox);
         }

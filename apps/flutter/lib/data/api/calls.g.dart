@@ -368,8 +368,8 @@ final class ApiCalls {
     return _decode(() => ExportLink.fromJson(_json(reply) as Json));
   }
 
-  Future<Inbox> readerInbox({String? reader}) async {
-    final reply = await api.call(Operation.readerInbox, reader: reader);
+  Future<Inbox> readerInbox({String? helpers, String? reader}) async {
+    final reply = await api.call(Operation.readerInbox, query: {'helpers': ?helpers}, reader: reader);
     return _decode(() => Inbox.fromJson(_json(reply) as Json));
   }
 
@@ -1354,8 +1354,8 @@ final class ApiCalls {
     return _decode(() => FeedbackItem.fromJson(_json(reply) as Json));
   }
 
-  Future<Inbox> displayInbox({String? reader}) async {
-    final reply = await api.call(Operation.displayInbox, reader: reader);
+  Future<Inbox> displayInbox({String? helpers, String? reader}) async {
+    final reply = await api.call(Operation.displayInbox, query: {'helpers': ?helpers}, reader: reader);
     return _decode(() => Inbox.fromJson(_json(reply) as Json));
   }
 
