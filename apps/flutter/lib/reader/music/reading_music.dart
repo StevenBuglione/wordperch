@@ -476,7 +476,9 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
       case MusicSignal.play ||
               MusicSignal.pause ||
               MusicSignal.toggle ||
-              MusicSignal.next
+              MusicSignal.next ||
+              MusicSignal.back ||
+              MusicSignal.ahead
           when r.showsItself:
         return;
       case MusicSignal.interrupted:
@@ -501,7 +503,9 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
       case MusicSignal.ended ||
           MusicSignal.failed ||
           MusicSignal.waiting ||
-          MusicSignal.sounding:
+          MusicSignal.sounding ||
+          MusicSignal.back ||
+          MusicSignal.ahead:
         return;
     }
   }
@@ -561,6 +565,8 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
       play: words.play,
       pause: words.pause,
       heading: words.heading,
+      back: null,
+      ahead: null,
     ));
   }
 

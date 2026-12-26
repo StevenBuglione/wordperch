@@ -30,7 +30,7 @@ Future<void> playBook(
   final look = StyleScope.of(context)?.settings;
   if (copy == null || door == null || look == null) return;
   final words = context.words, display = displayOf(context);
-  final outside = (
+  final under = (
     next: words.musicNext,
     play: words.musicPlay,
     pause: words.musicPause,
@@ -63,14 +63,21 @@ Future<void> playBook(
       () => opened.chapterIn(words) ?? opened.title,
       () => opened.cover(_artwork),
     ),
-    outside,
+    (
+      chapter: () => opened.chapterIn(words),
+      play: words.readerChromePlay,
+      pause: words.readerPlaybackPause,
+      back: words.remoteBackSeconds,
+      ahead: words.listenAheadSeconds,
+      heading: words.musicTitle,
+    ),
   );
   if (accompany && !session.offline) {
     ReadingMusic(
       session,
       opened,
       opened.id,
-      words: outside,
+      words: under,
       screenReader: screenReader,
       unlocked: unlocked,
     );

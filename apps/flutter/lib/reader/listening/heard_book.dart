@@ -60,6 +60,8 @@ mixin HeardBook implements Listenable {
   void pause();
 
   HeardMoves get moves;
+  int get backBy => 15;
+  int get aheadBy => 15;
   void skip(int sign);
   void jump(double seconds);
 

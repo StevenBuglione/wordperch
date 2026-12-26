@@ -78,6 +78,8 @@ final class PlaybackBridge {
     Self.showing = true
     center.nowPlayingInfo = info
     listen()
+    remote.skipBackwardCommand.preferredIntervals = [item["back"] as? NSNumber ?? 15]
+    remote.skipForwardCommand.preferredIntervals = [item["ahead"] as? NSNumber ?? 15]
     remote.changePlaybackPositionCommand.isEnabled = duration != nil
     return true
   }
@@ -95,8 +97,6 @@ final class PlaybackBridge {
 
   private func listen() {
     guard targets.isEmpty else { return }
-    remote.skipForwardCommand.preferredIntervals = [15]
-    remote.skipBackwardCommand.preferredIntervals = [15]
     on(remote.playCommand) { _ in ("play", nil) }
     on(remote.pauseCommand) { _ in ("pause", nil) }
     on(remote.togglePlayPauseCommand) { _ in ("toggle", nil) }

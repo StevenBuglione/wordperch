@@ -43,7 +43,8 @@ class RecordedBook extends ChangeNotifier
        ) {
     this.output
       ..onSignal = _signal
-      ..onPlace = _place;
+      ..onPlace = _place
+      ..onSeek = _seekTo;
     _open(book.audiobook.place);
     _life = AppLifecycleListener(onResume: () => unawaited(_look()));
   }
@@ -62,7 +63,6 @@ class RecordedBook extends ChangeNotifier
     shelved: shelved,
   );
 
-  static const _back = 15, _forward = 30;
   static const recordedRates = [.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0];
   static const saveEvery = Duration(seconds: 30);
   static const slow = Duration(milliseconds: 1200);
@@ -133,7 +133,9 @@ class RecordedBook extends ChangeNotifier
   @override
   HeardMoves get moves => HeardMoves.seconds;
   @override
-  void skip(int sign) => jump((sign < 0 ? -_back : _forward).toDouble());
+  int get aheadBy => 30;
+  @override
+  void skip(int sign) => jump((sign < 0 ? -backBy : aheadBy).toDouble());
   @override
   void jump(double seconds) =>
       _go(recording.moved(_at, (seconds * 1000).round()));
@@ -387,9 +389,18 @@ class RecordedBook extends ChangeNotifier
         _answer(plays: true);
       case MusicSignal.toggle:
         _answer(plays: !_on);
+      case MusicSignal.back:
+        skip(-1);
+      case MusicSignal.ahead:
+        skip(1);
       case MusicSignal.next || MusicSignal.waiting || MusicSignal.sounding:
         return;
     }
+  }
+
+  void _seekTo(double seconds) {
+    final whole = timeAt()?.whole.inMilliseconds ?? 0;
+    if (whole > 0) seek((seconds * 1000 * rate / whole).clamp(0, 1));
   }
 
   void _answer({required bool plays}) {
@@ -588,7 +599,7 @@ class RecordedBook extends ChangeNotifier
     if (canCarryOn) toggle();
   }
 
-  void showOutside(NowPlaying Function() surface, MusicWords words) =>
+  void showOutside(NowPlaying Function() surface, OutsideWords words) =>
       _outside.open(surface, words);
 
   void _notify() {

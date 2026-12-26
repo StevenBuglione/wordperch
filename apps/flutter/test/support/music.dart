@@ -66,6 +66,8 @@ class FakeOutput implements MusicOutput {
   void Function(MusicSignal signal)? onSignal;
   @override
   void Function(double seconds, double? length)? onPlace;
+  @override
+  void Function(double seconds)? onSeek;
 
   String? get song => sounds.lastOrNull?.pathSegments.reversed.elementAt(1);
   void signal(MusicSignal signal) => onSignal?.call(signal);

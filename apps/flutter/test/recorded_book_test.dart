@@ -275,9 +275,11 @@ void main() {
   ) async {
     final (book, ear) = await openRecording(AudiobookServer());
     book.showOutside(() => throw StateError('only on iPhone'), (
-      next: 'Next',
+      chapter: () => book.shortIn(const ReaderStrings('en')),
       play: 'Play',
       pause: 'Pause',
+      back: 'Back 15 seconds',
+      ahead: 'Forward 30 seconds',
       heading: 'Listening',
     ));
     await t.pump();
@@ -287,8 +289,16 @@ void main() {
     ear.hear(10);
     expect(
       (ear.shown?.title, ear.shown?.seconds, ear.shown?.length),
-      ('The Night Ferry', 5.0, 15.0),
+      ('Chapter 1', 5.0, 15.0),
     );
+    expect(ear.shown?.artist, 'The Night Ferry');
+    expect(ear.shown?.back, 'Back 15 seconds');
+    ear.signal(MusicSignal.back);
+    expect(ear.shown?.seconds, 0);
+    ear.onSeek!(14);
+    expect(ear.shown?.seconds, closeTo(14, .01));
+    ear.signal(MusicSignal.ahead);
+    expect(book.chapterHere, 1);
     book.pause();
     expect(ear.shown?.playing, isFalse);
     book.dispose();

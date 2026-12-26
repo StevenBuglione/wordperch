@@ -34,6 +34,8 @@ class _Ear implements MusicOutput {
   void Function(MusicSignal signal)? onSignal;
   @override
   void Function(double seconds, double? length)? onPlace;
+  @override
+  void Function(double seconds)? onSeek;
 
   void hear(double seconds) => onPlace?.call(at = seconds, null);
 

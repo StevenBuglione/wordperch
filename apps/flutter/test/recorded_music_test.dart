@@ -12,6 +12,14 @@ import 'support/audiobook.dart';
 import 'support/music.dart';
 
 const _words = (next: 'Next', play: 'Play', pause: 'Pause', heading: 'Music');
+final _outside = (
+  chapter: () => null as String?,
+  play: 'Play',
+  pause: 'Pause',
+  back: 'Back',
+  ahead: 'On',
+  heading: 'Music',
+);
 
 class _Rig {
   _Rig(this.t, this.replies, this.session, this.book, this.ear, this.music);
@@ -41,7 +49,7 @@ class _Rig {
       return outputs.last;
     };
     final (book, ear) = await openRecording(AudiobookServer());
-    book.showOutside(() => throw StateError('no lock screen'), _words);
+    book.showOutside(() => throw StateError('no lock screen'), _outside);
     final music = ReadingMusic(session, book, book.id, words: _words);
     final rig = _Rig(t, replies, session, book, ear, music);
     addTearDown(() {

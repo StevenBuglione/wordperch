@@ -31,6 +31,8 @@ class WebMusic implements MusicOutput {
   void Function(MusicSignal signal)? onSignal;
   @override
   void Function(double seconds, double? length)? onPlace;
+  @override
+  void Function(double seconds)? onSeek;
 
   bool _adjusts() {
     _element.volume = .5;
@@ -98,6 +100,7 @@ class WebMusic implements MusicOutput {
   void dispose() {
     onSignal = null;
     onPlace = null;
+    onSeek = null;
     clear();
   }
 }

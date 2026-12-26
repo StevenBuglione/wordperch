@@ -142,7 +142,7 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
         listening = false
     }
 
-    private fun tell(name: String) = channel.invokeMethod(name, emptyMap<String, Any>())
+    private fun tell(name: String, values: Map<String, Any> = emptyMap()) = channel.invokeMethod(name, values)
 
     fun dispose() {
         channel.setMethodCallHandler(null)

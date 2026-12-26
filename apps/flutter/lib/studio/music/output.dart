@@ -12,6 +12,8 @@ class SampleOutput implements MusicOutput {
   @override
   void Function(double seconds, double? length)? onPlace;
   @override
+  void Function(double seconds)? onSeek;
+  @override
   bool get adjusts => true;
 
   @override
@@ -63,5 +65,6 @@ class SampleOutput implements MusicOutput {
     clear();
     onSignal = null;
     onPlace = null;
+    onSeek = null;
   }
 }
