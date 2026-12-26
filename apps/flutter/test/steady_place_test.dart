@@ -31,7 +31,7 @@ class _Files implements BookFiles {
 class _Server {
   int section = 0, offset = 0, revision = 1;
   String by = 'Phone';
-  int saves = 0;
+  int saves = 0, asked = 0;
   bool away = false;
 
   void tv(int chapter, int at) {
@@ -106,6 +106,7 @@ class _Server {
     Uri.parse('https://example.test'),
     client: MockClient((request) async {
       final path = request.url.path;
+      asked++;
       if (away) throw http.ClientException('no network');
       if (path.endsWith('/prepare')) {
         return _json({
@@ -185,6 +186,46 @@ void main() {
     expect(server.place, ('a', 500));
     await wait(tester, SteadyPlace.often * 3);
     expect(server.saves, 1, reason: 'a book lying open is not saved again');
+  });
+
+  phone('a paused book asks the server for nothing', (tester, server, r) async {
+    r.speaking.value = true;
+    r.spoken(700);
+    await wait(tester, SteadyPlace.often);
+    r.speaking.value = false;
+    await wait(tester, SteadyPlace.rest);
+    expect((server.place, server.saves), (('a', 700), 1));
+    final asked = server.asked;
+    await wait(tester, SteadyPlace.often * 6);
+    expect(server.asked, asked, reason: 'a minute of pause');
+    r.spoken(700);
+    r.seek(700);
+    await wait(tester, SteadyPlace.often * 3);
+    expect(server.asked, asked, reason: 'the place was named but never moved');
+    r.seek(900);
+    r.seek(700);
+    await wait(tester, SteadyPlace.often * 3);
+    expect(server.asked, asked, reason: 'looked ahead and came back');
+    r.seek(701);
+    await wait(tester, SteadyPlace.rest);
+    expect((server.place, server.asked), (('a', 701), asked + 1));
+  });
+
+  phone('listening for a minute saves once every ten seconds', (
+    tester,
+    server,
+    r,
+  ) async {
+    r.speaking.value = true;
+    final asked = server.asked;
+    for (var at = 1; at <= 60; at++) {
+      r.spoken(at * 10);
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(server.saves, inInclusiveRange(5, 6));
+    expect(server.asked - asked, server.saves, reason: 'and nothing beside it');
+    r.speaking.value = false;
+    await wait(tester, SteadyPlace.rest);
   });
 
   phone('a place read without a network arrives when the network is back', (

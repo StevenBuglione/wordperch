@@ -29,9 +29,21 @@ class SteadyPlace {
     if (!point.moving) _rest = Timer(rest, () => unawaited(keep()));
   }
 
+  bool get _known {
+    final journal = reader.journal;
+    final place = journal.saved ?? journal.initial;
+    return journal.remote == null &&
+        place?.href == reader.href &&
+        place?.offset == reader.offset;
+  }
+
   Future<void> keep() async {
     if (_closed || _busy) return;
-    if (reader.saving.unsent) reader.changed = true;
+    if (reader.saving.unsent) {
+      reader.changed = true;
+    } else if (reader.changed && _known) {
+      reader.changed = false;
+    }
     if (!reader.changed) return;
     _busy = true;
     try {
