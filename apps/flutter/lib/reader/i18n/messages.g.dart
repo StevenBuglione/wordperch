@@ -6771,6 +6771,7 @@ class ReaderStrings {
   String get talkAllow => _language == 'es' ? "Permitir y usar" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ åñđ ûšé ŏñé⟧" : "Allow and use";
   String talkAlsoTurnOn(Object? v1) => _language == 'es' ? "También puedes activar $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû çåñ ţûŕñ öñ $v1 ţöö ŏñé ţŵ⟧" : "You can turn on $v1 too";
   String get talkAnswer => _language == 'es' ? "Responder" : kDebugMode && _language == 'en-XA' ? "⟦Åñšŵéŕ ŏñ⟧" : "Answer";
+  String talkAnsweredBy(Object? v1) => _language == 'es' ? "Las preguntas sobre tus libros las responde tu cuenta de $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ǫûéšţîöñš åƀöûţ ýöûŕ ƀööķš åŕé åñšŵéŕéđ ƀý ýöûŕ $v1 åççöûñţ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Questions about your books are answered by your $v1 account.";
   String get talkChoose => _language == 'es' ? "Elegir" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé ŏñ⟧" : "Choose";
   String talkNeedsAccount(Object? v1) => _language == 'es' ? "Necesita tu cuenta de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñééđš ýöûŕ $v1 åççöûñţ ŏñé ţŵ⟧" : "Needs your $v1 account";
   String talkNeedsConsent(Object? v1) => _language == 'es' ? "Pregunta antes de enviar tu voz a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åšķš ƀéƒöŕé šéñđîñĝ ýöûŕ ʋöîçé ţö $v1 ŏñé ţŵŏ ţĥ⟧" : "Asks before sending your voice to $v1";

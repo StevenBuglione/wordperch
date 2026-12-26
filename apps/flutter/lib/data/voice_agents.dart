@@ -80,7 +80,16 @@ class VoiceDesk {
   final Api api;
   final String reader;
   VoiceAgents offer;
+  String? thread;
   bool switches = true;
+
+  Map<String, String> get _chat => {'thread': ?thread};
+
+  Future<void> continues(String? chat) async {
+    if (chat == thread) return;
+    thread = chat;
+    if (offer.agents.any((agent) => agent.answeredBy != null)) await refresh();
+  }
 
   static Future<VoiceDesk> open(Api api, String reader) async {
     final desk = VoiceDesk(api, reader, const VoiceAgents(agents: []));
@@ -95,7 +104,9 @@ class VoiceDesk {
 
   Future<VoiceAgents> refresh() async {
     try {
-      offer = _told(await api.get(Operation.getMeVoiceAgents, reader: reader));
+      offer = _told(
+        await api.get(Operation.getMeVoiceAgents, query: _chat, reader: reader),
+      );
       switches = true;
       return offer;
     } on ApiFailure catch (e) {
@@ -150,6 +161,7 @@ class VoiceDesk {
     await api.get(
       Operation.setMeVoiceAgent,
       path: {'agent': agent.id},
+      query: _chat,
       reader: reader,
       body: VoiceAgentChange(
         allowed: allowed,
