@@ -8,6 +8,7 @@ mod support {
 
 mod claude_harness {
     mod image;
+    mod kept_check;
     mod plan;
     mod refusals;
     mod sign_in;
@@ -272,6 +273,7 @@ async fn explain_returns_a_grounded_answer_from_the_readers_plan() {
     assert_eq!(provider.run(unknown).await.unwrap_err().problem, Problem::Unsupported);
     let bob = TaskRequest::new("bob", "explain", vec![PASSAGE.to_owned()]);
     assert_eq!(provider.run(bob).await.unwrap_err().problem, Problem::SignedOut);
+    let provider = world.provider();
     world.status(true, "console");
     let other = TaskRequest::new("ann", "explain", vec![PASSAGE.to_owned()]);
     assert_eq!(provider.run(other).await.unwrap_err().problem, Problem::Account);

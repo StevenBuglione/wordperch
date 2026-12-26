@@ -71,9 +71,31 @@ async fn finish<T>(
 
 pub async fn account(program: &Program, times: &Times) -> Result<AccountState, ClaudeFailure> {
     let arguments = arguments(program.harness.spec.account.as_ref(), Values::default())?;
+    let check = program
+        .known()
+        .map(|known| (known, known.begin(&program.sha256, &program.plugin())));
     let run = program.start(Step::Status, &arguments).await?;
     let state = harness::account(&program.harness, driven(program, &run), times.status).await;
-    finish(&run, times.status, state).await
+    let state = finish(&run, times.status, state).await;
+    match (check, &state) {
+        (Some((known, check)), Ok(AccountState::Connected)) => known.keep(check),
+        (Some((known, _)), _) => known.forget(),
+        (None, _) => {}
+    }
+    state
+}
+
+fn known_to_be_connected(program: &Program) -> bool {
+    let known = program.known();
+    known.is_some_and(|known| known.connected(&program.sha256, &program.plugin()))
+}
+
+async fn looked_connected(program: &Program, times: &Times) -> Result<(), ClaudeFailure> {
+    match account(program, times).await? {
+        AccountState::Connected => Ok(()),
+        AccountState::SignedOut => Err(ClaudeFailure::new(ClaudeProblem::SignedOut)),
+        AccountState::OtherAccount => Err(ClaudeFailure::new(ClaudeProblem::Account)),
+    }
 }
 
 pub async fn sign_out(program: &Program, times: &Times) -> Result<AccountState, ClaudeFailure> {
@@ -103,11 +125,29 @@ pub async fn answer(
     asked: Asked,
     listener: &dyn Listener,
 ) -> Result<harness::Answer, ClaudeFailure> {
-    match account(program, times).await? {
-        AccountState::Connected => {}
-        AccountState::SignedOut => return Err(ClaudeFailure::new(ClaudeProblem::SignedOut)),
-        AccountState::OtherAccount => return Err(ClaudeFailure::new(ClaudeProblem::Account)),
+    let kept = known_to_be_connected(program);
+    if !kept {
+        looked_connected(program, times).await?;
     }
+    let answered = asked_of(program, model, asked, listener).await;
+    let Err(problem) = answered else {
+        return answered;
+    };
+    if let Some(known) = program.known() {
+        known.forget();
+    }
+    if kept && problem.problem != ClaudeProblem::Cancelled {
+        looked_connected(program, times).await?;
+    }
+    Err(problem)
+}
+
+async fn asked_of(
+    program: &Program,
+    model: &str,
+    asked: Asked,
+    listener: &dyn Listener,
+) -> Result<harness::Answer, ClaudeFailure> {
     let values = Values {
         model: Some(model),
         instructions: Some(&asked.instructions),

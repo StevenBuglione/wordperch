@@ -12,6 +12,7 @@ use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_harness_api::Loaded;
 
+use super::checks::{Changing, Known, Plugin};
 use super::stream::{CREDENTIALS_LIMIT, CredentialsReport};
 use super::{BINARY, ClaudeFailure, ClaudeProblem, LABEL, LAUNCH, LAUNCH_LABEL, PROVIDER};
 use crate::pattern::Pattern;
@@ -114,6 +115,7 @@ pub struct ClaudeContainers {
     runs: Option<Arc<AgentRuns>>,
     fixed: Option<String>,
     direct: Vec<String>,
+    known: Option<Known>,
 }
 
 impl std::fmt::Debug for ClaudeContainers {
@@ -141,12 +143,19 @@ impl ClaudeContainers {
             runs,
             fixed: None,
             direct: Vec::new(),
+            known: None,
         })
     }
 
     #[must_use]
     pub fn reaching(mut self, address: &str) -> Self {
         self.direct = vec![address.to_owned()];
+        self
+    }
+
+    #[must_use]
+    pub(super) fn knowing(mut self, known: Known) -> Self {
+        self.known = Some(known);
         self
     }
 
@@ -267,13 +276,14 @@ impl ClaudeContainers {
     }
 
     async fn settle(&self, volume: &str, report: &CredentialsReport) {
-        let Some(runs) = &self.runs else {
-            let _ = self.write_back(volume, report).await;
-            return;
-        };
-        match report.problem() {
-            Some(problem) => runs.credentials(PROVIDER, CredentialsOutcome::Rejected, Some(problem)),
-            None => runs.credentials(PROVIDER, self.write_back(volume, report).await, None),
+        let outcome = self.write_back(volume, report).await;
+        if outcome != CredentialsOutcome::Refreshed
+            && let Some(known) = &self.known
+        {
+            known.forget();
+        }
+        if let Some(runs) = &self.runs {
+            runs.credentials(PROVIDER, outcome, report.problem());
         }
     }
 
@@ -423,6 +433,14 @@ impl std::fmt::Debug for Program {
     }
 }
 
+fn until_it_ends(changing: Changing, process: &Arc<ContainerProcess>) {
+    let process = Arc::clone(process);
+    tokio::spawn(async move {
+        process.wait().await;
+        drop(changing);
+    });
+}
+
 async fn settle(settled: Option<watch::Receiver<bool>>) {
     if let Some(mut settled) = settled {
         drop(settled.wait_for(|done| *done).await);
@@ -438,9 +456,21 @@ impl Program {
         }
     }
 
+    pub(super) fn plugin(&self) -> Plugin {
+        Arc::<Loaded>::clone(&self.harness)
+    }
+
+    pub(super) fn known(&self) -> Option<&Known> {
+        self.containers.known.as_ref()
+    }
+
     pub async fn start(&self, step: Step, arguments: &[String]) -> Result<ClaudeRun, ClaudeFailure> {
         let kind = step.name();
+        let changing = self.known().filter(|_| step.writes()).map(Known::changing);
         let started = self.containers.start(&self.sha256, &self.volume, step, arguments).await;
+        if let (Some(changing), Ok(run)) = (changing, &started) {
+            until_it_ends(changing, run.process());
+        }
         let Some(runs) = &self.runs else {
             return started;
         };
