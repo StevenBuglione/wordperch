@@ -22,6 +22,7 @@ final _trailing = RegExp(
   r'(?:\s+#[\p{L}\p{N}][\p{L}\p{N}_-]{0,39})+$',
   unicode: true,
 );
+final _file = RegExp(r'/|\.(x?html?|xml|md|txt)\b', caseSensitive: false);
 final _digits = RegExp('[0-9]+');
 final _words = RegExp(r'[\p{L}\p{N}]{4,}', unicode: true);
 const _skip = {
@@ -104,13 +105,7 @@ class NoteFacts {
   bool get elsewhere => anchoredElsewhere(note);
   String get location {
     final raw = note['chapter']?.toString().trim() ?? '';
-    if (elsewhere ||
-        raw.contains('/') ||
-        raw.toLowerCase().contains('.htm') ||
-        raw.endsWith('.md')) {
-      return '';
-    }
-    return raw;
+    return elsewhere || _file.hasMatch(raw) ? '' : raw;
   }
 
   late final tags = noteTags(body);

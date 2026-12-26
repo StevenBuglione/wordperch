@@ -13,7 +13,7 @@ from wording import WORDS
 # An upright phone adds the mode in use to the button's name. Other layouts don't.
 READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
 # A note in a list: its own first words, then its chapter and book.
-NOTE_ROW = re.compile(r"^(.* )?Chapter 1\s+(·\s+)?The Lantern$", re.S)
+NOTE_ROW = re.compile(r"^Who agreed to keep the lantern lit\?.*The Lantern$", re.S)
 
 
 def either(*names):
