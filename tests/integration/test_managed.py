@@ -182,6 +182,20 @@ class ManagedTest(unittest.TestCase):
             self.names["status"](True)
             self.names["iphone"].assert_called_with(201, commit=FIRST, status_only=True)
 
+    def test_scripts_get_the_running_build_before_and_after_the_switch(self):
+        self.taken(complete=False)
+        self.assertEqual(self.h["running"](), {"build": 200, "commit": FIRST})
+        self.taken()
+        self.assertEqual(self.h["running"](), {"build": 201, "commit": FIRST})
+
+    def test_the_status_during_an_update_names_the_managers_build(self):
+        (self.root / "current").rename(self.root / "0.1.0-201-0123456789ab")
+        (self.root / "current").symlink_to("0.1.0-201-0123456789ab")
+        with self.h["maintenance"]("update"), patch("builtins.print") as said, self.assertRaises(SystemExit) as ended:
+            self.h["status"](False)
+        self.assertEqual(ended.exception.code, os.EX_TEMPFAIL)
+        self.assertIn(("Selected server build", "201"), [call.args for call in said.call_args_list])
+
     def test_the_switch_runs_the_bundles_own_manager_with_the_lock_free(self):
         self.taken(complete=False)
         seen = self.home.parent / "seen"
