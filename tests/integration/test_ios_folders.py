@@ -196,6 +196,16 @@ class OldIphoneFolders(unittest.TestCase):
         self.assertEqual([p for p in before if p != gone and not p.startswith(gone + "/")], self.tree())
         self.assertTrue(two.exists())
 
+    def test_only_what_was_agreed_is_removed(self):
+        self.release("b" * 40 + "-231")
+        agreed, extra = self.release("a" * 40 + "-201"), self.release("a" * 40 + "-202")
+        remove = ["--delete", "--installed", "231", "--expect", agreed.name]
+        self.assertIn(f"Not expected: {extra.name}. Not removable: none", self.refused(*remove))
+        os.utime(extra)
+        self.assertIn("Not expected: none. Not removable: other", self.refused(*remove, "--expect", "other"))
+        self.run_tool(*remove)
+        self.assertEqual((agreed.exists(), extra.exists()), (False, True))
+
     def test_nothing_is_removed_without_a_release_that_matches_the_installed_build(self):
         old = self.release("a" * 40 + "-201")
         self.release("b" * 40 + "-202")

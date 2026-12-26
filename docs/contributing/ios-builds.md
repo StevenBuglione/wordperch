@@ -92,7 +92,7 @@ python3 tests/integration/test_ios_folders.py
 tools/dev/remote run mac --role ios -- python3 tools/release/ios-folders
 ```
 
-This lists the release folders in `~/WordPerchReleases`, the Xcode folders of builds whose sources are gone, and the source copies `tools/dev/remote` made in `~/wordperch-remote`, with their sizes. It removes nothing. To remove what it marks as removable, take the installed build from `tools/release/household status --iphone` and add `--delete --installed <build>`. The newest finished release, the installed one, unfinished signing jobs and anything touched in the last day always stay. It can't be undone.
+This lists the release folders in `~/WordPerchReleases`, the Xcode folders of builds whose sources are gone, and the source copies `tools/dev/remote` made in `~/wordperch-remote`, with their sizes. It removes nothing. To remove what it marks as removable, take the installed build from `tools/release/household status --iphone` and add `--delete --installed <build>`. The newest finished release, the installed one, unfinished signing jobs and anything touched in the last day always stay. Add `--expect <folder>` for each folder you agreed to, and nothing goes if the list has changed since. It can't be undone.
 
 A source copy no job has used for three days is listed as finished. It goes only when you name it: add `--copy <name>` for each one, first without `--delete` to see the list. A copy with a running job or a Git repository stays, and so does `wordperch-v2`. Xcode folders that don't say what they were built from stay too, unless they hold only logs and an index.
 

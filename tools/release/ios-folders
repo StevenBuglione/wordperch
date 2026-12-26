@@ -169,6 +169,9 @@ def main(argv=None, home=None, now=None):
     parser.add_argument("--installed", type=int, help="Build number installed on the iPhone, which always stays")
     parser.add_argument("--copy", action="append", default=[], metavar="NAME",
                         help="A finished source copy in ~/wordperch-remote to mark as removable. Repeat it for each one")
+    parser.add_argument("--expect", action="append", default=[], metavar="FOLDER",
+                        help="A folder you agreed to remove. With one or more, nothing is removed unless they are exactly "
+                             "what the list marks as removable")
     parser.add_argument("--delete", action="store_true", help="Remove what the list marks as removable, for good")
     arg = parser.parse_args(argv)
     home, now = home or Path.home(), now or time.time()
@@ -183,6 +186,10 @@ def main(argv=None, home=None, now=None):
             sys.exit("Give the build installed on the iPhone with --installed. Nothing was removed.")
         if not any(f.finished and f.number == arg.installed for f in old):
             sys.exit(f"There is no finished release {arg.installed} here, so the number may be wrong. Nothing was removed.")
+    removable = {f.path.name for f in (*old, *builds, *sources) if not f.keep}
+    if arg.expect and removable != set(arg.expect):
+        sys.exit("The list has changed. Not expected: " + (", ".join(sorted(removable - set(arg.expect))) or "none")
+                 + ". Not removable: " + (", ".join(sorted(set(arg.expect) - removable)) or "none") + ". Nothing was removed.")
     freed = 0
     for title, folders in (("Releases", old), ("Xcode folders of builds that are gone", builds),
                            ("Source copies in ~/wordperch-remote", sources)):
