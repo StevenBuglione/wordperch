@@ -32,7 +32,8 @@
             "books": "close"
           }
         }
-      ]
+      ],
+      "empty": "Aquí verás tus libros cuando ya hayas leído casi todo."
     }
   ]
 }

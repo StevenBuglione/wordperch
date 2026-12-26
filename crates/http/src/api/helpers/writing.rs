@@ -8,11 +8,11 @@ use axum::response::{IntoResponse as _, Response};
 use wordperch_contract::types as t;
 use wordperch_core::reading::shared::is_uuid;
 use wordperch_creations_api::format::When;
-use wordperch_creations_api::run::{Because, Pressed};
+use wordperch_creations_api::run::{Because, Pressed, Screen};
 use wordperch_helpers_api::{Cause, Clock, Edit, Helper, Helpers as _, New, Outcome, Refused, Settle, State};
 use wordperch_store::{Connection, Error, Result, now};
 
-use super::pages::{INVALID, Made, allowed, fingerprint, made, page_of, zone};
+use super::pages::{INVALID, Made, ahead, allowed, bare, fingerprint, made, page_of, zone};
 use super::{Opened, asking, opened};
 use crate::Services;
 use crate::api::Api;
@@ -207,12 +207,15 @@ fn tried<S: Services>(db: &Connection, opened: &Opened, id: &str, rule: &str) ->
     let started = Instant::now();
     let zone = zone::<S>(db, &helper.principal)?;
     let here = opened.here::<S>(db, &zone, zone.day_of(now()));
-    let outcome = here.outcome(
-        made.said(),
-        rule,
-        &S::Helpers::kept(db, id)?,
-        Because::Press(Pressed::default()),
-    )?;
+    let mut kept = S::Helpers::kept(db, id)?;
+    if bare(&here.card(made.said(), &kept, Screen::Own)?)
+        && let Some(due) = S::Helpers::next(db, id)?
+    {
+        let then = opened.here::<S>(db, &zone, due.day);
+        ahead(&then, made.said(), &due.rule, &mut kept)?;
+    }
+    let because = Because::Press(Pressed::default());
+    let outcome = here.outcome(made.said(), rule, &kept, because)?;
     Ok(Tried {
         helper,
         outcome,

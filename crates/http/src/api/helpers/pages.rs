@@ -152,23 +152,17 @@ fn state(helper: &Helper, lost: &[String]) -> t::HelperState {
     }
 }
 
-fn coming<S: Services>(
-    here: &Here<'_, S>,
-    said: Said<'_>,
-    rule: Option<&str>,
-    mut kept: Kept,
-) -> Result<(Ran, t::HelperCard)> {
-    let mut ran = Ran::default();
-    if let Some(rule) = rule {
-        let asked = here.asked(said, &kept, Because::Time, Screen::Own);
-        let done = S::Creations::run(said.creation, rule, &asked, &here.own, None::<&Nobody>);
-        here.own.sound()?;
-        ran = done.map_err(|_| Error::Failure("helper_failed"))?;
-        drop(S::Creations::keep(said.creation, &mut kept, &ran.changes));
-    }
-    let mut card = here.card(said, &kept, Screen::Own)?;
-    card.books.iter_mut().for_each(|book| book.day = None);
-    Ok((ran, card))
+pub(super) fn ahead<S: Services>(here: &Here<'_, S>, said: Said<'_>, rule: &str, kept: &mut Kept) -> Result<Ran> {
+    let asked = here.asked(said, kept, Because::Time, Screen::Own);
+    let done = S::Creations::run(said.creation, rule, &asked, &here.own, None::<&Nobody>);
+    here.own.sound()?;
+    let ran = done.map_err(|_| Error::Failure("helper_failed"))?;
+    drop(S::Creations::keep(said.creation, kept, &ran.changes));
+    Ok(ran)
+}
+
+pub(super) const fn bare(card: &t::HelperCard) -> bool {
+    card.books.is_empty() && card.quote.is_none()
 }
 
 impl Opened {
@@ -207,7 +201,7 @@ impl Opened {
         let zone = zone::<S>(db, &helper.principal)?;
         let here = self.here::<S>(db, &zone, zone.day_of(now()));
         let lost = lost(&here.own, said);
-        let kept = S::Helpers::kept(db, id)?;
+        let mut kept = S::Helpers::kept(db, id)?;
         let (sentences, also) = here.sentences(said, &lost)?;
         let state = state(&helper, &lost);
         let due = match state {
@@ -216,12 +210,12 @@ impl Opened {
         };
         let next = due.as_ref().map(|due| here.moment(&zone, due.at));
         let mut card = here.card(said, &kept, self.screen(helper.on_tv))?;
-        if card.books.is_empty()
-            && card.quote.is_none()
+        if bare(&card)
             && let (Some(due), Some(next)) = (due, &next)
         {
             let then = self.here::<S>(db, &zone, due.day);
-            (_, card) = coming(&then, said, Some(&due.rule), kept)?;
+            ahead(&then, said, &due.rule, &mut kept)?;
+            card = then.card(said, &kept, self.screen(helper.on_tv))?;
             card.books.iter_mut().for_each(|book| book.day = Some(next.clone()));
         }
         Ok(t::Helper {
@@ -312,8 +306,11 @@ impl Opened {
             &zone,
             first.as_ref().map_or_else(|| zone.day_of(now), |first| first.day),
         );
-        let rule = first.as_ref().map(|first| first.rule.as_str());
-        let (ran, mut card) = coming(&here, said, rule, Kept::new())?;
+        let mut kept = Kept::new();
+        let ran = first.as_ref().map(|first| ahead(&here, said, &first.rule, &mut kept));
+        let ran = ran.transpose()?.unwrap_or_default();
+        let mut card = here.card(said, &kept, Screen::Own)?;
+        card.books.iter_mut().for_each(|book| book.day = None);
         let others = ran.others.iter().filter_map(|row| match row.get("book") {
             Some(Value::Book(book)) => Some((book.clone(), None)),
             Some(Value::Text(_) | Value::Number(_) | Value::Day(_) | Value::YesNo(_)) | None => None,
@@ -399,7 +396,7 @@ impl Opened {
                 continue;
             }
             let card = here.card(said, &S::Helpers::kept(db, &helper.id)?, self.screen(helper.on_tv))?;
-            if card.books.is_empty() && card.quote.is_none() {
+            if bare(&card) {
                 continue;
             }
             cards.push(t::HomeHelper {

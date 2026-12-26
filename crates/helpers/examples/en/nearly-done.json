@@ -32,7 +32,8 @@
             "books": "close"
           }
         }
-      ]
+      ],
+      "empty": "Once you’ve read most of a book, you’ll find it here."
     }
   ]
 }

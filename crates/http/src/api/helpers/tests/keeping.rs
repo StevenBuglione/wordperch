@@ -65,6 +65,7 @@ async fn a_kept_helper_has_a_page_a_history_and_a_way_back() {
     let press = |nth: u8| json!({ "operationId": format!("{OPERATION}{nth}"), "rule": "pick" });
     let first = shelves.done("POST", &format!("{own}/press"), press(2)).await;
     assert_eq!(ids(&first["card"]).len(), 1);
+    assert_ne!(ids(&first["card"]), [ids(&seen["card"])[0]]);
     let again = shelves.done("POST", &format!("{own}/press"), press(2)).await;
     assert_eq!(ids(&again["card"]), ids(&first["card"]));
     let second = shelves.done("POST", &format!("{own}/press"), press(3)).await;
