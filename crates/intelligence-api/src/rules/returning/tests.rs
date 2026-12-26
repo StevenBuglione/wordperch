@@ -8,6 +8,7 @@ use super::*;
 use crate::rules::ahead::{Ahead, Met};
 use crate::rules::numbers::tests::by_openings;
 use crate::rules::scope::ask_scope;
+use crate::rules::text::int;
 
 const FILLER: &str = "The rain went on over the roofs and nobody in the street looked up at the sky. ";
 const TOLD: [[&str; 3]; 4] = [
@@ -453,6 +454,36 @@ fn a_long_book_shortens_its_chapters_and_leaves_none_out() {
         "evenly"
     );
     assert!(told_of(&given, 147) > 3 * far, "the nearest are shortened last");
+}
+
+#[test]
+fn a_chapter_kept_as_one_passage_tells_its_opening_and_its_ending() {
+    let chapter = |at: i32| {
+        format!(
+            "Chapter {at}.\nMara, {}woke in house {at}. {}She slept in barn {at}.",
+            "who never slept well in a strange bed, ".repeat(9),
+            FILLER.repeat(60)
+        )
+    };
+    let sections: Vec<(String, String)> = (1..=3).map(|at| (format!("c{at}"), chapter(at))).collect();
+    let size = int(sections[0].1.len());
+    let halves = |(href, _): &(String, String)| (href.clone(), vec![(0, size / 2), (size / 2, size)]);
+    let whole = |(href, _): &(String, String)| (href.clone(), vec![(0, size)]);
+    let told = |spans: &HashMap<String, Vec<(i32, i32)>>, end: i32| {
+        let limit = ask_scope(&sections, spans, Some(("c3", end)), &[]).unwrap();
+        let given = material(&limit, &Numbers::default(), "Barns").unwrap();
+        for at in [1, 2] {
+            assert!(given.prompt.contains(&format!("woke in house {at}.")), "{at}");
+            assert!(given.prompt.contains(&format!("She slept in barn {at}.")), "{at}");
+        }
+        assert!(!given.prompt.contains("barn 3"), "it is still ahead");
+        given
+    };
+    told(&sections.iter().map(whole).collect(), size - 30);
+    let given = told(&sections.iter().map(halves).collect(), size / 2 + 90);
+    let last = given.prompt.split("# The last pages").nth(1).unwrap();
+    assert!((3_000..4_200).contains(&last.len()), "{}", last.len());
+    assert!(given.prompt.contains("woke in house 3."));
 }
 
 #[test]
