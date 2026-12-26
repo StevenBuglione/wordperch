@@ -244,6 +244,8 @@ def goes_on(starts, follows, wp, work, size, pictures):
         click(second.page, "Close")
         until("kept where the second browser stopped",
               lambda: (one := saved(wp, work)) and one["positionMs"] > kept["positionMs"])
+        expect(second.page.get_by_role("button", name=re.compile("^Resume, "))).to_be_in_viewport()
+        second.shot("film-page-after")
         assert not second.errors, second.errors
     except Exception:
         print(second.engine, second.film(), second.asked[-6:], second.errors,

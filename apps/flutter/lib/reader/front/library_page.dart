@@ -327,10 +327,12 @@ class _FrontLibraryState extends State<FrontLibrary>
               _group,
               () => _all(GroupType.series),
             ),
+      films: widget.session.offline
+          ? null
+          : PhoneFilms(widget.session, widget.open),
       names: [
         if (shelf.collections.isNotEmpty)
           _Collections(widget.session, widget.open, shelf, _browse),
-        if (!widget.session.offline) PhoneFilms(widget.session, widget.open),
         if (shelf.authors.isNotEmpty) _authors(shelf),
       ],
       books: (across) => Column(

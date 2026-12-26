@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -103,13 +104,15 @@ class PhoneFilmsOfBook extends StatelessWidget {
   final String of;
   final BookAction book;
 
+  static const _widest = 420.0;
+
   @override
   Widget build(BuildContext context) => FilmsOfBook(
     session,
     of,
     builder: (context, shown) {
       final words = context.words;
-      final whole = pageRoom(context);
+      final whole = math.min(pageRoom(context), _widest);
       final width = shown.length == 1 ? whole : whole * .82;
       return Padding(
         padding: const EdgeInsets.only(top: 36, bottom: 8),

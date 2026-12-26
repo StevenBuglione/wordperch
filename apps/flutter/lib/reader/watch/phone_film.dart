@@ -415,34 +415,39 @@ class _Top extends StatelessWidget {
     final canvas = Tones.of(context).canvas;
     final size = MediaQuery.sizeOf(context);
     final clear = math.min(size.width * .86, size.height * .42);
+    final beside = PhoneChrome.backgroundOf(context);
     return Stack(
+      clipBehavior: Clip.none,
       children: [
         Positioned(
           top: 0,
-          left: 0,
-          right: 0,
-          height: clear + _fade * 1.6,
-          child: FilmPicture.wide(
-            films,
-            found.card,
-            width: size.width * 1.6,
-            at: const Alignment(.2, 0),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.only(top: clear - _fade),
-          child: CustomPaint(
-            painter: _Ground(canvas, _fade),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                UiEdge.page,
-                _fade,
-                UiEdge.page,
-                0,
+          bottom: 0,
+          left: -beside.left,
+          right: -beside.right,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              minHeight: clear + _fade * 1.6,
+              maxHeight: clear + _fade * 1.6,
+              child: FilmPicture.wide(
+                films,
+                found.card,
+                width: size.width * 1.6,
+                at: const Alignment(.2, 0),
               ),
-              child: Center(heightFactor: 1, child: child),
             ),
           ),
+        ),
+        Positioned(
+          top: clear - _fade,
+          bottom: 0,
+          left: -beside.left,
+          right: -beside.right,
+          child: CustomPaint(painter: _Ground(canvas, _fade)),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(UiEdge.page, clear, UiEdge.page, 0),
+          child: Center(heightFactor: 1, child: child),
         ),
       ],
     );

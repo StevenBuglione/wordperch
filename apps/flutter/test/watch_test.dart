@@ -10,13 +10,16 @@ import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/reader/watch/open.dart';
+import 'package:wordperch_playground/reader/watch/phone_rows.dart';
+import 'package:wordperch_playground/reader/watch/picture.dart';
 import 'package:wordperch_playground/ui/couch/glass.dart';
 
 import 'support/couch.dart';
 import 'support/films.dart';
 import 'support/phone_tour.dart';
 
-const _phone = Size(402, 874), _tv = Size(1920, 1080);
+const _phone = Size(402, 874), _sideways = Size(874, 402);
+const _tv = Size(1920, 1080);
 
 LibrarySession _session(WidgetTester tester) => tester
     .widget<DiscoveryView>(find.byType(DiscoveryView, skipOffstage: false))
@@ -512,6 +515,46 @@ void main() {
       },
     );
 
+    _visit(
+      'has a row of its own in the Library held sideways',
+      screen: _sideways,
+      (scene) async {
+        expect(find.text('Continue Watching'), findsOneWidget);
+        await scene.tour.tap('Library');
+        final row = scene.tester.getRect(find.byType(PhoneFilms));
+        final below = scene.tester.getRect(find.text('Authors'));
+        expect(below.top, greaterThan(row.bottom));
+        await scene.tour.tap('Films & Series');
+        expect(find.bySemanticsLabel(RegExp('^Nine Doors')), findsOneWidget);
+      },
+    );
+
+    _visit(
+      'fills the width with its picture held sideways',
+      screen: _sideways,
+      (scene) async {
+        await scene.film('lamp');
+        final picture = scene.tester.getRect(find.byType(FilmPicture).first);
+        expect((picture.left, picture.right), (0, _sideways.width));
+        final play = scene.tester.getRect(
+          find.bySemanticsLabel(RegExp('^Resume')),
+        );
+        expect(play.bottom, lessThan(_sideways.height));
+      },
+    );
+
+    _visit(
+      'shows nothing of films held sideways where there are none',
+      screen: _sideways,
+      made: () => FilmServer(films: false, series: false)..places.clear(),
+      (scene) async {
+        expect(find.text('Continue Watching'), findsNothing);
+        await scene.tour.tap('Library');
+        expect(find.text('Authors'), findsOneWidget);
+        expect(find.text('Films & Series'), findsNothing);
+      },
+    );
+
     _visit('tells no story on the page of the book', (scene) async {
       await scene.tour.visit(['book', '1']);
       await scene.tour.tap('The Lamp Room, Film · 2019');
@@ -761,7 +804,7 @@ void main() {
     });
     for (final (name, screen) in const [
       ('phone-remote', _phone),
-      ('phone-remote-wide', Size(874, 402)),
+      ('phone-remote-wide', _sideways),
     ]) {
       shoot(name, screen: screen, (scene) async {
         scene.server.watches();
@@ -800,8 +843,41 @@ void main() {
       await scene.play('lamp');
       scene.player.becomes(FilmState.paused);
     });
-    shoot('phone-play-wide', screen: const Size(874, 402), (scene) async {
+    shoot('phone-play-wide', screen: _sideways, (scene) async {
       await scene.play('lamp');
+    });
+    shoot('side-home', screen: _sideways, (scene) async {
+      await scene.scroll(230);
+    });
+    shoot('side-library', screen: _sideways, (scene) async {
+      await scene.tour.tap('Library');
+      await scene.scroll(420);
+    });
+    shoot('side-shelf', screen: _sideways, (scene) async {
+      await scene.tour.tap('Library');
+      await scene.tour.tap('Films & Series');
+    });
+    for (final look in ['DARK', 'PAPER']) {
+      final said = look.toLowerCase();
+      for (final work in ['lamp', 'brass']) {
+        shoot(
+          'side-$work-$said',
+          screen: _sideways,
+          appearance: look,
+          (scene) => scene.film(work),
+        );
+      }
+    }
+    shoot('side-lamp-large', screen: _sideways, textScale: 2.2, (scene) {
+      return scene.film('lamp');
+    });
+    shoot('side-lamp-below', screen: _sideways, (scene) async {
+      await scene.film('lamp');
+      await scene.scroll(330);
+    });
+    shoot('side-book', screen: _sideways, (scene) async {
+      await scene.tour.visit(['book', '1']);
+      await scene.scroll(700);
     });
     shoot('phone-next', (scene) async {
       await scene.play('brass-1');
