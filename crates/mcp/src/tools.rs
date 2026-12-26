@@ -74,7 +74,7 @@ fn tool(name: &'static str, title: &'static str, description: &str, write: bool,
 pub fn tools() -> Vec<Tool> {
     let mut all = reading_tools();
     all.extend(notes_tools());
-    all.push(recap_tool(BOOK, &["book_id"]));
+    all.push(recap_tool(BOOK, &["book_id"], "get_passage"));
     all.extend(shelves::shelf_tools());
     all.extend(change_tools());
     all.extend(shelves::shelf_changes());
@@ -104,12 +104,14 @@ fn search_tool() -> Tool {
     )
 }
 
-fn recap_tool(book: &'static str, required: &[&str]) -> Tool {
+fn recap_tool(book: &'static str, required: &[&str], between: &str) -> Tool {
     use Prop::{Text, Whole};
     tool(
         "recap",
         "Recap material",
-        "For a recap of a range of chapters up to the reader's place: how each opens and leaves off, and who is in it. Write the recap from it.",
+        &format!(
+            "For a recap of a range of chapters up to the reader's place: only how each opens and leaves off, and who is in it. What happens in between is missing: read it with {between} before you tell it."
+        ),
         false,
         schema(
             required,

@@ -208,11 +208,14 @@ def left_at_once(browser):
     same(found, [], "a field Flutter listens to is Flutter's own")
 
     page = fresh(browser)
+    said = []
+    page.on("console", lambda message: said.append(message.text))
     page.click("#field")
     page.keyboard.type("no app yet")
     page.evaluate("document.activeElement.blur()")
     same(held(page), ["no app yet", None], "without the app nothing breaks")
     same(page.evaluate("[localStorage.length, sessionStorage.length]"), [0, 0], "nothing is stored")
+    same(said, [], "nothing is logged")
 
 
 def moving_on(browser):

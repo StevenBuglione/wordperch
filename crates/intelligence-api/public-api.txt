@@ -192,6 +192,7 @@ returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn keep < C : Confi
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn later (db : & D :: Conn , edition : & str , limit : & Scope) -> Result < Ahead , D :: Failure >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn seen < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < Seen , D :: Failure >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn sentence < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < Option < String > , D :: Failure >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn standing (about : AskAnswer , limit : & Scope , ahead : & Ahead) -> Option < AskAnswer >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn whole < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < bool , D :: Failure >
 rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , Chinese , Japanese , WithoutSpaces , }
 rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub said : & 'a str , pub opens : bool , }
@@ -217,8 +218,9 @@ rules::ask::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct A
 rules::ask::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct AskNote { pub chapter : Option < i32 > , pub body : String , pub quote : String , }
 rules::ask::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Brief { pub question : String , pub previous : Option < String > , pub about : Option < String > , pub known : Option < String > , pub excerpts : Vec < String > , }
 rules::ask::# [derive (Debug , Clone)] pub enum Asked { Done (Box < AskAnswer >) , Pending (Box < Pending >) , }
-rules::ask::# [derive (Debug , Clone)] pub struct Pending { pub brief : Brief , pub base : AskAnswer , question : String , subjects : Vec < String > , passages : Vec < Passage > , excerpts : Vec < Vec < u16 > > , focus : Vec < Vec < u16 > > , explained : Option < Vec < AskMoment > > , trusting : bool , numbered : bool , }
+rules::ask::# [derive (Debug , Clone)] pub struct Pending { pub brief : Brief , pub base : AskAnswer , question : String , subjects : Vec < String > , passages : Vec < Passage > , excerpts : Vec < Vec < u16 > > , focus : Vec < Vec < u16 > > , explained : Option < Vec < AskMoment > > , trusting : bool , pointing : bool , numbered : bool , }
 rules::ask::compose::impl Pending::fn finish (self , draft : Result < Option < Draft > , String > , strict : bool , blocks : Blocks ,) -> Result < AskAnswer , String >
+rules::ask::compose::impl Pending::fn pointing (self) -> Self
 rules::ask::compose::impl Pending::fn prose (self , reply : Result < Prose , String >) -> Result < AskAnswer , String >
 rules::ask::compose::impl Pending::fn trusting (self) -> Self
 rules::ask::compose::impl Pending::fn without_model (self) -> AskAnswer
@@ -335,7 +337,7 @@ rules::returning::impl Told < Spot >::fn spots (& self) -> impl Iterator < Item 
 rules::returning::impl Told < Spot >::fn within (& self , limit : & Scope) -> bool
 rules::returning::pub type Texts = HashMap < String , Vec < u16 > > ;
 rules::returning::pub use ask :: { Ask , Page } ;
-rules::returning::pub use check :: { asked , told } ;
+rules::returning::pub use check :: { asked , standing , told } ;
 rules::returning::pub use material :: { Material , material } ;
 rules::returning::pub use plain :: { Named , Plain , Remark , last_lines , plain } ;
 rules::scope::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Scope { pub up_to : Option < i32 > , pub numbered : bool , pub passages : Vec < Passage > , pub notes : Vec < Note > , }
