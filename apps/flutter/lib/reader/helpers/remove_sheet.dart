@@ -74,13 +74,11 @@ class RemoveSheet extends StatelessWidget {
               label: words.helpersPauseInstead,
               run: () => answer(RemoveAnswer.pause),
             )
-          : (
-              label: words.helpersRemove,
-              run: () => answer(RemoveAnswer.remove),
-            ),
-      danger: pauses
-          ? (label: words.helpersRemove, run: () => answer(RemoveAnswer.remove))
           : null,
+      danger: (
+        label: words.helpersRemove,
+        run: () => answer(RemoveAnswer.remove),
+      ),
       second: (label: words.commonCancel, run: () => answer(null)),
     );
   }

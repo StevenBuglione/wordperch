@@ -90,6 +90,7 @@ void main() {
     expect(tour.labels, contains('Paused'));
     await tour.tap('Remove');
     expect(tour.labels, isNot(contains('Pause it instead')));
+    expect(find.byType(FilledButton).hitTestable(), findsNothing);
     await tour.tap('Cancel');
     expect(
       (helpers.reply('GET', 'me/helpers/$id', {})! as Map)['state'],

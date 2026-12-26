@@ -23,16 +23,16 @@ class FixedSheet extends StatefulWidget {
   const FixedSheet(
     this.title,
     this.children, {
-    required this.main,
     required this.second,
+    this.main,
     this.danger,
     this.busy = false,
     super.key,
   });
   final String title;
   final List<Widget> children;
-  final SheetChoice main, second;
-  final SheetChoice? danger;
+  final SheetChoice second;
+  final SheetChoice? main, danger;
   final bool busy;
 
   @override
@@ -80,21 +80,23 @@ class _FixedSheetState extends State<FixedSheet> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(44, 50),
-            visualDensity: VisualDensity.standard,
-            textStyle: type(17, bold: true),
+        if (widget.main case final main?) ...[
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(44, 50),
+              visualDensity: VisualDensity.standard,
+              textStyle: type(17, bold: true),
+            ),
+            onPressed: widget.busy ? null : main.run,
+            child: widget.busy
+                ? const SizedBox.square(
+                    dimension: 22,
+                    child: CircularProgressIndicator.adaptive(),
+                  )
+                : Text(main.label, textAlign: TextAlign.center),
           ),
-          onPressed: widget.busy ? null : widget.main.run,
-          child: widget.busy
-              ? const SizedBox.square(
-                  dimension: 22,
-                  child: CircularProgressIndicator.adaptive(),
-                )
-              : Text(widget.main.label, textAlign: TextAlign.center),
-        ),
-        gap(4),
+          gap(4),
+        ],
         if (widget.danger case final danger?)
           TextButton(
             style: TextButton.styleFrom(
