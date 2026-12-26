@@ -14,7 +14,7 @@ use wordperch_testkit::large::{KEYS, LargeKavita, Library};
 pub(crate) const PAGE: usize = 7;
 const PATIENCE: Duration = Duration::from_secs(90);
 const LONG_AGO: i64 = 1;
-const PASSPHRASE: &str = "Nine quiet lamps along the quay.";
+pub(crate) const PASSPHRASE: &str = "Nine quiet lamps along the quay.";
 
 pub(crate) struct Reply {
     pub(crate) status: u16,
@@ -35,7 +35,7 @@ impl Reply {
             .map(|(_, value)| value.trim())
     }
 
-    fn session(&self) -> String {
+    pub(crate) fn session(&self) -> String {
         let cookie = self.header("set-cookie").unwrap();
         cookie.split(';').next().unwrap().to_owned()
     }
