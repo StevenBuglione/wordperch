@@ -115,6 +115,15 @@ fn counts(list: &[(&str, usize)]) -> Counts {
     list.iter().map(|(name, count)| ((*name).to_owned(), *count)).collect()
 }
 
+const REMOVED: &[&str] = &[
+    "notes",
+    "drafts",
+    "bookmarks",
+    "book marks",
+    "music choices",
+    "music choices for audiobooks",
+];
+
 fn each_once(names: &[&str]) -> Counts {
     names.iter().map(|name| ((*name).to_owned(), 1)).collect()
 }
@@ -147,17 +156,7 @@ fn writes_after_a_snapshot_survive_a_rollback() {
     let result = import_writes(&run.restored, &file).unwrap();
     assert_eq!(result.kept_newer, counts(&[("notes", 1)]));
     assert_eq!(result.skipped, counts(&[("notes: its book is not on this server", 1)]));
-    assert_eq!(
-        result.removed,
-        each_once(&[
-            "notes",
-            "drafts",
-            "bookmarks",
-            "book marks",
-            "music choices",
-            "music choices for audiobooks"
-        ])
-    );
+    assert_eq!(result.removed, each_once(REMOVED));
 
     let promoted = open(&run.promoted);
     let mut expected = restored::after_a_restore(readers::read(&promoted, run.newest));
