@@ -29,6 +29,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   BuildContext? _cell;
   bool lit = false;
   CouchBandState? _band;
+  final _turn = _Turn();
   final _steps = KeyPace();
   int repeats = 0;
 
@@ -70,6 +71,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   void dispose() {
     keys.cancel();
     _steps.dispose();
+    _turn.dispose();
     bands?.remove(this);
     _band?.release(node);
     FocusKeeper.forget(node);
@@ -77,9 +79,14 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
     super.dispose();
   }
 
+  void turn(VoidCallback change) {
+    change();
+    _turn.now();
+  }
+
   void _changed() {
     if (!mounted || node.hasPrimaryFocus == lit) return;
-    setState(() => lit = node.hasPrimaryFocus);
+    turn(() => lit = node.hasPrimaryFocus);
     if (!lit) {
       keys.cancel();
       return left();
@@ -116,7 +123,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
     if (across != null) {
       final next = nearest(across, down: down).clamp(0, count - 1);
       if (next != at) {
-        setState(() => at = next);
+        turn(() => at = next);
         bands?.remember(memory, next);
       }
     }
@@ -128,7 +135,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
     final from = at;
     if (index == from) return;
     keys.cancel();
-    setState(() => at = index);
+    turn(() => at = index);
     bands?.remember(memory, index);
     after(() => moved(from, quick: quick));
   }
@@ -173,29 +180,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   };
 
   Widget cell(int index, String name, WidgetBuilder child, {bool? chosen}) =>
-      Builder(
-        builder: (context) {
-          final on = lit && index == at;
-          if (index == at) _cell = context;
-          final menu = holds ? () => hold(context, index) : null;
-          return Semantics(
-            button: true,
-            label: name,
-            focusable: true,
-            focused: on,
-            selected: chosen,
-            excludeSemantics: true,
-            onTap: () => open(index),
-            onLongPress: menu,
-            child: GestureDetector(
-              onTap: () => open(index),
-              onLongPress: menu,
-              behavior: HitTestBehavior.opaque,
-              child: Standing(on, child: Builder(builder: child)),
-            ),
-          );
-        },
-      );
+      _LaneCell(this, index, name, child, chosen);
 
   Widget held(Widget child) => Focus(
     focusNode: node,
@@ -204,6 +189,78 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
     onKeyEvent: key,
     child: child,
   );
+}
+
+class _Turn extends ChangeNotifier {
+  void now() => notifyListeners();
+}
+
+class _LaneCell extends StatefulWidget {
+  const _LaneCell(this.lane, this.index, this.name, this.child, this.chosen);
+  final LaneState lane;
+  final int index;
+  final String name;
+  final WidgetBuilder child;
+  final bool? chosen;
+
+  @override
+  State<_LaneCell> createState() => _LaneCellState();
+}
+
+class _LaneCellState extends State<_LaneCell> {
+  bool _here = false, _lit = false;
+
+  LaneState get _lane => widget.lane;
+
+  @override
+  void initState() {
+    super.initState();
+    _lane._turn.addListener(_turned);
+  }
+
+  @override
+  void didUpdateWidget(_LaneCell old) {
+    super.didUpdateWidget(old);
+    if (old.lane == _lane) return;
+    old.lane._turn.removeListener(_turned);
+    _lane._turn.addListener(_turned);
+  }
+
+  @override
+  void dispose() {
+    _lane._turn.removeListener(_turned);
+    super.dispose();
+  }
+
+  void _turned() {
+    final here = widget.index == _lane.at;
+    if (here != _here || (here && _lane.lit) != _lit) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final index = widget.index;
+    _here = index == _lane.at;
+    _lit = _here && _lane.lit;
+    if (_here) _lane._cell = context;
+    final menu = _lane.holds ? () => _lane.hold(context, index) : null;
+    return Semantics(
+      button: true,
+      label: widget.name,
+      focusable: true,
+      focused: _lit,
+      selected: widget.chosen,
+      excludeSemantics: true,
+      onTap: () => _lane.open(index),
+      onLongPress: menu,
+      child: GestureDetector(
+        onTap: () => _lane.open(index),
+        onLongPress: menu,
+        behavior: HitTestBehavior.opaque,
+        child: Standing(_lit, child: Builder(builder: widget.child)),
+      ),
+    );
+  }
 }
 
 class CouchShelf extends StatefulWidget {

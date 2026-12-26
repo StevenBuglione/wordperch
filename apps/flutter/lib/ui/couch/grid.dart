@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -66,7 +67,6 @@ class CouchGrid extends StatefulWidget {
 }
 
 class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
-  double? _start;
   int? _column;
 
   static const _hurry = 14, _rush = 34;
@@ -87,6 +87,14 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
   void hold(BuildContext cell, int index) => widget.hold!(cell, index);
 
   double get _pitch => widget.height + widget.between;
+
+  double? get _start {
+    if (!mounted) return null;
+    final grid = context.findRenderObject();
+    return grid is RenderSliver && grid.attached && grid.geometry != null
+        ? grid.constraints.precedingScrollExtent
+        : null;
+  }
 
   @override
   void initState() {
@@ -117,7 +125,7 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
     final from = at;
     _column = null;
     bands?.turned();
-    setState(() => at = index.clamp(0, count - 1));
+    turn(() => at = index.clamp(0, count - 1));
     bands?.remember(memory, at);
     if (!MediaQuery.disableAnimationsOf(context)) _glide(from);
   }
@@ -178,7 +186,7 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
     final next = index.clamp(0, count - 1);
     _column = null;
     bands?.turned();
-    setState(() => at = next);
+    turn(() => at = next);
     bands?.remember(memory, next);
     widget.reached?.call(next);
     final position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
@@ -336,28 +344,23 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
   }
 
   @override
-  Widget build(BuildContext context) => SliverLayoutBuilder(
-    builder: (context, box) {
-      _start = box.precedingScrollExtent;
-      return held(
-        SliverPadding(
-          padding: EdgeInsets.symmetric(horizontal: widget.edge),
-          sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: widget.columns,
-              crossAxisSpacing: widget.space,
-              mainAxisSpacing: widget.between,
-              mainAxisExtent: widget.height,
-            ),
-            itemCount: count,
-            itemBuilder: (context, index) => cell(
-              index,
-              widget.name(index),
-              (context) => widget.cell(context, index),
-            ),
-          ),
+  Widget build(BuildContext context) => held(
+    SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: widget.edge),
+      sliver: SliverGrid.builder(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: widget.columns,
+          crossAxisSpacing: widget.space,
+          mainAxisSpacing: widget.between,
+          mainAxisExtent: widget.height,
         ),
-      );
-    },
+        itemCount: count,
+        itemBuilder: (context, index) => cell(
+          index,
+          widget.name(index),
+          (context) => widget.cell(context, index),
+        ),
+      ),
+    ),
   );
 }

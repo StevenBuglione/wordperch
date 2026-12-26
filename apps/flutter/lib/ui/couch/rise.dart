@@ -7,11 +7,13 @@ import 'package:flutter/widgets.dart';
 import 'heading.dart';
 
 typedef RiseFace = Widget Function(BuildContext context, double amount);
+typedef RiseUnder = Widget Function(double amount, {required bool leaning});
 
 class Rise extends StatefulWidget {
   const Rise(
     this.up, {
     required this.face,
+    this.under,
     this.by = 1.08,
     this.tilt = 0,
     super.key,
@@ -19,6 +21,7 @@ class Rise extends StatefulWidget {
   final bool up;
   final double by, tilt;
   final RiseFace face;
+  final RiseUnder? under;
 
   @override
   State<Rise> createState() => _RiseState();
@@ -116,15 +119,19 @@ class _RiseState extends State<Rise>
     super.dispose();
   }
 
-  Matrix4 _place() {
+  double get _tilted {
+    final lean = _lean.value * widget.tilt;
+    return lean.abs() > .0004 ? lean : 0;
+  }
+
+  Matrix4 _place(double lean) {
     final amount = _amount.value;
     final scale = 1 + (widget.by - 1) * amount;
     final push = _shift.isAnimating
         ? _pushed * (_reach * math.sin(_shift.value * math.pi))
         : Offset.zero;
-    final lean = _lean.value * widget.tilt;
     final place = Matrix4.identity();
-    if (lean.abs() > .0004) {
+    if (lean != 0) {
       place
         ..setEntry(3, 2, .0011)
         ..rotateY(_way.dx * lean)
@@ -138,10 +145,29 @@ class _RiseState extends State<Rise>
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: Listenable.merge([_amount, _lean, _shift]),
-    builder: (context, _) => Transform(
-      alignment: Alignment.center,
-      transform: _place(),
-      child: widget.face(context, _amount.value.clamp(0, 1)),
-    ),
+    builder: (context, _) {
+      final amount = _amount.value.clamp(0.0, 1.0), lean = _tilted;
+      final face = Transform(
+        alignment: Alignment.center,
+        transform: _place(lean),
+        child: widget.face(context, amount),
+      );
+      final under = widget.under;
+      if (under == null) return face;
+      return Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: Transform(
+              alignment: Alignment.center,
+              transform: _place(0),
+              child: under(amount, leaning: lean != 0),
+            ),
+          ),
+          face,
+        ],
+      );
+    },
   );
 }
