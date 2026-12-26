@@ -9,10 +9,11 @@
 #   PASS|FAIL <commit> <time> <minutes>m <subject> | <failed lanes>
 # and the full output to main-gate-<commit>.out beside it. Once a day the commit's coverage floors are checked too
 # (tools/dev/rust-gate coverage), and a drop fails that commit and each one after it until the floors hold again.
+# The page checks that are too slow for every commit run once a day in the same way (tools/dev/rust-gate pages-daily).
 # The gate's checkout is ~/.cache/wordperch/main-gate.
 # It checks nothing while this computer has less than 5 GB free there (MAIN_GATE_MIN_FREE_GB).
 set -uo pipefail
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
 once=
 case ${1:-} in
   -h|--help) usage; exit 0 ;;
@@ -27,6 +28,7 @@ gate=$home/main-gate
 log=$home/main-gate.log
 clone=$home/main-gate-clone.out
 covered=$home/main-gate-coverage   # touched when the coverage floors last held
+opened=$home/main-gate-pages       # touched when the daily page checks last passed
 mkdir -p "$home"
 # One gate at a time: a second loop in the same checkout would corrupt both runs and the log.
 exec 9>"$home/main-gate.lock"
@@ -59,6 +61,20 @@ check_coverage() {
     echo 'main-gate: the coverage check failed'
     return 1
   fi
+}
+# The remaining checks that open the web reader in a browser, on the same terms as the coverage. They use the reader and
+# the server the gate has just built there.
+check_pages() {
+  [[ -x $gate/tools/dev/test-files && -z $(find "$opened" -mmin -1440 2>/dev/null) ]] || return 0
+  grep -q '^daily = ' "$gate/tests/gate.toml" || return 0
+  local seen=$home/main-gate-pages.out
+  if ! (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/rust-gate pages-daily) >"$seen" 2>&1; then
+    cat "$seen"
+    echo 'main-gate: the daily page checks failed'
+    return 1
+  fi
+  cat "$seen"
+  grep -q '^PAGES NOT CHECKED' "$seen" || touch "$opened"
 }
 # The built web reader comes back here at the end. Without room for it the whole run would be lost.
 least=${MAIN_GATE_MIN_FREE_GB:-5}
@@ -95,6 +111,7 @@ check_commit() {
   cat "$clone"
   if [[ $status == 0 ]]; then
     check_coverage || status=1
+    check_pages || status=1
   fi
   return "$status"
 }
@@ -120,6 +137,7 @@ while :; do
     ! grep -q '^main-gate: the tests in the clone failed$' "$out" || failed="${failed:+$failed }clone"
     ! grep -q '^main-gate: the web reader failed in a browser$' "$out" || failed="${failed:+$failed }browser"
     ! grep -q '^main-gate: the coverage check failed$' "$out" || failed="${failed:+$failed }coverage"
+    ! grep -q '^main-gate: the daily page checks failed$' "$out" || failed="${failed:+$failed }pages-daily"
     ! grep -q "^remote: couldn't copy .* back: no space on this computer$" "$out" ||
       failed="${failed:+$failed, }no space on this computer"
     printf '%s %s %s %dm %s | %s\n' "$result" "$head" "$(date +%FT%T)" $(((SECONDS - start) / 60)) \

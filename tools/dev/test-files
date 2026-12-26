@@ -13,9 +13,9 @@
 
 `run` starts the tests side by side and prints how long each took and how many it skipped. It finds test_*.py, *.test.mjs
 and Go tests by name, so a new one runs without being listed. With --clone a skipped test fails, because no other part of
-the gate can run it. A check of the pages that prints "NOT RUN: reason" is counted as not run. Node and Go come from Nix where they aren't installed; on a
-builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the plain and --server ones, and
-tools/dev/main-gate the --clone and --browser ones.
+the gate can run it. A check of the pages that prints "NOT RUN: reason" is counted as not run. Node and Go come from Nix where they
+aren't installed; on a builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the plain,
+--server and --pages ones, and tools/dev/main-gate the --clone, --browser and --daily ones.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -23,6 +23,7 @@ from fnmatch import fnmatchcase
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -32,6 +33,7 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 TABLE = "tests/gate.toml"
+CATALOG = "tools/i18n/flutter_catalog.py"
 # What counts as a test file: by name anywhere, and every program in tests/integration.
 NAMED = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.(py|go|dart)|[^/]+\.test\.(mjs|js|ts)|[^/]*Tests?\.(kt|java|swift))$"
                    r"|(^|/)[^/]*Tests/[^/]+\.swift$|^(crates|plugins|tools|xtask)/(.*/)?tests(\.rs|/.*\.rs)$"
@@ -72,12 +74,18 @@ def left_out(name, text):
     return None
 
 
+def app_words(root):
+    """The keys of the app's words, or nothing in a folder without them."""
+    return set(runpy.run_path(str(root / CATALOG))["strings"]()) if (root / CATALOG).is_file() else None
+
+
 def matches(name, pattern):
     return name.startswith(pattern[:-2]) if pattern.endswith("/**") else fnmatchcase(name, pattern)
 
 
 class Tests:
     def __init__(self, root):
+        self.root = root
         self.table = tomllib.loads((root / TABLE).read_text())
         every = files(root)
         self.all = [name for name in every if NAMED.search(name)]
@@ -90,6 +98,14 @@ class Tests:
         self.named = [*self.table.get("clone", []), *self.table.get("server", []),
                       *self.table.get("browser", []), *self.table.get("pages", []), *self.table.get("daily", [])]
         self.reasons += [(name, "tools/dev/test-files") for name in self.named]
+
+    def lost_words(self):
+        """Checks that look for words the app no longer has, by the key the app used for them."""
+        words = app_words(self.root)
+        for name in self.all if words is not None else ():
+            if name.startswith("tests/integration/") and name.endswith(".py"):
+                used = set(re.findall(r"\bWORDS\.([A-Za-z]\w*)", (self.root / name).read_text()))
+                yield from ((name, key) for key in sorted(used - words))
 
     def groups(self, kind, reason):
         return [(group.get(reason, ""), group["files"]) for group in self.table.get(kind, [])]
@@ -121,6 +137,8 @@ class Tests:
                 # One that also needs a phone or a container still can't run here, and its reason says so.
                 if name in self.opens_browser and not reason.startswith("needs "):
                     yield f"{name} opens a browser, which the gate has. List it under pages or daily in {TABLE}."
+        for name, key in self.lost_words():
+            yield f"{name} looks for WORDS.{key}, which the app no longer has. Follow the page as it is now."
         for pattern, reason in self.reasons:
             if not reason.strip():
                 yield f"{pattern} has no reason in {TABLE}."
