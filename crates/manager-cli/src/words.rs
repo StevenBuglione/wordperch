@@ -36,6 +36,8 @@ fn headline(change: &Change) -> String {
         Outcome::Updated => format!("Updated to {to}."),
         Outcome::AlreadyCurrent => format!("{to} is already the version installed."),
         Outcome::WentBack => format!("Went back to {to}."),
+        Outcome::TookOver => format!("{to} took the place of {from}."),
+        Outcome::GaveBack => format!("The server from before runs again: {to}."),
         Outcome::Started => format!("{to} is running."),
         Outcome::AlreadyRunning => format!("{to} is running already."),
         Outcome::Stopped => format!("{to} is stopped."),
@@ -67,7 +69,7 @@ fn change(out: &mut dyn Write, change: &Change) -> io::Result<()> {
         writeln!(out, "  {address}")?;
     }
     if let Some(kept) = &change.kept {
-        writeln!(out, "\n{}", saved(kept.writes))?;
+        writeln!(out, "\n{}", saved(kept.writes, since(change.outcome)))?;
         writeln!(out, "  {}", kept.file.as_ref().unwrap_or(&kept.folder))?;
         if let Some(command) = &kept.add_back {
             writeln!(out, "Add them to this version with:\n  {command}")?;
@@ -76,14 +78,22 @@ fn change(out: &mut dyn Write, change: &Change) -> io::Result<()> {
     notes(out, &change.notes)
 }
 
-fn saved(writes: Option<u64>) -> String {
+fn since(outcome: Outcome) -> &'static str {
+    if outcome == Outcome::GaveBack {
+        "the switch"
+    } else {
+        "the update"
+    }
+}
+
+fn saved(writes: Option<u64>, since: &str) -> String {
     match writes {
-        Some(0) => "Readers wrote nothing since the update. The newer data is kept here:".to_owned(),
-        Some(1) => "1 thing readers wrote since the update isn't in this version. It is saved here:".to_owned(),
+        Some(0) => format!("Readers wrote nothing since {since}. The newer data is kept here:"),
+        Some(1) => format!("1 thing readers wrote since {since} isn't in this version. It is saved here:"),
         Some(count) => {
-            format!("{count} things readers wrote since the update aren't in this version. They are saved here:")
+            format!("{count} things readers wrote since {since} aren't in this version. They are saved here:")
         }
-        None => "What was written since the update is in the newer data, kept here:".to_owned(),
+        None => format!("What was written since {since} is in the newer data, kept here:"),
     }
 }
 
@@ -109,6 +119,12 @@ fn status(out: &mut dyn Write, status: &Status) -> io::Result<()> {
         } else if let Some(problem) = &operation.problem {
             writeln!(out, "\nThe last change didn't work out: {}", problem.message)?;
         }
+    }
+    if let Some(folder) = &status.took_over {
+        writeln!(
+            out,
+            "\nIt took the place of the server in {folder}. `wordperch takeover --go-back` returns to that one."
+        )?;
     }
     if let Some(previous) = &status.previous {
         writeln!(out, "\n`wordperch rollback` returns to {}.", previous.words())?;
@@ -389,7 +405,7 @@ pub(crate) fn problem(out: &mut dyn Write, problem: &Problem) -> io::Result<()> 
         writeln!(
             out,
             "{}\n  {}",
-            saved(kept.writes),
+            saved(kept.writes, since(Outcome::WentBack)),
             kept.file.as_ref().unwrap_or(&kept.folder)
         )?;
     }

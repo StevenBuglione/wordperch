@@ -9,13 +9,15 @@ use crate::install::note;
 use crate::operation::Operation;
 use crate::record::{Installation, Previous};
 use crate::settings::Folders;
-use crate::{Host, Installer, Lock, SERVICE, failed, remove, steps};
+use crate::takeover::Old;
+use crate::{Host, Installer, Lock, OLD_SERVICE, SERVICE, failed, remove, steps};
 
 const HANDOVER: Duration = Duration::from_secs(20);
 const LOOK_AGAIN: Duration = Duration::from_millis(100);
 const REHEARSAL_LIMIT: Duration = Duration::from_mins(15);
 const BACKUPS: usize = 2;
 const TRIES: u32 = 5;
+const COPY: &str = "copy";
 
 impl<H: Host> Installer<H> {
     pub fn resume(&self) -> Result<(), Problem> {
@@ -31,10 +33,11 @@ impl<H: Host> Installer<H> {
         let Some(mut operation) = self.unfinished()? else {
             return Ok(());
         };
-        let mut record = self.installed()?;
         let outcome = match operation.kind {
-            Kind::Update => self.run_update(&mut operation, &mut record),
-            Kind::Rollback => self.run_rollback(&mut operation, &mut record),
+            Kind::Update => self.run_update(&mut operation, &mut self.installed()?),
+            Kind::Rollback => self.run_rollback(&mut operation, &mut self.installed()?),
+            Kind::Takeover => self.run_takeover(&mut operation),
+            Kind::GiveBack => self.run_give_back(&mut operation),
             Kind::Install | Kind::Setup => Err(Problem::new(
                 Code::RecordUnreadable,
                 "An install is never left for later.",
@@ -49,7 +52,8 @@ impl<H: Host> Installer<H> {
             self.note_down(operation)?;
             return Err(problem);
         }
-        let started = self.host.start(SERVICE).is_ok();
+        let old = operation.old.is_some() && !self.is_blocked();
+        let started = self.host.start(if old { OLD_SERVICE } else { SERVICE }).is_ok();
         let message = operation
             .problem
             .as_ref()
@@ -76,12 +80,14 @@ impl<H: Host> Installer<H> {
             step if operation.begun && step < Step::Switch => return self.undo(operation, record, interrupted()),
             Step::Check
             | Step::Unpack
+            | Step::Copy
             | Step::Rehearse
             | Step::Stop
             | Step::Backup
             | Step::Switch
             | Step::Start
             | Step::Ready
+            | Step::Compare
             | Step::Keep
             | Step::Address
             | Step::Books
@@ -126,7 +132,8 @@ impl<H: Host> Installer<H> {
         self.host.passed(Step::Stop, "done");
 
         self.enter(operation, Step::Backup)?;
-        self.back_up(operation, record)?;
+        let by = operation.from.clone();
+        self.back_up(operation, record, &by)?;
         self.host.passed(Step::Backup, "done");
         Ok(())
     }
@@ -146,35 +153,61 @@ impl<H: Host> Installer<H> {
     }
 
     fn rehearse(&self, operation: &Operation, record: &Installation) -> Result<(), Problem> {
+        let work = self.clean_work()?;
+        let held = self.database()?.is_some();
+        if held {
+            let copy = work.join(COPY);
+            let args = ["backup".into(), "create".into(), copy.into()];
+            let run = self.server(record, &operation.from, &args)?;
+            self.host.server(&run).map_err(|why| not_copied(&why))?;
+        }
+        self.try_copy(operation, record, held, &self.place.data())
+    }
+
+    pub(crate) fn rehearse_takeover(
+        &self,
+        operation: &Operation,
+        record: &Installation,
+        old: &Old,
+    ) -> Result<(), Problem> {
+        let copy = self.clean_work()?.join(COPY);
+        private_folder(&copy).map_err(|error| failed("make a copy to try", &error))?;
+        wordperch_store::compare::copy_live(&old.database_file(), &copy.join(wordperch_store::DATABASE_FILE))
+            .map_err(|error| not_copied(&error.to_string()))?;
+        self.try_copy(operation, record, true, &old.data())
+    }
+
+    fn try_copy(
+        &self,
+        operation: &Operation,
+        record: &Installation,
+        held: bool,
+        data: &std::path::Path,
+    ) -> Result<(), Problem> {
         let failing = |why: &str| {
             Problem::new(
                 Code::RehearsalFailed,
                 format!("{} didn't work on a copy of your data: {why}", operation.to.words()),
             )
         };
-        let work = self.clean_work()?;
-        let [copy, state, assets, plugins] = ["copy", "state", "assets", "plugins"].map(|name| work.join(name));
+        let copying = |error: std::io::Error| failed("make a copy to try", &error);
+        let work = self.place.work();
+        let [copy, state, assets, plugins] = [COPY, "state", "assets", "plugins"].map(|name| work.join(name));
         for folder in [&state, &assets, &plugins, &assets.join("originals")] {
-            private_folder(folder).map_err(|error| failed("make a copy to try", &error))?;
+            private_folder(folder).map_err(copying)?;
         }
         let key = work.join("key.tink");
-        let held = self.database()?.is_some();
         if held {
-            let args = ["backup".into(), "create".into(), copy.clone().into()];
-            let run = self.server(record, &operation.from, &args)?;
-            self.host.server(&run).map_err(|why| {
-                Problem::new(Code::UpdateBackupFailed, format!("Your data couldn't be copied: {why}"))
-            })?;
             copy_synced(
                 &copy.join(wordperch_store::DATABASE_FILE),
                 &state.join(wordperch_store::DATABASE_FILE),
                 0o600,
             )
-            .map_err(|error| failed("make a copy to try", &error))?;
+            .map_err(copying)?;
         }
-        copy_synced(&self.place.key(), &key, 0o600)
-            .and_then(|()| copy_folder(&self.place.plugins(), &plugins))
-            .map_err(|error| failed("make a copy to try", &error))?;
+        copy_synced(&data.join("key.tink"), &key, 0o600)
+            .and_then(|()| copy_folder(&data.join("plugins"), &plugins))
+            .map_err(copying)?;
         let folders = Folders {
             state: &state,
             assets: &assets,
@@ -191,21 +224,7 @@ impl<H: Host> Installer<H> {
             .trial(&serving, &expected, REHEARSAL_LIMIT)
             .map_err(|why| failing(&why))?;
         if held {
-            let lost = work.join("lost.json");
-            let before = Folders {
-                state: &copy,
-                ..folders
-            };
-            let upgraded = state.join(wordperch_store::DATABASE_FILE);
-            let args = [
-                "backup".into(),
-                "export-since".into(),
-                upgraded.into(),
-                lost.clone().into(),
-            ];
-            let run = self.rehearsal(record, &operation.to, port, before, &args)?;
-            self.host.server(&run).map_err(|why| failing(&why))?;
-            let missing = crate::back::count(&lost).ok_or_else(|| failing("its answer can't be read"))?;
+            let missing = self.lost_in(operation, record, port, folders)?;
             if missing > 0 {
                 return Err(failing(&format!(
                     "it would lose or change {missing} things readers wrote"
@@ -215,6 +234,37 @@ impl<H: Host> Installer<H> {
         self.clean_work().map(drop)
     }
 
+    fn lost_in(
+        &self,
+        operation: &Operation,
+        record: &Installation,
+        port: u16,
+        folders: Folders<'_>,
+    ) -> Result<u64, Problem> {
+        let failing = |why: &str| {
+            Problem::new(
+                Code::RehearsalFailed,
+                format!("{} couldn't compare the copy of your data: {why}", operation.to.words()),
+            )
+        };
+        let work = self.place.work();
+        let lost = work.join("lost.json");
+        let before = Folders {
+            state: &work.join(COPY),
+            ..folders
+        };
+        let upgraded = folders.state.join(wordperch_store::DATABASE_FILE);
+        let args = [
+            "backup".into(),
+            "export-since".into(),
+            upgraded.into(),
+            lost.clone().into(),
+        ];
+        let run = self.rehearsal(record, &operation.to, port, before, &args)?;
+        self.host.server(&run).map_err(|why| failing(&why))?;
+        crate::back::count(&lost).ok_or_else(|| failing("its answer can't be read"))
+    }
+
     pub(crate) fn clean_work(&self) -> Result<std::path::PathBuf, Problem> {
         let work = self.place.work();
         remove::tree(self.place.root(), &work)?;
@@ -222,7 +272,12 @@ impl<H: Host> Installer<H> {
         Ok(work)
     }
 
-    fn back_up(&self, operation: &mut Operation, record: &Installation) -> Result<(), Problem> {
+    pub(crate) fn back_up(
+        &self,
+        operation: &mut Operation,
+        record: &Installation,
+        by: &Release,
+    ) -> Result<(), Problem> {
         if self.database()?.is_none() {
             return Ok(());
         }
@@ -240,7 +295,7 @@ impl<H: Host> Installer<H> {
         }
         let data = folder.join("data");
         let args = ["backup".into(), "before-update".into(), data.clone().into()];
-        let run = self.server(record, &operation.from, &args)?;
+        let run = self.server(record, by, &args)?;
         self.host.server(&run).map_err(failing)?;
         copy_synced(&self.place.key(), &folder.join("key.tink"), 0o600)
             .and_then(|()| copy_folder(&self.place.plugins(), &folder.join("plugins")))
@@ -353,6 +408,9 @@ impl<H: Host> Installer<H> {
             names.push(entry.map_err(looking)?.file_name().to_string_lossy().into_owned());
         }
         let needed = record.previous.as_ref().and_then(|previous| previous.backup.as_deref());
+        if let Some(took) = &record.took_over {
+            names.retain(|name| *name != took.backup);
+        }
         names.sort_by_key(|name| std::cmp::Reverse((Some(name.as_str()) == needed, name.clone())));
         for name in names.iter().skip(BACKUPS) {
             if is_backup(name) {
@@ -384,6 +442,10 @@ impl<H: Host> Installer<H> {
         };
         self.settle(operation, record, Some(problem))
     }
+}
+
+fn not_copied(why: &str) -> Problem {
+    Problem::new(Code::UpdateBackupFailed, format!("Your data couldn't be copied: {why}"))
 }
 
 pub(crate) fn down(release: &Release, why: &str, first: &Problem) -> Problem {
