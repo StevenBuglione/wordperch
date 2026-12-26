@@ -67,6 +67,8 @@ class Scrolled:
             self.edition = found[1]
 
     def kept(self):
+        if self.edition is None:
+            return None
         at = self.wp.request(f"editions/{self.edition}/progress", session=self.wp.reader_session)[0]
         return CHAPTERS.index(at["href"]) + 1, at["offset"]
 
@@ -108,7 +110,7 @@ class Scrolled:
         started = monotonic()
         while True:
             shown, kept = self.shown(), self.kept()
-            near = shown and shown[0] == kept[0] and abs(shown[1] - kept[1]) <= lines
+            near = shown and kept and shown[0] == kept[0] and abs(shown[1] - kept[1]) <= lines
             if near or monotonic() - started > (8 if shown else 3) * PATIENCE:
                 break
             self.page.wait_for_timeout(200)

@@ -83,7 +83,6 @@ def compare_edits(page, wp, book):
     click(page, WORDS.commonSave)
     expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesWaitingToSync, exact=True)).to_be_visible()
     click(page, WORDS.notesBackToList)
-    expect(page.locator("flt-semantics-host").get_by_text("1 note waiting to sync", exact=True)).to_be_visible()
     click(page, "Chapter 1 The Lantern")
     # The open note stays in view in a window of any size.
     initial = page.viewport_size

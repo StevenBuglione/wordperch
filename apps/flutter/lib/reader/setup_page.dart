@@ -9,6 +9,7 @@ import '../data/setup.dart';
 import '../data/wordperch_accounts.dart';
 import '../domain/account_rules.dart';
 import '../kit.dart';
+import '../ui/readable_text.dart';
 import '../ui/scan_code.dart';
 import '../ui/wp_glyph.dart';
 import 'account_enrollment.dart';
@@ -334,7 +335,7 @@ class _StepState extends State<_Step> {
           gap(12),
           field(context.words.clientServerCode, private: true),
         ];
-        final command = SelectableText(
+        final command = ReadableText(
           'docker compose exec wordperch wordperch admin ${recover ? 'recover' : 'claim'}',
           style: TextStyle(
             fontFamily: 'monospace',
@@ -452,7 +453,7 @@ class _StepState extends State<_Step> {
               ),
             ),
             gap(12),
-            SelectableText(link),
+            ReadableText(link),
             gap(22),
           ],
           field(context.words.settingsUsername),

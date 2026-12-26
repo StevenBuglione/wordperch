@@ -105,10 +105,9 @@ def journey(browser, context, origin, size):
         peaks.append(renderer_peak(browser))
 
     page = enter("library")
-    if width < 600:
-        # A phone's Library opens on its shelves. The whole grid is one step in.
-        expect(button(page, WORDS.librarySortMenu)).to_be_visible(timeout=15000)
-        tap(find_all_books(page)[0])
+    # The Library opens on its shelves. The whole grid is one step in.
+    expect(button(page, WORDS.librarySortMenu)).to_be_visible(timeout=15000)
+    tap(find_all_books(page)[0])
     book = button(page, "The Lantern")
     expect(book).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(600)
@@ -148,8 +147,7 @@ def journey(browser, context, origin, size):
     page.close()
 
     page = enter("notebook")
-    if width < 845:
-        older_notes(page)
+    older_notes(page)
     expect(button(page, WORDS.notesNewNote)).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(500)
     tap(button(page, WORDS.notesNewNote))

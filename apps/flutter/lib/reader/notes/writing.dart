@@ -1,12 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show
-        CupertinoPageRoute,
-        CupertinoAlertDialog,
-        showCupertinoDialog;
+    show CupertinoPageRoute, CupertinoAlertDialog, showCupertinoDialog;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/dialog_choice.dart';
+import '../../ui/readable_text.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
@@ -102,7 +100,7 @@ class WritingQuote extends StatelessWidget {
         ),
       ),
       child: limit == null
-          ? SelectableText(quote, style: style)
+          ? ReadableText(quote, style: style)
           : Text(
               quote,
               style: style,

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
@@ -8,6 +7,7 @@ import '../../domain/note_facts.dart';
 import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
+import '../../ui/readable_text.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/wp_glyph.dart';
 import '../answers/prose.dart';
@@ -293,14 +293,7 @@ class NoteContent extends StatelessWidget {
     required TextStyle style,
     bool heading = false,
   }) {
-    return Semantics(
-      container: true,
-      header: heading,
-      headingLevel: heading ? 2 : null,
-      excludeSemantics: kIsWeb,
-      label: kIsWeb ? value : null,
-      child: SelectableText(value, style: style),
-    );
+    return ReadableText(value, style: style, heading: heading);
   }
 
   Widget _formatted(String words, bool phone, double size) => SelectionArea(

@@ -3,8 +3,10 @@ import re
 from urllib.parse import urlsplit
 
 from browser import expect, sync_playwright
-from flutter_reader import NOTE_ROW, accessible, button, click, focus_field, older_notes, open_reader, reading_server
+from flutter_reader import accessible, button, click, focus_field, older_notes, open_reader, reading_server
 from wording import WORDS
+
+WRITTEN = re.compile(r"^Who kept the lantern lit\?.*The Lantern$", re.S)
 
 
 def verify(engine, width, height):
@@ -78,14 +80,14 @@ def verify(engine, width, height):
             expect(search).to_be_visible()
             focus_field(page, search)
             expect(search).to_have_value("#return")
-            expect(page.get_by_role("button", name=NOTE_ROW)).to_have_count(1)
+            expect(page.get_by_role("button", name=WRITTEN)).to_have_count(1)
             assert sum(path.endswith("/notes") for path in writes) == 1, writes
             assert all(path.endswith(("/prepare", "/notes")) and "/intelligence/" not in path for path in writes), writes
             writes.clear()
             click(page, WORDS.clientNotebookTools)
             click(page, WORDS.notesSelect)
             expect(button(page, WORDS.notesStopSelecting)).to_be_visible()
-            selected = page.get_by_role("checkbox", name=NOTE_ROW)
+            selected = page.get_by_role("checkbox", name=WRITTEN)
             expect(selected).not_to_be_checked()
             selected.click()
             expect(selected).to_be_checked()

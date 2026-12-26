@@ -102,9 +102,10 @@ def verify(browser, width, height, open_notes=older_notes):
             expect(button(page, "The Lantern")).to_be_visible()
             page.goto(reader + "#/search")
             # Search lists the book that was opened, not the letters that found it.
-            expect(page.get_by_role("button", name=re.compile("^The Lantern, "))).to_be_visible()
-            click(page, WORDS.librarySearchClear)
-            page.wait_for_function("localStorage.getItem('wordperch.search.recent') === null")
+            recent = page.get_by_role("button", name=f"The Lantern, {WORDS.libraryKindBook}", exact=True)
+            recent.click(button="right")
+            click(page, WORDS.libraryClearRecent)
+            expect(recent).to_have_count(0)
             page.goto(reader + "#/settings/accessibility")
             expect(page.get_by_role("heading", name=WORDS.phoneThemeText)).to_be_visible()
             solid = page.get_by_role("switch", name=WORDS.settingsReduceTransparency, exact=False)
