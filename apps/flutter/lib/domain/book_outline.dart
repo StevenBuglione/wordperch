@@ -156,9 +156,11 @@ final _division = RegExp(
   caseSensitive: false,
 );
 
+bool namesADivision(OutlineEntry entry) => _division.hasMatch(entry.title);
+
 bool namesAChapter(OutlineEntry entry) =>
     (entry.depth == 0 || chapterHeading(entry.title) != null) &&
-    !_division.hasMatch(entry.title);
+    !namesADivision(entry);
 
 bool chaptersShareFiles(List<OutlineEntry> entries) {
   final seen = <int>{};
