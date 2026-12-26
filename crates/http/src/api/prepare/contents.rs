@@ -13,6 +13,11 @@ use super::pages::{self, Lru};
 use super::{files, lock, routes};
 use crate::Services;
 use crate::api::Api;
+use numbers::keep_chapters;
+
+mod numbers;
+
+pub(super) use numbers::start;
 
 const PATIENCE: Duration = Duration::from_secs(2);
 
@@ -151,17 +156,23 @@ fn read_later<S: Services>(api: &Arc<Api<S>>, digests: Vec<String>) {
     });
 }
 
+async fn read_and_keep<S: Services>(api: Arc<Api<S>>, edition: String) -> Option<Arc<Contents>> {
+    let digest = {
+        let edition = edition.clone();
+        api.db(move |store| store.read(|db| digest_of::<S>(db, &edition)))
+            .await
+            .ok()??
+    };
+    let found = match known(&api, &digest) {
+        Some(found) => found,
+        None => read(&api, &digest).await?,
+    };
+    keep_chapters(&api, edition, &found).await;
+    Some(found)
+}
+
 pub(in crate::api) async fn of_edition<S: Services>(api: &Arc<Api<S>>, edition: &str) -> Option<Arc<Contents>> {
-    let edition = edition.to_owned();
-    let digest = api
-        .db(move |store| store.read(|db| digest_of::<S>(db, &edition)))
-        .await
-        .ok()??;
-    if let Some(found) = known(api, &digest) {
-        return Some(found);
-    }
-    let state = Arc::clone(api);
-    let reading = tokio::spawn(async move { read(&state, &digest).await });
+    let reading = tokio::spawn(read_and_keep(Arc::clone(api), edition.to_owned()));
     tokio::time::timeout(PATIENCE, reading).await.ok()?.ok()?
 }
 

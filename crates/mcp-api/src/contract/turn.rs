@@ -42,6 +42,7 @@ fn event(call_id: &str, chars: i32) -> ToolEvent {
         call_id: call_id.to_owned(),
         tool: "get_chapter".to_owned(),
         args: vec![("chapter".to_owned(), Json::Literal("2".to_owned()))],
+        numbered: true,
         state: "done",
         summary: Some("Read a chapter".to_owned()),
         count: None,

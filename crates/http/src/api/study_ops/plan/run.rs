@@ -63,7 +63,7 @@ pub(in crate::api::study_ops) async fn start<S: Services>(
                 work.up_to,
                 &work.sources,
                 Some(draft),
-                Progress::new(&summary, work.history.record.complete),
+                Progress::new(&summary, work.history.record.complete).numbered(work.numbered),
                 compose,
             )
         },
@@ -229,7 +229,7 @@ pub(super) async fn show<S: Services>(
         work.up_to,
         &work.sources,
         Some(partial),
-        Progress::new(&summary, complete),
+        Progress::new(&summary, complete).numbered(work.numbered),
         compose,
     );
     let count = frame.blocks.iter().filter(|b| b.ai).count();

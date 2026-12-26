@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Fails when the server's instructions per reader request rise more than 1% above the recorded baseline.
 
-Counts user-space instructions with perf over a fixed replay (tests/integration/conformance.py --replay), nine
-times, and keeps the middle one. One build's runs differ by up to 4%, so the lowest of a few would pass or fail by
-luck. The middle of nine moves by about 0.5%. The baseline is kept per processor model, since library code picks
-instruction sets at run time. Usage:
+Counts user-space instructions with perf over a fixed replay (tests/integration/conformance.py --replay) on three
+servers and keeps the middle one. While a server's threads wait for a processor the same requests take about 5% fewer
+instructions, so the replay counts in short windows and makes those again. What is left agrees within about 0.4%
+between servers. The baseline is kept per processor model, since library code picks instruction sets at run time.
+Usage:
 
     tools/dev/perf-compare            check against the baseline (records one for a processor it hasn't seen)
     tools/dev/perf-compare --record   replace this processor's baseline after an approved improvement
@@ -20,9 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "tools/dev/perf-baseline.json"
-PASSES = 40
-RUNS = 9
-AT_ONCE = 3
+PASSES = 60
+RUNS = 3
 SLACK = 0.01
 
 
@@ -48,7 +48,7 @@ def measure():
                              cwd=ROOT, env=env, check=True, capture_output=True, text=True).stdout
         return json.loads(out.strip().splitlines()[-1])["per_request"]
 
-    with ThreadPoolExecutor(AT_ONCE) as pool:
+    with ThreadPoolExecutor(RUNS) as pool:
         counts = sorted(pool.map(once, range(RUNS)))
     return round(statistics.median(counts)), counts
 

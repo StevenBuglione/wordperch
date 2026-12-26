@@ -8447,6 +8447,42 @@
     "en": "Pause",
     "es": "Pausar"
   },
+  "tvPauseInfo": {
+    "en": "Info",
+    "es": "Información"
+  },
+  "tvPauseInChapter": {
+    "en": "In This Chapter",
+    "es": "En este capítulo"
+  },
+  "tvPauseListenHere": {
+    "en": "Listen from here",
+    "es": "Escuchar desde aquí"
+  },
+  "tvPauseMusic": {
+    "en": "Music",
+    "es": "Música"
+  },
+  "tvPauseTimeLeft": {
+    "en": "−%1$s",
+    "es": "−%1$s"
+  },
+  "tvPauseKeyOk": {
+    "en": "OK",
+    "es": "OK"
+  },
+  "tvPauseKeyBack": {
+    "en": "Back",
+    "es": "Atrás"
+  },
+  "tvPauseReadHere": {
+    "en": "Read from here",
+    "es": "Leer desde aquí"
+  },
+  "tvPauseGoBack": {
+    "en": "Return to where you paused",
+    "es": "Volver a donde pausaste"
+  },
   "couchConnectToAsk": {
     "en": "To ask about your books here, connect an AI account on your phone.",
     "es": "Para preguntar por tus libros aquí, conecta una cuenta de IA en tu teléfono."
@@ -8494,5 +8530,29 @@
   "wideShortcutFind": {
     "en": "Find in the book",
     "es": "Buscar en el libro"
+  },
+  "tvPauseFocusHere": {
+    "en": "Focus from here",
+    "es": "Focus desde aquí"
+  },
+  "tvPauseFromStart": {
+    "en": "From the start of the chapter",
+    "es": "Desde el principio del capítulo"
+  },
+  "tvPauseBookPage": {
+    "en": "Book page",
+    "es": "Página del libro"
+  },
+  "tvPauseReadPage": {
+    "en": "Read as a page",
+    "es": "Leer como página"
+  },
+  "tvPauseRest": {
+    "en": "Everything else",
+    "es": "Todo lo demás"
+  },
+  "tvPauseEarlier": {
+    "en": "Earlier",
+    "es": "Antes"
   }
 }

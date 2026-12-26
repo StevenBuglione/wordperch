@@ -61,18 +61,18 @@ fn scoped<'a>(
     let Some(href) = href.filter(|_| which != "book") else {
         return (Box::new(|_| true), None);
     };
-    let Some(chapter) = scope.passages.iter().find(|p| p.href == href).map(|p| p.chapter) else {
+    let within = |p: &&Passage| p.href == href && from.is_none_or(|from| p.end > from);
+    let first = || scope.passages.iter().find(|p| p.href == href);
+    let Some(chapter) = scope.passages.iter().find(within).or_else(first).map(|p| p.chapter) else {
         return (Box::new(|_| false), None);
     };
+    let shown = Some(chapter).filter(|&chapter| scope.prints(chapter));
     if which == "chapter" {
-        return (Box::new(move |p| p.chapter == chapter), Some(chapter));
+        return (Box::new(move |p| p.chapter == chapter), shown);
     }
     let href = href.to_owned();
     let (from, to) = (from.unwrap_or(0), to.unwrap_or(i32::MAX));
-    (
-        Box::new(move |p| p.href == href && p.end > from && p.start < to),
-        Some(chapter),
-    )
+    (Box::new(move |p| p.href == href && p.end > from && p.start < to), shown)
 }
 
 pub fn xray_index(
@@ -114,7 +114,7 @@ pub fn xray_index(
         kind: entry.kind,
         mentions: int(entry.mentions.iter().filter(here).count()),
         total: int(entry.mentions.len()),
-        first_chapter: known.first_chapter(entry).unwrap_or(1),
+        first_chapter: known.first_numbered(entry),
     });
     let mut entries: Vec<XrayEntry> = entries.filter(|entry| entry.mentions > 0).collect();
     entries.sort_by(|a, b| {
@@ -234,7 +234,7 @@ pub(crate) fn person_in(scope: &Scope, book: &NameIndex, name: &str) -> XrayPers
     }
     person.kind = book.kind(name);
     person.total = int(mine.len());
-    person.first_chapter = chapter_of(scope, first);
+    person.first_chapter = chapter_of(scope, first).filter(|&chapter| scope.prints(chapter));
     person.chapters = chapters;
     person.connections = connections(book, name, &mine);
     person.moments = moments(scope, &mine);
@@ -296,7 +296,7 @@ fn moments(scope: &Scope, mine: &[&super::names::Hit]) -> Vec<XrayMoment> {
             let p = scope.passages.get(h.passage)?;
             let (line, start, end) = super::debrief::quoted(p, h.at, 160);
             Some(XrayMoment {
-                chapter: p.chapter,
+                chapter: p.chapter.max(0),
                 quote: string(&line),
                 href: p.href.clone(),
                 start,

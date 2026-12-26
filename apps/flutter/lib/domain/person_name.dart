@@ -33,6 +33,49 @@ class PersonName {
     'von',
   };
 
+  static const _titles = {
+    'mr',
+    'mister',
+    'mrs',
+    'ms',
+    'miss',
+    'master',
+    'sir',
+    'lord',
+    'lady',
+    'dr',
+    'doctor',
+    'st',
+    'professor',
+    'captain',
+    'colonel',
+    'father',
+    'aunt',
+    'uncle',
+    'monsieur',
+    'madame',
+    'mademoiselle',
+    'don',
+    'doña',
+    'señor',
+    'señora',
+    'señorita',
+    'sr',
+    'sra',
+    'srta',
+  };
+
+  static String initial(String name) {
+    final words = name.trim().split(RegExp(r'\s+'));
+    final own = words.skipWhile(
+      (word) => _titles.contains(word.toLowerCase().replaceAll('.', '')),
+    );
+    final word = own.firstOrNull ?? words.first;
+    return word.isEmpty
+        ? ''
+        : String.fromCharCode(word.runes.first).toUpperCase();
+  }
+
   static String? _turned(String name) {
     final parts = name.split(',').map((part) => part.trim()).toList();
     if (parts.length != 2 || parts.any((part) => part.isEmpty)) return null;

@@ -16,7 +16,7 @@ pub struct HighlightEntry {
     pub id: String,
     pub book_id: String,
     pub book_title: String,
-    #[wire(description = "The chapter's number in reading order.")]
+    #[wire(description = "The number the book prints for this chapter. Left out where it prints none.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub chapter: Option<i64>,

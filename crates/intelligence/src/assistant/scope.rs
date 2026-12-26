@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::rules::recap::{RecapScopes, recap_scopes};
-use crate::rules::scope::{Note, Scope, ask_scope};
+use crate::rules::scope::{Note, Scope, ask_scope, numbered};
 use rusqlite::Connection;
 use wordperch_core::reading::reach::place_ahead;
 use wordperch_store::{Error, Result};
@@ -43,7 +43,31 @@ pub fn read_scope<C: crate::Config>(db: &Connection, principal: &str, edition: &
             blocks.entry(row.get(0)?).or_default().push((row.get(1)?, row.get(2)?));
         }
     }
-    ask_scope(&sections, &blocks, Some((&href, offset)), &notes).map_err(|thrown| Error::Unhandled(thrown.0))
+    let place = (href.as_str(), offset);
+    let scope = ask_scope(&sections, &blocks, Some(place), &notes).map_err(|thrown| Error::Unhandled(thrown.0))?;
+    let begins =
+        <C::Printed as wordperch_reading_api::printed::Printed<wordperch_store::Sqlite>>::chapters(db, edition)?;
+    Ok(numbered(scope, &begins, place))
+}
+
+pub fn last_printed<C: crate::Config>(db: &Connection, edition: &str) -> Result<Option<i32>> {
+    let begins =
+        <C::Printed as wordperch_reading_api::printed::Printed<wordperch_store::Sqlite>>::chapters(db, edition)?;
+    Ok(begins.iter().filter_map(|one| one.number).max())
+}
+
+pub fn chapters<C: crate::Config>(db: &Connection, edition: &str) -> Result<i32> {
+    if let Some(last) = last_printed::<C>(db, edition)? {
+        return Ok(last);
+    }
+    let last = <C::Position as wordperch_reading_api::position::Position<wordperch_store::Sqlite>>::section_hrefs(
+        db, edition,
+    )?
+    .pop();
+    let counted = |href: String| {
+        <C::Notes as wordperch_library_api::notes::Notes<wordperch_store::Sqlite>>::chapter(db, edition, &href)
+    };
+    Ok(last.map(counted).transpose()?.flatten().unwrap_or(1))
 }
 
 pub fn unread(db: &Connection, edition: &str, read: &BTreeMap<String, i32>) -> Result<String> {

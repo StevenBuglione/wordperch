@@ -5,7 +5,7 @@ use super::line::{Line, quoted};
 use super::{Told, YOUNG, clear_of, named_politely, title};
 use crate::rules::ask::sentences;
 use crate::rules::numbers::in_paragraphs;
-use crate::rules::scope::{Passage, Scope};
+use crate::rules::scope::{Passage, Scope, order};
 use crate::rules::test_me::people::{Name, names_in};
 
 const FEWEST_TIMES: usize = 3;
@@ -110,7 +110,7 @@ pub(in crate::rules) fn has_a_persons_title(name: &str) -> bool {
 
 fn in_order(best: HashMap<i32, Line<'_>>) -> Vec<Line<'_>> {
     let mut best: Vec<Line<'_>> = best.into_values().collect();
-    best.sort_by_key(|line| line.passage.chapter);
+    best.sort_by_key(|line| order(line.passage.chapter));
     best
 }
 

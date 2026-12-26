@@ -216,12 +216,22 @@ fn quoted_detail(suggestion: &str, quote: &str) -> Option<String> {
 pub struct Progress<'a> {
     pub record: &'a StudyRecord,
     pub rotation: i32,
+    pub numbered: bool,
 }
 
 impl<'a> Progress<'a> {
     #[inline]
     pub const fn new(record: &'a StudyRecord, rotation: i32) -> Self {
-        Self { record, rotation }
+        Self {
+            record,
+            rotation,
+            numbered: true,
+        }
+    }
+
+    #[must_use]
+    pub const fn numbered(self, numbered: bool) -> Self {
+        Self { numbered, ..self }
     }
 }
 
@@ -520,7 +530,11 @@ fn compose_study_page(
     progress: Progress<'_>,
     compose: Compose,
 ) -> StudyPage {
-    let Progress { record, rotation } = progress;
+    let Progress {
+        record,
+        rotation,
+        numbered,
+    } = progress;
     let mut page = StudyPage {
         up_to,
         chapter: request.chapter,
@@ -553,7 +567,12 @@ fn compose_study_page(
         let made = if items.is_some() {
             pick(written_questions(sources, &approved), count, standing)
         } else {
-            computed(sources, count, standing, rotation)
+            let named = |source: &StudySource| StudySource {
+                chapter: if numbered { source.chapter } else { 0 },
+                ..source.clone()
+            };
+            let named: Vec<StudySource> = sources.iter().map(named).collect();
+            computed(&named, count, standing, rotation)
         };
         (Vec::new(), made)
     } else {

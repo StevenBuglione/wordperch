@@ -4,7 +4,7 @@ use super::text::{is_space, string};
 
 const TEXT: usize = 5_000;
 const PAGE: usize = 1_500;
-const MOST_CHAPTERS: i32 = 4;
+const MOST_CHAPTERS: usize = 4;
 const START: usize = 400;
 const END: usize = 900;
 
@@ -54,8 +54,14 @@ pub fn catch_up(scope: &Scope, Near { at, chapters }: Near, since: Since, title:
             named(scope, here)
         ));
     }
-    let from = since.from.unwrap_or(here).max(here - MOST_CHAPTERS);
-    let last: Vec<String> = (from..here)
+    let since = |number: &i32| since.from.is_some_and(|from| number.abs() >= from);
+    let mut finished: Vec<i32> = so_far.iter().map(|passage| passage.chapter).filter(since).collect();
+    finished.dedup();
+    finished.retain(|&number| number != here);
+    let old = finished.len().saturating_sub(MOST_CHAPTERS);
+    let last: Vec<String> = finished
+        .into_iter()
+        .skip(old)
         .filter_map(|number| chapter(scope, so_far, number))
         .collect();
     if !last.is_empty() {

@@ -115,8 +115,13 @@ fn recap_tool(book: &'static str, required: &[&str]) -> Tool {
             required,
             vec![
                 Text("book_id", book, Some(200), &[]),
-                Whole("from", "The first chapter. Defaults to 1.", 1, 100_000),
-                Whole("to", "The last chapter. Defaults to the reader's.", 1, 100_000),
+                Whole(
+                    "from",
+                    "The first chapter. Defaults to the start of the book.",
+                    -100_000,
+                    100_000,
+                ),
+                Whole("to", "The last chapter. Defaults to the reader's.", -100_000, 100_000),
             ],
         ),
     )

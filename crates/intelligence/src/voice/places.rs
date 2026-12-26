@@ -6,6 +6,7 @@ use wordperch_intelligence_api::voice::Place;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
+use wordperch_reading_api::printed::{Begins, Printed as _};
 use wordperch_store::Result;
 
 use super::commands::{Chapter, heading_number};
@@ -50,12 +51,6 @@ pub(super) fn reached<C: crate::Config>(
             section(&read.href) < here
         }
     }))
-}
-
-pub(super) fn chapters<C: crate::Config>(db: &Connection, edition: &str) -> Result<i32> {
-    let last = C::Position::section_hrefs(db, edition)?.pop();
-    let found = last.map(|href| C::Notes::chapter(db, edition, &href)).transpose()?;
-    Ok(found.flatten().unwrap_or(1))
 }
 
 type Blocks = Vec<(i32, i32)>;
@@ -175,6 +170,11 @@ pub(super) fn chapter<C: crate::Config>(
         next.and_then(|next| sections.get(next))
             .map_or(Target::Edge(edge), start)
     };
+    if let Chapter::Numbered(number) | Chapter::Listed(number) = chapter
+        && let Some(found) = printed::<C>(db, edition, number)?
+    {
+        return Ok(found);
+    }
     Ok(match (chapter, current) {
         (Chapter::Numbered(number), _) => numbered(db, edition, &sections, number)?.map_or(Target::Unknown, start),
         (Chapter::Listed(number), _) => listed::<C>(db, edition, &sections, number)?.map_or(Target::Unknown, start),
@@ -183,6 +183,22 @@ pub(super) fn chapter<C: crate::Config>(
         (Chapter::Previous, Some(at)) => beside(at.checked_sub(1), Edge::First),
         (Chapter::Start, Some(at)) => beside(Some(at), Edge::First),
     })
+}
+
+fn printed<C: crate::Config>(db: &Connection, edition: &str, number: u32) -> Result<Option<Target>> {
+    let begins = C::Printed::chapters(db, edition)?;
+    if begins.iter().all(|one| one.number.is_none()) {
+        return Ok(None);
+    }
+    let number = i32::try_from(number).ok();
+    let found = begins.into_iter().find(|one| number.is_some() && one.number == number);
+    let target = |one: Begins| {
+        Target::Found(Place {
+            href: one.href,
+            offset: one.offset,
+        })
+    };
+    Ok(Some(found.map_or(Target::Unknown, target)))
 }
 
 fn listed<'a, C: crate::Config>(

@@ -289,10 +289,9 @@ fn collect(db: &Connection, principal: &str, page: (i64, i64, &str), full: Optio
 
 pub fn notes_in_order(db: &Connection, principal: &str, book: &str) -> Result<Vec<NoteText>> {
     Ok(db
-        .prepare_cached(
-            "SELECT quote, body, chapter FROM reader_note WHERE principal_id=? AND book_id=? AND placement IS NOT 'left'
-             ORDER BY chapter IS NULL, chapter, href, start_offset, created_at",
-        )?
+        .prepare_cached("SELECT quote, body, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_note.edition_id AND c.href=reader_note.href
+                AND c.utf16_offset<=reader_note.start_offset ORDER BY c.utf16_offset DESC LIMIT 1) FROM reader_note WHERE principal_id=? AND book_id=? AND placement IS NOT 'left'
+             ORDER BY reader_note.chapter IS NULL, reader_note.chapter, href, start_offset, created_at")?
         .query_map([principal, book], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?)
 }
@@ -307,9 +306,10 @@ pub fn note_counts(db: &Connection, principal: &str, book: &str) -> Result<Vec<(
 pub fn recent_notes(db: &Connection, principal: &str, limit: i32) -> Result<Vec<Note>> {
     Ok(db
         .prepare_cached(&format!(
-            "SELECT id, book_id, chapter, quote, body, created_at, updated_at, author FROM reader_note WHERE principal_id=?1
+            "SELECT id, book_id, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_note.edition_id AND c.href=reader_note.href
+                AND c.utf16_offset<=reader_note.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), quote, body, created_at, updated_at, author FROM reader_note WHERE principal_id=?1
              AND book_id NOT IN (SELECT book_id FROM ai_private_book WHERE principal_id=?1)
-             ORDER BY updated_at DESC, id LIMIT {limit}",
+             ORDER BY updated_at DESC, id LIMIT {limit}"
         ))?
         .query_map([principal], |r| {
             Ok(Note {
@@ -335,11 +335,12 @@ pub fn cards(db: &Connection, principal: &str, due: bool, limit: i32, now: i64) 
     let most = (limit * 4).min(400);
     Ok(db
         .prepare_cached(&format!(
-            "SELECT n.id, n.book_id, n.chapter, n.quote, n.body, c.streak, c.due_at FROM ai_card_review c
+            "SELECT n.id, n.book_id, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=n.edition_id AND c.href=n.href
+                AND c.utf16_offset<=n.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), n.quote, n.body, c.streak, c.due_at FROM ai_card_review c
              JOIN reader_note n ON n.id=c.note_id AND n.principal_id=c.principal_id
              WHERE c.principal_id=?1 AND (?2 = 0 OR c.due_at<=?3)
              AND n.book_id NOT IN (SELECT book_id FROM ai_private_book WHERE principal_id=?1)
-             ORDER BY c.due_at, n.id LIMIT {most}",
+             ORDER BY c.due_at, n.id LIMIT {most}"
         ))?
         .query_map(params![principal, i32::from(due), now], |r| {
             Ok((

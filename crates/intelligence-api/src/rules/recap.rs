@@ -97,7 +97,10 @@ pub fn chapter_title(scope: &Scope, chapter: i32) -> Option<String> {
 }
 
 pub fn timed(scope: &Scope, completions: &[(String, i64)]) -> Vec<(i32, i64)> {
-    let chapter_of: HashMap<&str, i32> = scope.passages.iter().map(|p| (p.href.as_str(), p.chapter)).collect();
+    let mut chapter_of: HashMap<&str, i32> = HashMap::new();
+    for passage in scope.passages.iter().filter(|passage| passage.chapter != 0) {
+        chapter_of.entry(&passage.href).or_insert(passage.chapter.abs());
+    }
     completions
         .iter()
         .filter_map(|(href, at)| chapter_of.get(href.as_str()).map(|&c| (c, *at)))
@@ -121,7 +124,7 @@ pub fn recap_scopes(scope: &Scope, completions: &[(String, i64)]) -> RecapScopes
     let title = chapter_title(scope, up_to);
     RecapScopes {
         up_to: Some(up_to),
-        current: Some(RecapBoundary {
+        current: (up_to > 0).then(|| RecapBoundary {
             from: up_to,
             to: up_to,
             title: title.clone(),
