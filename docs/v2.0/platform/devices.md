@@ -33,7 +33,7 @@ If the books can't be deleted, the app keeps the old cookie and tries again at t
 
 Phone notifications, automations, lending and AI tools open a reader's library without a sign-in to check. They open the same libraries as the app: the server's Kavita, folders, the reader's own library and any linked server, each only if the reader has it. The age limit, hidden libraries and permissions are the same too. While a library doesn't answer, the last age limit it gave still applies to the others, in the app as well.
 
-A push registration ends when its device signs out, when its sign-in expires, or when the reader is gone or turned off. A library that can't be opened just now never ends one. The server waits and tries again.
+A push registration ends when its device signs out, when its sign-in expires, or when the reader is gone or turned off. It also ends when the app hasn't renewed it for 60 days or when 20 deliveries in a row failed. A library that can't be opened just now never ends one. The server waits and tries again.
 
 ## A new sign-in
 
