@@ -241,7 +241,7 @@ Run `lib/chat_preview.dart` to review it. The `heavy` states hold 65 chats, 47 o
 flutter run -d web-server --target=lib/chat_preview.dart
 ```
 
-The states that start with Thinking replay a scripted model from `lib/studio/chat_preview/thinking` through the same events a server sends, so they show the real chat and call screens. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-failed`, `think-voice` and `think-picture`. Add `:wait` to send the question yourself and `:lead` for a chat that already has an answer.
+The states that start with Thinking replay a scripted model from `lib/studio/chat_preview/thinking` through the same events a server sends, so they show the real chat and call screens. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-failed`, `think-voice` and `think-picture`. Add `:wait` to send the question yourself and `:lead` for a chat that already has an answer. The preview opens as a phone. Add `view=tablet`, `view=web` or `view=tv` for the other layouts. A TV names each step in one line and shows no thinking.
 
 Three things need work outside the app before they are real. Photos and files need an upload in the chat API, so the app doesn't offer them. The thinking level needs a field in the AI model choice, so it stays hidden. The server keeps no voice conversation, so ending a call only adds it to the chat in the preview.
 
