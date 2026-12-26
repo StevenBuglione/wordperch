@@ -24,7 +24,7 @@ class BookTale {
   });
   factory BookTale.of(CatalogBook book) => BookTale(
     book,
-    year: book.firstPublished ?? book.year,
+    year: book.firstPublished,
     words: book.words,
     series: book.series,
     number: book.number,
@@ -41,7 +41,7 @@ class BookTale {
           .whereType<String>()
           .take(2)
           .toList(),
-      year: known.firstPublished ?? book.firstPublished ?? known.year,
+      year: known.firstPublished ?? book.firstPublished,
       words: book.words ?? known.words,
       series: known.series,
       number: known.number,
@@ -53,11 +53,7 @@ class BookTale {
       book,
       about: _plain(about['summary']),
       genres: details.genres.take(2).toList(),
-      year:
-          details.book.firstPublished ??
-          book.firstPublished ??
-          details.book.year ??
-          about['year'] as int?,
+      year: details.book.firstPublished ?? book.firstPublished,
       words: about['words'] as int? ?? details.book.words ?? book.words,
       series: series['name'] as String? ?? details.book.series,
       number: series['number'] as num? ?? details.book.number,
