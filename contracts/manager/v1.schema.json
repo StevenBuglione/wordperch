@@ -519,6 +519,12 @@
             "type": "string"
           },
           "default": []
+        },
+        "tvsSignedOut": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
         }
       },
       "required": [

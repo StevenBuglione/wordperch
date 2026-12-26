@@ -407,6 +407,40 @@ fn a_choice_about_a_tv_that_the_older_version_lacks_is_named() {
     );
 }
 
+const TVS: &str = "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,own_ai)
+    VALUES('tv-no','alice','Den','verifier-1',9999999999,0),('tv-plans','alice','Hall','verifier-2',9999999999,2),
+          ('tv-all','alice','Loft','verifier-3',9999999999,1)";
+
+#[test]
+fn a_tv_that_may_not_use_all_ai_is_signed_out_where_the_older_version_cannot_stop_it() {
+    for (schema, file, signed_out, left) in [
+        (145, "writes.json", 2, "tv-all"),
+        (145, "no such folder/writes.json", 2, "tv-all"),
+        (138, "writes.json", 2, "tv-all"),
+        (newest(), "writes.json", 0, "tv-all\ntv-no\ntv-plans"),
+    ] {
+        let trip = Trip::new(schema, Written::SetUp).upgraded();
+        open(&trip.at("live")).execute_batch(TVS).unwrap();
+        let went = trip.back_saving_to(&trip.at(file));
+        assert_eq!(
+            (went.tvs_signed_out, went.writes.is_ok()),
+            (signed_out, file == "writes.json"),
+            "{schema}"
+        );
+        for database in [DATABASE_FILE, WITHOUT_WRITES] {
+            let db = open_file(&trip.at("ready").join(database));
+            assert_eq!(
+                asked(&db, "SELECT id FROM display_device ORDER BY id"),
+                left,
+                "{schema} {database}"
+            );
+        }
+        if let Ok(brought) = went.writes {
+            assert_eq!(brought.left_out, Vec::<String>::new());
+        }
+    }
+}
+
 #[test]
 fn a_consent_withdrawn_since_is_withdrawn_when_the_file_is_added_by_hand() {
     let trip = Trip::new(newest(), Written::Everything).upgraded();

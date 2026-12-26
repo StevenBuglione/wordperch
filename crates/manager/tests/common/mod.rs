@@ -387,27 +387,10 @@ impl Host for Computer {
             .map(drop)
             .map_err(|error| said(&error)),
             ["backup", "go-back", from, target, file] => {
-                let file = if build.fault == Fault::CannotAddWrites {
-                    state.join("no such folder/writes.json")
-                } else {
-                    file.into()
-                };
-                let back = wordperch_store::replace::prepare_going_back(
-                    &state,
-                    &assets,
-                    Path::new(from),
-                    Path::new(target),
-                    &file,
-                    &|| "now".into(),
-                )
-                .map_err(|error| said(&error))?;
-                return Ok(match back.writes {
-                    Ok(brought) => serde_json::json!({
-                        "written": brought.written, "brought": brought.brought, "leftOut": brought.left_out,
-                    }),
-                    Err(error) => serde_json::json!({ "failed": error.to_string() }),
-                }
-                .to_string());
+                let blocked = state.join("no such folder/writes.json");
+                let cannot = build.fault == Fault::CannotAddWrites;
+                let file = if cannot { &blocked } else { Path::new(file) };
+                return go_back((&state, &assets), Path::new(from), Path::new(target), file);
             }
             ["backup", "hand-back", from, target] => {
                 return wordperch_store::replace::prepare_return(
@@ -558,4 +541,19 @@ pub(crate) fn crashing<T>(action: impl FnOnce() -> T) -> Option<T> {
         Err(cause) if cause.is::<PowerCut>() => None,
         Err(cause) => std::panic::resume_unwind(cause),
     }
+}
+
+fn go_back((state, assets): (&Path, &Path), from: &Path, target: &Path, file: &Path) -> Result<String, String> {
+    let back = wordperch_store::replace::prepare_going_back(state, assets, from, target, file, &|| "now".into())
+        .map_err(|error| error.to_string())?;
+    let mut said = serde_json::json!({ "tvsSignedOut": back.tvs_signed_out });
+    match back.writes {
+        Ok(brought) => {
+            said["written"] = brought.written.into();
+            said["brought"] = brought.brought.into();
+            said["leftOut"] = brought.left_out.into();
+        }
+        Err(error) => said["failed"] = error.to_string().into(),
+    }
+    Ok(said.to_string())
 }

@@ -157,7 +157,7 @@
     <string name="updates_back_ask">Go back to WordPerch %1$s?</string>
     <string name="updates_back_keeps">Everything written since the update stays. Your server is away for a minute or two.</string>
     <string name="updates_back_brings">What readers wrote since the update comes along: places, notes, the Notebook, chats and their settings.</string>
-    <string name="updates_back_file">Accounts, libraries, plugins and server settings go back to how they were. New loans, automations and AI agreements have to be set up again. Anything the older version can’t store stays in a file on your server.</string>
+    <string name="updates_back_file">Accounts, libraries, plugins and server settings go back to how they were. New loans, automations and AI agreements have to be set up again. A TV that may not use someone’s AI may have to be connected again. Anything the older version can’t store stays in a file on your server.</string>
     <string name="updates_back_stays">It’s away for a minute or two, and won’t update to the newer version again by itself.</string>
     <string name="updates_back_confirm">Go back</string>
     <string name="updates_fault_disk">There isn’t enough free space on your server. Make some room, then try again.</string>

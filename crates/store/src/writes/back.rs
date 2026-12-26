@@ -76,6 +76,8 @@ pub(crate) fn bring_back(written: &Written<'_>, staged: &Path) -> Result<Brought
     })
 }
 
+const ENDED_WITHOUT: &str = "own_ai";
+
 fn choices_without_a_place(db: &Connection) -> Result<Vec<String>, WritesError> {
     let mut named = Vec::new();
     for table in KEPT_TODAY {
@@ -83,7 +85,7 @@ fn choices_without_a_place(db: &Connection) -> Result<Vec<String>, WritesError> 
         let lost: Vec<String> = db
             .prepare("SELECT name, coalesce(dflt_value,'NULL') FROM pragma_table_info(?,'today')")?
             .query_map([table], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?
-            .filter(|column| !matches!(column, Ok((name, _)) if held.contains(name)))
+            .filter(|column| !matches!(column, Ok((name, _)) if held.contains(name) || name == ENDED_WITHOUT))
             .map(|column| column.map(|(name, usual)| format!("{name} IS NOT ({usual})")))
             .collect::<Result<_, _>>()?;
         if held.is_empty() || lost.is_empty() {

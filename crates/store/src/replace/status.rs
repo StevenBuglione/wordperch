@@ -36,6 +36,8 @@ impl Phase {
 #[serde(rename_all = "camelCase")]
 pub struct Effects {
     pub access_kept: bool,
+    #[serde(default)]
+    pub tvs_signed_out: usize,
     pub passwords: Option<Vec<String>>,
     pub passkeys: Option<Vec<String>>,
 }

@@ -49,6 +49,7 @@ pub const WITHOUT_WRITES: &str = "older.sqlite3";
 #[derive(Debug)]
 pub struct WentBack {
     pub access_kept: bool,
+    pub tvs_signed_out: usize,
     pub writes: Result<Brought, WritesError>,
 }
 
@@ -71,7 +72,7 @@ pub fn prepare_going_back(
         let ready = staging.join(DATABASE_FILE);
         let untouched = staging.join(WITHOUT_WRITES);
         snapshot::copy_database(snapshot, &info, &ready)?;
-        let access_kept = carry::today(&live, &ready, Access::AsToday)?.access_kept;
+        let effects = carry::today(&live, &ready, Access::AsToday)?;
         settle(&ready)?;
         fs::copy(&ready, &untouched)?;
         fs::File::open(&untouched)?.sync_all()?;
@@ -97,7 +98,11 @@ pub fn prepare_going_back(
             fs::copy(&untouched, &ready)?;
             settle(&ready)?;
         }
-        Ok(WentBack { access_kept, writes })
+        Ok(WentBack {
+            access_kept: effects.access_kept,
+            tvs_signed_out: effects.tvs_signed_out,
+            writes,
+        })
     })
     .map_err(RestoreError::from)
 }

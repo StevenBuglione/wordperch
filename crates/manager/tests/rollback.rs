@@ -141,3 +141,28 @@ fn a_dry_run_says_whether_writes_would_be_set_aside() {
     assert!(says(&home));
     assert_eq!(home.running(), 2);
 }
+
+#[test]
+fn going_back_signs_out_the_tvs_that_may_not_use_all_ai() {
+    let home = updated(&build(2).upgrading());
+    let database = home.root().join("data/state/wordperch.sqlite3");
+    let tvs = || -> Vec<String> {
+        let db = Connection::open(&database).unwrap();
+        let mut tvs = db.prepare("SELECT id FROM display_device ORDER BY id").unwrap();
+        tvs.query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    Connection::open(&database)
+        .unwrap()
+        .execute_batch(
+            "WITH tv(id,own_ai) AS (VALUES('no',0),('plans',2),('all',1))
+             INSERT INTO display_device(id,principal_id,name,verifier,expires_at,own_ai)
+             SELECT id,(SELECT principal_id FROM reading_checkpoint LIMIT 1),id,id,9999999999,own_ai FROM tv",
+        )
+        .unwrap();
+    assert_eq!(tvs(), ["all", "no", "plans"]);
+    let kept = home.manager().rollback(false, &()).unwrap().kept.unwrap();
+    assert_eq!((kept.tvs_signed_out, tvs()), (2, vec!["all".to_owned()]));
+}

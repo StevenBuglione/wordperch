@@ -236,15 +236,18 @@ fn go_back(snapshot: &Path, target: &Path, file: &Path) -> Result<Option<String>
     let back =
         wordperch_store::replace::prepare_going_back(&folders.state, &folders.assets, snapshot, target, file, &now)
             .map_err(|e| e.to_string())?;
-    let access_kept = back.access_kept;
+    let (access_kept, tvs) = (back.access_kept, back.tvs_signed_out);
     let said = match back.writes {
         Ok(brought) => serde_json::json!({
             "accessKept": access_kept,
+            "tvsSignedOut": tvs,
             "written": brought.written,
             "brought": brought.brought,
             "leftOut": brought.left_out,
         }),
-        Err(error) => serde_json::json!({ "accessKept": access_kept, "failed": error.to_string() }),
+        Err(error) => {
+            serde_json::json!({ "accessKept": access_kept, "tvsSignedOut": tvs, "failed": error.to_string() })
+        }
     };
     Ok(Some(said.to_string()))
 }

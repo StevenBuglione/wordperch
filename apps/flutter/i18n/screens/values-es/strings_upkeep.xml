@@ -157,7 +157,7 @@
     <string name="updates_back_ask">¿Volver a WordPerch %1$s?</string>
     <string name="updates_back_keeps">Se conserva todo lo escrito desde la actualización. Tu servidor no estará disponible durante uno o dos minutos.</string>
     <string name="updates_back_brings">Se conserva lo que los lectores han escrito desde la actualización: posiciones, notas, el cuaderno, los chats y sus ajustes.</string>
-    <string name="updates_back_file">Las cuentas, las bibliotecas, los complementos y los ajustes del servidor vuelven a como estaban. Los préstamos, las automatizaciones y los acuerdos de IA nuevos hay que volver a configurarlos. Lo que la versión anterior no pueda guardar queda en un archivo en tu servidor.</string>
+    <string name="updates_back_file">Las cuentas, las bibliotecas, los complementos y los ajustes del servidor vuelven a como estaban. Los préstamos, las automatizaciones y los acuerdos de IA nuevos hay que volver a configurarlos. Puede que haya que volver a conectar una TV que no puede usar la IA de alguien. Lo que la versión anterior no pueda guardar queda en un archivo en tu servidor.</string>
     <string name="updates_back_stays">No estará disponible durante uno o dos minutos, y no volverá a actualizarse a la versión más nueva por sí solo.</string>
     <string name="updates_back_confirm">Volver</string>
     <string name="updates_fault_disk">No hay suficiente espacio libre en tu servidor. Libera espacio e inténtalo de nuevo.</string>

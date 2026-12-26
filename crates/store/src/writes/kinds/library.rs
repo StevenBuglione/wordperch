@@ -4,6 +4,17 @@ const BY_A_PERSON: &str = "step IN (SELECT t.id FROM tidy_step t WHERE t.itself=
 
 pub(super) const KINDS: &[Kind] = &[
     Kind {
+        newer: &["corrected_at"],
+        removable: true,
+        needs_its_book: false,
+        requires: &[("recording_id", "audiobook_recording")],
+        ..kind(
+            "corrected audiobook chapters",
+            "audiobook_chapter_correction",
+            &["recording_id", "step"],
+        )
+    },
+    Kind {
         newer: &["updated_at"],
         removable: true,
         ..kind("shelves", "reader_shelf", &["id"])

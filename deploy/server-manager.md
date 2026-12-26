@@ -100,6 +100,8 @@ These don't come along:
 - new loans and automations, and agreements with an AI service given since
 - anything the older version has no place for
 
+A TV that you didn't let use your AI is signed out if the older version can't keep it from doing so. Connect it again if you want to.
+
 The command names what readers wrote that it left out. All of it stays in a file, and everything else in a full copy of the newer data beside it. If adding it doesn't work, WordPerch still goes back, and the command says so and how to try again.
 
 ## Bring a server you installed another way

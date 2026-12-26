@@ -29,6 +29,8 @@ struct AddedWrites {
     count: Option<u64>,
     #[serde(default)]
     left_out: Vec<String>,
+    #[serde(default)]
+    tvs_signed_out: u64,
     failed: Option<String>,
 }
 
@@ -164,6 +166,7 @@ impl<H: Host> Installer<H> {
                 written,
                 count: Some(count),
                 left_out,
+                tvs_signed_out,
                 ..
             }) => {
                 self.host.passed(Step::GoBack, "brought");
@@ -175,11 +178,13 @@ impl<H: Host> Installer<H> {
                     add_back: None,
                     brought: Some(count),
                     left_out,
+                    tvs_signed_out,
                 }
             }
             other => {
                 let folders = [data.as_path(), &ready, &file, &kept];
                 let mut saved = self.return_as_backed_up(record, (newer, older), folders, other.is_some())?;
+                saved.tvs_signed_out = other.as_ref().map_or(0, |brought| brought.tvs_signed_out);
                 let failed = other.and_then(|brought| brought.failed);
                 saved.left_out.extend(
                     failed.map(|why| format!("What readers wrote since couldn't be added to the older version: {why}")),
@@ -244,6 +249,7 @@ impl<H: Host> Installer<H> {
                 .then(|| format!("wordperch backup import-writes {}", file.display())),
             brought: None,
             left_out: Vec::new(),
+            tvs_signed_out: 0,
         })
     }
 

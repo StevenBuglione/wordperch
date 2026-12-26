@@ -174,12 +174,14 @@ If the older release can open the database, only the program changes and everyth
 
 **What doesn't come back:**
 
-- anything the older version has no place for. If that is a choice about a TV or another device, such as whether it may use a reader's own AI account, the answer says to check it, because the older version may allow more;
+- anything the older version has no place for.;
 - accounts, invitations, API keys, libraries, plugins and server settings added or changed since, and what readers whose account is that new wrote;
 - agreements with an AI service, spending limits and access to music or films given or changed since. They have to be given again. One withdrawn since stays withdrawn;
 - new loans and automations. They have to be set up again.
 
 Left-out reader writes stay in `writes.json`. The answer names them in plain words, and `kept/<time>/not-brought-back.txt` has the same list. The rest is in the kept newer database.
+
+**A TV that may not use a reader's AI, or only their plans,** is signed out when the older version doesn't know that choice, because that version would let it. The answer says how many TVs there were. They have to be connected again from the phone. TVs with everything allowed stay connected. This also holds if adding the writes fails.
 
 If adding the writes fails, the older database is exactly as it was in step 1. Going back still finishes, and the answer says what went wrong and where the writes are. The same happens when the newer release predates `backup go-back`: `backup export-since` then saves places, bookmarks, notes, highlights and study state, but not the Notebook or chats. In both cases the manager suggests `wordperch backup import-writes <file>` and doesn't run it. If the newer server can't run at all, the older one is asked. If neither can, the backup is put back as it was. The whole newer database is kept every time.
 
