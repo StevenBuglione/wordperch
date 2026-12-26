@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/saved_copy.dart';
+import '../ui/row_ring.dart';
 import 'account_controls.dart';
 import 'book_keep.dart';
 import 'components.dart';
@@ -72,14 +73,18 @@ class _KeepBook extends State<KeepBook> {
         ),
         _ => w.clientReadWithoutServer,
       };
-      return SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: Text(w.settingsFeatureKeep),
-        subtitle: Text(label),
-        value: keep.saved != null || keep.progress != null,
-        onChanged: keep.progress == null
-            ? (on) => keep.change(on, keptPixels(context))
-            : null,
+      return RowRing(
+        beyond: 12,
+        (focused) => SwitchListTile.adaptive(
+          onFocusChange: focused,
+          contentPadding: EdgeInsets.zero,
+          title: Text(w.settingsFeatureKeep),
+          subtitle: Text(label),
+          value: keep.saved != null || keep.progress != null,
+          onChanged: keep.progress == null
+              ? (on) => keep.change(on, keptPixels(context))
+              : null,
+        ),
       );
     },
   );

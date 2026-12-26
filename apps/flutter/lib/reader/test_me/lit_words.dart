@@ -4,6 +4,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/couch/standing.dart';
 import '../../ui/haptics.dart';
+import '../../ui/heard_focus.dart';
 
 class LitWords extends StatefulWidget {
   const LitWords(
@@ -59,21 +60,23 @@ class _LitWordsState extends State<LitWords> {
     return Semantics(
       button: true,
       label: widget.name,
-      excludeSemantics: true,
+
       onTap: widget.run,
-      child: FocusableActionDetector(
-        focusNode: widget.node,
-        mouseCursor: SystemMouseCursors.click,
-        onShowFocusHighlight: (on) => setState(() => _focus = on),
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              widget.run();
-              return null;
-            },
-          ),
-        },
-        child: widget.builder(context, lit: widget.over || _focus),
+      child: HeardFocus(
+        child: FocusableActionDetector(
+          focusNode: widget.node,
+          mouseCursor: SystemMouseCursors.click,
+          onShowFocusHighlight: (on) => setState(() => _focus = on),
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                widget.run();
+                return null;
+              },
+            ),
+          },
+          child: widget.builder(context, lit: widget.over || _focus),
+        ),
       ),
     );
   }

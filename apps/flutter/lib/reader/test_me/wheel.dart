@@ -10,6 +10,7 @@ import '../../ui/adaptive.dart';
 import '../../ui/couch/keeper.dart';
 import '../../ui/couch/press.dart';
 import '../../ui/haptics.dart';
+import '../../ui/heard_focus.dart';
 import '../../ui/test_me/flight.dart';
 import '../../ui/test_me/stamp.dart';
 import '../i18n/language.dart';
@@ -157,17 +158,19 @@ class _WheelAnswerState extends State<WheelAnswer> {
           onIncrease: () => _turn(1),
           onDecrease: () => _turn(-1),
           onTap: _choose,
-          excludeSemantics: true,
-          child: Focus(
-            focusNode: _node,
-            autofocus: true,
-            onKeyEvent: _key,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _choose,
-              onHorizontalDragUpdate: _drag,
-              onHorizontalDragEnd: _let,
-              child: _numbers(context, area.size, words),
+
+          child: HeardFocus(
+            child: Focus(
+              focusNode: _node,
+              autofocus: true,
+              onKeyEvent: _key,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _choose,
+                onHorizontalDragUpdate: _drag,
+                onHorizontalDragEnd: _let,
+                child: _numbers(context, area.size, words),
+              ),
             ),
           ),
         ),

@@ -6,6 +6,7 @@ import '../../data/api.dart' show ApiFailure;
 import '../../data/music_shelf.dart';
 import '../../domain/music.dart';
 import '../../kit.dart';
+import '../../ui/heard_focus.dart';
 import '../../ui/hint_ink.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
@@ -527,10 +528,12 @@ class _Current extends StatelessWidget {
                   label: w.musicInThisReading,
                   toggled: music.on,
                   onTap: () => turn(context, on: !music.on),
-                  excludeSemantics: true,
-                  child: PhoneSwitch(
-                    music.on,
-                    (value) => turn(context, on: value),
+
+                  child: HeardFocus(
+                    child: PhoneSwitch(
+                      music.on,
+                      (value) => turn(context, on: value),
+                    ),
                   ),
                 ),
               ],
