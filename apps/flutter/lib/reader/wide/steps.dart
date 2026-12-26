@@ -9,6 +9,8 @@ class PageSteps extends NavigatorObserver {
   ReaderNavigation? outer;
   Route<dynamic>? quiet;
 
+  static const base = ReaderLocation(['settings'], 'Settings');
+
   static ReaderLocation? _place(Route<dynamic> route) =>
       switch (route.settings.arguments) {
         final ReaderLocation place => place,
@@ -28,7 +30,12 @@ class PageSteps extends NavigatorObserver {
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (!open.remove(route)) return;
-    outer?.unstep([route]);
+    if (route == quiet) {
+      quiet = null;
+      outer?.current(base);
+    } else {
+      outer?.unstep([route]);
+    }
     _moved();
   }
 

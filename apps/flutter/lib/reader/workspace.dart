@@ -98,6 +98,7 @@ import 'wide/composer_turn.dart';
 import 'wide/frame.dart';
 import 'wide/room.dart';
 import 'wide/settings.dart';
+import 'wide/steps.dart';
 import 'workspace_control.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
@@ -1184,7 +1185,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return showPage<void>(
         context,
         framedSettings(),
-        location: const ReaderLocation(['settings'], 'Settings'),
+        location: PageSteps.base,
         allowSnapshotting: false,
       );
     }

@@ -134,6 +134,7 @@ class _WideSettingsState extends State<WideSettings> {
             still: true,
           );
     _top = row;
+    _steps.quiet = _beside ? row : null;
     return [
       _detail(
         _Root(list: _listed, page: widget.page(_first)),

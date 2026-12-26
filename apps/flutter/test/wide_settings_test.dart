@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
+import 'package:wordperch_playground/reader/navigation.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
 import 'package:wordperch_playground/reader/settings/phone_account_page.dart';
 import 'package:wordperch_playground/reader/settings/phone_notifications.dart';
@@ -98,6 +99,26 @@ void main() {
       await tour.settle(20);
       expect(find.byType(OwnerPage), findsOneWidget);
       expect(_row('Devices').hitTestable(), findsOneWidget);
+    });
+  });
+
+  testWidgets('the address follows the page that is open', (tester) async {
+    String address() => ReaderNavigation.of(
+      tester.element(find.byType(WideSettings)),
+    )!.address.hash;
+    await _in(tester, _side, path: const ['admin', 'plugins'], (tour) async {
+      expect(address(), '#/admin/plugins');
+      tester.view.physicalSize = _up;
+      await tour.settle(20);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tour.settle(20);
+      expect(address(), '#/admin');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tour.settle(20);
+      expect(address(), '#/settings');
+      await tester.tap(_row('Theme & text'));
+      await tour.settle(20);
+      expect(address(), '#/settings/theme');
     });
   });
 

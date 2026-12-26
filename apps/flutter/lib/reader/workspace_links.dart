@@ -41,6 +41,7 @@ import 'slots.dart';
 import 'typefaces.dart';
 import 'wide/settings.dart';
 import 'wide/settings_start.dart';
+import 'wide/steps.dart';
 
 class WorkspaceLinks {
   WorkspaceLinks(
@@ -92,14 +93,19 @@ class WorkspaceLinks {
     final version = ++_generation;
     bool active() => context.mounted && version == _generation;
     final id = route.id;
-    void page(Widget content, String title, {bool still = false}) {
+    void page(
+      Widget content,
+      String title, {
+      bool still = false,
+      ReaderLocation? at,
+    }) {
       if (active()) {
         unawaited(
           showPage<void>(
             context,
             content,
             allowSnapshotting: !still,
-            location: ReaderLocation(route.parts, title),
+            location: at ?? ReaderLocation(route.parts, title),
           ),
         );
       }
@@ -108,7 +114,12 @@ class WorkspaceLinks {
     if (displayOf(context).roomy && !session.api.isDisplay) {
       if (settingsStart(session, open, route, scan: scan, handoff: handoff)
           case final start?) {
-        return page(framed(start), 'Settings', still: true);
+        return page(
+          framed(start),
+          PageSteps.base.title,
+          still: true,
+          at: PageSteps.base,
+        );
       }
     }
     try {

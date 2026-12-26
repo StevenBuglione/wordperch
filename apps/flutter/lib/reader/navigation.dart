@@ -60,8 +60,10 @@ class ReaderNavigation extends NavigatorObserver {
 
   bool get inSettings => settled(_pages.values.lastOrNull?.key);
 
+  ReaderLocation get address => _addresses.last;
+
   bool showingBook(String id) {
-    final parts = _addresses.last.parts;
+    final parts = address.parts;
     return parts.length == 2 && parts.first == 'book' && parts.last == id;
   }
 
