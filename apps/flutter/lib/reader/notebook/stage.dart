@@ -47,8 +47,13 @@ class NotebookStageState extends State<NotebookStage> {
 
   bool get _deep => _beside.currentState?.canPop() ?? false;
 
+  String? _shown;
+
   void _turned() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {
+      if (!_deep) _shown = null;
+    });
   });
 
   BuildContext get _door => _beside.currentContext ?? context;
@@ -123,17 +128,32 @@ class NotebookStageState extends State<NotebookStage> {
 
   void _found(NoteFacts fact) => _note(fact.id);
 
-  Future<void> _choose(BookNotes next) async {
+  Future<void> _leave() async {
     search.stop();
     final pages = _beside.currentState;
     while (pages != null && pages.canPop()) {
-      final before = _deep;
+      final before = _moved.deep;
       await pages.maybePop();
-      if (!mounted || before == _deep) break;
+      if (!mounted || before == _moved.deep) break;
     }
+    if (mounted && widget.older) widget.showOlder(false);
+  }
+
+  Future<void> _choose(BookNotes next) async {
+    await _leave();
+    if (mounted) setState(() => book = next);
+  }
+
+  Future<void> _recent(PageCard card) async {
+    if (_shown == card.id && _deep) return;
+    await _leave();
     if (!mounted) return;
-    if (widget.older) widget.showOlder(false);
-    setState(() => book = next);
+    setState(() {
+      _shown = card.id;
+      book =
+          shelf.books.where((one) => one.book == card.book).firstOrNull ?? book;
+    });
+    _page(card.id);
   }
 
   @override
@@ -170,7 +190,8 @@ class NotebookStageState extends State<NotebookStage> {
           _beside.currentState?.popUntil((page) => page.isFirst);
           widget.showOlder(true);
         },
-        page: (card) => _page(card.id),
+        shown: _shown,
+        page: (card) => unawaited(_recent(card)),
         write: () => write(about.book),
         pane: pane,
       );

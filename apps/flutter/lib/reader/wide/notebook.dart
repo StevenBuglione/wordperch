@@ -39,8 +39,10 @@ class WideNotebook extends StatelessWidget {
     required this.page,
     required this.write,
     required this.pane,
+    this.shown,
     super.key,
   });
+  final String? shown;
   final NotesDoors doors;
   final NotesShelf shelf;
   final NotesSearch search;
@@ -119,7 +121,10 @@ class WideNotebook extends StatelessWidget {
                 detail: _kept(context, book),
                 leading: PageCover(shelf.session, book.book, book.title, 34),
                 chosen:
-                    !older && search.words.isEmpty && book.book == chosen.book,
+                    !older &&
+                    shown == null &&
+                    search.words.isEmpty &&
+                    book.book == chosen.book,
                 run: () => choose(book),
               ),
             if (home.recent.isNotEmpty) ...[
@@ -129,6 +134,7 @@ class WideNotebook extends StatelessWidget {
                   pageTitle(w, card),
                   detail: sayDay(context, card.changed),
                   leading: _sign(context, pageIcon(card.kind)),
+                  chosen: card.id == shown,
                   run: () => page(card),
                 ),
             ],
@@ -273,13 +279,22 @@ class NotesPane extends StatelessWidget {
 class PagesMoved extends NavigatorObserver {
   PagesMoved(this._moved);
   final VoidCallback _moved;
+  int deep = 0;
 
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _moved();
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => deep++;
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _left();
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _moved();
+      _left();
+
+  void _left() {
+    deep--;
+    _moved();
+  }
 }
 
 class _Crossing extends PageTransitionsBuilder {

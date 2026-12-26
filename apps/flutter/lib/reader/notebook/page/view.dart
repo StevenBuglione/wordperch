@@ -1425,6 +1425,7 @@ class NotePageViewState extends State<NotePageView>
     final w = context.words;
     pen.link = look.accent;
     final top = edge.top + 8;
+    final beside = BesideList.of(context) != null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _turnNote();
       if (mounted) _greet();
@@ -1434,9 +1435,9 @@ class NotePageViewState extends State<NotePageView>
         if (left) focus.unfocus();
       },
       child: Scaffold(
-        backgroundColor: BesideList.of(context) == null
-            ? look.tone.navigationCanvas
-            : Colors.transparent,
+        backgroundColor: beside
+            ? Colors.transparent
+            : look.tone.navigationCanvas,
         resizeToAvoidBottomInset: false,
         body: Stack(
           fit: StackFit.expand,
@@ -1449,6 +1450,7 @@ class NotePageViewState extends State<NotePageView>
             SafeArea(
               top: false,
               bottom: false,
+              minimum: EdgeInsets.symmetric(horizontal: beside ? 12 : 0),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
