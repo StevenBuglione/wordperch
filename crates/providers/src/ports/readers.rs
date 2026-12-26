@@ -68,6 +68,10 @@ impl wordperch_providers_api::readers::ReaderProviders<wordperch_store::Sqlite, 
         ReaderProviders::disconnect(self, reader)
     }
     #[inline]
+    fn stand_by(&self, reader: &str) {
+        ReaderProviders::stand_by(self, reader);
+    }
+    #[inline]
     fn cancel(&self, reader: &str) {
         ReaderProviders::cancel(self, reader);
     }

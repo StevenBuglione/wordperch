@@ -207,6 +207,33 @@ That first line comes before the model answers anything, so this is the time to 
 
 The first question also starts the bridge to WordPerch's tools. For Claude, 2.3 and 2.5 seconds passed before that bridge existed. What took them wasn't measured. Claude's program starts twice for each answer, once only to check the sign-in. A higher priority for the server's own processes changed the median from 1.3 to 1.2 seconds for Claude and from 1.3 to 1.5 for ChatGPT, which is no clear gain.
 
+**What was done about it.** Claude's sign-in result is kept for a few minutes, and a chat that opens [gets its account ready](providers.md#ready-before-the-first-question). Neither starts the real program before a question. Whether that is worth doing has to be measured with the real programs first:
+
+| To measure | How | Requests |
+| --- | --- | --- |
+| Start of Claude Code and Codex to their first line, on an idle and on a busy computer | Start each in its container without a question | 0, if the proxy's log shows that nothing left |
+| Whether a started program waits for its question without contacting the provider, and for how long | The same start, with the proxy's log read after ten minutes | 0 |
+| Memory of a program that waits | The same start, read from the container | 0 |
+| Whether the token, model and instructions, which are given at the start, still fit when the question comes | Read from the code, then the question below | 0 |
+| Which hosts `claude auth status` contacts when it has a network | One start | 0 |
+| Whether a program that waited answers, and how much sooner | One question to each program that waited, compared with the times above | 2 |
+
+That is 2 requests, one for each program. A comparison on the same day needs one more question for each, 4 in all. If the proxy's log shows that a start contacts the model by itself, each of those starts counts as a request too, and starting early is ruled out. Each run needs the owner's approval.
+
+#### Claude's check without a network
+
+The early check starts the real `claude auth status`, so on December 26 it was timed with Claude Code 2.1.337. It ran in the sandbox an answer gets, with no network, no account and a Podman store made for the test. The sign-in files were invented. Each case ran five times, one after the other, on a computer at a load of 42 to 45.
+
+| Sign-in | From start to end | With making the container | Its answer |
+| --- | --- | --- | --- |
+| None | 0.8 to 1.1 s | 1.2 to 1.6 s | Signed out |
+| Invented, still valid | 1.0 to 2.0 s | 1.4 to 2.5 s | Signed in with a Claude plan |
+| Invented, expired an hour ago | 0.7 to 1.5 s | 1.0 to 2.9 s | Signed in with a Claude plan |
+
+- It answers without a network, from the file alone. It therefore shows whose plan pays, but not whether Anthropic still accepts the sign-in. The question finds that out.
+- It takes longer than anyone should wait, so [a question never waits for it](providers.md#ready-before-the-first-question).
+- The containers were made with Podman's command line, which is slower than the server's own connection to Podman.
+
 ## Using Explain, Recap and Quiz
 
 ### Personal recap (#61)

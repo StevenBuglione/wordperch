@@ -16,6 +16,7 @@ enum Operation {
   cancelReaderAiTask('POST', '/api/v2/me/ai/tasks/{id}/cancel'),
   retryReaderAiTask('POST', '/api/v2/me/ai/tasks/{id}/retry'),
   readerAiModels('GET', '/api/v2/me/ai/models'),
+  readyMeAi('POST', '/api/v2/me/ai/ready'),
   readerAiModelFavorites('PUT', '/api/v2/me/ai/models/favorites'),
   listReaderAiThreads('GET', '/api/v2/me/ai/threads'),
   createReaderAiThread('POST', '/api/v2/me/ai/threads'),
