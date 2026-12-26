@@ -232,7 +232,8 @@ class Workshop:
             # The machine doesn't share this computer's store, or saw it before this was made.
             paths = subprocess.run(["nix-store", "-qR", found[-1]], check=True, capture_output=True, text=True).stdout.split()
             with subprocess.Popen(["tar", "-cf", "-", *paths], stdout=subprocess.PIPE) as packed:
-                subprocess.run([*self.machine.ssh("root"), "tar -C / -xf - --skip-old-files"], stdin=packed.stdout, check=True)
+                subprocess.run([*self.machine.ssh("root"), "mount -o remount,bind,rw /nix/store && tar -C / -xf - --skip-old-files "
+                                "&& mount -o remount,bind,ro /nix/store"], stdin=packed.stdout, check=True)
         return found[-1]
 
     def commits(self, subject, change):
