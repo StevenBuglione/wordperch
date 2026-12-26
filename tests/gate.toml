@@ -201,6 +201,7 @@ files = [
   "tests/integration/flutter_music_apple.py",
   "tests/integration/flutter_two_sounds.py",
   "tests/integration/flutter_native.py",
+  "tests/integration/flutter_recording_apple.py",
   "tests/integration/flutter_safari.py",
 ]
 
