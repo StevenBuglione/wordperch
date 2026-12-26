@@ -22,6 +22,7 @@ import 'hold_menu.dart';
 import 'lit.dart';
 import 'search.dart' show VisitPassage;
 import 'tales.dart';
+import 'trailer.dart';
 import 'ways.dart';
 
 typedef HeroBook = ({CatalogBook book, String reason});
@@ -163,47 +164,59 @@ class _HomeHeroState extends State<HomeHero> {
       return CouchEdge(
         LogicalKeyboardKey.arrowLeft,
         child: CouchBand(
-          child: GoesWithScroll(
-            child: Stack(
-              alignment: Alignment.topCenter,
-              children: [
-                CouchHeroPage(
-                  widget.session,
-                  book,
-                  badge: (_, _) => [reason],
-                  first: (_, tale) => [?book.author, ...tale.genres],
-                  second: (context, tale) => [
-                    if (tale.year case final year?) '$year',
-                    ?tale.aloud(context.words),
-                    ?tale.place(context.words),
-                  ],
-                  ways: Focus(
-                    focusNode: _group,
-                    includeSemantics: false,
-                    onKeyEvent: _key,
-                    child: CouchWays(
-                      widget.session,
-                      book,
-                      read: widget.read,
-                      listen: widget.listen,
-                      here: HereTime.of(context, book, percent: saved?.percent),
-                      stopped: false,
-                      about: () => widget.details(book),
-                      evening: _choices(context, book),
-                      more: (button) => unawaited(
-                        showHoldMenu(
-                          button,
-                          widget.session,
+          child: HomeTrailer(
+            widget.session,
+            book,
+            light: _group,
+            child: GoesWithScroll(
+              child: Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  CouchHeroPage(
+                    widget.session,
+                    book,
+                    badge: (_, _) => [reason],
+                    first: (_, tale) => [?book.author, ...tale.genres],
+                    second: (context, tale) => [
+                      if (tale.year case final year?) '$year',
+                      ?tale.aloud(context.words),
+                      ?tale.place(context.words),
+                    ],
+                    ways: Focus(
+                      focusNode: _group,
+                      includeSemantics: false,
+                      onKeyEvent: _key,
+                      child: CouchWays(
+                        widget.session,
+                        book,
+                        read: widget.read,
+                        listen: widget.listen,
+                        here: HereTime.of(
+                          context,
                           book,
-                          widget.details,
+                          percent: saved?.percent,
+                        ),
+                        stopped: false,
+                        about: () => widget.details(book),
+                        evening: _choices(context, book),
+                        more: (button) => unawaited(
+                          showHoldMenu(
+                            button,
+                            widget.session,
+                            book,
+                            widget.details,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                if (widget.books.length > 1)
-                  Positioned(top: 872, child: _Dots(widget.books.length, _at)),
-              ],
+                  if (widget.books.length > 1)
+                    Positioned(
+                      top: 872,
+                      child: _Dots(widget.books.length, _at),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

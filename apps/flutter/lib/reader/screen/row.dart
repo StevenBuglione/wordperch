@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/book_films.dart';
 import '../../data/catalog.dart';
-import '../../data/location.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../collection_chrome.dart';

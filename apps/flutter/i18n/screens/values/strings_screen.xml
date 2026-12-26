@@ -35,4 +35,6 @@
     <string name="screen_no_plugin">Trailers come from plugins. Get one to play your own files.</string>
     <string name="screen_who">Who can watch these</string>
     <string name="screen_who_of">Who can watch %1$s</string>
+    <string name="couch_trailers">Trailers on Home</string>
+    <string name="couch_trailers_note">When you rest on a book you haven’t started, the trailer of its film plays, without sound.</string>
 </resources>

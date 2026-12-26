@@ -2175,6 +2175,8 @@ class ReaderStrings {
   String get couchThemeNote => _language == 'es' ? "El papel detrás de las palabras cuando lees." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þåþéŕ ƀéĥîñđ ţĥé ŵöŕđš ŵĥéñ ýöû ŕéåđ. ŏñé ţŵŏ ţĥŕé⟧" : "The paper behind the words when you read.";
   String get couchThinking => _language == 'es' ? "Pensando…" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîñķîñĝ… ŏñé⟧" : "Thinking…";
   String get couchToday => _language == 'es' ? "Minutos hoy" : kDebugMode && _language == 'en-XA' ? "⟦Ṁîñûţéš ţöđåý ŏñé⟧" : "Minutes today";
+  String get couchTrailers => _language == 'es' ? "Tráileres en Inicio" : kDebugMode && _language == 'en-XA' ? "⟦Ţŕåîļéŕš öñ Ĥöɱé ŏñé ţ⟧" : "Trailers on Home";
+  String get couchTrailersNote => _language == 'es' ? "Si te detienes en un libro que no has empezado, se ve el tráiler de su película, sin sonido." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéñ ýöû ŕéšţ öñ å ƀööķ ýöû ĥåʋéñ’ţ šţåŕţéđ, ţĥé ţŕåîļéŕ öƒ îţš ƒîļɱ þļåýš, ŵîţĥöûţ šöûñđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "When you rest on a book you haven’t started, the trailer of its film plays, without sound.";
   String get couchTvName => _language == 'es' ? "Nombre de esta tele" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŢṼ’š ñåɱé ŏñé⟧" : "This TV’s name";
   String get couchTypeHere => _language == 'es' ? "Tu pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ǫûéšţîöñ ŏñé⟧" : "Your question";
   String get couchTypeHow => _language == 'es' ? "Abre WordPerch en tu teléfono y toca esta TV. Lo que escribas aparece aquí." : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé åñđ ţåþ ţĥîš ŢṼ. Ŵĥåţ ýöû ţýþé åþþéåŕš ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "Open WordPerch on your phone and tap this TV. What you type appears here.";

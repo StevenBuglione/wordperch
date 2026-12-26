@@ -29,10 +29,10 @@ Json _film(
 };
 
 class _Server {
-  _Server({this.films = const [], this.series, this.locked = false});
+  _Server({this.films = const [], this.series});
   final List<Json> films;
   final String? series;
-  bool locked;
+  bool locked = false;
   final links = <Json>[];
   final sent = <(String, Json)>[];
 

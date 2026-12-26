@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/catalog.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/button.dart';
+import '../../../ui/couch/film_window.dart';
 import '../../../ui/text_ruler.dart';
 import '../../library_session.dart';
 import '../seated_cover.dart';
@@ -52,14 +53,16 @@ class CouchHeroPage extends StatelessWidget {
             top: coverTop,
             width: 480,
             height: cover,
-            child: _turning(
-              context,
-              Align(
-                key: ValueKey(book.id),
-                alignment: AlignmentDirectional.centerEnd,
-                child: _Standing(session, CoverRef.of(book), cover),
+            child: GivesWayToFilm(
+              child: _turning(
+                context,
+                Align(
+                  key: ValueKey(book.id),
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: _Standing(session, CoverRef.of(book), cover),
+                ),
+                AlignmentDirectional.centerEnd,
               ),
-              AlignmentDirectional.centerEnd,
             ),
           ),
           PositionedDirectional(

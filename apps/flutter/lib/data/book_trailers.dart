@@ -1,0 +1,56 @@
+import 'package:flutter/foundation.dart';
+
+import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart';
+import 'film_screen.dart';
+
+class HomeTrailers extends ChangeNotifier {
+  HomeTrailers(this.api, {FilmScreen Function()? screen})
+    : _make = screen ?? makeFilmScreen;
+  final Api api;
+  final FilmScreen Function() _make;
+  late final FilmScreen screen = _make();
+
+  static const _fresh = Duration(minutes: 5);
+  Map<String, String> _works = const {};
+  Stopwatch? _asked;
+  bool _asking = false, _closed = false;
+
+  bool get any => _works.isNotEmpty;
+  String? workOf(String book) => _works[book];
+
+  Future<void> look() async {
+    final asked = _asked;
+    if (!api.isDisplay || _asking) return;
+    if (asked != null && asked.elapsed < _fresh) return;
+    _asking = true;
+    try {
+      final found = await ApiCalls(api).displayTrailers();
+      if (_closed) return;
+      _asked = Stopwatch()..start();
+      final works = {for (final one in found.books) one.book: one.work};
+      await screen.want(films: works.isNotEmpty);
+      if (_closed || mapEquals(works, _works)) return;
+      _works = works;
+      notifyListeners();
+    } on ApiFailure catch (_) {
+    } finally {
+      _asking = false;
+    }
+  }
+
+  Future<Uri> open(String work) async {
+    final play = await ApiCalls(api).displayVideoPlay(
+      work: work,
+      body: const VideoPlayRequest(part: VideoPart.trailer),
+    );
+    return api.server.resolve(play.address);
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
+  }
+}

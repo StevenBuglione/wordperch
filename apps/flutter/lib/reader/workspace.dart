@@ -565,6 +565,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void initState() {
     super.initState();
     session.readingSpot.addListener(changedSpot);
+    session.sounding.follow(listening, calling);
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
     session.resumePending((message) {
@@ -680,6 +681,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _hub?.live.on.removeListener(called);
     _hub?.desk.writing.removeListener(wrote);
     _hub?.dispose();
+    session.sounding.leave();
     calling.dispose();
     _tvDock?.dispose();
     dropTvSign();

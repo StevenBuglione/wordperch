@@ -11,6 +11,7 @@ import '../data/alerts/alerts.dart';
 import '../data/answer_saves.dart';
 import '../data/api.dart';
 import '../data/arrival.dart';
+import '../data/book_trailers.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/catch_ups.dart';
@@ -46,6 +47,7 @@ import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
 import 'remote/offer.dart';
+import 'sounding.dart';
 import 'tv_controls.dart';
 import 'tv_link.dart';
 import 'tv_watch.dart';
@@ -164,6 +166,8 @@ class LibrarySession extends ChangeNotifier {
   }
 
   late final music = MusicDesk(MusicShelf(api), allowed: !offline);
+  late final trailers = HomeTrailers(api);
+  final sounding = Sounding();
   late final account = ReaderAccount(api)..unread.addListener(_attend);
   late final alerts = DeviceAlerts(account, reader.id);
   late final shelves = ShelfRepository(api);
@@ -457,6 +461,8 @@ class LibrarySession extends ChangeNotifier {
     _disposed = true;
     _adding?.dispose();
     music.dispose();
+    trailers.dispose();
+    sounding.dispose();
     _focusProfile?.dispose();
     readingSpot.dispose();
     alerts.dispose();

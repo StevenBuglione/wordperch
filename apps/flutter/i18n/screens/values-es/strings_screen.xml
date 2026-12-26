@@ -35,4 +35,6 @@
     <string name="screen_no_plugin">Los tráileres llegan con los complementos. Añade uno para ver tus archivos.</string>
     <string name="screen_who">Quién puede ver esto</string>
     <string name="screen_who_of">Quién puede ver %1$s</string>
+    <string name="couch_trailers">Tráileres en Inicio</string>
+    <string name="couch_trailers_note">Si te detienes en un libro que no has empezado, se ve el tráiler de su película, sin sonido.</string>
 </resources>
