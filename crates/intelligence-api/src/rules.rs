@@ -1,5 +1,6 @@
 pub mod ahead;
 pub mod ask;
+pub mod book_names;
 pub mod book_tools;
 pub mod brief;
 pub mod catch_up;
@@ -8,7 +9,7 @@ pub mod conversation;
 pub mod debrief;
 mod forms;
 pub mod history;
-pub mod names;
+mod names;
 pub mod numbers;
 pub mod page_talk;
 pub mod pages;

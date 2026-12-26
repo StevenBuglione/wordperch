@@ -20,7 +20,7 @@ use wordperch_core::numeric::Approx;
 use super::pattern::{Regex, same_ignoring_case};
 use super::scope::{Note, Passage, Scope};
 use super::text::{index_of, int, lower, remove_suffix, string, u};
-pub(crate) use claims::sentences;
+pub use claims::sentences;
 use search::{clean, excerpt_of, placed, pronoun_for, sentence_with};
 pub(crate) use terms::letter_or_number;
 use terms::{is_weak, whole_word};

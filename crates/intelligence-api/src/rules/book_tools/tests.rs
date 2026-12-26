@@ -27,7 +27,7 @@ fn sections() -> Vec<(String, String)> {
             "two".into(),
             section(
                 "2. The Ferry",
-                "Gate #: today Jory Vale opened the gate and the ferry bell rang # times.",
+                "Gate # was shut to Jory Vale. Jory Vale opened the gate and the ferry bell rang # times.",
                 40,
             ),
         ),
@@ -174,7 +174,7 @@ fn names_and_recaps_know_only_what_was_read() {
         (&jory.json["name"], &jory.json["firstChapter"]),
         (&json!("Jory Vale"), &json!(2))
     );
-    assert!((1..=8).contains(&jory.json["total"].as_i64().unwrap()));
+    assert!((1..=12).contains(&jory.json["total"].as_i64().unwrap()));
     assert_eq!(xray(&scope, "Corvane").unwrap().summary, "Not met yet");
 
     let told = recap(&scope, None, Some(9), PLENTY, None).unwrap();

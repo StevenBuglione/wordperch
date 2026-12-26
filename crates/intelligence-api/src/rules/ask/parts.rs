@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use super::super::names::NameIndex;
+use super::super::book_names::BookNames;
 use super::super::pattern::{Case, P, Regex, digit, lit, plus};
 use super::super::random::{Random, hash_code};
 use super::super::scope::Scope;
@@ -81,7 +81,7 @@ pub fn name_stats(scope: &Scope) -> Vec<NameStat> {
     if scope.up_to.is_none() {
         return Vec::new();
     }
-    let book = NameIndex::new(&scope.passages);
+    let book = BookNames::new(scope);
     let mut order: Vec<&str> = Vec::new();
     let mut chapters: HashMap<&str, Vec<i32>> = HashMap::new();
     for h in &book.hits {
@@ -96,7 +96,7 @@ pub fn name_stats(scope: &Scope) -> Vec<NameStat> {
     }
     let mut out: Vec<NameStat> = order
         .into_iter()
-        .filter_map(|name| Some((name, chapters.get(name).filter(|list| list.len() >= 3)?)))
+        .filter_map(|name| Some((name, chapters.get(name)?)))
         .map(|(name, list)| {
             let mut per: Vec<(i32, i32)> = Vec::new();
             for &c in list {
@@ -389,12 +389,12 @@ fn chart(ask: Asking<'_>, parts: &mut Vec<AskPart>) {
 }
 
 fn chapter_entry(stats: &[NameStat], ch: i32) -> AskEntry {
-    let met: Vec<&str> = stats
-        .iter()
+    let people = || stats.iter().filter(|s| s.kind == "person");
+    let met: Vec<&str> = people()
         .filter(|s| s.first_chapter == ch)
         .map(|s| s.name.as_str())
         .collect();
-    let mut here: Vec<&NameStat> = stats.iter().filter(|s| s.in_chapter(ch).unwrap_or(0) > 0).collect();
+    let mut here: Vec<&NameStat> = people().filter(|s| s.in_chapter(ch).unwrap_or(0) > 0).collect();
     here.sort_by_key(|s| std::cmp::Reverse(s.in_chapter(ch)));
     let busiest: Vec<&str> = here
         .iter()

@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::super::names::NameIndex;
+use super::super::book_names::BookNames;
 use super::super::scope::Scope;
 use super::super::text::int;
 use super::super::xray::tally;
@@ -32,10 +32,10 @@ pub fn recap(
         .collect();
     let usual = bytes.map_or(USUAL_ROOM, |bytes| USUAL_ROOM.min(int(at_most(bytes)) / 10 * 9));
     let excerpt = excerpt(int(range.len()), room, usual)?;
-    let index = NameIndex::new(&scope.passages);
+    let names = BookNames::new(scope);
     let listed: Vec<Value> = range
         .iter()
-        .map(|&chapter| one(scope, &index, chapter, excerpt, chapter == up_to))
+        .map(|&chapter| one(scope, &names, chapter, excerpt, chapter == up_to))
         .collect();
     Ok(Told {
         json: json!({ "from": first, "to": last, "place": up_to, "chapters": listed, "untrusted": UNTRUSTED }),
@@ -57,14 +57,12 @@ fn excerpt(chapters: i32, room: i32, usual: i32) -> Result<usize, Failure> {
     Ok(at(each))
 }
 
-fn one(scope: &Scope, index: &NameIndex, chapter: i32, excerpt: usize, current: bool) -> Value {
+fn one(scope: &Scope, names: &BookNames, chapter: i32, excerpt: usize, current: bool) -> Value {
     let text = chapter_text(scope, chapter);
     let mut people = tally(
-        index
-            .hits
-            .iter()
+        names
+            .people()
             .filter(|hit| scope.passages.get(hit.passage).is_some_and(|p| p.chapter == chapter))
-            .filter(|hit| index.kind(&hit.name) != "place")
             .map(|hit| hit.name.as_str()),
     );
     people.sort_by_key(|&(_, mentions)| std::cmp::Reverse(mentions));

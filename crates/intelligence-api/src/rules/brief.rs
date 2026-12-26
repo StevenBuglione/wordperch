@@ -1,8 +1,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
+use super::book_names::BookNames;
 use super::debrief::quoted;
-use super::names::NameIndex;
 use super::recap::chapter_title;
 use super::scope::{Passage, Scope};
 use super::text::{is_space, string};
@@ -14,7 +14,6 @@ const PAGE: usize = 1_500;
 const MOST_CHAPTERS: usize = 60;
 const MOST_NAMES: usize = 24;
 const QUOTE: usize = 160;
-const ENOUGH: i32 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Near {
@@ -89,7 +88,7 @@ struct Named<'a> {
     within: HashSet<usize>,
 }
 
-fn names<'a>(scope: &Scope, index: &'a NameIndex, page: std::ops::Range<usize>) -> Vec<Named<'a>> {
+fn names<'a>(scope: &Scope, index: &'a BookNames, page: std::ops::Range<usize>) -> Vec<Named<'a>> {
     let mut all: Vec<Named<'a>> = tally(index.hits.iter().map(|hit| hit.name.as_str()))
         .into_iter()
         .map(|(name, mentions)| Named {
@@ -113,7 +112,6 @@ fn names<'a>(scope: &Scope, index: &'a NameIndex, page: std::ops::Range<usize>) 
         one.last = hit.passage;
         one.within.insert(hit.passage);
     }
-    all.retain(|one| one.mentions >= ENOUGH);
     all.sort_by(|a, b| {
         let first = b.near.cmp(&a.near).then(b.mentions.cmp(&a.mentions));
         first.then_with(|| utf16::compare(a.called, b.called))
@@ -131,7 +129,7 @@ fn beside<'a>(one: &Named<'_>, all: &[Named<'a>]) -> Option<&'a str> {
 }
 
 pub(super) fn people(scope: &Scope, page: std::ops::Range<usize>) -> Option<String> {
-    let index = NameIndex::new(&scope.passages);
+    let index = BookNames::new(scope);
     let all = names(scope, &index, page);
     let mut out = String::new();
     for one in &all {

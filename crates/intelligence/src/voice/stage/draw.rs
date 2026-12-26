@@ -155,7 +155,10 @@ impl Artist<'_> {
             let known = self.book.known_name(name).ok_or_else(|| {
                 unmet(
                     "past_the_readers_place",
-                    format!("“{}” isn't a name in what the reader has read.", utf16::take(name, 40)),
+                    format!(
+                        "“{}” isn't among the people and places listed so far.",
+                        utf16::take(name, 40)
+                    ),
                 )
             })?;
             names.push(known);

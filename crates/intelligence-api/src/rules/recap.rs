@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use super::names::NameIndex;
+use super::book_names::BookNames;
 use super::scope::Scope;
 use super::text::{ascii_ci_at, cp_at, dollar, is_letter, is_number, is_space, skip_spaces, string, trim};
 use super::xray::tally;
@@ -109,14 +109,8 @@ pub fn recap_scopes(scope: &Scope, completions: &[(String, i64)]) -> RecapScopes
         return RecapScopes::default();
     };
     let sitting = latest_sitting(&timed(scope, completions), up_to);
-    let index = NameIndex::new(&scope.passages);
-    let mut people = tally(
-        index
-            .hits
-            .iter()
-            .filter(|h| index.kind(&h.name) != "place")
-            .map(|h| h.name.as_str()),
-    );
+    let names = BookNames::new(scope);
+    let mut people = tally(names.people().map(|hit| hit.name.as_str()));
     people.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| utf16::compare(a.0, b.0)));
     let title = chapter_title(scope, up_to);
     RecapScopes {
@@ -127,11 +121,6 @@ pub fn recap_scopes(scope: &Scope, completions: &[(String, i64)]) -> RecapScopes
             title: title.clone(),
         }),
         since: sitting.map(|from| RecapBoundary { from, to: up_to, title }),
-        people: people
-            .into_iter()
-            .filter(|&(_, n)| n >= 2)
-            .take(8)
-            .map(|(name, _)| name.to_owned())
-            .collect(),
+        people: people.into_iter().take(8).map(|(name, _)| name.to_owned()).collect(),
     }
 }
