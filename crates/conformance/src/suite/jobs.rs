@@ -211,6 +211,7 @@ fn backup(cx: &Context<'_>) -> anyhow::Result<()> {
         .context("no backup was queued")?
         .to_owned();
     finished(cx, &new)?;
+    next_second();
     act(cx, "seeded-backup", "resume")?.expect(200)?;
     finished(cx, "seeded-backup")?;
     let listed = cx.client.get(As::Cookie(&owner), "/api/v2/admin/jobs")?.expect(200)?;
