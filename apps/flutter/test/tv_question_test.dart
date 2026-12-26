@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,12 +7,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/pairing.dart';
 import 'package:wordperch_playground/reader/devices/connect_tv.dart';
+import 'package:wordperch_playground/reader/devices/phone_devices.dart';
 import 'package:wordperch_playground/reader/devices/tv_question.dart';
+import 'package:wordperch_playground/reader/settings/fresh.dart';
 
 import 'support/phone_tour.dart';
 
 class _Hall {
-  bool asks = false, askFirst = true;
+  bool asks = false, askFirst = true, live = false;
+  List<String> tvs = ['Hall TV'];
+  int lists = 0;
   final heard = <(String, Json)>[];
   int _version = 0;
   String _told = '';
@@ -32,7 +37,7 @@ class _Hall {
 
   Map<String, Object> get replies => {
     'GET devices/now': () {
-      final facts = '$asks $askFirst';
+      final facts = '$asks $askFirst $live';
       if (facts != _told) _version++;
       _told = facts;
       return _json({
@@ -41,12 +46,28 @@ class _Hall {
           {
             'deviceId': 'hall',
             'device': 'Hall TV',
-            'live': false,
+            'live': live,
             'asks': asks,
             'askFirst': askFirst,
             'can': <String>[],
             'updatedAt': 1,
           },
+        ],
+      });
+    },
+    'GET me/devices': () {
+      lists++;
+      return _json({
+        'passwordToSignOutOthers': false,
+        'devices': [
+          for (final (at, name) in tvs.indexed)
+            {
+              'id': 'tv-$at',
+              'name': name,
+              'kind': 'tv',
+              'lastActiveAt': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+              'current': false,
+            },
         ],
       });
     },
@@ -115,6 +136,37 @@ void main() {
       await hears(tour);
       expect(find.byType(TvTurnPage), findsNothing);
       expect(hall.heard, isEmpty);
+    });
+  });
+
+  testWidgets('an open list of devices follows the TVs by itself', (
+    tester,
+  ) async {
+    final hall = _Hall()..tvs = ['Hall TV', 'Attic TV'];
+    await phone(tester, hall, (tour) async {
+      final session = tour.session;
+      final page = MaterialPageRoute<void>(
+        builder: (_) => PhoneDevices(session),
+      );
+      final context = tester.element(find.byType(Scaffold).first);
+      unawaited(Navigator.of(context, rootNavigator: true).push(page));
+      await tour.settle(24);
+      expect(find.text('Attic TV'), findsOneWidget);
+
+      hall
+        ..tvs = ['Hall TV']
+        ..live = true;
+      final before = hall.lists;
+      await tester.pump(const Duration(seconds: 16));
+      await tour.settle(12);
+      expect(find.text('Attic TV'), findsNothing);
+      expect(find.text('Hall TV'), findsOneWidget);
+      expect(hall.lists, before + 1, reason: 'the TV said so, not the clock');
+
+      hall.tvs = ['Hall TV', 'Den TV'];
+      await tester.pump(FreshScope.pause);
+      await tour.settle(12);
+      expect(find.text('Den TV'), findsOneWidget);
     });
   });
 
