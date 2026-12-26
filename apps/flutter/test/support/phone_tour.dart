@@ -33,6 +33,7 @@ import 'package:wordperch_playground/studio/sample_glance.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
 import 'faded_glass.dart';
+import 'open_calls.dart';
 import 'page_measure.dart';
 
 class SampleReplies extends http.BaseClient {
@@ -96,6 +97,8 @@ class PhoneTour {
   final Api api;
   final ChatPreviewClient chats;
 
+  static const _links = MethodChannel('plugins.flutter.io/url_launcher');
+
   static Future<void> loadFonts() async {
     final families =
         jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
@@ -142,6 +145,9 @@ class PhoneTour {
       ..padding = insets
       ..viewPadding = insets;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(_links, (_) async => true);
+    addTearDown(() => messenger.setMockMethodCallHandler(_links, null));
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final storage = DeviceStorage({
@@ -173,6 +179,7 @@ class PhoneTour {
         ),
       );
       final tour = PhoneTour(tester, library, api, talks);
+      final calls = OpenCalls(tester);
       final glass = screen.shortestSide < 600 ? GlassWatch.start(tester) : null;
       final app = ReaderApplication(
         api,
@@ -193,6 +200,7 @@ class PhoneTour {
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 31));
         api.close();
+        await calls.answered();
       }
     }
 
