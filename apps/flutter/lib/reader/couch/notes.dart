@@ -37,6 +37,7 @@ Future<void> openKeptNote(
       note.note['bookId'] as String? ?? '',
       note.note['href'] as String? ?? '',
       note.quote,
+      at: null,
     ),
   ),
 );

@@ -36,10 +36,15 @@ class NotesDoors {
     }
   }
 
-  Future<bool> passage(String id, String href, String? quote) async {
+  Future<bool> passage(
+    String id,
+    String href,
+    String? quote, {
+    required int? at,
+  }) async {
     final found = await book(id);
     if (found == null) return false;
-    visit(found, href, quote);
+    visit(found, at == null ? href : '$href#$at', quote);
     return true;
   }
 }

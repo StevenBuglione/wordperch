@@ -123,7 +123,12 @@ class _JournalPageState extends State<JournalPage> {
   Future<void> _read(Scrap scrap) async {
     final spot = scrap.spot;
     if (spot == null) return widget.note(scrap.id);
-    final opened = await widget.doors.passage(id, spot.href, scrap.quote);
+    final opened = await widget.doors.passage(
+      id,
+      spot.href,
+      scrap.quote,
+      at: spot.start,
+    );
     if (!opened && mounted) toast(context, context.words.pagesPassageAway);
   }
 
