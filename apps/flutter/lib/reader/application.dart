@@ -15,6 +15,7 @@ import '../data/offline/storage.dart' show ownerKey;
 import '../data/page_opening.dart';
 import '../data/reader_account.dart';
 import '../data/system_shelf.dart';
+import '../data/tv_people.dart';
 import '../domain/ai_account.dart';
 import '../domain/device_report.dart' show screenName;
 import '../kit.dart';
@@ -28,6 +29,7 @@ import '../ui/shades.dart';
 import 'access_page.dart';
 import 'climb.dart';
 import 'components.dart';
+import 'couch/people.dart';
 import 'device_style.dart';
 import 'devices/approval_watch.dart';
 import 'diagnostics/mark.dart';
@@ -82,11 +84,13 @@ class ReaderApplication extends StatefulWidget {
     this.changeServer,
     this.signInLost,
     this.perch,
+    this.people,
     this.browser = kIsWeb,
     this.opening,
   });
   final PageOpening? opening;
   final PerchDirector? perch;
+  final TvPeople? people;
   final Api api;
   final String? invitation, signInCode, setupCode;
   final String? Function()? takePair, takeAgent;
@@ -103,10 +107,14 @@ class ReaderApplication extends StatefulWidget {
   State<ReaderApplication> createState() => _ReaderApplication();
 }
 
+_Start _known(ReaderIdentity reader) =>
+    (reader: reader, entrance: null, offline: null, who: false);
+
 typedef _Start = ({
   Entrance? entrance,
   ReaderIdentity? reader,
   OfflineLibrary? offline,
+  bool who,
 });
 
 class _ReaderApplication extends State<ReaderApplication>
@@ -220,17 +228,22 @@ class _ReaderApplication extends State<ReaderApplication>
       final offline = await offlineLibrary(widget.api);
       if (offline == null) rethrow;
       _belongs(offline.reader);
-      return (reader: null, entrance: null, offline: offline);
+      return (reader: null, entrance: null, offline: offline, who: false);
+    }
+    var who = false;
+    if (widget.people case final people?) {
+      (identity, who) = await people.whoIsHere(identity, access.restore);
     }
     _belongs(identity?.id);
     if (identity == null) {
-      if (widget.api.isDisplay) await forgetKeptCovers();
+      if (widget.api.isDisplay && !who) await forgetKeptCovers();
       unawaited(const SystemShelf().clear());
       widget.style?.settings.rememberHome(null);
     }
     return (
       reader: identity,
       offline: null,
+      who: who,
       entrance: identity == null && !widget.api.isDisplay
           ? await access.entrance()
           : null,
@@ -240,8 +253,7 @@ class _ReaderApplication extends State<ReaderApplication>
   void reset([ReaderIdentity? identity]) {
     _unwatch();
     if (!mounted) return;
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
+    _forgetPictures();
     setState(() {
       generation++;
       if (identity != null) {
@@ -254,11 +266,13 @@ class _ReaderApplication extends State<ReaderApplication>
       routes.close();
       routes = _navigation();
       shades = _shades();
-      start = identity == null
-          ? _restore()
-          : Future.value((reader: identity, entrance: null, offline: null));
+      start = identity == null ? _restore() : Future.value(_known(identity));
     });
   }
+
+  void _forgetPictures() => PaintingBinding.instance.imageCache
+    ..clear()
+    ..clearLiveImages();
 
   bool _firstFinish() {
     final first = !finishAsked;
@@ -300,6 +314,7 @@ class _ReaderApplication extends State<ReaderApplication>
     routes.close();
     widget.style?.removeListener(_restyle);
     widget.api.close();
+    if (widget.people != null) _forgetPictures();
     _ownPerch?.dispose();
     super.dispose();
   }
@@ -341,6 +356,7 @@ class _ReaderApplication extends State<ReaderApplication>
           child: SessionHost(
             reset,
             changeServer: widget.changeServer,
+            people: widget.people,
             child: widget.api.isDisplay
                 ? Television(child: child!)
                 : ClockInk(
@@ -526,12 +542,16 @@ class _ReaderApplication extends State<ReaderApplication>
                 kept: phone,
               );
             }
+            if (widget.people case final people? when s.who) {
+              return WhoReads(widget.api, people);
+            }
             if (widget.api.isDisplay) {
               return PairScreen(
                 widget.api,
                 reset,
                 widget.changeServer,
                 lost: widget.signInLost?.call() ?? false,
+                people: widget.people,
               );
             }
             routes.root(

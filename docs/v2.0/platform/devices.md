@@ -29,6 +29,17 @@ If the books can't be deleted, the app keeps the old cookie and tries again at t
 
 **Sign out all other devices** asks for the account password first, so a stolen sign-in can't shut its owner out. `GET me/devices` says whether it is needed in `passwordToSignOutOthers`. A device trusted for administration doesn't need it. Neither does an account without a WordPerch password, because it has nothing to enter. Signing out a single device never asks.
 
+## Several people on one TV
+
+A TV keeps the people who have read on it. **Who's reading?** opens from the name in the side menu. Each person was added once with a code from their own phone, so an admin can't put someone on a TV.
+
+- **One row each.** Every person has a `display_device` row and a display cookie of their own on that TV. A switch uses the other cookie and never asks for a new code. `POST display/turn` begins a turn and `DELETE display/turn` ends one.
+- **Ask on this phone first.** The question is on the sheet that adds a TV and on the TV's page in **Settings → Devices**. It starts on when the app lock is on. Without it, anyone at the TV can switch to that person, and the sheet says so.
+- **A resting person.** With the question on, the end of a turn moves the row's verifier to `resting`. The TV's cookie then opens nothing until `PUT devices/{id}/turn` brings a yes from a phone signed in to the same account. A question ends six seconds after the TV stops asking. It is kept in memory only.
+- **What leaves the TV.** A switch ends what is read aloud and builds the app again for the next person. It clears search history, the remembered Home and the pictures in memory. Kept covers have one folder for each person, and taking someone off the TV deletes theirs.
+
+A turn renews the 30 days of that person's sign-in. `TvPeople` in `lib/data/tv_people.dart` has the client rules.
+
 ## A new sign-in
 
 The reader's other devices get an inbox notice and a push message. **It isn't me** signs the new device out. The first sign-in of an account, a repeated sign-in in the same browser and a paired TV aren't announced. These notices ignore quiet hours and the notification topics, but not the switch that turns notifications off for the whole device.

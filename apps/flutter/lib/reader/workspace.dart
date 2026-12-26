@@ -43,6 +43,7 @@ import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
 import 'device_style.dart';
+import 'devices/tv_question.dart';
 import 'front/couch/library.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
@@ -172,6 +173,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   final calling = ValueNotifier(false);
   bool _offers = false;
   TvOffering? _offering;
+  TvTurns? _turns;
   late final shelfChanges = Listenable.merge([
     listening,
     session.readingSpot,
@@ -344,7 +346,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
     wasPaged = paged;
     _offerTv(on: paged);
+    if (!session.api.isDisplay) _turns ??= TvTurns(session, _navigator);
   }
+
+  NavigatorState? _navigator() => mounted ? Navigator.of(context) : null;
 
   void showOlderNotes(bool show) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -698,6 +703,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.readingSpot.removeListener(changedSpot);
     if (_offers) session.tvOffer.removeListener(changedSpot);
     _offering?.dispose();
+    _turns?.dispose();
     _rooms?.dispose();
     _hub?.live.on.removeListener(called);
     _hub?.desk.writing.removeListener(wrote);
@@ -841,9 +847,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _offers = on;
     session.tvs.input = on;
     _offering?.dispose();
-    _offering = on
-        ? TvOffering(session, () => mounted ? Navigator.of(context) : null)
-        : null;
+    _offering = on ? TvOffering(session, _navigator) : null;
     on
         ? session.tvOffer.addListener(changedSpot)
         : session.tvOffer.removeListener(changedSpot);

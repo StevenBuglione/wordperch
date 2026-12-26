@@ -104,13 +104,20 @@ void main() {
     expect(server.statuses.last, 304);
   });
 
-  test('another pairing finds nothing and removes what was there', () async {
-    await start('one');
-    await start('two');
-    expect(await start('one', 'someone else'), 'first');
-    expect(server.asked.last.known, isNull);
-    expect(files(), 1);
-  });
+  test(
+    'each person on a TV has their own covers, and one can be forgotten',
+    () async {
+      await start('one');
+      await start('two');
+      expect(await start('one', 'someone else'), 'first');
+      expect(server.asked.last.known, isNull);
+      expect(files(), 3);
+      await forget(owner: 'tv', caches: Future.value(caches));
+      expect(files(), 1);
+      expect(await start('one', 'someone else'), 'first');
+      expect(server.asked.last.known, isNotNull);
+    },
+  );
 
   test('the covers unused for longest leave first', () async {
     KeptCover cover(String book) => (tag: '"$book"', bytes: Uint8List(400));
