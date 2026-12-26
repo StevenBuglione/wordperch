@@ -147,3 +147,14 @@ fn it_can_be_only_so_long() {
     assert!(Made::read("[").is_err());
     assert!(Made::read(&"[".repeat(20_000)).is_err());
 }
+
+#[test]
+fn what_an_ai_found_is_never_shown_without_its_words() {
+    let mut told: serde_json::Value = serde_json::from_str(file("suspects")).unwrap();
+    let person = &mut told["shows"][0]["parts"][0]["person"];
+    person.as_object_mut().unwrap().remove("words");
+    let problems = Made::read(&told.to_string()).unwrap_err();
+    assert_eq!(problems.len(), 1, "{problems:#?}");
+    assert_eq!(problems[0].at, "shows.tv-pause.parts.0");
+    assert!(problems[0].says.contains("Show the words it comes from"));
+}

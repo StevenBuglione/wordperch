@@ -128,10 +128,19 @@ impl Library for MadeUp {
 #[derive(Debug, Default)]
 pub(crate) struct Stand {
     pub(crate) answers: Vec<Vec<(&'static str, &'static str)>>,
+    pub(crate) unsure: Vec<&'static str>,
     pub(crate) given: RefCell<Vec<String>>,
 }
 
 impl Assistant for Stand {
+    fn carried(&self, _: &Ask, rows: &[Drafted]) -> Result<Vec<bool>, String> {
+        let sure = |row: &Drafted| {
+            row.get("claim")
+                .is_some_and(|claim| !self.unsure.contains(&claim.as_str()))
+        };
+        Ok(rows.iter().map(sure).collect())
+    }
+
     fn rows(&self, _: &Ask, about: &[String]) -> Result<Vec<Drafted>, String> {
         self.given.borrow_mut().extend_from_slice(about);
         let drafted = self.answers.iter().map(|answer| {

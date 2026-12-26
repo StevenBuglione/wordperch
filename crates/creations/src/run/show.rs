@@ -1,4 +1,4 @@
-use wordperch_creations_api::format::{Creation, Draws, Part, Place, When};
+use wordperch_creations_api::format::{Ask, Creation, Draws, Part, Place, When};
 use wordperch_creations_api::library::{Assistant, Drafted, Library, Value};
 use wordperch_creations_api::limits;
 use wordperch_creations_api::run::{Asked, Screen, Shown, Stopped};
@@ -11,7 +11,11 @@ use super::steps::Steps;
 struct Nobody;
 
 impl Assistant for Nobody {
-    fn rows(&self, _: &wordperch_creations_api::format::Ask, _: &[String]) -> Result<Vec<Drafted>, String> {
+    fn carried(&self, _: &Ask, _: &[Drafted]) -> Result<Vec<bool>, String> {
+        Ok(Vec::new())
+    }
+
+    fn rows(&self, _: &Ask, _: &[String]) -> Result<Vec<Drafted>, String> {
         Err("Looking never asks.".to_owned())
     }
 }
@@ -39,10 +43,16 @@ impl Drawing<'_> {
                 note: maybe(note)?,
                 buttons: buttons.clone(),
             },
-            Draws::Person { name, line, aside } => Shown::Person {
+            Draws::Person {
+                name,
+                line,
+                aside,
+                words,
+            } => Shown::Person {
                 name: env.text(name)?,
                 line: env.text(line)?,
                 aside: maybe(aside)?,
+                words: maybe(words)?,
             },
             Draws::Quote(text) => Shown::Quote(env.text(text)?),
             Draws::Row { label, value } => Shown::Row {

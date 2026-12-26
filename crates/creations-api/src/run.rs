@@ -82,6 +82,7 @@ pub enum Shown {
         name: String,
         line: String,
         aside: Option<String>,
+        words: Option<String>,
     },
     Quote(String),
     Row {
@@ -109,6 +110,12 @@ pub enum Shown {
         fields: Vec<String>,
     },
     Empty(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Language {
+    English,
+    Spanish,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

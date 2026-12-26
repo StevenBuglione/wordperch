@@ -52,7 +52,7 @@
           "ask": {
             "for": "rows",
             "about": "chapter",
-            "want": "Each person who could be guilty, and what they say about where they were or what they did.",
+            "want": "Who could be guilty, and what do they say they were doing?",
             "fields": {
               "name": "text",
               "claim": "text",
@@ -114,7 +114,10 @@
             "line": {
               "row": "claim"
             },
-            "aside": "Chapter {row.chapter}"
+            "aside": "Chapter {row.chapter}",
+            "words": {
+              "row": "quote"
+            }
           }
         }
       ],
@@ -147,13 +150,8 @@
             "line": {
               "row": "claim"
             },
-            "aside": "Chapter {row.chapter}"
-          }
-        },
-        {
-          "each": "all",
-          "quote": {
-            "text": {
+            "aside": "Chapter {row.chapter}",
+            "words": {
               "row": "quote"
             }
           }

@@ -126,7 +126,7 @@
             "by": "day",
             "down": true
           },
-          "most": 1
+          "most": 6
         }
       ],
       "parts": [
@@ -136,7 +136,7 @@
             "book": {
               "row": "book"
             },
-            "note": "For this evening"
+            "note": "{row.day}"
           }
         },
         {

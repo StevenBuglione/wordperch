@@ -1,455 +1,379 @@
+mod english;
+mod phrase;
+mod spanish;
+mod things;
+mod traces;
+
 use std::collections::BTreeMap;
 
 use wordperch_creations_api::format::{
-    ChoiceKind, Creation, Deed, Does, How, Look, Piece, Place, Point, Rule, Show, Source, Start, Test, When, Work,
+    Creation, Deed, Does, Draws, Part, Piece, Place, Point, Rule, Show, Source, Then, When, Work,
 };
-use wordperch_creations_api::run::{Plain, Said, Sentence};
+use wordperch_creations_api::run::{Language, Plain, Sentence};
 
-struct Words<'a> {
+use phrase::{Phrase, Tongue, add, capital, fill, has_comma, said, turn};
+use traces::{
+    comes_back, in_order, is_answer, never_twice, only_from, only_remembers, placed, remembers, start_of, told_later,
+    typed_for,
+};
+
+struct Teller<'a> {
     creation: &'a Creation,
     chosen: &'a BTreeMap<String, String>,
-    said: Sentence,
+    tongue: &'a dyn Tongue,
 }
 
-pub(crate) fn minutes(minutes: i64) -> String {
-    match (minutes / 60, minutes % 60) {
-        (0, minutes) => format!("{minutes} minutes"),
-        (1, 0) => "an hour".to_owned(),
-        (hours, 0) => format!("{hours} hours"),
-        (hours, minutes) => format!("{hours} h {minutes} min"),
-    }
-}
-
-fn clock(at: &str) -> String {
-    let (hour, minute) = at.split_once(':').unwrap_or((at, "00"));
-    let hour: u8 = hour.parse().unwrap_or(0);
-    let half = if hour < 12 { "am" } else { "pm" };
-    let hour = if hour % 12 == 0 { 12 } else { hour % 12 };
-    if minute == "00" {
-        format!("{hour} {half}")
-    } else {
-        format!("{hour}:{minute} {half}")
-    }
-}
-
-fn few(count: i64) -> String {
-    match count {
-        1 => "one".to_owned(),
-        2 => "two".to_owned(),
-        3 => "three".to_owned(),
-        count => count.to_string(),
-    }
-}
-
-fn capital(word: &str) -> String {
-    let mut letters = word.chars();
-    letters
-        .next()
-        .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
-}
-
-fn happening(kind: &str) -> &'static str {
+fn happening(kind: &str) -> Phrase {
     match kind {
-        "book.finished" => "when you finish a book",
-        "chapter.completed" => "when you finish a chapter",
-        "highlight.created" => "when you highlight something",
-        "note.created" => "when you write a note",
-        "quiz.completed" => "when you finish a quiz",
-        "book.added" => "when a book is added",
-        _ => "when you look up a word",
+        "book.finished" => Phrase::BookFinished,
+        "chapter.completed" => Phrase::ChapterFinished,
+        "highlight.created" => Phrase::Highlighted,
+        "note.created" => Phrase::NoteWritten,
+        "quiz.completed" => Phrase::QuizFinished,
+        "book.added" => Phrase::BookAdded,
+        _ => Phrase::WordLookedUp,
     }
 }
 
-impl Words<'_> {
-    fn say(&mut self, words: &str) {
-        match self.said.last_mut() {
-            Some(last) if last.change.is_none() => last.words.push_str(words),
-            Some(_) | None => self.said.push(Said {
-                words: words.to_owned(),
-                change: None,
-            }),
-        }
-    }
+fn grouped<'a>(show: &'a Show, look: &str) -> Option<&'a Vec<String>> {
+    show.work.iter().find_map(|work| match &work.does {
+        Does::Group { of, by, .. } if of == look => Some(by),
+        Does::Group { .. }
+        | Does::Keep { .. }
+        | Does::Matching { .. }
+        | Does::First { .. }
+        | Does::Pick { .. }
+        | Does::Count(_)
+        | Does::Compare { .. }
+        | Does::Step { .. }
+        | Does::Ask(_) => None,
+    })
+}
 
-    fn turn(&mut self, words: String, change: String) {
-        self.said.push(Said {
-            words,
-            change: Some(change),
-        });
-    }
-
-    fn open(&self, id: &str) -> bool {
-        self.creation.choice(id).is_some_and(|choice| choice.optional) && !self.chosen.contains_key(id)
-    }
-
-    fn choice(&mut self, id: &str) {
-        let Some(choice) = self.creation.choice(id) else {
-            return;
+fn form(parts: &[Part]) -> Option<&str> {
+    parts.iter().find_map(|part| {
+        let Draws::Form(id) = &part.draws else {
+            return None;
         };
-        let words = self
-            .chosen
-            .get(id)
-            .cloned()
-            .unwrap_or_else(|| match (&choice.start, choice.kind) {
-                (Some(Start::Number(number)), ChoiceKind::Minutes) => minutes(*number),
-                (Some(Start::Number(number)), _) => few(*number),
-                (Some(Start::Word(word)), _) => capital(word),
-                (None, _) if choice.optional => "all your books".to_owned(),
-                (None, _) => format!("{}?", choice.label),
-            });
-        self.turn(words, format!("choices.{id}"));
+        Some(id.as_str())
+    })
+}
+
+impl Teller<'_> {
+    fn fill(&self, phrase: Phrase, slots: &[&Sentence]) -> Sentence {
+        fill(self.tongue.phrase(phrase), slots)
     }
 
-    fn point(&mut self, point: &Point, place: &str) {
-        match point {
-            Point::Choice(id) => self.choice(id),
-            Point::Number(number) => self.turn(few(*number), place.to_owned()),
-            Point::Words(pieces) => {
-                for piece in pieces {
-                    match piece {
-                        Piece::Said(said) => self.say(said),
-                        Piece::Slot(_) => self.say("…"),
-                    }
-                }
-            }
-            Point::Today => self.say("today"),
-            Point::YesNo(yes) => self.say(if *yes { "yes" } else { "no" }),
-            Point::Event(_) | Point::Row(_) | Point::Typed(_) | Point::Value(_) | Point::OpenBook => {
-                self.say("the same");
-            }
-            Point::DaysFromToday(_) => self.say("a later day"),
-        }
+    fn named(&self, words: &str) -> Sentence {
+        self.fill(Phrase::Named, &[&said(words)])
     }
 
-    fn start(&mut self, words: &str, first: bool) {
-        self.say(&if first { capital(words) } else { words.to_owned() });
+    fn list(&self, id: &str) -> Sentence {
+        self.named(self.creation.list(id).map_or_default(|list| list.label.as_str()))
     }
 
-    fn when(&mut self, when: &When, place: &str, first: bool) {
-        match when {
-            When::Time { day, at, .. } => {
-                self.start("every ", first);
-                match day {
-                    Some(Point::Choice(id)) => self.choice(id),
-                    Some(Point::Words(pieces)) => {
-                        let day = pieces.first().map_or("", |piece| match piece {
-                            Piece::Said(day) => day.as_str(),
-                            Piece::Slot(_) => "",
-                        });
-                        self.turn(capital(day), format!("{place}.time.day"));
-                    }
-                    Some(_) | None => self.say("day"),
-                }
-                self.say(" at ");
-                self.turn(clock(at), format!("{place}.time.at"));
-            }
-            When::Event { kind, book } => {
-                self.start(happening(kind), first);
-                if let Some(id) = book {
-                    self.say(" of ");
-                    self.choice(id);
-                }
-            }
-            When::Press { label, .. } => self.start(&format!("when you tap “{label}”"), first),
-        }
-    }
-
-    fn known(&mut self, test: &Test, place: &str) -> bool {
-        let literal = if let Point::Words(pieces) = &test.value
-            && let Some(Piece::Said(said)) = pieces.first()
-        {
-            Some(said.as_str())
-        } else {
-            None
-        };
-        let whole = match (test.field.as_str(), test.how, literal) {
-            ("state", How::Is, Some("not-started")) => " you haven't started",
-            ("state", How::Is, Some("reading")) => " you are reading",
-            ("state", How::Is, Some("finished")) => " you have finished",
-            ("state", How::IsNot, Some("finished")) => " you haven't finished",
-            ("due", How::AtMost, _) => " that are due",
-            _ => "",
-        };
-        if !whole.is_empty() {
-            self.say(whole);
-            return true;
-        }
-        let Point::DaysFromToday(days) = &test.value else {
-            return false;
-        };
-        let Point::Number(days) = days.as_ref() else {
-            return false;
-        };
-        let recent = test.how == How::AtLeast;
-        let when = if recent { "in the last" } else { "more than" };
-        self.say(&format!(" {} {when} ", test.field.replace('-', " ")));
-        self.turn(format!("{} days", days.unsigned_abs()), place.to_owned());
-        if !recent {
-            self.say(" ago");
-        }
-        true
-    }
-
-    fn test(&mut self, test: &Test, place: &str) {
-        if self.known(test, place) {
-            return;
-        }
-        let field = test.field.trim_end_matches("-key").replace('-', " ");
-        if matches!(test.value, Point::Row(_) | Point::Event(_) | Point::Typed(_)) && test.how == How::Is {
-            return self.say(&format!(" with the same {field}"));
-        }
-        match (field.as_str(), test.how) {
-            ("minutes", How::AtMost) => self.say(" that take at most "),
-            ("percent", How::AtLeast) => {
-                self.say(" that are at least ");
-                self.point(&test.value, place);
-                return self.say("% read");
-            }
-            (field, how) => {
-                let how = match how {
-                    How::Is => "is",
-                    How::IsNot => "isn't",
-                    How::AtLeast => "is at least",
-                    How::AtMost => "is at most",
-                };
-                self.say(&format!(" whose {field} {how} "));
-            }
-        }
-        self.point(&test.value, place);
-    }
-
-    fn list(&mut self, id: &str) {
-        let label = self.creation.list(id).map_or_default(|list| list.label.clone());
-        self.say(&format!("“{label}”"));
-    }
-
-    fn look(&mut self, look: &Look, place: &str) {
-        let mut tests = look.tests.iter();
-        if tests.any(|test| test.field == "book" && matches!(test.value, Point::Event(_))) {
-            return self.say("looks at that book");
-        }
-        match look.from {
-            Source::Chapters => self.say("looks at the chapters you have read"),
-            Source::Passages if look.chapter.is_some() => self.say("reads that chapter"),
-            Source::Passages => self.say("reads what you have read so far"),
-            Source::List(_) => {
-                self.say("looks in ");
-                self.things(look, "", place);
-            }
-            Source::Books | Source::Highlights | Source::Notes | Source::Words | Source::People | Source::Places => {
-                self.say("looks through ");
-                self.things(look, "your books", place);
-            }
-        }
-    }
-
-    fn things(&mut self, look: &Look, books: &str, place: &str) {
-        let everything = look.shelf.as_ref().is_some_and(|id| self.open(id));
-        match &look.from {
-            Source::List(id) => self.list(id),
-            Source::Books if everything => {}
-            Source::Books => self.say(books),
-            Source::Highlights => self.say("your highlights"),
-            Source::Notes => self.say("your notes"),
-            Source::Words => self.say("words you looked up"),
-            Source::Chapters => self.say("chapters you have read"),
-            Source::People => self.say("people you have met"),
-            Source::Places => self.say("places you have been"),
-            Source::Passages => self.say("what you have read"),
-        }
-        if let Some(id) = &look.shelf {
-            if !everything {
-                self.say(" on ");
-            }
-            self.choice(id);
-        }
-        let own = matches!(look.from, Source::List(_));
-        let told = |test: &&Test| !(own && matches!(test.value, Point::YesNo(_)));
-        for (index, test) in look.tests.iter().filter(told).enumerate() {
-            if index > 0 {
-                self.say(" and");
-            }
-            self.test(test, &format!("{place}.where.{index}"));
-        }
-        if let Some(most) = &look.most {
-            self.say(", up to ");
-            self.point(most, &format!("{place}.most"));
-        }
-    }
-
-    fn others(&mut self, name: &str) {
-        let mut looks = self.creation.rules.iter().flat_map(|rule| &rule.look);
-        if let Some(look) = looks.find(|look| look.name == name) {
-            self.things(look, "books", "");
-        }
-    }
-
-    fn work(&mut self, work: &Work, place: &str) -> bool {
-        match &work.does {
-            Does::Matching {
-                field, list, wanted, ..
-            } => {
-                let same = field.trim_end_matches("-key").replace('-', " ");
-                self.say(&if *wanted {
-                    format!("keeps those with the same {same} as ")
-                } else {
-                    "leaves out the ones in ".to_owned()
-                });
-                self.others(list);
-            }
-            Does::Pick { count, .. } => {
-                self.say("picks ");
-                self.point(count, &format!("{place}.pick.count"));
-            }
-            Does::First { count, .. } => {
-                self.say("takes the first ");
-                self.point(count, &format!("{place}.first.count"));
-            }
-            Does::Group { .. } => self.say("puts the same ones together"),
-            Does::Ask(ask) => {
-                self.say("asks your AI for this: ");
-                self.turn(ask.want.clone(), format!("{place}.ask.want"));
-            }
-            Does::Keep { .. } | Does::Count(_) | Does::Compare { .. } | Does::Step { .. } => return false,
-        }
-        true
-    }
-
-    fn deed(&mut self, deed: &Deed) {
-        match deed {
-            Deed::Put { list, .. } => {
-                self.say("adds to ");
-                self.list(list);
-            }
-            Deed::Set { list, .. } => {
-                self.say("updates ");
-                self.list(list);
-            }
-            Deed::Message { .. } => self.say("sends you a message"),
-            Deed::Join { .. } => self.say("joins the copies into one"),
-            Deed::Send { to, .. } => {
-                self.say("sends your words to ");
-                self.choice(to);
-            }
-        }
-    }
-
-    fn clause(&mut self, clauses: &mut Vec<Sentence>, tell: impl FnOnce(&mut Self) -> bool) {
-        let before = std::mem::take(&mut self.said);
-        let told = tell(self);
-        let clause = std::mem::replace(&mut self.said, before);
-        if told {
-            clauses.push(clause);
-        }
-    }
-
-    fn join(&mut self, clauses: Vec<Sentence>) {
-        let last = clauses.len().saturating_sub(1);
+    fn joined(&self, clauses: Vec<Sentence>) -> Sentence {
+        let count = clauses.len();
+        let inset = count > 2 || clauses.iter().any(has_comma);
+        let mut all = Vec::new();
         for (index, clause) in clauses.into_iter().enumerate() {
             match index {
                 0 => {}
-                _ if index == last => self.say(" and "),
-                _ => self.say(", "),
+                _ if index + 1 < count => add(&mut all, said(", ")),
+                _ if inset => add(&mut all, said(self.tongue.phrase(Phrase::CommaAnd))),
+                _ => add(&mut all, said(self.tongue.phrase(Phrase::And))),
             }
-            for said in clause {
-                match said.change {
-                    Some(change) => self.turn(said.words, change),
-                    None => self.say(&said.words),
-                }
-            }
+            add(&mut all, clause);
         }
+        all
     }
 
-    fn rule(&mut self, rule: &Rule) {
-        let at = format!("rules.{}", rule.id);
-        for (index, when) in rule.when.iter().enumerate() {
-            if index > 0 {
-                self.say(", and ");
+    fn at(&self, day: Option<&Point>, at: &str, place: &str) -> Sentence {
+        let (hour, minute) = at.split_once(':').unwrap_or((at, "0"));
+        let clock = self
+            .tongue
+            .clock(hour.parse().unwrap_or(0), minute.parse().unwrap_or(0));
+        let clock = turn(clock, format!("{place}.time.at"));
+        let day = match day {
+            Some(Point::Choice(id)) => self.choice(id, None),
+            Some(Point::Words(pieces)) => {
+                let day = pieces.first().map_or("", |piece| match piece {
+                    Piece::Said(day) => day.as_str(),
+                    Piece::Slot(_) => "",
+                });
+                turn(self.tongue.weekday(day), format!("{place}.time.day"))
             }
-            self.when(when, &format!("{at}.when.{index}"), index == 0);
-        }
-        self.say(", it ");
-        let mut clauses = Vec::new();
-        for look in rule.look.iter().filter(|look| !is_inner(rule, look)) {
-            self.clause(&mut clauses, |words| {
-                words.look(look, &format!("{at}.look.{}", look.name));
-                true
-            });
+            Some(_) | None => return self.fill(Phrase::EveryDay, &[&clock]),
+        };
+        self.fill(Phrase::EveryWeek, &[&day, &clock])
+    }
+
+    fn when(&self, rule: &Rule, when: &When, place: &str) -> Sentence {
+        let (kind, book) = match when {
+            When::Time { day, at, .. } => return self.at(day.as_ref(), at, place),
+            When::Press { label, .. } => return self.fill(Phrase::Tapped, &[&self.named(label)]),
+            When::Event { kind, book } => (kind, book),
+        };
+        let mut all = match book {
+            Some(id) if happening(kind) == Phrase::ChapterFinished => {
+                self.fill(Phrase::ChapterFinishedOf, &[&self.choice(id, None)])
+            }
+            Some(_) | None => said(self.tongue.phrase(happening(kind))),
+        };
+        if let Some(shelf) = only_from(rule) {
+            add(&mut all, self.fill(Phrase::FromShelf, &[&self.choice(shelf, None)]));
         }
         for work in &rule.work {
-            self.clause(&mut clauses, |words| {
-                words.work(work, &format!("{at}.work.{}", work.name))
-            });
+            if let Some(like) = self.like(rule, work) {
+                add(&mut all, like);
+            }
         }
-        for then in &rule.then {
-            self.clause(&mut clauses, |words| {
-                words.deed(&then.does);
-                true
-            });
-        }
-        self.join(clauses);
-        self.say(".");
+        all
     }
 
-    fn show(&mut self, show: &Show, index: usize) {
-        self.say(match show.at {
-            Place::Home => "Home",
-            Place::Page => "Its page",
-            Place::BookPage => "A book's page",
-            Place::ChapterEnd => "The end of a chapter",
-            Place::TvPause => "The TV, when you pause,",
-        });
-        self.say(" shows ");
-        let mut clauses = Vec::new();
-        for look in &show.look {
-            self.clause(&mut clauses, |words| {
-                words.things(look, "books", &format!("shows.{index}.look.{}", look.name));
-                true
-            });
-        }
-        self.join(clauses);
-        self.say(".");
-    }
-}
-
-fn is_inner(rule: &Rule, look: &Look) -> bool {
-    rule.work
-        .iter()
-        .any(|work| matches!(&work.does, Does::Matching { list, .. } if *list == look.name))
-}
-
-pub(crate) fn plain(creation: &Creation, chosen: &BTreeMap<String, String>) -> Plain {
-    let told = |tell: &dyn Fn(&mut Words<'_>)| {
-        let mut words = Words {
-            creation,
-            chosen,
-            said: Vec::new(),
+    fn like(&self, rule: &Rule, work: &Work) -> Option<Sentence> {
+        let Does::Matching {
+            of,
+            field,
+            list,
+            wanted: true,
+            ..
+        } = &work.does
+        else {
+            return None;
         };
-        tell(&mut words);
-        words.said
+        let look = rule.look.iter().find(|look| look.name == *of)?;
+        if !traces::is_event(look) {
+            return None;
+        }
+        let other = rule.look.iter().find(|look| look.name == *list)?;
+        let mut one = said(self.tongue.phrase(Phrase::OneOfBooks));
+        let at = format!("rules.{}.look.{list}", rule.id);
+        add(&mut one, self.which(&placed(&other.tests, &at)));
+        Some(if field == "author-key" {
+            self.fill(Phrase::BySameAuthorAs, &[&one])
+        } else {
+            self.fill(Phrase::WithSameAs, &[&said(self.tongue.field(field)), &one])
+        })
+    }
+
+    fn picks(&self, rule: &Rule, of: &str, at: &str, count: &Sentence, next: bool) -> Sentence {
+        let Some((look, tests)) = start_of(rule, of, at) else {
+            return Vec::new();
+        };
+        let mut all = if next && only_from(rule).is_some() {
+            let mut all = count.clone();
+            add(&mut all, self.which(&tests));
+            all
+        } else {
+            self.things(look, &tests, Some(count), &format!("{at}.look.{}", look.name))
+        };
+        if never_twice(rule) {
+            add(&mut all, said(self.tongue.phrase(Phrase::Never)));
+        }
+        self.fill(Phrase::Picks, &[&all])
+    }
+
+    fn asks(&self, rule: &Rule, about: &str, want: &str, place: String) -> Sentence {
+        let want = turn(want.trim_end_matches('.'), place);
+        let phrase = match start_of(rule, about, "") {
+            Some((look, _)) if look.from != Source::Passages => Phrase::AsksAbout,
+            Some((look, _)) if look.chapter.is_none() => Phrase::AsksAboutSoFar,
+            Some(_) => Phrase::AsksAboutIt,
+            None => Phrase::AsksAbout,
+        };
+        self.fill(phrase, &[&want])
+    }
+
+    fn work(&self, rule: &Rule, work: &Work, at: &str) -> Option<Sentence> {
+        let place = format!("{at}.work.{}", work.name);
+        let source = |of: &str| start_of(rule, of, at).map_or(Source::Books, |(look, _)| look.from.clone());
+        Some(match &work.does {
+            Does::Matching {
+                list, wanted: false, ..
+            } if remembers(rule, list) => return None,
+            Does::Matching {
+                list, wanted: false, ..
+            } => {
+                let list = rule.look.iter().find(|look| look.name == *list)?;
+                let place = format!("{at}.look.{}", list.name);
+                let others = self.things(list, &placed(&list.tests, &place), None, &place);
+                self.fill(Phrase::LeavesOut, &[&others])
+            }
+            Does::Matching { .. } if self.like(rule, work).is_some() => return None,
+            Does::Matching { field, list, .. } => {
+                let list = rule.look.iter().find(|look| look.name == *list)?;
+                let place = format!("{at}.look.{}", list.name);
+                let others = self.things(list, &placed(&list.tests, &place), None, &place);
+                self.fill(Phrase::KeepsThoseIn, &[&said(self.tongue.field(field)), &others])
+            }
+            Does::Pick { of, count } => {
+                let count = self.count(count, &format!("{place}.pick.count"), &source(of));
+                self.picks(rule, of, at, &count, false)
+            }
+            Does::First { of, count } => {
+                let place = format!("{place}.first.count");
+                let count = if let Point::Number(number) = count {
+                    turn(self.tongue.next(*number), place)
+                } else {
+                    self.count(count, &place, &source(of))
+                };
+                self.picks(rule, of, at, &count, true)
+            }
+            Does::Group { .. } => said(self.tongue.phrase(Phrase::PutsTogether)),
+            Does::Ask(ask) => self.asks(rule, &ask.about, &ask.want, format!("{place}.ask.want")),
+            Does::Keep { .. } | Does::Count(_) | Does::Compare { .. } | Does::Step { .. } => return None,
+        })
+    }
+
+    fn look(&self, rule: &Rule, index: usize, at: &str) -> Option<Sentence> {
+        let look = rule.look.get(index).filter(|look| !told_later(rule, look))?;
+        if traces::is_event(look) {
+            return Some(said(self.tongue.phrase(Phrase::LooksAtIt)));
+        }
+        if look.from == Source::Passages {
+            let whole = look.chapter.is_none();
+            let phrase = if whole { Phrase::ReadsSoFar } else { Phrase::ReadsIt };
+            return Some(said(self.tongue.phrase(phrase)));
+        }
+        let place = format!("{at}.look.{}", look.name);
+        let things = self.things(look, &placed(&look.tests, &place), None, &place);
+        let own = matches!(look.from, Source::List(_)) && look.most.is_some();
+        let phrase = if own { Phrase::Picks } else { Phrase::LooksThrough };
+        Some(self.fill(phrase, &[&things]))
+    }
+
+    fn sets(&self, rule: &Rule, list: &str, row: &[(String, Point)], place: String) -> Option<Sentence> {
+        let alone = rule
+            .then
+            .iter()
+            .all(|then| matches!(then.does, Deed::Set { .. } | Deed::Put { .. }));
+        match comes_back(self.creation, list, row) {
+            Some(Point::Number(days)) => {
+                let days = turn(self.tongue.days(days.unsigned_abs(), false), place);
+                Some(self.fill(Phrase::ComesBackIn, &[&days]))
+            }
+            Some(_) => Some(said(self.tongue.phrase(Phrase::ComesBackLater))),
+            None => alone.then(|| self.fill(Phrase::Updates, &[&self.list(list)])),
+        }
+    }
+
+    fn deed(&self, rule: &Rule, then: &Then, at: &str) -> Option<Sentence> {
+        Some(match &then.does {
+            Deed::Put { .. } if only_remembers(rule, then) => return None,
+            Deed::Put { list, .. } => match typed_for(self.creation, list) {
+                Some(label) => self.fill(Phrase::AsksYou, &[&self.named(label)]),
+                None if is_answer(rule, then) => self.fill(Phrase::AddsAnswers, &[&self.list(list)]),
+                None if then.each.is_some() => self.fill(Phrase::AddsThem, &[&self.list(list)]),
+                None => self.fill(Phrase::AddsIt, &[&self.list(list)]),
+            },
+            Deed::Set { list, row } => return self.sets(rule, list, row, format!("{at}.then.days")),
+            Deed::Message { .. } => said(self.tongue.phrase(Phrase::Messages)),
+            Deed::Join { books, .. } => {
+                let (look, tests) = start_of(rule, books, at)?;
+                self.fill(Phrase::Joins, &[&self.things(look, &tests, None, at)])
+            }
+            Deed::Send { to, .. } => self.fill(Phrase::Sends, &[&self.choice(to, None)]),
+        })
+    }
+
+    fn rule(&self, rule: &Rule) -> Sentence {
+        let at = format!("rules.{}", rule.id);
+        let numbered = || rule.when.iter().enumerate();
+        let taps = |when: &When| matches!(when, When::Press { .. });
+        let only_taps = rule.when.iter().all(taps);
+        let whens = numbered()
+            .filter(|(_, when)| only_taps || !taps(when))
+            .map(|(index, when)| self.when(rule, when, &format!("{at}.when.{index}")));
+        let whens = self.joined(whens.collect());
+        let looks = (0..rule.look.len()).filter_map(|index| self.look(rule, index, &at));
+        let works = in_order(rule).filter_map(|work| self.work(rule, work, &at));
+        let deeds = rule.then.iter().filter_map(|then| self.deed(rule, then, &at));
+        let does = self.joined(looks.chain(works).chain(deeds).collect());
+        let timed = matches!(rule.when.first(), Some(When::Time { .. }));
+        let phrase = if timed { Phrase::Timed } else { Phrase::Happened };
+        let mut all = capital(self.fill(phrase, &[&whens, &does]));
+        for (_, when) in numbered().filter(|(_, when)| !only_taps && taps(when)) {
+            if let When::Press { label, .. } = when {
+                add(&mut all, self.fill(Phrase::AlsoTap, &[&self.named(label)]));
+            }
+        }
+        all
+    }
+
+    fn shown(&self, show: &Show, at: &str) -> Sentence {
+        let looks = show.look.iter().map(|look| {
+            let place = format!("{at}.look.{}", look.name);
+            let things = self.things(look, &placed(&look.tests, &place), None, &place);
+            grouped(show, &look.name).map_or(things.clone(), |by| {
+                let mut all = things;
+                let by: Vec<&str> = by.iter().map(String::as_str).collect();
+                add(&mut all, self.same(&by));
+                self.fill(Phrase::SideBySide, &[&all])
+            })
+        });
+        self.joined(looks.collect())
+    }
+
+    fn label(&self, rule: &str) -> Sentence {
+        let whens = self.creation.rule(rule).map_or_default(|rule| rule.when.as_slice());
+        let label = whens.iter().find_map(|when| match when {
+            When::Press { label, .. } => Some(label.as_str()),
+            When::Time { .. } | When::Event { .. } => None,
+        });
+        self.named(label.unwrap_or_default())
+    }
+
+    fn shows(&self) -> Vec<Sentence> {
+        let mut all: Vec<(Vec<Place>, Phrase, Sentence)> = Vec::new();
+        for (index, show) in self.creation.shows.iter().enumerate() {
+            let (phrase, what) = match form(&show.parts) {
+                Some(rule) => (Phrase::YouCanTap, self.label(rule)),
+                None => (Phrase::YouSee, self.shown(show, &format!("shows.{index}"))),
+            };
+            let fixed = what.iter().all(|piece| piece.change.is_none());
+            match all
+                .iter_mut()
+                .find(|(_, own, seen)| fixed && *own == phrase && *seen == what)
+            {
+                Some((places, ..)) => places.push(show.at),
+                None => all.push((vec![show.at], phrase, what)),
+            }
+        }
+        let told = all.into_iter().map(|(places, phrase, what)| {
+            let places = places.into_iter().map(|place| said(self.tongue.place(place)));
+            capital(self.fill(phrase, &[&self.joined(places.collect()), &what]))
+        });
+        told.collect()
+    }
+}
+
+pub(crate) fn plain(creation: &Creation, chosen: &BTreeMap<String, String>, language: Language) -> Plain {
+    let tongue: &dyn Tongue = match language {
+        Language::English => &english::English,
+        Language::Spanish => &spanish::Spanish,
     };
-    let asks = creation
-        .rules
-        .iter()
-        .flat_map(|rule| &rule.work)
-        .any(|work| matches!(work.does, Does::Ask(_)));
+    let teller = Teller {
+        creation,
+        chosen,
+        tongue,
+    };
+    let works = creation.rules.iter().flat_map(|rule| &rule.work);
+    let asks = works.filter_map(|work| {
+        let Does::Ask(ask) = &work.does else {
+            return None;
+        };
+        Some(if ask.claims() {
+            Phrase::AsksTwice
+        } else {
+            Phrase::AsksOnce
+        })
+    });
+    let asks = asks.max_by_key(|phrase| *phrase == Phrase::AsksTwice);
     Plain {
-        rules: creation
-            .rules
-            .iter()
-            .map(|rule| told(&|words| words.rule(rule)))
-            .collect(),
-        shows: creation
-            .shows
-            .iter()
-            .enumerate()
-            .map(|(index, show)| told(&|words| words.show(show, index)))
-            .collect(),
-        keeps: creation
-            .lists
-            .iter()
-            .map(|list| told(&|words| words.list(&list.id)))
-            .collect(),
-        assistant: asks.then(|| told(&|words| words.say("It uses your AI account once each time."))),
+        rules: creation.rules.iter().map(|rule| teller.rule(rule)).collect(),
+        shows: teller.shows(),
+        keeps: creation.lists.iter().map(|list| teller.list(&list.id)).collect(),
+        assistant: asks.map(|phrase| said(teller.tongue.phrase(phrase))),
     }
 }

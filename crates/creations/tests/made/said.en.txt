@@ -1,0 +1,36 @@
+morning-line
+  Every day at [7:30 am] it picks [one] of your highlights, never the same one twice.
+  On Home, you see the latest one.
+nearly-done
+  On Home, you see up to [six] books you're reading, at least [75]% through.
+year-of-books
+  On its page, you see the books you finished in the last [year].
+writers-i-like
+  When a book is added by the same author as one you've finished, it sends you a message.
+waited-long
+  On Home, you see up to [five] books you haven't started, added more than [six months] ago.
+sunday-pick
+  Every [Sunday] at [4 pm] it picks [one] of [your books] you haven't started, at most [3 hours] long, never the same one twice, and sends you a message. You can also tap “Pick another”.
+  On Home, you see the last [six].
+suspects
+  When you finish a chapter of [Which book?], it asks your AI about it, “[Who could be guilty, and what do they say they were doing?]”, and adds the answers to “Suspects”.
+  On the TV when you pause and on its page, you see “Suspects”.
+word-cards
+  When you look up a word, it goes into “Cards”.
+  Every [Friday] at [6 pm] it picks up to [three] that are due from “Cards” and sends you a message.
+  When you tap “I knew it”, it waits longer before it comes back.
+  When you tap “Not yet”, it comes back in [a week].
+  On Home, you see the ones it picked.
+book-club
+  When you finish a chapter of [Which book?], it asks you for “One line about this chapter”.
+  When you tap “Send to the club”, it sends what you wrote to [Where the club reads it?].
+  At the end of a chapter, you can tap “Send to the club”.
+  On its page, you see “What you sent”.
+journey
+  On a book's page and on the TV when you pause, you see the places in it, as far as you've read.
+found-twice
+  When you tap “Keep this one”, it joins the books with the same title and author into that one.
+  On its page, you see your books with the same title and author, side by side.
+reading-order
+  When you finish a book from [Which list?], it picks [the next one] you haven't started and sends you a message.
+  On Home, you see up to [twelve] books from [Which list?] you haven't finished.

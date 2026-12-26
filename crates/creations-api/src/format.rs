@@ -154,6 +154,13 @@ pub struct Ask {
     pub most: usize,
 }
 
+impl Ask {
+    pub fn claims(&self) -> bool {
+        let has = |wanted: Kind| self.fields.iter().any(|(_, kind)| *kind == wanted);
+        has(Kind::Text) && has(Kind::Quote)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Does {
     Keep {
@@ -270,6 +277,7 @@ pub enum Draws {
         name: Point,
         line: Point,
         aside: Option<Point>,
+        words: Option<Point>,
     },
     Quote(Point),
     Row {

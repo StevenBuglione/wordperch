@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use wordperch_creations::Creations as Made;
 use wordperch_creations_api::format::Place;
 use wordperch_creations_api::library::{Assistant, Value};
-use wordperch_creations_api::run::{Because, Change, Kept, Sentence, Shown};
+use wordperch_creations_api::run::{Because, Change, Kept, Language, Sentence, Shown};
 use wordperch_creations_api::{Creations as _, Need};
 
 use crate::library::{MadeUp, SUNDAY, Stand, asked, book, pressed, row, text};
@@ -46,48 +46,49 @@ fn what_each_may_do_is_worked_out_from_its_parts() {
 }
 
 #[test]
-fn the_summary_is_written_from_the_parts() {
-    let plain = Made::plain(&made("sunday-pick"), &BTreeMap::new());
-    assert_eq!(
-        plain.rules.iter().map(told).collect::<Vec<_>>(),
-        [
-            "Every [Sunday] at [4 pm], and when you tap “Pick another”, it looks through [all your books] you \
-             haven't started and that take at most [3 hours], leaves out the ones in “Picks so far”, picks [one], \
-             adds to “Picks so far” and sends you a message."
-        ]
+fn every_summary_is_a_sentence_a_friend_would_say() {
+    let mut right = true;
+    for (language, file) in [
+        (Language::English, include_str!("said.en.txt")),
+        (Language::Spanish, include_str!("said.es.txt")),
+    ] {
+        let mut all = String::new();
+        for (name, _) in FILES {
+            let plain = Made::plain(&made(name), &BTreeMap::new(), language);
+            all.push_str(name);
+            all.push('\n');
+            for said in plain.rules.iter().chain(&plain.shows).map(told) {
+                all.push_str("  ");
+                all.push_str(&said);
+                all.push('\n');
+            }
+        }
+        println!("SAID {language:?}\n{all}SAID");
+        right &= all == file;
+    }
+    assert!(
+        right,
+        "the sentences changed: read them aloud, then keep them in said.*.txt"
     );
-    let chosen = BTreeMap::from([("book".to_owned(), "The Moonstone".to_owned())]);
-    let plain = Made::plain(&made("suspects"), &chosen);
-    assert_eq!(
-        plain.rules.iter().map(told).collect::<Vec<_>>(),
-        [
-            "When you finish a chapter of [The Moonstone], it reads that chapter, asks your AI for this: [Each person \
-             who could be guilty, and what they say about where they were or what they did.] and adds to “Suspects”."
-        ]
-    );
-    assert!(plain.assistant.is_some());
 }
 
 #[test]
-fn every_summary_reads_as_a_sentence() {
-    for (name, _) in FILES {
-        let plain = Made::plain(&made(name), &BTreeMap::new());
-        for said in plain.rules.iter().chain(&plain.shows).map(told) {
-            println!("{name}: {said}");
-            assert!(
-                said.ends_with('.') && said.starts_with(char::is_uppercase),
-                "{name}: {said}"
-            );
-            for bad in ["  ", " .", " ,", ", .", "“”"] {
-                assert!(!said.contains(bad), "{name}: {said}");
-            }
-        }
-    }
+fn a_choice_that_was_made_is_said_by_its_name() {
+    let chosen = BTreeMap::from([
+        ("shelf".to_owned(), "Rainy days".to_owned()),
+        ("evening".to_owned(), "2 hours".to_owned()),
+    ]);
+    let plain = Made::plain(&made("sunday-pick"), &chosen, Language::English);
+    assert_eq!(
+        told(&plain.rules[0]),
+        "Every [Sunday] at [4 pm] it picks [one] of the books on [Rainy days] you haven't started, at most [2 hours] \
+         long, never the same one twice, and sends you a message. You can also tap “Pick another”."
+    );
 }
 
 #[test]
 fn every_word_that_can_change_leads_to_its_part() {
-    let plain = Made::plain(&made("sunday-pick"), &BTreeMap::new());
+    let plain = Made::plain(&made("sunday-pick"), &BTreeMap::new(), Language::English);
     let changes: Vec<&str> = plain
         .rules
         .iter()
@@ -99,9 +100,9 @@ fn every_word_that_can_change_leads_to_its_part() {
         [
             "rules.pick.when.0.time.day",
             "rules.pick.when.0.time.at",
+            "rules.pick.work.tonight.pick.count",
             "choices.shelf",
-            "choices.evening",
-            "rules.pick.work.tonight.pick.count"
+            "choices.evening"
         ]
     );
 }

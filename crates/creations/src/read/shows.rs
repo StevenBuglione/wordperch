@@ -43,6 +43,7 @@ fn draws(object: &Object<'_>) -> Option<Draws> {
                 name,
                 line: needed(&inner, "line")?,
                 aside: maybe(&inner, "aside"),
+                words: maybe(&inner, "words"),
             })
         }),
         "quote" => needed(&inner, "text").map(Draws::Quote),

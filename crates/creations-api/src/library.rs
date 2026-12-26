@@ -58,4 +58,6 @@ pub type Drafted = BTreeMap<String, String>;
 
 pub trait Assistant {
     fn rows(&self, ask: &Ask, about: &[String]) -> Result<Vec<Drafted>, String>;
+
+    fn carried(&self, ask: &Ask, rows: &[Drafted]) -> Result<Vec<bool>, String>;
 }

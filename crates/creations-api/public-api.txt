@@ -13,7 +13,7 @@ format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Start { Number (i64
 format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum When { Time { every : Every , day : Option < Point > , at : String , } , Event { kind : String , book : Option < String > , } , Press { label : String , on : Option < String > , typed : Vec < (String , String) > , } , }
 format::# [derive (Debug , Clone)] pub enum Deed { Put { list : String , row : Filled } , Set { list : String , row : Filled } , Message { text : Point } , Join { books : String , keep : Point } , Send { to : String , text : Point } , }
 format::# [derive (Debug , Clone)] pub enum Does { Keep { of : String , tests : Vec < Test > , } , Matching { of : String , field : String , list : String , matching : String , wanted : bool , } , First { of : String , count : Point , } , Pick { of : String , count : Point , } , Group { of : String , by : Vec < String > , least : i64 , } , Count (String) , Compare { left : Point , how : How , right : Point , } , Step { from : Point , along : Vec < i64 > , } , Ask (Ask) , }
-format::# [derive (Debug , Clone)] pub enum Draws { Book { book : Point , note : Option < Point > , buttons : Vec < String > , } , Person { name : Point , line : Point , aside : Option < Point > , } , Quote (Point) , Row { label : Point , value : Point , } , Card { front : Point , back : Point , quote : Option < Point > , buttons : Vec < String > , } , Covers { books : String , numbered : bool , } , Path { stops : String , name : String , line : String , } , Section { title : Point , parts : Vec < Part > , } , Button (String) , Form (String) , }
+format::# [derive (Debug , Clone)] pub enum Draws { Book { book : Point , note : Option < Point > , buttons : Vec < String > , } , Person { name : Point , line : Point , aside : Option < Point > , words : Option < Point > , } , Quote (Point) , Row { label : Point , value : Point , } , Card { front : Point , back : Point , quote : Option < Point > , buttons : Vec < String > , } , Covers { books : String , numbered : bool , } , Path { stops : String , name : String , line : String , } , Section { title : Point , parts : Vec < Part > , } , Button (String) , Form (String) , }
 format::# [derive (Debug , Clone)] pub struct Ask { pub about : String , pub want : String , pub fields : Fields , pub most : usize , }
 format::# [derive (Debug , Clone)] pub struct Choice { pub id : String , pub label : String , pub kind : ChoiceKind , pub optional : bool , pub start : Option < Start > , pub least : Option < i64 > , pub most : Option < i64 > , }
 format::# [derive (Debug , Clone)] pub struct Creation { pub name : String , pub icon : String , pub choices : Vec < Choice > , pub lists : Vec < List > , pub rules : Vec < Rule > , pub shows : Vec < Show > , }
@@ -26,6 +26,7 @@ format::# [derive (Debug , Clone)] pub struct Sort { pub by : String , pub down 
 format::# [derive (Debug , Clone)] pub struct Test { pub field : String , pub how : How , pub value : Point , }
 format::# [derive (Debug , Clone)] pub struct Then { pub each : Option < String > , pub only_if : Option < String > , pub does : Deed , }
 format::# [derive (Debug , Clone)] pub struct Work { pub name : String , pub does : Does , }
+format::impl Ask::fn claims (& self) -> bool
 format::impl Creation::fn choice (& self , id : & str) -> Option < & Choice >
 format::impl Creation::fn list (& self , id : & str) -> Option < & List >
 format::impl Creation::fn rule (& self , id : & str) -> Option < & Rule >
@@ -42,6 +43,7 @@ library::impl Row::fn depends_on (& mut self , others : & [Reached])
 library::impl Row::fn get (& self , field : & str) -> Option < & Value >
 library::pub type Drafted = BTreeMap < String , String > ;
 library::trait Assistant
+library::trait Assistant::fn carried (& self , ask : & Ask , rows : & [Drafted]) -> Result < Vec < bool > , String >
 library::trait Assistant::fn rows (& self , ask : & Ask , about : & [String]) -> Result < Vec < Drafted > , String >
 library::trait Library
 library::trait Library::fn reach (& self , book : & str) -> u32
@@ -71,12 +73,13 @@ needs::impl Need::const fn id (self) -> & 'static str
 needs::impl Need::const fn words (self) -> & 'static str
 pub use format :: Creation ;
 pub use needs :: Need ;
+run::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Language { English , Spanish , }
 run::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Screen { Own , SharedTv { agreed : bool } , }
 run::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Plain { pub rules : Vec < Sentence > , pub shows : Vec < Sentence > , pub keeps : Vec < Sentence > , pub assistant : Option < Sentence > , }
 run::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ran { pub changes : Vec < Change > , pub asked : usize , pub refused : usize , }
 run::# [derive (Debug , Clone , Default)] pub struct Pressed { pub row : Option < Row > , pub typed : BTreeMap < String , String > , }
 run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Change { Put { list : String , row : Row } , Set { list : String , before : Row , after : Row } , Message (String) , Join { keep : String , books : Vec < String > } , Send { to : String , text : String } , }
-run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Shown { Book { book : String , note : Option < String > , buttons : Vec < String > , } , Person { name : String , line : String , aside : Option < String > , } , Quote (String) , Row { label : String , value : String , } , Card { front : String , back : String , quote : Option < String > , buttons : Vec < String > , } , Covers { books : Vec < String > , numbered : bool , } , Path (Vec < (String , String) >) , Section { title : String , parts : Vec < Shown > , } , Button (String) , Form { press : String , fields : Vec < String > , } , Empty (String) , }
+run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Shown { Book { book : String , note : Option < String > , buttons : Vec < String > , } , Person { name : String , line : String , aside : Option < String > , words : Option < String > , } , Quote (String) , Row { label : String , value : String , } , Card { front : String , back : String , quote : Option < String > , buttons : Vec < String > , } , Covers { books : Vec < String > , numbered : bool , } , Path (Vec < (String , String) >) , Section { title : String , parts : Vec < Shown > , } , Button (String) , Form { press : String , fields : Vec < String > , } , Empty (String) , }
 run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Stopped { NoSuchPart (String) , ChooseAgain (String) , WouldAsk { letters : usize } , AssistantFailed (String) , TooMuch (String) , }
 run::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Said { pub words : String , pub change : Option < String > , }
 run::# [derive (Debug , Clone)] pub enum Because { Time , Event (Row) , Press (Pressed) , Looking , }
@@ -88,7 +91,7 @@ run::pub type Sentence = Vec < Said > ;
 trait Creations
 trait Creations::fn keep (creation : & Creation , kept : & mut run :: Kept , changes : & [run :: Change]) -> run :: Before
 trait Creations::fn needs (creation : & Creation) -> Vec < Need >
-trait Creations::fn plain (creation : & Creation , chosen : & BTreeMap < String , String >) -> run :: Plain
+trait Creations::fn plain (creation : & Creation , chosen : & BTreeMap < String , String > , language : run :: Language) -> run :: Plain
 trait Creations::fn read (text : & str) -> Result < Creation , Vec < Problem > >
 trait Creations::fn run < L : library :: Library , A : library :: Assistant > (creation : & Creation , rule : & str , asked : & run :: Asked < '_ > , library : & L , assistant : Option < & A > ,) -> Result < run :: Ran , run :: Stopped >
 trait Creations::fn show < L : library :: Library > (creation : & Creation , at : format :: Place , asked : & run :: Asked < '_ > , library : & L ,) -> Result < Vec < run :: Shown > , run :: Stopped >

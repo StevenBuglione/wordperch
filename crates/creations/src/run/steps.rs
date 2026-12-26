@@ -142,11 +142,10 @@ impl<L: Library, A: Assistant> Steps<'_, L, A> {
         let drafted = assistant.rows(ask, &about).map_err(Stopped::AssistantFailed)?;
         let given = drafted.len();
         let reached: Vec<Reached> = rows.iter().flat_map(|row| row.reached.clone()).collect();
-        let good = drafted
-            .into_iter()
-            .filter(|drafted| fits(ask, drafted, &about))
-            .take(ask.most);
+        let good = drafted.into_iter().filter(|drafted| fits(ask, drafted, &about));
+        let good = self.carried(assistant, ask, good.take(ask.most).collect())?;
         let good: Vec<Row> = good
+            .into_iter()
             .map(|drafted| {
                 let mut row = Row {
                     values: drafted
@@ -161,6 +160,19 @@ impl<L: Library, A: Assistant> Steps<'_, L, A> {
             .collect();
         self.refused += given - good.len();
         Ok(good)
+    }
+
+    fn carried(&mut self, assistant: &A, ask: &Ask, rows: Vec<Drafted>) -> Result<Vec<Drafted>, Stopped> {
+        if rows.is_empty() || !ask.claims() {
+            return Ok(rows);
+        }
+        self.asked += 1;
+        let carried = assistant.carried(ask, &rows).map_err(Stopped::AssistantFailed)?;
+        if carried.len() != rows.len() {
+            return Ok(Vec::new());
+        }
+        let sure = rows.into_iter().zip(carried).filter(|(_, carried)| *carried);
+        Ok(sure.map(|(row, _)| row).collect())
     }
 
     fn work(&mut self, env: &Env<'_>, work: &Work) -> Result<Held, Stopped> {

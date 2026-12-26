@@ -72,7 +72,12 @@ impl<'a> Used<'a> {
         for part in parts {
             match &part.draws {
                 Draws::Book { book, note, .. } => self.points([book].into_iter().chain(note)),
-                Draws::Person { name, line, aside } => self.points([name, line].into_iter().chain(aside)),
+                Draws::Person {
+                    name,
+                    line,
+                    aside,
+                    words,
+                } => self.points([name, line].into_iter().chain(aside).chain(words)),
                 Draws::Quote(text) => self.point(text),
                 Draws::Row { label, value } => self.points([label, value]),
                 Draws::Card { front, back, quote, .. } => self.points([front, back].into_iter().chain(quote)),

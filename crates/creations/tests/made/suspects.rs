@@ -90,7 +90,25 @@ fn only_answers_that_fit_and_quote_the_book_are_kept() {
         Some(&stand),
     )
     .unwrap();
-    assert_eq!((ran.changes.len(), ran.asked, ran.refused), (1, 1, 3));
+    assert_eq!((ran.changes.len(), ran.asked, ran.refused), (1, 2, 3));
+}
+
+#[test]
+fn a_claim_its_own_words_do_not_carry_is_dropped() {
+    let (chosen, kept) = (chosen(), Kept::new());
+    let mut wrong = gardener();
+    wrong[0].1 = "The cook";
+    wrong[1].1 = "He lied about the greenhouse.";
+    let stand = Stand {
+        answers: vec![gardener(), wrong],
+        unsure: vec!["He lied about the greenhouse."],
+        ..Stand::default()
+    };
+    let because = finished(1, 100);
+    let asked = asked(&chosen, &kept, because);
+    let creation = made("suspects");
+    let ran = Made::run(&creation, "listen", &asked, &MadeUp::moonstone(120), Some(&stand)).unwrap();
+    assert_eq!((ran.changes.len(), ran.asked, ran.refused), (1, 2, 1));
 }
 
 #[test]
@@ -161,6 +179,29 @@ fn what_was_found_later_hides_when_the_reader_goes_back() {
     assert_eq!(line(&paused(&kept, 400)), "Now he says he was by the sands.");
     assert_eq!(line(&paused(&kept, 150)), "He was in the greenhouse until dark.");
     assert_eq!(names(&paused(&kept, 0)), Vec::<&str>::new());
+}
+
+#[test]
+fn a_claim_is_shown_with_the_words_it_comes_from() {
+    let (creation, chosen) = (made("suspects"), chosen());
+    let mut kept = Kept::new();
+    let stand = Stand {
+        answers: vec![gardener()],
+        ..Stand::default()
+    };
+    let because = finished(1, 100);
+    let ran = Made::run(
+        &creation,
+        "listen",
+        &asked(&chosen, &kept, because),
+        &MadeUp::moonstone(120),
+        Some(&stand),
+    )
+    .unwrap();
+    Made::keep(&creation, &mut kept, &ran.changes);
+    let shown = paused(&kept, 120);
+    let words = "he had been in the greenhouse until dark";
+    assert!(matches!(&shown[0], Shown::Person { words: Some(found), .. } if found == words));
 }
 
 #[test]

@@ -1,4 +1,6 @@
-use wordperch_creations_api::format::{ChoiceKind, Draws, Kind, Part, Place, Rule, Show, When};
+use wordperch_creations_api::format::{
+    ChoiceKind, Creation, Deed, Does, Draws, Kind, Part, Place, Rule, Show, Then, When, Work,
+};
 
 use super::scope::{Scope, Shape};
 use super::{chosen_is, rows, steps};
@@ -42,9 +44,17 @@ fn draws(scope: &Scope<'_>, draws: &Draws, at: &str) {
                 button(scope, id, at);
             }
         }
-        Draws::Person { name, line, aside } => {
+        Draws::Person {
+            name,
+            line,
+            aside,
+            words,
+        } => {
             for point in [name, line].into_iter().chain(aside) {
                 scope.text(point, at);
+            }
+            if let Some(words) = words {
+                scope.expect(words, Kind::Quote, at);
             }
         }
         Draws::Quote(text) => scope.expect(text, Kind::Quote, at),
@@ -89,6 +99,35 @@ fn draws(scope: &Scope<'_>, draws: &Draws, at: &str) {
     }
 }
 
+fn holds_claims(creation: &Creation, list: &str) -> bool {
+    creation.rules.iter().any(|rule| {
+        let asks = |work: &Work| matches!(&work.does, Does::Ask(ask) if ask.claims());
+        let puts = |then: &Then| matches!(&then.does, Deed::Put { list: into, .. } if into == list);
+        rule.work.iter().any(asks) && rule.then.iter().any(puts)
+    })
+}
+
+fn claims_have_their_words(scope: &Scope<'_>, part: &Part, at: &str) {
+    let shows_words = match &part.draws {
+        Draws::Person { words, .. } => words.is_some(),
+        Draws::Card { quote, .. } => quote.is_some(),
+        Draws::Quote(_) => true,
+        Draws::Section { .. } | Draws::Button(_) | Draws::Form(_) | Draws::Covers { .. } => return,
+        Draws::Book { .. } | Draws::Row { .. } | Draws::Path { .. } => false,
+    };
+    let source = if let Draws::Path { stops, .. } = &part.draws {
+        scope.rows(stops, at)
+    } else {
+        scope.row.clone()
+    };
+    let list = source.as_ref().and_then(Shape::origin);
+    if !shows_words && list.is_some_and(|list| holds_claims(scope.creation, list)) {
+        scope
+            .notes
+            .add(at, "An AI found this. Show the words it comes from beside it.");
+    }
+}
+
 fn every(scope: &Scope<'_>, parts: &[Part], at: &str) {
     if at.matches(".parts.").count() > 2 {
         scope.notes.add(at, "Sections can't go deeper than this.");
@@ -97,7 +136,9 @@ fn every(scope: &Scope<'_>, parts: &[Part], at: &str) {
     for (index, part) in parts.iter().enumerate() {
         let at = format!("{at}.parts.{index}");
         let row = part.each.as_ref().and_then(|name| scope.rows(name, &at));
-        draws(&scope.inside(row), &part.draws, &at);
+        let inner = scope.inside(row);
+        claims_have_their_words(&inner, part, &at);
+        draws(&inner, &part.draws, &at);
     }
 }
 

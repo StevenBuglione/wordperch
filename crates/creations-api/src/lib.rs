@@ -44,7 +44,7 @@ pub trait Creations {
 
     fn needs(creation: &Creation) -> Vec<Need>;
 
-    fn plain(creation: &Creation, chosen: &BTreeMap<String, String>) -> run::Plain;
+    fn plain(creation: &Creation, chosen: &BTreeMap<String, String>, language: run::Language) -> run::Plain;
 
     fn run<L: library::Library, A: library::Assistant>(
         creation: &Creation,

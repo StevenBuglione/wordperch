@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::run::Language;
 use crate::{Creations, Need};
 
 const SMALL: &str = r#"{
@@ -17,7 +18,7 @@ pub fn a_small_one_is_read<T: Creations>() -> Result<(), String> {
     let creation = T::read(SMALL).map_err(|problems| format!("{problems:?}"))?;
     assert_eq!(creation.name, "On my shelf");
     assert_eq!(T::needs(&creation), [Need::Books]);
-    assert_eq!(T::plain(&creation, &BTreeMap::new()).shows.len(), 1);
+    assert_eq!(T::plain(&creation, &BTreeMap::new(), Language::English).shows.len(), 1);
     Ok(())
 }
 
