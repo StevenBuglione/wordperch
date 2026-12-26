@@ -7,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../data/reading_settings.dart';
 import '../../domain/cover_shape.dart';
 import '../../kit.dart';
+import '../../ui/named_line.dart';
 import '../../ui/text_ruler.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
@@ -52,9 +53,8 @@ class HomeOpening extends StatelessWidget {
   static List<String> standing(
     BuildContext context,
     CatalogBook book,
-    ReadingSpot? saved, {
-    String? Function(int? chapter, String? title)? named,
-  }) {
+    ReadingSpot? saved,
+  ) {
     final words = context.words;
     final chapter = saved == null ? book.chapterSaid : saved.chapterSaid;
     final percent = saved?.percent ?? book.percent;
@@ -79,23 +79,28 @@ class HomeOpening extends StatelessWidget {
     };
     final title = saved == null ? book.chapterTitle : saved.chapterTitle;
     return [
-      ?(named ?? (number, title) => shortChapter(words, number, title))(
-        chapter,
-        title,
-      ),
+      ?shortChapter(words, chapter, title),
       _toGo(context, left) ??
           (guessed ? words.readSoFar(book) : words.libraryPercentRead(percent)),
     ];
   }
 
   static String _together(BuildContext context, List<String> parts) {
-    final line = parts.join('  ·  '), ruler = TextRuler(context);
-    double tall(String words) => ruler.height(
-      words,
-      PhoneText.body.size,
-      room: MediaQuery.sizeOf(context).width - 66,
-      tracking: -.35,
-    );
+    final ruler = TextRuler(context);
+    final room = MediaQuery.sizeOf(context).width - 66;
+    if (parts.length > 1) {
+      final name = nameWithin(
+        context,
+        parts.first,
+        PhoneText.body.size,
+        room: room,
+        tracking: -.35,
+      );
+      parts = [name, ...parts.skip(1)];
+    }
+    final line = parts.join('  ·  ');
+    double tall(String words) =>
+        ruler.height(words, PhoneText.body.size, room: room, tracking: -.35);
     final fits = tall(line) <= tall('A');
     ruler.dispose();
     return fits ? line : parts.join('\n');
