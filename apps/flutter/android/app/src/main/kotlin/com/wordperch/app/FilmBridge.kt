@@ -30,6 +30,7 @@ class FilmBridge(private val activity: Activity, messenger: BinaryMessenger) {
     private var player: MediaPlayer? = null
     private var screen: SurfaceView? = null
     private var turn = 0
+    private var lent = false
 
     init {
         channel.setMethodCallHandler(::handle)
@@ -57,8 +58,14 @@ class FilmBridge(private val activity: Activity, messenger: BinaryMessenger) {
         }
     }
 
+    fun lend(watching: Boolean) {
+        lent = watching
+        if (watching) close()
+        matchWindow()
+    }
+
     private fun matchWindow() {
-        val through = wanted(activity)
+        val through = lent || wanted(activity)
         if (through == seesThrough) return
         val drawn = drawing(activity.findViewById(android.R.id.content)) ?: return
         if (!through) close()

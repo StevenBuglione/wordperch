@@ -8598,5 +8598,197 @@
   "tvPauseEarlier": {
     "en": "Earlier",
     "es": "Antes"
+  },
+  "watchToWatch": {
+    "en": "To Watch",
+    "es": "Para ver"
+  },
+  "watchFilms": {
+    "en": "Films",
+    "es": "Películas"
+  },
+  "watchTvSeries": {
+    "en": "TV Series",
+    "es": "Series de TV"
+  },
+  "watchFilmsAndSeries": {
+    "en": "Films & Series",
+    "es": "Películas y series"
+  },
+  "watchContinue": {
+    "en": "Continue Watching",
+    "es": "Seguir viendo"
+  },
+  "watchFromBook": {
+    "en": "Based on This Book",
+    "es": "Basado en este libro"
+  },
+  "watchTheBook": {
+    "en": "The Book",
+    "es": "El libro"
+  },
+  "watchBadge": {
+    "en": "Based on a book in your library",
+    "es": "Basada en un libro de tu biblioteca"
+  },
+  "watchTrailer": {
+    "en": "Trailer",
+    "es": "Tráiler"
+  },
+  "watchBeginning": {
+    "en": "From the Beginning",
+    "es": "Desde el principio"
+  },
+  "watchScenes": {
+    "en": "Scenes",
+    "es": "Escenas"
+  },
+  "watchScene": {
+    "en": "Scene %1$d",
+    "es": "Escena %1$d"
+  },
+  "watchSubtitles": {
+    "en": "Subtitles",
+    "es": "Subtítulos"
+  },
+  "watchSound": {
+    "en": "Sound",
+    "es": "Sonido"
+  },
+  "watchFilm": {
+    "en": "Film",
+    "es": "Película"
+  },
+  "watchFilmPage": {
+    "en": "Film Page",
+    "es": "Página de la película"
+  },
+  "watchSeriesPage": {
+    "en": "Series Page",
+    "es": "Página de la serie"
+  },
+  "watchSeason": {
+    "en": "Season %1$d",
+    "es": "Temporada %1$d"
+  },
+  "watchSpecials": {
+    "en": "Specials",
+    "es": "Especiales"
+  },
+  "watchOneSeason": {
+    "en": "1 season",
+    "es": "1 temporada"
+  },
+  "watchSeasons": {
+    "en": "%1$d seasons",
+    "es": "%1$d temporadas"
+  },
+  "watchEpisode": {
+    "en": "Episode %1$d",
+    "es": "Episodio %1$d"
+  },
+  "watchSeasonEpisode": {
+    "en": "Season %1$d, Episode %2$d",
+    "es": "Temporada %1$d, episodio %2$d"
+  },
+  "watchShortEpisode": {
+    "en": "S%1$d E%2$d",
+    "es": "T%1$d E%2$d"
+  },
+  "watchPlayWhich": {
+    "en": "Play %1$s",
+    "es": "Ver %1$s"
+  },
+  "watchResumeWhich": {
+    "en": "Resume %1$s",
+    "es": "Reanudar %1$s"
+  },
+  "watchStart": {
+    "en": "Start",
+    "es": "Inicio"
+  },
+  "watchNow": {
+    "en": "Now",
+    "es": "Ahora"
+  },
+  "watchWatched": {
+    "en": "Watched",
+    "es": "Vista"
+  },
+  "watchMarkWatched": {
+    "en": "Mark as Watched",
+    "es": "Marcar como vista"
+  },
+  "watchMarkUnwatched": {
+    "en": "Mark as Not Watched",
+    "es": "Marcar como no vista"
+  },
+  "watchHideOnTv": {
+    "en": "Don’t Show on the TV",
+    "es": "No mostrar en la TV"
+  },
+  "watchAllowOnTv": {
+    "en": "Show on the TV Again",
+    "es": "Volver a mostrar en la TV"
+  },
+  "watchStopped": {
+    "en": "Stopped on %1$s · %2$s",
+    "es": "Se detuvo en %1$s · %2$s"
+  },
+  "watchHere": {
+    "en": "Watch here",
+    "es": "Ver aquí"
+  },
+  "watchBackTen": {
+    "en": "Back 10 seconds",
+    "es": "Retroceder 10 segundos"
+  },
+  "watchForwardTen": {
+    "en": "Forward 10 seconds",
+    "es": "Avanzar 10 segundos"
+  },
+  "watchPlace": {
+    "en": "Place in the film",
+    "es": "Punto de la película"
+  },
+  "watchNext": {
+    "en": "Next Episode",
+    "es": "Siguiente episodio"
+  },
+  "watchNextIn": {
+    "en": "Starts in %1$d",
+    "es": "Empieza en %1$d"
+  },
+  "watchPlayNow": {
+    "en": "Play Now",
+    "es": "Ver ahora"
+  },
+  "watchStillThere": {
+    "en": "Still watching?",
+    "es": "¿Sigues ahí?"
+  },
+  "watchKeepGoing": {
+    "en": "Keep Watching",
+    "es": "Seguir viendo"
+  },
+  "watchCannot": {
+    "en": "This device can’t play this film.",
+    "es": "Este dispositivo no puede reproducir esta película."
+  },
+  "watchAway": {
+    "en": "The film can’t be reached right now.",
+    "es": "No se puede acceder a la película en este momento."
+  },
+  "watchReadPlace": {
+    "en": "You’re in chapter %1$d of %2$d",
+    "es": "Vas por el capítulo %1$d de %2$d"
+  },
+  "watchReadAll": {
+    "en": "You’ve read it",
+    "es": "Ya lo leíste"
+  },
+  "watchEmpty": {
+    "en": "Nothing here yet",
+    "es": "Todavía no hay nada aquí"
   }
 }

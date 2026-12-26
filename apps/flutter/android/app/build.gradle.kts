@@ -53,6 +53,7 @@ flutter {
 }
 
 dependencies {
+    implementation(wp.media3.exoplayer)
     debugImplementation(wp.nimbus.oauth)
     debugImplementation(wp.okhttp)
     debugImplementation(wp.kotlinx.coroutines)

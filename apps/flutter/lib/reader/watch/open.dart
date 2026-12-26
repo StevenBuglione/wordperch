@@ -1,0 +1,132 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/films.dart';
+import '../../kit.dart';
+import '../../ui/glass_menu.dart';
+import '../collection_chrome.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../shelves.dart';
+import 'couch_film.dart';
+import 'couch_player.dart';
+import 'inline_player.dart';
+import 'phone_film.dart';
+import 'phone_player.dart';
+import 'words.dart';
+
+Future<void> openFilm(
+  BuildContext context,
+  LibrarySession session,
+  VideoCard card,
+  BookAction book,
+) async {
+  final couch = displayOf(context).couch;
+  final work = card.within?.series ?? card.work;
+  final title = filmName(context.words, card);
+  await showPage<void>(
+    context,
+    couch
+        ? CouchFilm(session, work, title, book)
+        : CollectionDock.browse(
+            context,
+            PhoneFilm(session, work, title, book),
+          ),
+    location: ReaderLocation(['watch', work], title),
+  );
+}
+
+Future<void> playFilm(
+  BuildContext context,
+  LibrarySession session,
+  VideoCard card,
+  BookAction book, {
+  bool trailer = false,
+  bool beginning = false,
+  Duration? from,
+}) async {
+  final couch = displayOf(context).couch;
+  final player = makeFilmPlayer(couch: couch);
+  Widget page(BuildContext _) => couch
+      ? CouchPlayer(
+          session,
+          card,
+          player,
+          book: book,
+          trailer: trailer,
+          beginning: beginning,
+          from: from,
+        )
+      : PhonePlayer(
+          session,
+          card,
+          player,
+          trailer: trailer,
+          beginning: beginning,
+          from: from,
+        );
+  await Navigator.of(context, rootNavigator: true).push<void>(
+    PageRouteBuilder(
+      settings: const RouteSettings(name: 'film'),
+      transitionDuration: motion(context, couch ? 0 : 280),
+      reverseTransitionDuration: motion(context, couch ? 0 : 220),
+      pageBuilder: (context, _, _) => page(context),
+      transitionsBuilder: (_, shown, _, child) =>
+          couch ? child : FadeTransition(opacity: shown, child: child),
+    ),
+  );
+}
+
+enum _Way { page, beginning, seen, unseen, hide, allow }
+
+Future<void> showFilmMenu(
+  BuildContext anchor,
+  LibrarySession session,
+  VideoCard card,
+  BookAction book, {
+  bool page = true,
+  bool? offTv,
+  VoidCallback? changed,
+}) async {
+  final w = anchor.words;
+  final chosen = await showGlassMenu<_Way>(
+    anchor,
+    dismiss: w.commonClose,
+    width: displayOf(anchor).couch ? 520 : 286,
+    items: [
+      if (page)
+        GlassMenuItem(
+          _Way.page,
+          card.within == null && !card.isSeries
+              ? w.watchFilmPage
+              : w.watchSeriesPage,
+          Icons.info_outline,
+        ),
+      if (card.started && !card.isSeries)
+        GlassMenuItem(_Way.beginning, w.watchBeginning, Icons.replay),
+      if (!card.isSeries)
+        card.seen
+            ? GlassMenuItem(_Way.unseen, w.watchMarkUnwatched, Icons.close)
+            : GlassMenuItem(_Way.seen, w.watchMarkWatched, Icons.check),
+      if (offTv != null && !session.api.isDisplay)
+        offTv
+            ? GlassMenuItem(_Way.allow, w.watchAllowOnTv, Icons.tv)
+            : GlassMenuItem(_Way.hide, w.watchHideOnTv, Icons.tv_off),
+    ],
+  );
+  if (chosen == null || !anchor.mounted) return;
+  final films = session.films;
+  switch (chosen) {
+    case _Way.page:
+      return openFilm(anchor, session, card, book);
+    case _Way.beginning:
+      await playFilm(anchor, session, card, book, beginning: true);
+    case _Way.seen || _Way.unseen:
+      await films.watched(card.work, watched: chosen == _Way.seen);
+    case _Way.hide || _Way.allow:
+      await films.keepOffTv(card.work, off: chosen == _Way.hide);
+  }
+  changed?.call();
+}

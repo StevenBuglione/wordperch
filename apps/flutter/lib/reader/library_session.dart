@@ -18,6 +18,7 @@ import '../data/catch_ups.dart';
 import '../data/conversations.dart';
 import '../data/cover_line.dart';
 import '../data/discovery.dart';
+import '../data/films.dart';
 import '../data/kept_answers.dart';
 import '../data/music_shelf.dart';
 import '../data/notebook.dart';
@@ -175,6 +176,7 @@ class LibrarySession extends ChangeNotifier {
 
   late final music = MusicDesk(MusicShelf(api), allowed: !offline);
   late final trailers = HomeTrailers(api);
+  late final films = Films(api, offline: offline);
   final sounding = Sounding();
   late final account = ReaderAccount(api)..unread.addListener(_attend);
   late final alerts = DeviceAlerts(account, reader.id);
@@ -522,6 +524,7 @@ class LibrarySession extends ChangeNotifier {
     _adding?.dispose();
     music.dispose();
     trailers.dispose();
+    films.dispose();
     sounding.dispose();
     _focusProfile?.dispose();
     readingSpot.dispose();

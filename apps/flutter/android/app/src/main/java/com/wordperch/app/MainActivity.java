@@ -25,6 +25,7 @@ public class MainActivity extends FlutterActivity {
     private MusicBridge music;
     private ParagraphBridge paragraphs;
     private FilmBridge film;
+    private WatchBridge watch;
 
     @NonNull
     @Override
@@ -86,6 +87,7 @@ public class MainActivity extends FlutterActivity {
         if (voice != null) voice.stop();
         if (lock != null) lock.stopped();
         if (film != null) film.stopped();
+        if (watch != null) watch.stopped();
         super.onStop();
     }
 
@@ -109,6 +111,8 @@ public class MainActivity extends FlutterActivity {
         audio = null;
         if (music != null) music.dispose();
         music = null;
+        if (watch != null) watch.dispose();
+        watch = null;
         if (film != null) film.dispose();
         film = null;
         if (paragraphs != null) paragraphs.dispose();
@@ -186,6 +190,7 @@ public class MainActivity extends FlutterActivity {
         audio = new AudioBridge(engine.getDartExecutor().getBinaryMessenger());
         music = new MusicBridge(this, engine.getDartExecutor().getBinaryMessenger());
         film = new FilmBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        watch = new WatchBridge(this, engine.getDartExecutor().getBinaryMessenger(), film);
         SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")
             .setMethodCallHandler((call, result) -> {
