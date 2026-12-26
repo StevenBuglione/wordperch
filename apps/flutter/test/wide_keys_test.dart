@@ -2,8 +2,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/corners/corners.dart';
 import 'package:wordperch_playground/reader/wide/keys.dart';
 import 'package:wordperch_playground/ui/press.dart';
+
+import 'support/phone_tour.dart';
 
 void main() {
   testWidgets('shortcuts still work after the page lets go of the focus', (
@@ -80,5 +83,45 @@ void main() {
     expect((menus, taps), (1, 0));
     await tester.tap(find.byType(Press));
     expect((menus, taps), (1, 1));
+  });
+
+  group('beside the page', () {
+    setUpAll(PhoneTour.loadFonts);
+
+    for (final window in const [Size(834, 1194), Size(1194, 834)]) {
+      testWidgets('the page keys work with a corner button in use at $window', (
+        tester,
+      ) async {
+        await PhoneTour.run(tester, screen: window, (tour) async {
+          await tour.visit(['reader', tour.book.id]);
+          await tour.settle(40);
+          final standing = find.textContaining(
+            RegExp(r'^(About )?\d+ of \d+$'),
+          );
+          String page() => tester.widget<Text>(standing.first).data!;
+          final start = page();
+          bool inCorner() =>
+              FocusManager.instance.primaryFocus?.context
+                  ?.findAncestorWidgetOfExactType<ReadingCorners>() !=
+              null;
+          for (var n = 0; n < 12 && !inCorner(); n++) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+            await tour.settle(2);
+          }
+          expect(inCorner(), isTrue);
+          for (final (key, moved) in const [
+            (LogicalKeyboardKey.pageDown, true),
+            (LogicalKeyboardKey.pageUp, false),
+            (LogicalKeyboardKey.arrowRight, true),
+            (LogicalKeyboardKey.arrowLeft, false),
+          ]) {
+            await tester.sendKeyEvent(key);
+            await tour.settle(20);
+            expect(inCorner(), isTrue);
+            expect(page() == start, !moved, reason: key.debugName);
+          }
+        });
+      });
+    }
   });
 }
