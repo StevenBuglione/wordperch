@@ -321,6 +321,47 @@ void main() {
     });
     expect(server.saves.last.headers['WordPerch-Reader'], 'alice');
   });
+
+  recorded('Only a recording that ran to its end goes on', (
+    t,
+    book,
+    ear,
+  ) async {
+    final after = <HeardRest?>[];
+    book.afterwards = after.add;
+    await play(t, book);
+    await book.goToChapter(2);
+    await t.pump();
+    await t.pump();
+    book.setTimer(-1);
+    ear.hear(39.9);
+    await t.pump(second);
+    expect(book.playing, isFalse);
+    expect(after, isEmpty);
+
+    await play(t, book);
+    await book.goToChapter(2);
+    await t.pump();
+    await t.pump();
+    book.setTimer(30);
+    ear.signal(MusicSignal.ended);
+    expect(book.playing, isFalse);
+    expect(after.single?.choice, 30);
+    expect(book.sleep, 0);
+  });
+
+  recorded('A timer goes over to the next recording', (t, book, ear) async {
+    await play(t, book);
+    book.restLike((
+      choice: 30,
+      at: DateTime.now().add(const Duration(minutes: 2)),
+    ));
+    expect(book.sleep, 30);
+    await t.pump(const Duration(minutes: 1));
+    expect(book.playing, isTrue);
+    await t.pump(const Duration(minutes: 1));
+    expect((book.playing, book.sleep), (false, 0));
+  });
 }
 
 class _Other implements Speaks {

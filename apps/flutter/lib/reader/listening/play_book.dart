@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../../data/api.dart' show ApiFailure;
 import '../../data/catalog.dart';
+import '../../data/next_to_hear.dart';
+import '../../data/reading_settings.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -25,19 +28,18 @@ Future<void> playBook(
   CatalogBook book, {
   int? chapter,
 }) async {
-  final copy = book.recording, door = session.playRecording;
+  final door = session.playRecording;
   final look = StyleScope.of(context)?.settings;
-  if (copy == null || door == null || look == null) return;
-  final words = context.words, display = displayOf(context);
-  final under = (
-    next: words.musicNext,
-    play: words.musicPlay,
-    pause: words.musicPause,
-    heading: words.musicTitle,
+  if (book.recording == null || door == null || look == null) return;
+  final display = displayOf(context);
+  final desk = _Desk(
+    session,
+    look,
+    context.words,
+    accompanied: (display.mobile || display.couch) && !session.offline,
+    screenReader: MediaQuery.accessibleNavigationOf(context),
+    unlocked: AppLockScope.of(context)?.whenOpen,
   );
-  final accompany = display.mobile || display.couch;
-  final screenReader = MediaQuery.accessibleNavigationOf(context);
-  final unlocked = AppLockScope.of(context)?.whenOpen;
   final playing = heardNow(session, book);
   if (playing != null) {
     door(playing);
@@ -45,44 +47,91 @@ Future<void> playBook(
   }
   final RecordedBook opened;
   try {
-    opened = await RecordedBook.open(
-      session.recordings,
-      copy.id,
-      look,
-      shelved: book,
-    );
+    opened = await desk.open(book);
   } on Object catch (error) {
     if (context.mounted) toast(context, humanError(error));
     return;
   }
   if (!context.mounted) return opened.dispose();
-  opened.showOutside(
-    () => NowPlaying(
-      opened,
-      () => opened.chapterIn(words) ?? opened.title,
-      () => opened.cover(_artwork),
-    ),
-    (
-      chapter: () => opened.chapterIn(words),
-      play: words.readerChromePlay,
-      pause: words.readerPlaybackPause,
-      back: words.remoteBackSeconds,
-      ahead: words.listenAheadSeconds,
-      heading: words.musicTitle,
-    ),
+  desk.furnish(opened);
+  door(opened);
+  await _begin(opened, chapter);
+}
+
+class _Desk {
+  _Desk(
+    this.session,
+    this.look,
+    this.words, {
+    required this.accompanied,
+    required this.screenReader,
+    required this.unlocked,
+  });
+  final LibrarySession session;
+  final ReadingSettings look;
+  final ReaderStrings words;
+  final bool accompanied, screenReader;
+  final Future<void> Function()? unlocked;
+
+  Future<RecordedBook> open(CatalogBook book) => RecordedBook.open(
+    session.recordings,
+    book.recording!.id,
+    look,
+    shelved: book,
   );
-  if (accompany && !session.offline) {
+
+  void furnish(RecordedBook opened) {
+    opened
+      ..showOutside(
+        () => NowPlaying(
+          opened,
+          () => opened.chapterIn(words) ?? opened.title,
+          () => opened.cover(_artwork),
+        ),
+        (
+          chapter: () => opened.chapterIn(words),
+          play: words.readerChromePlay,
+          pause: words.readerPlaybackPause,
+          back: words.remoteBackSeconds,
+          ahead: words.listenAheadSeconds,
+          heading: words.musicTitle,
+        ),
+      )
+      ..afterwards = (rest) => unawaited(_goOn(opened, rest));
+    if (!accompanied) return;
     ReadingMusic(
       session,
       opened,
       opened.id,
-      words: under,
+      words: (
+        next: words.musicNext,
+        play: words.musicPlay,
+        pause: words.musicPause,
+        heading: words.musicTitle,
+      ),
       screenReader: screenReader,
       unlocked: unlocked,
     );
   }
-  door(opened);
-  await _begin(opened, chapter);
+
+  Future<void> _goOn(RecordedBook ended, HeardRest? rest) async {
+    bool stays() => session.heard.value == ended && !ended.playing;
+    final book = ended.shelved;
+    if (book == null || session.offline) return;
+    try {
+      final next = await nextToHear(session.api, book.id);
+      if (next == null || !stays()) return;
+      final opened = await open(next);
+      if (opened.refusal != null || !stays()) return opened.dispose();
+      furnish(opened);
+      if (!(session.followRecording?.call(ended, opened) ?? false)) {
+        return opened.dispose();
+      }
+      opened
+        ..restLike(rest)
+        ..toggle();
+    } on ApiFailure catch (_) {}
+  }
 }
 
 const _artwork = 600;

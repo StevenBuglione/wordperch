@@ -643,7 +643,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         unawaited(read(book, place, null, false, null, null, null, null, way));
     session.takeHanded = (tv) =>
         unawaited(openHanded(context, session, tv, notesDoors()));
-    session.playRecording = (book) => unawaited(playRecording(book));
+    session
+      ..playRecording = ((book) => unawaited(playRecording(book)))
+      ..followRecording = door.follow;
     session.catchUpOn = (book) => unawaited(catchUp(book));
     session.keepDocked = (book) async {
       final player = listening.item?.voice;

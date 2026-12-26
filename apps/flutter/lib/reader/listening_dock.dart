@@ -38,6 +38,13 @@ class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  void follow(ListeningItem next) {
+    final before = _item!;
+    _item = next;
+    notifyListeners();
+    before.end();
+  }
+
   ListeningItem take({bool expanding = false}) {
     final value = _item!;
     _item = null;
