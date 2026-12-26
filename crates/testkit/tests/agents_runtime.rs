@@ -311,6 +311,7 @@ async fn a_rolled_back_program_stays_back_until_a_newer_recipe_or_the_owner_asks
                 Ok(ImageLayout::new(vec![file], vec!["/bin/stub".into()]))
             }),
             smoke: Arc::new(|_| Box::pin(async { Vec::new() })),
+            helper: wordperch_agents::updates::no_helper(),
             unmanaged: false,
         }]
     };
@@ -349,6 +350,7 @@ fn stub_plan(bytes: &'static [u8], version: &str) -> wordperch_agents::updates::
             Ok(ImageLayout::new(vec![file], vec!["/bin/stub".into()]))
         }),
         smoke: Arc::new(|_| Box::pin(async { Vec::new() })),
+        helper: wordperch_agents::updates::no_helper(),
         unmanaged: false,
     }
 }

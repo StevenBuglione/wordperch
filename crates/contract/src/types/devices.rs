@@ -237,6 +237,12 @@ pub struct RemoteScreen {
     pub asks: bool,
     #[wire(description = "The reader wants to be asked on their phone before this TV shows their things again.")]
     pub ask_first: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Whether the reader lets this TV use their own AI account. Change it with setDisplayAi."
+    )]
+    pub ai: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

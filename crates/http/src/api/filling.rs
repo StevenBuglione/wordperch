@@ -47,6 +47,7 @@ pub(super) struct Asking<S: Services> {
     pub(super) choice: Choice<S>,
     pub(super) title: String,
     pub(super) operation: String,
+    pub(super) tv: Option<String>,
 }
 
 struct Reading<'a, S: Services> {
@@ -54,6 +55,7 @@ struct Reading<'a, S: Services> {
     owned: &'a Owned,
     place: &'a Place,
     title: &'a str,
+    tv: Option<&'a str>,
 }
 
 impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sqlite> for Reading<'_, S> {
@@ -66,6 +68,7 @@ impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sql
     }
 
     fn evidence(&self, db: &Connection) -> Result<()> {
+        super::tv::lent::lent::<S>(db, self.tv)?;
         if S::AiReturning::allows::<Ports<S>>(db, self.owned.whose(), self.place)? {
             Ok(())
         } else {
@@ -120,6 +123,7 @@ pub(super) async fn filled<S: Services>(
         owned,
         place,
         title: &asking.title,
+        tv: asking.tv.as_deref(),
     };
     let runner = Runner::<'_, S> {
         gated: Gated::<'_, S> {

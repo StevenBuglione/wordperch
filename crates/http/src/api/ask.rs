@@ -41,6 +41,7 @@ use super::ai::space::brief;
 use super::book::with_book_titled;
 use super::catalog::{Reader, reader};
 use super::running::{self, Calls};
+use super::tv::lent;
 use crate::{Ports, Services};
 pub(super) use aloud::aloud;
 pub(super) use open::{Turned, talk};
@@ -379,11 +380,16 @@ fn asked(input: &AskInput, in_chat: bool) -> Result<(String, Option<String>), St
     Ok((question, previous))
 }
 
+pub(super) fn named(operation: &mut Option<String>) -> wordperch_store::Result<&str> {
+    let id = wordperch_store::uuid()?;
+    Ok(operation.get_or_insert(id))
+}
+
 pub(super) async fn ask<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-    input: AskInput,
+    mut input: AskInput,
     chat: Option<InChat<'_>>,
 ) -> Result<AskAnswer, Stop> {
     let (question, previous) = asked(&input, chat.is_some())?;
@@ -391,6 +397,10 @@ pub(super) async fn ask<S: Services>(
     let task = if input.note_id.is_some() { "explain" } else { "ask" };
     let (requested, picked) = (input.choice.clone(), input.model.as_deref());
     let choice = choose(api, reader, Some(book), task, requested, picked).await?;
+    if choice.is_some() && reader.device.is_some() {
+        let operation = named(&mut input.operation_id)?;
+        lent::begin(api, reader, operation).await?;
+    }
     let parts = if choice.is_none() && input.note_id.is_none() {
         asking::built_parts(&question, &scope)
     } else {

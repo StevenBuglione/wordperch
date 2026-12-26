@@ -64,6 +64,10 @@ pub struct Home {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub arriving_from: Option<Vec<String>>,
+    #[wire(description = "Whether the libraries `arriving` is about haven't answered for a minute or longer.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub silent_for_a_while: Option<bool>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub featured: Option<HomeBook>,

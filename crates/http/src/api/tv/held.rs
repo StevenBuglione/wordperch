@@ -88,8 +88,9 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
     let tv = api.live.tv(&device, &reader.grant.id);
     let mut seen = tv.line.version();
     let id = device.clone();
-    let mut waiting = in_edition(api, &reader, move |db, user, now| {
-        S::ReadingRemote::hold(db, &id, user, after.as_deref(), now)
+    let (mut waiting, mut ai) = in_edition(api, &reader, move |db, user, now| {
+        let waiting = S::ReadingRemote::hold(db, &id, user, after.as_deref(), now)?;
+        Ok((waiting, S::AccountsDisplay::lends_ai(db, &id)?))
     })
     .await?;
     let started = Instant::now();
@@ -106,10 +107,15 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
             }
             seen = tv.line.version();
             let id = device.clone();
-            waiting = act(api, token.clone(), true, false, move |db, grant, now| {
-                S::ReadingRemote::waiting(db, &id, &grant.id, now)
+            let lent;
+            (waiting, lent) = act(api, token.clone(), true, false, move |db, grant, now| {
+                let waiting = S::ReadingRemote::waiting(db, &id, &grant.id, now)?;
+                Ok((waiting, S::AccountsDisplay::lends_ai(db, &id)?))
             })
             .await?;
+            if std::mem::replace(&mut ai, lent) != lent {
+                break;
+            }
         }
     }
     let reply = DisplayWaiting {
@@ -117,6 +123,7 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
         server: api.live.boot().to_owned(),
         takes: TAKES.map(str::to_owned).to_vec(),
         changed: Some(api.live.mark(&line)),
+        ai,
     };
     Ok(waited(ok(&reply), started.elapsed()))
 }
@@ -257,6 +264,7 @@ struct Screens {
     seen: u64,
     all: Vec<Now>,
     first: Vec<String>,
+    lending: Vec<String>,
     lapses: Option<i64>,
 }
 
@@ -276,10 +284,11 @@ fn screens<S: Services>(db: &Connection, reader: &str, seen: u64, now: i64) -> w
         seen,
         all,
         first: S::AccountsDisplay::asking_first(db, reader)?,
+        lending: S::AccountsDisplay::lending_ai(db, reader)?,
     })
 }
 
-fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first): (bool, bool)) -> RemoteScreen {
+fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first, ai): (bool, bool, bool)) -> RemoteScreen {
     let state = state.filter(|state| now.live && state.book_id == now.book_id);
     let state = state.as_deref();
     let shown = now.live;
@@ -313,6 +322,7 @@ fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first): (b
         updated_at: now.updated_at,
         asks,
         ask_first,
+        ai: Some(ai),
     }
 }
 
@@ -358,7 +368,8 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
             let all = found.all.into_iter().zip(asked).map(|(now, asks)| {
                 let state = api.live.state(&now.device_id, &found.reader);
                 let first = found.first.contains(&now.device_id);
-                screen(now, state, (asks, first))
+                let ai = found.lending.contains(&now.device_id);
+                screen(now, state, (asks, first, ai))
             });
             let reply = RemoteScreens {
                 version,

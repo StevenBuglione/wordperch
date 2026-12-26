@@ -27,6 +27,7 @@ use super::account::{Call, Private, Stop, act, early, finish, token, trusted, un
 use super::book::with_book;
 use super::catalog::{Reader, reader};
 use super::support::{json, private};
+use super::tv::lent;
 use crate::{Ports, Services};
 
 #[derive(Debug, Default)]
@@ -187,6 +188,9 @@ async fn prepare<S: Services>(
     let reader = signed_in(api, &call.parts, display).await?;
     let operations = api.study.operations();
     let planned = plan::plan(api, &reader, &book, &input, &operations, true).await?;
+    if planned.dispatch {
+        lent::may_ask(api, reader.device.as_deref()).await?;
+    }
     let prepared = operations.prepare(
         Owner::new(&reader.grant.id, &session::<S>(&operations, &reader)?),
         &book,
@@ -340,6 +344,9 @@ async fn run<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
     let operations = api.study.operations();
     let planned = plan::plan(api, &reader, &book, ticket.request(), &operations, false).await?;
     ticket.check_plan(&planned.proof, planned.dispatch, now())?;
+    if planned.dispatch {
+        lent::begin(api, &reader, &input.operation_id).await?;
+    }
     let first = StudyPage {
         preparing: true,
         ..StudyPage::of(&ticket.request().mode)
@@ -360,16 +367,22 @@ async fn study<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
         return Err(untrusted());
     }
     let token = early(token(api, &call.parts, display).await)?;
-    let input: StudyRequest = call.json(4096, "invalid_question").await?;
+    let mut input: StudyRequest = call.json(4096, "invalid_question").await?;
     let reader = reader(api, token, display).await?;
     if input.compare_to.is_some() {
         return Err(stale());
+    }
+    if reader.device.is_some() {
+        super::ask::named(&mut input.operation_id)?;
     }
     let operations = api.study.operations();
     let planned = plan::plan(api, &reader, &book, &input, &operations, false).await?;
     if !planned.dispatch {
         let page = plan::start(api, &reader, &book, &planned, None, None).await?;
         return Ok(stream(page, None));
+    }
+    if let Some(operation) = &input.operation_id {
+        lent::begin(api, &reader, operation).await?;
     }
     let (api, first) = (Arc::clone(api), planned.preview.clone());
     Ok(stream(

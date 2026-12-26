@@ -5,7 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart'
-    show DisplayAskFirst, DisplayTurnAnswer, RemoteCommandInput;
+    show DisplayAi, DisplayAskFirst, DisplayTurnAnswer, RemoteCommandInput;
 import 'catalog.dart';
 import 'notes.dart';
 import 'pairing.dart';
@@ -64,6 +64,7 @@ class RemoteNow {
   int? get offset => (data['offset'] as num?)?.toInt();
   bool get asks => data['asks'] == true;
   bool get askFirst => data['askFirst'] == true;
+  bool? get ai => data['ai'] as bool?;
   bool get saved => data['saved'] == true;
   bool get bookmarked => data['bookmarked'] == true;
   int get updatedAt => (data['updatedAt'] as num?)?.toInt() ?? 0;
@@ -185,6 +186,12 @@ class RemoteControl {
       ApiCalls(api).setDisplayAskFirst(
         id: id,
         body: DisplayAskFirst(on: on),
+      );
+
+  Future<void> lendAi(String id, {required bool on}) =>
+      ApiCalls(api).setDisplayAi(
+        id: id,
+        body: DisplayAi(on: on),
       );
 
   Future<RemoteNow> now(String id) async =>

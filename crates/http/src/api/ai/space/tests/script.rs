@@ -25,6 +25,7 @@ pub(in crate::api) enum Step {
     Think(Vec<&'static str>),
     Private(&'static str),
     OwnNotes,
+    TakenBack,
     Held(&'static str, Value),
     Fill(Value),
     Hang,
@@ -127,6 +128,16 @@ impl Scripted {
                 let (reader, book) = (request.reader.clone(), book.to_owned());
                 store
                     .write(|tx| tx.execute(hide, [&reader, &book]).map_err(wordperch_store::Error::from))
+                    .unwrap();
+                String::new()
+            }
+            Step::TakenBack => {
+                let store = self.api.upgrade().unwrap().store().unwrap();
+                store
+                    .write(|tx| {
+                        tx.execute("UPDATE display_device SET own_ai=0", [])
+                            .map_err(wordperch_store::Error::from)
+                    })
                     .unwrap();
                 String::new()
             }

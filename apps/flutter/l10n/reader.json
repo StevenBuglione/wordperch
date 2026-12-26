@@ -6395,6 +6395,22 @@
     "en": "Loading books from %1$s",
     "es": "Cargando libros de %1$s"
   },
+  "librarySilent": {
+    "en": "Your library isn’t answering",
+    "es": "Tu biblioteca no responde"
+  },
+  "librarySilentOne": {
+    "en": "%1$s isn’t answering",
+    "es": "%1$s no responde"
+  },
+  "librarySilentTwo": {
+    "en": "%1$s and %2$s aren’t answering",
+    "es": "%1$s y %2$s no responden"
+  },
+  "librarySilentSome": {
+    "en": "Some libraries aren’t answering",
+    "es": "Algunas bibliotecas no responden"
+  },
   "librarySlowOne": {
     "en": "%1$s is slow to answer",
     "es": "%1$s tarda en responder"
@@ -9310,6 +9326,30 @@
   "tvAskFirstOn": {
     "en": "When someone switches to you, this phone asks if it’s you.",
     "es": "Cuando alguien cambie a ti, este teléfono preguntará si eres tú."
+  },
+  "tvUseAi": {
+    "en": "Use my AI on this TV",
+    "es": "Usar mi IA en esta tele"
+  },
+  "tvUseAiOn": {
+    "en": "This TV can use your AI account. If you pay by use, what’s asked there costs you money.",
+    "es": "Esta tele puede usar tu cuenta de IA. Si pagas por uso, lo que se pregunte allí te costará dinero."
+  },
+  "tvUseAiOff": {
+    "en": "This TV can’t use your AI account. You can turn this on later under Devices.",
+    "es": "Esta tele no puede usar tu cuenta de IA. Puedes activarlo más tarde en Dispositivos."
+  },
+  "tvUseAiNote": {
+    "en": "When this is on, questions asked at this TV use your AI account. If you pay by use, they cost you money.",
+    "es": "Si está activado, lo que se pregunte en esta tele usará tu cuenta de IA. Si pagas por uso, te costará dinero."
+  },
+  "tvAiOff": {
+    "en": "Turn this on from your phone.",
+    "es": "Actívalo desde tu teléfono."
+  },
+  "tvAiOffHow": {
+    "en": "Open Settings, Devices, then this TV, and turn on “Use my AI on this TV”. If it isn’t there, update WordPerch on your phone.",
+    "es": "Abre Ajustes, Dispositivos, esta tele y activa «Usar mi IA en esta tele». Si no aparece, actualiza WordPerch en tu teléfono."
   },
   "tvAskFirstNote": {
     "en": "When someone at this TV switches to you, your phone asks if it’s you. Without it, anyone there can switch to you.",

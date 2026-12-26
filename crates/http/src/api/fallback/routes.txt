@@ -1049,6 +1049,8 @@ health
             (method:PUT) *
           ask-first
             (method:PUT) *
+          ai
+            (method:PUT) *
           (method:DELETE) *
         (method:GET) *
       editions

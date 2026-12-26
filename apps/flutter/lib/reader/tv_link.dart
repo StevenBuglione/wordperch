@@ -76,7 +76,7 @@ class TvLink {
   final Future<void> Function(String work)? watch;
   final DeviceScreen _screen;
   late final guest = TvGuest(controls, phoneNear: _phoneNear);
-  final phone = ValueNotifier(false);
+  final phone = ValueNotifier(false), ai = ValueNotifier(true);
   final _clock = Stopwatch()..start();
   FilmOnTv? _film;
   final _done = <String>{};
@@ -139,6 +139,7 @@ class TvLink {
       ..dispose();
     typing.dispose();
     phone.dispose();
+    ai.dispose();
     _life?.dispose();
     _letGo();
     current = null;
@@ -404,6 +405,7 @@ class TvLink {
         if (turn != _turn) return;
         final waiting = reply.decode(wire.DisplayWaiting.fromJson);
         _failed = 0;
+        ai.value = waiting.ai ?? true;
         if (waiting.changed case final mark?) changed?.call(mark);
         final met = _server == null;
         if (_server != waiting.server) {

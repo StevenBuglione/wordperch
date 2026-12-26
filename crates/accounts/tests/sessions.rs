@@ -40,6 +40,11 @@ fn store() -> (tempfile::TempDir, Store) {
     (dir, store)
 }
 
+const NOTHING: display::Wishes = display::Wishes {
+    ask_first: false,
+    ai: false,
+};
+
 const CODE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 fn issue(store: &Store, recovery: bool, now: i64) {
@@ -312,7 +317,7 @@ fn a_tv_pairs_once_and_replays_its_exchange() {
         Err(wordperch_accounts::Error::Failure("display_pairing_pending"))
     ));
     store
-        .write(|tx| display::approve(tx, "r1", &code.id, &code.code, false, now))
+        .write(|tx| display::approve(tx, "r1", &code.id, &code.code, NOTHING, now))
         .unwrap();
     let (first, token) = store
         .write(|tx| display::redeem(tx, &code.id, &code.proof, now))

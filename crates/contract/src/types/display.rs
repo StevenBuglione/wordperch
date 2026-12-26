@@ -277,4 +277,10 @@ pub struct DisplayWaiting {
         description = "Where this reader's changes stand. Read an open page again when it differs from the last one. Send it back as known to be answered as soon as it changes."
     )]
     pub changed: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Whether this reader lets this TV use their own AI account. While it is false, everything that would ask it answers 403 tv_ai_off."
+    )]
+    pub ai: Option<bool>,
 }

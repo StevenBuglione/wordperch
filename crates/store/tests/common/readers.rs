@@ -25,7 +25,7 @@ const CHAPTER_QUESTION: u64 = 140;
 const FILMS: u64 = 141;
 const AUDIOBOOKS: u64 = 142;
 const CORRECTED_CHAPTERS: u64 = 145;
-const WATCHING: u64 = 146;
+const WATCHING: u64 = 147;
 
 pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {
     facts::FACTS

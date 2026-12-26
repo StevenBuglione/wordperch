@@ -52,6 +52,8 @@ pub(super) struct Shelf {
     pub(super) arriving: Option<Arriving>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) arriving_from: Vec<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(super) silent_for_a_while: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) letters: Option<Vec<LetterAt>>,
 }
@@ -254,6 +256,7 @@ pub(super) fn shelf_page<S: Services>(
         syncing: None,
         arriving: None,
         arriving_from: Vec::new(),
+        silent_for_a_while: false,
         letters: letters.filter(|_| ask.letters && at.is_none() && start == 0),
     };
     Ok((shelf, next))

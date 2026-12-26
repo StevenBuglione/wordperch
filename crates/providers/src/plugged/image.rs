@@ -10,7 +10,7 @@ use wordperch_agents::recipes::ImageRecipe;
 use wordperch_agents::recipes::book::Recipes;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::tar::{self, TarEntry};
-use wordperch_agents::updates::HarnessPlan;
+use wordperch_agents::updates::{HarnessPlan, Helper};
 use wordperch_harness_api::{Supplied, Supply};
 
 use super::sandbox::{BINARY, TERMINAL, TERMINAL_LABEL, run};
@@ -138,6 +138,10 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, recipes: &Recipes, supplied: &Arc
         return HarnessPlan::unavailable(&chosen.document, &platform);
     };
     let helper = terminal(env, supplied, &platform);
+    let newest = helper.as_deref().map(|helper| Helper {
+        label: TERMINAL_LABEL,
+        sha256: wordperch_agents::sha256(helper),
+    });
     let Some(program) = placed else {
         let waiting = with_terminal(chosen.image(&recipe)?, helper.as_deref());
         return Some(HarnessPlan::waiting(waiting, VENDOR_WAITING));
@@ -158,6 +162,7 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, recipes: &Recipes, supplied: &Arc
             let (runtime, supplied) = (engine.clone(), Arc::clone(&held));
             Box::pin(async move { qualify(&runtime, &supplied.supply, &supplied.id, &image).await })
         }),
+        helper: Arc::new(move || newest.clone()),
         unmanaged: false,
     })
 }

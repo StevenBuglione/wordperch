@@ -8,11 +8,14 @@ const _names = {
 const aiTurnedOff =
     'AI is turned off for you on this server. Its owner can turn it on for you. Nothing was sent.';
 
+const aiNotOnThisTv = 'Turn this on from your phone.';
+
 String? aiRefusal(String code) =>
     code == 'permission_denied' ? aiTurnedOff : aiProblem(code);
 
 String? aiProblem(String code) {
   final known = switch (code) {
+    'tv_ai_off' => aiNotOnThisTv,
     'ai_task_stopped' => 'Stopped. Nothing more will be sent.',
     'ai_model_required' =>
       'Connect an AI account in Settings, under AI accounts, to use this.',
