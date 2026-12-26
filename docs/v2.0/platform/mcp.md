@@ -27,7 +27,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `list_highlights` | Highlights, with the reader's words where they wrote any |
   | `get_study_cards` | Study cards from the reader's notes, soonest due first |
   | `get_passage` | A short quote, from read text only (see below) |
-  | `recap` | Material for a recap of a chapter range up to the reader's place: how each chapter opens and leaves off, and who is in it. The agent writes the recap with its own model. |
+  | `recap` | Material for a recap of a chapter range up to the reader's place: only how each chapter opens and leaves off, and who is in it. What happens in between is missing, and the tool says so: the agent reads it with `get_passage` and writes the recap with its own model. |
   | `list_shelves` | The reader's own collections and smart shelves, by name and kind |
   | `get_shelf` | The books on one of them, 30 at a time |
 
@@ -79,7 +79,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `get_chapter` | A chapter's read text, up to 12,000 characters a call, or less for a program that [cuts long results](harness-contract.md#keeping-tool-results-whole). `rest` lists the offsets of the other pieces, to ask for together. When the turn can't hold the page, the chapter's outline instead. |
   | `search_book` | Where words appear in read text, whole words only: as a phrase, or else passages holding all of them. Each match has its chapter, offset and a snippet. |
   | `xray` | A person or place as of the reader's place: mentions per chapter, who they appear with, and moments |
-  | `recap` | Material for a recap of a chapter range: how each chapter opens and leaves off, and who is in it. The agent writes the recap. |
+  | `recap` | Material for a recap of a chapter range: only how each chapter opens and leaves off, at most 360 characters each, and who is in it. What happens in between is missing, and the tool says so: the agent reads it with `get_chapter`. |
   | `search_library` | Books in the reader's library, by title, author or series, without those private from AI |
   | `read_conversation` | Earlier messages of this chat, listed or whole |
   | `list_notes` | The reader's notes in the book |
