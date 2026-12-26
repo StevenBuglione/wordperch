@@ -361,6 +361,29 @@ void main() {
     });
   });
 
+  testWidgets('Back from each account page returns to its row', (tester) async {
+    await _library(tester, (couch) async {
+      await couch.menu('Account');
+      for (final row in [
+        'Reading activity',
+        'What’s new',
+        'Settings',
+        'Disconnect TV',
+      ]) {
+        await couch.along(Remote.arrowDown, row, most: 4);
+        await couch.press(Remote.select);
+        await couch.settle();
+        expect(couch.lit, isNot([row]));
+        await couch.back();
+        await couch.settle();
+        expect(couch.lit, [row]);
+      }
+      await couch.back();
+      expect(find.text('Disconnect TV'), findsNothing);
+      expect(couch.lit, hasLength(1));
+    });
+  });
+
   testWidgets('Search takes words from outside and shows what it found', (
     tester,
   ) async {
