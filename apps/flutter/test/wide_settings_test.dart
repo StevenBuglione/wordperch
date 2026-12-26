@@ -6,6 +6,7 @@ import 'package:wordperch_playground/reader/navigation.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
 import 'package:wordperch_playground/reader/settings/phone_account_page.dart';
 import 'package:wordperch_playground/reader/settings/phone_notifications.dart';
+import 'package:wordperch_playground/reader/settings/phone_rows.dart';
 import 'package:wordperch_playground/reader/settings/phone_theme.dart';
 import 'package:wordperch_playground/reader/shelf_player.dart';
 import 'package:wordperch_playground/reader/typefaces.dart';
@@ -71,6 +72,49 @@ void main() {
             find.descendant(of: page, matching: find.textContaining(words));
         expect(says(own), findsOneWidget);
         expect(says(other), findsNothing);
+      });
+    });
+  }
+
+  for (final (window, route) in const [
+    (Size(834, 1194), 'every'),
+    (_side, 'every'),
+    (_web, 'every'),
+    (Size(402, 874), 'phone'),
+  ]) {
+    testWidgets('turning on a kind of news alerts this device at $window', (
+      tester,
+    ) async {
+      await _in(tester, window, path: ['settings', 'notifications'], (
+        tour,
+      ) async {
+        final page = find.byType(PhoneNotificationsPage);
+        final account = tester
+            .widget<PhoneNotificationsPage>(page)
+            .session
+            .account;
+        Future<String?> kept() async =>
+            (await account.preferences())['notify.newBooks'];
+        final row = find.descendant(
+          of: page,
+          matching: find.byWidgetPredicate(
+            (w) => w is PhoneToggle && w.title == 'New books',
+          ),
+        );
+        bool on() => tester.widget<PhoneToggle>(row).value;
+        if (on()) {
+          await tester.tap(row);
+          await tour.settle(20);
+        }
+        expect(on(), isFalse);
+        await tester.tap(row);
+        await tour.settle(20);
+        expect(on(), isTrue);
+        expect(await kept(), route);
+        await tester.tap(row);
+        await tour.settle(20);
+        expect(on(), isFalse);
+        expect(await kept(), 'inbox');
       });
     });
   }

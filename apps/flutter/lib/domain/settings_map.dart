@@ -142,8 +142,13 @@ const dataLinks = {'data', 'privacy', 'notes'};
 
 const usualQuietHours = '22-7';
 
-bool alerts(String? route) => route == 'phone' || route == 'every';
-String alertRoute({required bool on}) => on ? 'phone' : 'inbox';
+bool alerts(String? route, {bool phone = true}) =>
+    route == 'every' || phone && route == 'phone';
+String alertRoute({required bool on, bool phone = true}) => !on
+    ? 'inbox'
+    : phone
+    ? 'phone'
+    : 'every';
 bool reminds(String? time) => time != null && time != 'off';
 String reminderTime({required bool on}) => on ? '20:00' : 'off';
 bool keptQuietHours(String? hours) =>
