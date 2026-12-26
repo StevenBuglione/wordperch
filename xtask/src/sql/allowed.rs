@@ -292,6 +292,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "a helper given whole statements: its callers' literals are checked where they are written",
     ),
     allow(
+        "crates/store/src/compare.rs",
+        "without",
+        "counts one table from `COMPARED` or `LEFT`, lists in the code, by the columns the database names",
+    ),
+    allow(
         "crates/store/src/migrate.rs",
         "apply",
         "the migration files, which the migration itself runs",
@@ -305,6 +310,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "crates/store/src/replace/carry.rs",
         "copy",
         "a table from `KEPT_TODAY` and the columns both databases have for it",
+    ),
+    allow(
+        "crates/store/src/replace/closed.rs",
+        "drop_what_is_gone",
+        "a look and a `DELETE` per table and key in `ONLY_WHILE_STILL_THERE`, a list in the code",
     ),
     allow(
         "crates/store/src/sealed.rs",
