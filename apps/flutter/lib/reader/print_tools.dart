@@ -75,7 +75,7 @@ Future<Bookmark?> printBookmarks(
 
 Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
   final layout = r.print!;
-  final mobile = displayOf(context).mobile;
+  final mobile = displayOf(context).mobile, facing = displayOf(context).roomy;
   final options = ListenableBuilder(
     listenable: r,
     builder: (c, _) {
@@ -150,10 +150,10 @@ Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
           heading(context.words.clientPageLayout),
           option(
             context.words.readerComicSingle,
-            mode == 'single' || mobile && mode == 'two',
+            mode == 'single' || !facing && mode == 'two',
             () => r.appearance((s) => s.setComicLayout('single')),
           ),
-          if (!mobile)
+          if (facing)
             option(
               context.words.readerComicTwo,
               mode == 'two',

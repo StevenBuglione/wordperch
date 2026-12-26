@@ -84,13 +84,13 @@ class _PrintedReader extends State<PrintedReader> {
     return d.readerChrome && d.w >= 350;
   }
 
-  Widget image(BuildContext c, int i) {
-    final page = printImage(c, i);
+  Widget image(BuildContext c, int i, [Alignment at = Alignment.center]) {
+    final page = printImage(c, i, at);
     if (!displayOf(c).mobile) return page;
     return ReaderPullRegion(enabled: controller.zoom == 1, child: page);
   }
 
-  Widget printImage(BuildContext c, int i) => PrintImage(
+  Widget printImage(BuildContext c, int i, Alignment at) => PrintImage(
     widget.reader,
     i,
     controller.zoom,
@@ -101,6 +101,7 @@ class _PrintedReader extends State<PrintedReader> {
       if (mounted) toastUnseen(context, context.words.readerHighlighted);
     }),
     key: ValueKey(i),
+    alignment: at,
     preview: phone(c) ? previews.remember : null,
     initial: phone(c) ? previews[i] : null,
   );
@@ -114,11 +115,12 @@ class _PrintedReader extends State<PrintedReader> {
           d = displayOf(context),
           r = widget.reader;
       final size = MediaQuery.sizeOf(context);
-      final wide = !d.mobile && size.width > size.height;
+      final facing = d.roomy;
+      final wide = facing && size.width > size.height;
       final mode = l.comic ? r.look.comicLayout(wide) : 'scroll';
       final rtl = l.comic && r.look.rightToLeft(l.rtl);
       final scrolling = mode == 'scroll';
-      final views = p.views(mode == 'two' && !d.mobile);
+      final views = p.views(mode == 'two' && facing);
       final current = views.indexWhere((v) => v.contains(p.page));
       final last = current == views.length - 1;
       void turn(int sign) {
@@ -182,7 +184,8 @@ class _PrintedReader extends State<PrintedReader> {
               toggleBars: p.toggleBars,
               zoom: p.zoom,
               onZoom: p.scale,
-              builder: image,
+              builder: (c, i) =>
+                  image(c, i, towardSpine(views[current], i, rtl)),
             );
       void zoom() => p.scale(
         const [1.5, 2.0, 3.0].where((z) => z > p.zoom + .01).firstOrNull ?? 1,

@@ -24,11 +24,13 @@ class PrintImage extends StatefulWidget {
     this.highlight, {
     this.preview,
     this.initial,
+    this.alignment = Alignment.center,
     super.key,
   });
   final ReadingSession reader;
   final int index;
   final Uint8List? initial;
+  final Alignment alignment;
   final void Function(int, Uint8List)? preview;
   final double zoom;
   final Places places;
@@ -164,7 +166,8 @@ class _PrintImage extends State<PrintImage> {
           ),
         ),
       );
-      return Center(
+      return Align(
+        alignment: widget.alignment,
         child: SizedBox.fromSize(
           size: size,
           child: Pending(
