@@ -6,7 +6,7 @@ use wordperch_library_api::offline::Offline as _;
 use wordperch_reading_api::prepared::Prepared as _;
 
 use serde_json::Value;
-use wordperch_content::{comic, pdf};
+use wordperch_content::{comic, pdf, picture};
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_store::now;
 
@@ -312,6 +312,28 @@ fn draw<S: Services>(
     drop(std::fs::remove_file(&part));
     moved?;
     std::fs::read(target).map_err(|e| Unread::Internal(e.to_string()))
+}
+
+pub(in crate::api) async fn fitted<S: Services>(
+    api: &Arc<Api<S>>,
+    bytes: Vec<u8>,
+    media: String,
+    width: u32,
+) -> Result<(Vec<u8>, String), Unread> {
+    gated(api, move |api| {
+        let drawn = picture::fitted(helper(api)?, &bytes, width).unwrap_or_else(|error| {
+            tracing::warn!(error = %error, "a book's picture could not be fitted");
+            None
+        });
+        Ok(match drawn {
+            Some(drawn) => {
+                let media = picture::media_type(&drawn).map_or(media, str::to_owned);
+                (drawn, media)
+            }
+            None => (bytes, media),
+        })
+    })
+    .await?
 }
 
 pub(in crate::api) async fn page<S: Services>(

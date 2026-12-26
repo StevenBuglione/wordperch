@@ -31,6 +31,7 @@
 		C7A3210220A3CE154C8A11CF /* LockBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3210220A3CE154C8A11CE /* LockBridge.swift */; };
 		C7A3210520A3CE154C8A11CF /* CodeScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3210520A3CE154C8A11CE /* CodeScanner.swift */; };
 		C7A3210620A3CE154C8A11CF /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C7A3210620A3CE154C8A11CE /* InfoPlist.strings */; };
+		C7A3590220A3CE154C8A12CF /* NetworkBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3590220A3CE154C8A12CE /* NetworkBridge.swift */; };
 		C7A3590220A3CE154C8A11CF /* ScreenBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3590220A3CE154C8A11CE /* ScreenBridge.swift */; };
 		DBBA3ED220A3CE154C8A11CF /* AlertBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBBA3ED220A3CE154C8A11CE /* AlertBridge.swift */; };
 		E92535C120A3CE154C8A11CF /* VoiceBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E92535C120A3CE154C8A11CE /* VoiceBridge.swift */; };
@@ -93,6 +94,7 @@
 		C7A3210520A3CE154C8A11CE /* CodeScanner.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CodeScanner.swift; sourceTree = "<group>"; };
 		C7A3210620A3CE154C8A12CE /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		C7A3210620A3CE154C8A13CE /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		C7A3590220A3CE154C8A12CE /* NetworkBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NetworkBridge.swift; sourceTree = "<group>"; };
 		C7A3590220A3CE154C8A11CE /* ScreenBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ScreenBridge.swift; sourceTree = "<group>"; };
 		DBBA3ED220A3CE154C8A11CE /* AlertBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AlertBridge.swift; sourceTree = "<group>"; };
 		E92535C120A3CE154C8A11CE /* VoiceBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VoiceBridge.swift; sourceTree = "<group>"; };
@@ -189,6 +191,7 @@
 				C7A3210220A3CE154C8A11CE /* LockBridge.swift */,
 				C7A3210520A3CE154C8A11CE /* CodeScanner.swift */,
 				C7A3210620A3CE154C8A11CE /* InfoPlist.strings */,
+				C7A3590220A3CE154C8A12CE /* NetworkBridge.swift */,
 				C7A3590220A3CE154C8A11CE /* ScreenBridge.swift */,
 				DBBA3ED220A3CE154C8A11CE /* AlertBridge.swift */,
 				E92535C120A3CE154C8A11CE /* VoiceBridge.swift */,
@@ -373,6 +376,7 @@
 				C7A3210120A3CE154C8A12CF /* DiagnosticsBridge.swift in Sources */,
 				C7A3210220A3CE154C8A11CF /* LockBridge.swift in Sources */,
 				C7A3210520A3CE154C8A11CF /* CodeScanner.swift in Sources */,
+				C7A3590220A3CE154C8A12CF /* NetworkBridge.swift in Sources */,
 				C7A3590220A3CE154C8A11CF /* ScreenBridge.swift in Sources */,
 				DBBA3ED220A3CE154C8A11CF /* AlertBridge.swift in Sources */,
 				E92535C120A3CE154C8A11CF /* VoiceBridge.swift in Sources */,
