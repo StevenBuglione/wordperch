@@ -204,6 +204,7 @@ fn library_state(
         recency: 0,
         started_in: progress.started_in(),
         estimate: progress.estimate(),
+        words: progress.found.as_ref().and_then(|found| found.position.word_count()),
     })
 }
 
@@ -236,6 +237,7 @@ pub fn reading_state(
             recency: known.map_or(0, |state| state.recency),
             started_in: None,
             estimate: false,
+            words: None,
         }),
         None => known,
     })
@@ -285,6 +287,7 @@ fn checkpoint_state(summary: &Summary) -> BookState {
         recency: summary.recency,
         started_in: None,
         estimate: false,
+        words: summary.position.word_count(),
     }
 }
 
@@ -380,6 +383,7 @@ pub fn reading_states_ordered(
                 recency,
                 started_in: None,
                 estimate: false,
+                words: None,
             },
         );
     }

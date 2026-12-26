@@ -481,10 +481,16 @@ pub struct ShelfBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub status: Option<ShelfBookStatus>,
-    #[wire(description = "Words in the book, as the library counts them.")]
+    #[wire(
+        description = "Words in the book, as the library counts them. Counted in the book's own text once the reader has opened it."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 1)]
     pub words: Option<i64>,
+    #[wire(description = "Words after the reader's place, counted in the book's own text. Only for an opened book.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 0)]
+    pub words_left: Option<i64>,
     #[wire(description = "The signed-in reader's own rating.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
