@@ -122,7 +122,10 @@ def verify(engine, width, height, name):
         def send():
             asked = len(questions)
             click(page, WORDS.composerSend)
-            page.wait_for_timeout(500)
+            # The question is kept for later once the app knows that it didn't arrive.
+            expect(button(page, WORDS.composerTryAgain)).to_be_visible()
+            page.wait_for_function("""([said, kept]) => Object.entries(localStorage).some(([key, value]) =>
+                key.startsWith('wordperch.chat.drafts.') && value.split(said).length > kept)""", arg=[SAID, asked + 1])
             assert len(questions) == asked + 1 and questions[-1]["text"] == SAID, questions
 
         def leave(mic, away):
@@ -139,22 +142,25 @@ def verify(engine, width, height, name):
             click(page, WORDS.clientCloseBook)
             for route in ("ask", "ask/" + quote(book, safe="")):
                 visit(route)
-                speak("Dictate", done="Done")
+                speak(WORDS.composerDictate, done=WORDS.commonDone)
                 send()
             visit("ask")
             expect(button(page, WORDS.composerDictate)).to_be_visible()
-            leave("Dictate", "All chats")
+            leave(WORDS.composerDictate, WORDS.composerHistory)
             visit("")
             click(page, "The Lantern")
             click(page, WORDS.libraryStart)
             click(page, WORDS.clientReadingMode)
             click(page, WORDS.appTabAsk)
             holds(SAID)
+            # With its accessibility tree on, Chromium hands a focused box its old words back after the app empties it.
+            page.evaluate("document.activeElement.blur()")
+            page.wait_for_timeout(350)
             click(page, WORDS.aiNewChat)
-            speak("Dictate", done="Done")
+            speak(WORDS.composerDictate, done=WORDS.commonDone)
             page.keyboard.press("Control+a")
             page.keyboard.press("Backspace")
-            leave("Dictate", "Back")
+            leave(WORDS.composerDictate, WORDS.composerBack if phone else WORDS.commonClose)
             assert not errors, errors
             print(engine.name, "explicit dictation, denial, one result, cancellation passed", flush=True)
         except Exception:
