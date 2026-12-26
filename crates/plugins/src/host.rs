@@ -424,6 +424,7 @@ impl Host {
                     limits: self.0.options.limits,
                     aloud,
                     music,
+                    video: manifest.video.clone(),
                     facts,
                 })
                 .await

@@ -92,7 +92,8 @@ pub fn apart_from_the_book(contributions: &Contributions) -> Result<(), String> 
     let on_a_book = |slot| matches!(slot, ViewSlot::BookDetail | ViewSlot::Reader);
     if contributions.views.iter().any(|view| on_a_book(view.slot)) {
         return Err(
-            "A music plugin has no views on a book or in the reader, because it never learns what is read.".into(),
+            "A music or video plugin has no views on a book or in the reader, because it never learns what is read."
+                .into(),
         );
     }
     Ok(())

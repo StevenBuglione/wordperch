@@ -13,12 +13,13 @@ mod protocol;
 mod supply;
 mod terminal;
 mod thinking;
+mod video;
 mod voice;
 
 pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Turn};
 pub use declared::{
-    BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FACTS, FOLDERS, FoldersSpec, KeyHeader, KeyUse,
-    Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
+    BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DRAFTS, DataUse, Declared, FACTS, FOLDERS, FoldersSpec, KeyHeader,
+    KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VIDEO, VOICE_AGENT,
 };
 
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
@@ -30,6 +31,7 @@ pub use protocol::{Guard, Protocol};
 pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use terminal::{OwnerOnly, Phrases, StatusReport, Terminal};
 pub use thinking::Thinking;
+pub use video::{DRAFT, VideoSpec, VideoWay};
 pub use voice::{ACTIONS, AgentName, MODEL_SETTING, VoiceName, VoiceSpec};
 
 pub const API_MAJOR: i32 = 2;
@@ -49,7 +51,7 @@ pub const EVENT_KINDS: [&str; 6] = [
     "book.added",
 ];
 
-pub const FIELDS: [&str; 19] = [
+pub const FIELDS: [&str; 20] = [
     "id",
     "name",
     "version",
@@ -69,6 +71,7 @@ pub const FIELDS: [&str; 19] = [
     "folders",
     "backupStorage",
     "facts",
+    "video",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,6 +111,8 @@ pub struct Manifest {
     pub backup_storage: Option<BackupStorageSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facts: Option<FactsSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<VideoSpec>,
 }
 
 fn is_default<T: Default + PartialEq>(value: &T) -> bool {
@@ -201,6 +206,7 @@ impl Manifest {
             folders: self.folders.as_ref(),
             backup_storage: self.backup_storage.as_ref(),
             facts: self.facts.as_ref(),
+            video: self.video.as_ref(),
             settings: &settings,
         };
         problems.extend(declared.problems());
@@ -260,6 +266,7 @@ pub fn check(json: &str) -> (Option<Manifest>, Report) {
     };
     let mut problems = manifest.problems();
     problems.extend(manifest.music.iter().flat_map(MusicSpec::unknown));
+    problems.extend(manifest.video.iter().flat_map(VideoSpec::unknown));
     let mut report = Report {
         problems,
         advice: Vec::new(),

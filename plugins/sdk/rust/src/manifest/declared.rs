@@ -4,6 +4,7 @@ use super::backup::BackupStorageSpec;
 use super::facts::FactsSpec;
 use super::harness::HarnessSpec;
 use super::music::MusicSpec;
+use super::video::VideoSpec;
 use super::voice::{MODEL_SETTING, VoiceSpec};
 
 pub const SERVICE: &str = "network:service";
@@ -36,6 +37,9 @@ pub const CONTRACTS: [(&str, u32); 7] = [
     (BACKUP_STORAGE, 1),
     (FACTS, 1),
 ];
+
+pub const VIDEO: &str = "video";
+pub const DRAFTS: [(&str, u32); 1] = [(VIDEO, 1)];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -122,6 +126,7 @@ pub struct Declared<'a> {
     pub folders: Option<&'a FoldersSpec>,
     pub backup_storage: Option<&'a BackupStorageSpec>,
     pub facts: Option<&'a FactsSpec>,
+    pub video: Option<&'a VideoSpec>,
     pub settings: &'a [&'a str],
 }
 
@@ -248,6 +253,7 @@ impl Declared<'_> {
         self.foldered(&mut out);
         self.stored(&mut out);
         self.sourced(&mut out);
+        self.filmed(&mut out);
         out
     }
 
@@ -318,10 +324,11 @@ impl Declared<'_> {
         if self.api_minor < MUSIC_THINKING_AND_BACKUPS_SINCE && (provides || self.music.is_some()) {
             out.push("music and 'background-music' need \"apiMinor\": 3".into());
         }
-        let apart = |permission: &String| {
-            permission == "storage" || permission == FOLDERS || permission.starts_with("network:")
-        };
-        if provides && (self.provides.len() > 1 || !self.permissions.iter().all(apart)) {
+        let alone = self
+            .provides
+            .iter()
+            .all(|one| [BACKGROUND_MUSIC, VIDEO].contains(&one.contract.as_str()));
+        if provides && !(alone && self.apart_from_the_book()) {
             out.push("a music plugin asks for 'storage', 'folders:read' and 'network:' permissions only, and provides nothing else, because it never learns what is read".into());
         }
         match self.music {
@@ -330,6 +337,29 @@ impl Declared<'_> {
             None if provides => {
                 out.push("background-music needs a music section that says how it plays and what it lists".into());
             }
+            None => {}
+        }
+    }
+
+    fn apart_from_the_book(&self) -> bool {
+        self.permissions
+            .iter()
+            .all(|permission| permission == "storage" || permission == FOLDERS || permission.starts_with("network:"))
+    }
+
+    fn filmed(&self, out: &mut Vec<String>) {
+        let provides = self.provides.iter().any(|one| one.contract == VIDEO);
+        let alone = self
+            .provides
+            .iter()
+            .all(|one| [BACKGROUND_MUSIC, VIDEO].contains(&one.contract.as_str()));
+        if provides && !(alone && self.apart_from_the_book()) {
+            out.push("a video plugin asks for 'storage', 'folders:read' and 'network:' permissions only, and provides nothing else but music, because it never learns what is read".into());
+        }
+        match self.video {
+            Some(_) if !provides => out.push("video needs 'video' in provides".into()),
+            Some(video) => out.extend(video.problems()),
+            None if provides => out.push("'video' in provides needs a video section that says how it plays".into()),
             None => {}
         }
     }
@@ -384,7 +414,7 @@ impl Declared<'_> {
 
     fn provided(&self, out: &mut Vec<String>) {
         for (index, one) in self.provides.iter().enumerate() {
-            match CONTRACTS.iter().find(|(name, _)| *name == one.contract) {
+            match CONTRACTS.iter().chain(&DRAFTS).find(|(name, _)| *name == one.contract) {
                 None => {
                     let known = CONTRACTS.map(|(name, _)| name).join(", ");
                     out.push(format!(

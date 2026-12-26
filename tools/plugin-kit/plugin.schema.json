@@ -158,7 +158,8 @@
               "voice-agent",
               "background-music",
               "backup-storage",
-              "facts"
+              "facts",
+              "video"
             ]
           },
           "version": {
@@ -1899,6 +1900,27 @@
               "description": "The query field it goes in, instead of a header."
             }
           }
+        }
+      }
+    },
+    "video": {
+      "type": "object",
+      "description": "What a video plugin can do. This is still a draft for WordPerch's own plugins: a server refuses it from any other. Such a plugin asks for storage, folders:read and network: permissions only, because it never learns what is read or played.",
+      "additionalProperties": false,
+      "required": [
+        "ways"
+      ],
+      "properties": {
+        "ways": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "FILE"
+            ]
+          },
+          "description": "How its videos play. FILE is a file in a folder the owner chose, which WordPerch opens and sends itself."
         }
       }
     }

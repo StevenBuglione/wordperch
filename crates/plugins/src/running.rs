@@ -13,6 +13,7 @@ use crate::bindings::exports::wordperch::plugin::{assistants, endpoints, views};
 use crate::bindings::wordperch::plugin::types;
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Caller, Env, State};
+use crate::manifest::VideoSpec;
 use wordperch_contract::types::PluginData;
 pub use wordperch_plugins_api::running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, RENDER_TIMEOUT};
 use wordperch_plugins_api::types::Contributions;
@@ -24,6 +25,7 @@ mod backups;
 mod facts;
 mod music;
 mod schedules;
+mod video;
 
 pub use aloud::Aloud;
 pub use backups::{Content, PluginStorage, Receiver};
@@ -85,6 +87,7 @@ pub struct Running {
     aloud: Option<ReadsAloud>,
     readings: Arc<tokio::sync::Semaphore>,
     music: Option<PlaysMusic>,
+    video: Option<VideoSpec>,
     listeners: Arc<tokio::sync::Semaphore>,
     facts: Option<Arc<PluginSource>>,
 }
@@ -128,6 +131,7 @@ pub(crate) struct Start {
     pub(crate) limits: Limits,
     pub(crate) aloud: Option<ReadsAloud>,
     pub(crate) music: Option<PlaysMusic>,
+    pub(crate) video: Option<VideoSpec>,
     pub(crate) facts: Option<PluginSource>,
 }
 
@@ -144,6 +148,7 @@ impl Running {
             limits,
             aloud,
             music,
+            video,
             facts,
         } = start;
         let mut live = new_live(&engine, &pre, &env, &Caller::Plugin, limits).await?;
@@ -159,7 +164,7 @@ impl Running {
             Err(_) => return Err(describe(&CallError::Timeout)),
         };
         crate::contributions::check(&contributions, &env.granted)?;
-        if music.is_some() {
+        if music.is_some() || video.is_some() {
             crate::contributions::apart_from_the_book(&contributions)?;
         }
         let running = Arc::new(Self {
@@ -180,6 +185,7 @@ impl Running {
             aloud,
             readings: Arc::new(tokio::sync::Semaphore::new(READINGS)),
             music,
+            video,
             listeners: Arc::new(tokio::sync::Semaphore::new(LISTENERS)),
             facts: facts.map(Arc::new),
         });

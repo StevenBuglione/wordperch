@@ -105,7 +105,7 @@
       # The guests' workspace as the Nix builds see it: sources, manifests and the lock, never a built package.
       pluginSources = lib: lib.fileset.difference
         (lib.fileset.unions ([
-          ./plugins/Cargo.toml ./plugins/Cargo.lock ./plugins/wit ./plugins/sdk ./plugins/fixtures ./plugins/samples
+          ./plugins/Cargo.toml ./plugins/Cargo.lock ./plugins/wit ./plugins/draft ./plugins/sdk ./plugins/fixtures ./plugins/samples
         ] ++ map
           (member: lib.fileset.fileFilter
             (file: file.hasExt "rs" || builtins.elem file.name [ "Cargo.toml" "plugin.json" "pack-flags" ])
@@ -369,6 +369,8 @@
           ./xtask
           # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
           ./plugins/wit
+          ./plugins/draft
+          ./plugins/draft/allowed.sha256
           ./plugins/fixtures/SHA256SUMS
           ./plugins/shelf/blocked.json
           # What each plugin on the shelf is called, for a server whose shelf is missing.
@@ -384,6 +386,7 @@
           ./plugins/sdk/rust/src/manifest/supply.rs
           ./plugins/sdk/rust/src/manifest/terminal.rs
           ./plugins/sdk/rust/src/manifest/thinking.rs
+          ./plugins/sdk/rust/src/manifest/video.rs
           ./plugins/sdk/rust/src/manifest/voice.rs
           ./plugins/sdk/rust/src/speech/places.rs
           ./plugins/sdk/cli/src/release.rs

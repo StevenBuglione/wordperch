@@ -1,5 +1,5 @@
 use crate::manifest::{
-    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, FACTS, LIBRARY, Manifest, READING_ALOUD, VOICE_AGENT,
+    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, FACTS, LIBRARY, Manifest, READING_ALOUD, VIDEO, VOICE_AGENT,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -11,12 +11,13 @@ pub enum Kind {
     Music,
     BackupStorage,
     Facts,
+    Video,
 }
 
 const OTHERWISE: &str = "What it adds to WordPerch goes away. Everything else stays.";
 
 impl Kind {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Library,
         Self::Assistant,
         Self::ReadingAloud,
@@ -24,6 +25,7 @@ impl Kind {
         Self::Music,
         Self::BackupStorage,
         Self::Facts,
+        Self::Video,
     ];
 
     pub const fn contract(self) -> &'static str {
@@ -35,6 +37,7 @@ impl Kind {
             Self::Music => BACKGROUND_MUSIC,
             Self::BackupStorage => BACKUP_STORAGE,
             Self::Facts => FACTS,
+            Self::Video => VIDEO,
         }
     }
 
@@ -56,6 +59,7 @@ impl Kind {
                 "What it found about authors and books isn't shown any more, and the next source fills in what it can. \
                  What your own library says and what you chose yourself stay."
             }
+            Self::Video => "Its trailers stop playing. The films linked to your books stay linked.",
         }
     }
 }
@@ -76,10 +80,11 @@ pub(crate) fn stops(manifest: &Manifest) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manifest::CONTRACTS;
+    use crate::manifest::{CONTRACTS, DRAFTS};
 
     #[test]
     fn every_contract_a_manifest_can_name_is_a_kind() {
-        assert_eq!(CONTRACTS.map(|(name, _)| name), Kind::ALL.map(Kind::contract));
+        let named: Vec<&str> = CONTRACTS.iter().chain(&DRAFTS).map(|(name, _)| *name).collect();
+        assert_eq!(named, Kind::ALL.map(Kind::contract));
     }
 }

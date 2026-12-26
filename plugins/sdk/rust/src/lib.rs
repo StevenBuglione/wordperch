@@ -3,6 +3,7 @@ pub mod backup_storage;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod contract;
 mod contributions;
+pub mod draft;
 pub mod facts;
 pub mod folders;
 mod imports;
@@ -118,6 +119,21 @@ macro_rules! export {
         $crate::export!($plugin);
         $crate::__export_music!(music);
         $($crate::__export_music!($capability);)*
+    };
+    ($plugin:ty, video, file) => {
+        $crate::export!($plugin);
+
+        #[cfg(target_arch = "wasm32")]
+        const _: () = {
+            $crate::draft::video::listing::bindings::export_part!(__WordPerchExports with_types_in $crate::draft::video::listing::bindings);
+            $crate::draft::video::file::bindings::export_part!(__WordPerchExports with_types_in $crate::draft::video::file::bindings);
+        };
+
+        #[cfg(not(target_arch = "wasm32"))]
+        const _: fn() = || {
+            $crate::draft::video::listing::exported::<__WordPerchExports>();
+            $crate::draft::video::file::exported::<__WordPerchExports>();
+        };
     };
 }
 

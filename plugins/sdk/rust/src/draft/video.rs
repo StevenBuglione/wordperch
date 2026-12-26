@@ -1,0 +1,31 @@
+#[doc(hidden)]
+pub mod file;
+#[doc(hidden)]
+pub mod listing;
+
+use crate::folders::FolderFailure;
+
+pub use file::VideoFile;
+pub use listing::bindings::wordperch::draft::video_types::{
+    ClipKind, FilePlace, Identifier, Item, Kind, Section, Version, VideoFailure,
+};
+pub use listing::{Listed, Listing, Video};
+
+pub const FILE: &str = "FILE";
+pub const MOST_LISTED: usize = 1_000;
+pub const MOST_ITEMS: usize = 100;
+pub const LONGEST_ID: usize = 500;
+pub const LONGEST_TITLE: usize = 500;
+
+impl From<FolderFailure> for VideoFailure {
+    fn from(failure: FolderFailure) -> Self {
+        match failure {
+            FolderFailure::NotFound => Self::NotFound,
+            FolderFailure::Changed => Self::Busy(None),
+            FolderFailure::Unavailable | FolderFailure::TooLarge | FolderFailure::ReaderUnavailable => {
+                Self::Unreachable
+            }
+            FolderFailure::Refused(reason) => Self::Failed(reason),
+        }
+    }
+}

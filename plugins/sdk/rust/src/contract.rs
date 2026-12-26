@@ -7,6 +7,7 @@ pub mod backup_storage;
 pub mod facts;
 pub mod reading_aloud;
 pub mod reading_assistant;
+pub mod video;
 
 const OPENS: &str = "The ";
 const NAMES: &str = " contract: ";
