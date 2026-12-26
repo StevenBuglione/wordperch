@@ -3,6 +3,7 @@ package com.wordperch.app
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.PixelFormat
 import android.media.MediaPlayer
 import android.net.ConnectivityManager
 import android.os.Handler
@@ -10,7 +11,9 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import android.view.ViewGroup
+import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -23,7 +26,7 @@ class FilmBridge(private val activity: Activity, messenger: BinaryMessenger) {
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("film").apply { start() }
     private val work = Handler(thread.looper)
-    private val seesThrough = wanted(activity)
+    private var seesThrough = wanted(activity)
     private var player: MediaPlayer? = null
     private var screen: SurfaceView? = null
     private var turn = 0
@@ -36,6 +39,7 @@ class FilmBridge(private val activity: Activity, messenger: BinaryMessenger) {
         when (call.method) {
             "want" -> {
                 settings(activity).edit().putBoolean(WANTED, call.arguments == true).apply()
+                matchWindow()
                 reply.success(null)
             }
             "ready" -> reply.success(seesThrough && !metered())
@@ -51,6 +55,22 @@ class FilmBridge(private val activity: Activity, messenger: BinaryMessenger) {
             }
             else -> reply.notImplemented()
         }
+    }
+
+    private fun matchWindow() {
+        val through = wanted(activity)
+        if (through == seesThrough) return
+        val drawn = drawing(activity.findViewById(android.R.id.content)) ?: return
+        if (!through) close()
+        seesThrough = through
+        drawn.holder.setFormat(if (through) PixelFormat.TRANSPARENT else PixelFormat.OPAQUE)
+        drawn.setZOrderOnTop(through)
+    }
+
+    private fun drawing(view: View?): FlutterSurfaceView? = when (view) {
+        is FlutterSurfaceView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { drawing(view.getChildAt(it)) }
+        else -> null
     }
 
     private fun metered() =

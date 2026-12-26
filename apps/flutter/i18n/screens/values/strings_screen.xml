@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_title">Film or series</string>
-    <string name="screen_link_one">Link the one made from this book</string>
-    <string name="screen_link_more">Link another</string>
+    <string name="screen_link_one">Add a film or series</string>
+    <string name="screen_link_more">Add another</string>
     <string name="screen_about">When its trailer is in your video folder, it plays on your TV’s Home.</string>
     <string name="screen_film">Film</string>
     <string name="screen_series">Series</string>

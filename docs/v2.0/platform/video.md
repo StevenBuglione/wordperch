@@ -654,10 +654,11 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **The picture is a surface beneath the app.** Flutter leaves an opening in Home's background and draws the shade and
   the words over it. A texture was tried first: the app then redraws the whole screen for every picture of the film.
   With the surface it draws nothing while the trailer plays.
-- **The app's window must be see-through for that.** Android decides this when the app starts. So a TV remembers whether
-  its server has a trailer, and only then starts with such a window. After the very first film is linked, or *Trailers
-  on Home* is switched on again, the trailer shows once the TV app has been started again. A server without films keeps
-  today's solid window, and so does a TV with the switch off.
+- **The app's window must be see-through for that.** The app switches it over by itself as soon as the server has a
+  trailer and *Trailers on Home* is on, and back when either stops being so. Nobody has to restart anything. Flutter's
+  own surface takes both states: a surface format and an order. A filmed simulated TV showed the same brightness in
+  every frame across six switches. A server without a trailer keeps today's solid window, and so does a TV with the
+  switch off. The TV remembers the last state for its next start.
 - **When it stays still.** Besides the cases above: with a light theme or more contrast, and when the film doesn't start
   within 12 seconds. The decoder is given back when the light moves, Home is left or the app goes to the background.
 - **Who may use the contract.** `plugins/draft/video.wit` is offered only to builds listed in

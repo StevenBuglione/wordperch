@@ -116,11 +116,13 @@ class _BookFilmPageState extends State<BookFilmPage> {
       (context, status) => ListView(
         clipBehavior: Clip.none,
         padding: EdgeInsets.only(
-          top: status - 30,
+          top: status,
           bottom: PhoneChrome.clearanceOf(context) + 24,
         ),
         children: [
-          Center(child: SeatedCover(widget.session, widget.book, 186)),
+          ListTitle(context.words.screenTitle, widget.book.title),
+          gap(10),
+          Center(child: SeatedCover(widget.session, widget.book, 150)),
           gap(26),
           ..._body(context),
         ],

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_title">Película o serie</string>
-    <string name="screen_link_one">Enlaza la que se hizo de este libro</string>
-    <string name="screen_link_more">Enlazar otra</string>
+    <string name="screen_link_one">Añadir una película o serie</string>
+    <string name="screen_link_more">Añadir otra</string>
     <string name="screen_about">Cuando su tráiler está en tu carpeta de vídeos, se ve en el inicio de tu TV.</string>
     <string name="screen_film">Película</string>
     <string name="screen_series">Serie</string>

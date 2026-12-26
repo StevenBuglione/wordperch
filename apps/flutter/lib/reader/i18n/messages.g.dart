@@ -5006,8 +5006,8 @@ class ReaderStrings {
   String get screenHasNothing => _language == 'es' ? "Aún sin tráiler" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ţŕåîļéŕ ýéţ ŏñé⟧" : "No trailer yet";
   String get screenHasTrailer => _language == 'es' ? "Tráiler listo" : kDebugMode && _language == 'en-XA' ? "⟦Ţŕåîļéŕ ŕéåđý ŏñé⟧" : "Trailer ready";
   String screenIsItThis(Object? v1) => _language == 'es' ? "¿Es $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Îš îţ $v1? ŏñ⟧" : "Is it $v1?";
-  String get screenLinkMore => _language == 'es' ? "Enlazar otra" : kDebugMode && _language == 'en-XA' ? "⟦Ļîñķ åñöţĥéŕ ŏñé⟧" : "Link another";
-  String get screenLinkOne => _language == 'es' ? "Enlaza la que se hizo de este libro" : kDebugMode && _language == 'en-XA' ? "⟦Ļîñķ ţĥé öñé ɱåđé ƒŕöɱ ţĥîš ƀööķ ŏñé ţŵŏ ţĥ⟧" : "Link the one made from this book";
+  String get screenLinkMore => _language == 'es' ? "Añadir otra" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ åñöţĥéŕ ŏñé⟧" : "Add another";
+  String get screenLinkOne => _language == 'es' ? "Añadir una película o serie" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ƒîļɱ öŕ šéŕîéš ŏñé ţŵ⟧" : "Add a film or series";
   String get screenMore => _language == 'es' ? "Hay más. Añade otra palabra." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéŕé åŕé ɱöŕé. Åđđ åñöţĥéŕ ŵöŕđ. ŏñé ţŵŏ ţĥ⟧" : "There are more. Add another word.";
   String get screenNeedsTitle => _language == 'es' ? "Escribe el título." : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé îţš ţîţļé. ŏñé⟧" : "Type its title.";
   String get screenNoPlugin => _language == 'es' ? "Los tráileres llegan con los complementos. Añade uno para ver tus archivos." : kDebugMode && _language == 'en-XA' ? "⟦Ţŕåîļéŕš çöɱé ƒŕöɱ þļûĝîñš. Ĝéţ öñé ţö þļåý ýöûŕ öŵñ ƒîļéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Trailers come from plugins. Get one to play your own files.";

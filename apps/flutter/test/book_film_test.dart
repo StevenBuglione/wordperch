@@ -168,7 +168,7 @@ void main() {
       await _picture(tour, '1-details');
       await tour.tapStarting('Film or series');
       await _picture(tour, '2-empty');
-      await tour.tap('Link the one made from this book');
+      await tour.tap('Add a film or series');
       await _picture(tour, '3-find');
       expect(
         tour.labels,
@@ -193,7 +193,7 @@ void main() {
     final server = _Server(series: 'The River Gate');
     await _tour(tester, server, (tour) async {
       await tour.tapStarting('Film or series');
-      await tour.tap('Link the one made from this book');
+      await tour.tap('Add a film or series');
       await tour.tap('All of The River Gate');
       await tour.tap('Type it in');
       final fields = find.byType(TextField).hitTestable();
@@ -246,7 +246,7 @@ void main() {
       await tour.tap('Remove link');
       await tour.tap('Remove');
       expect(server.sent.last.$1, 'remove');
-      expect(tour.labels, contains('Link the one made from this book'));
+      expect(tour.labels, contains('Add a film or series'));
     });
   }, variant: _iphone);
 
