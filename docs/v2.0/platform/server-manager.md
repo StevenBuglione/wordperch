@@ -66,6 +66,8 @@ It holds the exact sources of these four, whose checksums are pinned in nixpkgs,
 | graphite2 1.3.15 | [github.com/silnrsi/graphite](https://github.com/silnrsi/graphite/releases/download/1.3.15/graphite2-1.3.15.tgz) | 13.7 MB |
 | glib 2.88.3 | [download.gnome.org](https://download.gnome.org/sources/glib/2.88/glib-2.88.3.tar.xz) | 5.8 MB |
 
+`ftpmirror.gnu.org` always sends you on to one of GNU's mirrors, so the file comes from another address each time. The pinned checksum decides whether it is the right one.
+
 On December 26, 2026 their licence texts, and pcre2's, were taken from these exact releases. `gcc.txt` and `glib.txt` start with the general terms and then repeat, word for word, every notice in the files the libraries are built from that has terms of its own. `glibc.txt`, `graphite2.txt` and `pcre2.txt` are the licence files of the releases.
 
 Sizes on December 24, 2026: the x86-64 bundle is 127 MB, and about 361 MB unpacked with the manager. The day before it was 86 MB. Three parts explain the difference: the letters of scripts Inter and Newsreader don't have ([#351](https://github.com/StevenBuglione/wordperch/issues/351)), the program that makes the secure address, and a larger server.
