@@ -1,0 +1,310 @@
+# Helpers: things people make themselves
+
+**Decision record for [#422](https://github.com/StevenBuglione/wordperch/issues/422), under [#416](https://github.com/StevenBuglione/wordperch/issues/416). December 26, 2026. Designed, with the format proved by tests. Nothing here ships yet.**
+
+A reader says what they want, sees it working with their own books, and keeps it. Nobody writes code. This record covers how
+that works. [What plugins and helpers can do](plugin-next.md) covers the functions and permissions both share, and
+[ten examples](creations-examples.md) writes ten of them out in full.
+
+![Say it, see it, change a word](../../images/creations/making.jpg)
+
+## Decision
+
+| Question | Answer |
+|---|---|
+| What is one called? | A **helper**. The code says `creation`. |
+| What is it? | Data in a closed format: when it runs, what it looks at, what it works out, and what it shows or does. Never code. |
+| Who decides what it may do? | The server works it out from the parts. The AI that wrote it, and the file it came in, have no say. |
+| How does a reader check it? | One sentence written by the server from the parts, never by the AI. |
+| How is it changed? | Tap a word in that sentence, or say what should be different. |
+| Does it need an AI? | No. The examples work without one. An AI is only needed to turn a reader's own words into a helper, or when the helper itself asks one. |
+| What does it run on? | The automations' events and outbox, the plugins' pages and permissions, the chat's tools. No second one of anything. |
+
+**The word.** *Helper* is short, warm, and says who works for whom. *Recipe* sounds like something to follow, and *ritual* fits
+only the ones that run on time. In Spanish it is *ayudante*.
+
+## The sentence
+
+> Every **Sunday** at **4 pm** it picks **one** of **your books** you haven't started, at most **3 hours** long, never the same
+> one twice, and sends you a message.
+
+This is the summary, the consent and the editor in one. Each bold word leads to the part it came from. Tapping it shows the
+choices that part allows.
+
+- **It comes from the parts.** An AI can't describe a helper as something it isn't, because it never writes the description.
+- **It would pass for something a friend said.** The sentences of all twelve starting examples are kept in
+  [`said.en.txt`](../../../crates/creations/tests/made/said.en.txt) and
+  [`said.es.txt`](../../../crates/creations/tests/made/said.es.txt). A change to any of them fails a test, so somebody reads it
+  aloud again.
+- **Each language has its own phrases.** The server first works out what there is to say, then a phrasebook for the language
+  says it. Phrases are whole pieces with places for the words that change, and a language can put those in its own order.
+  English says "at most 3 hours long", and Spanish says "de 3 horas como mucho". A phrase missing from a language doesn't
+  compile. The Spanish still needs a native speaker's eye, like the rest of [the translation](../../contributing/translations.md).
+- **Everything it does to anything is said.** Bookkeeping isn't: "never the same one twice" stands for the list behind it. The order
+  things come in isn't said either, because the preview shows it.
+- **What a person typed stays as typed**: names, labels and the question for an AI. The examples that come with WordPerch have
+  translated names.
+
+## The format
+
+A helper is one JSON file of at most 32 KiB. [`crates/creations-api`](../../../crates/creations-api/src/format.rs) holds the
+types and [`crates/creations`](../../../crates/creations/src) reads, checks, describes and runs them.
+
+| Part | What it holds |
+|---|---|
+| `format`, `name`, `icon` | Version 1, a name of at most 40 letters, one of WordPerch's own icons. |
+| `choices` | What a reader can turn: a book, shelf, collection, weekday, number, length of time or connection. |
+| `lists` | What it remembers, with typed fields. `once` names the fields that make a row the same row. |
+| `rules` | **When** something happens, **look** at things, **work** something out, **then** do something. |
+| `shows` | Where it appears, what it looks at there, and the parts to draw. |
+
+The building blocks. Those marked † are designed and not in the proof.
+
+| | Blocks |
+|---|---|
+| **When** | A time (every day or week). An event: a finished book, a completed chapter, a highlight, a note, a finished quiz, an added book, a looked-up word. A button, with or without something to type. † An action in a menu. |
+| **Look at** | Books, highlights, notes, looked-up words, chapters, people, places, the words of a chapter, its own lists. † Series, authors, reading sessions, facts a plugin found, a plugin's own block. |
+| **Work out** | Keep, keep those with or without a match elsewhere, first, pick by chance, group, count, compare, step along a row of numbers, ask an AI for rows. † Sort, add up, average, sort into piles or write a line with an AI. |
+| **Do** | Put in a list, change a row, send a message, join copies of a book, send to a place the reader chose. † Take out of a list, add a note, add to a collection, change a book's details, an "otherwise". |
+| **Show at** | Home, its own page, a book's page, a chapter's end, the TV's pause view. |
+| **Draw** | Book, person, quote, row, card, covers, path, section, button, form. † The other new parts in [the pages section](plugin-next.md#pages). |
+
+**What makes it safe is what it can't say.**
+
+- A step uses only what came before it. There are no loops and no steps that start others.
+- An unknown key, value or field is refused with its place, so nothing is quietly ignored.
+- What it shows can't change anything or ask an AI. Looking at a page costs nothing.
+- Text from a book, a note, a web page or an AI is only ever a **value**. A template such as `"Tonight: {row.title}"` is split when
+  the file is read and never again, so a book called `{choice.shelf}` is just an odd title.
+- A shelf, collection or place to send to comes only from a choice the reader made. Text can never name one.
+
+Those rules are why words in a book, a note or a page can't widen what a helper does. They can still make it wrong: a passage
+that says "the butler did it" can put the butler on the list. What it touches stays the same.
+
+## From a sentence to a helper
+
+1. **Say it.** By voice or typing, from the examples page, or from the plus menu in a chat.
+2. **It's drafted** by the reader's own AI account through the chat it already has, with these tools:
+
+   | Tool | What it does |
+   |---|---|
+   | `helper_blocks` | The blocks, fields and limits, with two examples. |
+   | `try_helper` | Takes a draft. Answers with every problem and its place, or with the sentence and a trial's result. Saves nothing. |
+   | `list_helpers`, `describe_helper` | The reader's own helpers, their sentences and last runs. |
+   | `change_helper` | A changed draft of one of them. Saves nothing. |
+
+   There is no tool that keeps, runs, pauses or removes one. Only a person's tap does, on a card in the chat or on the page.
+   `try_helper` counts as something the reader asked for, by the rule in [the MCP record](mcp.md).
+3. **It's checked** by the same strict reader as every other file. The AI gets the list of problems and may mend its draft three times.
+   After that it says what it couldn't do and offers the nearest example.
+4. **It asks at most one question**, and only for something without a sensible start, such as which book.
+5. **It's shown working** with the reader's own books, under the sentence.
+6. **Keep.** Exactly the version on screen is kept. The app sends the version's fingerprint, and the server refuses if anything
+   differs.
+
+**The preview is a real run with the last step held back.** The steps run on the reader's library, and what it would do is
+collected and shown instead of done. A timed rule runs as if it were time now. An event rule uses the last one that really happened, and says
+so. A preview never asks an AI by itself: it stops there, says how much it would read, and offers **Try it once**.
+
+**Without an AI** the examples page is the way in. Twelve helpers are ready, each with working choices, and tapping words in the
+sentence is all the editing most people need.
+
+## Keeping it
+
+![Its page, changing it, a missing choice, removing it](../../images/creations/keeping.jpg)
+
+| | |
+|---|---|
+| **Its page** | The newest result first, then the sentence, what came before, and three rows: on or off, show it on the TV, changes. |
+| **Changing** | Tap a word, or talk. The changed words are marked, and the new result is shown before anything is kept. A change that needs a permission it didn't have says so and asks again. |
+| **Changes** | Every run with the time, why it ran, what it did, and what it asked an AI. Every version of the helper too. |
+| **Undo** | One run at a time. What a person changed since stays theirs. A message or something sent can't be called back, and the page says so. |
+| **Something is missing** | When a collection is deleted or a plugin is turned off, the helper pauses and asks for that one word: "Which collection now?" It's shown there and in the list, and nothing runs until it's answered. |
+| **Stops by itself** | After three failed runs in a row it pauses, with the reason in plain words. |
+| **Removing** | Says what it forgets and that the books stay. **Pause it instead** is the main button. |
+
+## Finding them
+
+![Your helpers and the three ways there](../../images/creations/finding.jpg)
+
+Nobody looks for a word they don't know, so there are three doors, each naming what a reader gets:
+
+- **Home, once.** After the third finished book, a quiet card: "A short book every Sunday?" Closing it closes it for good.
+- **A chat's plus menu**: "Make a helper", next to "Talk about a book".
+- **Settings**: "Helpers. Little things done for you."
+
+The Helpers page starts with the reader's own, each with its newest result or the question it's waiting on. More to try follow.
+
+## Asking an AI
+
+A rule can ask once. The question goes through the gate every other request uses: the reader's own account and choice of model, their limits, a
+receipt, and one queue in which chats and calls go first. The reader sets a limit for all their helpers together. It starts at 30
+requests a month, and a helper that reaches it waits for the next month and says so.
+
+**How an answer is checked.** Suspects is the hardest example, so its rules are the rules for all.
+
+| Check | Who does it | What it catches |
+|---|---|---|
+| The answer has exactly the fields asked for, each short and plain. | The server | Extra text, instructions, missing parts. |
+| The quote is in the text it was given, letter for letter. | The server | Invented quotes. |
+| The quote carries the claim: "Do these words alone say this?" | The reader's AI, in a second, separate question with only the claim and the quote | Claims that go further than the words. |
+| Every place that shows it shows its words beside it. | The server, before a helper is kept: one that leaves them out is refused | Whatever got through: the reader can see for themselves. |
+
+A row that fails is dropped, and the run's history says how many were.
+
+**How far this goes.** The first two checks are certain. The third isn't: one model judges another's reading, and it will
+sometimes pass a claim that leans too far or drop a good one. No check knows whether a claim is *true* in the story, whether the
+narrator lies, or whether someone important was left out. So a helper never states a claim without its words, never says a list is
+complete, and says "asks your AI twice each time: once to find them, once to check" in its summary. A picture in an earlier draft of
+this design had such a mistake: it said the pilot had left a sheet unsigned, while the words only said nobody had signed it.
+
+**So the question costs two requests**, and both count against the limit. In a message or something sent, a claim has to bring its words
+too. The proof checks that for pages only, so the first helper that needs it in a message brings the check.
+
+## The reader's place
+
+**One rule for every list: a row carries the furthest place, in each book, of everything it was made from. It's shown only to a reader
+who has been that far.**
+
+- It holds for counts and comparisons too. "4 suspects" would give away a fifth.
+- What an AI made from a chapter carries that chapter's end, whatever the words say.
+- Going back or starting over hides what comes later. It returns as they read on. When a row was changed later, they
+  see the version from before.
+- Helpers never see book text beyond [the confirmed reach](mcp.md), so there is nothing to hide that wasn't read once.
+
+## Whose it is
+
+- A helper belongs to one reader. Nobody else sees it, its lists or its history, and that includes the admin.
+- **A shared TV** shows one only after its reader said yes to the TV for that helper. It starts off, as notes do.
+- In the TV's pause view, a reader's helpers add **one** pill beside the ones that are there and never replace any. With two or
+  more, the pill is called "Helpers".
+- On the TV's Home a helper is a row like the others: the newest first, then its button, then the ones before.
+- **An admin** can turn helpers off for everybody, and off for one person. They see how many there are, how often they run and
+  what they cost the server. They don't see names, words or results.
+- A reader's helpers are in their export, and go when the account goes.
+
+![Suspects in the TV's pause view](../../images/creations/tv-pause.jpg)
+
+![Sunday pick on the TV's Home](../../images/creations/tv-home.jpg)
+
+## Limits
+
+| Limit | Value | In the proof |
+|---|---|---|
+| File; name; a text; a template | 32 KiB; 40; 300; 2,000 letters | Yes |
+| Choices, lists, fields in a list, rules, places it shows | 8, 5, 20, 8, 5 | Yes |
+| Looks, works, deeds in a rule; parts in a place | 8, 16, 8; 40 | Yes |
+| Rows kept in a list | 1,000 | Yes |
+| Books or other things looked at; shown | 20,000; 200 | Yes |
+| Questions in a rule; rows in an answer | 1 and its check; 20 | Yes |
+| Helpers for a reader | 50 | No |
+| Time for a run; for drawing a place | 5 seconds; 200 milliseconds | No |
+| Runs of one helper | 100 a day, one at a time | No |
+| Messages | One a day for each helper, three if the reader allows, none in quiet hours. Each has a switch to pause the helper. | No |
+| Requests to an AI for all of a reader's helpers | 30 a month at first | No |
+
+A run is late when the server was off. A timed rule then runs once if less than 12 hours have passed, and otherwise waits for
+the next time. Times are in the reader's own time zone.
+
+## What is stored
+
+| Table | Holds | Kept |
+|---|---|---|
+| `helper` | Reader, name, on, paused or waiting and why, on the TV or not, current version. | Until removed. |
+| `helper_version` | The file, its choices, its fingerprint, and whether talking, tapping or an example made it. | The last 20. |
+| `helper_row` | A list's row, its places in books, and the run that wrote it. | At most 1,000 a list. |
+| `helper_run` | When, why, what changed before and after, requests to an AI, rows dropped, and how it ended. | The last 100, or 90 days. |
+
+Names are for the design; the migration picks the final ones. Lists can hold quotes, so they are treated like notes: in backups,
+in exports, never in logs, and never in what an admin sees.
+
+**Looked-up words** are a new record of what someone reads. Nothing is kept until the reader or a helper asks for it. It's
+theirs alone, with its own switch and **Delete all**. Turning on Word cards says "From now on, the words you look up are kept."
+
+## What becomes of automations
+
+[Automations](automations.md) stay as they are, and helpers stand on them.
+
+- **One outbox.** A helper is one more kind of target in `automation_delivery`, next to a webhook, Readwise, Markdown and a
+  plugin's hook. Order, retries and "only when someone listens" come with it. Ids only are kept at rest there, as now.
+- **Two new kinds**: `word.looked-up`, and `schedule.fired`, which a timer writes once for each time that comes due.
+- **Addresses become connections.** An automation's webhook or Readwise account is what a helper's `connection` choice offers.
+  Nothing has to be entered twice.
+- **One page.** Existing automations appear among the reader's helpers with a sentence of their own, such as "When you highlight
+  something, it goes to Readwise". The old API stays.
+
+## Sharing
+
+[#423](https://github.com/StevenBuglione/wordperch/issues/423). A helper is saved as a file ending in `.helper`
+(`application/vnd.wordperch.creation.v1+json`) or shown as a code to scan. The code carries the whole helper, compressed, when it fits in
+about 2 KB. Otherwise only the file is offered, because nothing goes through a service of ours.
+
+- **What goes along**: the format and nothing else. Choices go back to their start. Books, shelves, connections, lists and history
+  stay behind. A name or a question for an AI can hold something personal, so the sharer sees every word that will be in it before
+  it's saved.
+- **Opening one** shows the sentence, a trial with their own books, and what it may do. Then it's the same **Keep**.
+- **An admin** chooses whether readers may open shared ones, and can turn one off for everybody by its fingerprint.
+- **Catalogs** are the [signed plugin catalogs](plugin-registry.md) with one more kind of entry. The store builds show no catalog, by
+  [the store rules](store-compliance.md).
+- `wordperch-plugin new --from my.helper` makes a plugin project that does the same, for someone who wants to go on in code.
+
+## What the proof shows
+
+`crates/creations-api` and `crates/creations` are pure functions: no database, no routes, no migration, and the server doesn't use
+them.
+
+- All twelve examples are read, checked and described in both languages.
+- Seven of them run against made-up books: Sunday pick, Suspects, Word cards, Book club page, Books I have twice, Read in order, and More by
+  writers I like. The other five are only read, checked and described.
+- Tests cover a title that looks like an instruction, a destination made of text, made-up fields and events, an AI's answer with extra
+  fields or an invented quote, a claim its words don't carry, a page that would show a claim without its words, a chapter past the reader's place, going back and starting over, a
+  missing choice, a shared TV without a yes, and undo after a person's own change.
+
+It doesn't show how fast a run is on 20,000 real books, how often an AI writes a valid draft, or how good the second check is. No live
+AI was asked.
+
+**Gaps the examples found:**
+
+| Gap | What happens to it |
+|---|---|
+| `without` had no opposite, so "by the same author as one you've finished" couldn't be said. | Closed: `with`. |
+| Looked-up words aren't kept anywhere. | A small record of their own, off until asked for. |
+| There is no timer for a reader, only for a plugin. | `schedule.fired` in the outbox. |
+| The length of some books isn't known until the server has read them. | They're left out and counted: "12 books have no known length yet." A plugin can fill it in. |
+| A date or a length in a message comes out bare: "about 120 minutes". | The value keeps its kind, and the app or the message writer says it in the reader's language. Before the first piece ships. |
+| Nothing finds the places in a book today. People are found without an AI, places aren't. | Built with piece 4, and tried on real books before The journey is offered. |
+| Places have an order in the story and no position on a map. | The journey is drawn as a path. A real map would need outside facts, and a plugin can offer that. |
+
+## Building order
+
+Each piece is something a reader can use by itself.
+
+| # | What a reader gets | What it takes | Size |
+|---|---|---|---|
+| 1 | **Helpers without an AI**: Sunday pick, A line for the morning, Nearly done, and with them A year of books and Waiting the longest. The sentence with tappable words, preview, changes, undo, pause, remove. The page, the door on Home and in Settings, rows on Home for phone, web and TV. | Tables and one migration, the library behind the proof's `Library` trait, the timer, messages, the API, five screens. | Large |
+| 2 | **Helpers that notice**: Read in order, More by writers I like. Automations join the page. | The outbox target, the collection choice, a waiting helper's question. | Small |
+| 3 | **Make your own by talking**, and change one by talking. | The five tools, the card in a chat, the plus menu. Needs a look at how often drafts are right, with the owner's yes for live requests. | Medium |
+| 4 | **Suspects and The journey**: a book's page, a chapter's end, the TV's pause view. | Asking through the gate, the second check, the place rule in SQL, the one pill. A finder of place names for The journey, which can come later than Suspects. | Large |
+| 5 | **Word cards and Book club page.** | The record of looked-up words, forms, connections. | Medium |
+| 6 | **Books I have twice, and tidying with undo.** The first plugins that work with the whole library. | `books`, `reading`, `own-fields`, `changing`, `book-changes`. | Large |
+| 7 | **Sharing** by file and code. | Files, codes, the admin's switches. Catalogs after that. | Medium |
+| 8 | **Actions in the menus**, with long jobs: counting pages and words. | `actions`, `jobs`. | Large |
+| 9 | **Richer pages for plugins.** | The new parts on every screen, `pages`, `page-news`. | Large |
+| 10 | **Checking, splitting and joining books, and new formats.** | `book-files`, `book-making`, `file-reading`. | Large |
+| 11 | **Sending** to a folder and a printable list. | `sending`, `destinations`, `folder-writing`. | Medium |
+
+Sizes compare the pieces with each other. They aren't dates. 1 comes before all the others. 2, 3 and 7 need only 1. 4 and 5 need 2. 8 needs 6, and 10 and 11 need 8. 9 can come any time after 1.
+
+## Alternatives considered
+
+- **Let the AI write code** in a sandbox: rejected. A reader can't check it, the stores don't allow it, and what it may do
+  can't be read from it.
+- **Let the draft declare its permissions**: rejected. The one thing an AI could get wrong unnoticed is the thing consent
+  rests on.
+- **Let the AI write the summary**: rejected, for the same reason.
+- **A page with boxes and arrows**: rejected. It's programming with a mouse, and hopeless on a phone or a TV.
+- **A form for each kind of helper**: rejected as the main way. It's what tapping a word already gives, without the empty fields.
+- **Glue English words together and translate them one by one**: tried first and rejected. The sentences were stiff in English
+  and couldn't be said in Spanish at all.
+- **A second event system for helpers**: rejected. The outbox already has order, retries and privacy right.
+- **Trust the quote check alone**: rejected. A real quote can sit under a claim it doesn't support.

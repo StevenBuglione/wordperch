@@ -1,0 +1,527 @@
+// DRAFT. No build uses this file. It is the contract behind docs/v2.0/platform/plugin-next.md (#416 to #425).
+//
+// - Each interface here is new and optional. None of the interfaces, records or enums of plugins/wit/plugin.wit grows,
+//   so a plugin built for 2.0 keeps loading. When a part ships, its interface moves to plugins/wit/plugin.wit as a
+//   minor of the same package, with a world of its own like `folders-plugin` and `folders-host`.
+// - "The caller" is the reader the plugin runs for. A call with no caller sees no reader's things.
+// - The host gives a caller only books they can open, and never anything past the furthest place they have read.
+// - Names shown to people are in the manifest, by language. Ids are what the manifest calls them.
+package wordperch:plugin-next@0.1.0;
+
+/// What several parts share.
+interface types {
+    /// A book, by the server's own id.
+    type book-id = string;
+
+    /// A place inside a book, and how much of it is meant.
+    record place { book: book-id, href: string, offset: u32, length: u32 }
+
+    variant failure {
+        /// The person or the admin hasn't allowed it.
+        not-allowed,
+        /// There is no such thing, or the caller can't see it. The two are never told apart.
+        not-found,
+        /// Something changed since it was read. Read it again.
+        changed,
+        /// One of the limits in this file. The words are for the plugin's log.
+        too-much(string),
+        /// The admin's or the reader's choice is missing.
+        not-set-up(string),
+        /// Try again after this many seconds.
+        later(u32),
+        /// What was asked makes no sense. The words are for the plugin's log.
+        wrong(string),
+    }
+
+    variant value {
+        text(string),
+        number(s64),
+        /// Days since 1970, without a time.
+        day(s32),
+        yes-no(bool),
+        tags(list<string>),
+    }
+
+    /// What a person entered in a form, by field.
+    type typed = list<tuple<string, string>>;
+}
+
+// ---- The library ----
+
+/// Finds books. Needs `books:read`. Filters or sorting by reading state also need `reading:read`.
+interface books {
+    use types.{book-id, failure, value};
+
+    enum how { is, is-not, at-least, at-most, contains }
+
+    /// A test on one field: a built-in one such as `title`, `author`, `series`, `language`, `format`, `pages`, `words`,
+    /// `added`, `state` or `percent`, or one of the plugin's own as `own.<id>`.
+    record test { field: string, how: how, value: value }
+
+    record query {
+        /// Words to find in the title, authors and series, or none.
+        words: option<string>,
+        /// All of these hold. At most 8.
+        tests: list<test>,
+        /// A shelf or collection the caller can see.
+        shelf: option<string>,
+        sort: option<string>,
+        down: bool,
+    }
+
+    record book {
+        id: book-id,
+        title: string,
+        authors: list<string>,
+        series: option<string>,
+        series-place: option<string>,
+        language: option<string>,
+        formats: list<string>,
+        /// Known once the server has read the book. None until then.
+        words: option<u32>,
+        pages: option<u32>,
+        added: s32,
+        /// Changes when any of these do.
+        stamp: string,
+    }
+
+    record page { books: list<book>, total: u32, next: option<string> }
+
+    /// At most 200 books at a time. A cursor keeps its order for ten minutes even when books are added.
+    find: func(query: query, after: option<string>, limit: u32) -> result<page, failure>;
+    get: func(ids: list<book-id>) -> result<list<book>, failure>;
+}
+
+/// The plugin's own fields on a book, declared in its manifest: a number, choice, day, yes or no, or tags. Needs
+/// `fields`. People can sort and filter by them, and they go away with the plugin. A field is the same for everybody, or
+/// kept apart for each reader when the manifest says `"for": "reader"`.
+interface own-fields {
+    use types.{book-id, failure, value};
+
+    get: func(field: string, books: list<book-id>) -> result<list<option<value>>, failure>;
+    /// At most 500 at a time. None takes the value away.
+    put: func(field: string, values: list<tuple<book-id, option<value>>>) -> result<_, failure>;
+}
+
+/// Where the caller is in their books. Needs `reading:read`.
+interface reading {
+    use types.{book-id, failure};
+
+    enum state { not-started, reading, finished }
+
+    record standing {
+        book: book-id,
+        state: state,
+        percent: u8,
+        chapter: option<u32>,
+        started: option<s32>,
+        finished: option<s32>,
+        /// How long the rest takes at the caller's own pace.
+        minutes-left: option<u32>,
+    }
+
+    /// At most 200 books.
+    standings: func(books: list<book-id>) -> result<list<standing>, failure>;
+}
+
+/// The caller's highlights and notes. Needs `notes:read`; adding and changing need `notes:write`.
+interface marks {
+    use types.{book-id, failure, place};
+
+    record mark {
+        id: string,
+        place: place,
+        chapter: option<u32>,
+        /// At most 1,000 characters.
+        quote: string,
+        /// At most 4,000 characters.
+        note: option<string>,
+        made: s32,
+    }
+
+    record page { marks: list<mark>, next: option<string> }
+
+    all: func(book: option<book-id>, after: option<string>, limit: u32) -> result<page, failure>;
+    /// Joins the caller's notebook as a change of its own, so they can see and undo it.
+    note: func(place: place, note: string) -> result<string, failure>;
+}
+
+/// The words of a book the caller has read, and who and where is in them. Needs `passages:read`.
+interface passages {
+    use types.{book-id, failure, place};
+
+    record chapter { number: option<u32>, name: string, href: string, finished: bool }
+
+    /// Someone or somewhere named in what the caller has read. `seen` counts only that part.
+    record met { name: string, first: place, chapter: option<u32>, seen: u32, quote: string }
+
+    chapters: func(book: book-id) -> result<list<chapter>, failure>;
+    /// The chapter's text up to the caller's furthest place, at most 64 KiB from `offset`.
+    read: func(book: book-id, href: string, offset: u32) -> result<string, failure>;
+    people: func(book: book-id) -> result<list<met>, failure>;
+    places: func(book: book-id) -> result<list<met>, failure>;
+}
+
+/// Changes to how books are listed, always as a set a person can look at first and undo later. Needs `books:change` for
+/// details, covers, order in a series and joined copies, and `collections:change` for collections.
+interface changing {
+    use types.{book-id, failure};
+
+    variant change {
+        /// The book, the detail, and its new words. None gives back what the book's own file says.
+        detail(tuple<book-id, string, option<string>>),
+        /// A JPEG, PNG or WebP of at most 10 MiB.
+        cover(tuple<book-id, list<u8>>),
+        /// Adds the book to a collection, or takes it out.
+        collect(tuple<book-id, string, bool>),
+        /// The first is kept, and the others become copies of it.
+        join(tuple<book-id, list<book-id>>),
+        part(book-id),
+    }
+
+    enum outcome {
+        done,
+        /// A person set this detail by hand. Their words stay.
+        kept-yours,
+        gone,
+    }
+
+    /// Changes gathered but not made. Dropping it forgets them.
+    resource change-set {
+        constructor(reason: string);
+        /// At most 20,000 changes in a set.
+        add: func(change: change) -> result<_, failure>;
+        /// Makes them, and returns the set's id for undoing. From an action, the host shows a person the changes first
+        /// when they touch more than one book, and calls the job again after a yes.
+        make: func() -> result<string, failure>;
+        outcomes: func() -> list<outcome>;
+    }
+
+    /// Puts back what a set changed. What a person changed since stays.
+    undo: func(change-set: string) -> result<_, failure>;
+}
+
+/// What happened to books since the plugin last looked. Needs `books:read`. One row for each book however often it
+/// changed, kept for 90 days. A cursor older than that answers `changed`, and the plugin reads the library again.
+interface book-changes {
+    use types.{book-id, failure};
+
+    enum kind { added, details, file, taken-away }
+
+    record row { book: book-id, kinds: list<kind> }
+    record page { rows: list<row>, cursor: string, more: bool }
+
+    /// None starts from now.
+    since: func(cursor: option<string>, limit: u32) -> result<page, failure>;
+}
+
+// ---- Book files ----
+
+/// Reads a book's own file. Needs `files:read`, given by the admin only, because it reaches past anyone's place. A plugin
+/// with both this and the network shows that plainly before it is allowed. Protected books answer `not-allowed`.
+interface book-files {
+    use types.{book-id, failure};
+
+    record part { name: string, size: u64 }
+
+    /// The book as it was when opened. Dropping it closes the file.
+    resource opened {
+        format: func() -> string;
+        size: func() -> u64;
+        /// At most 64 KiB from `offset`.
+        read: func(offset: u64) -> result<list<u8>, failure>;
+        /// The files inside an EPUB or comic archive, unpacked by the host. At most 10,000.
+        parts: func() -> result<list<part>, failure>;
+        read-part: func(name: string, offset: u64) -> result<list<u8>, failure>;
+    }
+
+    open: func(book: book-id, format: option<string>) -> result<opened, failure>;
+}
+
+/// Makes a new book file. Needs `files:make`. The host packs it, checks it and adds it as a new copy. An existing file is
+/// never written to.
+interface book-making {
+    use types.{book-id, failure};
+
+    variant purpose {
+        /// A corrected copy, shown as another version of the book. Places and notes move when the text is the same.
+        corrected(book-id),
+        /// One book made from several, in this order.
+        joined(list<book-id>),
+        /// One of several made from this book.
+        piece-of(book-id),
+    }
+
+    resource maker {
+        constructor(format: string, purpose: purpose);
+        /// Copies a part of an opened book as it is, without passing its bytes through the plugin.
+        keep: func(book: book-id, name: string, called: string) -> result<_, failure>;
+        /// Adds to a part. At most 64 KiB at a time, 512 MiB for the book.
+        write: func(name: string, bytes: list<u8>) -> result<_, failure>;
+        detail: func(name: string, words: string) -> result<_, failure>;
+        finish: func() -> result<made, failure>;
+    }
+
+    record made {
+        book: book-id,
+        /// Notes and places that found no home in the new copy. The reader is told, and keeps them on the old one.
+        left-behind: u32,
+    }
+}
+
+/// Turns a kind of file WordPerch can't read into one it can, when the manifest lists it under `files`. Runs once for each
+/// file, without a caller, in steps.
+interface file-kinds {
+    use types.{failure};
+
+    record details {
+        title: option<string>,
+        authors: list<string>,
+        language: option<string>,
+        series: option<string>,
+        series-place: option<string>,
+    }
+
+    /// The file given to the plugin. It can read this one and no other.
+    resource given {
+        name: func() -> string;
+        size: func() -> u64;
+        read: func(offset: u64) -> result<list<u8>, failure>;
+    }
+
+    /// The readable book being made.
+    resource readable {
+        write: func(name: string, bytes: list<u8>) -> result<_, failure>;
+    }
+}
+
+interface file-reading {
+    use types.{failure};
+    use file-kinds.{details, given, readable};
+
+    variant step {
+        /// Come back with this note. At most 1 MiB in all, and 10 minutes for a file.
+        more(string),
+        done(details),
+    }
+
+    describe: func(kind: string, file: borrow<given>) -> result<details, failure>;
+    turn: func(kind: string, file: borrow<given>, into: borrow<readable>, note: string) -> result<step, failure>;
+}
+
+// ---- Doing things ----
+
+/// Actions on a book, several books, a series, an author, a passage or a finished chapter. The manifest gives each one's
+/// place, name, icon, form and what it needs. Chat and voice offer the same actions, and ask before one changes anything.
+interface actions {
+    use types.{book-id, failure, place, typed};
+
+    variant target {
+        books(list<book-id>),
+        series(string),
+        author(string),
+        passage(place),
+        chapter(place),
+    }
+
+    variant outcome {
+        /// Finished. The words are shown for a moment, at most 200 characters.
+        done(option<string>),
+        /// Goes on as a job with this note, and shows how far it is.
+        job(string),
+        /// Opens one of the plugin's pages.
+        page(tuple<string, string>),
+    }
+
+    run: func(action: string, target: target, typed: typed) -> result<outcome, failure>;
+}
+
+/// Long work as short repeated steps, so stopping and restarting the server costs one step. Each step gets five seconds.
+interface jobs {
+    use types.{failure};
+
+    record finding { book: string, words: string, href: option<string>, offset: option<u32> }
+
+    record progress { done: u32, total: option<u32>, says: option<string> }
+
+    variant step {
+        /// At most 1 MiB. Kept with the job.
+        more(tuple<string, progress>),
+        /// What was found, at most 1,000 rows. A person can open each at its place.
+        found(list<finding>),
+        done(option<string>),
+    }
+
+    go-on: func(job: string, note: string) -> result<step, failure>;
+    /// A person stopped it. Changes already made stay, and can be undone as a set.
+    stopped: func(job: string, note: string);
+}
+
+/// Work that runs on time for each reader who said yes, with that reader as the caller. Needs `reader-schedules`.
+interface reader-schedules {
+    use types.{failure};
+    tick: func(name: string) -> result<_, failure>;
+}
+
+/// A message to the caller. Needs `message`. One a day unless the reader allows more, three at most, none in their quiet
+/// hours. Every message has a way to pause what sent it.
+interface messages {
+    use types.{book-id, failure};
+    send: func(words: string, book: option<book-id>) -> result<_, failure>;
+}
+
+/// Asks the caller's own AI account. Needs `ai:ask`. It waits behind their chats and calls, and counts against the limit
+/// they set. Answers come back as rows of the named fields, checked by the host. When a row has both words and a quote, the
+/// host asks once more whether the quote alone says it, and drops the row if not. That counts as a second request.
+interface assistant {
+    use types.{failure, place};
+
+    enum kind {
+        words,
+        /// Must be found letter for letter in what was given. The host drops a row whose quote isn't.
+        quote,
+    }
+
+    record question {
+        about: list<place>,
+        want: string,
+        fields: list<tuple<string, kind>>,
+        /// At most 20.
+        most: u32,
+    }
+
+    record answer { rows: list<list<tuple<string, string>>>, dropped: u32 }
+
+    /// `not-set-up` when the reader has no AI account, and `later` when their limit is used up.
+    ask: func(question: question) -> result<answer, failure>;
+}
+
+// ---- Pages ----
+
+/// Pages of the plugin's own and what it adds to Home, a book's page, the end of a chapter and the TV's pause view. A page
+/// is the JSON tree of docs/v2.0/platform/plugin-ui.md, with the new parts of plugin-next.md.
+interface pages {
+    use types.{book-id, failure, typed};
+
+    enum screen { phone, wide, tv }
+
+    record request {
+        /// The page's own address after its name, such as a chosen year.
+        at: string,
+        book: option<book-id>,
+        screen: screen,
+        /// For a long list: where to go on.
+        after: option<string>,
+        language: string,
+    }
+
+    variant pressed {
+        /// Show this instead.
+        page(string),
+        /// Go to one of the plugin's pages.
+        go(tuple<string, string>),
+        /// Goes on as a job.
+        job(string),
+        nothing,
+    }
+
+    render: func(page: string, request: request) -> result<option<string>, failure>;
+    press: func(page: string, button: string, typed: typed, request: request) -> result<pressed, failure>;
+}
+
+/// Tells open screens that a page has something new. They ask for it again. At most once a second. Always linked.
+interface page-news {
+    changed: func(page: string);
+}
+
+// ---- Sending ----
+
+/// Places a book, list or note can go to: another reader, a folder, a printer, a service. The manifest gives each one's
+/// name, what it takes and what the person fills in.
+interface sending {
+    use types.{failure, typed};
+
+    /// What is being sent, already allowed for this person. The plugin reads this and nothing else.
+    resource parcel {
+        /// `epub`, `pdf`, `markdown`, `csv`, `html` and so on: one the destination takes.
+        format: func() -> string;
+        name: func() -> string;
+        size: func() -> u64;
+        read: func(offset: u64) -> result<list<u8>, failure>;
+    }
+}
+
+interface destinations {
+    use types.{failure, typed};
+    use sending.{parcel};
+
+    variant step {
+        more(tuple<string, u8>),
+        /// It arrived. The words say where, such as "In the folder To print".
+        done(string),
+    }
+
+    send: func(destination: string, choices: typed, parcel: borrow<parcel>, note: string) -> result<step, failure>;
+
+    /// How far someone got on a device that reports it. The host treats it as any device's place: it moves the reader's own
+    /// place only by the rules in offline.md, and asks when unsure.
+    record returned { book: string, percent: u8, at: s64 }
+    places: func(destination: string, choices: typed) -> result<list<returned>, failure>;
+}
+
+/// Writes files into a folder the admin chose for this. Needs `folders:write`. Only new files, or ones this plugin wrote.
+interface folder-writing {
+    use types.{failure};
+
+    resource writing {
+        write: func(bytes: list<u8>) -> result<_, failure>;
+        /// The file appears whole or not at all.
+        finish: func() -> result<_, failure>;
+    }
+
+    begin: func(folder: string, path: string) -> result<writing, failure>;
+    remove: func(folder: string, path: string) -> result<_, failure>;
+}
+
+// ---- Building blocks for helpers ----
+
+/// Something new for helpers to look at or work out. The manifest gives each block's name, its plain words in a sentence
+/// for each language, its fields and what it needs. A helper that uses one pauses when the plugin is turned off.
+interface blocks {
+    use types.{book-id, failure, value};
+
+    record row {
+        values: list<tuple<string, value>>,
+        /// The furthest place each row was made from. The host adds the places of everything the block was given.
+        reached: list<tuple<book-id, u32>>,
+    }
+
+    look: func(block: string, choices: list<tuple<string, value>>, limit: u32) -> result<list<row>, failure>;
+    work-out: func(block: string, rows: list<row>) -> result<list<row>, failure>;
+}
+
+// ---- Worlds ----
+
+/// Everything a plugin may ask for. Each one is linked only when its permission was given.
+world next-plugin {
+    import books;
+    import own-fields;
+    import reading;
+    import marks;
+    import passages;
+    import changing;
+    import book-changes;
+    import book-files;
+    import book-making;
+    import messages;
+    import assistant;
+    import page-news;
+    import folder-writing;
+}
+
+world actions-plugin { export actions; export jobs; }
+world reader-schedules-plugin { export reader-schedules; }
+world pages-plugin { export pages; }
+world file-reading-plugin { import file-kinds; export file-reading; }
+world destinations-plugin { import sending; export destinations; }
+world blocks-plugin { export blocks; }
