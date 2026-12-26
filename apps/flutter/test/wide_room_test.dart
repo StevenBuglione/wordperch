@@ -17,6 +17,14 @@ String _name(
 ).name;
 
 void main() {
+  test('large letters read as one page instead of two thin columns', () {
+    expect(WideRoom.readsInTwo(1000, null, 22), isTrue);
+    expect(WideRoom.readsInTwo(1194, null, 22), isTrue);
+    expect(WideRoom.readsInTwo(1194, null, 38), isFalse);
+    expect(WideRoom.readsInTwo(1440, null, 38), isFalse);
+    expect(WideRoom.readsInTwo(1920, null, 38), isTrue);
+  });
+
   test('a window from 600 points wide gets the wide pages', () {
     for (final browser in const [false, true]) {
       for (final (width, height) in const [

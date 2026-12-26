@@ -372,7 +372,10 @@ class _FrontLibraryState extends State<FrontLibrary> {
       ],
       null => [
         gap(10),
-        const _Waiting(),
+        if (displayOf(context).roomy)
+          const WideRow(_Waiting())
+        else
+          const _Waiting(),
         gap(28),
         LateWords(
           Center(
@@ -467,7 +470,7 @@ class _Waiting extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: context.words.commonLoading,
     child: TilePairs([
-      for (var i = 0; i < 4; i++)
+      for (var i = 0; i < (displayOf(context).roomy ? 3 : 4); i++)
         Container(
           height: 118,
           decoration: BoxDecoration(

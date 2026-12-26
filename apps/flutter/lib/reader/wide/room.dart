@@ -30,7 +30,7 @@ class WideRoom {
   bool get menuStarts => window >= _broad;
   bool get spreadBesideTalk => window >= _three;
 
-  static const _page = 510.0, _talkBelow = 300.0;
+  static const _page = 510.0, _talkBelow = 300.0, _line = 15;
 
   static bool talks(Size window) =>
       WideRoom(window.width).besides || window.height - _page >= _talkBelow;
@@ -52,6 +52,9 @@ class WideRoom {
     final outer = side * (page * .075).clamp(64, 120);
     return ((page - 2 * outer - gutter(page)) / 2).clamp(300, 590);
   }
+
+  static bool readsInTwo(double page, String? margins, double letters) =>
+      measure(page, 2, margins) >= _line * letters;
 
   static double edge(double width) => width >= 1000
       ? 56

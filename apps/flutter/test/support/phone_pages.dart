@@ -930,4 +930,5 @@ const unopened = <String, String>{
   'CollectionPage': _wide,
   '_Detail': _wide,
   'WideBook': _wide,
+  'WideNested': _wide,
 };

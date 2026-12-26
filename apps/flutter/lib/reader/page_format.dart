@@ -19,10 +19,19 @@ class PageFormat {
     final turns = pagesTurn(context, look);
     paragraphGap = look.paragraphGap ?? (d.mobile ? .9 : .82);
     continuous = !turns;
+    style = pageTextStyle(context, r);
+    scaler = MediaQuery.textScalerOf(context);
     columns = d.couch
         ? TvPages.beside(context, r)
         : d.roomy
-        ? turns && look.columns == 2 && PageSpread.of(context)
+        ? turns &&
+                  look.columns == 2 &&
+                  PageSpread.of(context) &&
+                  WideRoom.readsInTwo(
+                    d.w,
+                    look.get('margins'),
+                    scaler.scale(style.fontSize!),
+                  )
               ? 2
               : 1
         : turns && d.w >= 980 && look.columns == 2
@@ -48,12 +57,10 @@ class PageFormat {
         : d.narrow && look.get('margins') == null
         ? d.inset
         : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
-    style = pageTextStyle(context, r);
     spacing = d.couch || pageMeetsEdges(context) ? pageSpacing(r.look) : null;
     title = d.readerChrome
         ? chapterTitleStyle(style, tablet: d.panelLayout)
         : null;
-    scaler = MediaQuery.textScalerOf(context);
     maxWidth = d.couch
         ? TvPages.width(look, columns)
         : measure * columns + (columns - 1) * gutter + 2 * inset;
