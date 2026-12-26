@@ -6,6 +6,7 @@ pub mod contents;
 pub mod cover;
 pub mod ebooks;
 pub mod epub;
+pub mod film;
 pub mod fonts;
 pub mod helper;
 pub mod html;

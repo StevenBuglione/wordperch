@@ -67,6 +67,9 @@ pub enum Job {
         size: u32,
         output: PathBuf,
     },
+    FilmRead {
+        files: Vec<PathBuf>,
+    },
     CoverCheck {
         path: PathBuf,
     },
@@ -115,6 +118,9 @@ pub enum JobResult {
     Comic(crate::comic::ComicBook),
     ComicPage(crate::pdf::DrawnPage),
     Audio(crate::audio::Answer),
+    Films {
+        films: Vec<Option<crate::film::Film>>,
+    },
     Cover(crate::cover::Checked),
     Portrait {
         width: u32,
