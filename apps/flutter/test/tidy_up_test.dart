@@ -289,6 +289,69 @@ void main() {
     );
   });
 
+  testWidgets('what WordPerch joined can be separated, and undone', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    var apart = false;
+    http.Response? answer(http.BaseRequest request) {
+      final path = request.url.path.replaceFirst(RegExp('.*/admin/'), '');
+      if (path.startsWith('tidy')) return _Server._said(tidy(), 200);
+      if (!path.startsWith('works/')) return null;
+      if (request.method != 'GET') {
+        asked.add('${request.method} $path');
+        apart = request.method == 'POST';
+        return apart
+            ? _Server._said({'copy': 'c1', 'work': 'c1'}, 200)
+            : http.Response('', 204);
+      }
+      return _Server._said(
+        bookMatches(
+          links: [
+            if (!apart) linked('c1', 'The Brass Hour'),
+            linked('c2', 'Low Water', joined: 'Books'),
+          ],
+          decisions: [
+            if (apart)
+              {
+                'a': {...matchSide('w-c1'), 'title': 'The Brass Hour'},
+                'b': {...matchSide('c1'), 'title': 'The Brass Hour'},
+                'decision': 'different',
+                'decidedAt': 1767214900,
+              },
+          ],
+        ),
+        200,
+      );
+    }
+
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 3200),
+      path: const ['admin', 'libraries'],
+      replies: {'*': answer},
+      (tour) async {
+        expect(tester.widget<SettingsLine>(_line('Tidy up')).value, isNull);
+        await tour.tap('Tidy up');
+        expect(find.text('Joined by WordPerch'), findsOne);
+        expect(_detail(tester, 'The Brass Hour'), 'In Kavita and Books');
+        expect(_detail(tester, 'Low Water'), 'Twice in Books');
+        await tester.tap(
+          find.descendant(
+            of: _line('The Brass Hour'),
+            matching: find.text('Separate'),
+          ),
+        );
+        await tour.settle(30);
+        expect(asked, ['POST works/w-c1/copies/c1/split']);
+        expect(_detail(tester, 'The Brass Hour'), 'Kept apart');
+        await tour.tap('Undo');
+        expect(asked.last, startsWith('DELETE works/decisions/'));
+        expect(_detail(tester, 'The Brass Hour'), 'In Kavita and Books');
+      },
+    );
+  });
+
   testWidgets('a long list starts short and opens whole', (tester) async {
     final many = [
       for (var i = 0; i < 20; i++)

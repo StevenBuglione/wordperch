@@ -106,7 +106,6 @@ const plainFiles = [
   '$admin/person_ai.dart',
   '$admin/permissions.dart',
   '$admin/folders.dart',
-  '$admin/matches.dart',
   '$admin/slots.dart',
 ];
 

@@ -2,9 +2,9 @@
 <!-- Tidy up, for an admin: names that look like one author or series (#374). English is the source; see docs/contributing/translations.md. -->
 <resources>
     <string name="tidy_title">Poner en orden</string>
-    <string name="tidy_intro">Puede que estos nombres vayan juntos. Nada cambia hasta que tú lo digas, y puedes deshacer cada paso.</string>
+    <string name="tidy_intro">Puede que estos vayan juntos. Nada cambia hasta que tú lo digas, y puedes deshacer cada paso.</string>
     <string name="tidy_nothing">No hay nada que ordenar</string>
-    <string name="tidy_nothing_note">Aquí aparecen los nombres que parecen del mismo autor o de la misma serie.</string>
+    <string name="tidy_nothing_note">Aquí aparecen los libros, autores y series que parecen iguales.</string>
     <string name="tidy_only_spelling">Solo cambia cómo se escribe</string>
     <string name="tidy_also_written">También escrito %1$s</string>
     <string name="tidy_listed_twice">Aparece más de una vez</string>
@@ -37,6 +37,11 @@
     <string name="tidy_show_all">Mostrar los %1$s</string>
     <string name="tidy_changed">Algo cambió mientras tanto. Esta es la lista más reciente.</string>
     <string name="tidy_same_book">¿El mismo libro?</string>
+    <string name="tidy_by_itself">Unidos por WordPerch</string>
+    <string name="tidy_by_itself_note">Son el mismo archivo o tienen el mismo ISBN. Al separarlos se conservan los archivos, las notas y la lectura.</string>
+    <string name="tidy_in_both">En %1$s y %2$s</string>
+    <string name="tidy_in_one">Repetido en %1$s</string>
+    <string name="tidy_separate">Separar</string>
     <string name="tidy_why_file">Los archivos son idénticos.</string>
     <string name="tidy_why_isbn">El ISBN es el mismo.</string>
     <string name="tidy_why_title_author">El título y el autor coinciden.</string>

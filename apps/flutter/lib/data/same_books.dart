@@ -10,6 +10,7 @@ export 'api/models.g.dart'
         WorkMatches,
         WorkMatchesDecisionsItem,
         WorkMatchesDecisionsItemDecision,
+        WorkMatchesLinksItem,
         WorkMatchesSuggestionsItem,
         WorkMatchesSuggestionsItemReason;
 
@@ -21,7 +22,11 @@ extension UntidyParts on Untidy {
       if (!one.sameLibrary) one,
   ];
 
-  bool get empty => names.empty && pairs.isEmpty && books.decisions.isEmpty;
+  bool get empty =>
+      names.empty &&
+      pairs.isEmpty &&
+      books.links.isEmpty &&
+      books.decisions.isEmpty;
   int get open => names.suggestions.length + pairs.length;
 }
 
@@ -49,6 +54,9 @@ class SameBooks {
       _calls.decideDifferentWorks(
         body: WorkPair(a: a.work, b: b.work, same: same),
       );
+
+  Future<void> separate(WorkMatchesLinksItem one) =>
+      _calls.splitWorkCopy(work: one.work, copy: one.copy);
 
   Future<void> undo(WorkMatchesDecisionsItem one) =>
       _calls.reverseWorkDecision(a: one.a.work, b: one.b.work);

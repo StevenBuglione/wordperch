@@ -46,6 +46,42 @@ class SameBookRow extends StatelessWidget {
   );
 }
 
+class SameBookLinked extends StatelessWidget {
+  const SameBookLinked(this.books, this.one, this.live, {super.key});
+  final SameBooks books;
+  final WorkMatchesLinksItem one;
+  final LiveState<Untidy> live;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    return SettingsLine(
+      one.title,
+      detail: one.joined == one.library
+          ? w.tidyInOne(one.library)
+          : w.tidyInBoth(one.joined, one.library),
+      leading: MatchCover(
+        books.api,
+        MatchBook(work: one.work, title: one.title, library: one.library),
+        _small,
+      ),
+      trailing: MarketCapsule(
+        w.tidySeparate,
+        live.changing
+            ? null
+            : () => unawaited(
+                live.change(() async {
+                  await books.separate(one);
+                  return books.untidy();
+                }),
+              ),
+        about: one.title,
+        fill: Tones.of(context).ink.withValues(alpha: .1),
+      ),
+    );
+  }
+}
+
 class SameBookDone extends StatelessWidget {
   const SameBookDone(this.books, this.one, this.live, {super.key});
   final SameBooks books;

@@ -12,7 +12,6 @@ import 'package:wordperch_playground/reader/activity_page.dart';
 import 'package:wordperch_playground/reader/adding/batch.dart';
 import 'package:wordperch_playground/reader/admin/agent_access.dart';
 import 'package:wordperch_playground/reader/admin/household_devices.dart';
-import 'package:wordperch_playground/reader/admin/matches.dart';
 import 'package:wordperch_playground/reader/admin/permissions.dart';
 import 'package:wordperch_playground/reader/admin/provider_review.dart';
 import 'package:wordperch_playground/reader/admin/trusted_devices.dart';
@@ -883,7 +882,6 @@ final phonePages = <PhonePage>[
     ),
   ),
   PhonePage('Trusted devices', (t) => t.prefer(TrustedDevicesPage(t.api))),
-  PhonePage('Matching copies', (t) => t.show(LibraryMatches(t.api))),
   PhonePage(
     'A person’s permissions',
     (t) => t.panel(ReaderPermissions(t.api, 'user', 'A reader')),

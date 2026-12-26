@@ -164,6 +164,10 @@ class _Found extends StatelessWidget {
             _Some(title: tidyAsk(w, about), [
               for (final one in some) _line(context, one),
             ]),
+        if (all.books.links case final links when links.isNotEmpty)
+          _Some(title: w.tidyByItself, footer: w.tidyByItselfNote, [
+            for (final one in links) SameBookLinked(books, one, live),
+          ]),
         if (found.done.isNotEmpty || all.books.decisions.isNotEmpty)
           _Some(title: w.tidyDone, [
             for (final one in all.books.decisions)
@@ -198,9 +202,10 @@ class _Found extends StatelessWidget {
 }
 
 class _Some extends StatefulWidget {
-  const _Some(this.lines, {required this.title, this.action});
+  const _Some(this.lines, {required this.title, this.footer, this.action});
   final List<Widget> lines;
   final String title;
+  final String? footer;
   final Widget? action;
 
   @override
@@ -215,7 +220,7 @@ class _SomeState extends State<_Some> {
   Widget build(BuildContext context) {
     final lines = widget.lines;
     final whole = _all || lines.length <= _few + 1;
-    return SettingsGroup(title: widget.title, [
+    return SettingsGroup(title: widget.title, footer: widget.footer, [
       ...whole ? lines : lines.take(_few),
       if (!whole)
         ListAction(

@@ -2,9 +2,9 @@
 <!-- Tidy up, for an admin: names that look like one author or series (#374). English is the source; see docs/contributing/translations.md. -->
 <resources>
     <string name="tidy_title">Tidy up</string>
-    <string name="tidy_intro">These names may belong together. Nothing changes until you say so, and you can undo each step.</string>
+    <string name="tidy_intro">These may belong together. Nothing changes until you say so, and you can undo each step.</string>
     <string name="tidy_nothing">Nothing to tidy up</string>
-    <string name="tidy_nothing_note">Names that look like the same author or series show up here.</string>
+    <string name="tidy_nothing_note">Books, authors and series that look the same show up here.</string>
     <string name="tidy_only_spelling">Only the spelling differs</string>
     <string name="tidy_also_written">Also written %1$s</string>
     <string name="tidy_listed_twice">Listed more than once</string>
@@ -37,6 +37,11 @@
     <string name="tidy_show_all">Show all %1$s</string>
     <string name="tidy_changed">Something changed in the meantime. This is the newest list.</string>
     <string name="tidy_same_book">Same book?</string>
+    <string name="tidy_by_itself">Joined by WordPerch</string>
+    <string name="tidy_by_itself_note">They are the same file or have the same ISBN. Separating them keeps files, notes and places.</string>
+    <string name="tidy_in_both">In %1$s and %2$s</string>
+    <string name="tidy_in_one">Twice in %1$s</string>
+    <string name="tidy_separate">Separate</string>
     <string name="tidy_why_file">The files are identical.</string>
     <string name="tidy_why_isbn">The ISBN is the same.</string>
     <string name="tidy_why_title_author">Title and author are the same.</string>
