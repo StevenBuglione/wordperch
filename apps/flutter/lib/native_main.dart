@@ -371,7 +371,7 @@ class _NativeReader extends State<NativeReader> {
         ReaderStringsDelegate(),
         ...GlobalMaterialLocalizations.delegates,
       ],
-      theme: readerTheme(tones),
+      theme: readerTheme(tones, phone: !tv),
       builder: (_, child) => StyleScope(
         style,
         child: AccessibleInterface(
