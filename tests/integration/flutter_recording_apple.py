@@ -2,8 +2,9 @@
 
     python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES     # on the Mac
 
-The simulator's iOS must not be newer than Xcode's: the test runner never answers there (Xcode 26.6 with iOS 27.2). A
-second sound plays under the book, as music does. Both are generated tones, and the server is inside the app. No account
+It has not passed yet. macOS 27.3 doesn't let Xcode 26.6 start its test service (DTServiceHub, see "log show" for AMFI),
+so the test runner hangs before it connects, on iOS 26.5 and 27.2 alike. It needs an Xcode made for that macOS. A second
+sound plays under the book, as music does. Both are generated tones, and the server is inside the app. No account
 or real book is used. The copy of the app has its own bundle ID and is removed at the end. PICTURES gets what was seen.
 """
 from pathlib import Path
