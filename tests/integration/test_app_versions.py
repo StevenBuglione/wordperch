@@ -37,6 +37,8 @@ HANDLED = {
         (UPDATES, "an install this app has no word for shows the version alone"),
     "GET /api/v2/admin/server-update: answer ServerUpdate.whatsNew is needed but never sent":
         (UPDATES, "a server from before Updates shows its version and no button"),
+    "GET /api/v2/me/ai/tasks/events: answer AiTaskEvent.type may be changed, which the other side doesn't know":
+        ("apps/flutter/test/unknown_task_event_test.dart", "an event this app has no word for is skipped"),
     "POST /api/v2/admin/marketplace/{id}/get: request MarketplaceGet.receipt is refused": RECEIPTS,
     "POST /api/v2/admin/plugin-updates/{kind}/{id}/update: request MarketplaceGet.receipt is refused": RECEIPTS,
 }
