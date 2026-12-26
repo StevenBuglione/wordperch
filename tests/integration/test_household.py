@@ -175,6 +175,25 @@ class HouseholdTest(unittest.TestCase):
             stage()
         self.assertFalse((self.h["BUILDS"] / "230").exists())
 
+    def test_a_server_code_comes_from_the_program_that_runs_the_install(self):
+        answers = '#!/bin/sh\necho "$0 $*" > "$ASKED"\n'
+        asked = self.root / "asked"
+        (self.root / "start").write_text(answers)
+        (self.root / "start").chmod(0o700)
+        with patch.dict(os.environ, {"ASKED": str(asked)}):
+            self.h["recover"]()
+            self.assertEqual(f"{self.root}/start admin recover", asked.read_text().strip())
+            manager = self.root / "manager"
+            manager.write_text(answers)
+            manager.chmod(0o700)
+            with patch.dict(self.h["recover"].__globals__, taken=lambda: True), \
+                    patch.object(self.h["managed"], "command", lambda: manager):
+                self.h["recover"]()
+            self.assertEqual(f"{manager} admin recover", asked.read_text().strip())
+            (self.root / "start").write_text("#!/bin/sh\nexit 2\n")
+            with self.assertRaisesRegex(RuntimeError, "made no code"):
+                self.h["recover"]()
+
     def edit(self):
         with closing(sqlite3.connect(self.db)) as conn:
             conn.executescript("update reader_note set body='later'")

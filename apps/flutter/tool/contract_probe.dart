@@ -112,14 +112,14 @@ Future<void> _probe(Uri server, String id) async {
     final at = chapter.indexOf('lantern');
     final word = PickedWord.from(chapter, (start: at, end: at + 7))!;
     final lookup = WordLookup(api, user.id, id, copy.id, href, word);
-    final entry = await lookup.fetch();
+    final entry = await lookup.onServer();
     check(
       entry['definedBy'] == 'dictionary' &&
           word.savedBody(entry) == '(noun) A lamp in a protective case. #word',
       'dictionary and word marker',
     );
     check(
-      (await lookup.fetch('es'))['needsAccount'] == true,
+      (await lookup.onServer('es'))['needsAccount'] == true,
       'no unconfigured translation',
     );
     stage = 'position';

@@ -5,6 +5,7 @@ Decision record for [#100](https://github.com/StevenBuglione/wordperch/issues/10
 ## Decision
 
 - **What can be lent.** A reader can lend any book they open through their own access to another active reader of the same server. The borrower must be unable to open it themselves (`borrower_has_book`), and it must be within the borrower's own age limit (`loan_age_limit`), judged by [the library's rule and the book's own rating](library-identity.md#age-limits). Books a reader has borrowed can't be lent on.
+- **When the age limit says no.** The lender is told at once that the book is past the other reader's age limit, and no loan is made. If the borrower's limit or the book's rating changes later, the book leaves the borrower's Home and can't be opened. The loan itself runs on, so the book returns if the limit allows it again before the due day. The lender isn't told.
 - **How long.** A loan lasts **21 days**. The borrower can renew it **once**, for 21 more days from its due date (`loan_renewed` after that). A reader can have at most 20 loans out at once (`loan_limit`), and a book can be lent to a borrower only once at a time (`loan_exists`).
 - **How the borrower reads it.** The server opens the book through the **lender's** library account, as it does for the lender. The borrower never holds the lender's key or credentials. The borrower's own account is still checked on every open: a signed-out, deactivated or removed borrower gets nothing, and their own age limit applies.
 - **No copies.** A borrowed book can't be downloaded as an original (`download_denied`) or kept on a device, and the server keeps no offline access for it. An ended loan removes the borrower's offline access to the book.
@@ -21,7 +22,7 @@ Decision record for [#100](https://github.com/StevenBuglione/wordperch/issues/10
 
 - **Who is told.** Each loan has one line in each reader's Inbox, replaced as it changes: "Alice lent you Mara's Key", "Bob gave back Mara's Key", "Alice asked for Mara's Key back", "Your loan of Mara's Key has ended", "Mara's Key is back". These notes show even when the owner has turned off admin notices.
 - **The owner's switch.** Server admin → Settings → **Readers can lend books** (Your server → Libraries on a phone), `lending` in `/api/v2/admin/settings`. It's on by default. Turning it off ends every open loan and hides Lend in the book menu; turning it back on starts no old loans again.
-- **Several libraries (#186).** `book_loan.book_id` is the work ID (#90), the same ID the reader uses everywhere. A loan opens whichever library's copy the lender opens, so it keeps working when a work has copies in more than one library.
+- **Several libraries (#186).** `book_loan.book_id` is the work ID (#90), the same ID the reader uses everywhere. A loan opens whichever library's copy the lender opens, so it keeps working when a work has copies in more than one library. The borrower needs no link to that library: Home, notes and the Inbox take the book's title and author from the lender's copy.
 
 ## API
 
@@ -44,6 +45,9 @@ A borrowed book's detail has `loan` (`lender`, `dueAt`, `canRenew`). Home has a 
 ## Verification
 
 - The conformance suite's "a book is lent, and lending refuses in order" (`crates/conformance/src/suite/books.rs`) covers lending and its refusals with synthetic readers through a stand-in Kavita.
+- `crates/http/src/api/catalog/scheduled/tests/lending.rs` lends between two libraries: a borrower with no link to the lender's library sees the book on Home and gives it back, and the borrower's age limit holds, also when a rating changes later.
+- `crates/server/tests/large_library/ages.rs` checks that every list keeps to the borrower's limit.
 - `crates/library/tests/loans.rs` covers renewing once, ending when due, Inbox notes and the owner's switch, against the real schema.
 - `crates/store/tests/continuity.rs` checks that loans survive every upgrade.
-- `apps/flutter/test/reader_loans_test.dart` covers the book page's loan line and actions, and `saved_books_test.dart` that a borrowed book is never kept on the device.
+- `apps/flutter/test/book_menu_test.dart` and `book_menu_rows_test.dart` cover the menu's loan page and giving a book back, and `wide_book_test.dart` the loan line on the book page.
+- `tests/integration/flutter_loans.py` goes through lending, renewing, giving back and recalling in the web reader, and checks that a borrowed book can't be downloaded or kept on the device. It needs a browser, so it is run by hand.

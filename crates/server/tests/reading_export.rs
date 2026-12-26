@@ -175,8 +175,11 @@ fn print_two_chapters_in_one_file(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
         "INSERT INTO library_series(id) VALUES('tide');
          INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('e1', 'tide', 'x', 'v1');
-         INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
-         VALUES('e1', 'c1.xhtml', 0, 8, 5, 1, 1, 0), ('e1', 'c1.xhtml', 8, 99, 6, 1, 1, 0);",
+         INSERT INTO reading_resource(edition_id, href, text, sha256) VALUES('e1', 'c1.xhtml', 'One Two', 'h');
+         INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, title, starts, listed, words)
+         VALUES('e1', 'c1.xhtml', 0, 8, 5, 'Chapter 5: The Oiled Gate', 1, 1, 0), ('e1', 'c1.xhtml', 8, 99, 6, 'VI.', 1, 1, 0);
+         INSERT INTO reader_chapter_completion(principal_id, edition_id, href, completed_at, mode)
+         VALUES('ann', 'e1', 'c1.xhtml', 1772625600, 'listen');",
     )
 }
 
@@ -222,8 +225,14 @@ fn notes_export_as_markdown_and_json() {
     assert_eq!(
         unzipped[1].1,
         "# Notes and highlights\n\nExported for Ann from your WordPerch server.\n\n## A book no longer on the server\n\
-         \n> One\n> Two\n<!-- wordperch note n1 c1.xhtml 5-8 -->\n\nChapter 5. 2026-03-04. Added by Desk helper\n\nLovely #Quote\n\
+         \n> One\n> Two\n<!-- wordperch note n1 c1.xhtml 5-8 -->\n\nChapter 5: The Oiled Gate. 2026-03-04. Added by Desk helper\n\nLovely #Quote\n\
          \n> One\n> Two\n<!-- wordperch note n2 c1.xhtml 9-12 -->\n\nChapter 6. 2026-03-04\n"
+    );
+    let completed = &unzipped.iter().find(|(n, _)| n == "chapters.csv").unwrap().1;
+    assert!(completed.starts_with("book,chapter_file,completed,how,chapter\n"));
+    assert!(
+        completed.ends_with(",Listen,\"Chapter 5: The Oiled Gate; Chapter 6\"\n"),
+        "{completed}"
     );
     assert_eq!(
         unzipped.iter().find(|(n, _)| n == "ask.json").unwrap().1,
@@ -256,7 +265,7 @@ fn notes_export_as_markdown_and_json() {
     );
     assert_eq!(
         unzipped[0].1,
-        "---\nwordperch_id: n1\nwordperch_revision: 1\nbook: \"A book no longer on the server\"\nchapter: 5\nauthor: \"Desk helper\"\ntags: [quote]\n\
+        "---\nwordperch_id: n1\nwordperch_revision: 1\nbook: \"A book no longer on the server\"\nchapter: 5\nchapter_name: \"Chapter 5: The Oiled Gate\"\nauthor: \"Desk helper\"\ntags: [quote]\n\
          created: 2026-03-04\nupdated: 2026-03-05\n---\n\n> One\n> Two\n\nLovely #Quote\n"
     );
 
@@ -283,4 +292,40 @@ fn markdown_without_notes_says_so() {
         entries(&file.bytes),
         [("WordPerch/README.md".to_owned(), "No notes to export yet.\n".to_owned())]
     );
+}
+
+#[test]
+fn a_book_without_contents_counts_its_long_files() {
+    let (_dir, store) = store();
+    store
+        .write(|db| {
+            two_notes(db)?;
+            db.execute_batch(
+                "INSERT INTO library_series(id) VALUES('tide');
+                 INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('e1', 'tide', 'x', 'v1');",
+            )?;
+            for (href, length) in [("cover.xhtml", 20), ("c0.xhtml", 2000), ("c1.xhtml", 2000)] {
+                db.execute(
+                    "INSERT INTO reading_resource(edition_id, href, text, sha256) VALUES('e1', ?, ?, 'h')",
+                    params![href, "x".repeat(length)],
+                )?;
+            }
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+    let file = |options: Options| {
+        store
+            .read(|db| {
+                export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &options, export::Others::default())
+            })
+            .unwrap()
+    };
+    let notes = &entries(&file(Options::default()).bytes)[1].1;
+    assert_eq!(notes.matches("\nChapter 2. 2026-03-04").count(), 2, "{notes}");
+    let vault = entries(&file(options(json!({"format": "markdown"}))).bytes);
+    assert_eq!(
+        vault[0].0, "WordPerch/A book no longer on the server/Lovely.md",
+        "the file keeps the name it had, so exporting again adds no copy"
+    );
+    assert!(vault[0].1.contains("\nchapter_name: \"Chapter 2\"\n"));
 }

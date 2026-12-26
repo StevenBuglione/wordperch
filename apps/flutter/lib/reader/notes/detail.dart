@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
@@ -8,6 +7,7 @@ import '../../domain/note_facts.dart';
 import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
+import '../../ui/readable_text.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/wp_glyph.dart';
 import '../answers/prose.dart';
@@ -115,7 +115,7 @@ class NoteDetail extends StatelessWidget {
     final page = ReachTop(
       fades: !d.mobile,
       (context, status) => ColoredBox(
-        color: split
+        color: split || d.abreast
             ? Colors.transparent
             : d.mobile
             ? t.navigationCanvas
@@ -123,6 +123,54 @@ class NoteDetail extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) {
             final tiny = box.maxHeight < 120;
+            final named = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                text(
+                  note.book,
+                  tv ? 25 : 17,
+                  bold: true,
+                  lines: d.short ? 1 : 2,
+                ),
+                text(
+                  [
+                    if (note.location.isNotEmpty) note.location,
+                    kind,
+                  ].join(d.mobile ? ' · ' : '  ·  '),
+                  tv
+                      ? 21
+                      : d.mobile && d.w < 390
+                      ? 13
+                      : onPhone(context, 13, 14),
+                  color: muted,
+                  lines: 1,
+                ),
+                if (note.author.isNotEmpty)
+                  text(
+                    w.notesAddedBy(note.author),
+                    tv ? 21 : 14,
+                    color: muted,
+                    lines: 2,
+                    phone: PhoneText.second,
+                  ),
+                if (queue != null && queue.contains(note.id))
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: text(
+                      queue.conflict(note.id) == null
+                          ? w.notesWaitingToSync
+                          : w.notesChangedElsewhere,
+                      14,
+                      color: muted,
+                      lines: d.short ? 1 : 2,
+                      phone: PhoneText.second,
+                    ),
+                  ),
+              ],
+            );
             final heading = tiny
                 ? const SizedBox.shrink()
                 : Padding(
@@ -161,66 +209,10 @@ class NoteDetail extends StatelessWidget {
                             ),
                         if (split && note.note['bookId'] != null)
                           NoteCover(session, note, tv ? 48 : 42),
-                        Expanded(
-                          child: RidingTitle(
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 4,
-                              children: [
-                                text(
-                                  note.book,
-                                  tv ? 25 : 17,
-                                  bold: true,
-                                  lines: d.short ? 1 : 2,
-                                ),
-                                text(
-                                  [
-                                    if (note.location.isNotEmpty) note.location,
-                                    kind,
-                                  ].join(d.mobile ? ' · ' : '  ·  '),
-                                  tv
-                                      ? 21
-                                      : d.mobile && d.w < 390
-                                      ? 13
-                                      : onPhone(context, 13, 14),
-                                  color: muted,
-                                  lines: 1,
-                                ),
-                                if (note.author.isNotEmpty)
-                                  text(
-                                    w.notesAddedBy(note.author),
-                                    tv ? 21 : 14,
-                                    color: muted,
-                                    lines: 2,
-                                    phone: PhoneText.second,
-                                  ),
-                                if (note.elsewhere)
-                                  text(
-                                    w.notesAnchoredElsewhere,
-                                    tv ? 21 : 14,
-                                    color: muted,
-                                    lines: 2,
-                                    phone: PhoneText.second,
-                                  ),
-                                if (queue != null && queue.contains(note.id))
-                                  Semantics(
-                                    container: true,
-                                    liveRegion: true,
-                                    child: text(
-                                      queue.conflict(note.id) == null
-                                          ? w.notesWaitingToSync
-                                          : w.notesChangedElsewhere,
-                                      14,
-                                      color: muted,
-                                      lines: d.short ? 1 : 2,
-                                      phone: PhoneText.second,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        if (d.roomy)
+                          const Spacer()
+                        else
+                          Expanded(child: RidingTitle(named)),
                         if (d.mobile)
                           GlassSurface(
                             child: Row(
@@ -236,8 +228,26 @@ class NoteDetail extends StatelessWidget {
             return NoteTabs(
               session,
               note.note,
-              preview,
-              heading: heading,
+              d.abreast ? StudyMotion(preview) : preview,
+              heading: d.roomy && !tiny
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        heading,
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(pad, 12, pad, 14),
+                          child: Row(
+                            spacing: 14,
+                            children: [
+                              if (note.note['bookId'] != null)
+                                NoteCover(session, note, 42),
+                              Expanded(child: named),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : heading,
               inset: pad,
               reading: true,
               key: tabs,
@@ -246,7 +256,7 @@ class NoteDetail extends StatelessWidget {
         ),
       ),
     );
-    return d.mobile ? StudyMotion(page) : page;
+    return d.mobile && !d.abreast ? StudyMotion(page) : page;
   }
 }
 
@@ -275,14 +285,7 @@ class NoteContent extends StatelessWidget {
     required TextStyle style,
     bool heading = false,
   }) {
-    return Semantics(
-      container: true,
-      header: heading,
-      headingLevel: heading ? 2 : null,
-      excludeSemantics: kIsWeb,
-      label: kIsWeb ? value : null,
-      child: SelectableText(value, style: style),
-    );
+    return ReadableText(value, style: style, heading: heading);
   }
 
   Widget _formatted(String words, bool phone, double size) => SelectionArea(
@@ -473,6 +476,13 @@ class NoteContent extends StatelessWidget {
                   ).copyWith(fontStyle: FontStyle.italic),
                 ),
               ),
+          if (n.elsewhere)
+            text(
+              w.notesAnchoredElsewhere,
+              14 * k,
+              color: muted,
+              phone: PhoneText.second,
+            ),
           if (tags.isNotEmpty && !inlineTags)
             Wrap(spacing: 6, runSpacing: 6, children: tags),
           if (read != null || ask != null || (inlineTags && tags.isNotEmpty))

@@ -70,7 +70,9 @@ class _ExportHighlights extends State<ExportHighlights> {
       ),
       gap(12),
       Text(
-        '${widget.count} ${widget.filter.query.isEmpty ? '' : 'matching '}${widget.count == 1 ? 'highlight' : 'highlights'}',
+        widget.filter.query.isEmpty
+            ? context.words.notesHighlightsCount(widget.count, widget.count)
+            : context.words.notesHighlightsFound(widget.count, widget.count),
       ),
       for (final md in [true, false])
         ListTile(

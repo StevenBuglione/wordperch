@@ -52,6 +52,14 @@ permit (
 )
 when { principal.details };
 
+@id("readers-share-books")
+permit (
+  principal is WordPerch::Person in WordPerch::Role::"reader",
+  action == WordPerch::Action::"ShareBooks",
+  resource is WordPerch::Server
+)
+when { principal.upload && principal.details };
+
 @id("readers-use-ai")
 permit (
   principal is WordPerch::Person in WordPerch::Role::"reader",

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/activity.dart';
 import '../../data/api/models.g.dart' show HomeHighlight;
+import '../../domain/quotation.dart';
 import '../../domain/study_entry.dart' show withoutGaps;
 import '../../kit.dart';
 import '../../ui/whole_words.dart';
@@ -18,7 +19,7 @@ class MarkedLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
-    final quote = '“${withoutGaps(mark.quote).trim()}”';
+    final quote = inQuotes(withoutGaps(mark.quote).trim());
     final when = words.libraryMarkedIn(
       monthTitle(
         context,

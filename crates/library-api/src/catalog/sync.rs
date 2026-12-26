@@ -38,6 +38,7 @@ pub struct Finish<'a> {
 
 pub trait Sync<D: Db> {
     fn state(db: &D::Conn, principal: &str, connection: &str) -> Result<Option<SyncState>, D::Error>;
+    fn libraries(db: &D::Conn, principal: &str, connection: &str) -> Result<Option<Vec<String>>, D::Error>;
     fn ready(db: &D::Conn, principal: &str, connection: &str) -> Result<bool, D::Error>;
     fn browsable(db: &D::Conn, principal: &str, connection: &str, limit: Option<AgeLimit>) -> Result<bool, D::Error>;
     fn listed(

@@ -225,12 +225,32 @@ fn said(request: &TaskRequest, pieces: &[&str]) -> String {
     pieces.concat()
 }
 
+fn entity(told: &Value) -> Draft {
+    let said = |name: &str| told[name].as_str().unwrap_or_default().to_owned();
+    let citations = told["citations"].as_array().into_iter().flatten();
+    Draft::Entity {
+        name: said("name"),
+        role: said("role"),
+        description: said("description"),
+        facts: serde_json::from_value(told["facts"].clone()).unwrap_or_default(),
+        citations: citations
+            .map(|one| Citation {
+                passage: one["passage"].as_i64().unwrap(),
+                label: one["label"].as_str().unwrap().to_owned(),
+            })
+            .collect(),
+    }
+}
+
 fn draft(request: &TaskRequest, text: String) -> Draft {
     if request.prose {
         return Draft::Prose {
             text,
             reasoning: String::new(),
         };
+    }
+    if request.task == "xray" {
+        return entity(&serde_json::from_str(&text).unwrap());
     }
     Draft::Answer {
         title: "Mara".into(),
@@ -254,7 +274,7 @@ pub(in crate::api) fn entry(id: &'static str, prose: bool, script: &Arc<Script>,
             label: id.into(),
             recipient: "this test".into(),
             payer: "local".into(),
-            tasks: ["ask", "explain", "recap", "quiz"].map(capability).to_vec(),
+            tasks: ["ask", "explain", "recap", "quiz", "xray"].map(capability).to_vec(),
             cost: "Nothing".into(),
             data_handling: "Nothing leaves".into(),
             monogram: None,

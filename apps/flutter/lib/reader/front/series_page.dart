@@ -39,7 +39,7 @@ class SeriesFace extends StatelessWidget {
   Widget build(BuildContext context) {
     final order = SeriesOrder.of(series);
     final facts = seriesFacts(context, series, order);
-    final roomy = displayOf(context).roomy;
+    final roomy = displayOf(context).abreast;
     return ReachTop(
       heading: GroupTop(series.name),
       (context, status) => GroupLight(
@@ -49,7 +49,11 @@ class SeriesFace extends StatelessWidget {
           key: PageStorageKey(('front-series', series.id)),
           clipBehavior: Clip.none,
           padding: EdgeInsets.only(
-            top: roomy ? status + 22 : status - 36,
+            top: roomy
+                ? displayOf(context).short
+                      ? status + 2
+                      : status + 22
+                : status - 36,
             bottom: PhoneChrome.clearanceOf(context) + 24,
           ),
           children: roomy
@@ -89,9 +93,9 @@ class SeriesFace extends StatelessWidget {
     SeriesOrder order,
     List<FactCell> facts,
   ) {
-    final page = MediaQuery.sizeOf(context);
     final about = _about(context, order);
-    final room = page.width - 2 * WideRoom.side(page.width);
+    final room =
+        MediaQuery.sizeOf(context).width - 2 * WideRoom.sideOf(context);
     final said =
         ReadingSteps.roomToTell(context, room + 2 * UiEdge.page) &&
         order.ordered.any((v) => v.book?.id == series.summaryBook);
@@ -107,7 +111,7 @@ class SeriesFace extends StatelessWidget {
         CoverFan.fitting(
           session,
           order.front,
-          tall: WideOpening.coverHeight(page) * .8,
+          tall: WideOpening.coverHeight(context) * .8,
           wide: room * .45,
         ),
         facts.length < 2
@@ -117,7 +121,7 @@ class SeriesFace extends StatelessWidget {
                 children: [opening, gap(26), FactStrip(facts)],
               ),
       ),
-      gap(44),
+      gap(displayOf(context).short ? 26 : 44),
       if (about != null && !said) ...[WideRow(about), gap(30)],
       WideRow(_steps(order, tells: true)),
     ];

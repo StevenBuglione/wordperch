@@ -93,6 +93,24 @@ class ReadingFrame extends StatelessWidget {
   final List<PlayerAction> Function(BuildContext trigger)? extras;
   final Widget Function({ValueChanged<BuildContext>? display}) dock;
 
+  static const _copyKeys = [
+    SingleActivator(LogicalKeyboardKey.keyC, control: true),
+    SingleActivator(LogicalKeyboardKey.keyC, meta: true),
+  ];
+
+  KeyEventResult _copySelected(FocusNode _, KeyEvent event) {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    final inText =
+        focused?.findAncestorWidgetOfExactType<EditableText>() != null;
+    final asked = _copyKeys.any(
+      (keys) => keys.accepts(event, HardwareKeyboard.instance),
+    );
+    if (!asked || inText || r.copySelected?.call() != true) {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -126,6 +144,7 @@ class ReadingFrame extends StatelessWidget {
       child: Focus(
         focusNode: keys,
         autofocus: true,
+        onKeyEvent: pageMode ? _copySelected : null,
         child: r.focus && d.mobile
             ? ListenableBuilder(
                 listenable: r.turns,

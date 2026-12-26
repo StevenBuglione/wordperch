@@ -27,7 +27,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): Before accepting, run Explain with the key, and check "Accept how OpenRouter's free models use your text…" shows and nothing is sent. Open the disclosure, read its words and accept. Check the page shows the server's time.
 - #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): Run one free Explain on a synthetic book with `meta/muse-ember-1.1:free`. Check the answer quotes the passage, the receipt shows OpenRouter at USD 0, and OpenRouter's activity page lists one generation at USD 0 from the `meta` endpoint.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): In mobile Safari, check that an edge swipe and back and forward each move one step.
-- #103 (Keep each tab's place and make tapping the active tab return to its root or top): With VoiceOver, check that tapping the current tab announces "Library, top", and that swiping back works from a tab's root.
+- #103 (Keep each tab's place and make tapping the active tab return to its root or top): With VoiceOver, check that tapping the current tab says "Library, top", that tapping it from a book's page goes back and says "Library", and that swiping back works from a tab's root.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): On a disposable library, not the reading install, turn on Admin → AI and X-Ray → "Allow readers to connect their own Claude plan". Then sign in to Claude from Settings with your own plan.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): Run Explain with Claude on an approved highlight, cancel one mid-run, check a private book isn't offered, then sign out of Claude.
 - #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): On a disposable household, not the reading install, open an invitation link as a second reader, make their WordPerch account, connect that reader's own Kavita account and open a book. Note each step.
@@ -47,7 +47,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #93 (Cache books offline on the server and on devices): Check Keep on this device and the Available offline mark on covers.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): On Android 14 or later, check the predictive Back animation, and that Back steps through the app before leaving it.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): With TalkBack and Switch Access, check the back button.
-- #103 (Keep each tab's place and make tapping the active tab return to its root or top): With TalkBack, check the selected tab and "Library, top" are announced, and that Back at Home behaves.
+- #103 (Keep each tab's place and make tapping the active tab return to its root or top): With TalkBack, check that the selected tab is announced, that tapping it again says "Library, top", or "Library" from a book's page, and that Back at Home behaves.
 
 ## Android TV (BRAVIA) with its remote
 

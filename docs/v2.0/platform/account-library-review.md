@@ -21,7 +21,7 @@
 
 ## Privacy and review
 
-The signed-out reader uses [bundled covers and their attribution](../../../apps/flutter/assets/welcome/SOURCES.txt). A fresh installation does not publish covers from its libraries. The owner can explicitly enable the shared sign-in wall in server settings. Anyone who can reach the sign-in page can see that wall. Existing explicit choices survive upgrades.
+The signed-out reader uses [bundled covers and their attribution](../../../apps/flutter/assets/welcome/SOURCES.txt). A fresh installation does not publish covers from its libraries. The owner can explicitly enable the shared sign-in wall in server settings. Anyone who can reach the sign-in page can see that wall. It shows only covers of books that every reader of the server may open. Existing explicit choices survive upgrades.
 
 Build Studio with `tools/dev/flutter-review build`. Use the generated Studio app and its normal query parameters with synthetic data. Start with `?display=phone&scene=signin&state=independent` at 402 × 874.
 

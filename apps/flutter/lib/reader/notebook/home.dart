@@ -9,6 +9,7 @@ import '../../kit.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/title_search.dart';
 import '../components.dart';
+import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../note_review.dart';
@@ -125,7 +126,11 @@ class _NotesHomeState extends State<NotesHome> {
                     parent: BouncingScrollPhysics(),
                   ),
                   slivers: [
-                    SliverToBoxAdapter(child: SizedBox(height: 74 + status)),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: (displayOf(context).short ? 58 : 74) + status,
+                      ),
+                    ),
                     if (searching)
                       ...WideColumn.slivers(
                         context,
@@ -156,7 +161,10 @@ class _NotesHomeState extends State<NotesHome> {
               left: WideColumn.side(context),
               right: WideColumn.side(context),
               child: TitleSearch(
-                title: PhoneTitle(w.appTabNotes, landscape: false),
+                title: PhoneTitle(
+                  w.appTabNotes,
+                  landscape: displayOf(context).short,
+                ),
                 name: w.appTabNotes,
                 freshLabel: w.pagesNew,
                 fresh: () => widget.write(null),
@@ -186,6 +194,7 @@ class _NotesHomeState extends State<NotesHome> {
   }) {
     final w = context.words;
     final due = shelf.due.length;
+    final beside = displayOf(context).short && !giantText(context);
     return [
       if (shelf.unread)
         SliverToBoxAdapter(
@@ -199,16 +208,20 @@ class _NotesHomeState extends State<NotesHome> {
           ),
         ),
       if (book != null) ...[
-        SliverToBoxAdapter(
-          child: JournalCovers(
-            session,
-            books,
-            chosen: books.indexOf(book),
-            choose: (i) => setState(() => chosen = books[i].book),
-            open: widget.journal,
-          ),
-        ),
-        SliverToBoxAdapter(child: _said(context, home, book, empty: empty)),
+        if (beside)
+          SliverPadding(
+            padding: const EdgeInsets.only(bottom: 30),
+            sliver: SliverToBoxAdapter(
+              child: CoversBeside(
+                _covers(books, book, CoversBeside.across),
+                child: _said(context, home, book, empty: empty, beside: true),
+              ),
+            ),
+          )
+        else ...[
+          SliverToBoxAdapter(child: _covers(books, book, JournalCovers.large)),
+          SliverToBoxAdapter(child: _said(context, home, book, empty: empty)),
+        ],
       ],
       if (displayOf(context).roomy)
         ...WideColumn.slivers(context, [
@@ -318,6 +331,16 @@ class _NotesHomeState extends State<NotesHome> {
     ];
   }
 
+  JournalCovers _covers(List<BookNotes> books, BookNotes book, double wide) =>
+      JournalCovers(
+        session,
+        books,
+        chosen: books.indexOf(book),
+        choose: (i) => setState(() => chosen = books[i].book),
+        open: widget.journal,
+        wide: wide,
+      );
+
   static double _edge(BuildContext context) =>
       WideColumn.side(context, most: WideColumn.reading);
 
@@ -331,8 +354,10 @@ class _NotesHomeState extends State<NotesHome> {
     NotebookHome home,
     BookNotes book, {
     required bool empty,
+    bool beside = false,
   }) {
     final w = context.words;
+    final align = beside ? TextAlign.start : TextAlign.center;
     final tone = Tones.of(context);
     final worth = home.worth;
     final about = worth == null ? null : _bookOf(worth);
@@ -346,12 +371,14 @@ class _NotesHomeState extends State<NotesHome> {
     ].join(', ');
     final line = telling ? worth.text : book.title;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        _middle(context, UiEdge.page),
-        26,
-        _middle(context, UiEdge.page),
-        34,
-      ),
+      padding: beside
+          ? const EdgeInsets.only(right: UiEdge.page)
+          : EdgeInsets.fromLTRB(
+              _middle(context, UiEdge.page),
+              26,
+              _middle(context, UiEdge.page),
+              34,
+            ),
       child: Column(
         children: [
           AnimatedSwitcher(
@@ -365,11 +392,14 @@ class _NotesHomeState extends State<NotesHome> {
               SizedBox(
                 width: double.infinity,
                 child: Column(
-                  spacing: 10,
+                  spacing: beside ? 6 : 10,
+                  crossAxisAlignment: beside
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.center,
                   children: [
                     Text(
                       line,
-                      textAlign: TextAlign.center,
+                      textAlign: align,
                       style: type(
                         28,
                         book: !displayOf(context).mobile,
@@ -390,7 +420,7 @@ class _NotesHomeState extends State<NotesHome> {
                           : counted,
                       15,
                       height: 1.38,
-                      align: TextAlign.center,
+                      align: align,
                       color: tone.coverCaption,
                     ),
                   ],
@@ -404,12 +434,13 @@ class _NotesHomeState extends State<NotesHome> {
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: WrittenForYou(
+                align: align,
                 () => unawaited(
                   openPreference<void>(context, PhoneAiPage(session)),
                 ),
               ),
             ),
-          const SizedBox(height: 22),
+          SizedBox(height: beside ? 18 : 22),
           NotesPills(
             write: () => widget.write(book.book),
             writeLabel: w.pagesWrite,

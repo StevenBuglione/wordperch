@@ -162,7 +162,7 @@ class _FrontGroupsState extends State<FrontGroups> with Rereads<FrontGroups> {
     return [
       if (begun.isNotEmpty) ...[
         FrontHeading(context.words.libraryInProgress),
-        if (displayOf(context).roomy)
+        if (displayOf(context).abreast)
           WideTiles([
             for (final one in begun)
               OpenSeries(widget.session, one, () => _open(one), edge: 0),
@@ -173,7 +173,7 @@ class _FrontGroupsState extends State<FrontGroups> with Rereads<FrontGroups> {
             gap(12),
           ],
       ],
-      if (_listed && begun.isNotEmpty && displayOf(context).roomy) ...[
+      if (_listed && begun.isNotEmpty && displayOf(context).abreast) ...[
         gap(38),
         FrontHeading(context.words.libraryAllSeries),
       ] else
@@ -193,7 +193,7 @@ class _FrontGroupsState extends State<FrontGroups> with Rereads<FrontGroups> {
 
   bool get _listed {
     final all = groups;
-    if (authors || all == null || !displayOf(context).roomy) return true;
+    if (authors || all == null || !displayOf(context).abreast) return true;
     return _begun(all).length < all.length;
   }
 
@@ -244,7 +244,7 @@ class _FrontGroupsState extends State<FrontGroups> with Rereads<FrontGroups> {
   Widget build(BuildContext context) {
     final words = context.words;
     final title = authors ? words.libraryAuthors : words.librarySeries;
-    final onTop = widget.tab && displayOf(context).roomy;
+    final onTop = widget.tab && displayOf(context).abreast;
     final list = Builder(
       builder: (context) => LetteredList<CollectionRef>(
         heading: onTop

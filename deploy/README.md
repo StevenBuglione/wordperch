@@ -19,11 +19,23 @@ docker compose up --build -d --wait
 docker compose logs wordperch
 ```
 
-Open `http://127.0.0.1:8785` on the Docker host or forward its loopback port from a headless host. A server that nobody owns prints a setup link and code each time it starts, unless an earlier code still works. Open the link, or paste it into the phone app once the server has an HTTPS address. Run `docker compose exec wordperch wordperch admin claim` for another code without a restart. See [household setup](../docs/v2.0/platform/household-setup.md) for the steps on a phone and in a browser. Setup remembers where it stopped, and server admin shows a **Finish setting up** card until it is done. The code expires after 15 minutes, can be used once, and accepts ten failed guesses before requiring a new code. Keep it, and the log that shows it, private. After establishing the owner, use `docker compose exec wordperch wordperch admin recover` to recover the existing owner session. Using that recovery code revokes prior owner sessions. It preserves the owner's identity.
+Open `http://127.0.0.1:8785` on the Docker host or forward its loopback port from a headless host. A server that nobody owns prints a setup link and code each time it starts, unless an earlier code still works. Open the link, or paste it into the phone app once the server has an HTTPS address. Run `docker compose exec wordperch wordperch admin claim` for another code without a restart. See [household setup](../docs/v2.0/platform/household-setup.md) for the steps on a phone and in a browser. Setup remembers where it stopped, and server admin shows a **Finish setting up** card until it is done. The code expires after 15 minutes, can be used once, and accepts ten failed guesses before requiring a new code. Keep it, and the log that shows it, private. After establishing the owner, use `docker compose exec wordperch wordperch admin recover` to recover the existing owner session. That is the Docker command: [every kind of install has its own](#when-nobody-can-open-your-server). Using that recovery code revokes prior owner sessions. It preserves the owner's identity.
 
 The first start makes the [encryption key](../docs/v2.0/platform/household-setup.md#the-encryption-key) in its own volume, so keep a copy of it apart from your database backups.
 
 The application uses distinct named volumes for state and assets. Use local disk for the SQLite volume. If you change the host port, update `WORDPERCH_HOST_PORT` before starting Compose and open that port in the browser. The readiness endpoint is `/health/ready`, which Compose's health check polls with the image's busybox `wget`. For a setup problem, check `docker compose ps` and `docker compose logs wordperch`.
+
+## When nobody can open Your server
+
+Make a one-time code on the computer that runs the server and enter it in the app, under **Settings › I run this server**, or under **Can’t sign in?** on the sign-in page. It works for 15 minutes. The app shows the command for your install when the server knows how it was started, and all three when it doesn't.
+
+| How the server was installed | Command |
+| --- | --- |
+| [The installer](server-manager.md) | `wordperch admin recover` |
+| Docker Compose | `docker compose exec wordperch wordperch admin recover`, in the folder with the Compose file |
+| [The household's start script](household/README.md) | `./start admin recover` in the stable folder, or `./tools/release/household recover` from a checkout |
+
+A server that nobody owns yet needs `admin claim` in place of `admin recover`.
 
 ## Standalone accounts and books
 

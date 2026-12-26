@@ -147,8 +147,10 @@ pub fn cancel(db: &Transaction<'_>, id: &str, proof: &str) -> Result<()> {
 }
 
 pub fn list(db: &Connection, user: &str, now: i64) -> Result<Vec<Device>> {
-    let mut query =
-        db.prepare_cached("SELECT id,name,expires_at FROM display_device WHERE principal_id=? AND expires_at>? ORDER BY expires_at DESC,id")?;
+    let mut query = db.prepare_cached(
+        "SELECT id,name,expires_at FROM display_device WHERE principal_id=? AND expires_at>?
+         AND (last_active_at IS NOT NULL OR id NOT IN (SELECT id FROM display_pairing)) ORDER BY expires_at DESC,id",
+    )?;
     let rows = query.query_map(params![user, now], |row| {
         Ok(Device {
             id: row.get(0)?,

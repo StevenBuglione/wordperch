@@ -305,8 +305,12 @@ void toast(BuildContext context, String label, {NoticeAction? action}) {
     );
 }
 
-void toastUnseen(BuildContext context, String label) {
-  if (!displayOf(context).mobile) return toast(context, label);
+void toastUnseen(BuildContext context, String label) =>
+    displayOf(context).mobile
+    ? announce(context, label)
+    : toast(context, label);
+
+void announce(BuildContext context, String label) {
   unawaited(
     SemanticsService.sendAnnouncement(
       View.of(context),

@@ -2,6 +2,15 @@
 
 See the [current implementation, verification commands and rollback](intelligence/implementation.md) before using this plan. The browser reader is the Flutter web build in `apps/flutter`.
 
+**What was built instead · December 26, 2026.** This page is the plan of December 12, kept as history. Four of its choices were not built as written:
+
+| The plan says | The product does |
+| --- | --- |
+| The reader's personal runtime holds their secrets and sends their requests | The server does both. Each sign-in or key is in that reader's [credential vault](platform/credential-vault.md), and the provider's own program runs [in a sandbox](platform/agent-runtime.md) |
+| A connector on a personal computer, paired with the server | [Retired](intelligence/implementation.md#device-side-runtime-retired-2026-12-17). An admin installs an AI from the [marketplace](platform/plugin-marketplace.md), and each reader signs in from their own device |
+| **Allow once**, **Allow for this book** and **Stay local** before a first external use | None of the three. The reader connects an account, picks a model and accepts the provider's terms where it has some. **Keep this book private** keeps every model away from a book |
+| Local models as the first path | [Not supported](intelligence/implementation.md#local-models-retired) |
+
 **Proposal for WordPerch 2.0 · December 12, 2026**
 The baseline is the working tree on `codex/premium-reader` at `c117cdd`, including the pending reading and study changes. This is a delivery plan. Account controls have a private preview. No external reading provider is certified for release.
 

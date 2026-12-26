@@ -99,7 +99,7 @@ class _FocusFrameState extends State<FocusFrame> {
         ? style?.enabled('focusProgress') ?? true
         : style?.enabled('playerProgress', fallback: false) ?? false;
     final sentence = style?.enabled('sentence', fallback: false) ?? false;
-    final handset = mobile && !device.short;
+    final handset = mobile;
     final appearance = PhoneFocusStyle.of(context);
     final brightness = appearance?.profile.collection.brightness ?? 100;
     final paint = appearance?.paint;

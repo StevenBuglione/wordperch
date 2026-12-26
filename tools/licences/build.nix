@@ -71,7 +71,7 @@ in
 
   check = tree: "${pkgs.python3}/bin/python3 ${tool}/licences.py check ${tree}";
 
-  # The source that SOURCES.txt promises beside each bundle. Building this downloads about 130 MB of archives.
+  # The source that SOURCES.txt promises beside each bundle. Building this downloads about 150 MB of archives.
   sources = pkgs.runCommand "wordperch-bundle-sources" { } (''
     mkdir -p $out
   '' + lib.concatMapStrings (name: let one = package name; in ''

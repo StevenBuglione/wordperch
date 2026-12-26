@@ -6,6 +6,7 @@ import '../../data/catalog.dart';
 import '../../domain/last_words.dart';
 import '../../domain/study_entry.dart' show withoutGaps;
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/whole_words.dart';
 import '../front/author_page.dart';
 import '../front/held_by_tv.dart';
@@ -32,24 +33,45 @@ class WideOpening extends StatelessWidget {
   final BookAction? read, listen;
   final String? passage;
 
-  static double coverHeight(Size page) =>
-      page.height > page.width ? 372 : (page.height * .475).clamp(300.0, 470.0);
+  static double coverHeight(BuildContext context) {
+    final page = MediaQuery.sizeOf(context);
+    if (displayOf(context).short) return (page.height * .47).clamp(150, 230);
+    return page.height > page.width
+        ? 372
+        : (page.height * .475).clamp(300.0, 470.0);
+  }
+
+  static double gapBeside(BuildContext context) => large(context)
+      ? 52
+      : displayOf(context).short
+      ? 28
+      : 40;
+
+  static double above(BuildContext context) => large(context)
+      ? 22
+      : displayOf(context).short
+      ? 8
+      : 26;
 
   static bool large(BuildContext context) =>
+      !displayOf(context).short &&
       MediaQuery.sizeOf(context).width >= WideRoom.columns;
 
-  static double name(BuildContext context) => large(context) ? 46 : 38;
+  static double name(BuildContext context) => large(context)
+      ? 46
+      : displayOf(context).short
+      ? 28
+      : 38;
 
   @override
   Widget build(BuildContext context) {
-    final page = MediaQuery.sizeOf(context);
-    final side = WideRoom.side(page.width);
-    final height = coverHeight(page);
-    final large = page.width >= WideRoom.columns;
+    final side = WideRoom.sideOf(context);
+    final height = coverHeight(context);
+    final short = displayOf(context).short;
     return Padding(
-      padding: EdgeInsets.fromLTRB(side, large ? 22 : 26, side, 0),
+      padding: EdgeInsets.fromLTRB(side, above(context), side, 0),
       child: Row(
-        spacing: large ? 52 : 40,
+        spacing: gapBeside(context),
         children: [
           CoverButton(session, book, height, details),
           Expanded(
@@ -66,8 +88,8 @@ class WideOpening extends StatelessWidget {
                     builder: (context, _) => _words(
                       context,
                       box.maxWidth,
-                      large: large,
-                      tall: height,
+                      large: large(context),
+                      short: short,
                     ),
                   ),
                 ),
@@ -83,7 +105,7 @@ class WideOpening extends StatelessWidget {
     BuildContext context,
     double room, {
     required bool large,
-    required double tall,
+    required bool short,
   }) {
     final spot = session.readingSpot.value;
     final saved = spot?.book.id == book.id ? spot : null;
@@ -93,10 +115,8 @@ class WideOpening extends StatelessWidget {
         ? HomeOpening.standing(context, book, saved)
         : <String>[];
     final stopped = switch (passage) {
-      final words? when tv == null && share != null && share > 0 => lastWords(
-        withoutGaps(words),
-        said,
-      ),
+      final words? when !short && tv == null && share != null && share > 0 =>
+        lastWords(withoutGaps(words), said),
       _ => null,
     };
     final buttons = math.min(room, 330.0);
@@ -108,7 +128,7 @@ class WideOpening extends StatelessWidget {
           header: true,
           child: WholeWords(
             book.title,
-            large ? 46 : 38,
+            name(context),
             room: room,
             weight: FontWeight.w700,
             tracking: large ? -1.6 : -1.25,
@@ -136,12 +156,18 @@ class WideOpening extends StatelessWidget {
             color: Tones.of(context).ink.withValues(alpha: .86),
           ),
         ],
-        gap(large ? 28 : 24),
+        gap(
+          large
+              ? 28
+              : short
+              ? 16
+              : 24,
+        ),
         SizedBox(
           width: buttons,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
+            spacing: short ? 14 : 16,
             children: [
               if (share != null && share > 0) PlaceLine(share),
               if (read case final run?)

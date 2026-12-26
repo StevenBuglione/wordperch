@@ -28,7 +28,7 @@ class NotebookViews extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
-    if (d.mobile && !d.short && !inspect) {
+    if (d.mobile && !inspect) {
       return PageTop(
         heading: _PhoneTitle(
           highlights,

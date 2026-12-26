@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/browse.dart';
 import '../../domain/portrait_place.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/hold_menu.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/whole_words.dart';
@@ -98,7 +99,9 @@ class AuthorOpening extends StatelessWidget {
   };
 
   Widget _wide(BuildContext context, List<Widget> more, double size) => Padding(
-    padding: EdgeInsets.only(top: status + 22, bottom: 36),
+    padding: displayOf(context).short
+        ? EdgeInsets.only(top: status, bottom: 18)
+        : EdgeInsets.only(top: status + 22, bottom: 36),
     child: FrontBeside(
       switch (portrait.place) {
         PortraitPlace.across => _framed(context),
@@ -120,7 +123,11 @@ class AuthorOpening extends StatelessWidget {
 
   Widget _framed(BuildContext context) {
     final picture = author.portrait!;
-    final height = WideOpening.large(context) ? 300.0 : 240.0;
+    final height = WideOpening.large(context)
+        ? 300.0
+        : displayOf(context).short
+        ? 170.0
+        : 240.0;
     return _face(
       context,
       SizedBox(

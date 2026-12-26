@@ -1,26 +1,28 @@
 import 'package:uuid/uuid.dart';
 
+import '../domain/reading_models.dart';
 import '../domain/text_anchor.dart';
 import 'api.dart';
+import 'api/calls.g.dart';
 import 'api/models.g.dart' show WordLocation, WordRequest;
 
-const wordLanguages = {
-  'es': 'Spanish',
-  'fr': 'French',
-  'de': 'German',
-  'it': 'Italian',
-  'pt': 'Portuguese',
-  'nl': 'Dutch',
-  'sv': 'Swedish',
-  'pl': 'Polish',
-  'ru': 'Russian',
-  'ja': 'Japanese',
-  'zh': 'Chinese',
-  'ko': 'Korean',
-  'ar': 'Arabic',
-  'hi': 'Hindi',
-  'en': 'English',
-};
+const wordLanguages = [
+  'es',
+  'fr',
+  'de',
+  'it',
+  'pt',
+  'nl',
+  'sv',
+  'pl',
+  'ru',
+  'ja',
+  'zh',
+  'ko',
+  'ar',
+  'hi',
+  'en',
+];
 
 class PickedWord {
   const PickedWord._(this.text, this.range);
@@ -51,6 +53,8 @@ class PickedWord {
   }
 }
 
+typedef WordAccount = ({ReadingModel? model, bool private});
+
 class WordLookup {
   WordLookup(
     this.api,
@@ -63,11 +67,27 @@ class WordLookup {
   final Api api;
   final String reader, book, edition, href;
   final PickedWord word;
-  Future<Json> fetch([String? language]) {
+  Future<WordAccount> account() async {
+    final state = await ApiCalls(
+      api,
+    ).readerIntelligence(book: book, reader: reader);
+    final private = state.bookPrivate ?? false;
+    return (
+      private: private,
+      model: private ? null : ModelSettings.from(state).answering('word'),
+    );
+  }
+
+  Future<Json> onServer([String? language]) => _fetch('source', language);
+
+  Future<Json> from(ReadingModel model, [String? language]) =>
+      _fetch(model.id, language);
+
+  Future<Json> _fetch(String choice, [String? language]) {
     if (api.isDisplay) {
       throw UnsupportedError('Word lookup requires a reader session');
     }
-    if (language != null && !wordLanguages.containsKey(language)) {
+    if (language != null && !wordLanguages.contains(language)) {
       throw ArgumentError.value(language);
     }
     return api.get(
@@ -83,6 +103,7 @@ class WordLookup {
           end: word.range.end,
         ),
         operationId: const Uuid().v4(),
+        choice: choice,
         translateTo: language,
         define: language == null ? null : false,
       ).toJson(),

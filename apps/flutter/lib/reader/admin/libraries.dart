@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/marketplace.dart';
+import '../../ui/readable_text.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../market/part.dart';
@@ -273,7 +274,7 @@ class _Summary extends StatelessWidget {
         if (displayOf(context).readerChrome)
           _Location(library['location'] as String)
         else
-          SelectableText(library['location'] as String),
+          ReadableText(library['location'] as String),
     ],
   );
 }
@@ -308,10 +309,7 @@ class _LocationState extends State<_Location> {
           ),
         ),
         if (_open)
-          SelectableText(
-            widget.address,
-            style: type(15, color: tone.secondary),
-          ),
+          ReadableText(widget.address, style: type(15, color: tone.secondary)),
       ],
     );
   }

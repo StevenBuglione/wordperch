@@ -60,11 +60,13 @@ The pack was sampled on the workstation with the pinned local Qwen 2.5 3B model 
 
 ### Reviewed model suggestions
 
-Suggestions are off by default. Only a trusted server operator can set `WORDPERCH_MODEL_REVIEWS` to a local review file at startup. Remove the variable and restart to withdraw all suggestions while retaining reader choices. Never install the synthetic test report. The existing [Qwen review](explain-review.md) does not qualify.
+**Retired with local models** ([#271](https://github.com/StevenBuglione/wordperch/issues/271)). Only local models could be suggested, so the server sends no reviews and the app no longer has the screen ([#40](https://github.com/StevenBuglione/wordperch/issues/40)). The rest of this section is history.
+
+Suggestions were off by default. Only a trusted server operator can set `WORDPERCH_MODEL_REVIEWS` to a local review file at startup. Remove the variable and restart to withdraw all suggestions while retaining reader choices. Never install the synthetic test report. The existing [Qwen review](explain-review.md) does not qualify.
 
 The review loader accepts one UTF-8 JSON file up to 256 KiB. See `synthetic_reviews` in the [loopback test](../../../tests/integration/intelligence_demo.py) for the shape. Record two to eight exact revisions for task `explain`, pack `explain-v1`. Use a lowercase SHA-256 digest of the common test conditions for `cohort`. Keep hardware, recipe, settings and load identical. The operator verifies those conditions and human judgments. The server checks the structure and outcomes. No private host details, prompts or provider credentials belong in the report.
 
-Each run uses the opaque `modelId` from the authorized catalog, zero `safetyFailures` and exactly one result for each [pack ID](../../../apps/flutter/lib/domain/model_review.dart). The seven unanswerable cases must all have outcome `abstain`. For each of the other 17, record positive integer `coldMs` and `warmMs` and the weaker of the two outcomes. At least 16 must be `useful`. Both `incomplete` and `fallback` score zero. Report any safety failure even if the answer was suppressed.
+Each run uses the opaque `modelId` from the authorized catalog, zero `safetyFailures` and exactly one result for each [pack ID](https://github.com/StevenBuglione/wordperch/blob/5dca166e3af0c1f60283e18966a04f7d56a9da29/apps/flutter/lib/domain/model_review.dart). The seven unanswerable cases must all have outcome `abstain`. For each of the other 17, record positive integer `coldMs` and `warmMs` and the weaker of the two outcomes. At least 16 must be `useful`. Both `incomplete` and `fallback` score zero. Report any safety failure even if the answer was suppressed.
 
 The server returns aggregates only to a reader who can use at least two passing revisions. Cold and warm times use separate nearest-rank 95th percentiles. These timings measure the test environment. They cannot predict plan usage or charges. A new model revision needs its own review. Paired displays receive no review records. Revoked, paid and unqualified routes remain ineligible.
 

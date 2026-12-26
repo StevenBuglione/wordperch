@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import 'agent_downloads.dart';
 import 'common.dart';
@@ -163,7 +164,7 @@ class _RegistryState extends State<_Registry> {
   @override
   Widget build(BuildContext context) => panel([
     text(widget.registry['label'] as String, 17, bold: true),
-    SelectableText(widget.registry['url'] as String),
+    ReadableText(widget.registry['url'] as String),
     for (final key in items(widget.registry, 'keys'))
       Text('${key['id']} · ${dateAt(context, key['addedAt'] as int?)}'),
     actions([

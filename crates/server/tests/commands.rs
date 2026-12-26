@@ -48,7 +48,8 @@ impl Install {
             .env_remove("WORDPERCH_KEY_FILE")
             .env("WORDPERCH_STATE_DIR", self.state())
             .env("WORDPERCH_ASSETS_DIR", self.root.join("assets"))
-            .env("WORDPERCH_PORT", "not a port");
+            .env("WORDPERCH_PORT", "not a port")
+            .env("WORDPERCH_MANAGED", "1");
         if let Some(key) = key {
             command.env("WORDPERCH_KEY_FILE", key);
         }
@@ -123,7 +124,7 @@ fn claim_and_recover_print_a_code_for_the_state_they_fit() {
     let install = Install::new();
     install.refused(
         &["admin", "recover"],
-        "This installation has no owner. Use admin claim.",
+        "This server has no owner yet. Use `wordperch admin claim`.",
     );
     assert!(
         install.state().join("wordperch.sqlite3").is_file(),
@@ -134,7 +135,10 @@ fn claim_and_recover_print_a_code_for_the_state_they_fit() {
     assert!(code.ends_with('\n'));
     let db = Connection::open(install.state().join("wordperch.sqlite3")).unwrap();
     db.execute("UPDATE installation SET owner='Fixture Owner'", []).unwrap();
-    install.refused(&["admin", "claim"], "An owner already exists. Use admin recover.");
+    install.refused(
+        &["admin", "claim"],
+        "An owner already exists. Use `wordperch admin recover`.",
+    );
     assert_eq!(install.ok(&["admin", "recover"]).trim().len(), 43);
     let audit: Vec<String> = db
         .prepare("SELECT action FROM installation_audit ORDER BY id")
@@ -199,7 +203,7 @@ fn link_gives_a_new_server_a_code_and_a_finished_one_its_address() {
 fn appoint_opens_one_phone_and_prints_nothing_secret() {
     let install = Install::new();
     let appoint = &["admin", "appoint"];
-    install.refused(appoint, "This installation has no owner. Use admin claim.");
+    install.refused(appoint, "This server has no owner yet. Use `wordperch admin claim`.");
     let db = Connection::open(install.state().join("wordperch.sqlite3")).unwrap();
     db.execute("UPDATE installation SET owner='Fixture Owner'", []).unwrap();
     install.refused(
@@ -411,7 +415,10 @@ fn the_servers_own_records_are_written_to_one_private_file_and_deleted() {
 fn password_changes_the_admins_password_and_keeps_every_device() {
     let install = Install::new();
     let password = &["admin", "password"];
-    install.refused(password, "No single account to change. Run admin password <username>.");
+    install.refused(
+        password,
+        "No single account to change. Run `wordperch admin password <username>`.",
+    );
     let db = Connection::open(install.state().join("wordperch.sqlite3")).unwrap();
     db.execute_batch(
         "INSERT INTO library_reader(id,name,key_ciphertext,active,key_in_vault) VALUES('r1','Ada',x'01',1,1),('r2','Bo',x'01',1,1);

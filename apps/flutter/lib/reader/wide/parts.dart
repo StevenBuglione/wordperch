@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/top_row.dart';
 import '../phone_chrome.dart';
@@ -15,18 +16,19 @@ class WideTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final side = WideRoom.side(MediaQuery.sizeOf(context).width);
+    final side = WideRoom.sideOf(context);
+    final short = displayOf(context).short;
     return Padding(
       padding: EdgeInsets.fromLTRB(side, 6, side, 3),
       child: BarRow(
-        height: TopRow.height(context),
+        height: TopRow.height(context, landscape: short),
         title: const SizedBox.shrink(),
         large: RidingTitle(
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Semantics(
               header: true,
-              child: PhoneTitle(title, landscape: false),
+              child: PhoneTitle(title, landscape: short),
             ),
           ),
         ),
@@ -63,7 +65,9 @@ class WideRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final side = WideRoom.side(MediaQuery.sizeOf(context).width) - UiEdge.page;
+    final side = displayOf(context).abreast
+        ? WideRoom.sideOf(context) - UiEdge.page
+        : 0.0;
     return Padding(
       padding: EdgeInsetsDirectional.only(start: side, end: bleeds ? 0 : side),
       child: Measured(child),
@@ -189,7 +193,7 @@ class FrontBeside extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final side = WideRoom.side(width);
+    final side = WideRoom.sideOf(context);
     final shown = picture;
     return Padding(
       padding: EdgeInsetsDirectional.only(

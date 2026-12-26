@@ -4,6 +4,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/kit.dart' show Press;
 import 'package:wordperch_playground/reader/answers/answer.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/composer/desk.dart';
@@ -195,6 +196,45 @@ void main() {
       chat.server.replay = null;
       await chat.pass(600);
       expect(chat.line, startsWith('Stopped after 2 s'));
+    });
+  });
+
+  testWidgets('a step says what was looked for and what came back', (
+    tester,
+  ) async {
+    await chatting(tester, (chat) async {
+      await chat.ask('steps', until: 2250);
+      await chat.pass(600);
+      await chat.open();
+      final rows = find.byType(StepRow);
+      expect(rows, findsOneWidget);
+      for (final told in ['Searched the book for “second map”', '2 matches']) {
+        expect(
+          find.descendant(of: rows, matching: find.text(told)),
+          findsOneWidget,
+        );
+      }
+      expect(
+        find.descendant(of: rows, matching: find.byType(Press)),
+        findsNothing,
+      );
+    });
+  });
+
+  testWidgets('thinking and steps stand in the order they happened', (
+    tester,
+  ) async {
+    await chatting(tester, (chat) async {
+      await chat.ask('thinking', until: 7600);
+      await chat.open();
+      final places = [
+        chat.words('Jory says there were two sheets'),
+        find.text('Read chapter 1'),
+        find.text('Read chapter 2'),
+        chat.words('The corner where her mother'),
+      ].map(chat.topOf).toList();
+      expect(places, [...places]..sort());
+      expect(places.toSet(), hasLength(4));
     });
   });
 

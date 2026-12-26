@@ -33,17 +33,10 @@ class ReadingModel {
   final String id, label, service, destination, billing;
   final bool ready;
   final List<String> tasks;
-  bool get server =>
-      service == 'Ollama' &&
-      id.startsWith('local:') &&
-      id.length > 6 &&
-      destination == 'local' &&
-      billing == 'local';
   bool supports(String task) {
     if (!ready || !readingTasks.containsKey(task) || !tasks.contains(task)) {
       return false;
     }
-    if (server) return true;
     return account &&
         (programPayers.contains(billing) ||
             _accountPayers.contains((destination, billing)));
@@ -61,16 +54,12 @@ class ModelSettings {
       settings = value.settings ?? const wire.IntelligencePreferences(),
       models = [...?value.models?.map(ReadingModel.new)],
       automatic = value.automaticModelId,
-      reviews = value.reviews ?? const [],
       usage = value.usage,
-      recent = value.recent ?? const [],
-      localState = value.localState ?? 'unconfigured';
+      recent = value.recent ?? const [];
   final int revision;
   final wire.IntelligencePreferences settings;
   final List<ReadingModel> models;
   final String? automatic;
-  final String localState;
-  final List<wire.ModelReview> reviews;
   final List<wire.ModelReceipt> recent;
   final wire.UsageSummary? usage;
   bool get freeOnly => settings.openRouterFreeOnly;
@@ -93,6 +82,18 @@ class ModelSettings {
                 accounts.firstOrNull ??
                 ready.firstOrNull)
             ?.id;
+  }
+
+  ReadingModel? answering(String task) {
+    final chosen = switch (tasks[task] ?? 'inherit') {
+      'inherit' => defaultModel,
+      final id => id,
+    };
+    final model = find(chosen == 'auto' ? autoId : chosen);
+    if (model?.supports(task) ?? false) return model;
+    return chosen == 'auto'
+        ? models.where((m) => m.account && m.supports(task)).firstOrNull
+        : null;
   }
 
   bool get rankFavorites => settings.rankFavorites;
@@ -142,7 +143,7 @@ class ModelSettings {
 
   Json useAll(String id) {
     final model = find(id);
-    if (model == null || !model.usable || model.server) {
+    if (model == null || !model.usable) {
       throw const ApiFailure(400, 'model_unavailable');
     }
     return {

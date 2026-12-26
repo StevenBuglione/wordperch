@@ -1,5 +1,7 @@
 use super::*;
 
+mod described;
+
 #[test]
 fn routes_are_matched_by_path_and_method() {
     let post = &Method::POST;

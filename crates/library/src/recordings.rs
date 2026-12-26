@@ -75,7 +75,7 @@ fn heard_in(
          CROSS JOIN audiobook_recording r ON r.id=p.recording_id
          CROSS JOIN library_copy c ON c.connection_id='native-folders' AND c.upstream_chapter=r.audiobook_id
          CROSS JOIN catalog_book b ON b.copy_id=c.id
-         WHERE p.principal_id=?1 {of} AND {} ORDER BY p.saved_at,p.recording_id",
+         WHERE p.principal_id=?1 {of}{} ORDER BY p.saved_at,p.recording_id",
         opened_by(within)
     );
     let args: Vec<&str> = std::iter::once(principal).chain(book).collect();

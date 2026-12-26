@@ -6,8 +6,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"
 import sealed_tests  # noqa: E402,F401
 import json
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import licences  # noqa: E402
@@ -76,6 +78,48 @@ class Sources(unittest.TestCase):
     def test_an_address_people_cant_open_stops_the_build(self):
         with self.assertRaisesRegex(licences.Missing, "an address people can open"):
             licences.sources(PACKAGES | {"glib": PACKAGES["glib"] | {"urls": ["mirror://other/glib"]}}, "1")
+
+
+class Archive(Folder):
+    GNU = ("gcc", "glib", "glibc", "graphite2")
+
+    def setUp(self):
+        super().setUp()
+        for name in self.GNU:
+            self.put(f"sources/{name}/{name}.tar.xz", name)
+        self.put("sources/glibc/patches/a.patch")
+        self.out = self.root / "out.tar"
+
+    def pack(self, **more):
+        licences.archive(self.root / "sources", "1.2.3", self.out, **more)
+        return self.out.read_bytes()
+
+    def test_it_holds_every_promised_source_and_is_the_same_each_time(self):
+        with patch.object(licences, "unsettled", list):
+            self.assertEqual(self.pack(), self.pack())
+        with tarfile.open(self.out) as packed:
+            names = packed.getnames()
+        self.assertEqual([f"wordperch-1.2.3-sources/{name}/{name}.tar.xz" for name in self.GNU],
+                         [name for name in names if name.endswith(".xz")])
+        self.assertIn("wordperch-1.2.3-sources/glibc/patches/a.patch", names)
+
+    def test_a_source_that_is_missing_or_empty_stops_it(self):
+        self.put("sources/glibc/glibc.tar.xz", "")
+        (self.root / "sources/glibc/patches/a.patch").unlink()
+        with self.assertRaisesRegex(licences.Missing, "glibc is missing or empty"):
+            self.pack(draft=True)
+        self.put("sources/zlib/zlib.tar.xz")
+        with self.assertRaisesRegex(licences.Missing, "not gcc, glib, glibc, graphite2, zlib"):
+            self.pack(draft=True)
+
+    def test_an_older_text_or_a_missing_copyright_line_keeps_it_from_being_published(self):
+        library = {"glibc": {"version": "2.44", "read": "2.39"}, "zlib": {"version": "1", "read": "1"}, "icu": {"version": "7"}}
+        followed = f"About\n{licences.RULE}\nOne - https://a\nCopyright (c) 2025 A\n{licences.RULE}\nTwo - https://b\nThe copyright notice\n"
+        with patch.object(licences, "parts", lambda: {"library": library}), patch.object(licences, "text", lambda _: followed):
+            self.assertEqual(["the licence text of glibc is from 2.39, and the bundle has 2.44",
+                              "Two has no copyright line in tools/licences/texts/followed.txt"], licences.unsettled())
+            with self.assertRaisesRegex(licences.Missing, "can't be published yet"):
+                self.pack()
 
 
 class Crates(Folder):

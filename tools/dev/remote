@@ -48,7 +48,9 @@ from pathlib import Path
 
 REPO = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], text=True, capture_output=True, check=True).stdout.strip())
 INVENTORY = Path(os.environ.get("WORDPERCH_MACHINES", Path.home() / ".config/wordperch/machines.toml"))
-SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
+# A connection that has been silent for five minutes is lost, whatever this computer's own SSH settings say. A shorter
+# drop only makes the job's output late.
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=20"]
 
 
 def _load(path):
@@ -273,6 +275,11 @@ def execute(name, m, remote, stdin=None, wait=True):
                 tunnel.wait()
 
 
+def frees(command):
+    """Whether this command only makes room, so that it also runs on a machine that is short of it."""
+    return command[:2] == ["python3", "tools/release/ios-folders"]
+
+
 def room(name, m):
     # A full disk breaks whatever else the machine runs, so refuse work below the listed margin.
     need = m.get("min_free_gb", 25)
@@ -397,7 +404,8 @@ def run(arg):
                  "Run it on a machine with the build role.")
     target, base = place(m)
     where = f"{base}/{REPO.name}"
-    room(arg.machine, m)
+    if not frees(command):
+        room(arg.machine, m)
     far, over = (f"{target}:", ["-e", " ".join(SSH)]) if target else ("", [])
     files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO,
                            capture_output=True, check=True).stdout

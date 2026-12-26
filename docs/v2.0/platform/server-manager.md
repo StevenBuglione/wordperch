@@ -53,9 +53,22 @@ The agent programs are static Go for both processors. The server has Mozilla's r
 
 `tools/release/bundle` runs the last check on the finished folder, web reader included, just before it packs. `tools/licences/test_licences.py` breaks each rule once.
 
-After an update of nixpkgs, compare the named library's licence with its text in `tools/licences/texts` and write the new version in `parts.toml`. When code is ported from another project, add that project to `texts/followed.txt`. No check can notice that by itself.
+After an update of nixpkgs, compare the named library's licence with its text in `tools/licences/texts` and write the new version in `parts.toml`. When the text still comes from another version of the library, `read` there says which. When code is ported from another project, add that project to `texts/followed.txt`. No check can notice that by itself.
 
-`SOURCES.txt` promises `wordperch-<version>-sources.tar` wherever a bundle is offered. `nix build .#wordperch-bundle-sources` gathers what goes in it. A release has to publish that archive beside its bundles.
+`SOURCES.txt` promises `wordperch-<version>-sources.tar` wherever a bundle is offered. `tools/release/bundle-sources` makes it, the same bytes each time, and a release has to publish it beside its bundles. `--list` shows what it would download without doing so. It stops while something about the notices still has to be put right, and names it: a text read from another version, or a project without its copyright line. `--draft` makes the archive anyway, to try it. A bundle for your own server doesn't wait for this.
+
+It holds the exact sources of these four, whose checksums are pinned in nixpkgs, and the changes nixpkgs makes to them:
+
+| For | From | Size |
+| --- | --- | --- |
+| gcc 16.2.0 | [mirrorservice.org](https://mirrorservice.org/sites/sourceware.org/pub/gcc/releases/gcc-16.2.0/gcc-16.2.0.tar.xz) | 107.2 MB |
+| glibc 2.44 | [ftpmirror.gnu.org](https://ftpmirror.gnu.org/glibc/glibc-2.44.tar.xz) | 20.6 MB |
+| graphite2 1.3.15 | [github.com/silnrsi/graphite](https://github.com/silnrsi/graphite/releases/download/1.3.15/graphite2-1.3.15.tgz) | 13.7 MB |
+| glib 2.88.3 | [download.gnome.org](https://download.gnome.org/sources/glib/2.88/glib-2.88.3.tar.xz) | 5.8 MB |
+
+`ftpmirror.gnu.org` always sends you on to one of GNU's mirrors, so the file comes from another address each time. The pinned checksum decides whether it is the right one.
+
+On December 26, 2026 their licence texts, and pcre2's, were taken from these exact releases. `gcc.txt` and `glib.txt` start with the general terms and then repeat, word for word, every notice in the files the libraries are built from that has terms of its own. `glibc.txt`, `graphite2.txt` and `pcre2.txt` are the licence files of the releases.
 
 Sizes on December 24, 2026: the x86-64 bundle is 127 MB, and about 361 MB unpacked with the manager. The day before it was 86 MB. Three parts explain the difference: the letters of scripts Inter and Newsreader don't have ([#351](https://github.com/StevenBuglione/wordperch/issues/351)), the program that makes the secure address, and a larger server.
 

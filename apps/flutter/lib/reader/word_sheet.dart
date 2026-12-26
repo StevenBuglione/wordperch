@@ -11,12 +11,14 @@ import '../domain/text_anchor.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'composer/book_chat.dart';
 import 'composer/open_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
+import 'word_help.dart';
 
 typedef _Choice = ({String action, String? href, int? start});
 
@@ -44,7 +46,7 @@ Future<void> showWord(
     case 'note':
       annotate(word.range);
     case 'saved':
-      toast(context, 'Saved ${word.text} to Notebook');
+      toast(context, context.words.readerWordSaved(word.text));
     case 'ask':
       await askInBook(
         context,
@@ -83,34 +85,18 @@ class _Word extends StatefulWidget {
 }
 
 class _WordState extends State<_Word> {
-  late final definition = widget.lookup.fetch();
+  late final help = WordHelp(widget.lookup);
   final languageSearch = TextEditingController();
-  late String? language =
-      wordLanguages.containsKey(widget.reader.look.translateTo)
+  late String? language = wordLanguages.contains(widget.reader.look.translateTo)
       ? widget.reader.look.translateTo
       : null;
   Future<Json>? translation;
   int tab = 0;
   bool busy = false;
   String? error;
-  Json? result;
-  @override
-  void initState() {
-    super.initState();
-    unawaited(
-      definition.then(
-        (data) {
-          if (mounted) setState(() => result = data);
-        },
-        onError: (Object e) {
-          if (mounted) setState(() => error = humanError(e));
-        },
-      ),
-    );
-  }
-
   @override
   void dispose() {
+    help.dispose();
     languageSearch.dispose();
     super.dispose();
   }
@@ -128,7 +114,7 @@ class _WordState extends State<_Word> {
         text: widget.reader.text,
         start: w.range.start,
         end: w.range.end,
-        body: w.savedBody(result),
+        body: w.savedBody(help.found),
         chapter: widget.reader.asked(),
         id: const Uuid().v4(),
       );
@@ -145,7 +131,7 @@ class _WordState extends State<_Word> {
     languageSearch.clear();
     setState(() {
       if (language != code || translation == null) {
-        translation = widget.lookup.fetch(code);
+        translation = help.translate(code);
       }
       language = code;
       widget.reader.look.setTranslateTo(code);
@@ -153,8 +139,13 @@ class _WordState extends State<_Word> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final data = result;
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: help, builder: _sheet);
+
+  Widget _sheet(BuildContext context, Widget? _) {
+    final data = help.found;
+    final failed =
+        error ?? (help.failure == null ? null : humanError(help.failure!));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,20 +193,21 @@ class _WordState extends State<_Word> {
             setState(() {
               tab = v.single;
               if (tab == 1 && language != null) {
-                translation ??= widget.lookup.fetch(language);
+                translation ??= help.translate(language!);
               }
             });
           },
         ),
         gap(14),
-        if (error != null)
+        if (failed != null)
           Semantics(
             liveRegion: true,
-            child: text(error!, 16, color: muted, phone: PhoneText.second),
+            child: text(failed, 16, color: muted, phone: PhoneText.second),
           ),
+        if (tab < 2) WordRecipient(tab == 1 ? help.translates : help.defines),
         if (tab == 1)
           _translation()
-        else if (data == null && error == null)
+        else if (data == null && failed == null)
           const LinearProgressIndicator()
         else if (data != null)
           Semantics(
@@ -262,12 +254,11 @@ class _WordState extends State<_Word> {
           13,
           color: muted,
         ),
-      ] else
+      ] else if (help.waiting)
+        const LinearProgressIndicator()
+      else if (help.failure == null)
         text(
-          data['defineReason'] as String? ??
-              (data['needsAccount'] == true
-                  ? 'Connect an AI account for definitions.'
-                  : 'No definition for this word.'),
+          help.undefined(context.words),
           16,
           color: muted,
           phone: PhoneText.second,
@@ -275,23 +266,27 @@ class _WordState extends State<_Word> {
     ],
   );
 
+  String _comesUp(Json data) {
+    final words = context.words, count = data['count'] as int;
+    if (count == 0) {
+      return data['upTo'] == null
+          ? words.clientStartReadingToSeeMentions
+          : words.clientNoMentionsYet;
+    }
+    return switch (data['firstChapter']) {
+      final int first => words.readerXrayMentionsFirst(count, count, first),
+      _ => words.readerXrayMentions(count, count),
+    };
+  }
+
   Widget _mentions(Json data) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      text(
-        data['upTo'] == null
-            ? context.words.clientStartReadingToSeeMentions
-            : data['count'] == 0
-            ? context.words.clientNoMentionsYet
-            : '${data['count']} mentions · First in chapter ${data['firstChapter']}',
-        16,
-        color: muted,
-        phone: PhoneText.second,
-      ),
+      text(_comesUp(data), 16, color: muted, phone: PhoneText.second),
       for (final m in items(data, 'moments'))
         ListTile(
           title: text(
-            'Chapter ${m['chapter']}',
+            chapterOfPassage(context.words, widget.reader, m),
             14,
             color: muted,
             phone: PhoneText.second,
@@ -315,7 +310,9 @@ class _WordState extends State<_Word> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 text(
-                  'Translate into ${wordLanguages[language]}',
+                  context.words.readerWordTranslateInto(
+                    languageName(context.words, language!),
+                  ),
                   15,
                   bold: true,
                   color: muted,
@@ -338,17 +335,13 @@ class _WordState extends State<_Word> {
                     color: muted,
                   ),
                 ] else
-                  text(
-                    data['translateReason'] as String? ??
-                        'This word couldn’t be translated.',
-                    15,
-                  ),
+                  text(help.untranslated(context.words, data), 15),
               ],
             ),
           ),
           retry: () {
             setState(() {
-              translation = widget.lookup.fetch(language);
+              translation = help.translate(language!);
             });
           },
         )
@@ -372,8 +365,10 @@ class _WordState extends State<_Word> {
         valueListenable: languageSearch,
         builder: (c, value, _) {
           final term = value.text.trim().toLowerCase();
-          final matches = wordLanguages.entries.where(
-            (e) => e.key == term || e.value.toLowerCase().contains(term),
+          final matches = wordLanguages.where(
+            (code) =>
+                code == term ||
+                languageName(context.words, code).toLowerCase().contains(term),
           );
           if (matches.isEmpty) {
             return text(
@@ -388,9 +383,9 @@ class _WordState extends State<_Word> {
             children: [
               for (final item in matches)
                 ChoiceChip(
-                  label: Text(item.value),
-                  selected: language == item.key,
-                  onSelected: (_) => choose(item.key),
+                  label: Text(languageName(context.words, item)),
+                  selected: language == item,
+                  onSelected: (_) => choose(item),
                 ),
             ],
           );
@@ -399,3 +394,21 @@ class _WordState extends State<_Word> {
     ],
   );
 }
+
+String languageName(ReaderStrings words, String code) => switch (code) {
+  'es' => words.readerWordLangEs,
+  'fr' => words.readerWordLangFr,
+  'de' => words.readerWordLangDe,
+  'it' => words.readerWordLangIt,
+  'pt' => words.readerWordLangPt,
+  'nl' => words.readerWordLangNl,
+  'sv' => words.readerWordLangSv,
+  'pl' => words.readerWordLangPl,
+  'ru' => words.readerWordLangRu,
+  'ja' => words.readerWordLangJa,
+  'zh' => words.readerWordLangZh,
+  'ko' => words.readerWordLangKo,
+  'ar' => words.readerWordLangAr,
+  'hi' => words.readerWordLangHi,
+  _ => words.readerWordLangEn,
+};

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/filling_column.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../perch/look.dart';
@@ -82,39 +83,24 @@ class SetupStepPage extends StatelessWidget {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             const SliverToBoxAdapter(child: HeadingRoom()),
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: perched ? double.infinity : 520,
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      side,
-                      displayOf(context).short || perched ? 4 : 12,
-                      side,
-                      16 + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: perched
-                          ? _perched(context)
-                          : [
-                              _heading(context, tone),
-                              ...children,
-                              if (problem case final message?)
-                                _Problem(message),
-                              const Spacer(),
-                              if (primary case final label?)
-                                _primary(context, label),
-                              if (secondary case final label?)
-                                _secondary(tone, label),
-                            ],
-                    ),
-                  ),
-                ),
+            FillingColumn(
+              maxWidth: perched ? double.infinity : 520,
+              padding: EdgeInsets.fromLTRB(
+                side,
+                displayOf(context).short || perched ? 4 : 12,
+                side,
+                16 + MediaQuery.paddingOf(context).bottom,
               ),
+              children: perched
+                  ? _perched(context)
+                  : [
+                      _heading(context, tone),
+                      ...children,
+                      if (problem case final message?) _Problem(message),
+                      const Spacer(),
+                      if (primary case final label?) _primary(context, label),
+                      if (secondary case final label?) _secondary(tone, label),
+                    ],
             ),
           ],
         ),

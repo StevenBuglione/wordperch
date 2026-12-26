@@ -911,10 +911,6 @@
     "en": "Restore this version?",
     "es": "¿Restaurar esta versión?"
   },
-  "clientRestricted": {
-    "en": "Restricted",
-    "es": "Restringido"
-  },
   "clientRetryThisGrade": {
     "en": "Retry this grade",
     "es": "Volver a enviar esta calificación"
@@ -1062,10 +1058,6 @@
   "clientTTFOTFWOFFOrWOFF2UpTo": {
     "en": "TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. Your server keeps them private to your account.",
     "es": "TTF, OTF, WOFF o WOFF2 de hasta 10 MB cada una. Añade solo fuentes que tengas derecho a usar. Se guardan en tu servidor y solo tú tienes acceso a ellas."
-  },
-  "clientTestedForExplain": {
-    "en": "Tested for Explain",
-    "es": "Probado para Explicar"
   },
   "clientTextImagesAndRecordedAudioDependOn": {
     "en": "Text, images and recorded audio depend on the model and route. Live conversation requires separate support.",
@@ -2491,13 +2483,29 @@
     "en": "Get a code",
     "es": "Obtener un código"
   },
+  "ownerCodeProgram": {
+    "en": "With the wordperch command",
+    "es": "Con el comando wordperch"
+  },
   "ownerCodeDocker": {
     "en": "With Docker",
     "es": "Con Docker"
   },
   "ownerCodeFolder": {
-    "en": "Or in the server’s folder",
-    "es": "O en la carpeta del servidor"
+    "en": "With the start script in the server’s folder",
+    "es": "Con el script start en la carpeta del servidor"
+  },
+  "adminOwnerAccessNote": {
+    "en": "If nobody can open Your server any more, run this on the computer that runs it and enter the code on the sign-in page.",
+    "es": "Si ya nadie puede abrir Tu servidor, ejecuta esto en el equipo donde está y escribe el código en la página de inicio de sesión."
+  },
+  "setupPhoneOwnerRun": {
+    "en": "For a new code, run this on the computer that runs your server:",
+    "es": "Para obtener un código nuevo, ejecuta esto en el equipo donde está tu servidor:"
+  },
+  "setupPhoneOwnerRunOne": {
+    "en": "For a new code, run the one that fits on the computer that runs your server:",
+    "es": "Para obtener un código nuevo, ejecuta el que corresponda en el equipo donde está tu servidor:"
   },
   "ownerCodeCopy": {
     "en": "Copy command",
@@ -6227,6 +6235,10 @@
     "en": "When you talk, your voice and passages you’ve read go to %1$s.",
     "es": "Cuando hablas, tu voz y pasajes que ya leíste se envían a %1$s."
   },
+  "talkAnsweredBy": {
+    "en": "Questions about your books are answered by your %1$s account.",
+    "es": "Las preguntas sobre tus libros las responde tu cuenta de %1$s."
+  },
   "talkService": {
     "en": "Voice service",
     "es": "Servicio de voz"
@@ -6938,6 +6950,66 @@
   "ownerLibraryMoveNote": {
     "en": "You check the new one first. Until then, everything stays as it is.",
     "es": "Primero compruebas el nuevo. Hasta entonces, todo sigue igual."
+  },
+  "ownerLibraryMoveCheck": {
+    "en": "Check the new Kavita",
+    "es": "Comprobar el nuevo Kavita"
+  },
+  "ownerLibraryMoveOther": {
+    "en": "This looks like a different Kavita from the one you use now.",
+    "es": "Parece un Kavita distinto del que usas ahora."
+  },
+  "ownerLibraryMoveSame": {
+    "en": "This is the Kavita you already use.",
+    "es": "Este es el Kavita que ya usas."
+  },
+  "ownerLibraryMoveChanges": {
+    "en": "What changes",
+    "es": "Qué cambia"
+  },
+  "ownerLibraryMoveBooks": {
+    "en": "Books come from this Kavita",
+    "es": "Los libros vienen de este Kavita"
+  },
+  "ownerLibraryMovePeople": {
+    "en": "Everyone signs in to Kavita again",
+    "es": "Todos vuelven a iniciar sesión en Kavita"
+  },
+  "ownerLibraryMovePeopleNote": {
+    "en": "Until they do, they can’t open its books.",
+    "es": "Hasta entonces, no pueden abrir sus libros."
+  },
+  "ownerLibraryMoveKept": {
+    "en": "What your server keeps",
+    "es": "Qué conserva tu servidor"
+  },
+  "ownerLibraryMoveOldBooks": {
+    "en": "Its list of your books",
+    "es": "La lista de tus libros"
+  },
+  "ownerLibraryMovePlaces": {
+    "en": "Places in those books",
+    "es": "Puntos de lectura en esos libros"
+  },
+  "ownerLibraryMoveKeptNote": {
+    "en": "Places, notes and highlights stay with those books. They don’t show up in the new Kavita’s books by themselves.",
+    "es": "Los puntos de lectura, las notas y los subrayados se quedan con esos libros. No aparecen solos en los libros del nuevo Kavita."
+  },
+  "ownerLibraryMoveNow": {
+    "en": "Move to this Kavita",
+    "es": "Cambiar a este Kavita"
+  },
+  "ownerLibraryMoveFinal": {
+    "en": "You can’t undo this.",
+    "es": "No se puede deshacer."
+  },
+  "ownerLibraryMoveAgain": {
+    "en": "Something changed since you checked. Check the new Kavita again.",
+    "es": "Algo cambió desde la comprobación. Vuelve a comprobar el nuevo Kavita."
+  },
+  "ownerLibraryMoved": {
+    "en": "You’ve moved to the new Kavita. Everyone signs in to it again.",
+    "es": "Ya usas el nuevo Kavita. Todos vuelven a iniciar sesión en él."
   },
   "ownerLibraryLend": {
     "en": "For 21 days, renewed once. They’re read on this server, never downloaded. Turning this off ends every loan at once, and notes and places stay.",
@@ -8219,10 +8291,6 @@
     "en": "Highlighted",
     "es": "Resaltado"
   },
-  "remoteNoDefinition": {
-    "en": "No definition for this word.",
-    "es": "No hay definición para esta palabra."
-  },
   "remotePeopleSoFar": {
     "en": "People so far",
     "es": "Personas hasta ahora"
@@ -9034,5 +9102,25 @@
   "tvTurnNo": {
     "en": "Not now",
     "es": "Ahora no"
+  },
+  "readerWordSaved": {
+    "en": "“%1$s” is in your notebook",
+    "es": "«%1$s» está en tu cuaderno"
+  },
+  "readerWordAnswers": {
+    "en": "%1$s answers. It gets this sentence.",
+    "es": "Responde %1$s. Recibe esta frase."
+  },
+  "readerWordBookPrivate": {
+    "en": "You keep this book private from AI. Nothing is sent.",
+    "es": "Mantienes este libro privado para la IA. No se envía nada."
+  },
+  "readerXrayNoPassage": {
+    "en": "The description didn’t point to a passage you’ve read, so it isn’t shown. Here is where the name comes up.",
+    "es": "La descripción no señalaba un pasaje que hayas leído, así que no se muestra. Aquí ves dónde aparece el nombre."
+  },
+  "readerXrayAnswers": {
+    "en": "%1$s answers. It gets passages you’ve already read.",
+    "es": "Responde %1$s. Recibe pasajes que ya has leído."
   }
 }

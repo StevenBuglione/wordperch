@@ -368,6 +368,7 @@ class LiveTalk extends ChangeNotifier
     asking = offer.allowed == false;
     expanded = asking || !onPage;
     if (asking) choice = VoiceChoice(voices!);
+    unawaited(_names(thread));
     WidgetsBinding.instance.addObserver(this);
     final entry = _entry = OverlayEntry(
       builder: (_) => StaysAwake(
@@ -381,6 +382,15 @@ class LiveTalk extends ChangeNotifier
     Overlay.of(context, rootOverlay: true).insert(entry);
     if (!asking) unawaited(_open(offer));
     notifyListeners();
+  }
+
+  Future<void> _names(String? thread) async {
+    try {
+      await voices!.continues(thread);
+    } on Object catch (_) {
+      return;
+    }
+    if (!_closed) notifyListeners();
   }
 
   Future<void> _open(VoiceAgentInfo agent) async {

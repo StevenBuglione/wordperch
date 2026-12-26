@@ -16,6 +16,7 @@ import '../phone_sign_in.dart';
 import '../settings/form_sheet.dart';
 import '../settings/phone_disclosure.dart';
 import '../settings/phone_rows.dart';
+import 'code_commands.dart';
 
 class OwnerSignIn extends StatefulWidget {
   const OwnerSignIn(this.access, {required this.entered, super.key});
@@ -152,13 +153,13 @@ class _OwnerSignInState extends State<OwnerSignIn> {
               label: w.setupSignInAsOwner,
             ),
             gap(24),
-            PhoneDisclosure(w.ownerCodeGet, [
-              _Command(
-                w.ownerCodeDocker,
-                'docker compose exec wordperch wordperch admin recover',
-              ),
-              _Command(w.ownerCodeFolder, './start admin recover'),
-            ]),
+            CodeCommands(
+              widget.access.api,
+              builder: (_, commands) => PhoneDisclosure(w.ownerCodeGet, [
+                for (final (place, command) in commands)
+                  _Command(place.label(w), command),
+              ]),
+            ),
           ],
         ),
       ),
@@ -204,7 +205,8 @@ class _OwnerSignInState extends State<OwnerSignIn> {
 
 class _Command extends StatelessWidget {
   const _Command(this.place, this.command);
-  final String place, command;
+  final String? place;
+  final String command;
 
   Future<void> copy(BuildContext context) async {
     try {
@@ -241,13 +243,15 @@ class _Command extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        text(
-                          place,
-                          PhoneType.detail,
-                          color: muted,
-                          tracking: -.1,
-                        ),
-                        gap(3),
+                        if (place case final place?) ...[
+                          text(
+                            place,
+                            PhoneType.detail,
+                            color: muted,
+                            tracking: -.1,
+                          ),
+                          gap(3),
+                        ],
                         Text(
                           command,
                           style: TextStyle(

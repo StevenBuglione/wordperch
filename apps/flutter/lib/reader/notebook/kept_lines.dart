@@ -5,8 +5,13 @@ import '../../kit.dart';
 import '../i18n/language.dart';
 
 class WrittenForYou extends StatelessWidget {
-  const WrittenForYou(this.settings, {super.key});
+  const WrittenForYou(
+    this.settings, {
+    this.align = TextAlign.center,
+    super.key,
+  });
   final VoidCallback settings;
+  final TextAlign align;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +25,12 @@ class WrittenForYou extends StatelessWidget {
           minWidth: double.infinity,
           minHeight: 44,
         ),
-        child: Center(child: _quiet(context, line)),
+        child: Align(
+          alignment: align == TextAlign.center
+              ? Alignment.center
+              : AlignmentDirectional.centerStart,
+          child: _quiet(context, line, align),
+        ),
       ),
       grow: false,
       radius: UiCorner.cell,
@@ -45,10 +55,14 @@ class NotesResting extends StatelessWidget {
   }
 }
 
-Widget _quiet(BuildContext context, String words) => text(
+Widget _quiet(
+  BuildContext context,
+  String words, [
+  TextAlign align = TextAlign.center,
+]) => text(
   words,
   15,
   height: 1.38,
-  align: TextAlign.center,
+  align: align,
   color: Tones.of(context).coverCaption,
 );

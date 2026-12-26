@@ -44,7 +44,6 @@
     <string name="study_finding_place">⟦Ƒîñđîñĝ ŵĥéŕé ýöû ļéƒţ öƒƒ… ŏñé ţŵŏ⟧</string>
     <string name="study_resume_title">⟦Çöñţîñûé ýöûŕ ļåšţ ǫûîž? ŏñé ţŵŏ⟧</string>
     <string name="study_resume_progress">⟦Ýöû’ʋé åñšŵéŕéđ %1$d öƒ %2$d. Å ñéŵ ǫûîž ŕéþļåçéš ţĥîš öñé. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
-    <string name="study_progress_ollama">⟦Öļļåɱå · %1$s ŏñé⟧</string>
     <string name="study_preparing_ai">⟦Þŕéþåŕîñĝ ŵîţĥ ÅÎ… ŏñé ţ⟧</string>
     <string name="study_progress_local">⟦Ļöçåļ · %1$s · Ƒŕéé ŏñé⟧</string>
     <string name="study_stop_description">⟦Šţöþ ĝéñéŕåţîöñ åñđ ûšé þåššåĝéš ŏñé ţŵŏ ţĥ⟧</string>

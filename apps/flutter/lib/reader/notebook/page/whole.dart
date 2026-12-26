@@ -117,7 +117,12 @@ class _WholeBookViewState extends State<WholeBookView> {
         widget.open(id);
       case {'href': final String href} when href.isNotEmpty:
         final book = origin['book'] as String? ?? about;
-        final opened = await widget.doors.passage(book, href, null);
+        final opened = await widget.doors.passage(
+          book,
+          href,
+          null,
+          at: (origin['start'] as num?)?.toInt(),
+        );
         if (!opened && mounted) toast(context, context.words.pagesPassageAway);
       case {'kind': 'message', 'thread': final String thread}:
         widget.doors.chat?.call(thread);

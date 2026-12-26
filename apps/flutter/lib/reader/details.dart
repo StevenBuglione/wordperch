@@ -57,6 +57,8 @@ import 'search_groups.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
 import 'wide/book.dart';
+import 'wide/book_page.dart';
+import 'wide/parts.dart';
 
 class BookDetails extends StatefulWidget {
   const BookDetails(
@@ -322,7 +324,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
 
   Future<void> select(int value) async {
     final d = displayOf(context);
-    if (d.mobile && !d.short && value != 0) {
+    if (d.mobile && value != 0) {
       await showBookPanel<void>(
         context,
         CollectionChrome.carry(
@@ -382,7 +384,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
         now,
         dim: .08,
         navigation: phoneBar,
-        detailsScroll: portrait ? scroll : null,
+        detailsScroll: phone ? scroll : null,
         SafeArea(
           top: !portrait,
           bottom: !phoneBar,
@@ -401,63 +403,58 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                           : 0,
                     ),
                     child: DockScroll.content(
-                      _BookArrival(
-                        child: Pending(
-                          view,
-                          (v) => ClearTop(
-                            enabled: portrait,
-                            clock: status,
-                            child: portrait
-                                ? onePage(v, status, clearance)
-                                : content(v, clearance),
-                          ),
-                          waiting:
-                              phone &&
-                                  (!d.short ||
-                                      widget.session.lastCover(
-                                            widget.book.id,
-                                          ) !=
-                                          null)
-                              ? SingleChildScrollView(
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  padding: EdgeInsets.only(top: status),
-                                  child: CoverStage(
-                                    detail: true,
-                                    art: linkedJacket(
-                                      context,
-                                      BookCover(
-                                        widget.session,
-                                        widget.book,
-                                        d.coverHeight(context, detail: true),
-                                        cut: CoverCut.whole,
-                                        lifted: true,
-                                        marked: false,
-                                      ),
-                                      key: jacketKey,
+                      Pending(
+                        view,
+                        (v) => d.short
+                            ? sideways(v, clearance)
+                            : ClearTop(
+                                enabled: portrait,
+                                clock: status,
+                                child: portrait
+                                    ? onePage(v, status, clearance)
+                                    : content(v, clearance),
+                              ),
+                        waiting: d.short
+                            ? Measured(
+                                WideBookWaiting(
+                                  widget.session,
+                                  widget.book,
+                                  above: kToolbarHeight,
+                                  jacketKey: jacketKey,
+                                ),
+                              )
+                            : phone
+                            ? SingleChildScrollView(
+                                physics: const NeverScrollableScrollPhysics(),
+                                padding: EdgeInsets.only(top: status),
+                                child: CoverStage(
+                                  detail: true,
+                                  art: linkedJacket(
+                                    context,
+                                    BookCover(
+                                      widget.session,
+                                      widget.book,
+                                      d.coverHeight(context, detail: true),
+                                      cut: CoverCut.whole,
+                                      lifted: true,
+                                      marked: false,
                                     ),
-                                    introduction: !d.short
-                                        ? PhoneCoverTitle(widget.book.title)
-                                        : text(
-                                            widget.book.title,
-                                            d.displayTitle,
-                                            weight: FontWeight.w700,
-                                            tracking: -.85,
-                                            lines: 2,
-                                            align: TextAlign.center,
-                                          ),
-                                    actions: const Center(
-                                      child:
-                                          CircularProgressIndicator.adaptive(),
-                                    ),
+                                    key: jacketKey,
                                   ),
-                                )
-                              : null,
-                          retry: refresh,
-                        ),
+                                  introduction: PhoneCoverTitle(
+                                    widget.book.title,
+                                  ),
+                                  actions: const Center(
+                                    child: CircularProgressIndicator.adaptive(),
+                                  ),
+                                ),
+                              )
+                            : null,
+                        retry: refresh,
                       ),
                     ),
                   ),
-                  if (portrait)
+                  if (phone)
                     Positioned(
                       top: status,
                       left: 16,
@@ -516,7 +513,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                         ),
                       ),
                     ),
-                  if (!d.couch && (!phone || d.short)) ...[
+                  if (!d.couch && !phone) ...[
                     Positioned(
                       left: 16,
                       top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
@@ -539,12 +536,8 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                   ],
                   if (phoneBar)
                     Positioned(
-                      left: d.short
-                          ? LandscapeDock.inset
-                          : PortraitDock.edge(d.w),
-                      right: d.short
-                          ? LandscapeDock.inset
-                          : PortraitDock.edge(d.w),
+                      left: d.short ? UiEdge.page : PortraitDock.edge(d.w),
+                      right: d.short ? UiEdge.page : PortraitDock.edge(d.w),
                       bottom: gapBelowBar,
                       child: Builder(
                         builder: (c) => NestedPhoneBar(
@@ -583,45 +576,70 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
       read: (book) => widget.read(book, null),
       listen: widget.listen,
       retry: refresh,
-      chapters: (v) => PhoneChapters(
-        v,
-        (href) => widget.read(v.book, href),
-        preparing: preparing(v),
-        heading: BookTabs(v, 0, select, 0),
-        whole: wholeChapters,
-        showWhole: () => setState(() => wholeChapters = true),
-      ),
-      beside: (v) => [
-        if (booksIn(v.series, 'books') case final series when series.isNotEmpty)
-          BookShelf(
-            session,
-            (
-              title:
-                  v.seriesLine(context.words, short: true) ??
-                  v.series['name'] as String? ??
-                  context.words.librarySeries,
-              builtIn: null,
-              books: series,
-              reason: null,
-            ),
-            widget.open,
-            seeAll: session.offline ? null : showSeries(v),
-            seriesBook: v.book.id,
-          ),
-        Builder(
-          builder: (context) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FrontHeading(context.words.libraryDetails),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-                child: section(context, v, 2, told: true),
-              ),
-            ],
-          ),
-        ),
-      ],
+      chapters: chapters,
+      beside: beside,
     );
+  }
+
+  Widget sideways(Details v, double clearance) => Measured(
+    WideBookPage(
+      widget.session,
+      v,
+      scroll: scroll,
+      above: kToolbarHeight,
+      below: 24 + clearance,
+      whole: wholeSynopsis,
+      showWhole: () => setState(() => wholeSynopsis = true),
+      jacketKey: jacketKey,
+      writer: widget.session.offline ? null : author,
+      read: (book) => widget.read(book, null),
+      listen: widget.listen,
+      chapters: chapters,
+      beside: beside,
+    ),
+  );
+
+  Widget chapters(Details v) => PhoneChapters(
+    v,
+    (href) => go(v.book, href),
+    preparing: preparing(v),
+    heading: BookTabs(v, 0, select, 0),
+    whole: wholeChapters,
+    showWhole: () => setState(() => wholeChapters = true),
+  );
+
+  List<Widget> beside(Details v) {
+    final session = widget.session;
+    return [
+      if (booksIn(v.series, 'books') case final series when series.isNotEmpty)
+        BookShelf(
+          session,
+          (
+            title:
+                v.seriesLine(context.words, short: true) ??
+                v.series['name'] as String? ??
+                context.words.librarySeries,
+            builtIn: null,
+            books: series,
+            reason: null,
+          ),
+          widget.open,
+          seeAll: session.offline ? null : showSeries(v),
+          seriesBook: v.book.id,
+        ),
+      Builder(
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FrontHeading(context.words.libraryDetails),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+              child: section(context, v, 2, told: true),
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 
   Widget section(
@@ -909,28 +927,6 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           gap(d.couch ? 60 : 24 + clearance),
         ],
       ),
-    );
-  }
-}
-
-class _BookArrival extends StatelessWidget {
-  const _BookArrival({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final route = ModalRoute.of(context)?.animation;
-    if (route == null ||
-        !displayOf(context).short ||
-        !displayOf(context).mobile ||
-        MediaQuery.disableAnimationsOf(context)) {
-      return child;
-    }
-    return FadeTransition(
-      opacity: route.drive(
-        CurveTween(curve: const Interval(.54, .98, curve: Curves.easeOutCubic)),
-      ),
-      child: child,
     );
   }
 }

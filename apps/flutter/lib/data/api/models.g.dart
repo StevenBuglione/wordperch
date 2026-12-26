@@ -22091,16 +22091,20 @@ enum SetupStatusState {
 final class SetupStatus {
   const SetupStatus({
     required this.state,
+    this.codeCommand,
   });
 
   factory SetupStatus.fromJson(Json json) => SetupStatus(
     state: switch (json['state']) { final v? => SetupStatusState.fromJson(v), _ => throw const FormatException('state') },
+    codeCommand: switch (json['codeCommand']) { null => null, final v => v as String },
   );
 
   final SetupStatusState state;
+  final String? codeCommand;
 
   Json toJson() => {
     'state': state.toJson(),
+    if (codeCommand != null) 'codeCommand': codeCommand!,
   };
 }
 
@@ -25186,6 +25190,7 @@ final class VoiceAgentInfo {
     this.problem,
     this.reason,
     this.turnOn,
+    this.answeredBy,
     this.question,
     this.allowed,
     this.saves,
@@ -25211,6 +25216,7 @@ final class VoiceAgentInfo {
     problem: switch (json['problem']) { null => null, final v => VoiceProblem.fromJson(v) },
     reason: switch (json['reason']) { null => null, final v => v as String },
     turnOn: switch (json['turnOn']) { null => null, final v => OwnerVoice.fromJson(v as Json) },
+    answeredBy: switch (json['answeredBy']) { null => null, final v => v as String },
     question: switch (json['question']) { null => null, final v => v as bool },
     allowed: switch (json['allowed']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
@@ -25235,6 +25241,7 @@ final class VoiceAgentInfo {
   final VoiceProblem? problem;
   final String? reason;
   final OwnerVoice? turnOn;
+  final String? answeredBy;
   final bool? question;
   final bool? allowed;
   final bool? saves;
@@ -25259,6 +25266,7 @@ final class VoiceAgentInfo {
     if (problem != null) 'problem': problem!.toJson(),
     if (reason != null) 'reason': reason!,
     if (turnOn != null) 'turnOn': turnOn!.toJson(),
+    if (answeredBy != null) 'answeredBy': answeredBy!,
     if (question != null) 'question': question!,
     if (allowed != null) 'allowed': allowed!,
     if (saves != null) 'saves': saves!,

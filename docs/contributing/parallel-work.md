@@ -111,7 +111,9 @@ On a builder with plenty of memory, set `memory_tmp = true`. Each job then keeps
 
 With `--no-wait`, `tools/dev/remote run` exits with 75 when every place on that machine is taken, so a script can try another machine.
 
-At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. If the command still ends with 0, the job exits with 98, because a program that lost a process can report success. Run it again. Stopping `tools/dev/remote` also ends the job on the other machine. A machine that can't set these limits refuses the job. It needs systemd 254 or later and a user session. A Mac has no systemd, so its jobs run without them.
+At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. If the command still ends with 0, the job exits with 98, because a program that lost a process can report success. Run it again. A machine that can't set these limits refuses the job. It needs systemd 254 or later and a user session. A Mac has no systemd, so its jobs run without them.
+
+Stopping `tools/dev/remote`, with Ctrl+C or from the program that started it, also ends that job on the other machine, and no other job there. When the network drops for a moment, the job goes on and its output arrives late. After five silent minutes the connection counts as lost and the command fails. It then tries to end the job too, which works only if the machine can be reached again.
 
 ### Keep the Mac for iPhone and iPad builds
 
@@ -156,6 +158,8 @@ Each slot gets its own relay port (relay_port, then the next ports up), so its s
 | The household server, wherever it runs | Releases through `tools/release/household` | Development builds or experiments |
 
 ## Household releases without blocking work
+
+To shorten the install, run `tools/release/household prepare origin/main` while the main gate checks that commit. It [builds everything and installs nothing](../../deploy/household/README.md#prepare-an-update-ahead-of-time).
 
 `household update` builds from a checkout sitting on `origin/main`, so a release started from a development worktree holds that checkout for the whole batch. Before promoting, it checks that `main` still contains the tested commit. Pushes made during the batch are fine; a rewritten `main` stops it.
 

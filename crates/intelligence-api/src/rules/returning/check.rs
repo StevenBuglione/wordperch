@@ -9,7 +9,7 @@ use super::{
     Ask, Line, MOST_FROM, MOST_OPEN, MOST_PATH, MOST_PRESENT, NOW, OPEN, PATH, PRESENT, SHORT, Someone, Spot, Told,
 };
 use crate::rules::ahead::{Ahead, Met};
-use crate::rules::ask::sentences;
+use crate::rules::ask::{AskAnswer, sentences};
 use crate::rules::scope::{Passage, Scope};
 use crate::rules::text::{int, is_space, string, u};
 
@@ -115,6 +115,21 @@ fn quoted(text: &[u16]) -> Vec<Vec<u16>> {
     out
 }
 
+fn holds_an_address(text: &str) -> bool {
+    let named = |part: &str| part.chars().next_back().is_some_and(char::is_alphanumeric);
+    let domain = |part: &str| part.chars().take_while(|c| c.is_alphabetic()).count() >= 2;
+    text.contains("://")
+        || text.split_whitespace().any(|word| {
+            let mail = word
+                .split_once('@')
+                .is_some_and(|(who, at)| named(who) && !at.is_empty());
+            mail || word.match_indices('.').any(|(at, _)| {
+                let (before, after) = (word.get(..at), word.get(at + 1..));
+                before.is_some_and(named) && after.is_some_and(domain)
+            })
+        })
+}
+
 fn beside(passage: &Passage) -> Option<(usize, usize)> {
     let spans = sentences(&passage.text);
     let &(from, first) = spans.first()?;
@@ -170,7 +185,8 @@ impl Checking<'_> {
             .iter()
             .flat_map(|passage| numbers(&string(&passage.text)))
             .collect();
-        numbers(text).is_subset(&held)
+        !holds_an_address(text)
+            && numbers(text).is_subset(&held)
             && quoted(&u(text))
                 .iter()
                 .all(|words| passages.iter().any(|passage| found(&passage.text, words).is_some()))
@@ -193,6 +209,7 @@ impl Checking<'_> {
         let name = one.name.trim();
         let known = !name.is_empty()
             && utf16::utf16_len(name) <= PRESENT
+            && !holds_an_address(name)
             && found(&self.read, &u(name)).is_some()
             && self.ahead.judge(self.met, &[], name).is_ok();
         if !known {
@@ -248,6 +265,16 @@ pub(in crate::rules) fn points(
         .iter()
         .filter_map(|point| Some((checking.line(&point.line, POINT)?, point.covered)));
     kept.filter(|(line, _)| within(line)).collect()
+}
+
+pub fn standing(mut about: AskAnswer, limit: &Scope, known: (&Ahead, &Met)) -> Option<AskAnswer> {
+    let checking = checking(&limit.passages, limit, known);
+    let read: Vec<&Passage> = limit.passages.iter().collect();
+    let stands = |text: &String| checking.honest(text, &read);
+    about.facts.retain(stands);
+    about.because = about.because.filter(stands);
+    about.subtitle = about.subtitle.filter(stands);
+    (!about.facts.is_empty() || about.because.is_some()).then_some(about)
 }
 
 pub fn asked(answer: &Value, passages: &[Passage], limit: &Scope, known: (&Ahead, &Met)) -> Option<Ask<Spot>> {

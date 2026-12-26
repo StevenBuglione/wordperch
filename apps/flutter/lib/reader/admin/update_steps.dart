@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/server_updates.dart';
 import '../../domain/server_updates.dart';
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
@@ -56,7 +57,7 @@ class _UpdateStepsState extends State<UpdateSteps> {
               }, PhoneType.detail),
               if (command != null) ...[
                 gap(12),
-                SelectableText(
+                ReadableText(
                   command,
                   style: const TextStyle(fontFamily: 'monospace'),
                 ),

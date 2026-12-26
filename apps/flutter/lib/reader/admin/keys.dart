@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import '../settings/phone_choice.dart';
 import 'agent_access.dart';
@@ -49,7 +50,7 @@ class _OwnerKeysState extends State<OwnerKeys> {
           children: [
             Text(context.words.clientCopyItIntoYourScriptNowYour),
             gap(12),
-            SelectableText(value['secret'] as String),
+            ReadableText(value['secret'] as String),
           ],
         ),
       );

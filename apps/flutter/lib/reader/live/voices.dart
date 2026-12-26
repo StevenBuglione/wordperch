@@ -50,6 +50,11 @@ class LiveVoicesState extends State<LiveVoices> {
   bool get asks => agent?.allowed == false;
   bool get hears => agent?.samples == true && !asks && voices.isNotEmpty;
 
+  String? get _answers => desk.offer.agents
+      .where((each) => each.id == agent?.id)
+      .firstOrNull
+      ?.answeredBy;
+
   int _of(String? id) =>
       math.max(0, voices.indexWhere((voice) => voice.id == id));
 
@@ -217,6 +222,17 @@ class LiveVoicesState extends State<LiveVoices> {
                     ),
                   _agent(context, each),
                 ],
+                if (_answers case final who?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10, left: 40),
+                    child: text(
+                      context.words.talkAnsweredBy(who),
+                      14.5,
+                      color: tone.coverCaption,
+                      height: 1.3,
+                      phone: PhoneText.second,
+                    ),
+                  ),
                 if (desk.offer.agents.length == 1)
                   Padding(
                     padding: const EdgeInsets.only(top: 10, left: 40),

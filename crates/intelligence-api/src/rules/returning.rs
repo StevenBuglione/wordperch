@@ -15,7 +15,7 @@ mod plain;
 
 pub use ask::{Ask, Page};
 pub(super) use check::points;
-pub use check::{asked, told};
+pub use check::{asked, standing, told};
 pub use material::{Material, material};
 pub use plain::{Named, Plain, Remark, last_lines, plain};
 

@@ -2943,13 +2943,13 @@ final class ApiCalls {
     return _decode(() => VoiceTest.fromJson(_json(reply) as Json));
   }
 
-  Future<VoiceAgents> getMeVoiceAgents({String? reader}) async {
-    final reply = await api.call(Operation.getMeVoiceAgents, reader: reader);
+  Future<VoiceAgents> getMeVoiceAgents({String? thread, String? reader}) async {
+    final reply = await api.call(Operation.getMeVoiceAgents, query: {'thread': ?thread}, reader: reader);
     return _decode(() => VoiceAgents.fromJson(_json(reply) as Json));
   }
 
-  Future<VoiceAgents> setMeVoiceAgent({required String agent, required VoiceAgentChange body, String? reader}) async {
-    final reply = await api.call(Operation.setMeVoiceAgent, path: {'agent': agent}, body: body.toJson(), reader: reader);
+  Future<VoiceAgents> setMeVoiceAgent({required String agent, String? thread, required VoiceAgentChange body, String? reader}) async {
+    final reply = await api.call(Operation.setMeVoiceAgent, path: {'agent': agent}, query: {'thread': ?thread}, body: body.toJson(), reader: reader);
     return _decode(() => VoiceAgents.fromJson(_json(reply) as Json));
   }
 

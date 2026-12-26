@@ -68,23 +68,15 @@ fn told() -> Value {
 }
 
 impl World {
-    fn put(&self, edition: &str, book: &str) {
-        let old = ["reading_block", "reading_resource"].map(|table| format!("DELETE FROM {table} WHERE edition_id=?"));
-        for sql in old
-            .iter()
-            .map(String::as_str)
-            .chain(["DELETE FROM reading_edition WHERE id=?"])
-        {
-            self.db.execute(sql, [edition]).unwrap();
-        }
-        self.edition(edition, book, &tale());
+    fn tell(&self) {
+        self.tell_as(&tale());
     }
 
-    fn tell(&self) {
-        self.put("e1", BOOK);
+    fn tell_as(&self, tale: &[(&str, String)]) {
+        self.rewrite("e1", BOOK, tale);
         let titles = ["Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5"];
         self.titled("e1", &std::array::from_fn::<_, 5, _>(|at| (HREFS[at], titles[at])));
-        for (href, text) in tale().iter().take(3) {
+        for (href, text) in tale.iter().take(3) {
             self.read(ANN, "e1", href, i32::try_from(text.encode_utf16().count()).unwrap());
         }
         self.read(ANN, "e1", "four", AT);
@@ -305,7 +297,7 @@ async fn a_book_the_reader_cannot_open_asks_nothing() {
     let copy = "INSERT INTO library_series(id) VALUES('work-ledger');
         INSERT INTO library_copy VALUES('work-ledger','work-ledger','c1','12','121','origin',0,NULL);";
     world.db.execute_batch(copy).unwrap();
-    world.put("e3", LEDGER);
+    world.rewrite("e3", LEDGER, &tale());
     world.read(ANN, "e3", "four", AT);
     let phone = format!("wordperch-reader={}", cookie_of(ANN));
     for (local, cookie) in [("books", phone), ("display/books", world.paired(ANN))] {
@@ -319,3 +311,4 @@ async fn a_book_the_reader_cannot_open_asks_nothing() {
 }
 
 mod judging;
+mod planted;

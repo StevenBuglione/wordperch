@@ -112,13 +112,13 @@ pub(super) async fn titles<S: Services>(
     reader: &Reader,
     books: Vec<String>,
 ) -> Result<Vec<Option<String>>, Stop> {
-    let c = reader.connection.clone();
+    let person = reader.grant.id.clone();
     Ok(api
         .db(move |store| {
             store.read(|db| {
                 books
                     .iter()
-                    .map(|b| Ok(S::LibraryCatalogQuery::book(db, &c, b)?.map(|l| l.title)))
+                    .map(|b| Ok(S::LibraryCatalogQuery::book_of(db, &person, b)?.map(|l| l.title)))
                     .collect()
             })
         })

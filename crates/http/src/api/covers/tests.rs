@@ -1,5 +1,6 @@
 use super::*;
 
+mod everyone;
 mod wall;
 
 fn parsed(method: &Method, local: &str) -> Option<String> {

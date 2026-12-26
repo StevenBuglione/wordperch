@@ -17,12 +17,14 @@ class ShelfGrid extends StatelessWidget {
     this.books,
     this.open, {
     this.across = 3,
+    this.named = false,
     super.key,
   });
   final LibrarySession session;
   final List<CatalogBook> books;
   final BookAction open;
   final int across;
+  final bool named;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -32,11 +34,11 @@ class ShelfGrid extends StatelessWidget {
         final columns = giantText(context) ? 2 : across;
         final cell = (box.maxWidth - 18 * (columns - 1)) / columns;
         return Column(
-          spacing: across == 2 ? 28 : 22,
+          spacing: named ? 28 : 22,
           children: [
             for (var row = 0; row < books.length; row += columns)
               Row(
-                crossAxisAlignment: across == 2
+                crossAxisAlignment: named
                     ? CrossAxisAlignment.start
                     : CrossAxisAlignment.end,
                 spacing: 18,
@@ -44,13 +46,7 @@ class ShelfGrid extends StatelessWidget {
                   for (final book in books.skip(row).take(columns))
                     SizedBox(
                       width: cell,
-                      child: _GridBook(
-                        session,
-                        book,
-                        open,
-                        cell,
-                        named: across == 2,
-                      ),
+                      child: _GridBook(session, book, open, cell, named: named),
                     ),
                 ],
               ),
