@@ -3,8 +3,12 @@ use sha2::{Digest as _, Sha256};
 use crate::helper::{Helper, HelperError, Job, JobResult, Reply};
 
 pub const SMALL_WIDTH: u32 = 240;
+pub const MEDIUM_WIDTH: u32 = 540;
 pub const LARGE_WIDTH: u32 = 1200;
 pub const LARGEST_FILE: usize = 10 * 1024 * 1024;
+pub const LARGEST_DRAWING: usize = 32 * 1024 * 1024;
+
+pub const SIZED_AS: &str = "cover-sizes-1";
 
 const DRAWN_AS: &[u8] = b"portrait-1";
 
@@ -15,6 +19,12 @@ pub struct Drawn {
     pub height: u32,
     pub small: Vec<u8>,
     pub large: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sizes {
+    pub small: Vec<u8>,
+    pub medium: Vec<u8>,
 }
 
 #[must_use]
@@ -51,5 +61,59 @@ pub fn portrait(helper: &Helper, bytes: &[u8]) -> Result<Option<Drawn>, HelperEr
             large: std::fs::read(large)?,
         })),
         Reply::Done { .. } | Reply::Failed { .. } => Ok(None),
+    }
+}
+
+pub fn sizes(helper: &Helper, bytes: &[u8]) -> Result<Option<Sizes>, HelperError> {
+    if bytes.is_empty() || bytes.len() > LARGEST_FILE {
+        return Ok(None);
+    }
+    let folder = tempfile::tempdir()?;
+    let [from, small, medium] = ["from", "small", "medium"].map(|name| folder.path().join(name));
+    std::fs::write(&from, bytes)?;
+    let job = Job::CoverSizes {
+        from,
+        small: small.clone(),
+        medium: medium.clone(),
+    };
+    match helper.run(job)? {
+        Reply::Done {
+            result: JobResult::Portrait { .. },
+        } => Ok(Some(Sizes {
+            small: std::fs::read(small)?,
+            medium: std::fs::read(medium)?,
+        })),
+        Reply::Done { .. } | Reply::Failed { .. } => Ok(None),
+    }
+}
+
+pub fn fitted(helper: &Helper, bytes: &[u8], width: u32) -> Result<Option<Vec<u8>>, HelperError> {
+    if bytes.is_empty() || bytes.len() > LARGEST_DRAWING || media_type(bytes) == Some("image/gif") {
+        return Ok(None);
+    }
+    let folder = tempfile::tempdir()?;
+    let [from, output] = ["from", "fitted"].map(|name| folder.path().join(name));
+    std::fs::write(&from, bytes)?;
+    let job = Job::PictureFit {
+        from,
+        width,
+        output: output.clone(),
+    };
+    match helper.run(job)? {
+        Reply::Done {
+            result: JobResult::Portrait { .. },
+        } => Ok(Some(std::fs::read(output)?)),
+        Reply::Done { .. } | Reply::Failed { .. } => Ok(None),
+    }
+}
+
+#[must_use]
+pub fn media_type(bytes: &[u8]) -> Option<&'static str> {
+    match bytes {
+        [0xFF, 0xD8, 0xFF, ..] => Some("image/jpeg"),
+        [0x89, b'P', b'N', b'G', ..] => Some("image/png"),
+        [b'G', b'I', b'F', b'8', ..] => Some("image/gif"),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some("image/webp"),
+        _ => None,
     }
 }

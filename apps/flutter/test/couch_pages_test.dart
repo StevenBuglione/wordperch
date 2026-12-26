@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:wordperch_playground/reader/desk/stopped_page.dart';
+import 'package:wordperch_playground/reader/couch/answer.dart';
+import 'package:wordperch_playground/reader/previously/page.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/studio/conversations.dart';
 
 import 'support/couch.dart';
 
@@ -22,26 +24,30 @@ http.Response? _place(http.BaseRequest asked) =>
       )
     : null;
 
+final _connected = SampleChats().reply('GET', 'me/ai/models', {}, [])!;
+final _unconnected = SampleChats(
+  connected: false,
+).reply('GET', 'me/ai/models', {}, [])!;
+
 void main() {
-  testWidgets('where you stopped is told a line at a time and flows on', (
+  testWidgets('Catch me up tells what came before and flows on', (
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
       await _toBook(couch);
-      await couch.along(Remote.arrowRight, 'Where you stopped', most: 4);
+      await couch.along(Remote.arrowRight, 'Catch me up', most: 4);
       await couch.press(Remote.select);
-      expect(find.byType(StoppedPage), findsOneWidget);
-      expect(couch.focused, anyOf('Listen', 'Focus'));
+      expect(find.byType(PreviouslyPage), findsOneWidget);
       await couch.walk(
         'Back to the book',
         [Remote.goBack],
         most: 1,
-        to: 'Where you stopped',
+        to: 'Catch me up',
       );
-      expect(find.byType(StoppedPage), findsNothing);
+      expect(find.byType(PreviouslyPage), findsNothing);
       await couch.press(Remote.select);
-      await couch.settle(500);
-      expect(find.byType(StoppedPage), findsNothing);
+      await couch.settle(900);
+      expect(find.byType(PreviouslyPage), findsNothing);
       expect(find.byType(ReadingPage), findsOneWidget);
     }, replies: {'*': _place});
   });
@@ -49,10 +55,10 @@ void main() {
   testWidgets('a book without a saved place goes straight on', (tester) async {
     await Couch.app(tester, (couch) async {
       await _toBook(couch);
-      await couch.along(Remote.arrowRight, 'Where you stopped', most: 4);
+      await couch.along(Remote.arrowRight, 'Catch me up', most: 4);
       await couch.press(Remote.select);
       await couch.settle(20);
-      expect(find.byType(StoppedPage), findsNothing);
+      expect(find.byType(PreviouslyPage), findsNothing);
       expect(find.byType(ReadingPage), findsOneWidget);
     });
   });
@@ -99,8 +105,114 @@ void main() {
       },
       replies: {
         'display/me/ai/threads': {'threads': <Object>[]},
+        'display/me/ai/models': _connected,
       },
     );
+  });
+
+  testWidgets('the list stops saying it writes when the answer is there', (
+    tester,
+  ) async {
+    final chats = SampleChats();
+    var writing = true;
+    Map<String, Object?> told(Map<String, Object?> thread) => {
+      ...thread,
+      if (thread['id'] == 'maps') 'liveTask': writing ? 'task' : null,
+    };
+    Map<String, Object?> asked(String path) =>
+        chats.reply('GET', path, {}, [])! as Map<String, Object?>;
+    http.Response sent(Object? body) => http.Response(
+      jsonEncode(body),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+    await Couch.app(
+      tester,
+      (couch) async {
+        await couch.menu('Chats');
+        expect(couch.focused, 'Reading a map, Writing an answer');
+        writing = false;
+        await couch.settle(30);
+        expect(couch.focused, 'Reading a map');
+        expect(find.text('Writing an answer'), findsNothing);
+      },
+      replies: {
+        'display/me/ai/threads': () => sent({
+          'threads': [
+            for (final one in asked('me/ai/threads')['threads']! as List)
+              told(one as Map<String, Object?>),
+          ],
+        }),
+        'GET display/me/ai/threads/maps': () {
+          final page = asked('me/ai/threads/maps');
+          return sent({
+            ...page,
+            'thread': told(page['thread']! as Map<String, Object?>),
+          });
+        },
+      },
+    );
+  });
+
+  testWidgets('without an AI account Chats says one thing and offers none', (
+    tester,
+  ) async {
+    await Couch.app(
+      tester,
+      (couch) async {
+        await couch.menu('Chats');
+        expect(find.textContaining('connect an AI account'), findsOneWidget);
+        expect(find.text('New question'), findsNothing);
+        expect(find.textContaining('No chats yet.'), findsNothing);
+        await couch.press(Remote.arrowLeft);
+        expect(couch.focused, endsWith('Chats'));
+        await couch.press(Remote.select);
+        await couch.settle();
+        await couch.back();
+        expect(couch.focused, endsWith('Chats'));
+      },
+      replies: {
+        'display/me/ai/threads': {'threads': <Object>[]},
+        'display/me/ai/models': _unconnected,
+      },
+    );
+  });
+
+  testWidgets('an account connected on the phone is noticed on the open page', (
+    tester,
+  ) async {
+    var models = _unconnected;
+    await Couch.app(
+      tester,
+      (couch) async {
+        await couch.menu('Chats');
+        expect(find.textContaining('connect an AI account'), findsOneWidget);
+        models = _connected;
+        await couch.settle(60);
+        expect(find.textContaining('connect an AI account'), findsNothing);
+        expect(couch.focused, 'New question');
+      },
+      replies: {
+        'display/me/ai/threads': {'threads': <Object>[]},
+        'display/me/ai/models': () => http.Response(
+          jsonEncode(models),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      },
+    );
+  });
+
+  testWidgets('without an AI account earlier chats can still be read', (
+    tester,
+  ) async {
+    await Couch.app(tester, (couch) async {
+      await couch.menu('Chats');
+      expect(couch.focused, startsWith('Reading a map'));
+      expect(find.text('New question'), findsNothing);
+      await couch.press(Remote.arrowRight);
+      expect(find.byType(CouchAnswer), findsWidgets);
+    }, replies: {'display/me/ai/models': _unconnected});
   });
 
   testWidgets('a note opens in one press, and nothing here can delete it', (
@@ -127,8 +239,8 @@ void main() {
       await couch.menu('Account');
       await couch.walk(
         'To Settings',
-        [Remote.arrowDown, Remote.select],
-        most: 2,
+        [Remote.arrowDown, Remote.arrowDown, Remote.select],
+        most: 3,
         to: 'Page color, Perch',
       );
       final seen = {couch.focused};
@@ -137,8 +249,8 @@ void main() {
         seen.add(couch.focused);
         expect(couch.place.bottom, lessThan(540 - 24));
       }
-      expect(seen, hasLength(10));
-      await couch.press(Remote.arrowUp, 9);
+      expect(seen, hasLength(11));
+      await couch.press(Remote.arrowUp, 10);
       await couch.walk(
         'Another page color',
         [Remote.select, Remote.arrowDown, Remote.select, Remote.goBack],
@@ -151,7 +263,7 @@ void main() {
   testWidgets('disconnecting asks first and stays by default', (tester) async {
     await Couch.app(tester, (couch) async {
       await couch.menu('Account');
-      await couch.press(Remote.arrowDown, 2);
+      await couch.press(Remote.arrowDown, 3);
       expect(couch.focused, 'Disconnect TV');
       await couch.press(Remote.select);
       expect(couch.focused, 'Stay');

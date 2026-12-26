@@ -41,6 +41,7 @@ import 'package:wordperch_playground/reader/notes/passage_picker.dart';
 import 'package:wordperch_playground/reader/pairing.dart';
 import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
+import 'package:wordperch_playground/reader/test_me/page.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 
 import 'adding_door.dart';
@@ -54,6 +55,8 @@ import 'page_measure.dart';
 import 'phone_tour.dart';
 import 'plugin_pages.dart';
 import 'server_libraries.dart';
+import 'test_rounds.dart';
+import 'tidy_up.dart';
 import 'update_pages.dart';
 
 class PhonePage {
@@ -456,6 +459,12 @@ final phonePages = <PhonePage>[
     'Chapter recap',
     (t) => t.show(Debrief(t.session, t.book, 1, (_, _) {})),
   ),
+  PhonePage(
+    'Test me',
+    (t) => t.show(
+      TestPage(t.session, t.book, SampleRounds(), sampleRound(), reads: true),
+    ),
+  ),
   _link('Notebook', ['notebook']),
   _link('All highlights and notes', ['notebook'], then: [_older]),
   _link('A journal', ['notebook'], then: ['The River Gate, journal']),
@@ -821,7 +830,7 @@ final phonePages = <PhonePage>[
   _server('No files waiting', 'libraries', [
     'Files waiting to be added',
   ], nothingWaiting),
-  for (final one in authorScenarios)
+  for (final one in [...authorScenarios, ...tidyScenarios])
     _server(one.name, 'libraries', one.inside, one.replies),
   _server('Invite someone', 'readers', ['Invite someone']),
   _server('One person', 'readers', ['Sam']),
@@ -896,12 +905,16 @@ const _device = 'Needs storage or accounts that only a real device has';
 
 const unopened = <String, String>{
   'CouchActivity': _tv,
-  'CouchNotePage': _tv,
+  'CouchNews': _tv,
+  'CouchCards': _tv,
   'CouchPage': _tv,
   'CouchSettings': _tv,
+  'CouchSheet': _tv,
   'CouchTalkPage': _tv,
   'GroupPage': _tv,
+  'GuestStage': _tv,
   'LongText': _tv,
+  'PreviouslyPage': _tv,
   'AccessibilityPage': _wide,
   'ConnectedAccounts': _wide,
   'CustomPluginsPage': _wide,

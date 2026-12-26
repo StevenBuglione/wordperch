@@ -77,6 +77,8 @@ fn run(job: Job) -> Reply {
         Job::Audiobook { files } => audiobook::recordings(&files),
         Job::CoverCheck { path } => cover::checked(&path),
         Job::Portrait { from, small, large } => picture::portrait(&from, &small, &large),
+        Job::CoverSizes { from, small, medium } => picture::cover_sizes(&from, &small, &medium),
+        Job::PictureFit { from, width, output } => picture::fit(&from, width, &output),
         Job::BookCover { file, library, output } => book_cover::whole(&file, &library, &output),
     }
 }
@@ -99,7 +101,9 @@ fn serve() -> Result<Reply, String> {
         Job::ComicRead { .. } | Job::ComicRender { .. } => "invalid_comic",
         Job::AudioTags { .. } | Job::AudioCover { .. } | Job::Audiobook { .. } => "invalid_audio",
         Job::CoverCheck { .. } => "invalid_cover",
-        Job::Portrait { .. } | Job::BookCover { .. } => "invalid_picture",
+        Job::Portrait { .. } | Job::CoverSizes { .. } | Job::PictureFit { .. } | Job::BookCover { .. } => {
+            "invalid_picture"
+        }
         Job::Echo { .. }
         | Job::Limits
         | Job::Pdfium

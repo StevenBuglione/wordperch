@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/narration.dart';
 import '../i18n/language.dart';
 import '../listen_controller.dart';
 import '../listen_options.dart' show sleepLabel;
+import '../listening/heard_book.dart';
 import '../tv_controls.dart';
 import '../voice_choices.dart';
 import 'panel.dart';
@@ -38,7 +38,8 @@ class _TvVoice extends StatelessWidget {
       return TvPanel(
         w.readerThemesSettings,
         ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
           children: [
             tvSpeed(w, tv, first: true),
             if (player != null) ...[
@@ -74,8 +75,8 @@ TvLine tvVoiceLine(
   ),
 );
 
-TvLine tvSleepLine(ReaderStrings w, ListenController player) {
-  const all = listenTimers;
+TvLine tvSleepLine(ReaderStrings w, HeardBook player) {
+  final all = player.timers;
   final at = all.indexOf(player.sleep);
   void to(int by) => player.setTimer(all[(at + by) % all.length]);
   return TvLine(

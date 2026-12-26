@@ -6,12 +6,14 @@ import '../../../data/catalog.dart';
 import '../../../data/reading_settings.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/glass_menu.dart';
-import '../../desk/open.dart';
+import '../../first_words.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../previously/open.dart';
 import '../../shelves.dart';
 import '../reading_button.dart';
 import 'here_time.dart';
+import 'listen_button.dart';
 import 'lit.dart';
 
 class CouchWays extends StatelessWidget {
@@ -25,6 +27,7 @@ class CouchWays extends StatelessWidget {
     this.here,
     this.about,
     this.stopped = true,
+    this.evening = const [],
     super.key,
   });
   final LibrarySession session;
@@ -34,6 +37,7 @@ class CouchWays extends StatelessWidget {
   final bool centred, stopped;
   final HereTime? here;
   final VoidCallback? about;
+  final List<Widget> evening;
 
   void _go(ReadingWay way) =>
       unawaited(readIn(session, book, way, () => read!(book)));
@@ -64,80 +68,67 @@ class CouchWays extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = context.words;
     final run = read, aloud = listen;
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onFocusChange: (on) {
-        if (on) BookGlow.show(context, session, CoverRef.of(book));
-      },
-      child: Row(
-        mainAxisAlignment: centred
-            ? MainAxisAlignment.center
-            : MainAxisAlignment.start,
-        spacing: 18,
-        children: [
-          if (run != null && aloud != null)
-            Builder(
-              builder: (button) => CouchButton(
-                words.settingsListen,
-                Icons.play_arrow_rounded,
-                () => aloud(book),
-                value: here?.time,
-                face: here == null
-                    ? null
-                    : HereLine(
-                        here,
-                        size: 29,
-                        bar: const Size(54, 7),
-                        gap: 16,
-                        timeless: words.settingsListen,
-                      ),
-                hold: () => unawaited(_choose(button)),
-                first: true,
+    return FirstWords(
+      session,
+      aloud == null ? null : book,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (on) {
+          if (on) BookGlow.show(context, session, CoverRef.of(book));
+        },
+        child: Row(
+          mainAxisAlignment: centred
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
+          spacing: 18,
+          children: [
+            if (run != null && aloud != null)
+              ListenButton(
+                session,
+                book,
+                here: here,
+                open: () => aloud(book),
+                hold: (button) => unawaited(_choose(button)),
               ),
-            ),
-          if (run != null)
-            Builder(
-              builder: (button) => CouchButton(
-                words.settingsFocus,
-                null,
-                () => _go(ReadingWay.focus),
-                hold: () => unawaited(_choose(button)),
-                first: aloud == null,
-              ),
-            ),
-          if (stopped && run != null && hasWhereStopped(session, book))
-            CouchButton(
-              words.couchWhereStopped,
-              Icons.history,
-              () => unawaited(
-                openWhereStopped(
-                  context,
-                  session,
-                  book,
-                  read: run,
-                  listen: aloud,
+            if (run != null)
+              Builder(
+                builder: (button) => CouchButton(
+                  words.settingsFocus,
+                  null,
+                  () => _go(ReadingWay.focus),
+                  hold: () => unawaited(_choose(button)),
+                  first: aloud == null,
                 ),
               ),
-              round: true,
+            if (stopped && run != null && canCatchUp(session, book))
+              CouchButton(
+                words.couchCatchUp,
+                Icons.history,
+                () => openCatchUp(session, book),
+                round: true,
+              ),
+            ...evening,
+            if (about case final open?)
+              CouchButton(
+                key: const ValueKey('about'),
+                words.couchAboutBook,
+                Icons.info_outline,
+                open,
+                round: true,
+              ),
+            Builder(
+              key: const ValueKey('more'),
+              builder: (button) => CouchButton(
+                words.libraryMore,
+                Icons.more_horiz,
+                () => more(button),
+                first: run == null,
+                round: true,
+              ),
             ),
-          if (about case final open?)
-            CouchButton(
-              words.couchAboutBook,
-              Icons.info_outline,
-              open,
-              round: true,
-            ),
-          Builder(
-            builder: (button) => CouchButton(
-              words.libraryMore,
-              Icons.more_horiz,
-              () => more(button),
-              first: run == null,
-              round: true,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

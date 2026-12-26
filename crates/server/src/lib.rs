@@ -56,6 +56,7 @@ impl wordperch_http::Services for Wired {
     type LibraryFirstPublished = wordperch_library::Library;
     type LibraryFitting = wordperch_library::Library;
     type LibraryPlacing = wordperch_library::Library;
+    type LibraryTidy = wordperch_library::Library;
     type LibraryShowcase = wordperch_library::showcase::Showcase;
     type LibraryPeople = wordperch_library::Library;
     type LibraryPortraits = wordperch_library::people::Portraits;
@@ -95,6 +96,7 @@ impl wordperch_http::Services for Wired {
     type ReadingMarks = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingPosition = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingPrepared = wordperch_reading::Reading<wordperch_library::Library>;
+    type ReadingPrinted = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingRemote = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingRestore = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingShared = wordperch_reading::Reading<wordperch_library::Library>;

@@ -3,10 +3,11 @@ use std::collections::HashMap;
 use rusqlite::Connection;
 use wordperch_library_api::catalog::query::scoped;
 
+use super::credits::once;
 use super::order::{Direction, ON_AN_AUTHORS_PAGE, Sql, order_of};
 use super::{
-    Brief, Group, Grouping, JOINED, JOINED_BY_BOOK, Key, PREFERENCE, Placed, Query, View, Writers, added, added_for,
-    marks, placements, view_condition, view_parsed, view_visible,
+    Added, Brief, Group, Grouping, JOINED, JOINED_BY_BOOK, Key, PREFERENCE, Placed, Query, View, Writers, added,
+    added_for, marks, placements, view_condition, view_parsed, view_visible,
 };
 
 const IN_A_SERIES: &str = "(b.number IS NULL), b.number, b.position, b.book_id";
@@ -125,25 +126,36 @@ pub fn view_ids(this: &View, db: &Connection, query: &Query) -> rusqlite::Result
 
 pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Result<HashMap<String, Brief>> {
     let mut found = HashMap::new();
-    let placements = placements(this, db)?;
+    let Added {
+        placements, credits, ..
+    } = added(this, db)?;
     for chunk in books.chunks(500) {
         let sql = format!(
-            "SELECT b.book_id, b.title, (SELECT w.name FROM catalog_writer w WHERE w.connection_id=b.connection_id
-                 AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1),
-                 b.connection_id, b.upstream_series, b.rowid
-             {JOINED_BY_BOOK} WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}",
+            "SELECT b.book_id, b.title, w.name, b.connection_id, b.upstream_series, b.rowid, w.person_id
+             {JOINED_BY_BOOK} LEFT JOIN catalog_writer w ON w.connection_id=b.connection_id
+                 AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
+             WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}, w.position",
             view_visible(this),
             marks(chunk.len())
         );
         let mut statement = db.prepare_cached(&sql)?;
         let mut rows = statement.query(rusqlite::params_from_iter(chunk))?;
         while let Some(row) = rows.next()? {
-            let shown_in = placements.series_of(row.get(5)?);
+            let at = row.get(5)?;
+            let shown_in = placements.series_of(at);
+            let writer: Option<String> = row.get(6)?;
+            let shown_as = match writer {
+                Some(writer) => credits.author_of(at, &scoped(row.get_ref(3)?.as_str()?, &writer)),
+                None => None,
+            };
             let own = || Ok::<_, rusqlite::Error>(scoped(row.get_ref(3)?.as_str()?, row.get_ref(4)?.as_str()?));
             let brief = Brief {
                 series: shown_in.map_or_else(own, Ok)?,
                 title: row.get(1)?,
-                author: row.get(2)?,
+                author: match shown_as {
+                    Some((_, name)) => Some(name),
+                    None => row.get(2)?,
+                },
             };
             found.entry(row.get(0)?).or_insert(brief);
         }
@@ -176,7 +188,10 @@ pub fn view_writers(this: &View, db: &Connection, books: &[&str]) -> rusqlite::R
             let credited = Credited {
                 copy: row.get(1)?,
                 position: row.get(2)?,
-                writer: (credits.author_of(row.get(6)?, &writer).unwrap_or(writer), row.get(5)?),
+                writer: match credits.author_of(row.get(6)?, &writer) {
+                    Some(author) => author,
+                    None => (writer, row.get(5)?),
+                },
             };
             let book = row.get_ref(0)?.as_str()?;
             match found.last_mut() {
@@ -204,7 +219,9 @@ pub fn view_writers(this: &View, db: &Connection, books: &[&str]) -> rusqlite::R
                 writers.retain(|writer| writer.copy == copy);
             }
             writers.sort_by_key(|writer| writer.position);
-            (book, writers.into_iter().map(|writer| writer.writer).collect())
+            let mut writers = writers.into_iter().map(|writer| writer.writer).collect();
+            once(&mut writers);
+            (book, writers)
         })
         .collect())
 }

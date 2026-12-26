@@ -16,12 +16,20 @@ import 'reading_session.dart';
       .firstOrNull;
   final said = facts?['title'];
   final name = at < 0 ? (said is String ? said.trim() : '') : rows[at].title;
-  final number = facts == null ? section + 1 : facts['chapter'] as int?;
+  final printed = at < 0 ? null : numberSaidBy(rows[at]);
+  final counted = facts == null ? section + 1 : facts['chapter'] as int?;
+  final number = printed ?? (r.printed == null ? counted : null);
   return (number: number, name: name);
 }
 
 int? chapterNumber(ReadingSession r, [(int section, int offset)? place]) =>
     _chapter(r, place).number;
+
+bool countsDown(ReadingSession r) {
+  if (r.edition.chapters.length == 1) return true;
+  final (:number, :name) = _chapter(r);
+  return number != null || name.isNotEmpty;
+}
 
 String? chapterShort(ReaderStrings words, ReadingSession r) =>
     switch (_chapter(r)) {
@@ -43,6 +51,13 @@ String chapterTitleOf(ReadingSession r, [(int section, int offset)? place]) =>
 
 String? namedChapter(ReaderStrings words, int? number, String? title) {
   final name = title?.trim() ?? '';
+  final heading = chapterHeading(name);
+  if (heading case (:final number, name: '', captioned: _)) {
+    return words.libraryChapter(number);
+  }
+  if (heading case (:final number, :final name, captioned: true)) {
+    return words.readerChapterNamed(number, name);
+  }
   if (number != null && (name.isEmpty || onlyItsNumber(name, number))) {
     return words.libraryChapter(number);
   }

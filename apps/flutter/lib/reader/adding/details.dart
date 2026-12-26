@@ -27,6 +27,7 @@ import 'cover_choice.dart';
 import 'desk.dart';
 import 'edit_fact.dart';
 import 'find_record.dart';
+import 'nothing_found.dart';
 import 'pieces.dart';
 import 'question.dart';
 import 'words.dart';
@@ -84,7 +85,10 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
   void initState() {
     super.initState();
     before = item;
-    widget.arrival?.desk.queue.addListener(_heard);
+    if (widget.arrival?.desk.queue case final queue?) {
+      queue.addListener(_heard);
+      unawaited(queue.look());
+    }
     unawaited(_load());
     unawaited(_seeCover());
     if (widget.arrival != null) unawaited(_seeAdmin());
@@ -279,10 +283,15 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       if (arrival != null &&
           found?.editable == true &&
           item?.stage == ArrivalStage.added &&
+          item?.closed == null &&
           item?.lookup?.identity == BookIdentity.unknown) ...[
-        _NothingFound(
-          () => unawaited(findRecord(context, arrival.desk, arrival.key)),
-          admin
+        NothingFound(
+          item!.lookup!,
+          again: arrival.desk.queue.mayLookUp
+              ? () => unawaited(_lookAgain(arrival))
+              : null,
+          look: () => unawaited(findRecord(context, arrival.desk, arrival.key)),
+          more: admin
               ? () => unawaited(openOwnerPlugins(context, widget.session))
               : null,
         ),
@@ -295,9 +304,10 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
           ..._rows(found, _more),
           for (final fact in found.fields)
             if (![..._main, ..._more, 'number'].contains(fact.field) &&
-                !fact.blank)
+                !fact.blank &&
+                !found.saidAlready(fact))
               _FactRow(fact, null),
-          for (final fact in found.identifiers) _FactRow(fact, null),
+          for (final fact in found.numbers) _FactRow(fact, null),
         ]),
         gap(16),
         if (found.pages.isNotEmpty) ...[
@@ -353,6 +363,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
           item != null &&
           found?.editable == true &&
           (desk.queue.mayLookUp || lookup != null) &&
+          item.closed == null &&
           !item.asks) ...[
         _ActionRow(
           Icons.search,
@@ -394,6 +405,21 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
     ];
     return [
       if (rows.isNotEmpty) ...[DetailGroup(rows), gap(16)],
+      if (found?.editable == true)
+        if (item?.closed case final closed?) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: UiEdge.page + 16),
+            child: text(
+              switch (closed) {
+                LookupClosed.keptFromAi => words.addingKeptFromAi,
+                LookupClosed.unsaid => words.addingNotLookedUp,
+              },
+              PhoneText.note.size,
+              color: quiet(context),
+            ),
+          ),
+          gap(16),
+        ],
       if (desk != null && item != null)
         DetailGroup([
           Press(
@@ -598,55 +624,4 @@ class _ActionRow extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _NothingFound extends StatelessWidget {
-  const _NothingFound(this.look, this.more);
-  final VoidCallback look;
-  final VoidCallback? more;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = context.words;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: tabFill(Tones.of(context)),
-        borderRadius: BorderRadius.circular(UiCorner.lifted),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            container: true,
-            child: text(
-              words.addingNothingFound,
-              PhoneText.body.size,
-              weight: FontWeight.w700,
-              tracking: -.35,
-            ),
-          ),
-          gap(4),
-          text(
-            words.addingNothingFoundNote,
-            PhoneText.second.size,
-            color: quietOnTint(context),
-            tracking: -.2,
-            height: 1.32,
-          ),
-          gap(16),
-          Semantics(
-            explicitChildNodes: true,
-            child: PillRow([
-              Pill(words.addingLookYourself, look),
-              if (more case final open?) Pill(words.addingAnotherPlace, open),
-            ]),
-          ),
-        ],
-      ),
-    );
-  }
 }

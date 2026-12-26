@@ -2,9 +2,10 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use super::names::{Hit, NameIndex};
+use super::ask::sentences;
+use super::book_names::{BookNames, Hit};
 use super::scope::{Passage, Scope};
-use super::text::{index_of, int, string, take, trim, trim_end};
+use super::text::{int, string, take, trim_end};
 use super::xray::tally;
 use wordperch_core::utf16;
 
@@ -29,51 +30,31 @@ pub struct ChapterDebrief {
     pub notes: i32,
 }
 
-const STOPS: [u16; 4] = [0x2E, 0x21, 0x3F, 0x0A];
 const ELLIPSIS: u16 = 0x2026;
+const MARKS: [u16; 3] = [0x22, 0x201C, 0x201D];
 
-pub fn sentence_around(text: &[u16], at: usize) -> Vec<u16> {
-    let from = at.saturating_sub(1).min(text.len().saturating_sub(1));
-    let before = text
-        .get(..=from)
-        .and_then(|head| head.iter().rposition(|u| STOPS.contains(u)));
-    let start = match before {
-        Some(i) if i < at => i + 1,
-        _ => 0,
-    };
-    let end = text
-        .get(at..)
-        .and_then(|rest| rest.iter().position(|u| STOPS.contains(u)))
-        .map_or(text.len(), |i| at + i + 1);
-    let mut line = trim(text.get(start..end.max(start)).unwrap_or_default());
-    let quotes = [u16::from(b'"'), 0x201C, 0x201D];
-    while let Some((first, rest)) = line.split_first()
-        && quotes.contains(first)
-    {
-        line = rest;
+fn bare(text: &[u16], (mut from, mut to): (usize, usize)) -> (usize, usize) {
+    let mark = |at: usize| text.get(at).is_some_and(|unit| MARKS.contains(unit));
+    if to < from + 2 || (from + 1..to - 1).any(mark) {
+        return (from, to);
     }
-    while let Some((last, rest)) = line.split_last()
-        && quotes.contains(last)
-    {
-        line = rest;
-    }
-    line.to_vec()
+    from += usize::from(mark(from));
+    to -= usize::from(mark(to - 1));
+    (from, to)
 }
 
 pub(crate) fn quoted(p: &Passage, at: usize, limit: usize) -> (Vec<u16>, i32, i32) {
-    let whole = sentence_around(&p.text, at);
-    let line = if whole.len() <= limit {
-        whole
+    let own = sentences(&p.text).into_iter().find(|&(_, to)| at < to);
+    let (from, to) = bare(&p.text, own.unwrap_or((0, p.text.len())));
+    let whole = p.text.get(from..to).unwrap_or_default();
+    let (line, kept) = if whole.len() <= limit {
+        (whole.to_vec(), whole.len())
     } else {
-        let mut cut = trim_end(take(&whole, limit - 3)).to_vec();
-        cut.push(ELLIPSIS);
-        cut
+        let short = trim_end(take(whole, limit - 1));
+        ([short, &[ELLIPSIS]].concat(), short.len())
     };
-    let bare = line.strip_suffix(&[ELLIPSIS]).unwrap_or(&line);
-    let found = index_of(&p.text, take(bare, 40)).unwrap_or(0);
-    let start = p.start + int(found);
-    let end = (start + int(bare.len())).min(p.end);
-    (line, start, end)
+    let start = p.start + int(from);
+    (line, start, (start + int(kept)).min(p.end))
 }
 
 fn moment(scope: &Scope, kind: &'static str, title: String, h: &Hit, names: Vec<String>) -> Option<DebriefMoment> {
@@ -106,10 +87,10 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
     if !(1..=up_to).contains(&chapter) {
         return empty(chapter);
     }
-    let book = NameIndex::new(&scope.passages);
+    let book = BookNames::new(scope);
     let counts: HashMap<&str, i32> = tally(book.hits.iter().map(|h| h.name.as_str())).into_iter().collect();
     let count = |name: &str| counts.get(name).copied().unwrap_or(0);
-    let hits: Vec<&Hit> = book.hits.iter().filter(|h| count(&h.name) >= 2).collect();
+    let hits: Vec<&Hit> = book.people().collect();
     let here = |h: &Hit| scope.passages.get(h.passage).is_some_and(|p| p.chapter == chapter);
     let mut firsts: Vec<&Hit> = Vec::new();
     let mut first_of: HashMap<&str, usize> = HashMap::new();
@@ -143,7 +124,11 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
     if let Some(together) = together(scope, &hits, &here) {
         moments.push(together);
     }
-    let mut mine: Vec<&super::scope::Note> = scope.notes.iter().filter(|n| n.chapter == Some(chapter)).collect();
+    let within = |note: &super::scope::Note| {
+        let holds = |p: &&Passage| p.href == note.href && p.start < note.end && note.start < p.end;
+        scope.passages.iter().find(holds).is_some_and(|p| p.chapter == chapter)
+    };
+    let mut mine: Vec<&super::scope::Note> = scope.notes.iter().filter(|note| within(note)).collect();
     let noted = int(mine.len());
     mine.sort_by_key(|n| std::cmp::Reverse(utf16::utf16_len(&n.body)));
     for n in mine.into_iter().take(2) {
@@ -172,27 +157,27 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
 }
 
 fn together(scope: &Scope, hits: &[&Hit], here: &dyn Fn(&Hit) -> bool) -> Option<DebriefMoment> {
-    let mut passages: Vec<(usize, Vec<&str>)> = Vec::new();
-    for h in hits.iter().filter(|h| here(h)) {
-        match passages.iter_mut().find(|(p, _)| *p == h.passage) {
-            Some((_, names)) if names.contains(&h.name.as_str()) => {}
-            Some((_, names)) => names.push(&h.name),
-            None => passages.push((h.passage, vec![&h.name])),
+    let mut spans: HashMap<usize, Vec<(usize, usize)>> = HashMap::new();
+    let mut told: Vec<((usize, usize), &Hit, Vec<&str>)> = Vec::new();
+    for &hit in hits.iter().filter(|hit| here(hit)) {
+        let passage = scope.passages.get(hit.passage)?;
+        let own = spans.entry(hit.passage).or_insert_with(|| sentences(&passage.text));
+        let sentence = (hit.passage, own.partition_point(|&(_, end)| end <= hit.at));
+        match told.last_mut().filter(|(at, _, _)| *at == sentence) {
+            Some((_, _, names)) if names.contains(&hit.name.as_str()) => {}
+            Some((_, _, names)) => names.push(&hit.name),
+            None => told.push((sentence, hit, vec![&hit.name])),
         }
     }
-    let mut best: Option<&(usize, Vec<&str>)> = None;
-    for entry in passages.iter().filter(|(_, names)| names.len() >= 2) {
-        if best.is_none_or(|b| entry.1.len() > b.1.len()) {
-            best = Some(entry);
-        }
-    }
-    let (passage, names) = best?;
-    let first = names.first()?;
-    let h = hits.iter().find(|h| h.passage == *passage && h.name == *first)?;
+    let shared = told.into_iter().rev().filter(|(_, _, names)| names.len() >= 2);
+    let (_, hit, names) = shared.max_by_key(|(_, _, names)| names.len())?;
     let mut title = names.iter().take(3).copied().collect::<Vec<_>>().join(" and ");
     if names.len() > 3 {
         title.push_str(", together");
     }
     let names = names.iter().map(|n| (*n).to_owned()).collect();
-    moment(scope, "together", title, h, names)
+    moment(scope, "together", title, hit, names)
 }
+
+#[cfg(test)]
+mod tests;

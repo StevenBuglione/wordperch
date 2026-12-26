@@ -67,9 +67,15 @@ class ArrivalFit {
 enum BookIdentity { looking, certain, asking, unknown }
 
 class BookLookup {
-  const BookLookup(this.identity, {this.filling = false});
+  const BookLookup(
+    this.identity, {
+    this.filling = false,
+    this.silent = const [],
+    this.unreached = false,
+  });
   final BookIdentity identity;
-  final bool filling;
+  final bool filling, unreached;
+  final List<String> silent;
 
   bool get working => identity == BookIdentity.looking || filling;
 
@@ -77,11 +83,16 @@ class BookLookup {
   bool operator ==(Object other) =>
       other is BookLookup &&
       other.identity == identity &&
-      other.filling == filling;
+      other.filling == filling &&
+      other.unreached == unreached &&
+      other.silent.join('\n') == silent.join('\n');
 
   @override
-  int get hashCode => Object.hash(identity, filling);
+  int get hashCode =>
+      Object.hash(identity, filling, unreached, silent.join('\n'));
 }
+
+enum LookupClosed { keptFromAi, unsaid }
 
 class NewBook {
   const NewBook({
@@ -165,6 +176,7 @@ class Arrival {
     this.fit,
     this.question,
     this.lookup,
+    this.closed,
   });
   final String key, file;
   final String? id;
@@ -176,6 +188,7 @@ class Arrival {
   final ArrivalFit? fit;
   final BookQuestion? question;
   final BookLookup? lookup;
+  final LookupClosed? closed;
 
   String get name => file.replaceFirst(RegExp(r'\.[A-Za-z0-9]{2,4}$'), '');
   bool get readable =>
@@ -229,6 +242,7 @@ class Arrival {
     fit: fit,
     question: question,
     lookup: lookup,
+    closed: closed,
   );
 }
 

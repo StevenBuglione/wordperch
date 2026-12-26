@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'motion.dart';
 import 'press.dart';
+import 'symbol_view.dart';
 import 'tones.dart';
 
 enum TransportMark { previous, play, pause, next }
@@ -13,6 +14,7 @@ class PhoneTransport extends StatelessWidget {
     this.run, {
     this.mini = false,
     this.size,
+    this.symbol,
     super.key,
   });
   final String label;
@@ -20,10 +22,12 @@ class PhoneTransport extends StatelessWidget {
   final VoidCallback run;
   final bool mini;
   final double? size;
+  final WpSymbol? symbol;
 
   @override
   Widget build(BuildContext context) {
     final ink = Tones.of(context).ink;
+    final across = size ?? (mini ? 22.0 : 40.0);
     return Press(
       label,
       run,
@@ -40,11 +44,14 @@ class PhoneTransport extends StatelessWidget {
             ),
             layoutBuilder: (current, previous) =>
                 current ?? const SizedBox.shrink(),
-            child: CustomPaint(
-              key: ValueKey(mark),
-              size: Size.square(size ?? (mini ? 22 : 40)),
-              painter: _TransportPainter(mark, ink),
-            ),
+            child: switch (symbol) {
+              final symbol? => SymbolView(symbol, size: across, color: ink),
+              null => CustomPaint(
+                key: ValueKey(mark),
+                size: Size.square(across),
+                painter: _TransportPainter(mark, ink),
+              ),
+            },
           ),
         ),
       ),

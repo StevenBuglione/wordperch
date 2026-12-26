@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../data/api.dart';
 import '../../../data/catalog.dart';
 import '../../../domain/letter_steps.dart';
-import '../../../domain/loaded_pages.dart';
+import '../../../domain/placed_pages.dart';
 import '../../library_session.dart';
 
 class BookFeed extends ChangeNotifier {
@@ -21,33 +21,27 @@ class BookFeed extends ChangeNotifier {
   final LibrarySession session;
   final String status;
   final String? genre;
-  String sort;
-  final _pages = LoadedPages<CatalogBook>((book) => book.id);
+  final String sort;
+  var _pages = _fresh();
   Object? problem;
-  int? total;
-  Json? syncing;
-  String? _cursor;
+  LetterSteps? letters;
   int _run = 0, _wanted = 0;
-  bool _busy = false, _ended = false, _closed = false;
+  bool _busy = false, _closed = false;
+  late bool _lettered = sort == 'title';
 
-  static const _ahead = 140;
+  static const _ahead = 140, _behind = 48, _sight = 30;
+  static const _unknown = {400, 422};
+  static PlacedPages<CatalogBook> _fresh() => PlacedPages((book) => book.id);
 
-  List<CatalogBook> get books => _pages.items;
-  int get count => _ended ? books.length : total ?? books.length;
-  LetterSteps? get letters => null;
-  bool get waiting => books.isEmpty && !_ended && problem == null;
-  CatalogBook? at(int index) => index < books.length ? books[index] : null;
+  int get count => _pages.count;
+  bool get empty => _pages.isEmpty;
+  bool get waiting => empty && !_pages.ended && problem == null;
+  CatalogBook? at(int index) => _pages.at(index);
 
   void reached(int index) {
     _wanted = index;
+    if (!empty) problem = null;
     unawaited(_fill());
-  }
-
-  void arrange(String next) {
-    if (next == sort) return;
-    sort = next;
-    _wanted = 0;
-    unawaited(_again(clears: true));
   }
 
   void refresh() => unawaited(_again());
@@ -56,27 +50,40 @@ class BookFeed extends ChangeNotifier {
     unawaited(_fill());
   }
 
-  Future<ShelfPage> _page(String? cursor) => session.catalog.page(
-    cursor: cursor,
-    status: status,
-    sort: sort,
-    genre: genre,
-  );
+  Future<ShelfPage> _page(PageAsk ask) async {
+    final jumps = ask.cursor == null && ask.at != null;
+    final asks = _lettered && !jumps && ask.cursor == null;
+    try {
+      return await session.catalog.page(
+        cursor: ask.cursor,
+        status: status,
+        sort: sort,
+        genre: genre,
+        letters: asks,
+        at: jumps ? ask.at : null,
+      );
+    } on ApiFailure catch (failure) {
+      if (!asks || !_unknown.contains(failure.status)) rethrow;
+      _lettered = false;
+      return _page(ask);
+    }
+  }
 
   void _tell() {
     if (!_closed) notifyListeners();
   }
 
   Future<void> _fill() async {
-    if (_busy || _ended || _closed || problem != null) return;
+    if (_busy || _closed || problem != null) return;
     _busy = true;
     final run = _run;
     try {
-      while (!_ended && books.length < _wanted + _ahead) {
-        final from = _cursor;
-        final page = await _page(from);
+      while (true) {
+        final ask = _pages.wants(_wanted, ahead: _ahead, behind: _behind);
+        if (ask == null) return;
+        final page = await _page(ask);
         if (_closed || run != _run) return;
-        _take(from, page);
+        letters = _take(_pages, ask, page) ?? letters;
         _tell();
       }
     } on Object catch (error) {
@@ -87,46 +94,40 @@ class BookFeed extends ChangeNotifier {
     }
   }
 
-  void _take(String? from, ShelfPage page) {
-    _pages.add(from, page.books);
-    if (from == null) {
-      total = page.total;
-      syncing = page.syncing;
+  LetterSteps? _take(
+    PlacedPages<CatalogBook> pages,
+    PageAsk ask,
+    ShelfPage page,
+  ) {
+    if (ask.at == null && ask.cursor == null) {
+      pages
+        ..total = page.total
+        ..placed = page.letters != null && page.total != null;
     }
-    _cursor = page.cursor;
-    _ended = page.books.isEmpty || page.cursor == null || page.cursor == from;
+    pages.put(ask, page.books, page.cursor);
+    return pages.placed ? page.letters : null;
   }
 
-  Future<void> _again({bool clears = false}) async {
+  Future<void> _again() async {
     final run = ++_run;
-    final held = books.length;
+    final fresh = _fresh();
+    LetterSteps? marks;
     _busy = true;
-    if (clears) {
-      _pages.clear();
-      _ended = false;
-      total = null;
-      _tell();
-    }
     try {
-      final fresh = <(String?, ShelfPage)>[];
-      String? next;
-      var read = 0;
-      do {
-        final page = await _page(next);
+      while (true) {
+        final ask = fresh.placed
+            ? fresh.wants(_wanted, ahead: _sight, behind: _sight)
+            : fresh.wants(0, ahead: _pages.held);
+        if (ask == null) break;
+        final page = await _page(ask);
         if (_closed || run != _run) return;
-        fresh.add((next, page));
-        read += page.books.length;
-        if (page.books.isEmpty || page.cursor == next) break;
-        next = page.cursor;
-      } while (next != null && !clears && read < held);
-      _pages.clear();
-      _ended = false;
-      for (final (from, page) in fresh) {
-        _take(from, page);
+        marks = _take(fresh, ask, page) ?? marks;
       }
+      _pages = fresh;
+      letters = marks;
       problem = null;
     } on Object catch (error) {
-      if (run == _run && books.isEmpty) problem = error;
+      if (run == _run && empty) problem = error;
     } finally {
       if (run == _run) {
         _busy = false;

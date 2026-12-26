@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/reader/book_actions.dart';
 import 'package:wordperch_playground/reader/front/couch/library.dart';
+import 'package:wordperch_playground/reader/front/couch/missed_shelf.dart';
 import 'package:wordperch_playground/reader/front/couch/search.dart';
 import 'package:wordperch_playground/reader/front/couch/shelf_page.dart';
 import 'package:wordperch_playground/reader/front/couch/shelved_grid.dart';
@@ -176,6 +177,86 @@ void main() {
     });
   });
 
+  http.Response? broken(
+    FrontServer server,
+    http.BaseRequest asked,
+    Set<String> parts,
+    int status,
+  ) {
+    final path = asked.url.path.split('/display/').last;
+    final finished = asked.url.queryParameters['status'] == 'finished';
+    final part = path == 'books' && finished ? 'finished' : path;
+    return parts.contains(part)
+        ? http.Response(jsonEncode({'code': 'unavailable'}), status)
+        : _display(server, asked);
+  }
+
+  testWidgets('what could not be loaded says so and loads on asking', (
+    tester,
+  ) async {
+    final server = _wide();
+    var parts = {'finished', 'me/shelves', 'authors'};
+    await _library(
+      tester,
+      replies: (asked) => broken(server, asked, parts, 503),
+      (couch) async {
+        for (final part in ['Authors', 'Collections', 'Finished']) {
+          await couch.along(Remote.arrowDown, part);
+          await couch.settle();
+          expect(couch.lit, [part]);
+          expect(find.byType(MissedShelf), findsOneWidget);
+          await couch.press(Remote.arrowRight);
+          expect(couch.lit, ['Try again']);
+          await couch.press(Remote.arrowLeft);
+          expect(couch.lit, [part]);
+        }
+        parts = {'me/shelves'};
+        await couch.press(Remote.arrowRight);
+        await couch.press(Remote.select);
+        await couch.settle();
+        expect(couch.lit, ['Finished']);
+        expect(find.byType(MissedShelf), findsNothing);
+        await couch.press(Remote.arrowRight);
+        expect(couch.focused, startsWith('Tide '));
+      },
+    );
+  });
+
+  testWidgets('what is not there is left out of the list', (tester) async {
+    final server = FrontServer([
+      for (var i = 1; i < 10; i++) FrontServer.book(i),
+    ]);
+    await _library(
+      tester,
+      replies: (asked) => broken(server, asked, {'me/lists'}, 404),
+      (couch) async {
+        expect(find.text('Finished'), findsNothing);
+        expect(find.text('Collections'), findsNothing);
+        expect(find.text('Authors'), findsOneWidget);
+      },
+    );
+  });
+
+  testWidgets('a refresh that fails keeps what was there', (tester) async {
+    final server = _wide();
+    var parts = <String>{};
+    await _library(
+      tester,
+      replies: (asked) => broken(server, asked, parts, 503),
+      (couch) async {
+        parts = {'authors', 'finished'};
+        final state = tester.state(find.byType(CouchLibrary));
+        (state.widget as CouchLibrary).session.refresh();
+        await couch.settle();
+        await couch.along(Remote.arrowDown, 'Authors');
+        await couch.settle();
+        expect(find.byType(MissedShelf), findsNothing);
+        await couch.press(Remote.arrowRight);
+        expect(couch.focused, startsWith('Aarden'));
+      },
+    );
+  });
+
   testWidgets('6,000 books are walked without losing focus', (tester) async {
     await _library(tester, server: FrontServer(FrontServer.shelf(6000)), (
       couch,
@@ -269,6 +350,8 @@ void main() {
       await couch.press(Remote.select);
       await couch.settle();
       expect(couch.focused, 'Reading activity');
+      await couch.press(Remote.arrowDown);
+      expect(couch.focused, 'What’s new');
       await couch.press(Remote.arrowDown);
       expect(couch.focused, 'Settings');
       await couch.press(Remote.arrowRight);

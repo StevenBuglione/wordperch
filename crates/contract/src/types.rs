@@ -35,6 +35,7 @@ mod showcase;
 mod signed_in;
 mod sources;
 mod speech;
+mod tidy;
 mod voice;
 
 pub use admin::{
@@ -95,26 +96,30 @@ pub use books::{
     AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookDetail, BookEnrichment, BookFoundCover,
     BookFoundCoverKind, BookLoans, BookOwnCover, BookSeries, CatalogProgress, CatchUpAsk, CatchUpChapter, CatchUpLine,
     CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark, CatchUpState, CatchUpTold, Challenge, ChapterDebrief,
-    ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue,
-    NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote,
-    ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo,
-    Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord,
-    StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions,
-    TrialChoice, WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind,
-    XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
+    ChapterPeople, ChapterPeopleState, ChapterPerson, ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment,
+    LendInput, LentLoan, LetterAt, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
+    ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy,
+    ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookRating,
+    ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave,
+    StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TestChapter, TestChoice, TestJudge,
+    TestJudged, TestJudging, TestKind, TestQuestion, TestRound, TestSpan, TrialChoice, WordLocation, WordLookup,
+    WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer,
+    XrayPerson,
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
-pub use devices::{DisplayDevices, RemoteCommandInput, RemoteField, RemoteNow, RemoteScreen, RemoteScreens};
+pub use devices::{
+    DisplayDevices, RemoteCommandInput, RemoteField, RemoteHandoff, RemoteNow, RemoteScreen, RemoteScreens,
+};
 pub use diagnostics::{
     DevelopmentMode, DeviceActionKind, DeviceReport, DeviceReportApp, DeviceReportKind, DeviceReports,
     DeviceReportsTaken, ProblemCode, ProblemStep, ReaderDiagnostics, ServerDiagnostics, ServerProblem,
     ServerProblemDetail, ServerTiming, TelemetryCollector, TelemetryCollectorInput,
 };
 pub use display::{
-    DisplayBookOpen, DisplayNowInput, DisplayNowReply, DisplayProgressSave, DisplayReading, DisplaySaveReply,
-    DisplaySectionContent, DisplaySectionInfo, DisplayStateInput, DisplayWaiting, NoteDraft, RemoteCommand,
-    StudyOperation,
+    DisplayBookOpen, DisplayNowInput, DisplayNowReply, DisplayPhone, DisplayProgressSave, DisplayReading,
+    DisplaySaveReply, DisplaySectionContent, DisplaySectionInfo, DisplayStateInput, DisplayWaiting, NoteDraft,
+    RemoteCommand, StudyOperation,
 };
 pub use editions::{
     BlockDescriptor, ChapterCompleteInput, ChapterCompleteInputMode, ChapterMarkup, Checkpoint, CheckpointRecoveryCode,
@@ -144,13 +149,13 @@ pub use me::{
     AddedBook, AddedBookAbout, AddedBookAnswer, AddedBookAudience, AddedBookAudienceInput, AddedBookCandidate,
     AddedBookChange, AddedBookChangeKind, AddedBookDetail, AddedBookDetailInput, AddedBookDetailSource,
     AddedBookDetailSourceKind, AddedBookDetails, AddedBookDetailsLibrary, AddedBookFitted, AddedBookFound,
-    AddedBookIdentifier, AddedBookIdentity, AddedBookInput, AddedBookLimits, AddedBookLookup, AddedBookOf,
-    AddedBookPlace, AddedBookQuestion, AddedBookReason, AddedBookSearch, AddedBookSearched, AddedBookSeries,
-    AddedBookState, AddedBookWhy, AddedBooks, AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated,
-    AgentTokenInput, AgentTokenList, AiAccount, AiAccountState, AiAction, AiAgreement, AiAnswer, AiBookSpace, AiCode,
-    AiConnection, AiConnectionMethod, AiConnectionState, AiConnections, AiContext, AiDisclosure, AiDisconnected,
-    AiHandoff, AiHandoffRedeem, AiKnown, AiKnownChange, AiKnownSource, AiMessage, AiMessageRole, AiModel,
-    AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, AiPart, AiPartSource, AiPartState, AiPartType,
+    AddedBookIdentifier, AddedBookIdentity, AddedBookInput, AddedBookLimits, AddedBookLookup, AddedBookNotLookedUp,
+    AddedBookOf, AddedBookPlace, AddedBookQuestion, AddedBookReason, AddedBookSearch, AddedBookSearched,
+    AddedBookSeries, AddedBookState, AddedBookWhy, AddedBooks, AgentActivity, AgentToken, AgentTokenChange,
+    AgentTokenCreated, AgentTokenInput, AgentTokenList, AiAccount, AiAccountState, AiAction, AiAgreement, AiAnswer,
+    AiBookSpace, AiCode, AiConnection, AiConnectionMethod, AiConnectionState, AiConnections, AiContext, AiDisclosure,
+    AiDisconnected, AiHandoff, AiHandoffRedeem, AiKnown, AiKnownChange, AiKnownSource, AiMessage, AiMessageRole,
+    AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, AiPart, AiPartSource, AiPartState, AiPartType,
     AiQuestion, AiQuestionLink, AiQuestionState, AiQueue, AiReadEntry, AiReadLog, AiRefusal, AiRefusalReason, AiScope,
     AiSend, AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState, AiSignInStarted, AiSpaceNote, AiSpaceNotes,
     AiStep, AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType, AiTaskKind, AiTaskOrigin,
@@ -218,6 +223,10 @@ pub use speech::{
     SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechTimedStart,
     SpeechTimedWords, SpeechVoice, SpeechVoices, SpeechWord,
 };
+pub use tidy::{
+    AdminTidy, TidyAbout, TidyCertainty, TidyChoice, TidyJoin, TidyOutcome, TidyReason, TidyReasonKind, TidySide,
+    TidyStep, TidySuggestion,
+};
 pub use voice::agents::{
     OwnerVoice, OwnerVoiceChange, VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent,
     VoiceProblem, VoiceSampleRequest, VoiceService, VoiceServiceChange, VoiceTest,
@@ -239,6 +248,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_re_to_sa(registry);
     register_se_to_sp(registry);
     books::catch_up::register(registry);
+    books::test_me::register(registry);
     books::register_words(registry);
     editions::register(registry);
     folders::register(registry);
@@ -252,6 +262,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     audiobooks::register(registry);
     setup::register(registry);
     signed_in::register(registry);
+    tidy::register(registry);
     admin::register_access(registry);
     voice::agents::register(registry);
     register_sr_to_vo(registry);
@@ -354,6 +365,7 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplaySectionContent>();
     registry.include::<DisplaySectionInfo>();
     registry.include::<DisplayStateInput>();
+    registry.include::<DisplayPhone>();
     registry.include::<DisplayWaiting>();
     registry.include::<EgressRefusalView>();
     registry.include::<EgressView>();
@@ -501,6 +513,7 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<RemoteCommand>();
     registry.include::<RemoteCommandInput>();
     registry.include::<RemoteField>();
+    registry.include::<RemoteHandoff>();
     registry.include::<RemoteNow>();
     registry.include::<RemoteScreen>();
     registry.include::<RemoteScreens>();
@@ -535,6 +548,7 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<Shelf>();
     registry.include::<ShelfBook>();
     registry.include::<ShelfBooksChange>();
+    registry.include::<LetterAt>();
     registry.include::<ShelfCounts>();
     registry.include::<ShelfInput>();
     registry.include::<ShelfLibrary>();

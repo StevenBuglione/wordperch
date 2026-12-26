@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 194] = [
+const AS_IN_THE_BACKUP: [&str; 199] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -209,6 +209,8 @@ const AS_IN_THE_BACKUP: [&str; 194] = [
     "reader_vault_key",
     "reading_app_download",
     "reading_block",
+    "reading_chapter",
+    "reading_chapter_look",
     "reading_checkpoint",
     "reading_checkpoint_receipt",
     "reading_edition",
@@ -222,6 +224,9 @@ const AS_IN_THE_BACKUP: [&str; 194] = [
     "source_state",
     "speech_consent",
     "study_note_revision",
+    "tidy_apart",
+    "tidy_joined",
+    "tidy_step",
     "vault_sync_conflict",
     "vault_sync_file",
     "voice_choice",

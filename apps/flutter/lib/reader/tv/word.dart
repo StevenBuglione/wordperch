@@ -7,7 +7,6 @@ import '../../kit.dart';
 import '../chapter_name.dart';
 import '../device_style.dart';
 import '../focus/canvas.dart';
-import '../focus/chapter_turn.dart';
 import '../focus/palette.dart';
 import '../focus/profile.dart';
 import '../focus/word.dart';
@@ -17,7 +16,9 @@ import '../library_session.dart';
 import '../reading_session.dart';
 import 'foot.dart';
 import 'one_word.dart';
-import 'scale.dart';
+import 'pause/book_pause.dart';
+import 'pause/host.dart';
+import 'pause/source.dart';
 
 class TvWord extends StatelessWidget {
   const TvWord(this.session, this.book, this.r, {super.key});
@@ -25,63 +26,94 @@ class TvWord extends StatelessWidget {
   final CatalogBook book;
   final ReadingSession r;
 
-  static const _size = 2.0;
+  static final _sources = Expando<FocusSource>();
+  FocusSource get _source => _sources[r] ??= FocusSource(r);
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([r, r.turns]),
-    builder: (context, _) => MobileFocusCanvas(
+  Widget build(BuildContext context) {
+    final host = PauseHost.of(context)!;
+    return ListenableBuilder(
+      listenable: Listenable.merge([r, r.turns]),
+      builder: (context, _) {
+        final resting = !r.playing && !r.turns.active && !host.desk.scans;
+        return MobileFocusCanvas(
+          session,
+          book,
+          r,
+          playing: !resting,
+          turning: r.turns.active,
+          sky: BookSky(session, book, veil: resting ? .12 : .55),
+          child: Builder(builder: (context) => _paused(context, host)),
+        );
+      },
+    );
+  }
+
+  Widget _paused(BuildContext context, PauseHost host) {
+    final style = PhoneFocusStyle.of(context);
+    final spoken = !kIsWeb && MediaQuery.accessibleNavigationOf(context);
+    final ink = style?.paint.text ?? white;
+    return BookPause(
       session,
       book,
-      r,
-      playing: r.playing || r.turns.dark,
-      turning: r.turns.active,
-      sky: BookSky(session, book, veil: .55),
-      child: Builder(
-        builder: (context) {
-          final ink = PhoneFocusStyle.of(context)?.paint.text ?? white;
-          final resting = !r.playing && !r.turns.active;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              TvScale(
-                _size,
-                child: ChapterTurn(
-                  r,
-                  ink: ink,
-                  far: true,
-                  child: TvScale(
-                    1 / _size,
-                    child: _Word(r, session.focusProfile),
-                  ),
-                ),
-              ),
-              if (!r.turns.active)
-                TvFoot(
-                  share: r.fraction,
-                  lead: chapterLine(context.words, r),
-                  left: context.words.readerHoldMinutesLeft(
-                    (r.playback.timeLeft().inSeconds / 60).round().clamp(
-                      1,
-                      9999,
-                    ),
-                  ),
-                  right: context.words.settingsWordsAMinute(r.wpm),
-                  ink: ink,
-                  strength: resting ? 1 : .62,
-                ),
-            ],
-          );
-        },
+      host,
+      key: ObjectKey(r),
+      source: _source,
+      ground:
+          ink.computeLuminance() <= .5 || session.focusProfile.collection.own,
+      word: style == null || spoken
+          ? null
+          : (
+              text: r.word,
+              metrics: _metrics(context, style.paint, session.focusProfile, r),
+              phrase: r.playback.count > 1,
+            ),
+      playing: (context, {required covered}) => Stack(
+        fit: StackFit.expand,
+        children: [
+          _Word(r, session.focusProfile, hidden: covered && !spoken),
+          if (!r.turns.active) _foot(context, ink),
+        ],
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _foot(BuildContext context, Color ink) {
+    final words = context.words;
+    final left = _source.left(_source.here)?.inSeconds;
+    return TvFoot(
+      share: _source.share(_source.here),
+      lead: chapterLine(words, r),
+      left: left == null || !countsDown(r)
+          ? ''
+          : words.readerHoldMinutesLeft((left / 60).round().clamp(1, 9999)),
+      right: words.settingsWordsAMinute(r.wpm),
+      ink: ink,
+      strength: .62,
+    );
+  }
 }
 
+bool _golden(FocusPaint paint, FocusProfile profile) =>
+    !profile.collection.own && paint.text.computeLuminance() > .5;
+
+WordMetrics _metrics(
+  BuildContext context,
+  FocusPaint paint,
+  FocusProfile profile,
+  ReadingSession r,
+) => TvOneWord.metrics(
+  paint,
+  MediaQuery.textScalerOf(context),
+  serif: focusTypeface(context, r.look) == 'serif',
+  golden: _golden(paint, profile),
+);
+
 class _Word extends StatefulWidget {
-  const _Word(this.r, this.profile);
+  const _Word(this.r, this.profile, {required this.hidden});
   final ReadingSession r;
   final FocusProfile profile;
+  final bool hidden;
 
   @override
   State<_Word> createState() => _WordState();
@@ -100,15 +132,7 @@ class _WordState extends State<_Word> {
     final serif = focusTypeface(context, r.look) == 'serif';
     return LayoutBuilder(
       builder: (context, box) {
-        final golden =
-            !widget.profile.collection.own &&
-            style.paint.text.computeLuminance() > .5;
-        final metrics = TvOneWord.metrics(
-          style.paint,
-          scaler,
-          serif: serif,
-          golden: golden,
-        );
+        final metrics = _metrics(context, style.paint, widget.profile, r);
         final splits = !spoken && (r.look.focusVoice || r.look.words == 1);
         final now = (
           r,
@@ -132,13 +156,11 @@ class _WordState extends State<_Word> {
         }
         if (spoken) return _sentence(r.word, style.paint.text);
         return TvOneWord(
-          r.word,
+          widget.hidden ? '' : r.word,
           style.paint,
           serif: serif,
-          golden: golden,
+          golden: _golden(style.paint, widget.profile),
           phrase: play.count > 1,
-          resting: !r.playing && !r.turns.active,
-          place: play.place,
         );
       },
     );

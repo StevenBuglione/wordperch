@@ -9,7 +9,7 @@ const WORDS: usize = 3;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Found {
     pub(crate) href: String,
-    pub(crate) chapter: i64,
+    pub(crate) chapter: Option<i64>,
     pub(crate) start: i64,
     pub(crate) end: i64,
     pub(crate) text: String,
@@ -240,7 +240,7 @@ mod tests {
 
     fn passage(href: &str, start: i64, text: &str) -> Passage {
         Passage {
-            chapter: 2,
+            chapter: Some(2),
             href: href.to_owned(),
             start,
             end: start + i64::try_from(utf16::utf16_len(text)).unwrap_or(0),

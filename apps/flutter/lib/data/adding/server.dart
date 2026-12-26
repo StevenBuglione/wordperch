@@ -181,12 +181,22 @@ Arrival arrivalOf(AddedBook item) => Arrival(
   },
   lookup: switch (item.lookup) {
     null => null,
-    final lookup => BookLookup(switch (lookup.identity) {
-      AddedBookIdentity.looking => BookIdentity.looking,
-      AddedBookIdentity.certain => BookIdentity.certain,
-      AddedBookIdentity.asking => BookIdentity.asking,
-      AddedBookIdentity.unknown => BookIdentity.unknown,
-    }, filling: lookup.filling),
+    final lookup => BookLookup(
+      switch (lookup.identity) {
+        AddedBookIdentity.looking => BookIdentity.looking,
+        AddedBookIdentity.certain => BookIdentity.certain,
+        AddedBookIdentity.asking => BookIdentity.asking,
+        AddedBookIdentity.unknown => BookIdentity.unknown,
+      },
+      filling: lookup.filling,
+      silent: lookup.silent ?? const [],
+      unreached: lookup.nobodyAnswered ?? false,
+    ),
+  },
+  closed: switch (item.notLookedUp) {
+    null => null,
+    AddedBookNotLookedUp.keptFromAi => LookupClosed.keptFromAi,
+    AddedBookNotLookedUp.unavailable => LookupClosed.unsaid,
   },
 );
 

@@ -5,8 +5,9 @@ use serde_json::Value;
 use wordperch_core::reading::units;
 use wordperch_intelligence_api::returning::{Made, Seen, Stopped, Whose};
 use wordperch_intelligence_api::rules::ahead::{Ahead, Met};
+use wordperch_intelligence_api::rules::numbers::Numbers;
 use wordperch_intelligence_api::rules::returning::{
-    Cited, FURTHER, RULES, Spot, Texts, Told, material, plain, told, until,
+    Ask, Cited, FURTHER, Page, RULES, Spot, Texts, Told, asked, material, plain, told, until,
 };
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::voice::Place;
@@ -19,7 +20,7 @@ use crate::{assistant, gate, voice};
 
 struct Kept {
     place: Place,
-    told: Told<Spot>,
+    page: Page<Spot>,
 }
 
 struct Here {
@@ -92,7 +93,7 @@ fn kept(db: &Connection, whose: Whose<'_>) -> Result<Option<Kept>> {
     Ok(row.and_then(|(href, offset, told)| {
         Some(Kept {
             place: Place { href, offset },
-            told: serde_json::from_str(&told).ok()?,
+            page: serde_json::from_str(&told).ok()?,
         })
     }))
 }
@@ -106,13 +107,18 @@ fn asks<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<bool> {
     Ok(!gate::privacy(db, whose.reader, Some(whose.book))?.1 && !assistant::behind::<C>(db, whose.reader, whose.book)?)
 }
 
-fn fitting(db: &Connection, whose: Whose<'_>, place: &Place) -> Result<(Option<Told<Spot>>, bool)> {
+fn cited(db: &Connection, edition: &str, ask: &Ask<Spot>) -> Result<Option<Ask<Cited>>> {
+    let texts = texts(db, edition, &mut ask.spots().map(|spot| spot.href.as_str()))?;
+    Ok(ask.cited(&texts))
+}
+
+fn fitting(db: &Connection, whose: Whose<'_>, place: &Place) -> Result<(Option<Page<Spot>>, bool)> {
     let Some(kept) = kept(db, whose)? else {
         return Ok((None, false));
     };
     let moved = further(db, whose.edition, &kept.place, place)?;
     let fits = moved.is_some_and(|moved| (0..=FURTHER).contains(&moved));
-    Ok((fits.then_some(kept.told), moved.is_none_or(|moved| moved < 0)))
+    Ok((fits.then_some(kept.page), moved.is_none_or(|moved| moved < 0)))
 }
 
 pub fn whole<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<bool> {
@@ -134,9 +140,15 @@ pub fn seen<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<Seen>
     newest.sort_by_key(|note| std::cmp::Reverse(note.created_at));
     let newest: Vec<String> = newest.into_iter().map(|note| note.id).collect();
     let asks = !limit.passages.is_empty() && asks::<C>(db, whose)?;
-    let (told, outdated) = fitting(db, whose, &place)?;
-    let told = match told.filter(|told| asks && told.within(&limit)) {
-        Some(told) => shown(db, whose.edition, &told)?,
+    let (page, outdated) = fitting(db, whose, &place)?;
+    let page = page.filter(|page| asks && page.told.within(&limit));
+    let told = match &page {
+        Some(page) => shown(db, whose.edition, &page.told)?,
+        None => None,
+    };
+    let ask = page.and_then(|page| page.ask).filter(|ask| ask.within(&limit));
+    let ask = match ask.filter(|_| told.is_some()) {
+        Some(ask) => cited(db, whose.edition, &ask)?,
         None => None,
     };
     Ok(Seen {
@@ -147,6 +159,7 @@ pub fn seen<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<Seen>
         }),
         limit,
         told,
+        ask,
         outdated,
         whole: finished,
         asks,
@@ -161,7 +174,7 @@ pub fn sentence<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<O
         href: place.href,
         offset: place.offset,
     };
-    let short = fitting(db, whose, &place)?.0.and_then(|told| told.short);
+    let short = fitting(db, whose, &place)?.0.and_then(|page| page.told.short);
     if short.is_none() || !asks::<C>(db, whose)? {
         return Ok(None);
     }
@@ -169,7 +182,7 @@ pub fn sentence<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<O
 }
 
 pub fn aloud<C: crate::Config>(db: &Connection, whose: Whose<'_>, place: &Place) -> Result<Option<String>> {
-    let Some(told) = fitting(db, whose, place)?.0 else {
+    let Some(Page { told, .. }) = fitting(db, whose, place)?.0 else {
         return Ok(None);
     };
     let read = assistant::read_scope::<C>(db, whose.reader, whose.edition, whose.book)?;
@@ -185,20 +198,19 @@ pub fn later(db: &Connection, edition: &str, limit: &Scope) -> Result<Ahead> {
     Ok(voice::later(&sections, last))
 }
 
-pub fn judged(limit: &Scope, ahead: &Ahead, title: &str, answer: &Value) -> Option<Told<Spot>> {
-    let given = material(limit, title)?;
+pub fn judged(limit: &Scope, numbers: &Numbers<'_>, ahead: &Ahead, title: &str, answer: &Value) -> Option<Page<Spot>> {
+    let given = material(limit, numbers, title)?;
     let read: Vec<String> = limit
         .passages
         .iter()
         .map(|passage| wordperch_core::utf16::from_units(&passage.text))
         .collect();
     let read: Vec<&str> = read.iter().map(String::as_str).collect();
-    told(
-        answer,
-        &given.passages,
-        limit,
-        (ahead, &Met::new(&read, &[], limit.up_to)),
-    )
+    let met = Met::new(&read, &[], numbers.newest(limit));
+    Some(Page {
+        told: told(answer, &given.passages, limit, (ahead, &met))?,
+        ask: asked(answer, &given.passages, limit, (ahead, &met)),
+    })
 }
 
 pub fn allows<C: crate::Config>(db: &Connection, whose: Whose<'_>, place: &Place) -> Result<bool> {
@@ -221,13 +233,13 @@ pub fn keep<C: crate::Config>(db: &Connection, whose: Whose<'_>, made: &Made, no
         return Ok(None);
     }
     let read = assistant::read_scope::<C>(db, whose.reader, whose.edition, whose.book)?;
-    if !made.told.within(&read) {
+    if !made.page.told.within(&read) {
         return Ok(None);
     }
-    let Some(shown) = shown(db, whose.edition, &made.told)? else {
+    let Some(shown) = shown(db, whose.edition, &made.page.told)? else {
         return Ok(None);
     };
-    let told = serde_json::to_string(&made.told)
+    let told = serde_json::to_string(&made.page)
         .map_err(|_| wordperch_store::Error::Internal("the catch-up could not be written down"))?;
     db.execute(
         "INSERT OR REPLACE INTO reader_catch_up(principal_id,edition_id,book_id,href,utf16_offset,rules,model,made_at,told)

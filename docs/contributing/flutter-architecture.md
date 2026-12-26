@@ -292,6 +292,20 @@ Playwright's WebKit on Linux shows each WebGL frame only when the next one is dr
 
 Run `tools/dev/flutter-review check` for a locked package restore, format check, analyzer and Flutter tests. The tests run twice. The second pass uses Impeller and runs only the tests that draw glass with its shader. Give such a test `@Tags(['impeller'])` and no `skip` of its own. A plain `flutter test` skips it and says why. In the check it fails if Impeller is missing. [Build the side-by-side review](../../apps/flutter/README.md) for visual and input checks. The sample assets are versioned with their font licenses. Never commit captures, household inventory or private data.
 
+## What Listen plays
+
+The player's controls, timeline, speed, sleep timer and lock screen don't know what is playing. They ask a `HeardBook` (`lib/reader/listening/heard_book.dart`). `ListenController`, the voice that reads the text aloud, is the first one. A recorded audiobook is another. The rules are:
+
+- **Times** are given at normal speed. The screens divide them by the speed. `timeAt()` is where the reader is, and `timeAt(share)` is a point on the chapter's timeline. A source that doesn't know the chapter's length returns null, and no timeline is shown. `leftInBook` is null when the book's length isn't known.
+- **Moves** belong to the source. The screen calls `skip` for its two buttons, `jump` for the lock screen, `seek` for the timeline and `goToChapter` for the chapter list. It never counts seconds, sentences or files. `moves` only tells the buttons whether to say "Previous sentence" or "Back 15 seconds".
+- **Choices** come from the source: `rates` and `timers`. Leave out what can't be done, for example "End of chapter" (-1) when no chapter end is known.
+- **The place** belongs to the source. `save()` returns false only if another device is further on. `elsewhere` then names that device and the time, and the screen offers `goThere` and `stayHere`. The source never moves by itself.
+- **`stretch`** is an object that changes when the timeline covers something else. **`moment`** changes when the lock screen has to be told again.
+- **`refusal`** says why there is nothing to play, and **`leftOut`** counts files that were left out of a book that still plays.
+- A screen that needs the text, such as the passage, the voice choices or X-Ray, asks whether the source is a `SpokenBook` or a `ListenController`.
+
+`test/heard_book_test.dart` plays a recording without words through the same controls.
+
 ## Notebook package boundary
 
 Flutter 3.47.4 requires TextInputClient.onFocusReceived. The published package lacked this callback when the review pinned it. The review pins [unmodified upstream source](https://github.com/AppFlowy-IO/appflowy-editor/tree/81427fbf5bb9a744bf59d5559a1dd57c8902ecc6). Keep the lock and pin in sync. Replace the Git dependency with a tagged release once the selected SDK, browser input, keyboard and plugin tests pass. Distribution uses the [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/) option. About → Open source licenses identifies the exact source. Retain upstream notices, make the covered source for the shipped version available, and include any changes to covered files.

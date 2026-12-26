@@ -22,6 +22,9 @@ import 'book_menu_answers.dart';
 import 'collections/membership.dart';
 import 'components.dart';
 import 'download_controls.dart';
+import 'finished_parts.dart';
+import 'front/couch/add_to.dart';
+import 'guest/hand_panel.dart';
 import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/book_privacy.dart';
@@ -204,11 +207,12 @@ class _BookActions extends State<BookActions> {
   });
 
   void report() {
-    final account = widget.session.account, book = widget.book.id;
-    open((context) async {
-      await openPreference<void>(context, FeedbackPage(account, book: book));
-      return null;
-    });
+    final BookActions(:session, :book) = widget;
+    final sheet = FeedbackPage(session.account, book: book.id);
+    open(
+      bookOnPhone(session.tv?.guest, HandKind.problem, book) ??
+          (context) => openPreference<Null>(context, sheet),
+    );
   }
 
   Widget get privacy => BookPrivacySwitch(
@@ -235,12 +239,15 @@ class _BookActions extends State<BookActions> {
     });
   }
 
+  void addTo() {
+    final BookActions(:session, :book) = widget;
+    open((context) => showAddTo(context, session, book));
+  }
+
   void membership(bool lists) {
     final session = widget.session, book = widget.book.id;
-    open((context) async {
-      await showPage<void>(context, Membership(session, book, lists: lists));
-      return null;
-    });
+    final page = Membership(session, book, lists: lists);
+    open((context) => showPage<Null>(context, page));
   }
 
   void openLoans(Lending lending, BookLoans loans) {
@@ -329,14 +336,33 @@ class _BookActions extends State<BookActions> {
     final hidden = marks['hidden'] == true;
     final next = marks['next'] == true;
     final finished = marks['finished'] == true;
-    final preview = widget.preview;
+    final preview = widget.preview, couch = displayOf(context).couch;
     final added = widget.session.adding?.ofBook(widget.book.id);
     final manage = !widget.session.api.isDisplay;
-    final ratings = {
-      'loved': w.libraryFinishedLoved,
-      'liked': w.libraryFinishedLiked,
-      'not': w.libraryFinishedNotForMe,
-    };
+    final rate = GlassMenuItem<VoidCallback>.submenu(
+      w.libraryShelfRuleRating,
+      Icons.star_border,
+      [
+        for (final (key, name) in [
+          ('loved', w.libraryFinishedLoved),
+          ('liked', w.libraryFinishedLiked),
+          ('not', w.libraryFinishedNotForMe),
+        ])
+          GlassMenuItem(
+            () => save('rating', rated == key ? '' : key),
+            name,
+            null,
+            checked: rated == key,
+          ),
+      ],
+    );
+    final finishing = GlassMenuItem<VoidCallback>(
+      () => finished || preview
+          ? save('finished', !finished)
+          : Navigator.pop(context, BookMenuResult.finish),
+      finished ? w.libraryMenuMarkUnfinished : w.libraryMenuMarkFinished,
+      Icons.check_circle_outline,
+    );
     return IgnorePointer(
       ignoring: busy,
       child: Column(
@@ -367,7 +393,13 @@ class _BookActions extends State<BookActions> {
                 Icons.playlist_add,
                 checked: next ? true : null,
               ),
-              if (manage)
+              if (couch)
+                GlassMenuItem(
+                  addTo,
+                  w.libraryMenuAddToCollection,
+                  Icons.collections_bookmark_outlined,
+                )
+              else if (manage)
                 GlassMenuItem.submenu(
                   w.libraryMenuAdd,
                   Icons.add_circle_outline,
@@ -384,32 +416,12 @@ class _BookActions extends State<BookActions> {
                     ),
                   ],
                 ),
+              if (preview && couch) ...[rate, finishing],
               if (!preview) ...[
-                GlassMenuItem.submenu(
-                  w.libraryShelfRuleRating,
-                  Icons.star_border,
-                  [
-                    for (final entry in ratings.entries)
-                      GlassMenuItem(
-                        () =>
-                            save('rating', rated == entry.key ? '' : entry.key),
-                        entry.value,
-                        null,
-                        checked: rated == entry.key,
-                      ),
-                  ],
-                ),
+                rate,
                 if (manage) ...late(),
                 null,
-                GlassMenuItem(
-                  () => finished
-                      ? save('finished', false)
-                      : Navigator.pop(context, BookMenuResult.finish),
-                  finished
-                      ? w.libraryMenuMarkUnfinished
-                      : w.libraryMenuMarkFinished,
-                  Icons.check_circle_outline,
-                ),
+                finishing,
                 GlassMenuItem<VoidCallback>.submenu(
                   w.settingsSectionPrivacy,
                   Icons.lock_outline,
@@ -496,11 +508,7 @@ class _BookActions extends State<BookActions> {
           Wrap(
             spacing: 7,
             children: [
-              for (final entry in const {
-                'loved': 'Loved it',
-                'liked': 'Liked it',
-                'not': 'Not for me',
-              }.entries)
+              for (final entry in ratingNames(context.words).entries)
                 ChoiceChip(
                   label: Text(entry.value),
                   selected: marks['rating'] == entry.key,

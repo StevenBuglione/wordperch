@@ -157,7 +157,6 @@ class ShelfRow extends StatelessWidget {
         (book.status == 'reading'
             ? context.words.readSoFarShort(book)
             : bookStanding(context, book));
-    final large = largeText(context);
     return CoverPress(
       session,
       book,
@@ -167,73 +166,95 @@ class ShelfRow extends StatelessWidget {
         ?this.standing ?? bookStanding(context, book),
       ].join(', '),
       () => open(book),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-        child: Row(
-          spacing: 12,
-          children: [
-            SizedBox(
-              width: 50,
-              height: 86,
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: SeatedCover(session, CoverRef.of(book), 66, widest: 48),
-              ),
-            ),
-            Expanded(
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 86),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  border: last ? null : Border(bottom: hairline(context)),
-                ),
-                child: Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          text(
-                            book.title,
-                            PhoneText.body.size,
-                            lines: large ? 4 : 2,
-                            tracking: -.35,
-                            height: 1.2,
-                          ),
-                          for (final line in [
-                            ?book.author,
-                            if (large) ?standing,
-                          ]) ...[
-                            gap(2),
-                            text(
-                              line,
-                              PhoneText.second.size,
-                              lines: large ? 2 : 1,
-                              color: quiet(context),
-                              tracking: -.2,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (standing case final note? when !large)
-                      text(
-                        note,
-                        PhoneText.second.size,
-                        color: quiet(context),
-                        tracking: -.2,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      ShelfLine(session, book, standing: standing, last: last),
       radius: UiCorner.cell,
       grow: false,
+    );
+  }
+}
+
+class ShelfLine extends StatelessWidget {
+  const ShelfLine(
+    this.session,
+    this.book, {
+    required this.standing,
+    required this.last,
+    this.edge = UiEdge.page,
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final String? standing;
+  final bool last;
+  final double edge;
+
+  @override
+  Widget build(BuildContext context) {
+    final large = largeText(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: edge),
+      child: Row(
+        spacing: 12,
+        children: [
+          SizedBox(
+            width: 50,
+            height: 86,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SeatedCover(session, CoverRef.of(book), 66, widest: 48),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 86),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(
+                border: last ? null : Border(bottom: hairline(context)),
+              ),
+              child: Row(
+                spacing: 10,
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        text(
+                          book.title,
+                          PhoneText.body.size,
+                          lines: large ? 4 : 2,
+                          tracking: -.35,
+                          height: 1.2,
+                        ),
+                        for (final line in [
+                          ?book.author,
+                          if (large) ?standing,
+                        ]) ...[
+                          gap(2),
+                          text(
+                            line,
+                            PhoneText.second.size,
+                            lines: large ? 2 : 1,
+                            color: quiet(context),
+                            tracking: -.2,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (standing case final note? when !large)
+                    text(
+                      note,
+                      PhoneText.second.size,
+                      color: quiet(context),
+                      tracking: -.2,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

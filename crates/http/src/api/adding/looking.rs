@@ -10,6 +10,7 @@ use wordperch_contract::types as t;
 use wordperch_folders_api::NATIVE;
 use wordperch_folders_api::adding::{Adding as _, Listed, Sought};
 use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::events::Events as _;
 use wordperch_library_api::fitting::{Lifted, Placing as _};
 use wordperch_plugins_api::host::Host as _;
 use wordperch_sources_api::books::{Book, Books as _, Heard, Known, Said};
@@ -303,6 +304,22 @@ pub(super) fn edited<S: Services>(db: &Connection, entry: &str, field: &str) -> 
     Ok(())
 }
 
+pub(super) fn closed<S: Services>(
+    db: &Connection,
+    reader: &str,
+    entry: &str,
+    book: &str,
+) -> Result<Option<t::AddedBookNotLookedUp>> {
+    if may_leave::<S>(db, entry)? {
+        return Ok(None);
+    }
+    Ok(Some(if S::LibraryEvents::private_book(db, reader, book)? {
+        t::AddedBookNotLookedUp::KeptFromAi
+    } else {
+        t::AddedBookNotLookedUp::Unavailable
+    }))
+}
+
 pub(super) fn shown<S: Services>(
     db: &Connection,
     asked: &Asked<'_>,
@@ -314,6 +331,8 @@ pub(super) fn shown<S: Services>(
         let starting = t::AddedBookLookup {
             identity: t::AddedBookIdentity::Looking,
             filling: false,
+            silent: None,
+            nobody_answered: None,
         };
         return Ok((looks_up.then_some(starting), None));
     };
@@ -333,9 +352,13 @@ pub(super) fn shown<S: Services>(
             subject: title.to_owned(),
             candidates: offer.books.into_iter().map(fields::candidate).collect(),
         });
+    let settled = looks_up && identity != t::AddedBookIdentity::Looking;
     let lookup = t::AddedBookLookup {
-        identity,
         filling: looks_up && lookup.filling,
+        silent: Some(lookup.silent).filter(|silent| settled && !silent.is_empty()),
+        nobody_answered: (settled && identity == t::AddedBookIdentity::Unknown && lookup.nobody_answered)
+            .then_some(true),
+        identity,
     };
     Ok((Some(lookup), question))
 }

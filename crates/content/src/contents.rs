@@ -122,7 +122,11 @@ impl Contents {
         self.entries.is_empty()
     }
 
-    fn section(&self, href: &str) -> Option<usize> {
+    pub fn sections(&self) -> &[String] {
+        &self.sections
+    }
+
+    pub fn section(&self, href: &str) -> Option<usize> {
         self.sections.iter().position(|s| s == href)
     }
 

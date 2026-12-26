@@ -1,4 +1,5 @@
 use crate::rules::ask::AskAnswer;
+use crate::rules::scope::label;
 use crate::rules::words::WordLookup;
 use serde_json::{Map, Value, json};
 use wordperch_core::utf16;
@@ -102,9 +103,13 @@ pub fn word_card(word: &WordLookup) -> Value {
     )
 }
 
+fn printed(chapter: i32, reached: Option<i32>) -> Option<i32> {
+    reached.and(Some(chapter)).filter(|&chapter| chapter > 0)
+}
+
 #[derive(Clone, Copy)]
 struct Cited<'a> {
-    chapter: i32,
+    chapter: Option<i32>,
     quote: &'a str,
     before: Option<&'a str>,
     after: Option<&'a str>,
@@ -116,7 +121,7 @@ struct Cited<'a> {
 fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
     Part::Citation {
         label,
-        chapter: Some(at.chapter),
+        chapter: at.chapter,
         quote: Some(at.quote.to_owned()),
         before: at.before.map(str::to_owned),
         after: at.after.map(str::to_owned),
@@ -154,7 +159,7 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
             parts.push(citation(
                 m.label.clone(),
                 Cited {
-                    chapter: m.chapter,
+                    chapter: printed(m.chapter, answer.up_to),
                     quote: &m.quote,
                     before: m.before.as_deref(),
                     after: m.after.as_deref(),
@@ -191,7 +196,7 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
         parts.push(citation(
             m.label.clone(),
             Cited {
-                chapter: m.chapter,
+                chapter: printed(m.chapter, answer.up_to),
                 quote: &m.quote,
                 before: None,
                 after: None,
@@ -268,7 +273,11 @@ fn words_of(answer: &AskAnswer, heading: Option<&str>) -> String {
     }
     if answer.facts.is_empty() && answer.because.is_none() && answer.subtitle.is_none() {
         for m in &answer.moments {
-            line(&mut out, "\n", &format!("• Chapter {}: {}", m.chapter, m.quote));
+            let told = match printed(m.chapter, answer.up_to) {
+                Some(chapter) => format!("• Chapter {chapter}: {}", m.quote),
+                None => format!("• {}", m.quote),
+            };
+            line(&mut out, "\n", &told);
         }
     }
     out
@@ -292,9 +301,9 @@ pub fn word_parts(word: &WordLookup) -> Answer {
     let mut parts = vec![Part::Text { text }];
     for m in word.moments.iter().take(10) {
         parts.push(citation(
-            format!("Chapter {}", m.chapter),
+            label(word.up_to.is_some(), m.chapter),
             Cited {
-                chapter: m.chapter,
+                chapter: printed(m.chapter, word.up_to),
                 quote: &m.quote,
                 before: None,
                 after: None,

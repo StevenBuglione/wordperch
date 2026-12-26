@@ -1,6 +1,8 @@
+mod counts;
+mod lists;
 mod people;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -11,32 +13,17 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::data::{self, Account, Book, ReadingList, Series};
+use lists::Lists;
 
 type Answer = (u16, &'static str, Vec<u8>, Option<String>);
-
-#[derive(Debug, Default)]
-struct Lists {
-    owned: BTreeMap<i32, ReadingList>,
-    items: HashMap<(i32, i32), i32>,
-    next: i32,
-}
 
 #[derive(Debug)]
 struct Holdings {
     lists: Mutex<Lists>,
     series: Mutex<Vec<Series>>,
     download_wait: AtomicU64,
-}
-
-impl Lists {
-    fn item(&mut self, list: i32, book: i32) -> i32 {
-        if let Some(id) = self.items.get(&(list, book)) {
-            return *id;
-        }
-        self.next += 1;
-        self.items.insert((list, book), self.next);
-        self.next
-    }
+    covers_sent: AtomicU64,
+    asked: AtomicU64,
 }
 
 #[derive(Debug)]
@@ -59,6 +46,8 @@ impl FakeKavita {
             }),
             series: Mutex::new(data::series()),
             download_wait: AtomicU64::new(0),
+            covers_sent: AtomicU64::new(0),
+            asked: AtomicU64::new(0),
         });
         let (flag, shared) = (Arc::clone(&stopped), Arc::clone(&holdings));
         std::thread::spawn(move || accept(&listener, &flag, &shared));
@@ -71,11 +60,6 @@ impl FakeKavita {
 
     pub fn rearrange(&self, change: impl FnOnce(&mut Vec<Series>)) {
         change(&mut lock(&self.holdings.series));
-    }
-
-    pub fn delay_downloads(&self, wait: Duration) {
-        let millis = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
-        self.holdings.download_wait.store(millis, Ordering::SeqCst);
     }
 
     #[must_use]
@@ -135,8 +119,12 @@ fn serve(stream: TcpStream, holdings: &Holdings) {
     let Ok(clone) = stream.try_clone() else { return };
     let mut reader = BufReader::new(clone);
     let Some(request) = read(&mut reader) else { return };
+    holdings.asked.fetch_add(1, Ordering::SeqCst);
     if request.route == "Download/chapter" {
         std::thread::sleep(Duration::from_millis(holdings.download_wait.load(Ordering::SeqCst)));
+    }
+    if matches!(request.route.as_str(), "Image/series-cover" | "Image/chapter-cover") {
+        holdings.covers_sent.fetch_add(1, Ordering::SeqCst);
     }
     let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handle(&request, holdings)))
         .unwrap_or_else(|_| failed());

@@ -76,6 +76,11 @@ impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn reading_state(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<BookState>> {
+        super::reading_state(db, principal, book)
+    }
+
+    #[inline]
     fn opened(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(String, i64)>> {
         super::opened(db, principal)
     }

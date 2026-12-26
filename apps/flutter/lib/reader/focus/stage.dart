@@ -10,6 +10,7 @@ import '../../kit.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
+import '../chapter_reading.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -226,7 +227,7 @@ class _FocusStageState extends State<FocusStage> {
                   builder: (c, fraction, _) {
                     final value = fraction == null
                         ? r.word
-                        : p.preview(fraction);
+                        : r.wordNear(fraction);
                     if (accessible) {
                       return Center(
                         child: SingleChildScrollView(

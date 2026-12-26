@@ -17,9 +17,11 @@ use crate::{Ports, Services};
 
 const LOOKED_UP: usize = 3;
 
-fn passage(passage: Passage) -> Read {
+fn passage(passage: Passage, numbered: bool) -> Read {
     Read {
-        chapter: passage.chapter.into(),
+        chapter: Some(passage.chapter)
+            .filter(|&chapter| numbered && chapter > 0)
+            .map(i64::from),
         href: passage.href,
         start: passage.start.into(),
         end: passage.end.into(),
@@ -71,6 +73,8 @@ impl<S: Services> wordperch_notebook_api::Ports<Sqlite> for Ports<S> {
                 message: asked.message,
                 thread: asked.thread,
                 text: asked.text,
+                href: asked.href,
+                start: asked.start,
                 chapter: asked.chapter,
                 created_at: asked.created_at,
             })
@@ -109,7 +113,11 @@ impl<S: Services> wordperch_notebook_api::Ports<Sqlite> for Ports<S> {
         Ok(Reading {
             found: found.collect(),
             unread: S::AiScope::unread(db, &here.edition, &read)?,
-            read: scope.passages.into_iter().map(passage).collect(),
+            read: scope
+                .passages
+                .into_iter()
+                .map(|read| passage(read, scope.numbered))
+                .collect(),
         })
     }
 

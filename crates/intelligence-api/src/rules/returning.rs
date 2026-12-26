@@ -3,14 +3,19 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use wordperch_core::reading::at as index;
 
+use super::numbers::Numbers;
 use super::scope::{Note, Passage, Scope};
 use super::text::string;
 
+mod ask;
 mod check;
+mod earlier;
 mod material;
 mod plain;
 
-pub use check::told;
+pub use ask::{Ask, Page};
+pub(super) use check::points;
+pub use check::{asked, told};
 pub use material::{Material, material};
 pub use plain::{Named, Plain, Remark, last_lines, plain};
 
@@ -142,6 +147,19 @@ impl Told<Spot> {
     }
 }
 
+impl Told<Cited> {
+    #[must_use]
+    pub fn numbered(mut self, numbers: &Numbers<'_>) -> Self {
+        let lines = self.short.iter_mut().chain([&mut self.now]);
+        let lines = lines.chain(&mut self.open).chain(&mut self.path);
+        let people = self.present.iter_mut().flat_map(|one| &mut one.from);
+        for from in lines.flat_map(|line| &mut line.from).chain(people) {
+            numbers.put(&mut from.spot);
+        }
+        self
+    }
+}
+
 fn cited(from: &[Spot], texts: &Texts) -> Option<Vec<Cited>> {
     from.iter().map(|spot| spot.cited(texts)).collect()
 }
@@ -166,7 +184,8 @@ pub fn until(scope: &Scope, reached: Option<usize>, (href, offset): (&str, i32))
         .cloned()
         .collect();
     Scope {
-        up_to: passages.last().map(|passage| passage.chapter),
+        up_to: passages.last().map(|passage| passage.chapter.abs()),
+        numbered: scope.numbered,
         passages,
         notes,
     }
@@ -178,5 +197,4 @@ fn read(passages: &[Passage], note: &Note) -> bool {
 }
 
 #[cfg(test)]
-#[path = "returning/tests.rs"]
 mod tests;

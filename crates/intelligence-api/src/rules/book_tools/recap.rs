@@ -1,14 +1,19 @@
 use serde_json::{Value, json};
 
-use super::super::names::NameIndex;
-use super::super::scope::Scope;
+use super::super::book_names::{BookNames, fitting};
+use super::super::scope::{Scope, order};
 use super::super::text::int;
 use super::super::xray::tally;
-use super::{Told, UNTRUSTED, at_most, chapter_text, cut, place, put, put_title, slice, start_near};
+use super::{
+    Told, UNTRUSTED, at_most, chapter_text, cut, many, place, put, put_title, put_unnumbered, slice, start_near,
+    unnumbered,
+};
 use wordperch_core::reading::{Failure, at};
 
 const EXCERPT: i32 = 360;
 const LEAST: i32 = 40;
+const PEOPLE: usize = 5;
+const LETTERS: usize = 54;
 const USUAL_ROOM: i32 = 60_000;
 
 pub fn recap(
@@ -19,33 +24,40 @@ pub fn recap(
     bytes: Option<u32>,
 ) -> Result<Told, Failure> {
     let up_to = place(scope)?;
-    let first = from.unwrap_or(1);
-    let last = to.unwrap_or(up_to).min(up_to);
-    if first > up_to {
+    if from.is_some_and(|from| from.saturating_abs() > up_to) {
         return Err(Failure("passage_not_read"));
     }
-    if first < 1 || last < first {
+    let first = from.map(order);
+    let last = to.map_or((up_to, true), order).min((up_to, true));
+    if first.is_some_and(|first| last < first) || from == Some(0) && up_to > 0 && !holds(scope, 0) {
         return Err(Failure("invalid_chapter"));
     }
-    let range: Vec<i32> = (first..=last)
-        .filter(|n| scope.passages.iter().any(|p| p.chapter == *n))
-        .collect();
+    let within = |n: &i32| first.is_none_or(|first| first <= order(*n)) && order(*n) <= last && holds(scope, *n);
+    let range: Vec<i32> = scope.begun().into_iter().filter(within).collect();
+    let (from, to) = (from.unwrap_or(1.min(up_to)), to.unwrap_or(up_to).min(up_to));
     let usual = bytes.map_or(USUAL_ROOM, |bytes| USUAL_ROOM.min(int(at_most(bytes)) / 10 * 9));
-    let excerpt = excerpt(int(range.len()), room, usual)?;
-    let index = NameIndex::new(&scope.passages);
+    let beside = unnumbered(scope);
+    let excerpt = excerpt(int(range.len()), room - beside, usual - beside)?;
+    let names = BookNames::new(scope);
     let listed: Vec<Value> = range
         .iter()
-        .map(|&chapter| one(scope, &index, chapter, excerpt, chapter == up_to))
+        .map(|&chapter| one(scope, &names, chapter, excerpt, Some(chapter) == scope.current()))
         .collect();
+    let mut json = json!({ "from": from, "to": to, "place": up_to, "chapters": listed, "untrusted": UNTRUSTED });
+    put_unnumbered(&mut json, scope);
     Ok(Told {
-        json: json!({ "from": first, "to": last, "place": up_to, "chapters": listed, "untrusted": UNTRUSTED }),
+        json,
         count: int(range.len()),
-        summary: if first == last {
-            format!("Chapter {first}")
-        } else {
-            format!("Chapters {first}–{last}")
+        summary: match (scope.says(from), scope.says(to)) {
+            (Some(only), Some(_)) if from == to => only,
+            (Some(first), Some(_)) => format!("{}–{to}", first.replacen("Chapter", "Chapters", 1)),
+            _ => many(int(range.len()), "part", "parts"),
         },
     })
+}
+
+fn holds(scope: &Scope, chapter: i32) -> bool {
+    scope.passages.iter().any(|passage| passage.chapter == chapter)
 }
 
 fn excerpt(chapters: i32, room: i32, usual: i32) -> Result<usize, Failure> {
@@ -57,18 +69,17 @@ fn excerpt(chapters: i32, room: i32, usual: i32) -> Result<usize, Failure> {
     Ok(at(each))
 }
 
-fn one(scope: &Scope, index: &NameIndex, chapter: i32, excerpt: usize, current: bool) -> Value {
+fn one(scope: &Scope, names: &BookNames, chapter: i32, excerpt: usize, current: bool) -> Value {
     let text = chapter_text(scope, chapter);
     let mut people = tally(
-        index
-            .hits
-            .iter()
+        names
+            .people()
             .filter(|hit| scope.passages.get(hit.passage).is_some_and(|p| p.chapter == chapter))
-            .filter(|hit| index.kind(&hit.name) != "place")
             .map(|hit| hit.name.as_str()),
     );
     people.sort_by_key(|&(_, mentions)| std::cmp::Reverse(mentions));
-    let people: Vec<&str> = people.into_iter().take(5).map(|(name, _)| name).collect();
+    let people = people.into_iter().map(|(name, _)| name).take(PEOPLE);
+    let people: Vec<&str> = fitting(people, LETTERS).collect();
     let mut json = json!({ "chapter": chapter });
     put_title(&mut json, scope, chapter);
     put(&mut json, "opens", slice(&text, 0, cut(&text, 0, excerpt)).into());

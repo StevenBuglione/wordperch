@@ -15,6 +15,7 @@ import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/catch_ups.dart';
 import '../data/conversations.dart';
+import '../data/cover_line.dart';
 import '../data/discovery.dart';
 import '../data/kept_answers.dart';
 import '../data/music_shelf.dart';
@@ -33,15 +34,18 @@ import '../data/offline/storage.dart';
 import '../data/reader_account.dart';
 import '../data/reader_fonts.dart';
 import '../data/reading_settings.dart';
+import '../data/remote.dart';
 import '../data/shelf_repository.dart';
 import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
+import '../data/test_rounds.dart';
 import '../data/waiting_places.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
+import 'remote/offer.dart';
 import 'tv_controls.dart';
 import 'tv_link.dart';
 import 'tv_watch.dart';
@@ -60,6 +64,9 @@ class LibrarySession extends ChangeNotifier {
   }
 
   void Function()? cancelReconnect;
+  double _screenPixels() =>
+      PlatformDispatcher.instance.views.firstOrNull?.physicalSize.width ?? 0;
+
   Future<void> _connect(QueueStore store) async {
     if (api.isDisplay) {
       await rememberOwner(store, null);
@@ -70,6 +77,7 @@ class LibrarySession extends ChangeNotifier {
       if (await downloads!.books.connect() && !_disposed) {
         await downloads?.sendPlaces();
       }
+      if (!_disposed) downloads?.watchPictures(_screenPixels);
     } on Object catch (_) {}
   }
 
@@ -178,10 +186,14 @@ class LibrarySession extends ChangeNotifier {
   late final answerSaves = AnswerSaves(notes);
   late final keptAnswers = KeptAnswers(notes);
   late final notes = Annotations(api, reader.id);
-  late CatchUps? catchUps = offline || api.isDisplay
+  late CatchUps? catchUps = offline ? null : ServerCatchUps(api, reader.id);
+  late TestRounds? testRounds = offline
       ? null
-      : ServerCatchUps(api, reader.id);
+      : ServerTestRounds(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
+  final _coverWeights = <String, int>{};
+  late final _coverLine = CoverLine<Uint8List?>();
+  static const _coversOnTv = 40 << 20;
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
@@ -190,8 +202,11 @@ class LibrarySession extends ChangeNotifier {
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
+  void Function(RemoteNow tv)? takeHanded;
+  ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;
   late final tvs = TvWatch(api);
+  late final tvOffer = TvOffer(tvs);
   final _pages =
       <Object, ({String book, String href, int offset}) Function()>{};
   void openPage(
@@ -406,17 +421,28 @@ class LibrarySession extends ChangeNotifier {
 
   Future<MemoryImage?> cover(String id) {
     final found = _covers.remove(id);
-    if (_covers.length >= (api.isDisplay ? 96 : 120)) {
+    while (_coversFull) {
       final oldest = _covers.keys.first;
       final _ = _visibleCovers.remove(oldest);
       final _ = _covers.remove(oldest);
+      final _ = _coverWeights.remove(oldest);
     }
     return _covers[id] = found ?? _load(id);
   }
 
+  bool get _coversFull => api.isDisplay
+      ? _covers.length >= 600 ||
+            _coverWeights.values.fold(0, (all, one) => all + one) > _coversOnTv
+      : _covers.length >= 120;
+
   Future<MemoryImage?> _load(String id) async {
     try {
-      final bytes = await catalog.cover(id);
+      final bytes = await (offline
+          ? downloads?.books.cover(id) ?? Future<Uint8List?>.value()
+          : api.isDisplay
+          ? _coverLine.ask(() => catalog.cover(id))
+          : catalog.cover(id));
+      if (_covers.containsKey(id)) _coverWeights[id] = bytes?.length ?? 0;
       return bytes == null || bytes.isEmpty ? null : MemoryImage(bytes);
     } on ApiFailure {
       return null;

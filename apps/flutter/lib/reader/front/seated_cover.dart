@@ -66,7 +66,9 @@ class SeatedCover extends StatelessWidget {
   );
 
   Widget _shown(BuildContext context) => ValueListenableBuilder(
-    valueListenable: CoverFaces.of(session).watch(book),
+    valueListenable: televisionOf(context) && !framed && seat == null
+        ? CoverFaces.of(session).watchShape(book)
+        : CoverFaces.of(session).watch(book),
     builder: (context, face, _) {
       final size = _size(face);
       final fills = _fills(face, size);
@@ -195,7 +197,9 @@ class CoverPile extends StatelessWidget {
       ready: shown.first.drawn || faces.knows(shown.first),
       waiting: (_) => _pile(shown, null),
       child: (_) => ValueListenableBuilder(
-        valueListenable: faces.watch(shown.first),
+        valueListenable: televisionOf(context)
+            ? faces.watchShape(shown.first)
+            : faces.watch(shown.first),
         builder: (_, face, _) => _pile(shown, face),
       ),
     );

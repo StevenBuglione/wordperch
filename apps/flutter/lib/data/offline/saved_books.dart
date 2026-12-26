@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../api.dart';
 import '../progress.dart';
@@ -183,6 +184,7 @@ class SavedBooks {
   Future<bool> keep(
     Json data, {
     bool automatic = false,
+    bool listed = false,
     Future<int> Function()? pages,
     bool Function()? current,
   }) => _run((entries) async {
@@ -203,6 +205,14 @@ class SavedBooks {
     entries.removeWhere((e) => e.id == id || replaced.contains(e));
     final source = jsonEncode(data);
     final count = ((data['pages'] as Json?)?['pages'] as List?)?.length ?? 0;
+    final before = old != null && old.edition == data['editionId']
+        ? old.pictures
+        : const <String, int?>{};
+    final wanted = {
+      for (final marks in ((data['markup'] as Json?) ?? const {}).values)
+        ...picturePaths((marks as List).cast<Json>()),
+      if (count == 0) coverPath,
+    };
     try {
       final size = source.length + (await pages?.call() ?? 0);
       entries.add(
@@ -217,6 +227,9 @@ class SavedBooks {
             if (data[key] != null) key: data[key],
           'bytes': size,
           if (count > 0) 'pages': count,
+          if (wanted.isNotEmpty)
+            'pictures': {for (final path in wanted) path: before[path]},
+          if (listed) 'listsPictures': true,
           if (automatic) 'automatic': true,
           if (data['placeUnsent'] == true) 'placeUnsent': true,
         }),
@@ -226,8 +239,17 @@ class SavedBooks {
       await _removePages(id, count);
       rethrow;
     }
+    if (old != null) {
+      await _removePictures(
+        id,
+        old.pictures.keys.where(
+          (path) => !wanted.contains(path) || before[path] == null,
+        ),
+      );
+    }
     for (final item in replaced) {
       await files.remove('book-${item.id}');
+      await _removePictures(item.id, item.pictures.keys);
     }
     return true;
   });
@@ -238,6 +260,83 @@ class SavedBooks {
     }
   }
 
+  Future<void> _removePictures(String id, Iterable<String> paths) async {
+    for (final path in paths) {
+      await files.remove(pictureFile(id, path));
+    }
+  }
+
+  Future<void> _removeFiles(SavedEntry entry) async {
+    await files.remove('book-${entry.id}');
+    await _removePages(entry.id, entry.pages);
+    await _removePictures(entry.id, entry.pictures.keys);
+  }
+
+  Future<Uint8List?> cover(String id) async {
+    try {
+      final entry = (await list()).where((e) => e.id == id).firstOrNull;
+      if (entry == null) return null;
+      final file = entry.pages > 0 ? 'page-$id-1' : pictureFile(id, coverPath);
+      final encoded = await files.read(file);
+      if (encoded != null && encoded.isNotEmpty) return base64Decode(encoded);
+    } on Object catch (_) {}
+    return null;
+  }
+
+  Future<SavedEntry?> listPictures(
+    String id,
+    String edition,
+    Map<String, List<Json>> marks,
+  ) => _run((entries) async {
+    final index = entries.indexWhere((e) => e.id == id && e.edition == edition);
+    if (index < 0) return null;
+    final copy = await _read(entries[index]);
+    if (copy == null) return null;
+    final markup = {...?copy.data['markup'] as Json?, ...marks};
+    final before = entries[index].pictures;
+    final entry = SavedEntry({
+      ...entries[index].data,
+      'pictures': {
+        for (final chapter in markup.values)
+          for (final path in picturePaths((chapter as List).cast<Json>()))
+            path: before[path],
+        coverPath: before[coverPath],
+      },
+      'listsPictures': true,
+    });
+    entries[index] = entry;
+    await _replace(id, jsonEncode({...copy.data, 'markup': markup}), entries);
+    await _removePictures(
+      id,
+      before.keys.where((path) => !entry.pictures.containsKey(path)),
+    );
+    return entry;
+  });
+
+  Future<SavedEntry?> keepPicture(
+    String id,
+    String edition,
+    String path,
+    String contents,
+  ) => _run((entries) async {
+    final index = entries.indexWhere((e) => e.id == id && e.edition == edition);
+    if (index < 0 || !entries[index].pictures.containsKey(path)) return null;
+    final entry = SavedEntry({
+      ...entries[index].data,
+      'pictures': {...entries[index].pictures, path: contents.length},
+    });
+    entries[index] = entry;
+    final file = pictureFile(id, path);
+    try {
+      if (contents.isNotEmpty) await files.put(file, contents);
+      await _publish(entries);
+    } on Object catch (_) {
+      await files.remove(file);
+      rethrow;
+    }
+    return entry;
+  });
+
   Future<int> remove([String? id]) => _run((entries) async {
     final targets = entries.where((e) => id == null || e.id == id).toList();
     final removable = targets.where((e) => !e.waiting).toList();
@@ -245,8 +344,7 @@ class SavedBooks {
     entries.removeWhere(removable.contains);
     await _publish(entries);
     for (final e in removable) {
-      await files.remove('book-${e.id}');
-      await _removePages(e.id, e.pages);
+      await _removeFiles(e);
     }
     return targets.length - removable.length;
   });
@@ -266,8 +364,7 @@ class SavedBooks {
 
   Future<void> _discard(List<SavedEntry> gone) async {
     for (final entry in gone) {
-      await files.remove('book-${entry.id}');
-      await _removePages(entry.id, entry.pages);
+      await _removeFiles(entry);
     }
   }
 }

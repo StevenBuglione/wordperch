@@ -1,7 +1,8 @@
 use crate::Hosts;
 use crate::config::Config;
 use crate::rules::ahead::Ahead;
-use crate::rules::returning::{Cited, Plain, Spot, Told};
+use crate::rules::numbers::Numbers;
+use crate::rules::returning::{Ask, Cited, Page, Plain, Spot, Told};
 use crate::rules::scope::Scope;
 use crate::voice::Place;
 use serde_json::Value;
@@ -19,9 +20,27 @@ pub struct Seen {
     pub limit: Scope,
     pub plain: Plain,
     pub told: Option<Told<Cited>>,
+    pub ask: Option<Ask<Cited>>,
     pub outdated: bool,
     pub whole: bool,
     pub asks: bool,
+}
+
+impl Seen {
+    #[must_use]
+    pub fn numbered(self, numbers: &Numbers<'_>) -> Self {
+        let stopped = self.stopped.map(|Stopped { place, .. }| {
+            let chapter = numbers.at(&place.href, place.offset).map(|chapter| chapter.number);
+            Stopped { place, chapter }
+        });
+        Self {
+            stopped,
+            plain: self.plain.numbered(&self.limit, numbers),
+            told: self.told.map(|told| told.numbered(numbers)),
+            ask: self.ask.map(|ask| ask.numbered(numbers)),
+            ..self
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -35,7 +54,7 @@ pub struct Whose<'a> {
 pub struct Made {
     pub place: Place,
     pub model: String,
-    pub told: Told<Spot>,
+    pub page: Page<Spot>,
 }
 
 pub trait ReturningCalls<D: Db, I: Hosts<D>> {
@@ -44,7 +63,7 @@ pub trait ReturningCalls<D: Db, I: Hosts<D>> {
     fn sentence<C: Config<D>>(db: &D::Conn, whose: Whose<'_>) -> Result<Option<String>, D::Failure>;
     fn aloud<C: Config<D>>(db: &D::Conn, whose: Whose<'_>, place: &Place) -> Result<Option<String>, D::Failure>;
     fn later(db: &D::Conn, edition: &str, limit: &Scope) -> Result<Ahead, D::Failure>;
-    fn judged(limit: &Scope, ahead: &Ahead, title: &str, answer: &Value) -> Option<Told<Spot>>;
+    fn judged(limit: &Scope, numbers: &Numbers<'_>, ahead: &Ahead, title: &str, answer: &Value) -> Option<Page<Spot>>;
     fn allows<C: Config<D>>(db: &D::Conn, whose: Whose<'_>, place: &Place) -> Result<bool, D::Failure>;
     fn keep<C: Config<D>>(
         db: &D::Conn,

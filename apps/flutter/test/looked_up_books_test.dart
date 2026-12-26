@@ -211,6 +211,63 @@ void main() {
     });
   });
 
+  testWidgets('a lookup nobody answered says so and can be tried again', (
+    tester,
+  ) async {
+    final door = AddingStandIn(
+      mayLookUp: true,
+      landings: const {
+        'ledger.epub': Landing(
+          lookup: BookLookup(
+            BookIdentity.unknown,
+            silent: ['Quiet Archive'],
+            unreached: true,
+          ),
+        ),
+      },
+    );
+    await visitAdding(tester, door, (visit) async {
+      await visit.pick(['ledger.epub']);
+      expect(
+        find.text('On your shelf. The lookup couldn’t be reached.'),
+        findsOneWidget,
+      );
+      await _details(visit);
+      expect(find.text('The lookup couldn’t be reached'), findsOneWidget);
+      expect(find.textContaining('No answer from Quiet Archive.'), findsOne);
+      expect(find.text('Nothing more was found'), findsNothing);
+      expect(find.text('Add another place to look'), findsNothing);
+      await visit.tour.tap('Try again');
+      expect(door.said, contains('look a1'));
+      expect(find.text('The lookup couldn’t be reached'), findsNothing);
+    });
+  });
+
+  testWidgets('one answer of nothing is enough to say so', (tester) async {
+    final door = AddingStandIn(
+      mayLookUp: true,
+      landings: const {
+        'ledger.epub': Landing(
+          lookup: BookLookup(BookIdentity.unknown, silent: ['Quiet Archive']),
+        ),
+      },
+    );
+    await visitAdding(tester, door, (visit) async {
+      await visit.pick(['ledger.epub']);
+      expect(
+        find.text('On your shelf. Nothing more was found about it.'),
+        findsOneWidget,
+      );
+      await _details(visit);
+      expect(find.text('Nothing more was found'), findsOneWidget);
+      expect(
+        find.textContaining('No answer from Quiet Archive right now.'),
+        findsOne,
+      );
+      expect(find.text('Try again'), findsOneWidget);
+    });
+  });
+
   for (final state in ['owner', 'standard']) {
     testWidgets('only an admin can add another place to look: $state', (
       tester,
@@ -298,6 +355,109 @@ void main() {
       expect(door.said, contains('back a1'));
       expect(find.text('From $_source'), findsNothing);
       expect(find.text('Look it up again'), findsOneWidget);
+    });
+  });
+
+  for (final (closed, note) in [
+    (
+      LookupClosed.keptFromAi,
+      'This book is private from AI, so it isn’t looked up. '
+          'You can change that in the book’s menu.',
+    ),
+    (
+      LookupClosed.unsaid,
+      'This book can’t be looked up. You can type in what you know.',
+    ),
+  ]) {
+    for (final lookup in [null, ...BookIdentity.values]) {
+      testWidgets('a book that is ${closed.name} says so after $lookup', (
+        tester,
+      ) async {
+        final door = AddingStandIn(
+          mayLookUp: true,
+          landings: {
+            'river.epub': Landing(
+              title: 'The River Gate',
+              lookup: lookup == null ? null : BookLookup(lookup),
+              closed: closed,
+            ),
+          },
+        );
+        await visitAdding(tester, door, (visit) async {
+          await visit.pick(['river.epub']);
+          await _details(visit);
+          expect(find.text('Look for it yourself'), findsNothing);
+          await tester.scrollUntilVisible(
+            find.text(note),
+            200,
+            scrollable: find.byType(Scrollable).last,
+          );
+          expect(find.text('Look it up again'), findsNothing);
+          expect(find.text('It’s a different book'), findsNothing);
+          expect(
+            find.textContaining('AI'),
+            closed == LookupClosed.keptFromAi ? findsOneWidget : findsNothing,
+          );
+        });
+      });
+    }
+  }
+
+  testWidgets('a book made private meanwhile stops offering to look', (
+    tester,
+  ) async {
+    final door = AddingStandIn(
+      mayLookUp: true,
+      landings: const {
+        'river.epub': Landing(lookup: BookLookup(BookIdentity.certain)),
+      },
+    );
+    await visitAdding(tester, door, (visit) async {
+      await visit.pick(['river.epub']);
+      door.close('a1', LookupClosed.keptFromAi);
+      await _details(visit);
+      await tester.scrollUntilVisible(
+        find.textContaining('private from AI'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Look it up again'), findsNothing);
+    });
+  });
+
+  testWidgets('found details have plain names and no numbers of a source', (
+    tester,
+  ) async {
+    const from = FactOrigin.source;
+    final door = AddingStandIn(
+      landings: const {'river.epub': Landing(title: 'The River Gate')},
+    );
+    door.details['a1'] = const BookFacts(
+      [
+        BookFact('title', 'The River Gate', editable: true),
+        BookFact('date', '2008-04-01'),
+        BookFact('subtitle', 'A novel', origin: from, source: _source),
+        BookFact('firstPublished', 1999, origin: from, source: _source),
+        BookFact('pages', 312, origin: from, source: _source),
+        BookFact('subjects', ['Ferries'], origin: from, source: _source),
+      ],
+      identifiers: [
+        BookFact('isbn', '9780000000002'),
+        BookFact('made-up-work', 'w1', origin: from, source: _source),
+      ],
+    );
+    await visitAdding(tester, door, (visit) async {
+      await visit.pick(['river.epub']);
+      await _details(visit);
+      await tester.scrollUntilVisible(
+        find.text('9780000000002'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      for (final name in ['Subtitle', 'First published', 'Pages', 'Subjects']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(find.text('w1'), findsNothing);
     });
   });
 

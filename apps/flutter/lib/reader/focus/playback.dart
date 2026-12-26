@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -21,6 +22,7 @@ class FocusPlayback {
   final void Function(int start, int end) progress;
   final VoidCallback done, changed;
   final Speaker Function() _engine;
+  int? Function(int offset)? endAfter;
   Speaker? _speaker;
   Timer? _timer;
   int _generation = 0;
@@ -29,6 +31,7 @@ class FocusPlayback {
   bool sentences = false;
   bool mobilePace = false, easesIn = false;
   int _shown = 0;
+  Duration lead = Duration.zero;
   int get speed => mobilePace ? settings.phoneSpeed : settings.speed;
   int? previewPace;
   bool get playing => _timer != null || _speaker != null;
@@ -38,33 +41,38 @@ class FocusPlayback {
       : voiced
       ? 1
       : settings.words;
-  int get position => _line.length == 0 ? 0 : _line[_index].start;
-  Duration timeLeft({double? preview}) {
-    final index = preview == null
-        ? _index
-        : _line.wordAt((_line.text.length * preview).round());
-    return _line.timeLeft(
-      index,
-      sentences ? 1 : count,
-      voiced ? settings.speed.clamp(136, 425) : previewPace ?? speed,
-      linger: !voiced && !sentences && settings.linger,
-    );
+  int get _stop => switch (endAfter?.call(position)) {
+    final end? when end < _line.text.length => _line.wordAt(end),
+    _ => _line.length,
+  };
+  int get _end {
+    final most = math.max(_stop, _index + 1);
+    return (_index + count).clamp(0, most);
   }
 
-  String get word => _line.sample(_index, count);
+  int get position => _line.length == 0 ? 0 : _line[_index].start;
+  int get pace =>
+      voiced ? settings.speed.clamp(136, 425) : previewPace ?? speed;
+  Duration timeLeft({double? preview}) => preview == null
+      ? _timeAfter(_index)
+      : timeFrom((_line.text.length * preview).round());
+  Duration timeFrom(int offset, [FocusLine? line]) =>
+      _timeAfter((line ?? _line).wordAt(offset), line);
+  Duration _timeAfter(int index, [FocusLine? line]) => (line ?? _line).timeLeft(
+    index,
+    sentences ? 1 : count,
+    pace,
+    linger: !voiced && !sentences && settings.linger,
+  );
+
+  String get word =>
+      _line.length == 0 ? '' : _line.sample(_index, _end - _index);
   ({int start, int end, String text})? get place => _line.length == 0
       ? null
-      : (
-          start: position,
-          end: _line[(_index + count).clamp(1, _line.length) - 1].end,
-          text: _line.text,
-        );
+      : (start: position, end: _line[_end - 1].end, text: _line.text);
   String get context => _line.context(_index);
-  String contextAt(double? preview) => preview == null
-      ? context
-      : _line.context(_line.wordAt((_line.text.length * preview).round()));
-  String preview(double fraction) =>
-      _line.sample(_line.wordAt((_line.text.length * fraction).round()), count);
+  String contextAt(int offset) => _line.context(_line.wordAt(offset));
+  String wordNear(int offset) => _line.sample(_line.wordAt(offset), count);
 
   void layout(FocusLine line, int offset, {bool accessible = false}) {
     final resume = playing;
@@ -112,14 +120,16 @@ class FocusPlayback {
   }
 
   void _schedule() {
-    final end = (_index + count).clamp(0, _line.length);
+    final end = _end;
     final delay = _line.delay(
       _index,
       end,
       previewPace ?? speed,
       linger: settings.linger,
     );
-    _timer = Timer(easesIn ? delay * focusEase(_shown++) : delay, () {
+    final waits = lead;
+    lead = Duration.zero;
+    _timer = Timer(waits + (easesIn ? delay * focusEase(_shown++) : delay), () {
       if (_advance(end)) {
         _schedule();
         changed();
@@ -129,9 +139,10 @@ class FocusPlayback {
 
   bool _advance(int end) {
     final start = position;
-    final atEnd = end >= _line.length;
-    _index = atEnd ? _line.length - 1 : end;
-    progress(start, atEnd ? _line.text.length : position);
+    final last = _stop, atEnd = end >= last;
+    final to = last < _line.length ? _line[last - 1].end : _line.text.length;
+    _index = atEnd ? last - 1 : end;
+    progress(start, atEnd ? to : position);
     if (!atEnd) return true;
     stop();
     done();
@@ -142,7 +153,11 @@ class FocusPlayback {
   Future<void> _speak(int generation, Speaker engine) async {
     while (generation == _generation) {
       final start = position;
-      final end = _line.next(_index).clamp(_index + 1, _index + 46);
+      final most = math.max(_stop, _index + 1);
+      final end = _line
+          .next(_index)
+          .clamp(_index + 1, _index + 46)
+          .clamp(_index + 1, most);
       final phrase = _line.text.substring(start, _line[end - 1].end);
       bool ok;
       try {

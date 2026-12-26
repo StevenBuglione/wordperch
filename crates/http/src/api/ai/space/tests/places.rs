@@ -1,7 +1,9 @@
 use serde_json::{Value, json};
 
 use super::script::{Step, keep, say};
-use super::world::{ANN, World, first_text, lines};
+use super::world::{ANN, BOOK, World, first_text, lines};
+use crate::{Services, Tested};
+use wordperch_intelligence_api::spaces::{Fence, SpacesCalls as _};
 
 const LATE: &str = "Thinks Corvane stole the lantern.";
 
@@ -118,7 +120,7 @@ async fn a_new_edition_keeps_the_places_it_can_match_and_leaves_out_the_rest() {
     let mut sections = first_text();
     sections[0].1 = format!("A new foreword about this edition.\n\n{}", sections[0].1);
     sections[2].1 = lines("Page #: nothing here is as it was before.", 80);
-    world.edition("e1b", super::world::BOOK, &sections);
+    world.edition("e1b", BOOK, &sections);
     world.open_at(ANN, "e1b", "one", 1_600);
     let page = world.space(ANN).await;
     let texts: Vec<&Value> = page["known"]
@@ -161,7 +163,7 @@ async fn an_older_chat_waits_for_the_end_when_its_edition_is_unknown() {
     let world = World::new();
     world.read(ANN, "e1", "one", 4_000);
     world.old_chat(ANN, "old", "Who rang the bell?", "Jory did.");
-    world.edition("e1b", super::world::BOOK, &first_text());
+    world.edition("e1b", BOOK, &first_text());
     world.open_at(ANN, "e1b", "two", 1_000);
     assert_eq!(world.space(ANN).await["laterChats"], 1);
     let told = world.told(ANN, "search_chats", json!({"query": "bell"})).await;
@@ -174,7 +176,7 @@ async fn a_later_quote_makes_its_question_late() {
     world.read(ANN, "e1", "one", 1_000);
     let thread = world.chat(ANN).await;
     let quote = "Secret 60: Mara lost the lantern to Corvane.";
-    let context = json!([{"kind": "quote", "label": "Page", "book": super::world::BOOK, "quote": quote}]);
+    let context = json!([{"kind": "quote", "label": "Page", "book": BOOK, "quote": quote}]);
     world
         .ask_with(ANN, &thread, "What is this about?", context, vec![say(&["A loss."])])
         .await;
@@ -210,4 +212,35 @@ async fn reading_the_list_first_doesnt_change_where_a_question_was_asked() {
         !page.to_string().contains("rang"),
         "an older chat is no nearer for being asked again: {page}"
     );
+}
+
+#[tokio::test]
+async fn an_answer_is_ahead_by_its_place_and_not_by_a_number() {
+    let world = World::new();
+    for (id, place) in [("near", Some(50)), ("far", Some(700)), ("nowhere", None)] {
+        world.old_chat(ANN, id, "What is the lantern for?", "For the ships.");
+        let answer = format!("{id}-2");
+        if let Some(place) = place {
+            world
+                .db
+                .execute(
+                    "INSERT INTO ai_place VALUES('message', ?, 'e1', 0, ?, 1)",
+                    rusqlite::params![answer, place],
+                )
+                .unwrap();
+        }
+    }
+    let at = |offset| Fence {
+        book: BOOK.to_owned(),
+        edition: "e1".to_owned(),
+        section: 0,
+        offset,
+    };
+    let ahead = |id: &str, offset| {
+        let found = <Tested as Services>::AiSpaces::answers_ahead(&world.db, id, &at(offset)).unwrap();
+        found.contains(&format!("{id}-2"))
+    };
+    assert_eq!((ahead("near", 100), ahead("far", 100)), (false, true));
+    assert_eq!((ahead("near", 700), ahead("far", 700)), (false, false));
+    assert!(ahead("nowhere", 700), "without a place it isn't recalled");
 }

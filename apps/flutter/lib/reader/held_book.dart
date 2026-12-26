@@ -19,7 +19,8 @@ enum HeldMove {
   page(ReadingWay.page),
   bookmark(null),
   contents(null),
-  about(null);
+  about(null),
+  tv(null);
 
   const HeldMove(this.way);
   final ReadingWay? way;
@@ -66,7 +67,12 @@ class HeldBook {
         final ready? => _chapterLeft(
           words,
           ready.look.pace
-              .remaining(ready.sections, ready.href, ready.offset)
+              .remaining(
+                ready.sections,
+                ready.href,
+                ready.offset,
+                ready.printed,
+              )
               .chapter,
         ),
         null => switch (pace.minutes(
@@ -90,7 +96,9 @@ class HeldBook {
         (words) => _line(
           words,
           chapterLine(words, item.player.r),
-          _chapterLeft(words, item.player.minutesLeft),
+          countsDown(item.player.r)
+              ? _chapterLeft(words, item.player.minutesLeft)
+              : null,
         ),
         moves: _moves(session),
         changes: item.player,
@@ -112,8 +120,11 @@ class HeldBook {
 
   static String joined(List<String> parts) => parts.join(' · ');
 
-  static Set<HeldMove> _moves(LibrarySession session) =>
-      {...HeldMove.values}..removeAll({if (session.offline) HeldMove.bookmark});
+  static Set<HeldMove> _moves(LibrarySession session) => {...HeldMove.values}
+    ..removeAll({
+      if (session.offline) HeldMove.bookmark,
+      if (!session.tvOffer.on) HeldMove.tv,
+    });
 
   static String? _chapterLeft(ReaderStrings words, int? minutes) =>
       switch (minutes) {

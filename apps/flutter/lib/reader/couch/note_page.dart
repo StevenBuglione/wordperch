@@ -11,6 +11,7 @@ import '../chat/answer_text.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'jacket.dart';
 import 'panes.dart';
 import 'rows.dart';
 
@@ -23,7 +24,7 @@ class CouchNotePage extends StatefulWidget {
   });
   final LibrarySession session;
   final NoteFacts note;
-  final Future<void> Function() visit;
+  final Future<bool> Function() visit;
 
   @override
   State<CouchNotePage> createState() => _CouchNotePageState();
@@ -45,22 +46,20 @@ class _CouchNotePageState extends State<CouchNotePage> {
   Future<void> _open() async {
     if (_opening) return;
     _opening = true;
-    try {
-      await widget.visit();
-    } on Object catch (e) {
-      if (mounted) toast(context, humanError(e));
-    } finally {
-      _opening = false;
-    }
+    final opened = await widget.visit();
+    _opening = false;
+    if (!opened && mounted) toast(context, context.words.pagesPassageAway);
   }
 
   @override
   Widget build(BuildContext context) {
     final words = context.words;
     final body = noteText(note.body).trim();
-    return Scaffold(
-      backgroundColor: Tones.of(context).canvas,
-      body: SafeArea(
+    return CouchSheet(
+      widget.session,
+      book: note.note['bookId'] as String?,
+      title: note.book,
+      child: SafeArea(
         child: Center(
           child: SizedBox(
             width: 1300,

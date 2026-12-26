@@ -53,6 +53,9 @@ class ServerBackups {
 
   bool get busy => running != null || storage?.sending != null || bringing;
 
+  bool get keyCopied =>
+      storage?.on == true && storagePlugin == null && storage?.lastMade != null;
+
   bool get bringing => fetching != null && unfetched == null;
 
   SavedBackup? get last =>

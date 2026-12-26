@@ -78,6 +78,16 @@ pub enum Job {
         small: PathBuf,
         large: PathBuf,
     },
+    CoverSizes {
+        from: PathBuf,
+        small: PathBuf,
+        medium: PathBuf,
+    },
+    PictureFit {
+        from: PathBuf,
+        width: u32,
+        output: PathBuf,
+    },
     BookCover {
         file: PathBuf,
         library: PathBuf,

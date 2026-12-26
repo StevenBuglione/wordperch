@@ -295,7 +295,9 @@ fn a_source_that_is_down_holds_nothing_up_and_is_asked_again_later() {
         said(Some(ISBN)),
     );
     shelf.down = true;
-    assert_eq!(shelf.looks().known, Known::Unknown);
+    let lookup = shelf.looks();
+    assert_eq!((lookup.known, lookup.nobody_answered), (Known::Unknown, true));
+    assert_eq!(lookup.silent.len(), 1);
     let book = [BOOK.id.to_owned()];
     let waits = |shelf: &Shelf, now: i64| {
         let sources: Vec<&Introduction> = shelf.sources.iter().collect();
@@ -305,7 +307,9 @@ fn a_source_that_is_down_holds_nothing_up_and_is_asked_again_later() {
     shelf.down = false;
     shelf.now = NOW + DAY;
     assert!(waits(&shelf, shelf.now));
-    assert_eq!(shelf.looks().known, Known::Certain);
+    let lookup = shelf.looks();
+    assert_eq!((lookup.known, lookup.nobody_answered), (Known::Certain, false));
+    assert_eq!(lookup.silent.len(), 0);
     shelf.down = true;
     shelf.now += 200 * DAY;
     assert_eq!(shelf.looks().known, Known::Certain);
@@ -342,4 +346,37 @@ fn a_new_source_is_asked_a_removed_one_is_forgotten_and_what_a_person_left_stays
     Sources::keep_only(&shelf.db, BOOK.connection, &[]).unwrap();
     assert_eq!(Sources::lookup(&shelf.db, BOOK).unwrap(), None);
     assert_eq!(shelf.found(), pairs(&[]));
+}
+
+#[test]
+fn a_resting_source_never_asked_about_a_book_counts_as_silent_until_it_wakes() {
+    let sources = vec![about_books("a", &["isbn"], true), about_books("b", &["isbn"], true)];
+    let mut shelf = Shelf::new(
+        sources,
+        &[("a", vec![lantern("a1", &[("isbn", ISBN)])]), ("b", Vec::new())],
+        said(Some(ISBN)),
+    );
+    for source in ["a", "b"] {
+        crate::order::rest(&shelf.db, source, NOW + 60).unwrap();
+    }
+    let lookup = shelf.looks();
+    assert_eq!((lookup.known, lookup.nobody_answered), (Known::Unknown, true));
+    assert_eq!((lookup.silent.len(), shelf.asked().len()), (2, 0));
+    shelf.now = NOW + 60;
+    let book = [BOOK.id.to_owned()];
+    let sources: Vec<&Introduction> = shelf.sources.iter().collect();
+    let waits = Sources::waiting(&shelf.db, BOOK.connection, &book, &sources, shelf.now).unwrap();
+    assert_eq!(waits, book);
+    let lookup = shelf.looks();
+    assert_eq!((lookup.known, lookup.silent.len()), (Known::Certain, 0));
+
+    let mut shelf = Shelf::new(
+        vec![about_books("a", &["isbn"], true), about_books("b", &["isbn"], true)],
+        &[],
+        said(Some(ISBN)),
+    );
+    crate::order::rest(&shelf.db, "a", NOW + 60).unwrap();
+    let lookup = shelf.looks();
+    assert_eq!((lookup.known, lookup.nobody_answered), (Known::Unknown, false));
+    assert_eq!(lookup.silent.len(), 1, "one source did answer");
 }

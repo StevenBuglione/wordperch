@@ -11,6 +11,7 @@ import '../domain/narration.dart';
 import '../domain/page_theme.dart';
 import '../domain/text_anchor.dart';
 import 'chapter_name.dart';
+import 'focus/turn_stage.dart';
 import 'i18n/language.dart';
 import 'listen_controller.dart';
 import 'place_store.dart';
@@ -56,13 +57,19 @@ class TvControls extends ChangeNotifier {
   }) : _voice = voice {
     r.addListener(_changed);
     places?.addListener(_changed);
-    _voice?.addListener(_changed);
+    _voice
+      ?..addListener(_changed)
+      ..atEnd = _ended;
   }
+
+  bool _ended({required bool stops}) => onEnd?.call(stops: stops) ?? false;
 
   final ReadingSession r;
   final ReaderStrings Function() words;
   final Places? places;
   ListenController? _voice;
+  bool Function({bool stops})? onEnd;
+  Future<bool>? Function()? settle;
   int _keeping = 0;
   bool _closed = false;
 
@@ -74,8 +81,12 @@ class TvControls extends ChangeNotifier {
   ListenController? get voice => _voice;
   set voice(ListenController? next) {
     if (next == _voice) return;
-    _voice?.removeListener(_changed);
-    _voice = next?..addListener(_changed);
+    _voice
+      ?..removeListener(_changed)
+      ..atEnd = null;
+    _voice = next
+      ?..addListener(_changed)
+      ..atEnd = _ended;
     if (_speaks && next != null) {
       _speaks = false;
       play();
@@ -85,19 +96,14 @@ class TvControls extends ChangeNotifier {
 
   void startListening() {
     if (r.original) return;
+    _settled(_startListening);
+  }
+
+  void _startListening() {
     if (_voice != null && way == ReadingWay.listen) return play();
     _speaks = true;
     if (way != ReadingWay.listen) r.listen();
   }
-
-  bool get finished => switch (way) {
-    ReadingWay.page =>
-      r.section + 1 == r.edition.chapters.length &&
-          r.text.isNotEmpty &&
-          r.offset >= r.text.length,
-    ReadingWay.listen => _voice?.ended ?? false,
-    ReadingWay.focus => false,
-  };
 
   void _changed() {
     if (!_closed) notifyListeners();
@@ -164,7 +170,14 @@ class TvControls extends ChangeNotifier {
   void nextPage() => _turn(true);
   void previousPage() => _turn(false);
   void _turn(bool next) {
-    if (way == ReadingWay.page) r.turnPage?.call(next);
+    if (way != ReadingWay.page) return;
+    if (r.turns.active) {
+      return next ? r.turns.go?.call() : r.turns.acts?.leave(TurnChoice.stay);
+    }
+    final shown = r.visiblePage?.end ?? 0;
+    final ends = next && !r.original && shown > 0 && shown >= r.text.length;
+    if (ends && _ended(stops: false)) return;
+    r.turnPage?.call(next);
   }
 
   void play() {
@@ -172,10 +185,26 @@ class TvControls extends ChangeNotifier {
   }
 
   void pause() {
+    if (r.turns.active) return r.turns.hold?.call();
     if (playing) playPause();
   }
 
   void playPause() {
+    if (r.turns.active) return r.turns.go?.call();
+    playing ? _playPause() : _settled(_playPause);
+  }
+
+  void _settled(VoidCallback act) {
+    final going = settle?.call();
+    if (going == null) return act();
+    unawaited(
+      going.then((there) {
+        if (there && !_closed) act();
+      }),
+    );
+  }
+
+  void _playPause() {
     switch (way) {
       case ReadingWay.focus:
         r.toggle();
@@ -190,6 +219,11 @@ class TvControls extends ChangeNotifier {
   void forward() => _step(1);
   void back() => _step(-1);
   void _step(int sign) {
+    if (r.turns.active) return;
+    _settled(() => _moveBy(sign));
+  }
+
+  void _moveBy(int sign) {
     switch (way) {
       case ReadingWay.focus:
         r.sentence(sign);
@@ -261,9 +295,10 @@ class TvControls extends ChangeNotifier {
     final section = r.edition.chapters.indexOf(href);
     if (section < 0) throw const ApiFailure(409, 'edition_changed');
     final resumes = playing;
+    r.turns.clear();
     pause();
     await r.load(section, offset);
-    if (resumes && !_closed && r.section == section) play();
+    if (resumes && !_closed && r.section >= section) play();
   }
 
   void largerText() => _resize(1);
@@ -332,6 +367,8 @@ class TvControls extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    onEnd = null;
+    settle = null;
     r.removeListener(_changed);
     places?.removeListener(_changed);
     _voice?.removeListener(_changed);

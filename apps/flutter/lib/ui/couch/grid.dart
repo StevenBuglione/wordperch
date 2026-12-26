@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -66,7 +67,6 @@ class CouchGrid extends StatefulWidget {
 }
 
 class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
-  double? _start;
   int? _column;
 
   static const _hurry = 14, _rush = 34;
@@ -87,6 +87,14 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
   void hold(BuildContext cell, int index) => widget.hold!(cell, index);
 
   double get _pitch => widget.height + widget.between;
+
+  double? get _start {
+    if (!mounted) return null;
+    final grid = context.findRenderObject();
+    return grid is RenderSliver && grid.attached && grid.geometry != null
+        ? grid.constraints.precedingScrollExtent
+        : null;
+  }
 
   @override
   void initState() {
@@ -117,7 +125,7 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
     final from = at;
     _column = null;
     bands?.turned();
-    setState(() => at = index.clamp(0, count - 1));
+    turn(() => at = index.clamp(0, count - 1));
     bands?.remember(memory, at);
     if (!MediaQuery.disableAnimationsOf(context)) _glide(from);
   }
@@ -136,10 +144,17 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
     final position = scroll.position;
     final goal = (start + at ~/ widget.columns * _pitch - widget.roomAbove)
         .clamp(position.minScrollExtent, position.maxScrollExtent);
-    final near = position.viewportDimension * .7;
-    if ((goal - position.pixels).abs() > near) {
-      position.jumpTo(goal > position.pixels ? goal - near : goal + near);
-    }
+    final far = position.viewportDimension * .7;
+    final fast = _leap > 1 || (_run?.passing.value ?? false);
+    final above = math.min(far, fast ? widget.roomAbove : _pitch);
+    final below = fast
+        ? math.min(
+            far,
+            position.viewportDimension - widget.roomAbove - widget.height,
+          )
+        : far;
+    if (goal - position.pixels > below) position.jumpTo(goal - below);
+    if (position.pixels - goal > above) position.jumpTo(goal + above);
     Follow.to(scroll.context, position, goal, firm: true);
   }
 
@@ -171,7 +186,7 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
     final next = index.clamp(0, count - 1);
     _column = null;
     bands?.turned();
-    setState(() => at = next);
+    turn(() => at = next);
     bands?.remember(memory, next);
     widget.reached?.call(next);
     final position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
@@ -255,12 +270,21 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
         : leave(key);
   }
 
+  void _keepUp(int row) {
+    final position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    final start = _start;
+    if (position == null || start == null) return;
+    final furthest = start + (row + 1) * _pitch - widget.roomAbove;
+    if (position.pixels > furthest) position.jumpTo(furthest);
+  }
+
   bool _rows(int by, {required bool quick}) {
     final across = widget.columns;
     final row = at ~/ across, last = (count - 1) ~/ across;
     final next = (row + by).clamp(0, last);
     if (next == row) return false;
     final column = _column ??= at % across;
+    if (by < 0) _keepUp(next);
     go(math.min(next * across + column, count - 1), quick: quick);
     return true;
   }
@@ -320,28 +344,23 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
   }
 
   @override
-  Widget build(BuildContext context) => SliverLayoutBuilder(
-    builder: (context, box) {
-      _start = box.precedingScrollExtent;
-      return held(
-        SliverPadding(
-          padding: EdgeInsets.symmetric(horizontal: widget.edge),
-          sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: widget.columns,
-              crossAxisSpacing: widget.space,
-              mainAxisSpacing: widget.between,
-              mainAxisExtent: widget.height,
-            ),
-            itemCount: count,
-            itemBuilder: (context, index) => cell(
-              index,
-              widget.name(index),
-              (context) => widget.cell(context, index),
-            ),
-          ),
+  Widget build(BuildContext context) => held(
+    SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: widget.edge),
+      sliver: SliverGrid.builder(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: widget.columns,
+          crossAxisSpacing: widget.space,
+          mainAxisSpacing: widget.between,
+          mainAxisExtent: widget.height,
         ),
-      );
-    },
+        itemCount: count,
+        itemBuilder: (context, index) => cell(
+          index,
+          widget.name(index),
+          (context) => widget.cell(context, index),
+        ),
+      ),
+    ),
   );
 }

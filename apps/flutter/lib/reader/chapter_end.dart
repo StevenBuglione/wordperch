@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
+import '../domain/test_me.dart';
 import '../domain/wire_values.dart';
 import '../kit.dart';
+import 'chapter_reading.dart';
 import 'components.dart';
 import 'debrief.dart';
 import 'display_options.dart';
@@ -13,7 +15,7 @@ import 'i18n/language.dart';
 import 'kept_place.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
-import 'tv/go.dart';
+import 'test_me/open.dart';
 
 class ChapterEnd extends StatefulWidget {
   const ChapterEnd(
@@ -33,6 +35,33 @@ class ChapterEnd extends StatefulWidget {
 
 class _ChapterEnd extends State<ChapterEnd> {
   bool busy = false;
+  TestRound? test;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.closing) unawaited(_tests());
+  }
+
+  Future<void> _tests() async {
+    final found = await testRoundFor(widget.session, widget.book);
+    if (mounted && found != null) setState(() => test = found);
+  }
+
+  Future<void> _test(TestRound round) async {
+    final r = widget.reader;
+    final left = await openTestMe(
+      context,
+      widget.session,
+      widget.book,
+      round,
+      reads: true,
+    );
+    final line = left?.line;
+    if (line == null || !mounted) return;
+    await readAt(context, r, (line.href, line.start));
+  }
+
   Future<void> finish() async {
     if (busy) return;
     setState(() => busy = true);
@@ -93,13 +122,13 @@ class _ChapterEnd extends State<ChapterEnd> {
           header: true,
           child: text(
             context.words.focusTurnEnd,
-            displayOf(context).couch ? 57 : 20,
+            20,
             color: pageInk(context, widget.reader),
             book: true,
             align: TextAlign.center,
           ),
         ),
-        gap(displayOf(context).couch ? 40 : 16),
+        gap(16),
         _finishButton(context),
       ],
     ),
@@ -107,7 +136,6 @@ class _ChapterEnd extends State<ChapterEnd> {
 
   Widget _finishButton(BuildContext context) {
     final name = context.words.readerFinishBook;
-    if (displayOf(context).couch) return TvGo(name, run: _finishBook);
     final (:background, :ink) = PageTone.of(
       context,
       widget.reader,
@@ -146,6 +174,7 @@ class _ChapterEnd extends State<ChapterEnd> {
     final r = widget.reader;
     if (widget.closing) return _theEnd(context);
     final href = r.edition.chapters[r.section], number = r.chapter(href);
+    final ended = r.chapterEnded;
     final done = r.completed.contains(href),
         last = r.section + 1 == r.edition.chapters.length;
     final label = number == null
@@ -162,9 +191,9 @@ class _ChapterEnd extends State<ChapterEnd> {
           Semantics(
             header: true,
             child: text(
-              number == null
+              ended == null
                   ? context.words.readerChapterEndOfSection
-                  : 'End of Chapter $number',
+                  : 'End of Chapter $ended',
               20,
               color: ink,
               book: true,
@@ -207,6 +236,13 @@ class _ChapterEnd extends State<ChapterEnd> {
                       r,
                       number,
                     ),
+                    tint: ink,
+                  ),
+                if (test case final round? when number != null)
+                  action(
+                    context.words.testMe,
+                    null,
+                    () => unawaited(_test(round)),
                     tint: ink,
                   ),
               ],
@@ -266,6 +302,14 @@ Future<void> lookBack(
   final end = await showReview(context, session, book, number);
   final target = end?.passage;
   if (!context.mounted || target == null) return;
+  await readAt(context, r, target);
+}
+
+Future<void> readAt(
+  BuildContext context,
+  ReadingSession r,
+  (String, int) target,
+) async {
   try {
     final index = r.edition.chapters.indexOf(target.$1);
     if (index >= 0) await r.load(index, target.$2);

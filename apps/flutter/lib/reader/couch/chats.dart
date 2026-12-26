@@ -12,6 +12,7 @@ import '../ask_controller.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'opening.dart';
 import 'panes.dart';
 import 'rows.dart';
 import 'talk.dart';
@@ -42,16 +43,18 @@ class CouchChatsState extends State<CouchChats> {
   final _rows = <String, FocusNode>{};
   final _new = FocusNode(debugLabel: 'New chat');
   GlobalKey<CouchTalkState> _talk = GlobalKey();
-  late AskController _chat = _start();
+  late AskController _chat;
   StreamSubscription<Json>? _events;
-  Timer? _settle, _refresh;
+  Timer? _settle, _refresh, _connecting;
   List<Json>? _history;
   String? _error, _open;
-  bool _chosen = false;
+  bool _chosen = false, _knowsAccount = false, _account = true;
+  bool _writing = false;
 
   @override
   void initState() {
     super.initState();
+    _chat = _start();
     _events = widget.session.activity?.conversation.listen((event) {
       if (event['type'] != 'message') _soon();
     });
@@ -61,7 +64,10 @@ class CouchChatsState extends State<CouchChats> {
   @override
   void didUpdateWidget(CouchChats oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active) unawaited(_load());
+    if (widget.active && !oldWidget.active) {
+      unawaited(_load());
+      _askAccount(_chat);
+    }
   }
 
   @override
@@ -69,6 +75,7 @@ class CouchChatsState extends State<CouchChats> {
     unawaited(_events?.cancel());
     _settle?.cancel();
     _refresh?.cancel();
+    _connecting?.cancel();
     _chat
       ..removeListener(_said)
       ..dispose();
@@ -82,25 +89,51 @@ class CouchChatsState extends State<CouchChats> {
   AskController _start() {
     final chat = AskController(_remote, feed: widget.session.activity)
       ..addListener(_said);
-    unawaited(chat.refreshModels());
+    _askAccount(chat);
     return chat;
+  }
+
+  void _askAccount(AskController chat) =>
+      unawaited(chat.refreshModels().whenComplete(() => _checkAccount(chat)));
+
+  void _checkAccount(AskController chat) {
+    if (!mounted || chat != _chat) return;
+    _connecting?.cancel();
+    if (!chat.canAsk && widget.active) {
+      _connecting = Timer(_again, () => _askAccount(chat));
+    }
+    if (_knowsAccount && _account == chat.canAsk) return;
+    setState(() {
+      _knowsAccount = true;
+      _account = chat.canAsk;
+    });
   }
 
   void _said() {
     final id = _chat.thread?['id'] as String?;
-    if (id == null || id == _open) return;
+    if (id == null) return;
+    final writing = _chat.responding;
+    if (writing != _writing) {
+      setState(() => _writing = writing);
+      _soon();
+    }
+    if (id == _open) return;
     _open = id;
     widget.onThread?.call(id);
     _soon();
   }
 
-  void _soon() {
+  static const _again = Duration(seconds: 5);
+
+  bool _writes(ChatSummary chat) =>
+      chat.id == _open && _chat.thread?['id'] == chat.id
+      ? _chat.responding
+      : chat.live != null;
+
+  void _soon([Duration after = const Duration(milliseconds: 150)]) {
     _refresh?.cancel();
     if (!widget.active) return;
-    _refresh = Timer(
-      const Duration(milliseconds: 150),
-      () => unawaited(_load()),
-    );
+    _refresh = Timer(after, () => unawaited(_load()));
   }
 
   Future<void> _load() async {
@@ -113,6 +146,7 @@ class CouchChatsState extends State<CouchChats> {
       });
       final newest = _groups.values.firstOrNull?.firstOrNull;
       if (!_chosen && newest != null) _show(newest.id);
+      if (rows.any((row) => row['liveTask'] != null)) _soon(_again);
     } on Object catch (e) {
       if (mounted) setState(() => _error = humanError(e));
     }
@@ -167,7 +201,7 @@ class CouchChatsState extends State<CouchChats> {
       (_talk.currentState?.back() ?? false) ||
       (_panes.currentState?.back() ?? false);
 
-  FocusNode? get _home => _rows[_open] ?? _new;
+  FocusNode? get _home => _rows[_open] ?? (_account ? _new : null);
 
   FocusNode _node(String id) =>
       _rows.putIfAbsent(id, () => FocusNode(debugLabel: 'Chat'));
@@ -181,7 +215,21 @@ class CouchChatsState extends State<CouchChats> {
   };
 
   @override
-  Widget build(BuildContext context) => CouchPanes(
+  Widget build(BuildContext context) {
+    if (_error == null && (_history == null || !_knowsAccount)) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return !_account && (_history?.isEmpty ?? false)
+        ? CouchNote(
+            context.words.couchConnectToAsk,
+            null,
+            icon: Icons.chat_bubble_outline,
+            alone: true,
+          )
+        : _chats(context);
+  }
+
+  Widget _chats(BuildContext context) => CouchPanes(
     key: _panes,
     home: () => _home,
     enter: () => _talk.currentState?.entry,
@@ -201,16 +249,17 @@ class CouchChatsState extends State<CouchChats> {
     return CustomScrollView(
       slivers: [
         const SliverPadding(padding: EdgeInsets.only(top: CouchScroll.lead)),
-        SliverToBoxAdapter(
-          child: CouchRow(
-            words.couchNewQuestion,
-            () => _enter(null),
-            icon: Icons.add_rounded,
-            here: _open == null && _chosen,
-            focusNode: _new,
-            focusChanged: (on) => _look(null, on),
+        if (_account)
+          SliverToBoxAdapter(
+            child: CouchRow(
+              words.couchNewQuestion,
+              () => _enter(null),
+              icon: Icons.add_rounded,
+              here: _open == null && _chosen,
+              focusNode: _new,
+              focusChanged: (on) => _look(null, on),
+            ),
           ),
-        ),
         if (_error != null && _history == null)
           SliverToBoxAdapter(
             child: CouchRow(
@@ -246,7 +295,7 @@ class CouchChatsState extends State<CouchChats> {
               return CouchRow(
                 chat.title,
                 () => _enter(chat.id),
-                detail: chat.live != null ? words.couchWriting : chat.book,
+                detail: _writes(chat) ? words.couchWriting : chat.book,
                 here: chat.id == _open,
                 focusNode: _node(chat.id),
                 focusChanged: (on) => _look(chat.id, on),

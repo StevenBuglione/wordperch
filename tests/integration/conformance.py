@@ -17,6 +17,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 import json
 import os
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,9 @@ from servers import jobs_done  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 KINDS = ("rust",)
+WINDOW = 4
+WAITING = 0.02
+PATIENCE = 900
 REPLAYED = ("me", "home", "library", "book", "search", "bookmarks", "highlights", "release", "manifest", "block",
             "progress", "bookmark")
 
@@ -100,17 +104,10 @@ def main():
 
 def count(command, descriptor, passes, only=None):
     """The requests one client replays and the user-space instructions the server spends on them, or None if it fails."""
-    perf = os.environ.get("PERF") or "perf"
     pid = json.loads(descriptor.read_text())["servers"][0]["pid"]
     client = [*command, "--descriptor", str(descriptor), "replay", *(["--only", only] if only else []), "--passes"]
-    counted = subprocess.run([perf, "stat", "-x", ",", "-e", "instructions:u", "-p", str(pid), "--", *client, str(passes)],
-                             cwd=ROOT, capture_output=True, text=True)
-    if counted.returncode:
-        sys.stderr.write(counted.stdout + counted.stderr)
-        return None
-    requests = json.loads(counted.stdout.strip().splitlines()[-1])["requests"]
-    return requests, next(int(line.split(",")[0]) for line in counted.stderr.splitlines()
-                          if "instructions" in line and line.split(",")[0].isdigit())
+    printed, spent = instructions(pid, [*client, str(passes)])
+    return None if spent is None else (json.loads(printed.strip().splitlines()[-1])["requests"], spent)
 
 
 def warm(command, descriptor):
@@ -121,16 +118,53 @@ def warm(command, descriptor):
     jobs_done(json.loads(descriptor.read_text())["servers"][0]["database"])
 
 
+def instructions(pid, client):
+    """What the client printed and the server's user-space instructions while it ran, or None if it failed."""
+    counted = subprocess.run([os.environ.get("PERF") or "perf", "stat", "-x", ",", "-e", "instructions:u", "-p", str(pid),
+                              "--", *client], cwd=ROOT, capture_output=True, text=True)
+    if counted.returncode:
+        sys.stderr.write(counted.stdout + counted.stderr)
+        return counted.stdout, None
+    return counted.stdout, next(int(line.split(",")[0]) for line in counted.stderr.splitlines()
+                                if "instructions" in line and line.split(",")[0].isdigit())
+
+
 def replay(command, descriptor, passes):
-    """Counts the server's instructions while one client replays a reader's requests, and prints them."""
+    """Counts the server's instructions while one client replays a reader's requests, and prints them: the middle of many
+    short counts. On a machine with a free processor they agree within about 0.2%, on one server and between servers.
+    While the server's threads wait for a processor the same requests take about 5% fewer instructions, so such a count
+    says nothing and is made again."""
     warm(command, descriptor)
-    counted = count(command, descriptor, passes)
-    if not counted:
-        return 1
-    requests, instructions = counted
-    print(json.dumps({"requests": requests, "instructions": instructions,
-                      "per_request": round(instructions / requests)}))
+    pid = json.loads(descriptor.read_text())["servers"][0]["pid"]
+    counts, waited, end = [], 0, time.monotonic() + PATIENCE
+    while len(counts) < max(1, passes // WINDOW):
+        ran, delayed = scheduled(pid)
+        counted = count(command, descriptor, WINDOW)
+        if not counted:
+            return 1
+        now_ran, now_delayed = scheduled(pid)
+        if now_delayed - delayed <= WAITING * (now_ran - ran):
+            counts.append(round(counted[1] / counted[0]))
+            continue
+        waited += 1
+        if time.monotonic() > end:
+            sys.exit(f"conformance: the machine stayed too busy to count on: {waited} counts waited for a processor, "
+                     f"{len(counts)} didn't")
+        time.sleep(.5)
+    print(json.dumps({"counts": sorted(counts), "made_again": waited, "per_request": round(statistics.median(counts))}))
     return 0
+
+
+def scheduled(pid):
+    """How long the server's threads have run and have waited for a processor, in nanoseconds."""
+    ran = delayed = 0
+    for thread in Path(f"/proc/{pid}/task").iterdir():
+        try:
+            running, waiting, _ = (thread / "schedstat").read_text().split()
+        except FileNotFoundError:
+            continue
+        ran, delayed = ran + int(running), delayed + int(waiting)
+    return ran, delayed
 
 
 def each(command, descriptor, passes):

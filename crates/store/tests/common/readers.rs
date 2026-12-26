@@ -20,7 +20,8 @@ pub(crate) use history::HISTORY;
 const ADDED_BOOKS: u64 = 128;
 const FITTED_BOOKS: u64 = 132;
 const CAUGHT_UP: u64 = 133;
-const AUDIOBOOKS: u64 = 138;
+const TIDIED_UP: u64 = 138;
+const AUDIOBOOKS: u64 = 140;
 
 pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {
     facts::FACTS

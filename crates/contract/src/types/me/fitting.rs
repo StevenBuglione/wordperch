@@ -183,6 +183,16 @@ pub enum AddedBookIdentity {
     Unknown,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "snake_case")]
+#[wire(
+    description = "kept_from_ai: the person asking keeps this book private from AI. unavailable: it can't be looked up for another reason."
+)]
+pub enum AddedBookNotLookedUp {
+    KeptFromAi,
+    Unavailable,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AddedBookLookup {
@@ -190,6 +200,18 @@ pub struct AddedBookLookup {
     pub identity: AddedBookIdentity,
     #[wire(description = "Whether sources are still being asked for more about a book that is known.")]
     pub filling: bool,
+    #[wire(
+        optional,
+        description = "The sources that could not answer about this book, as people know them. They are asked again later. Absent when every source answered."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silent: Option<Vec<String>>,
+    #[wire(
+        optional,
+        description = "True when no source answered at all, so that nothing is known about whether there is more to find."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nobody_answered: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -225,6 +247,7 @@ pub(in crate::types) fn include(registry: &mut Registry) {
     registry.include::<AddedBookFitted>();
     registry.include::<AddedBookIdentity>();
     registry.include::<AddedBookLookup>();
+    registry.include::<AddedBookNotLookedUp>();
     registry.include::<AddedBookOf>();
     registry.include::<AddedBookPlace>();
     registry.include::<AddedBookQuestion>();

@@ -9,6 +9,7 @@ import 'package:wordperch_playground/reader/listen_tv.dart';
 import 'package:wordperch_playground/reader/page_text.dart';
 import 'package:wordperch_playground/reader/tv/contents.dart';
 import 'package:wordperch_playground/reader/tv/foot.dart';
+import 'package:wordperch_playground/reader/tv/pages.dart';
 import 'package:wordperch_playground/reader/tv/row.dart';
 
 import 'support/couch.dart';
@@ -63,7 +64,7 @@ void main() {
       final at = box.localToGlobal(Offset.zero) & box.size;
       if (at.left < 0 || at.left > tvScreen.width) continue;
       expect(at.top, greaterThanOrEqualTo(142));
-      expect(at.bottom, lessThanOrEqualTo(tvScreen.height - 154 + 1));
+      expect(at.bottom, lessThanOrEqualTo(tvScreen.height - TvPages.foot + 1));
       expect(at.left, greaterThanOrEqualTo(96));
       expect(at.right, lessThanOrEqualTo(tvScreen.width - 96 + 1));
     }
@@ -141,9 +142,10 @@ void main() {
     expect(tv.playing, isFalse);
     final at = tv.r.offset;
     await sofa.press(right);
-    expect(tv.r.offset, greaterThan(at));
+    expect(tv.r.offset, at);
     await sofa.press(play);
     expect(tv.playing, isTrue);
+    expect(tv.r.offset, greaterThan(at));
     await sofa.press(play);
     expect(tv.playing, isFalse);
   });
@@ -173,6 +175,9 @@ void main() {
     await sofa.press(right);
     await sofa.press(ok);
     await sofa.press(down);
+    await sofa.hold(ok, 14);
+    expect(focused(sofa), w.readerHoldRead);
+    expect(sofa.controls.r.section, 0);
     await sofa.tester.sendKeyDownEvent(ok, platform: 'android');
     await sofa.tour.settle();
     for (var i = 0; i < 6; i++) {
@@ -185,6 +190,35 @@ void main() {
     expect(sofa.controls.r.section, 1);
     expect(sofa.controls.r.offset, 0);
     expect(row(sofa).shown, isFalse);
+  });
+
+  sofa('a held chapter can be listened to from its beginning', (sofa) async {
+    await sofa.press(ok);
+    await sofa.press(right);
+    await sofa.press(ok);
+    await sofa.press(down);
+    await sofa.hold(ok, 14);
+    await sofa.press(down);
+    expect(focused(sofa), w.readerHoldListen);
+    expect(find.text(w.readerChapterLookBack), findsNothing);
+    await sofa.press(ok);
+    await sofa.tour.settle();
+    expect(find.byType(TvContents), findsNothing);
+    expect(sofa.controls.r.section, 1);
+    expect(sofa.controls.way, ReadingWay.listen);
+  });
+
+  sofa('Back from a held chapter keeps the Contents open', (sofa) async {
+    await sofa.press(ok);
+    await sofa.press(right);
+    await sofa.press(ok);
+    await sofa.press(down);
+    await sofa.hold(ok, 14);
+    await sofa.press(back);
+    await sofa.tour.settle();
+    expect(find.byType(TvContents), findsOneWidget);
+    expect(focused(sofa), startsWith('The House on the Far Bank'));
+    expect(sofa.controls.r.section, 0);
   });
 
   sofa('Back from Contents returns to the page', (sofa) async {
@@ -240,7 +274,7 @@ void main() {
     expect(name, findsOneWidget);
     final place = sofa.tester.getRect(name);
     expect(place.bottom, lessThanOrEqualTo(at(3).top));
-    expect(place.top, greaterThanOrEqualTo(tvScreen.height - 154));
+    expect(place.top, greaterThanOrEqualTo(tvScreen.height - TvPages.foot));
     expect(place.center.dx, closeTo(at(3).center.dx, 1));
     expect([for (var i = 0; i < 8; i++) at(i)], before);
   });

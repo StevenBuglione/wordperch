@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/adding/server.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' show AddedBook;
 import 'package:wordperch_playground/domain/arrival.dart';
 import 'package:wordperch_playground/domain/book_facts.dart';
 import 'package:wordperch_playground/domain/record_search.dart';
@@ -146,6 +147,22 @@ void main() {
     ]);
   });
 
+  test(
+    'a book that may not be looked up says why only to its keeper',
+    () async {
+      for (final (wire, closed) in [
+        (null, null),
+        ('kept_from_ai', LookupClosed.keptFromAi),
+        ('unavailable', LookupClosed.unsaid),
+      ]) {
+        final server = _Server(
+          (_) => _item(more: {'book': _book, 'notLookedUp': ?wire}),
+        );
+        expect((await server.door().read('a1')).closed, closed);
+      }
+    },
+  );
+
   test('sharing, taking back and removing', () async {
     final server = _Server(
       (request) => request.method == 'DELETE' ? null : _item(),
@@ -229,6 +246,32 @@ void main() {
       'PUT added-books/a1/answer',
       'POST added-books/a1/undo',
     ]);
+  });
+
+  test('a lookup says who did not answer, and older servers say nothing', () {
+    BookLookup? lookup(Map<String, Object> more) => arrivalOf(
+      AddedBook.fromJson(
+        _item(
+          more: {
+            'book': _book,
+            'lookup': {'identity': 'unknown', 'filling': false, ...more},
+          },
+        ),
+      ),
+    ).lookup;
+
+    expect(lookup({}), const BookLookup(BookIdentity.unknown));
+    expect(
+      lookup({
+        'silent': ['County Shelf'],
+        'nobodyAnswered': true,
+      }),
+      const BookLookup(
+        BookIdentity.unknown,
+        silent: ['County Shelf'],
+        unreached: true,
+      ),
+    );
   });
 
   test('a book being looked up says so and asks which one it is', () async {

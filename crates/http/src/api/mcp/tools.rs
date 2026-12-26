@@ -34,7 +34,8 @@ use super::super::detail::book_detail;
 use crate::Services;
 use crate::api::access::private_to_ai;
 use marks::{bookmark, create_note};
-use notebook::{distinct, note, notes_of, titles, visible};
+pub(in crate::api) use notebook::visible;
+use notebook::{distinct, note, notes_of, titles};
 use quote::{Quoted, find_read, is_high_surrogate, quote, unit};
 use shelves::Change;
 pub(super) use watched::{agent, turn};
@@ -230,7 +231,7 @@ async fn agent_book<S: Services>(
                     Some(e) => S::ReadingPosition::section_hrefs(db, e)?,
                     None => Vec::new(),
                 };
-                let state = S::LibraryCatalogStates::reading_states(db, &p)?.remove(&b);
+                let state = S::LibraryCatalogStates::reading_state(db, &p, &b)?;
                 open_to_ai::<S>(db, &p, &b)?;
                 Ok((reach, hrefs, state))
             })

@@ -83,12 +83,6 @@ fn title(word: &str) -> bool {
     TITLES.contains(&word)
 }
 
-pub(super) fn untitled(name: &str) -> &str {
-    let titled = name.split_once(char::is_whitespace);
-    let rest = titled.filter(|(first, _)| title(&first.trim_end_matches('.').to_lowercase()));
-    rest.map_or(name, |(_, rest)| rest.trim_start())
-}
-
 pub(super) fn shortened(before: &str) -> bool {
     let word = before.rsplit(|c: char| !c.is_alphabetic()).next().unwrap_or_default();
     word.chars().count() <= SHORT && title(&word.to_lowercase())

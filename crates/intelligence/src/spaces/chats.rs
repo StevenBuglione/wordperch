@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use rusqlite::{Connection, OptionalExtension as _, Row, named_params};
 use serde_json::{Value, json};
 use wordperch_core::utf16;
@@ -276,6 +278,20 @@ pub fn search_chats(db: &Connection, space: &Space, at: &Fence, ledger: &mut Led
         .map(|chat| shown(chat, ledger, &around(&chat.text, &words)))
         .collect();
     Ok(listed(&lines, more, "match", "matches"))
+}
+
+pub fn answers_ahead(db: &Connection, thread: &str, at: &Fence) -> Result<HashSet<String>> {
+    Ok(db
+        .prepare_cached(&format!(
+            "SELECT m.id FROM ai_message m WHERE m.thread_id=:thread AND m.role='assistant' AND NOT {VISIBLE}"
+        ))?
+        .query_map(
+            named_params! {
+                ":thread": thread, ":edition": at.edition, ":section": at.section, ":offset": at.offset,
+            },
+            |r| r.get(0),
+        )?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 fn visible(db: &Connection, space: &Space, at: &Fence, reader: &str, thread: &str) -> Result<Vec<Message>> {

@@ -30,6 +30,7 @@ fn text(v: &Value) -> String {
 fn scope_of(v: &Value) -> Scope {
     Scope {
         up_to: v["upTo"].as_i64().map(|u| i32::try_from(u).unwrap()),
+        numbered: true,
         passages: v["passages"]
             .as_array()
             .unwrap()

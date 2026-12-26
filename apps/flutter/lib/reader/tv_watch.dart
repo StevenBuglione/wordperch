@@ -14,6 +14,7 @@ class TvWatch extends ChangeNotifier {
 
   final RemoteControl _remote;
   final bool _onTv;
+  bool input = false;
   AppLifecycleListener? _life;
   Completer<void>? _held;
   Completer<void>? _rest;
@@ -119,6 +120,7 @@ class TvWatch extends ChangeNotifier {
         final news = await _remote.waitForNews(
           after: before,
           wait: wait,
+          input: input,
           cancellation: held,
         );
         if (turn != _turn) return;

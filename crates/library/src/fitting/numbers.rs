@@ -1,15 +1,17 @@
 use std::collections::BTreeSet;
 
 use wordperch_core::numeric::Saturate as _;
-use wordperch_library_api::fitting::{Numbers, Shelf};
+use wordperch_library_api::fitting::{Numbers, Shelf, ShelfBook};
 
 const WIDEST_GAP: usize = 50;
 
-pub(super) fn numbers(shelf: &Shelf, series: &str) -> Numbers {
-    let mut held = shelf
-        .books
-        .iter()
-        .filter(|book| book.series.as_deref() == Some(series))
+pub(crate) fn numbers(shelf: &Shelf, series: &str) -> Numbers {
+    let books = shelf.books.iter();
+    numbers_among(books.filter(|book| book.series.as_deref() == Some(series)))
+}
+
+pub(crate) fn numbers_among<'a>(books: impl Iterator<Item = &'a ShelfBook>) -> Numbers {
+    let mut held = books
         .filter_map(|book| {
             book.number
                 .filter(|n| n.is_finite())
@@ -44,6 +46,6 @@ pub(super) fn numbers(shelf: &Shelf, series: &str) -> Numbers {
     }
 }
 
-fn whole(number: f64) -> Option<i64> {
+pub(crate) fn whole(number: f64) -> Option<i64> {
     (number.fract().abs() < f64::EPSILON && number.abs() < 1_000_000.0).then(|| number.saturate())
 }

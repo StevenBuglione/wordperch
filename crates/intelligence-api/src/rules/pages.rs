@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use super::names::NameIndex;
-use super::scope::Scope;
+use super::book_names::BookNames;
+use super::scope::{Scope, order};
 
 const SLICES: usize = 160;
 
@@ -22,7 +22,7 @@ pub struct Slice {
 #[derive(Debug, Clone, Default)]
 pub struct Pages {
     starts: Vec<usize>,
-    chapters: BTreeMap<i32, ChapterSize>,
+    chapters: BTreeMap<(i32, bool), ChapterSize>,
     whole: usize,
 }
 
@@ -36,7 +36,7 @@ impl Pages {
     pub fn new(scope: &Scope) -> Self {
         let mut pages = Self::default();
         for passage in &scope.passages {
-            let chapter = pages.chapters.entry(passage.chapter).or_insert(ChapterSize {
+            let chapter = pages.chapters.entry(order(passage.chapter)).or_insert(ChapterSize {
                 number: passage.chapter,
                 from: pages.whole,
                 size: 0,
@@ -57,26 +57,28 @@ impl Pages {
     }
 
     pub fn place(&self, scope: &Scope, passage: usize, at: usize) -> Option<(i32, f64)> {
-        let chapter = self.chapters.get(&scope.passages.get(passage)?.chapter)?;
+        let chapter = self.chapters.get(&order(scope.passages.get(passage)?.chapter))?;
         let from = (self.starts.get(passage)? + at).saturating_sub(chapter.from);
         Some((chapter.number, part(from, chapter.size)))
     }
 
-    pub fn of(&self, scope: &Scope, names: &NameIndex, wanted: impl Fn(&str) -> bool) -> Vec<Slice> {
+    pub fn of(&self, scope: &Scope, names: &BookNames, wanted: impl Fn(&str) -> bool) -> Vec<Slice> {
         let wide = self.whole.div_ceil(SLICES).max(1);
-        let mut slices: BTreeMap<(i32, usize), usize> = BTreeMap::new();
+        let mut slices: BTreeMap<((i32, bool), usize), usize> = BTreeMap::new();
         for hit in names.hits.iter().filter(|hit| wanted(&hit.name)) {
             let (Some(passage), Some(start)) = (scope.passages.get(hit.passage), self.starts.get(hit.passage)) else {
                 continue;
             };
-            *slices.entry((passage.chapter, (start + hit.at) / wide)).or_default() += 1;
+            *slices
+                .entry((order(passage.chapter), (start + hit.at) / wide))
+                .or_default() += 1;
         }
         let most = slices.values().copied().max().unwrap_or(1);
-        let slice = |((chapter, slice), times): ((i32, usize), usize)| {
+        let slice = |((chapter, slice), times): (((i32, bool), usize), usize)| {
             let sized = self.chapters.get(&chapter)?;
             let middle = (slice * wide + wide / 2).clamp(sized.from, sized.from + sized.size);
             Some(Slice {
-                chapter,
+                chapter: sized.number,
                 at: part(middle - sized.from, sized.size),
                 much: part(times, most),
             })
@@ -90,28 +92,32 @@ mod tests {
     use std::time::Instant;
 
     use super::super::scope::Passage;
+    use super::super::text::int;
     use super::*;
 
     fn scope(chapters: i32, paragraphs: i32) -> Scope {
         let filler = "the rain went on and nobody in the harbour spoke of it again while the lamps burned low. ";
         let mut passages = Vec::new();
         for chapter in 1..=chapters {
+            let mut start = 0;
             for at in 0..paragraphs {
-                let name = ["", "Later that night Mara saw Jory. "][usize::from(at % 7 == 3)];
+                let name = ["", "Later that night Mara saw Jory. Jory laughed. "][usize::from(at % 7 == 3)];
                 let text: Vec<u16> = format!("{}{name}{}", filler.repeat(3), filler.repeat(3))
                     .encode_utf16()
                     .collect();
                 passages.push(Passage {
                     chapter,
                     href: format!("c{chapter}"),
-                    start: 0,
-                    end: i32::try_from(text.len()).unwrap_or(i32::MAX),
-                    text,
+                    start,
+                    end: start + int(text.len()),
+                    text: text.clone(),
                 });
+                start += int(text.len()) + 2;
             }
         }
         Scope {
             up_to: Some(chapters),
+            numbered: true,
             passages,
             notes: Vec::new(),
         }
@@ -120,7 +126,7 @@ mod tests {
     #[test]
     fn a_name_is_placed_within_each_chapter_the_reader_has_read() {
         let scope = scope(2, 10);
-        let (names, pages) = (NameIndex::new(&scope.passages), Pages::new(&scope));
+        let (names, pages) = (BookNames::new(&scope), Pages::new(&scope));
         let found = pages.of(&scope, &names, |name| name == "Jory");
         let places: Vec<_> = found
             .iter()
@@ -137,7 +143,7 @@ mod tests {
         let chapters = std::env::var("WORDPERCH_LONG_BOOK").map_or(2, |set| set.parse().unwrap_or(60));
         let scope = scope(chapters, 45);
         let began = Instant::now();
-        let names = NameIndex::new(&scope.passages);
+        let names = BookNames::new(&scope);
         let indexed = began.elapsed();
         let pages = Pages::new(&scope);
         let found = pages.of(&scope, &names, |name| name == "Jory");

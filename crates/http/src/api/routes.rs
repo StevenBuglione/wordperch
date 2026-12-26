@@ -6,7 +6,7 @@ use super::{
     Api, account, adding, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts,
     annotations, ask, assistant, audiobooks, automations, backups, books, catalog, catch_up, copies, covers, detail,
     diagnostics, glance, home, jobs, library_setup, limit, marketplace, mcp, metadata, music, note_pages, opds, owner,
-    plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
+    plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops, test_me, updates, voice,
 };
 use crate::Services;
 
@@ -128,6 +128,7 @@ pub(super) enum Assisted {
     AiSettings(ai_settings::Route),
     StudyOps(study_ops::Route),
     CatchUp(catch_up::Route),
+    TestMe(test_me::Route),
 }
 
 impl Route {
@@ -151,7 +152,8 @@ impl Route {
                 | Assisted::AiAccounts(_)
                 | Assisted::Voice(_)
                 | Assisted::AiSettings(_)
-                | Assisted::CatchUp(_),
+                | Assisted::CatchUp(_)
+                | Assisted::TestMe(_),
             ) => false,
         }
     }
@@ -394,6 +396,7 @@ fn administered(method: &Method, local: &str) -> Found {
     if local.starts_with("admin/works/")
         || local.starts_with("admin/authors/")
         || local.starts_with("admin/sources")
+        || local.starts_with("admin/tidy")
         || local.starts_with("admin/libraries")
     {
         return Found::of(owner::route(method, local).map(|route| Route::Library(Library::Owner(route))));
@@ -409,7 +412,8 @@ fn administered(method: &Method, local: &str) -> Found {
     if local.starts_with("me/push/") {
         return Found::of(push::route(method, local).map(|route| Route::Linked(Linked::Push(route))));
     }
-    if local == "me/notebook" || local.starts_with("me/notebook/") {
+    if matches!(local.strip_prefix("display/").unwrap_or(local).strip_prefix("me/notebook"), Some(rest) if rest.is_empty() || rest.starts_with('/'))
+    {
         return Found::of(note_pages::route(method, local).map(|route| Route::Linked(Linked::NotePages(route))));
     }
     if local.starts_with("me/automations") {

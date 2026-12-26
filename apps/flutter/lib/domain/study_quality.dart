@@ -1,5 +1,4 @@
 import 'study_page.dart';
-import 'wire_values.dart';
 
 final _sentenceBreak = RegExp(r'''(?<=[.!?…])\s+''', unicode: true);
 final _word = RegExp(
@@ -41,7 +40,6 @@ final _unsafe = RegExp(
   r'[\x00-\x09\x0b-\x1f\x7f-\x9f\p{Cf}\p{Co}]',
   unicode: true,
 );
-const _gap = '_____';
 String _normal(String s) => s
     .toLowerCase()
     .replaceAll(RegExp('[‘’]'), "'")
@@ -64,97 +62,15 @@ bool _repeats(List<String> words, List<String> original, int n) {
   return false;
 }
 
-bool _answerable(StudyPage page, Json q) {
-  final source = page.sources[q['source'] as int],
-      quote = _normal(source['quote'] as String);
-  final options = (q['options'] as List).cast<String>();
-  final at = (q['correct'] as List).first as int;
-  final prompt = q['prompt'] as String;
-  final kind = q['kind'];
-  if (prompt.length > 600 ||
-      _words(prompt.replaceAll(_quoted, '')).length > 30 ||
-      (q['why'] as String).length > 500 ||
-      options.any((o) => o.trim().isEmpty || o.length > 160)) {
-    return false;
-  }
-  final filled = {'Choice', 'Cloze'}.contains(kind)
-      ? prompt.replaceAll(_gap, options[at])
-      : prompt;
-  if (_spans(filled).any((s) => !quote.contains(s))) return false;
-  String trimmed(String s) => _normal(s).replaceFirst(RegExp(r'\.+$'), '');
-  bool exactly(bool Function(String) matches) =>
-      options.indexed.every((e) => matches(e.$2) == (e.$1 == at));
-  switch (kind) {
-    case 'Match':
-    case 'Sequence':
-      return options.every(
-        (o) => page.sources.any(
-          (s) => _normal(s['quote'] as String).startsWith(_normal(o)),
-        ),
-      );
-    case 'Recall':
-    case 'Cause':
-    case 'Motivation':
-      return quote.contains(trimmed(options[at]));
-    case 'Cloze':
-    case 'Choice':
-      final span = _quoted
-          .allMatches(prompt)
-          .map((m) => m[1]!)
-          .where((s) => s.contains(_gap))
-          .firstOrNull;
-      if (span != null) {
-        return exactly(
-          (o) => quote.contains(_normal(span.replaceAll(_gap, o))),
-        );
-      }
-      return kind == 'Choice' &&
-          exactly(
-            (o) => RegExp(
-              r'(?<![\p{L}\p{N}])' +
-                  RegExp.escape(trimmed(o)) +
-                  r'(?![\p{L}\p{N}])',
-              unicode: true,
-            ).hasMatch(quote),
-          );
-    case 'Attribution':
-      final line = _spans(prompt).firstOrNull;
-      if (line == null || !quote.contains(line)) return false;
-      final tag = quote
-          .substring(quote.indexOf(line) + line.length)
-          .replaceFirst(RegExp(r'^[”", ]+'), '')
-          .split(RegExp('[“"]'))
-          .first;
-      return exactly(
-        (o) => RegExp(
-          r'(?<!\p{L})' + RegExp.escape(o.toLowerCase()) + r'(?!\p{L})',
-          unicode: true,
-        ).hasMatch(tag.length > 40 ? tag.substring(0, 40) : tag),
-      );
-    case 'TrueFalse':
-      final chapter = int.tryParse(
-        RegExp(r'Chapter (\d+)').firstMatch(prompt)?[1] ?? '',
-      );
-      return chapter == null ||
-          (options.length == 2 &&
-              options[0] == 'Yes' &&
-              options[1] == 'No' &&
-              at == (chapter == source['chapter'] ? 0 : 1));
-    default:
-      return false;
-  }
-}
-
 bool checkedStudy(StudyPage page) {
-  if (page.message != null && page.blocks.isEmpty && page.questions.isEmpty) {
+  if (page.message != null && page.blocks.isEmpty) {
     return true;
   }
-  final quiz = page.mode == 'quiz', explain = page.mode == 'explain';
+  final explain = page.mode == 'explain';
   if (page.preparing ||
-      (!quiz && !explain && page.mode != 'recap') ||
+      (!explain && page.mode != 'recap') ||
       page.sources.isEmpty ||
-      quiz != page.blocks.isEmpty ||
-      quiz == page.questions.isEmpty ||
+      page.blocks.isEmpty ||
       explain && page.chapter != null ||
       page.blocks.where((b) => b['kind'] == 'Question').length > 1) {
     return false;
@@ -226,16 +142,5 @@ bool checkedStudy(StudyPage page) {
     }
   }
   if (total > (explain ? 150 : 700)) return false;
-  for (final q in page.questions) {
-    if (!_answerable(page, q)) return false;
-    if (q['ai'] == true &&
-        [
-          q['prompt'],
-          q['why'],
-          ...q['options'] as List,
-        ].cast<String>().any(unsafe)) {
-      return false;
-    }
-  }
   return true;
 }

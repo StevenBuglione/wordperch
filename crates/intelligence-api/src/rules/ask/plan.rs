@@ -37,9 +37,10 @@ pub struct Plan {
 }
 
 impl Plan {
-    pub fn label(&self) -> String {
+    pub fn label(&self, numbered: bool) -> String {
         match &self.position {
-            Some(p) if !p.chapters.is_empty() => p.label(),
+            Some(p) if !p.chapters.is_empty() => p.label(numbered),
+            _ if !numbered => String::new(),
             _ => chapters_label(&self.chapters),
         }
     }
@@ -187,7 +188,7 @@ pub fn plan_passages(scope: &Scope, plan: &Plan, question: &str, limit: usize) -
     let within: Option<Vec<i32>> = (!plan.chapters.is_empty()).then(|| plan.chapters.clone());
     match plan.intent {
         Intent::Summary => {
-            let all: Option<Vec<i32>> = within.clone().or_else(|| scope.up_to.map(|u| (1..=u).collect()));
+            let all: Option<Vec<i32>> = within.clone().or_else(|| scope.up_to.map(|_| scope.begun()));
             let asked = if plan.subject.is_none() { "" } else { question };
             ask_passages(scope, asked, limit, all.as_deref())
         }
@@ -267,6 +268,28 @@ pub struct PlannedQuiz {
     pub sources: Vec<StudySource>,
 }
 
+impl PlannedQuiz {
+    pub(super) fn about(&self) -> String {
+        if self.chapters.is_empty() {
+            "what you've read".to_owned()
+        } else {
+            chapters_label(&self.chapters)
+        }
+    }
+}
+
+fn numbered_only(scope: &Scope, sources: &[StudySource]) -> Vec<StudySource> {
+    let shown = |source: &StudySource| StudySource {
+        chapter: if scope.prints(source.chapter) {
+            source.chapter
+        } else {
+            0
+        },
+        ..source.clone()
+    };
+    sources.iter().map(shown).collect()
+}
+
 pub fn plan_quiz(scope: &Scope, plan: &Plan) -> Option<PlannedQuiz> {
     const COUNT: usize = 5;
     if plan.intent != Intent::Quiz || plan.ahead.is_some() || plan.chapters.is_empty() {
@@ -289,7 +312,7 @@ pub fn plan_quiz(scope: &Scope, plan: &Plan) -> Option<PlannedQuiz> {
     if sources.is_empty() {
         return None;
     }
-    let made: Vec<_> = challenges(&sources, COUNT, &[], 0, 0, 0)
+    let made: Vec<_> = challenges(&numbered_only(scope, &sources), COUNT, &[], 0, 0, 0)
         .into_iter()
         .filter(|c| c.options.len() >= 2 && c.correct.len() == 1)
         .take(COUNT)
@@ -305,14 +328,17 @@ pub fn plan_quiz(scope: &Scope, plan: &Plan) -> Option<PlannedQuiz> {
                 question: c.prompt.clone(),
                 choices: c.options.clone(),
                 answer: c.correct.first().copied().unwrap_or_default(),
-                explain: format!("From Chapter {}: {}", source.chapter, c.why),
+                explain: match scope.says(source.chapter) {
+                    Some(chapter) => format!("From {chapter}: {}", c.why),
+                    None => c.why.clone(),
+                },
             })
         })
         .collect();
     let used: Vec<StudySource> = made.iter().filter_map(|c| sources.get(c.source).cloned()).collect();
     let mut chapters: Vec<i32> = Vec::new();
     for s in &used {
-        if !chapters.contains(&s.chapter) {
+        if scope.prints(s.chapter) && !chapters.contains(&s.chapter) {
             chapters.push(s.chapter);
         }
     }

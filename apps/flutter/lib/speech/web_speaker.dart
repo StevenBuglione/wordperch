@@ -8,6 +8,9 @@ import 'speaker.dart';
 Speaker makeSpeaker() =>
     (Zone.current[Speaker] as Speaker Function()?)?.call() ?? WebSpeaker();
 
+Future<void> warmVoice(String? voice) async {}
+Future<void> readyVoice(String text, double rate, String? voice) async {}
+
 @JS()
 extension type _Boundary(JSObject _) implements JSObject {
   external int? get charLength;

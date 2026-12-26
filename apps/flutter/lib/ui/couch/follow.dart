@@ -2,6 +2,18 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+class _Following extends BallisticScrollActivity {
+  _Following(
+    super.delegate,
+    super.simulation,
+    super.vsync,
+    super.shouldIgnorePointer,
+  );
+
+  @override
+  void applyNewDimensions() {}
+}
+
 abstract final class Follow {
   static final _calm = SpringDescription.withDampingRatio(
     mass: 1,
@@ -31,7 +43,7 @@ abstract final class Follow {
         ? before.velocity
         : 0.0;
     if (speed == 0 && (position.pixels - end).abs() < .5) return;
-    final activity = BallisticScrollActivity(
+    final activity = _Following(
       position,
       SpringSimulation(
         firm ? _firm : _calm,
@@ -71,8 +83,9 @@ abstract final class Follow {
           : now < trailing
           ? trailing
           : now;
-      final near = goal - position.minScrollExtent < before;
-      to(scroll.context, position, near ? position.minScrollExtent : goal);
+      final top = position.minScrollExtent;
+      final whole = trailing <= top && goal - top < before;
+      to(scroll.context, position, whole ? top : goal);
       final outside = scroll.context;
       scroll = outside.mounted ? Scrollable.maybeOf(outside) : null;
     }

@@ -98,6 +98,14 @@ pub(super) const PATHS: &[PathItem] = &[
                     deprecated: false,
                     schema: Schema::Json(r#"{"type": "integer", "minimum": 0, "maximum": 25}"#),
                 },
+                Parameter {
+                    name: "input",
+                    location: Location::Query,
+                    required: Some(false),
+                    description: Some("1 from a phone that can be talked to and typed on for a TV."),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 1}"#),
+                },
             ],
             body: None,
             responses: &[

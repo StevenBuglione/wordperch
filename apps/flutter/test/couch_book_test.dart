@@ -8,7 +8,9 @@ import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/reader/front/couch/book.dart';
 import 'package:wordperch_playground/reader/front/couch/chapters.dart';
+import 'package:wordperch_playground/reader/front/couch/details.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/ui/couch/panel.dart';
 
 import 'support/couch.dart';
 
@@ -89,7 +91,7 @@ void main() {
     tester,
   ) async {
     final (couch, did) = await open(tester, _book());
-    expect(couch.focused, startsWith('Listen'));
+    expect(couch.focused, 'Listen, 7m');
     expect(find.text('A shore, and who lives on it.'), findsOneWidget);
     expect(find.textContaining('30,000 words'), findsOneWidget);
     await couch.press(Remote.select);
@@ -103,7 +105,7 @@ void main() {
     expect(card('READING NOW'), findsOneWidget);
     expect(card('NEXT'), findsOneWidget);
     expect(card('The Tide'), findsOneWidget);
-    expect(card('5m'), findsOneWidget);
+    expect(card('7m'), findsOneWidget);
     await couch.press(Remote.arrowRight);
     await couch.press(Remote.select);
     expect(did.last, 'c8');
@@ -146,6 +148,37 @@ void main() {
     expect(did, ['c1']);
   });
 
+  testWidgets('About is as tall as its words and tells the same length', (
+    tester,
+  ) async {
+    final (couch, _) = await open(tester, _book());
+    expect(find.textContaining('About 3 hours'), findsOneWidget);
+    for (var i = 0; i < 6 && couch.focused != 'About this book'; i++) {
+      await couch.press(Remote.arrowRight);
+    }
+    expect(couch.focused, 'About this book');
+    await couch.press(Remote.select);
+    await couch.settle();
+    final panel = find.byType(CouchPages);
+    expect(panel, findsOneWidget);
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.textContaining('about 3 hours'),
+      ),
+      findsOneWidget,
+    );
+    final words = find.descendant(of: panel, matching: find.byType(Column));
+    final padding = tester.widget<CouchPages>(panel).padding.vertical;
+    expect(
+      tester.getSize(panel).height,
+      closeTo(tester.getSize(words.first).height + padding, 1),
+    );
+    await tester.binding.handlePopRoute();
+    await couch.settle();
+    expect(couch.focused, 'About this book');
+  });
+
   testWidgets('a book nobody began marks no chapter', (tester) async {
     final (couch, _) = await open(tester, _book(percent: 0));
     await couch.press(Remote.arrowDown);
@@ -153,7 +186,35 @@ void main() {
     expect(couch.focused, 'Chapter 1');
     expect(card('READING NOW'), findsNothing);
     expect(card('READ'), findsNothing);
-    expect(card('10m'), findsWidgets);
+    expect(card('15m'), findsWidgets);
+  });
+
+  testWidgets('Details lists only what is known about the book', (
+    tester,
+  ) async {
+    final json = _book()
+      ..['about'] = {
+        'year': 1999,
+        'language': 'en',
+        'pages': 1204,
+        'genres': ['Sea', 'Letters'],
+      };
+    final couch = await Couch.page(
+      tester,
+      CouchDetails(Details.fromJson(json)),
+    );
+    await couch.settle();
+    for (final line in [
+      'A. Writer',
+      '1999',
+      'English',
+      '1,204',
+      'Sea, Letters',
+    ]) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
+    expect(find.text('ISBN'), findsNothing);
+    expect(find.text('Series'), findsNothing);
   });
 
   testWidgets('More leads to the author and the series when there is one', (
@@ -171,8 +232,12 @@ void main() {
       ..._book(),
       'series': {'id': 4, 'name': 'Shores', 'books': <Json>[]},
     };
-    expect(await told(series), ['By A. Writer', 'Shores series']);
-    expect(await told(_book()), ['By A. Writer']);
-    expect(await told(series, doors: false), isEmpty);
+    expect(await told(series), [
+      'By A. Writer',
+      'Shores series',
+      'Book details',
+    ]);
+    expect(await told(_book()), ['By A. Writer', 'Book details']);
+    expect(await told(series, doors: false), ['Book details']);
   });
 }

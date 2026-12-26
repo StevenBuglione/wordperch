@@ -8,9 +8,9 @@ use crate::html::{Dom, NodeId};
 use crate::java::text::is_regex_z_or_space;
 use crate::java::uri::url_decode_units;
 
-const REMOVED: &[&str] = &[
-    "script", "style", "template", "noscript", "svg", "math", "iframe", "object",
-];
+const REMOVED: &[&str] = &["script", "style", "template", "noscript", "math", "iframe", "object"];
+const DRAWN_FROM: &[&str] = &["xlink:href", "href"];
+const UNSEEN: &[&str] = &["defs", "symbol", "pattern", "mask", "clippath"];
 const BLOCK_TAGS: &[&str] = &[
     "p",
     "h1",
@@ -37,6 +37,7 @@ pub(crate) struct Mark {
     pub note: Option<Vec<u16>>,
     pub image: Option<Vec<u16>>,
     pub alt: Option<Vec<u16>>,
+    pub drawn: bool,
 }
 
 impl Mark {
@@ -50,6 +51,7 @@ impl Mark {
             note: None,
             image: None,
             alt: None,
+            drawn: false,
         }
     }
 }
@@ -72,6 +74,7 @@ fn units(text: &str) -> Vec<u16> {
 
 pub(crate) fn readable(mut dom: Dom) -> Dom {
     dom.remove_matching(REMOVED, &["hidden"]);
+    dom.replace_with_inner("svg", "image", DRAWN_FROM, UNSEEN);
     dom
 }
 
@@ -139,7 +142,7 @@ struct Walk<'a> {
     raw: Vec<usize>,
     open: HashMap<NodeId, usize>,
     marks: Vec<Mark>,
-    figures: Vec<(usize, Vec<u16>, Vec<u16>)>,
+    figures: Vec<(usize, Mark)>,
     heading: Option<String>,
     epigraph: Option<NodeId>,
     prose: usize,
@@ -291,11 +294,19 @@ impl Walk<'_> {
         .into_iter()
         .find(|s| !s.is_empty())
         .unwrap_or_default();
+        let drawn = dom.normal_name(node) == Some("image");
+        if drawn && src.trim_start().starts_with(['/', '\\']) {
+            return;
+        }
         match resolve(self.archive_path, &dom.units(src)) {
             Ok(Some(path)) => {
                 let alt = dom.units(dom.attr(node, "alt"));
                 let alt = alt.get(..alt.len().min(300)).unwrap_or_default().to_vec();
-                self.figures.push((self.blocks.len(), path, alt));
+                let mut mark = Mark::new(0, 0, "figure");
+                mark.image = Some(path);
+                mark.alt = alt.iter().any(|&u| !is_whitespace_unit(u)).then_some(alt);
+                mark.drawn = drawn;
+                self.figures.push((self.blocks.len(), mark));
             }
             Ok(None) => {}
             Err(error) => self.error = Some(error),
@@ -342,11 +353,9 @@ impl Walk<'_> {
                 start
             })
             .collect();
-        for (index, image, alt) in std::mem::take(&mut self.figures) {
+        for (index, mut mark) in std::mem::take(&mut self.figures) {
             let place = starts.get(index).copied().unwrap_or(text.len());
-            let mut mark = Mark::new(place, place, "figure");
-            mark.image = Some(image);
-            mark.alt = alt.iter().any(|&u| !is_whitespace_unit(u)).then_some(alt);
+            (mark.start, mark.end) = (place, place);
             self.marks.push(mark);
         }
         self.marks.sort_by_key(|m| m.start);
@@ -425,4 +434,110 @@ pub(crate) fn resolve(from: &str, src: &[u16]) -> Result<Option<Vec<u16>>, Failu
     }
     let joined = parts.join(&u16::from(b'/'));
     Ok(safe_path(&utf16::from_units(&joined)).then_some(joined))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::html;
+
+    fn pictures(body: &str) -> (String, Vec<(usize, String)>) {
+        let page = format!("<html><body>{body}</body></html>");
+        let chapter = read(html::parse(&page), "text/cover.xhtml", true).unwrap_or_else(|_| Chapter {
+            text: Vec::new(),
+            marks: Vec::new(),
+        });
+        let found = chapter
+            .marks
+            .iter()
+            .filter_map(|m| Some((m.start, utf16::from_units(m.image.as_ref()?))))
+            .collect();
+        (utf16::from_units(&chapter.text), found)
+    }
+
+    #[test]
+    fn a_cover_drawn_with_svg_is_a_picture() {
+        let cover = r#"<div><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+            viewBox="0 0 600 900"><title>Cover</title><g><image width="600" height="900"
+            xlink:href="../images/cover.jpg"/></g></svg></div>"#;
+        assert_eq!(
+            pictures(cover),
+            (String::new(), vec![(0, "images/cover.jpg".to_owned())])
+        );
+    }
+
+    #[test]
+    fn an_svg_without_a_picture_leaves_nothing_behind() {
+        let drawing = r#"<p>Low tide.</p><svg><text>Not book text</text><defs><image href="mask.png"/></defs>
+            <path d="M0 0"/></svg><p>High tide.</p><svg hidden><image href="gone.png"/></svg>"#;
+        assert_eq!(pictures(drawing), ("Low tide.\n\nHigh tide.".to_owned(), Vec::new()));
+    }
+
+    #[test]
+    fn nothing_but_the_picture_leaves_an_svg() {
+        let page = r#"<p>One.</p><svg onload="run()"><script>run()</script><style>p{color:red}</style>
+            <a xlink:href="https://example.test/"><text>Follow me</text>
+            <image id="c" class="epigraph" epub:type="noteref" onclick="run()" alt="run" xlink:href="map.png">
+            <title>Hidden</title></image></a><foreignObject><p>Smuggled</p></foreignObject></svg><p>Two.</p>"#;
+        let dom = readable(html::parse(&format!("<html><body>{page}</body></html>")));
+        let left: Vec<(String, String)> = dom
+            .elements(html::DOCUMENT)
+            .into_iter()
+            .filter(|&id| dom.normal_name(id) == Some("image"))
+            .flat_map(|id| match &dom.node(id).kind {
+                html::Kind::Element { attrs, .. } => attrs.clone(),
+                html::Kind::Document | html::Kind::Text { .. } | html::Kind::Other => Vec::new(),
+            })
+            .collect();
+        assert_eq!(left, [("xlink:href".to_owned(), "map.png".to_owned())]);
+        for gone in ["svg", "script", "style", "a", "text", "title", "foreignobject"] {
+            assert!(
+                !dom.elements(html::DOCUMENT)
+                    .into_iter()
+                    .any(|id| dom.normal_name(id) == Some(gone)),
+                "{gone}"
+            );
+        }
+        assert_eq!(
+            pictures(page),
+            ("One.\n\nTwo.".to_owned(), vec![(6, "text/map.png".to_owned())])
+        );
+    }
+
+    #[test]
+    fn an_svg_picture_from_outside_the_book_is_left_out() {
+        for address in [
+            "https://example.test/a.png",
+            "//example.test/a.png",
+            " //example.test/a.png",
+            "\\\\example.test\\a.png",
+            "/etc/a.png",
+            "../../a.png",
+            "data:image/png;base64,AAAA",
+            "javascript:run()",
+            "file:///etc/a.png",
+            "",
+        ] {
+            let page = format!(r#"<svg><image xlink:href="{address}"/></svg>"#);
+            assert_eq!(pictures(&page), (String::new(), Vec::new()), "{address}");
+        }
+    }
+
+    #[test]
+    fn a_drawing_never_breaks_the_line_it_stands_in() {
+        let page = r#"<p>Low<svg class="epigraph"><svg><image href="map.png"/></svg></svg>tide.</p>"#;
+        assert_eq!(
+            pictures(page),
+            ("Lowtide.".to_owned(), vec![(0, "text/map.png".to_owned())])
+        );
+    }
+
+    #[test]
+    fn a_picture_in_an_svg_keeps_its_place_between_paragraphs() {
+        let page = r#"<p>One.</p><svg><image href="map.png"/></svg><p>Two.</p>"#;
+        assert_eq!(
+            pictures(page),
+            ("One.\n\nTwo.".to_owned(), vec![(6, "text/map.png".to_owned())])
+        );
+    }
 }

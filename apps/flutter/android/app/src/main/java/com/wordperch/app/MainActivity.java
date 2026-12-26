@@ -33,6 +33,7 @@ public class MainActivity extends FlutterActivity {
     private BiometricsBridge biometrics;
     private DiagnosticsBridge diagnostics;
     private LockBridge lock;
+    private NetworkBridge network;
     private ScreenBridge screen;
     private VoiceBridge voice;
     private AlertBridge alerts;
@@ -60,7 +61,14 @@ public class MainActivity extends FlutterActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        if (speech != null) speech.away(false);
+    }
+
+    @Override
     protected void onStop() {
+        if (speech != null) speech.away(true);
         if (voice != null) voice.stop();
         if (lock != null) lock.stopped();
         super.onStop();
@@ -90,6 +98,8 @@ public class MainActivity extends FlutterActivity {
         paragraphs = null;
         if (lock != null) lock.dispose();
         lock = null;
+        if (network != null) network.dispose();
+        network = null;
         if (screen != null) screen.dispose();
         screen = null;
         if (diagnostics != null) diagnostics.dispose();
@@ -129,6 +139,7 @@ public class MainActivity extends FlutterActivity {
         });
         biometrics = new BiometricsBridge(this, engine.getDartExecutor().getBinaryMessenger());
         lock = new LockBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        network = new NetworkBridge(this, engine.getDartExecutor().getBinaryMessenger());
         screen = new ScreenBridge(this, engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
         paragraphs = new ParagraphBridge(getAssets(), engine.getDartExecutor().getBinaryMessenger());

@@ -57,14 +57,46 @@ def grep(revision, pattern, *paths):
     return [line.removeprefix(f"{revision}:") for line in found.stdout.splitlines()]
 
 
-def written(lines):
-    """Hand-written lines: generated `*.g.dart` files define every operation, which calls none of them."""
-    return [line for line in lines if not line.split(":", 1)[0].endswith(".g.dart")]
+def written(path):
+    """Whether people wrote it: generated `*.g.dart` files define every operation, which calls none of them."""
+    return not path.endswith(".g.dart")
 
 
 def history():
     """Every revision of the Flutter sources reachable from HEAD."""
     return git("rev-list", "HEAD", "--", FLUTTER).split()
+
+
+def sources():
+    """Each text a Flutter source ever had, as {(path, blob)}: whatever some revision holds, some commit put there. A
+    revision differs from its parents in a few files, so this reads each text once instead of once a revision."""
+    changes = git("log", "--full-history", "-m", "--root", "--raw", "--no-abbrev", "--no-renames", "--format=", "HEAD",
+                  "--", FLUTTER)
+    found = set()
+    for line in changes.splitlines():
+        facts, path = line.split("\t", 1)
+        _, mode, _, blob, _ = facts.split()
+        if mode != "000000":
+            found.add((path, blob))
+    return found
+
+
+def objects(names):
+    """The blob and text of each object, in order: (None, None) for one that doesn't exist."""
+    with subprocess.Popen(["git", "cat-file", "--batch"], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as reader:
+        for name in names:
+            reader.stdin.write(name.encode() + b"\n")
+            reader.stdin.flush()
+            head = reader.stdout.readline().split()
+            if head[-1] == b"missing":
+                yield None, None
+                continue
+            body = reader.stdout.read(int(head[2]) + 1)[:-1]
+            yield head[0].decode(), body.decode(errors="replace")
+
+
+def matches(text, pattern):
+    return [line for line in text.splitlines() if pattern.search(line)]
 
 
 class FrozenClients(unittest.TestCase):
@@ -84,26 +116,35 @@ class FrozenClients(unittest.TestCase):
     def test_frozen_flutter_builds_call_only_the_local_model_status(self):
         names = "|".join(RETIRED)
         # `Operation.x` through `Api`, or `.x(` through the typed `ApiCalls`.
-        uses = rf"Operation\.({names})\b|\.({names})\("
+        uses, paths, lab = (re.compile(rule) for rule in (rf"Operation\.({names})\b|\.({names})\(", PATHS, "voice_lab"))
         revisions = history()
         self.assertGreater(len(revisions), 1)
-        for revision in revisions:
-            with self.subTest(revision=revision[:8]):
-                calls = [line for line in written(grep(revision, uses, FLUTTER)) if not line.startswith(VOICE_LAB)]
-                self.assertEqual([], [line for line in calls if not line.startswith(ADMIN + ":")])
-                self.assertEqual([], [line for line in calls if "OwnerSection(api, Operation.localProviderStatus,"
-                                      not in line])
-                self.assertEqual([], [line for line in written(grep(revision, PATHS, FLUTTER))
-                                      if not line.startswith(VOICE_LAB)])
+        held = sorted(pair for pair in sources() if not pair[0].startswith(VOICE_LAB))
+        self.assertGreater(len(held), len(git("ls-files", "--", FLUTTER).splitlines()) - 1)
+        calling = set()
+        for (path, blob), (_, text) in zip(held, objects(blob for _, blob in held), strict=True):
+            with self.subTest(path=path, blob=blob[:8]):
                 # No reader, TV or native entry point reaches the voice lab.
-                self.assertEqual([], [line for line in grep(revision, r"voice_lab", FLUTTER)
-                                      if not line.startswith(VOICE_LAB)])
-                if calls:
-                    self.section_shows_its_error(revision)
+                self.assertEqual([], matches(text, lab))
+                if not written(path):
+                    continue
+                self.assertEqual([], matches(text, paths))
+                calls = matches(text, uses)
+                if path == ADMIN and calls:
+                    calling.add(blob)
+                    calls = [line for line in calls if "OwnerSection(api, Operation.localProviderStatus," not in line]
+                self.assertEqual([], calls)
+        self.assertTrue(calling, "the history no longer holds the call this test is about")
+        asked = [f"{revision}:{path}" for revision in revisions for path in (ADMIN, SECTION)]
+        found = list(objects(asked))
+        sections = {section: revision for revision, (admin, _), section in zip(revisions, found[::2], found[1::2], strict=True)
+                    if admin in calling}
+        for (_, source), revision in sections.items():
+            with self.subTest(revision=revision[:8]):
+                self.section_shows_its_error(source)
 
-    def section_shows_its_error(self, revision):
+    def section_shows_its_error(self, source):
         """The frozen `OwnerSection` catches any failure and shows it with a retry instead of its content."""
-        source = git("show", f"{revision}:{SECTION}")
         reload = source[source.index("Future<void> reload() async {"):source.index("Future<bool> change(")]
         self.assertRegex(reload, r"catch \(e\) \{\s+if \(mounted && turn == _request\) \{\s+setState\(\(\) \{\s+"
                                  r"failure = humanError\(e\);")

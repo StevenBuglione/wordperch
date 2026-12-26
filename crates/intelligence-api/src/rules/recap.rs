@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use super::names::NameIndex;
+use super::book_names::BookNames;
 use super::scope::Scope;
 use super::text::{ascii_ci_at, cp_at, dollar, is_letter, is_number, is_space, skip_spaces, string, trim};
 use super::xray::tally;
@@ -97,7 +97,10 @@ pub fn chapter_title(scope: &Scope, chapter: i32) -> Option<String> {
 }
 
 pub fn timed(scope: &Scope, completions: &[(String, i64)]) -> Vec<(i32, i64)> {
-    let chapter_of: HashMap<&str, i32> = scope.passages.iter().map(|p| (p.href.as_str(), p.chapter)).collect();
+    let mut chapter_of: HashMap<&str, i32> = HashMap::new();
+    for passage in scope.passages.iter().filter(|passage| passage.chapter != 0) {
+        chapter_of.entry(&passage.href).or_insert(passage.chapter.abs());
+    }
     completions
         .iter()
         .filter_map(|(href, at)| chapter_of.get(href.as_str()).map(|&c| (c, *at)))
@@ -109,29 +112,18 @@ pub fn recap_scopes(scope: &Scope, completions: &[(String, i64)]) -> RecapScopes
         return RecapScopes::default();
     };
     let sitting = latest_sitting(&timed(scope, completions), up_to);
-    let index = NameIndex::new(&scope.passages);
-    let mut people = tally(
-        index
-            .hits
-            .iter()
-            .filter(|h| index.kind(&h.name) != "place")
-            .map(|h| h.name.as_str()),
-    );
+    let names = BookNames::new(scope);
+    let mut people = tally(names.people().map(|hit| hit.name.as_str()));
     people.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| utf16::compare(a.0, b.0)));
     let title = chapter_title(scope, up_to);
     RecapScopes {
         up_to: Some(up_to),
-        current: Some(RecapBoundary {
+        current: (up_to > 0).then(|| RecapBoundary {
             from: up_to,
             to: up_to,
             title: title.clone(),
         }),
         since: sitting.map(|from| RecapBoundary { from, to: up_to, title }),
-        people: people
-            .into_iter()
-            .filter(|&(_, n)| n >= 2)
-            .take(8)
-            .map(|(name, _)| name.to_owned())
-            .collect(),
+        people: people.into_iter().take(8).map(|(name, _)| name.to_owned()).collect(),
     }
 }

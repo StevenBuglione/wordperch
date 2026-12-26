@@ -5,7 +5,8 @@ use std::time::Duration;
 use rusqlite::Connection;
 use wordperch_reading::prepared::{self, Contents as Stored};
 
-use super::{Place, kept_file, of_edition, titles};
+use super::{Contents, Place, files, kept_file, of_edition, titles};
+use crate::Services;
 use crate::api::Api;
 use crate::api::prepare::format::{self, Made};
 use crate::api::served::tests::{api, migrated};
@@ -25,6 +26,11 @@ fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/fixtures/contents")
         .join(name)
+}
+
+pub(in crate::api) fn keep<S: Services>(api: &Api<S>, digest: &str, contents: &Contents) {
+    let bytes = serde_json::to_vec(contents).unwrap();
+    assert!(files::write_atomically(&kept_file(api, digest), &bytes).is_ok());
 }
 
 fn reader_with_a_place(db: &Connection, edition: &str, href: &str) -> Outcome<()> {
@@ -121,7 +127,9 @@ async fn a_book_prepared_earlier_gains_names_and_nothing_stored_changes() {
     }
     let read = of_edition(&book.server, &book.edition).await.unwrap();
     assert_eq!(read.entries().len(), 9);
-    assert_eq!(book.everything().unwrap(), before);
+    let mut after = book.everything().unwrap();
+    after.retain(|row| !row.starts_with("reading_chapter"));
+    assert_eq!(after, before);
 
     let kept = kept_file(&book.server, &book.digest);
     assert!(kept.is_file());
@@ -205,3 +213,5 @@ async fn a_kepub_gives_the_names_its_epub_does() {
         serde_json::to_value(&read[1]).unwrap()
     );
 }
+
+mod kept;

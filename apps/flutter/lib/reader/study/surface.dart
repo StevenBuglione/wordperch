@@ -17,7 +17,6 @@ import '../settings/heading.dart';
 import 'layout.dart';
 import 'note_answer.dart';
 import 'place.dart';
-import 'quiz.dart';
 import 'recap.dart';
 import 'story.dart';
 
@@ -61,15 +60,12 @@ class _StudySurfaceState extends State<StudySurface> {
   bool originalNote = false;
   StudyPlace place = StudyPlace();
   StudyPlan? returning;
-  String? quizSession;
   bool canRestore = false;
   final kept = <(String, int, String)>{};
-  ({StudyPlan plan, Json input, StudyPlace place})? parent;
   @override
   void initState() {
     super.initState();
     if (request['mode'] == 'recap' &&
-        request['resumeOnly'] != true &&
         ![
           'noteId',
           'from',
@@ -111,24 +107,14 @@ class _StudySurfaceState extends State<StudySurface> {
     Json next, {
     StudyPlan? restore,
     StudyPlace? position,
-    String? quiz,
   }) async {
     unawaited(active?.cancel());
-    if (restore == null &&
-        next['mode'] == 'quiz' &&
-        result?.blocks.isNotEmpty == true &&
-        plan != null) {
-      parent = (plan: plan!.forReturn(), input: request, place: place);
-    } else if (next['mode'] != 'quiz') {
-      parent = null;
-    }
     final run = study.start();
     setState(() {
       originalNote = false;
       request = next;
       place = position ?? StudyPlace();
       returning = restore;
-      quizSession = quiz;
       canRestore = false;
       error = null;
       scopes = null;
@@ -151,31 +137,18 @@ class _StudySurfaceState extends State<StudySurface> {
                 }
               },
             )
-          : await study.restore(restore, quiz: quiz);
+          : await study.restore(restore);
       if (!current()) return;
-      if (restore != null && quiz != null) {
-        final at = place.question;
-        if (at == null ||
-            at < 0 ||
-            at >= answer.results.length &&
-                !(at == answer.questions.length &&
-                    at == answer.results.length)) {
-          throw const FormatException('Invalid quiz position');
-        }
-      }
-      if (current()) {
-        setState(() {
-          result = answer;
-          plan = restore ?? run.plan;
-        });
-      }
+      setState(() {
+        result = answer;
+        plan = restore ?? run.plan;
+      });
     } on Object catch (e) {
       if (!current()) return;
       if (run.unserved &&
           widget.onUnserved != null &&
           restore == null &&
           next == widget.initial &&
-          next['resumeOnly'] != true &&
           next['choice'] == null) {
         widget.onUnserved!();
         return;
@@ -203,8 +176,6 @@ class _StudySurfaceState extends State<StudySurface> {
             ? 'Your library is temporarily unavailable. You can reopen this review without asking a model.'
             : restore != null
             ? 'This answer expired or couldn’t be verified. No new request was sent to a model.'
-            : next['resumeOnly'] == true
-            ? 'This quiz is no longer available. No new round was started.'
             : switch (e is ApiFailure ? e.code : '') {
                 'permission_denied' => aiTurnedOff,
                 'intelligence_confirmation_required' =>
@@ -231,25 +202,13 @@ class _StudySurfaceState extends State<StudySurface> {
     });
   }
 
-  void finish() {
-    final prior = parent;
-    if (prior != null) {
-      unawaited(
-        change(prior.input, restore: prior.plan, position: prior.place),
-      );
-    } else if (widget.initial['mode'] != 'quiz') {
-      unawaited(change(widget.initial));
-    } else {
-      widget.onClose();
-    }
-  }
+  void finish() => unawaited(change(widget.initial));
 
   Future<void> read(Json source) async {
     if (opening) return;
     opening = true;
     final current = active;
     final ids = plan?.forReturn();
-    final quiz = result?.session;
     final saved = place;
     final input = request;
     bool restore = false;
@@ -294,7 +253,7 @@ class _StudySurfaceState extends State<StudySurface> {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (restore && mounted && active == null) {
-        await change(input, restore: ids, position: saved, quiz: quiz);
+        await change(input, restore: ids, position: saved);
       }
       opening = false;
     }
@@ -335,17 +294,10 @@ class _StudySurfaceState extends State<StudySurface> {
                 action(
                   context.words.studyRestoreReview,
                   Icons.refresh,
-                  () => change(
-                    request,
-                    restore: returning,
-                    position: place,
-                    quiz: quizSession,
-                  ),
+                  () => change(request, restore: returning, position: place),
                   tv: tv,
                 ),
-              if (returning == null &&
-                  request['resumeOnly'] != true &&
-                  failed) ...[
+              if (returning == null && failed) ...[
                 action(
                   context.words.commonTryAgain,
                   Icons.refresh,
@@ -383,7 +335,6 @@ class _StudySurfaceState extends State<StudySurface> {
               returning != null
                   ? context.words.clientReopeningYourReview
                   : switch (request['mode']) {
-                      'quiz' => 'Preparing your questions…',
                       'recap' => 'Looking at what you’ve read…',
                       _ => 'Reading your passage…',
                     },
@@ -411,41 +362,6 @@ class _StudySurfaceState extends State<StudySurface> {
                   : stop,
               tv: tv,
             ),
-        ],
-      );
-    }
-    if (page.mode == 'resume') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          text(
-            context.words.clientContinueYourQuiz,
-            tv ? 35 : 24,
-            label: true,
-            phone: PhoneText.heading,
-          ),
-          gap(12),
-          StudyMeter(page.results.length, page.questions.length),
-          gap(18),
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            children: [
-              action(
-                context.words.studyContinue,
-                Icons.play_arrow,
-                () => change(studyIntent('Resume my quiz.')!),
-                tv: tv,
-                primary: true,
-              ),
-              action(
-                context.words.studyNewQuiz,
-                Icons.refresh,
-                () => change({...request, 'restart': true}),
-                tv: tv,
-              ),
-            ],
-          ),
         ],
       );
     }
@@ -479,21 +395,6 @@ class _StudySurfaceState extends State<StudySurface> {
         ],
       );
     }
-    if (page.mode == 'quiz') {
-      final round = {...request};
-      if (round.remove('resumeOnly') == true) round.remove('choice');
-      return StudyQuiz(
-        study,
-        round,
-        page,
-        key: ObjectKey(page),
-        change: change,
-        reset: reset,
-        place: place,
-        read: read,
-        done: finish,
-      );
-    }
     return StudyStory(
       study,
       widget.session,
@@ -522,23 +423,17 @@ class _StudySurfaceState extends State<StudySurface> {
       builder: (context, bounds) {
         final margin = d.couch ? 32.0 : 16.0;
         if (d.couch && widget.note == null && bounds.hasBoundedHeight) {
-          final quiz = request['mode'] == 'quiz';
-          final top = quiz
-              ? (bounds.maxHeight * .13).clamp(32.0, 116.0)
-              : margin;
           return SingleChildScrollView(
             controller: scroll,
-            padding: EdgeInsets.fromLTRB(margin, top, margin, margin),
+            padding: EdgeInsets.all(margin),
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: 1480,
-                  minHeight: quiz
-                      ? 0
-                      : (bounds.maxHeight - margin * 2).clamp(
-                          0.0,
-                          double.infinity,
-                        ),
+                  minHeight: (bounds.maxHeight - margin * 2).clamp(
+                    0.0,
+                    double.infinity,
+                  ),
                 ),
                 child: Center(child: body),
               ),

@@ -16,7 +16,7 @@ pub(crate) mod quotes;
 mod said;
 
 pub(crate) use answer::{About, number};
-pub(crate) use ask::{THEIR_RULES, asking, list, numbered, object, scrap as scrap_line, theirs};
+pub(crate) use ask::{THEIR_RULES, asking, excerpt, list, numbered, object, scrap as scrap_line, theirs};
 pub(crate) use facts::Facts;
 pub(crate) use gather::{Held, known, new_scraps, operation, packet, pages as held_pages, spread_passages};
 pub(crate) use judge::scrap_source;

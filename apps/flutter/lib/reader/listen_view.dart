@@ -20,6 +20,7 @@ import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
 import 'themes/listen.dart';
+import 'words_ahead.dart';
 import 'workspace_control.dart';
 
 class ListenView extends StatefulWidget {
@@ -96,17 +97,12 @@ class _ListenView extends State<ListenView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (displayOf(context).couch) player.settle();
     final words = context.words;
     player.showOutside(
       () => NowPlaying(
         player,
-        widget.book,
-        (section) =>
-            chapterLine(words, player.r, (
-              section,
-              section == player.r.section ? player.r.offset : 0,
-            )) ??
-            words.readerOpeningPages,
+        () => player.chapterIn(words) ?? words.readerOpeningPages,
         () async => (await widget.session.cover(widget.book.id))?.bytes,
       ),
     );
@@ -241,7 +237,10 @@ class _UpNext extends StatelessWidget {
       child: Column(
         children: [
           text(
-            chapterLine(context.words, player.r, (player.r.section + 1, 0)) ??
+            chapterLine(context.words, player.r, (
+                  player.r.following ?? player.r.section + 1,
+                  0,
+                )) ??
                 context.words.readerChapterNext,
             27,
             bold: true,

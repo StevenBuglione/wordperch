@@ -2,13 +2,42 @@ import 'dart:async';
 
 import '../data/api.dart';
 import '../data/catalog.dart';
+import '../domain/printed_chapters.dart';
 import 'reading_session.dart';
 
 class ReadingChapters {
   ReadingChapters(this.r, this.changed);
   final ReadingSession r;
   final void Function() changed;
-  List<Json> sections = [], contents = [];
+  List<Json> _sections = [], _contents = [];
+  PrintedChapters? _printed;
+  bool _looked = false, _settled = false;
+
+  bool get settled => _settled;
+  bool get known => _settled && _sections.isNotEmpty;
+
+  List<Json> get sections => _sections;
+  set sections(List<Json> value) {
+    _sections = value;
+    _looked = false;
+  }
+
+  List<Json> get contents => _contents;
+  set contents(List<Json> value) {
+    _contents = value;
+    _looked = false;
+  }
+
+  PrintedChapters? get printed {
+    if (_looked) return _printed;
+    _looked = true;
+    return _printed = PrintedChapters.of(
+      contents: _contents,
+      sections: _sections,
+      files: r.edition.chapters,
+    );
+  }
+
   final completed = <String>{};
   final _completing = <String>{};
 
@@ -54,6 +83,7 @@ class ReadingChapters {
       if (r.closed || details == null) return details;
       sections = (details['sections'] as List? ?? []).cast<Json>();
       contents = (details['contents'] as List? ?? []).cast<Json>();
+      _settled = true;
       completed.addAll(
         sections
             .where((e) => e['completed'] == true)
@@ -62,6 +92,8 @@ class ReadingChapters {
       changed();
       return details;
     } on ApiFailure catch (_) {
+      _settled = true;
+      if (!r.closed) changed();
       return null;
     }
   }

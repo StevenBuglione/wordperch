@@ -13,6 +13,8 @@
     <string name="backups_running_note">Everyone can keep reading. You can leave this page.</string>
     <string name="backups_nightly_note">Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.</string>
     <string name="backups_no_nightly_note">Nightly backups are turned off on this server.</string>
+    <string name="backups_key_note">Backups leave out your server’s key. Keep a copy of it somewhere else, or accounts connected to your server have to be connected again after a restore on another computer.</string>
+    <string name="backups_key_where">The key isn’t in here. It’s the file that ends in .tink in your server’s data folder.</string>
     <string name="backups_saved">Saved backups</string>
     <string name="backups_origin_manual">Made by you</string>
     <string name="backups_origin_nightly">Nightly</string>

@@ -82,6 +82,8 @@ Said? said(BuildContext context, Arrival arrival, AddingLimits limits) {
       null => Said(switch (arrival.lookup?.identity) {
         BookIdentity.looking => words.addingLooking,
         BookIdentity.certain => words.addingFilled,
+        BookIdentity.unknown when arrival.lookup!.unreached =>
+          words.addingUnreached,
         BookIdentity.unknown => words.addingUnknown,
         BookIdentity.asking || null => words.addingOnShelf,
       }),
@@ -231,6 +233,10 @@ String factLabel(ReaderStrings words, String field) => switch (field) {
   'date' => words.libraryBookFactPublished,
   'publisher' => words.addingFactPublisher,
   'language' => words.libraryBookFactLanguage,
+  'pages' => words.libraryBookFactPages,
+  'subtitle' => words.addingFactSubtitle,
+  'subjects' => words.addingFactSubjects,
+  'firstPublished' => words.addingFactFirstPublished,
   'isbn' || 'doi' => field.toUpperCase(),
   '' => '',
   _ => '${field[0].toUpperCase()}${field.substring(1).replaceAll('_', ' ')}',

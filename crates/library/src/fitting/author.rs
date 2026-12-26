@@ -9,22 +9,22 @@ use super::{others, settle};
 
 const SAME: u32 = 100;
 const SHORTENED: u32 = 90;
-const MIDDLE_LEFT_OUT: u32 = 80;
-const TURNED_AROUND: u32 = 70;
-const INITIAL: u32 = 65;
+pub(crate) const MIDDLE_LEFT_OUT: u32 = 80;
+pub(crate) const TURNED_AROUND: u32 = 70;
+pub(crate) const INITIAL: u32 = 65;
 const SURNAME_ONLY: u32 = 40;
 const SUFFIX_LEFT_OUT: u32 = 15;
 const BESIDE_THEIR_BOOKS: u32 = 15;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Agreement {
+pub(crate) enum Agreement {
     Same,
     Perhaps,
     Unknown,
     Different,
 }
 
-pub(super) fn split(authors: &[String]) -> Vec<String> {
+pub(crate) fn split(authors: &[String]) -> Vec<String> {
     let texts = authors.iter().map(String::as_str).collect::<Vec<_>>();
     let found = people(&texts);
     if found.sure { found.names } else { Vec::new() }
@@ -71,34 +71,48 @@ fn alike(a: &Parts, b: &Parts) -> Option<u32> {
     Some(given(&a.given, &b.given)?.saturating_sub(suffix))
 }
 
-fn same_words(a: &str, b: &str) -> bool {
-    let words = |name: &str| {
+pub(crate) struct Spelled {
+    folded: String,
+    pub(crate) parts: Parts,
+    pub(crate) words: Vec<String>,
+}
+
+impl Spelled {
+    pub(crate) fn new(name: &str) -> Self {
         let folded = fold(name);
         let mut words = folded.split(' ').map(str::to_owned).collect::<Vec<_>>();
         words.sort_unstable();
-        words
-    };
-    let (a, b) = (words(a), words(b));
-    a.len() > 1 && a == b
+        Self {
+            folded,
+            parts: parts(name),
+            words,
+        }
+    }
+
+    pub(crate) fn compare(&self, other: &Self) -> u32 {
+        if self.folded == other.folded {
+            return SAME;
+        }
+        let close = alike(&self.parts, &other.parts).unwrap_or_default();
+        if self.words.len() > 1 && self.words == other.words {
+            close.max(TURNED_AROUND)
+        } else {
+            close
+        }
+    }
 }
 
-pub(super) fn compare(a: &str, b: &str) -> u32 {
-    if fold(a) == fold(b) {
-        return SAME;
-    }
-    let close = alike(&parts(a), &parts(b)).unwrap_or_default();
-    if same_words(a, b) {
-        close.max(TURNED_AROUND)
-    } else {
-        close
-    }
+pub(crate) fn compare(a: &str, b: &str) -> u32 {
+    Spelled::new(a).compare(&Spelled::new(b))
 }
 
-pub(super) fn agreement(a: &[String], b: &[String]) -> Agreement {
+pub(crate) fn agreement(a: &[String], b: &[String]) -> Agreement {
     if a.is_empty() || b.is_empty() {
         return Agreement::Unknown;
     }
-    let best = a.iter().flat_map(|a| b.iter().map(|b| compare(a, b))).max();
+    let spelled = |names: &[String]| names.iter().map(|name| Spelled::new(name)).collect::<Vec<_>>();
+    let (a, b) = (spelled(a), spelled(b));
+    let best = a.iter().flat_map(|a| b.iter().map(|b| a.compare(b))).max();
     match best.unwrap_or_default() {
         SHORTENED.. => Agreement::Same,
         INITIAL.. => Agreement::Perhaps,

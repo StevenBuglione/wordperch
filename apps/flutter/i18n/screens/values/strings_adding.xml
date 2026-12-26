@@ -12,6 +12,7 @@
     <string name="adding_looking">On your shelf. Looking for its details.</string>
     <string name="adding_filled">Its details are in.</string>
     <string name="adding_unknown">On your shelf. Nothing more was found about it.</string>
+    <string name="adding_unreached">On your shelf. The lookup couldn’t be reached.</string>
     <string name="adding_ask_record">Which book is this?</string>
     <string name="adding_file_only_says">The file only says “%1$s”.</string>
     <string name="adding_find_record_where">Type its title and author, or its ISBN.</string>
@@ -25,10 +26,15 @@
     <string name="adding_record_from">%1$s, from %2$s</string>
     <string name="adding_nothing_found">Nothing more was found</string>
     <string name="adding_nothing_found_note">It has what the file says. You can type in what you know.</string>
+    <string name="adding_lookup_unreached">The lookup couldn’t be reached</string>
+    <string name="adding_lookup_unreached_note">No answer from %1$s. Your server asks again later, or you can try now.</string>
+    <string name="adding_try_again">Try again</string>
     <string name="adding_look_yourself">Look for it yourself</string>
     <string name="adding_another_place">Add another place to look</string>
     <string name="adding_look_again">Look it up again</string>
     <string name="adding_look_again_note">Leaves what you changed alone</string>
+    <string name="adding_kept_from_ai">This book is private from AI, so it isn’t looked up. You can change that in the book’s menu.</string>
+    <string name="adding_not_looked_up">This book can’t be looked up. You can type in what you know.</string>
     <string name="adding_wrong_book">It’s a different book</string>
     <string name="adding_wrong_book_note">Find the right one</string>
     <string name="adding_see_page">See it at %1$s</string>
@@ -106,6 +112,9 @@
     <string name="adding_fact_author">Author</string>
     <string name="adding_fact_about">About</string>
     <string name="adding_fact_publisher">Publisher</string>
+    <string name="adding_fact_subtitle">Subtitle</string>
+    <string name="adding_fact_first_published">First published</string>
+    <string name="adding_fact_subjects">Subjects</string>
     <string name="adding_fact_book_number">Book number</string>
     <string name="adding_fact_series_book">%1$s, book %2$s</string>
     <string name="adding_fact_add">Add</string>

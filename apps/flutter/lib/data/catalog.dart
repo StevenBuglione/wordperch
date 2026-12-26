@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../domain/letter_steps.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
@@ -106,6 +107,7 @@ class CatalogBook {
       finishedAt = book['finishedAt'] as int?,
       firstPublished = book['firstPublished'] as int?,
       chapterWordsLeft = book['chapterWordsLeft'] as int?,
+      edition = book['editionId'] as String?,
       writers = [
         for (final row in book['authors'] as List<Object?>? ?? const [])
           if (row case {'id': final Object id, 'name': final String name})
@@ -131,6 +133,7 @@ class CatalogBook {
       finishedAt = book.finishedAt,
       firstPublished = book.firstPublished,
       chapterWordsLeft = null,
+      edition = null,
       writers = BookWriter.all(book.authors),
       library = book.library,
       author = book.author,
@@ -159,6 +162,7 @@ class CatalogBook {
       finishedAt = book.finishedAt,
       firstPublished = book.firstPublished,
       chapterWordsLeft = book.chapterWordsLeft,
+      edition = book.editionId,
       writers = BookWriter.all(book.authors),
       library = book.library,
       author = book.author,
@@ -182,7 +186,7 @@ class CatalogBook {
       number?.toString().replaceFirst(RegExp(r'\.0$'), '');
   final int? year, chapter, chapters, minutes, minutesLeft, words, wordsLeft;
   final int? finishedAt, firstPublished, chapterWordsLeft;
-  final String? rating, coverState;
+  final String? rating, coverState, edition;
   bool get drawn => _drawn(coverState);
   final List<BookWriter> writers;
   final int percent;
@@ -207,6 +211,12 @@ class ShelfPage {
       },
       syncing = data.syncing?.toJson(),
       arriving = Arrival.of(data.arriving, data.arrivingFrom),
+      letters = switch (data.letters) {
+        final marks? => LetterSteps([
+          for (final mark in marks) (letter: mark.letter, at: mark.at),
+        ]),
+        null => null,
+      },
       libraries = data.libraries;
   final List<CatalogBook> books;
   final String? cursor;
@@ -214,6 +224,7 @@ class ShelfPage {
   final Map<String, int> counts;
   final Json? syncing;
   final Arrival? arriving;
+  final LetterSteps? letters;
   final List<String> libraries;
 }
 
@@ -230,6 +241,8 @@ class Catalog {
     String status = 'all',
     String sort = 'added',
     int? wpm,
+    bool letters = false,
+    int? at,
   }) async => ShelfPage(
     await ApiCalls(api).readerShelf(
       cursor: cursor,
@@ -241,6 +254,8 @@ class Catalog {
       query: query.trim().isEmpty ? null : query.trim(),
       status: status == 'all' ? null : status,
       sort: sort == 'added' ? null : sort,
+      letters: letters ? 'true' : null,
+      at: at,
     ),
   );
   Future<CatalogBook> book(String id) async {
@@ -254,10 +269,11 @@ class Catalog {
 
   Future<Json> details(String id) =>
       api.get(Operation.readerBookDetail, path: {'id': id});
-  Future<Uint8List?> cover(String id) async {
+  Future<Uint8List?> cover(String id, {String? size}) async {
     final result = await api.call(
       Operation.bookCover,
       path: {'id': id},
+      query: {'size': ?size ?? (api.isDisplay ? 'medium' : null)},
       allow: {404},
     );
     return result.status == 404 ? null : result.bytes;

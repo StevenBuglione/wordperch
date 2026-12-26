@@ -35,14 +35,14 @@ The limit is the earlier of two places: the saved place, and what the reader is 
 
 ## Without AI
 
-`plain` is always there, from the book and the reader's own notes: the last whole sentences, the two nearest highlights, the newest note, and the last five chapters that have a name.
+`plain` is always there, from the book and the reader's own notes: the last whole sentences, the two nearest highlights, the newest note, and the last five numbered chapters that have a name. Chapter numbers are the printed ones, or 0 and left out: see [Which chapter](test-me.md#which-chapter).
 
 ## What the model gets
 
 Numbered passages from before the limit, and nothing else:
 
 - the last 4,000 characters or so, in whole paragraphs;
-- how each earlier chapter begins and ends, newest first, up to 24,000 characters;
+- how each earlier chapter begins and ends, by the book's own chapters and not its files. Together that is at most 24,000 characters. Up to 300 from a beginning and 600 from an ending, and in a book with many chapters less from each: all are shortened alike, and the three nearest the reader's place last. Only beyond about 200 chapters are the oldest left out. Then the instructions say so, so the model doesn't write as if it knew them;
 - up to eight of the reader's highlights. Not their notes.
 
 It also gets the names of the chapters read so far, and who is in each. The test `the_ai_gets_nothing_after_the_place_from_anywhere_in_the_book` stops at every place in a small book and looks for anything later.
@@ -58,6 +58,10 @@ Each line must pass all of this, or it is left out whole. No line is ever cut or
 3. **Nothing from further on.** The [check of the live drawings](ai-tasks.md#thinking-and-the-readers-place) runs on every line, with [known names in a new form](ai-tasks.md#a-known-name-in-a-new-form) such as "Mrs. Collins".
 4. **No invented details.** A number, or words in quote marks, must be in one of its passages.
 5. **It fits:** 75 characters for `short`, 140 for `now`, 95 for `open`, 70 for `present`, 60 for `path`.
+
+## One question, kept beside it
+
+The same request also returns `ask`: one question about something that matters, with the points a good answer has. It is for [Test me](test-me.md). It is kept in the same row, beside the page and not in it, so neither the page nor the voice shows it. Its points pass the checks above. With fewer than two good ones it is dropped, and the page stands. A page kept before there was an `ask` still counts.
 
 Without `now` there is no written page. Without `short` only the sentence is missing. At most two `open`, three `present` and six `path` lines are kept, `path` in the book's order.
 

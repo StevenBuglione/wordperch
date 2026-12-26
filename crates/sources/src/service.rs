@@ -1,7 +1,9 @@
 use rusqlite::{Connection, Result};
 use wordperch_sources_api::records::{KnownWork, PersonRecord};
 use wordperch_sources_api::source::{Answer, Introduction};
-use wordperch_sources_api::{Ask, Fetched, Finding, Installed, Portrait, Progress, SourceFacts, Subject, Who, Writer};
+use wordperch_sources_api::{
+    Ask, Fetched, Finding, Installed, Portrait, Progress, SamePerson, SourceFacts, Subject, Who, Writer,
+};
 use wordperch_store::Sqlite;
 
 use crate::{Sources, agreement, asking, languages, order, portraits};
@@ -83,6 +85,11 @@ impl wordperch_sources_api::Sources<Sqlite> for Sources {
     #[inline]
     fn findings(db: &Connection, who: Who<'_>) -> Result<Vec<Finding>> {
         asking::findings(db, who)
+    }
+
+    #[inline]
+    fn same_people(db: &Connection) -> Result<Vec<SamePerson>> {
+        asking::same_people(db)
     }
 
     #[inline]

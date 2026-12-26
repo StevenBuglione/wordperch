@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/bookmarks.dart';
 import '../../data/notes.dart';
+import '../../data/reading_settings.dart';
 import '../../domain/book_outline.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
@@ -17,19 +18,35 @@ import '../place_store.dart';
 import '../reading_session.dart';
 import 'panel.dart';
 
-typedef TvPlace = (int section, int offset);
+typedef TvPlace = ({int section, int offset, ReadingWay? way, int? review});
+typedef HasReview = Future<bool> Function(int number);
 
 Future<TvPlace?> showTvContents(
   BuildContext context,
   ReadingSession r,
-  Places places,
-) {
+  Places places, {
+  HasReview? reviewed,
+  bool ways = true,
+}) {
   unawaited(places.refresh());
-  return showTvPanel<TvPlace>(context, (_) => TvContents(r, places));
+  return showTvPanel<TvPlace>(
+    context,
+    (_) => TvContents(r, places, reviewed: reviewed, ways: ways),
+  );
 }
 
+enum _Held { read, listen, review }
+
 class TvContents extends StatefulWidget {
-  const TvContents(this.r, this.places, {super.key});
+  const TvContents(
+    this.r,
+    this.places, {
+    this.reviewed,
+    this.ways = true,
+    super.key,
+  });
+  final bool ways;
+  final HasReview? reviewed;
   final ReadingSession r;
   final Places places;
 
@@ -113,8 +130,56 @@ class _TvContentsState extends State<TvContents> {
     });
   }
 
-  void _go(int section, int offset) =>
-      Navigator.pop(context, (section, offset));
+  void _go(int section, int offset, {ReadingWay? way, int? review}) =>
+      Navigator.pop(context, (
+        section: section,
+        offset: offset,
+        way: way,
+        review: review,
+      ));
+
+  Future<void> _hold(OutlineEntry row) async {
+    final href = r.edition.chapters[row.section], number = r.chapter(href);
+    final asks = number != null && r.completed.contains(href)
+        ? widget.reviewed?.call(number)
+        : null;
+    final chosen = await showTvPanel<_Held>(context, (context) {
+      final w = context.words;
+      Widget line(_Held what, String name, IconData icon) => TvLine(
+        name,
+        icon: icon,
+        first: what == _Held.read,
+        run: () => Navigator.pop(context, what),
+      );
+      return TvPanel(
+        row.title,
+        ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          children: [
+            line(_Held.read, w.readerHoldRead, Icons.menu_book_outlined),
+            line(_Held.listen, w.readerHoldListen, Icons.headphones),
+            FutureBuilder(
+              future: asks,
+              builder: (context, found) => found.data ?? false
+                  ? line(_Held.review, w.readerChapterLookBack, Icons.history)
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      );
+    }, dims: false);
+    if (chosen == null || !mounted) return;
+    _go(
+      row.section,
+      row.offset,
+      way: switch (chosen) {
+        _Held.read => r.listening ? ReadingWay.page : null,
+        _Held.listen => ReadingWay.listen,
+        _Held.review => null,
+      },
+      review: chosen == _Held.review ? number : null,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +236,8 @@ class _TvContentsState extends State<TvContents> {
     controller: _tab == ContentsTab.contents ? _scroll : null,
     key: ValueKey(_tab),
     primary: false,
-    padding: const EdgeInsets.fromLTRB(12, 0, 12, 36),
+    shrinkWrap: true,
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
     itemCount: count,
     itemBuilder: (_, i) => row(i),
   );
@@ -192,6 +258,7 @@ class _TvContentsState extends State<TvContents> {
           node: kept ? _rows[ContentsTab.contents] : null,
           inset: 28.0 * row.depth,
           run: () => _go(row.section, row.offset),
+          held: widget.ways ? () => unawaited(_hold(row)) : null,
         );
       });
     },
@@ -235,7 +302,8 @@ class _TvContentsState extends State<TvContents> {
       (context) => TvPanel(
         chapter,
         ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
           children: [
             TvLine(
               w.readerRemoveBookmark,
@@ -285,20 +353,20 @@ class _TvContentsState extends State<TvContents> {
   }
 
   Widget _nothing(String title, String hint) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 72),
+    padding: const EdgeInsets.fromLTRB(72, 44, 72, 72),
     child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
         text(title, 34, weight: FontWeight.w600, align: TextAlign.center),
         gap(12),
         text(hint, 27, color: muted, align: TextAlign.center),
-        gap(120),
       ],
     ),
   );
 
   Widget _again(Object trouble, VoidCallback retry) => ListView(
-    padding: const EdgeInsets.symmetric(horizontal: 12),
+    shrinkWrap: true,
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(48, 20, 48, 28),

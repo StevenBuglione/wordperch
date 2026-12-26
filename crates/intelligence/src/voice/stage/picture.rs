@@ -113,7 +113,8 @@ impl Picture {
             "messages": [{"version": VERSION, "createSurface": create}]});
         if let Some(more) = more.as_object_mut() {
             if let Some(quoted) = &self.quoted {
-                more.insert("chapter".to_owned(), quoted.chapter.into());
+                let chapter = quoted.numbered.then(|| ("chapter".to_owned(), quoted.chapter.into()));
+                more.extend(chapter);
                 more.insert("quote".to_owned(), quoted.mark.as_str().into());
                 let place = json!({"href": quoted.href, "start": quoted.start, "end": quoted.end});
                 more.insert("place".to_owned(), place);

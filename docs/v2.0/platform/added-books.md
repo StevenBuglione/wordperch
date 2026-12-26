@@ -85,6 +85,20 @@ An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-book
 - The lists, series and author pages, search and Home read the changed rows of the catalog, which are written with the change itself. An author's name that the library also has keeps the library's author. A book that is alone in its series gives that series its name, too.
 - When the person who made a change erases their records, it stays, without their name.
 
+## One author or series that is there twice
+
+`GET /api/v2/admin/tidy` lists authors and series that look like one but are listed as two or more, with the reason for each. Nothing is joined until an admin says so. The request needs administration to be open.
+
+- `POST /api/v2/admin/tidy/join` joins what one or several suggestions name. If the library changed since the list was read, nothing is joined and the answer is `suggestion_changed`.
+- `POST /api/v2/admin/tidy/suggestions/{id}/apart` keeps the sides apart, so they are never suggested again.
+- `DELETE /api/v2/admin/tidy/steps/{id}` takes either back.
+- On a phone, an admin finds this under Your server, Libraries, Tidy up. The row is there while there is something to look at or to undo. Names that differ only in spelling can be joined in one go. For the others the admin picks the name that stays, or keeps them apart.
+- A join changes what WordPerch shows, for everyone, and nothing else. The library, its files and `copy_series` and `copy_writer` stay as they are. `tidy_joined` keeps which side is shown under which, and the views `shown_series` and `shown_writer` apply it, also to books that arrive later.
+- The page of a name that was joined to another answers 404 until the join is taken back.
+- Someone who can't see the library of the name that stays keeps the name they know.
+- Private books are never part of a suggestion, but a join also counts for them on their owner's pages.
+- Two people a source knows as different are never suggested. A source that knows both as one person is a reason to join them.
+
 ## Backups
 
 Backups and copies elsewhere hold the files of all added books, private ones included. Each file is in a backup once. Only `wordperch backup create`, which copies the database alone, leaves them out. Unfinished files are not in it: after a restore the app sends them again from the start.

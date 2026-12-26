@@ -279,6 +279,8 @@ pub struct Asked {
     pub message: String,
     pub thread: String,
     pub text: String,
+    pub href: Option<String>,
+    pub start: Option<i64>,
     pub chapter: Option<i64>,
     pub created_at: i64,
 }
@@ -347,6 +349,7 @@ pub trait SpacesCalls<D: Db, I: Hosts<D>> {
     fn forget(db: &D::Conn, reader: &str, item: &str, now: i64) -> Result<(), D::Failure>;
     fn forget_asked(db: &D::Conn, ledger: &Ledger, key: &str, now: i64) -> Result<Told, D::Failure>;
     fn kept_out(db: &D::Conn, thread: &str) -> Result<HashSet<String>, D::Failure>;
+    fn answers_ahead(db: &D::Conn, thread: &str, fence: &Fence) -> Result<HashSet<String>, D::Failure>;
     fn private_since(db: &D::Conn, reader: &str) -> Result<Option<i64>, D::Failure>;
     fn forget_all(db: &D::Conn, reader: &str, space: &Space, now: i64) -> Result<(), D::Failure>;
     fn name_sources(

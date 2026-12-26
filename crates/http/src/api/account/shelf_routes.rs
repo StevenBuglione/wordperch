@@ -18,7 +18,7 @@ pub(in crate::api) enum Route {
     Order,
     Update(String),
     Remove(String),
-    ChangeBooks(String),
+    ChangeBooks { display: bool, id: String },
     OrderBooks(String),
 }
 
@@ -33,7 +33,7 @@ pub(super) async fn serve<S: Services>(
         Route::Order => (Private::After, order_shelves(api, call).await),
         Route::Update(id) => (Private::Before, update_shelf(api, call, id).await),
         Route::Remove(id) => (Private::After, remove_shelf(api, &call.parts, id).await),
-        Route::ChangeBooks(id) => (Private::Before, change_shelf_books(api, call, id).await),
+        Route::ChangeBooks { display, id } => (Private::Before, change_shelf_books(api, call, display, id).await),
         Route::OrderBooks(id) => (Private::After, order_shelf_books(api, call, id).await),
     }
 }
@@ -95,14 +95,19 @@ async fn remove_shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String)
     Ok(no_content())
 }
 
-async fn change_shelf_books<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
+async fn change_shelf_books<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+    id: String,
+) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
     shelf_id(&id)?;
     let change: shelves::BooksChange = call.json(200_000, "invalid_shelf").await?;
-    let token = token(api, &call.parts, false).await?;
-    let shelf = act(api, token, false, true, move |db, g, now| {
+    let token = token(api, &call.parts, display).await?;
+    let shelf = act(api, token, display, true, move |db, g, now| {
         S::LibraryShelves::change_books(db, &g.id, &id, &change, now)
     })
     .await?;

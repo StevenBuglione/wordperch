@@ -10,5 +10,7 @@ pub trait ScopeCalls<D: Db, I: Hosts<D>> {
     fn behind<C: Config<D>>(db: &D::Conn, principal: &str, book: &str) -> Result<bool, D::Failure>;
     fn read_scope<C: Config<D>>(db: &D::Conn, principal: &str, edition: &str, book: &str) -> Result<Scope, D::Failure>;
     fn unread(db: &D::Conn, edition: &str, read: &BTreeMap<String, i32>) -> Result<String, D::Failure>;
+    fn last_printed<C: Config<D>>(db: &D::Conn, edition: &str) -> Result<Option<i32>, D::Failure>;
+    fn chapters<C: Config<D>>(db: &D::Conn, edition: &str) -> Result<i32, D::Failure>;
     fn recap<C: Config<D>>(db: &D::Conn, principal: &str, book: &str) -> Result<RecapScopes, D::Failure>;
 }

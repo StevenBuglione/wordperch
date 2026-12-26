@@ -5,6 +5,8 @@ use axum::body::Body;
 use axum::http::{Method, Request, header};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
+use wordperch_content::blocks::reading_blocks;
+use wordperch_content::contents::{Contents, PageMark};
 use wordperch_intelligence_api::spaces::Ledgers;
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{OWNER, READER};
@@ -13,6 +15,7 @@ use super::super::super::super::Api;
 use super::super::super::super::ai_accounts::Held;
 use super::super::super::super::ai_turns::Desk;
 use super::super::super::super::note_pages;
+use super::super::super::super::prepare::contents::tests::keep;
 use super::super::super::super::served::tests::api;
 use super::super::super::{route, serve};
 use super::script::{Script, Step, entry};
@@ -75,6 +78,10 @@ fn seed(db: &Connection, base: &str, keys: [(&str, i64, &[u8]); 2]) {
     }
 }
 
+fn wide(number: usize) -> i64 {
+    i64::try_from(number).unwrap()
+}
+
 impl World {
     pub(in crate::api) fn new() -> Self {
         Self::set_up(|_| ())
@@ -131,6 +138,19 @@ impl World {
         world
     }
 
+    pub(in crate::api) fn titled(&self, edition: &str, titles: &[(&str, &str)]) {
+        let digest = "a".repeat(64);
+        let source = "UPDATE reading_edition SET source_sha256=? WHERE id=?";
+        self.db.execute(source, [digest.as_str(), edition]).unwrap();
+        let places: Vec<(String, usize)> = titles.iter().map(|(href, _)| ((*href).to_owned(), 0)).collect();
+        let marks = titles.iter().enumerate().map(|(page, (_, title))| PageMark {
+            title: (*title).to_owned(),
+            parent: None,
+            page: Some(page),
+        });
+        keep(&self.api, &digest, &Contents::paged(&places, marks.collect()));
+    }
+
     pub(in crate::api) fn edition(&self, id: &str, book: &str, sections: &[(&str, String)]) {
         self.db
             .execute(
@@ -145,17 +165,23 @@ impl World {
                     [id, *href, text.as_str()],
                 )
                 .unwrap();
+            self.blocks(id, wide(spine), (href, text));
             self.db
                 .execute(
-                    "INSERT INTO reading_block VALUES(?1,?2,?2,?3,0,?4,'x')",
-                    params![
-                        id,
-                        href,
-                        i64::try_from(spine).unwrap(),
-                        i64::try_from(text.len()).unwrap()
-                    ],
+                    "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+                     VALUES(?1,?2,0,length(?3),?4,1,1,0)",
+                    params![id, *href, text.as_str(), wide(spine) + 1],
                 )
                 .unwrap();
+        }
+    }
+
+    fn blocks(&self, edition: &str, spine: i64, (href, text): (&str, &str)) {
+        let sql = "INSERT INTO reading_block VALUES(?1,?2,?3,?4,?5,?6,'x')";
+        for block in reading_blocks([(href, text)]) {
+            let name = format!("{href}-{}", block.start);
+            let row = params![edition, name, href, spine, wide(block.start), wide(block.end)];
+            self.db.execute(sql, row).unwrap();
         }
     }
 

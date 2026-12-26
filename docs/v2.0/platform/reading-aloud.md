@@ -6,6 +6,8 @@ picks one of the server's. The server gets its voices from a speech service the 
 
 On an iPhone or iPad, the list has the installed voices for the system language, the enhanced and premium ones first, without Apple's novelty voices. If a novelty voice was chosen before, Listen reads with the usual voice instead of failing.
 
+A TV can take many seconds to wake its voice. Home and a book's page wake it half a second after they show a book, and make the sound of the sentence the reader is at into a private file. This plays nothing, takes no sound focus, asks no AI, doesn't count as opening the book and isn't done for a book that was never started. The voice is let go, and its files deleted, a few seconds after the reader leaves WordPerch, unless it is still reading. **Listen** plays the prepared sentence at once. If it isn't ready, Listen shows the sentence straight away and says "Getting the voice ready…" after a moment. The music stays as it is and no word is marked until the voice reports its first word. In a prepared sentence, each word is marked when its place in the sound has been played, never when it is only sent to the speaker. The next sentence is prepared while this one plays, so there is no long gap between two sentences. After 45 seconds without a voice, Listen says that it couldn't read aloud.
+
 | | Speech service | Plugin |
 | --- | --- | --- |
 | Who sets it up | The owner enters an address. No code. | The owner installs a plugin that declares `reading-aloud`. |
@@ -72,7 +74,7 @@ paired TV has it under `/api/v2/display`. It answers `multipart/mixed`, and each
 3. Audio, as it is made. Joined together, the audio parts are the file `/readings` sends.
 
 A reading that stops early has no closing boundary. A word can be missing, so keep the sentence marked until the next word
-comes. `wordTimes` in the list of speakers says whether to expect any. The apps don't use this route yet.
+comes. `wordTimes` in the list of speakers says whether to expect any. Listen asks for the times and reads without them from an older server.
 
 ## Verification
 

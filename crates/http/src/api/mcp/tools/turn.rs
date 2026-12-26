@@ -6,7 +6,6 @@ use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_mcp_api::rpc::Rpc as _;
 use wordperch_mcp_api::tools::Tools as _;
-use wordperch_reading_api::position::Position as _;
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -55,6 +54,8 @@ fn rule(reason: &str) -> Option<&'static str> {
     })
 }
 
+const NUMBERED: [&str; 2] = ["get_chapter", "recap"];
+
 pub(super) struct Answer {
     pub(super) json: String,
     pub(super) count: Option<i32>,
@@ -71,22 +72,25 @@ impl From<Told> for Answer {
     }
 }
 
+fn short(summary: &str) -> String {
+    utf16::take(sentence(summary), 120).into_owned()
+}
+
 pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> String {
     let id = grant.begin();
+    let numbered = numbered(api, grant, call).await;
     let event = |state: &'static str, summary: Option<String>| ToolEvent {
         call_id: id.clone().unwrap_or_else(|| "over-budget".to_owned()),
         tool: call.tool.name.to_owned(),
         args: call.arguments.clone(),
+        numbered,
         state,
         summary,
         count: None,
         chars: 0,
         spent: None,
     };
-    let failed = |summary: &str| {
-        let summary = utf16::take(sentence(summary), 120).into_owned();
-        grant.emit(event("failed", Some(summary)));
-    };
+    let failed = |summary: &str| grant.emit(event("failed", Some(short(summary))));
     let unmet = |reason: &str, words: &str| match rule(reason) {
         Some(told) => grant.emit(ToolEvent {
             spent: (reason == SPENT).then_some(if id.is_some() { Limit::Text } else { Limit::Steps }),
@@ -150,6 +154,20 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
         }
         Err(Fail::Stop(Stop::Reply(_))) => refused("server_error"),
     }
+}
+
+async fn numbered<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> bool {
+    let Some(book) = grant.book.clone().filter(|_| NUMBERED.contains(&call.tool.name)) else {
+        return false;
+    };
+    let reader = grant.reader.clone();
+    let last = api.db(move |store| {
+        store.read(|db| {
+            let edition = S::LibraryNotes::edition_for(db, &reader, &book)?;
+            edition.map_or(Ok(None), |edition| S::AiScope::last_printed::<Ports<S>>(db, &edition))
+        })
+    });
+    last.await.ok().flatten().is_some()
 }
 
 fn of_the_book(reason: &str) -> bool {
@@ -249,7 +267,7 @@ async fn book_tool<S: Services>(
         "list_chapters" => in_book(api, grant, book, |b| Ok(book_tools::chapters(b.scope, b.chapters)?)).await,
         "get_chapter" => {
             let chapter = args
-                .int("chapter", 1, 100_000)?
+                .int("chapter", -100_000, 100_000)?
                 .ok_or_else(|| Bad::Arguments("chapter is required.".into()))?;
             let offset = args.int("offset", 0, 10_000_000)?.unwrap_or(0);
             let page = book_tools::Page {
@@ -271,7 +289,7 @@ async fn book_tool<S: Services>(
             in_book(api, grant, book, move |b| Ok(book_tools::xray(b.scope, &name)?)).await
         }
         "recap" => {
-            let (from, to) = (args.int("from", 1, 100_000)?, args.int("to", 1, 100_000)?);
+            let (from, to) = (args.int("from", -100_000, 100_000)?, args.int("to", -100_000, 100_000)?);
             let most = grant.result_bytes;
             in_book(api, grant, book, move |b| {
                 Ok(book_tools::recap(b.scope, from, to, left, most)?)
@@ -318,11 +336,7 @@ async fn in_book<S: Services>(
                 let edition =
                     S::LibraryNotes::edition_for(db, &id, &book)?.ok_or(Error::Failure("passage_not_read"))?;
                 let scope = S::AiScope::read_scope::<Ports<S>>(db, &id, &edition, &book)?;
-                let last = S::ReadingPosition::section_hrefs(db, &edition)?.pop();
-                let chapters = match last {
-                    Some(href) => S::LibraryNotes::chapter(db, &edition, &href)?.unwrap_or(1),
-                    None => 1,
-                };
+                let chapters = S::AiScope::chapters::<Ports<S>>(db, &edition)?;
                 work(Open {
                     db,
                     reader: &id,

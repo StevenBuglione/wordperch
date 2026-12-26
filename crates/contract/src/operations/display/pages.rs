@@ -233,6 +233,16 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     deprecated: false,
                     schema: Schema::Json(r#"{"type": "string"}"#),
                 },
+                Parameter {
+                    name: "width",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "One of the widths a page is drawn at. The picture is made to fit it and twice as much height, never enlarged. Without it, the picture is as the book holds it.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer", "enum": [480, 720, 1080, 1440, 2160]}"#),
+                },
             ],
             body: None,
             responses: &[

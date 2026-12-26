@@ -100,10 +100,11 @@ class Lifted extends StatelessWidget {
     this.by = CouchLook.lift,
     this.tilt = 1,
     this.shine = true,
+    this.solid = false,
     super.key,
   });
   final Widget child;
-  final bool shine;
+  final bool shine, solid;
   final double radius, by, tilt;
   final bool? focused;
 
@@ -115,10 +116,14 @@ class Lifted extends StatelessWidget {
       up,
       by: by,
       tilt: tilt,
+      under: solid
+          ? (amount, {required leaning}) =>
+                _Shade(amount, radius, cut: !leaning)
+          : null,
       face: (context, amount) => Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned.fill(child: _Shade(amount, radius)),
+          if (!solid) Positioned.fill(child: _Shade(amount, radius)),
           face,
           if (shine && amount > 0)
             Positioned.fill(child: _Shine(amount, radius)),
@@ -181,22 +186,31 @@ class CoverStanding extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => televisionOf(context)
-      ? Lifted(radius: radius, by: 1.1, tilt: .6, shine: false, child: child)
+      ? Lifted(
+          radius: radius,
+          by: 1.1,
+          tilt: .6,
+          shine: false,
+          solid: true,
+          child: child,
+        )
       : RepaintBoundary(child: child);
 }
 
 class _Shade extends StatelessWidget {
-  const _Shade(this.amount, this.radius);
+  const _Shade(this.amount, this.radius, {this.cut = true});
   final double amount, radius;
+  final bool cut;
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(painter: _ShadePainter(amount, radius));
+      CustomPaint(painter: _ShadePainter(amount, radius, cut: cut));
 }
 
 class _ShadePainter extends CustomPainter {
-  const _ShadePainter(this.amount, this.radius);
+  const _ShadePainter(this.amount, this.radius, {required this.cut});
   final double amount, radius;
+  final bool cut;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -205,14 +219,16 @@ class _ShadePainter extends CustomPainter {
       Offset.zero & size,
       Radius.circular(radius),
     );
-    canvas
-      ..save()
-      ..clipPath(
+    canvas.save();
+    if (cut) {
+      canvas.clipPath(
         Path()
           ..fillType = PathFillType.evenOdd
           ..addRect(shape.outerRect.inflate(140))
           ..addRRect(shape),
-      )
+      );
+    }
+    canvas
       ..drawRRect(
         shape.shift(Offset(0, 6 + 26 * amount)),
         Paint()
@@ -224,7 +240,7 @@ class _ShadePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ShadePainter old) =>
-      old.amount != amount || old.radius != radius;
+      old.amount != amount || old.radius != radius || old.cut != cut;
 }
 
 class _Shine extends StatelessWidget {

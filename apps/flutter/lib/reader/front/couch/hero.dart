@@ -37,7 +37,7 @@ class CouchHeroPage extends StatelessWidget {
   final int most;
   final BookTale? tale;
 
-  static const _gap = 24.0;
+  static const _gap = 24.0, _beside = 1140.0;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +85,14 @@ class CouchHeroPage extends StatelessWidget {
           PositionedDirectional(
             start: CouchSize.edge,
             top: floor - buttons,
-            child: ways,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _beside),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: ways,
+              ),
+            ),
           ),
         ],
       ),

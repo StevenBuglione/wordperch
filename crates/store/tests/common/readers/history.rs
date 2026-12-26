@@ -537,6 +537,14 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
+        super::TIDIED_UP,
+        &[
+            r#"INSERT INTO tidy_step VALUES('step-1','author','joined','Mara Ellison','["Ellison, Mara","Mara Ellison"]',1700007000),('step-2','series','apart','Harbour','["Harbour","Harbours"]',1700007100)"#,
+            "INSERT INTO tidy_joined VALUES('author','kavita','person-9','kavita','person-1','kavita','person-1','step-1')",
+            "INSERT INTO tidy_apart VALUES('series','kavita','series-1','kavita','series-9','step-2')",
+        ],
+    ),
+    (
         super::AUDIOBOOKS,
         &[
             r#"INSERT INTO audiobook(id,connection_id,title,authors,added_at) VALUES('tide-aloud','own-alice','The Tide, Read Aloud','["A. Writer"]',1700007000)"#,

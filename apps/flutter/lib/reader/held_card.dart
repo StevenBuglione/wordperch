@@ -53,7 +53,12 @@ class HeldCard extends StatelessWidget {
       if (large) ...ways,
       for (final move
           in facts.lines == null
-              ? const [HeldMove.bookmark, HeldMove.contents, HeldMove.about]
+              ? const [
+                  HeldMove.tv,
+                  HeldMove.bookmark,
+                  HeldMove.contents,
+                  HeldMove.about,
+                ]
               : const [HeldMove.about, HeldMove.contents])
         if (facts.moves.contains(move)) move,
     ];
@@ -130,6 +135,7 @@ String _named(ReaderStrings w, HeldMove move) => switch (move) {
   HeldMove.bookmark => w.readerHoldBookmark,
   HeldMove.contents => w.readerContents,
   HeldMove.about => w.readerAboutBook,
+  HeldMove.tv => w.withTvTitle,
 };
 
 IconData _mark(HeldMove move) => switch (move) {
@@ -139,6 +145,7 @@ IconData _mark(HeldMove move) => switch (move) {
   HeldMove.bookmark => Icons.bookmark_border,
   HeldMove.contents => Icons.list,
   HeldMove.about => Icons.info_outline,
+  HeldMove.tv => Icons.tv,
 };
 
 class _Arriving extends StatelessWidget {

@@ -1,3 +1,5 @@
+mod long;
+
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
@@ -6,7 +8,9 @@ use wordperch_core::utf16;
 
 use super::*;
 use crate::rules::ahead::{Ahead, Met};
+use crate::rules::numbers::tests::by_openings;
 use crate::rules::scope::ask_scope;
+use crate::rules::text::int;
 
 const FILLER: &str = "The rain went on over the roofs and nobody in the street looked up at the sky. ";
 const TOLD: [[&str; 3]; 4] = [
@@ -31,6 +35,8 @@ const TOLD: [[&str; 3]; 4] = [
         "Lydia ran away with Wickham.",
     ],
 ];
+
+type Check<T> = fn(&Value, &[Passage], &Scope, (&Ahead, &Met)) -> Option<T>;
 
 struct Book {
     sections: Vec<(String, String)>,
@@ -80,7 +86,15 @@ impl Book {
     }
 
     fn judged(&self, limit: &Scope, answer: &Value) -> Option<Told<Spot>> {
-        let given = material(limit, "Pride and Prejudice").unwrap();
+        self.checked(limit, answer, told)
+    }
+
+    fn asked(&self, limit: &Scope, answer: &Value) -> Option<Ask<Spot>> {
+        self.checked(limit, answer, asked)
+    }
+
+    fn checked<T>(&self, limit: &Scope, answer: &Value, check: Check<T>) -> Option<T> {
+        let given = material(limit, &Numbers::default(), "Pride and Prejudice").unwrap();
         let read: Vec<String> = limit.passages.iter().map(|one| string(&one.text)).collect();
         let read: Vec<&str> = read.iter().map(String::as_str).collect();
         let whole = |section: &&(String, String)| !limit.passages.iter().any(|one| one.href == section.0);
@@ -91,12 +105,12 @@ impl Book {
             .map(|section| section.1.as_str())
             .collect();
         let met = Met::new(&read, &[], limit.up_to);
-        told(answer, &given.passages, limit, (&Ahead::new(&read, &later), &met))
+        check(answer, &given.passages, limit, (&Ahead::new(&read, &later), &met))
     }
 }
 
 fn number(limit: &Scope, words: &str) -> i64 {
-    let given = material(limit, "Pride and Prejudice").unwrap();
+    let given = material(limit, &Numbers::default(), "Pride and Prejudice").unwrap();
     let at = given.passages.iter().position(|one| string(&one.text).contains(words));
     i64::try_from(at.unwrap_or_else(|| panic!("{words} isn't in\n{}", given.prompt)) + 1).unwrap()
 }
@@ -273,10 +287,12 @@ fn only_so_many_lines_are_kept_and_none_twice() {
 #[test]
 fn the_ai_gets_nothing_after_the_place_from_anywhere_in_the_book() {
     let book = book();
+    let titles = by_openings(&book.sections);
+    let numbers = Numbers::of(Some(&titles));
     let places: Vec<(usize, &str)> = (0..4).flat_map(|at| TOLD[at].map(|line| (at + 1, line))).collect();
     for (read, &(chapter, line)) in places.iter().enumerate() {
         let limit = book.scope(chapter, line, &[]);
-        let given = material(&limit, "Pride and Prejudice").unwrap();
+        let given = material(&limit, &numbers, "Pride and Prejudice").unwrap();
         for &(_, later) in &places[read + 1..] {
             assert!(
                 !given.prompt.contains(later),
@@ -287,7 +303,8 @@ fn the_ai_gets_nothing_after_the_place_from_anywhere_in_the_book() {
         assert!(given.prompt.contains(line));
         assert_eq!(given.prompt.contains("Mrs. Collins"), chapter == 4);
         assert_eq!(given.prompt.contains("The Visit"), chapter == 4);
-        let before = plain(&limit, &book.texts, &[]);
+        let before = plain(&limit, &book.texts, &[]).numbered(&limit, &numbers);
+        assert_eq!(before.chapters.len(), chapter);
         assert!(
             before
                 .chapters
@@ -315,7 +332,12 @@ fn a_reader_who_went_back_is_held_to_the_earlier_place() {
         string(&limit.passages.last().unwrap().text),
         "Mr. Collins came to stay, and he asked Elizabeth"
     );
-    assert!(!material(&limit, "").unwrap().prompt.contains("to marry him"));
+    assert!(
+        !material(&limit, &Numbers::default(), "")
+            .unwrap()
+            .prompt
+            .contains("to marry him")
+    );
     let kept = Told {
         now: Line {
             text: String::new(),
@@ -348,7 +370,9 @@ fn without_ai_there_are_the_last_lines_a_highlight_and_the_newest_note() {
     ];
     let limit = book.scope(3, "Elizabeth sat with her mother", &notes);
     let newest = ["gone", "a", "d", "e"].map(str::to_owned);
-    let plain = plain(&limit, &book.texts, &newest);
+    let titles = by_openings(&book.sections);
+    let numbers = Numbers::of(Some(&titles));
+    let plain = plain(&limit, &book.texts, &newest).numbered(&limit, &numbers);
     let last = plain.last_lines.unwrap();
     assert!(
         last.quote.ends_with("looked up at the sky."),
@@ -383,29 +407,103 @@ fn the_last_lines_of_a_very_long_sentence_begin_at_a_word() {
 }
 
 #[test]
-fn a_very_long_book_stays_within_its_length() {
-    let sections: Vec<(String, String)> = (1..=300)
-        .map(|chapter| {
-            let line = format!("Mara walked to house {chapter}. {}", FILLER.repeat(12));
-            (
-                format!("c{chapter}"),
-                format!("Chapter {chapter}: Part {chapter}\n{line}\n{line}\n{line}"),
-            )
-        })
-        .collect();
-    let whole = ask_scope(&sections, &HashMap::new(), Some(("c300", i32::MAX)), &[]).unwrap();
-    let given = material(&whole, "Long").unwrap();
-    let sent: usize = given.passages.iter().map(|one| one.text.len()).sum();
-    assert!((20_000..=28_000).contains(&sent), "{sent}");
-    assert!(given.passages.iter().any(|one| one.chapter == 270));
+fn a_chapters_people_are_told_apart_by_the_name_the_book_gives_them() {
+    let text = "Mr. Darcy bowed. Mr. Darcy\u{2019}s friend smiled. Darcy left. Mr. Darcy slept. Miss Darcy sat by Elizabeth. \
+        Then Miss Darcy sang. Miss Darcy smiled. Natural Selection acts. Natural Selection waits.";
+    let sections = [("c1".to_owned(), format!("{text} {FILLER}"))];
+    let limit = ask_scope(&sections, &HashMap::new(), Some(("c1", i32::MAX)), &[]).unwrap();
+    let prompt = material(&limit, &Numbers::default(), "Long").unwrap().prompt;
+    let people = prompt.lines().find(|line| line.starts_with("- ")).unwrap();
+    assert_eq!(people, "- In it: Mr. Darcy, Miss Darcy.");
+}
+
+fn asking(limit: &Scope) -> Value {
+    json!({"ask": {
+        "text": "Why does Charlotte’s news stay a secret?",
+        "points": [
+            line(limit, "Charlotte has said yes to Mr. Collins", ACCEPTED),
+            line(limit, "Elizabeth knows and says nothing", "said nothing of it"),
+            line(limit, "He had asked Elizabeth first", "he asked Elizabeth to marry him"),
+        ],
+    }})
 }
 
 #[test]
-fn a_chapters_people_are_listed_without_a_title_that_may_be_someone_elses() {
-    let text = "Mr. Darcy bowed. Mr. Darcy\u{2019}s friend smiled. Miss Darcy sat by Elizabeth. Then Miss Darcy sang.";
-    let sections = [("c1".to_owned(), format!("{text} {FILLER}"))];
-    let limit = ask_scope(&sections, &HashMap::new(), Some(("c1", i32::MAX)), &[]).unwrap();
-    let prompt = material(&limit, "Long").unwrap().prompt;
-    let people = prompt.lines().find(|line| line.starts_with("1.")).unwrap();
-    assert!(people.contains("In it: Darcy") && !people.contains("Miss"), "{people}");
+fn a_question_needs_two_points_the_book_holds() {
+    let book = book();
+    let limit = limit(&book);
+    let good = asking(&limit);
+    let ask = book.asked(&limit, &good).unwrap();
+    assert_eq!(ask.points.len(), 3);
+    assert_eq!(ask.cited(&book.texts).unwrap().points[0].from[0].quote, ACCEPTED);
+    let points = |changed: &[usize]| {
+        let mut said = good.clone();
+        for &at in changed {
+            said["ask"]["points"][at]["quote"] = json!("Mrs. Collins welcomed Elizabeth");
+        }
+        book.asked(&limit, &said).map(|ask| ask.points.len())
+    };
+    assert_eq!((points(&[0]), points(&[0, 1])), (Some(2), None));
+    for (text, kept) in [
+        ("Why did Elizabeth say no?", true),
+        ("Tell me about Charlotte.", false),
+        ("", false),
+        ("Why will Mrs. Collins be sorry?", false),
+        ("What happens at Hunsford?", false),
+        ("Why were there 7 of them?", false),
+    ] {
+        let mut said = good.clone();
+        said["ask"]["text"] = json!(text);
+        assert_eq!(book.asked(&limit, &said).is_some(), kept, "{text}");
+    }
+    let mut long = good;
+    long["ask"]["text"] = json!(format!("Why {}?", "so ".repeat(40)));
+    assert_eq!(book.asked(&limit, &long), None);
+}
+
+#[test]
+fn a_catch_up_stands_without_a_question_and_never_says_it_aloud() {
+    let book = book();
+    let limit = limit(&book);
+    let mut said = answer(&limit);
+    assert_eq!(book.asked(&limit, &said), None);
+    said["ask"] = asking(&limit)["ask"].clone();
+    let page = Page {
+        told: book.judged(&limit, &said).unwrap(),
+        ask: book.asked(&limit, &said),
+    };
+    assert!(page.ask.is_some() && !page.told.aloud().contains("secret"));
+    let kept = serde_json::to_string(&page).unwrap();
+    assert_eq!(serde_json::from_str::<Page<Spot>>(&kept).unwrap(), page);
+    let old = serde_json::to_string(&page.told).unwrap();
+    let old: Page<Spot> = serde_json::from_str(&old).unwrap();
+    assert_eq!(
+        (&old.told, &old.ask),
+        (&page.told, &None),
+        "one kept before still counts"
+    );
+    said["ask"] = json!("nonsense");
+    assert_eq!(book.asked(&limit, &said), None);
+    assert!(book.judged(&limit, &said).is_some());
+}
+
+#[test]
+fn the_ai_is_told_the_printed_chapter_or_none() {
+    let book = book();
+    let limit = book.scope(3, "Elizabeth sat with her mother", &[]);
+    let titles: Vec<(String, String)> = book
+        .sections
+        .iter()
+        .zip(["Chapter XX", "Chapter XXI", "Chapter XXII", "Chapter XXIII"])
+        .map(|((href, _), title)| (href.clone(), title.to_owned()))
+        .collect();
+    let contents = by_openings(&titles);
+    let printed = material(&limit, &Numbers::of(Some(&contents)), "").unwrap().prompt;
+    assert!(
+        printed.contains("(chapter 22)") && printed.contains("\n21. "),
+        "{printed}"
+    );
+    assert!(!printed.contains("(chapter 3)") && !printed.contains("chapter 23"));
+    let unknown = material(&limit, &Numbers::default(), "").unwrap().prompt;
+    assert!(!unknown.contains("(chapter"), "{unknown}");
 }
