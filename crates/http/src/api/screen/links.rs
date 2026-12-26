@@ -62,7 +62,7 @@ struct About {
 
 async fn about<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<About, Stop> {
     let reader = signed_in(api, parts, false, true).await?;
-    let series = book::series_name(api, &reader, &book).await?;
+    let series = book::any_copy(api, &reader, &book).await?.series.name;
     let (_, view, _) = view(api, &reader).await?;
     Ok(About {
         reader,
