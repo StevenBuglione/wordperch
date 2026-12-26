@@ -8,6 +8,7 @@ mod letters;
 pub(in crate::api) mod linked;
 mod older;
 mod printed;
+mod signed_out;
 mod stocked;
 mod whole_covers;
 
