@@ -7,28 +7,18 @@ use wordperch_store::{Error, Result};
 use super::{Draft, Input};
 
 pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> {
-    db.prepare_cached(
-        "SELECT id, book_id, href, start_offset, end_offset, quote, body, chapter, from_device, created_at FROM note_draft WHERE principal_id=? ORDER BY created_at DESC LIMIT 50",
-    )?
-    .query_map([principal], |r| {
-        Ok(Draft {
-            id: r.get(0)?,
-            book_id: r.get(1)?,
-            href: r.get(2)?,
-            start: r.get(3)?,
-            end: r.get(4)?,
-            quote: r.get(5)?,
-            body: r.get(6)?,
-            chapter: r.get(7)?,
-            from_device: r.get(8)?,
-            created_at: r.get(9)?,
-        })
-    })?
+    db.prepare_cached(&format!(
+        "SELECT {DRAFT_COLUMNS} FROM note_draft WHERE principal_id=? ORDER BY created_at DESC LIMIT 50"
+    ))?
+    .query_map([principal], draft)?
     .collect()
 }
 
-const DRAFT_COLUMNS: &str =
-    "id, book_id, href, start_offset, end_offset, quote, body, chapter, from_device, created_at";
+const DRAFT_COLUMNS: &str = concat!(
+    "id, book_id, href, start_offset, end_offset, quote, body, ",
+    printed!("note_draft", "start_offset"),
+    ", from_device, created_at"
+);
 
 fn draft(r: &Row<'_>) -> rusqlite::Result<Draft> {
     Ok(Draft {
@@ -87,6 +77,7 @@ pub fn save_draft(
             draft,
         )
         .optional()?;
+    let chapter = super::printed(db, edition, &input.href, input.start)?;
     Ok(stored.unwrap_or_else(|| Draft {
         id: id.to_owned(),
         book_id: book.to_owned(),
@@ -95,7 +86,7 @@ pub fn save_draft(
         end: input.end,
         quote: quote.to_owned(),
         body: body.to_owned(),
-        chapter: input.chapter,
+        chapter,
         from_device: device.map(str::to_owned),
         created_at: now,
     }))

@@ -321,10 +321,12 @@ fn notes<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     names: &mut Names<'_>,
     principal: &str,
 ) -> rusqlite::Result<Vec<Note>> {
-    let mut statement = db.prepare_cached(
-        "SELECT id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, author
-         FROM reader_note WHERE principal_id=? ORDER BY book_id, href, start_offset",
-    )?;
+    let mut statement = db.prepare_cached(concat!(
+        "SELECT id, book_id, edition_id, href, start_offset, end_offset, quote, body, ",
+        printed!("reader_note", "start_offset"),
+        ", created_at, updated_at, author
+         FROM reader_note WHERE principal_id=? ORDER BY book_id, href, start_offset"
+    ))?;
     let mut rows = statement.query([principal])?;
     let mut out = Vec::new();
     while let Some(r) = rows.next()? {
@@ -351,10 +353,12 @@ fn bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
     names: &mut Names<'_>,
     principal: &str,
 ) -> rusqlite::Result<Vec<Bookmark>> {
-    let mut statement = db.prepare_cached(
-        "SELECT book_id, edition_id, href, utf16_offset, excerpt, chapter, created_at FROM reader_bookmark
-         WHERE principal_id=? ORDER BY book_id, href, utf16_offset",
-    )?;
+    let mut statement = db.prepare_cached(concat!(
+        "SELECT book_id, edition_id, href, utf16_offset, excerpt, ",
+        printed!("reader_bookmark", "utf16_offset"),
+        ", created_at FROM reader_bookmark
+         WHERE principal_id=? ORDER BY book_id, href, utf16_offset"
+    ))?;
     let mut rows = statement.query([principal])?;
     let mut out = Vec::new();
     while let Some(r) = rows.next()? {

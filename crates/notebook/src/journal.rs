@@ -8,6 +8,7 @@ use wordperch_notebook_api::{Asked, Ports};
 use wordperch_store::{Connection, Error, Result, Sqlite};
 
 use crate::model::{clip, written};
+use crate::printed::{OF_BLOCK, OF_PAGE};
 use crate::read::{self, Only, after, cursor};
 
 const RECENT: usize = 12;
@@ -82,15 +83,14 @@ fn worth_knowing(db: &Connection, reader: &str, now: i64) -> Result<Option<Noteb
 
 fn questions(db: &Connection, reader: &str, books: &[String]) -> Result<Vec<NoteQuestion>> {
     Ok(db
-        .prepare_cached(
-            "SELECT p.id, p.title, b.id, b.text, coalesce((SELECT min(s.chapter) FROM notebook_source s
-                WHERE s.page_id=b.page_id AND s.block_id=b.id), p.chapter)
+        .prepare_cached(&format!(
+            "SELECT p.id, p.title, b.id, b.text, coalesce({OF_BLOCK}, {OF_PAGE})
              FROM notebook_page p JOIN notebook_block b ON b.page_id=p.id AND b.kind='prompt'
              WHERE p.principal_id=?1 AND p.deleted_at IS NULL AND p.kind<>'book'
                 AND p.book_id IN (SELECT value FROM json_each(?2)) AND trim(coalesce(b.fields->>'$.answer', ''))='' AND NOT EXISTS
                     (SELECT 1 FROM notebook_block a WHERE a.page_id=b.page_id AND a.fields->>'$.answers'=b.id)
-             ORDER BY p.updated_at DESC, p.id DESC, b.sort, b.id LIMIT ?3",
-        )?
+             ORDER BY p.updated_at DESC, p.id DESC, b.sort, b.id LIMIT ?3"
+        ))?
         .query_map(
             params![reader, written(books)?, i64::try_from(LISTED).unwrap_or(i64::MAX)],
             |r| {

@@ -127,7 +127,9 @@ async fn a_book_prepared_earlier_gains_names_and_nothing_stored_changes() {
     }
     let read = of_edition(&book.server, &book.edition).await.unwrap();
     assert_eq!(read.entries().len(), 9);
-    assert_eq!(book.everything().unwrap(), before);
+    let mut after = book.everything().unwrap();
+    after.retain(|row| !row.starts_with("reading_chapter"));
+    assert_eq!(after, before);
 
     let kept = kept_file(&book.server, &book.digest);
     assert!(kept.is_file());
@@ -211,3 +213,5 @@ async fn a_kepub_gives_the_names_its_epub_does() {
         serde_json::to_value(&read[1]).unwrap()
     );
 }
+
+mod kept;

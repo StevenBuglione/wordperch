@@ -14,7 +14,11 @@ pub use wordperch_library_api::notes::{Draft, Input, Note, Noted, Place, Review,
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
-pub(crate) const COLUMNS: &str = "id, book_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, placement, revision, edition_id, author";
+pub(crate) const COLUMNS: &str = concat!(
+    "id, book_id, href, start_offset, end_offset, quote, body, ",
+    printed!("reader_note", "start_offset"),
+    ", created_at, updated_at, placement, revision, edition_id, author"
+);
 
 pub(crate) fn read(r: &Row<'_>) -> rusqlite::Result<(Note, String)> {
     Ok((
@@ -158,6 +162,18 @@ pub fn chapter(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<O
         }
     }
     Ok(Some(chapter.max(1)))
+}
+
+pub(crate) fn printed(db: &Connection, edition: &str, href: &str, offset: i32) -> rusqlite::Result<Option<i32>> {
+    let number = db
+        .query_row_cached(
+            "SELECT number FROM reading_chapter WHERE edition_id=? AND href=? AND utf16_offset<=?
+             ORDER BY utf16_offset DESC LIMIT 1",
+            params![edition, href, offset],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(number.flatten())
 }
 
 pub fn section(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<String>> {
@@ -392,7 +408,7 @@ fn insert_as(db: &Connection, at: ReaderEdition<'_>, input: &Input, now: i64, em
         end: input.end,
         quote: quote.to_owned(),
         body: body.to_owned(),
-        chapter: input.chapter,
+        chapter: printed(db, edition, &input.href, input.start)?,
         created_at: now,
         updated_at: now,
         placement: None,

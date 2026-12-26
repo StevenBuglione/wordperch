@@ -19,10 +19,12 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
     let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
     let mut by_book: Vec<(String, Vec<String>)> = Vec::new();
     let mut used: HashSet<String> = HashSet::new();
-    let mut statement = db.prepare_cached(
-        "SELECT book_id, chapter, quote, body, created_at, id, revision, updated_at, author FROM reader_note
-         WHERE principal_id=? ORDER BY book_id, href, start_offset",
-    )?;
+    let mut statement = db.prepare_cached(concat!(
+        "SELECT book_id, ",
+        printed!("reader_note", "start_offset"),
+        ", quote, body, created_at, id, revision, updated_at, author FROM reader_note
+         WHERE principal_id=? ORDER BY book_id, href, start_offset"
+    ))?;
     let mut rows = statement.query([principal])?;
     while let Some(r) = rows.next()? {
         let book: String = r.get(0)?;

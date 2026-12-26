@@ -10,7 +10,7 @@ use wordperch_store::{Error, Result};
 
 use crate::notes::{self, Note};
 pub use accept::accept;
-use found::{files, merges, tagging};
+use found::{merges, tagging};
 pub use wordperch_library_api::suggestions::{Accept, Accepted, Suggestion};
 
 const MAX: usize = 40;
@@ -18,7 +18,6 @@ const MAX: usize = 40;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
     Merge,
-    File,
     Tag,
 }
 
@@ -161,7 +160,6 @@ fn candidates<S: std::hash::BuildHasher>(
     let mut out = Vec::new();
     let mut used: HashSet<String> = HashSet::new();
     merges(db, principal, &all, &mut used, &mut out)?;
-    files(db, principal, &all, &mut used, &mut out)?;
     tagging(principal, &all, &used, &mut out);
     out.truncate(MAX);
     Ok(out)
@@ -206,7 +204,6 @@ impl Kind {
     const fn name(self) -> &'static str {
         match self {
             Self::Merge => "merge",
-            Self::File => "file",
             Self::Tag => "tag",
         }
     }
@@ -215,10 +212,6 @@ impl Kind {
 fn after(db: &Connection, c: &Candidate) -> rusqlite::Result<Note> {
     Ok(match (c.kind, &c.other, &c.value) {
         (Kind::Merge, Some(other), _) => merged(db, &c.note, other, &c.edition)?,
-        (Kind::File, _, Some(chapter)) => Note {
-            chapter: chapter.parse().ok(),
-            ..c.note.clone()
-        },
         (_, _, value) => tagged(&c.note, value.as_deref().unwrap_or_default()),
     })
 }

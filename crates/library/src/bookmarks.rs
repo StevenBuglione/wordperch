@@ -9,7 +9,11 @@ use wordperch_store::{Error, Result};
 
 const MAX_PER_BOOK: i64 = 500;
 
-const COLUMNS: &str = "id, book_id, href, utf16_offset, excerpt, chapter, created_at, edition_id";
+const COLUMNS: &str = concat!(
+    "id, book_id, href, utf16_offset, excerpt, ",
+    printed!("reader_bookmark", "utf16_offset"),
+    ", created_at, edition_id"
+);
 
 fn read(r: &Row<'_>) -> rusqlite::Result<Bookmark> {
     Ok(Bookmark {
@@ -116,7 +120,7 @@ pub fn insert(
         href: input.href.clone(),
         offset: input.offset,
         excerpt,
-        chapter,
+        chapter: crate::notes::printed(db, edition, &input.href, input.offset)?,
         created_at: now,
         edition: edition.to_owned(),
         chapter_title: None,

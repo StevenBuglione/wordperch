@@ -12,6 +12,7 @@ mod printed;
 pub use names::{Name, Names};
 use printed::printed;
 
+pub const RULE: i64 = 1;
 const DEEPEST: u8 = 2;
 const FEWEST: usize = 2;
 const SHORTEST: usize = 2;
@@ -111,6 +112,33 @@ impl<'a> Numbers<'a> {
         self.divisions.get(after.checked_sub(1)?)
     }
 
+    pub fn begins(&self) -> Vec<(String, i32, Option<i32>)> {
+        let number = |division: &Division| division.chapter.as_ref().map(|chapter| chapter.number);
+        let mut begins = Vec::new();
+        for (section, href) in self
+            .contents
+            .iter()
+            .flat_map(|contents| contents.sections().iter().enumerate())
+        {
+            if self.is_empty() {
+                break;
+            }
+            let after = self.divisions.partition_point(|division| division.at.0 < section);
+            let own = self
+                .divisions
+                .iter()
+                .skip(after)
+                .take_while(|division| division.at.0 == section);
+            let own: Vec<_> = own.map(|own| (int(own.at.1), number(own))).collect();
+            if own.first().is_none_or(|(offset, _)| *offset > 0) {
+                let before = after.checked_sub(1).and_then(|at| self.divisions.get(at));
+                begins.push((href.clone(), 0, before.and_then(number)));
+            }
+            begins.extend(own.into_iter().map(|(offset, number)| (href.clone(), offset, number)));
+        }
+        begins
+    }
+
     pub fn at(&self, href: &str, offset: i32) -> Option<&Chapter> {
         self.division(href, offset)?.chapter.as_ref()
     }
@@ -196,8 +224,8 @@ pub(super) fn in_paragraphs(limit: &Scope) -> Scope {
         };
         let last = whole.last_mut().filter(|last| last.href == passage.href);
         if let Some((last, gap)) = last.and_then(|last| gap(last).map(|gap| (last, gap))) {
-            let lost = if gap == 1 { SPACE } else { LINE };
-            last.text.extend(std::iter::repeat_n(lost, gap));
+            let filled = if gap == 1 { SPACE } else { LINE };
+            last.text.extend(std::iter::repeat_n(filled, gap));
             last.text.extend(&passage.text);
         } else {
             whole.push(passage.clone());
