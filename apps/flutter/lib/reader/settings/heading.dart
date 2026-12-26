@@ -8,6 +8,8 @@ import '../../kit.dart';
 import '../../ui/clear_top.dart';
 import '../../ui/full_sheet.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/top_middle.dart';
+import '../../ui/top_row.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
@@ -316,6 +318,28 @@ class SettingsHeading extends StatelessWidget {
     );
   }
 
+  Widget _besideTabs(BuildContext context) => GlassGroup(
+    child: Container(
+      height: height(context),
+      alignment: Alignment.topCenter,
+      padding: EdgeInsets.fromLTRB(
+        WideColumn.side(context),
+        8,
+        WideColumn.side(context),
+        0,
+      ),
+      child: BarRow(
+        leading: inSheet
+            ? null
+            : leading ?? _back(context, context.words.commonBack),
+        title: rides ? RidingTitle(_label(context)) : _label(context),
+        trailing: actions.isEmpty
+            ? null
+            : Row(mainAxisSize: MainAxisSize.min, children: actions),
+      ),
+    ),
+  );
+
   static double height(BuildContext context) {
     final regular = displayOf(context).short
         ? 52.0
@@ -332,6 +356,7 @@ class SettingsHeading extends StatelessWidget {
     final w = context.words;
     final framed =
         SettingsPane.of(context) == null && WideBody.of(context) != null;
+    if (framed && TopMiddle.of(context) > 0) return _besideTabs(context);
     return SizedBox(
       height: height(context),
       child: GlassGroup(
