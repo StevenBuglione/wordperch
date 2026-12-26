@@ -112,6 +112,17 @@ class _PlacePictureState extends State<PlacePicture>
   Widget build(BuildContext context) {
     final scope = StageScope.of(context);
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
+    return LayoutBuilder(
+      builder: (context, box) => _drawn(context, scope, scaler, box.maxHeight),
+    );
+  }
+
+  Widget _drawn(
+    BuildContext context,
+    StageScope scope,
+    TextScaler scaler,
+    double stage,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -124,7 +135,7 @@ class _PlacePictureState extends State<PlacePicture>
             ),
             child: MediaQuery.withClampedTextScaling(
               maxScaleFactor: 1.4,
-              child: KeptLine(line),
+              child: KeptLine(line, stage: stage),
             ),
           ),
         Expanded(

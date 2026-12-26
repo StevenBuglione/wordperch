@@ -88,7 +88,7 @@ pub enum AiMessageRole {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 #[wire(
-    description = "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n; one from another of the reader's chats has origin, thread and messageId in place of href, start and end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: one stretch of the model's thinking, only as its provider returned it; the first has the seconds of all of it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning and tool calls in the order they happened, then text, citations, cards, problem."
+    description = "One part of a message, told apart by type: text (text), citation (label, chapter, chapterTitle, quote, href, start, end, n; one from another of the reader's chats has origin, thread and messageId in place of href, start and end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: one stretch of the model's thinking, only as its provider returned it; the first has the seconds of all of it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning and tool calls in the order they happened, then text, citations, cards, problem."
 )]
 pub struct AiPart {
     pub r#type: AiPartType,
@@ -151,6 +151,10 @@ pub struct AiPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub n: Option<i64>,
+    #[wire(description = "The name the book gives the chapter a citation is from. Left out when it has none.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub chapter_title: Option<String>,
     #[wire(description = "The book's sentence before a citation's quote, in the same paragraph.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

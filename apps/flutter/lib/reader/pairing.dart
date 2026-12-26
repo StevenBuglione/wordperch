@@ -12,11 +12,14 @@ import 'devices/phone_devices.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'remote_screen.dart';
+import 'settings/pane.dart';
 
-class DevicesPage extends StatefulWidget {
+class DevicesPage extends StatefulWidget implements BroadSettings {
   const DevicesPage(this.session, {super.key, this.initialCode});
   final LibrarySession session;
   final String? initialCode;
+  @override
+  bool get broad => true;
   @override
   State<DevicesPage> createState() => _DevicesPage();
 }

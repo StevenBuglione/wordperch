@@ -174,6 +174,7 @@ source_checks() {
   step ratchet;       tools/dev/ratchet "${WORDPERCH_RATCHET_BASE:-HEAD^}"
   step contract;      cargo xtask contract --check
   step dart-client;   cargo xtask dart --check
+  step card-list;     cargo xtask cards --check
   # Every SQL statement written in the server's code prepares against a freshly migrated database (#270).
   step sql-statements; cargo xtask sql-check
 }

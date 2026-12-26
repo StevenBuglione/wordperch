@@ -1,23 +1,20 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/settings_map.dart';
 import '../../kit.dart';
-import '../../ui/clear_top.dart';
-import '../../ui/ground.dart';
-import '../../ui/top_middle.dart';
-import '../../ui/top_row.dart';
-import '../i18n/language.dart';
+import '../../ui/adaptive.dart';
 import '../navigation.dart';
-import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../settings/pane.dart';
 import '../settings/route.dart';
 import 'room.dart';
+import 'settings_find.dart';
 import 'steps.dart';
-import 'tabs.dart';
 
 typedef SettingsStart = ({
   SettingsRow row,
@@ -41,11 +38,6 @@ class WideSettings extends StatefulWidget {
   final ReaderLocation Function(SettingsRow row) place;
   final SettingsStart? start;
 
-  static ({double start, double width}) seat(double width, double letters) {
-    final room = _Room(width, letters);
-    return (start: room.start + room.list + room.gap, width: room.pane);
-  }
-
   @override
   State<WideSettings> createState() => _WideSettingsState();
 }
@@ -57,6 +49,9 @@ class _WideSettingsState extends State<WideSettings> {
   late SettingsRow _row = widget.start?.row ?? _first;
   Route<dynamic>? _top;
   bool _beside = false, _started = false;
+  final _seen = ValueNotifier<Rect?>(null);
+  final _search = TextEditingController();
+  Timer? _fade;
 
   @override
   void initState() {
@@ -74,6 +69,9 @@ class _WideSettingsState extends State<WideSettings> {
 
   @override
   void dispose() {
+    _fade?.cancel();
+    _seen.dispose();
+    _search.dispose();
     final steps = _steps;
     WidgetsBinding.instance.addPostFrameCallback((_) => steps.close());
     super.dispose();
@@ -96,23 +94,89 @@ class _WideSettingsState extends State<WideSettings> {
     return mounted && _steps.open.length < before;
   }
 
-  Future<void> _choose(SettingsRow row) async {
+  Future<void> _choose(SettingsRow row) async =>
+      await (await _turn(row))?.closed;
+
+  Future<({Future<void>? closed})?> _turn(SettingsRow row) async {
     if (_beside) {
       while (_steps.open.isNotEmpty && !(row == _row && !_deep)) {
-        if (!await _back()) return;
+        if (!await _back()) return null;
       }
-      if (row == _row && (_top != null || row == _first)) return;
+      if (row == _row && (_top != null || row == _first)) {
+        return (closed: null);
+      }
       if (row == _first) {
         setState(() => _row = row);
         _steps.outer?.current(widget.place(row));
-        return;
+        return (closed: null);
       }
     }
     final route = _route(row, still: _beside);
     _top = route;
     _row = row;
     _steps.quiet = _beside ? route : null;
-    await _pages.currentState?.push(route);
+    return (closed: _pages.currentState?.push(route));
+  }
+
+  Future<void> _reveal(FoundSetting found) async {
+    _fade?.cancel();
+    _seen.value = null;
+    if (await _turn(found.row) == null || !mounted) return;
+    if (found.above case final page?) {
+      unawaited(
+        _pages.currentState?.push(_detail(page(), found.location, still: true)),
+      );
+    }
+    if (found.setting case final setting?) await _point(setting);
+  }
+
+  Future<void> _point(PhoneSetting setting) async {
+    for (var tries = 0; tries < 30; tries++) {
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      if (!mounted) return;
+      final spot = _spot(ValueKey(setting));
+      if (spot == null || !spot.mounted) continue;
+      final around = context.findRenderObject();
+      Rect? place() => switch ((around, spot.findRenderObject())) {
+        (final RenderBox all, final RenderBox box) when box.hasSize =>
+          box.localToGlobal(Offset.zero, ancestor: all) & box.size,
+        _ => null,
+      };
+      final before = place();
+      if (before == null) continue;
+      final top = MediaQuery.paddingOf(context).top + 64;
+      final end = MediaQuery.sizeOf(context).height - 24;
+      if (before.top < top || before.bottom > end) {
+        await Scrollable.ensureVisible(
+          spot,
+          alignment: .3,
+          duration: motion(spot, 260),
+          curve: Curves.easeOutCubic,
+        );
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      if (!mounted || !spot.mounted) return;
+      _seen.value = place();
+      _fade = Timer(const Duration(milliseconds: 1600), () {
+        _seen.value = null;
+      });
+      return;
+    }
+  }
+
+  BuildContext? _spot(Key key) {
+    Element? found;
+    void look(Element one) {
+      if (found != null) return;
+      if (one.widget.key == key) {
+        found = one;
+        return;
+      }
+      one.visitChildren(look);
+    }
+
+    _pages.currentContext?.visitChildElements(look);
+    return found;
   }
 
   Route<void> _route(SettingsRow row, {required bool still}) =>
@@ -154,9 +218,20 @@ class _WideSettingsState extends State<WideSettings> {
 
   Widget _listed() => widget.list(_beside ? _row : null, _choose);
 
+  Future<void> _leave() async {
+    while (_deep) {
+      if (!await _back()) return;
+    }
+    if (mounted) await Navigator.maybePop(context);
+  }
+
+  static bool _splits(BuildContext context) =>
+      displayOf(context).roomy &&
+      MediaQuery.sizeOf(context).width - WideRoom.menuWidth(context) >= 470;
+
   @override
   Widget build(BuildContext context) {
-    _beside = _Room.of(context).beside;
+    _beside = _splits(context);
     return PopScope(
       canPop: !_deep,
       onPopInvokedWithResult: (popped, _) {
@@ -165,56 +240,86 @@ class _WideSettingsState extends State<WideSettings> {
         _steps.outer?.deferClose(back);
         unawaited(back);
       },
-      child: ReachTop(_laid, fades: false),
+      child: SettingsWays(
+        _leave,
+        _reveal,
+        _search,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _key,
+          child: _laid(context),
+        ),
+      ),
     );
   }
 
-  Widget _laid(BuildContext context, double status) {
-    final room = _Room.of(context);
-    final pane = SizedBox(
+  KeyEventResult _key(FocusNode _, KeyEvent event) {
+    if (!_beside ||
+        event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        _search.text.isEmpty) {
+      return KeyEventResult.ignored;
+    }
+    _search.clear();
+    return KeyEventResult.handled;
+  }
+
+  Widget _laid(BuildContext context) {
+    final screen = MediaQuery.of(context);
+    final status = math.max(screen.padding.top, PhoneChrome.statusOf(context));
+    final list = _beside ? WideRoom.menuWidth(context) + WideRoom.inset : 0.0;
+    final pane = KeyedSubtree(
       key: const ValueKey('page'),
-      width: room.pane,
       child: Semantics(
         container: true,
-        child: _pane(context, room.pane, status),
+        child: _pane(context, screen.size.width - list, status),
       ),
     );
     return Stack(
       fit: StackFit.expand,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(width: room.start),
-            if (_beside) ...[
-              SizedBox(width: room.list, child: _listed()),
-              SizedBox(width: room.gap),
-            ],
-            pane,
-          ],
-        ),
-        if (_beside && _shares(context))
-          PositionedDirectional(
-            top: status + 6,
-            end: room.start + _Room._edge,
-            child: const _Close(),
+        PositionedDirectional(
+          start: list,
+          end: 0,
+          top: 0,
+          bottom: 0,
+          child: FocusTraversalOrder(
+            order: const NumericFocusOrder(2),
+            child: FocusTraversalGroup(child: pane),
           ),
+        ),
+        if (_beside)
+          PositionedDirectional(
+            start: WideRoom.inset,
+            width: list - WideRoom.inset,
+            top: math.max(screen.padding.top, WideRoom.inset),
+            bottom: math.max(screen.padding.bottom, WideRoom.inset),
+            child: FocusTraversalOrder(
+              order: const NumericFocusOrder(1),
+              child: FocusTraversalGroup(child: _listed()),
+            ),
+          ),
+        Positioned.fill(child: _Pointer(_seen)),
       ],
     );
   }
 
   Widget _pane(BuildContext context, double width, double status) {
     final around = MediaQuery.of(context);
-    final tabs = TopMiddle.of(context) > 0 ? WideTabs.height + 6 : 0.0;
     return SettingsPane(
       clock: status,
       beside: _beside,
       top: _top,
+      width: width,
       child: MediaQuery(
         data: around.copyWith(
-          size: Size(math.max(600, width), around.size.height),
+          size: Size(
+            displayOf(context).roomy ? math.max(600, width) : width,
+            around.size.height,
+          ),
           padding: EdgeInsets.only(
-            top: status + tabs,
+            top: status,
             bottom: PhoneChrome.clearanceOf(context),
           ),
         ),
@@ -228,109 +333,97 @@ class _WideSettingsState extends State<WideSettings> {
   }
 }
 
-bool _shares(BuildContext context) => TopMiddle.of(context) > 0;
+class SettingsWays extends InheritedWidget {
+  const SettingsWays(
+    this.leave,
+    this.reveal,
+    this.search, {
+    required super.child,
+    super.key,
+  });
+  final Future<void> Function() leave;
+  final Future<void> Function(FoundSetting found) reveal;
+  final TextEditingController search;
 
-class _Close extends StatelessWidget {
-  const _Close();
+  static TextEditingController searchOf(BuildContext context) =>
+      _of(context)!.search;
+
+  static SettingsWays? _of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<SettingsWays>();
+
+  static void out(BuildContext context) =>
+      unawaited(_of(context)?.leave() ?? Navigator.maybePop(context));
+
+  static void show(BuildContext context, FoundSetting found) =>
+      unawaited(_of(context)?.reveal(found));
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    child: GlassSurface(
-      child: circle(
-        context.words.commonClose,
-        Icons.close_rounded,
-        () => Navigator.maybePop(
-          Navigator.of(context, rootNavigator: true).context,
-        ),
-        flat: true,
+  bool updateShouldNotify(SettingsWays old) => false;
+}
+
+class _Pointer extends StatelessWidget {
+  const _Pointer(this.seen);
+  final ValueListenable<Rect?> seen;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ValueListenableBuilder(
+      valueListenable: seen,
+      builder: (context, spot, _) => AnimatedSwitcher(
+        duration: motion(context, 260),
+        layoutBuilder: (now, before) =>
+            Stack(fit: StackFit.expand, children: [...before, ?now]),
+        child: spot == null
+            ? const SizedBox.expand()
+            : CustomPaint(
+                painter: _Glow(
+                  spot.inflate(3),
+                  GlassSurface.selection(context),
+                ),
+              ),
       ),
     ),
   );
 }
 
-class _Room {
-  const _Room._(this.start, this.list, this.gap, this.pane);
+class _Glow extends CustomPainter {
+  const _Glow(this.spot, this.color);
+  final Rect spot;
+  final Color color;
 
-  factory _Room.of(BuildContext context) => _Room(
-    MediaQuery.sizeOf(context).width,
-    MediaQuery.textScalerOf(context).scale(17) / 17,
-  );
-
-  factory _Room(double width, double letters) {
-    final free = width - 2 * WideRoom.side(width);
-    if (width < WideRoom.columns) {
-      final pane = math.min(free, column) + 2 * _edge;
-      return _Room._((width - pane) / 2, 0, 0, pane);
-    }
-    final scale = letters.clamp(1.0, 1.25);
-    final whole = math.min(free, _both);
-    final list = (whole * .3).clamp(280.0, 340.0) * scale;
-    return _Room._(
-      (width - whole) / 2 - _edge,
-      list + _edge,
-      _apart - _edge,
-      whole - list - _apart + 2 * _edge,
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = RSuperellipse.fromRectAndRadius(
+      spot,
+      const Radius.circular(20),
     );
+    canvas
+      ..drawRSuperellipse(shape, Paint()..color = color.withValues(alpha: .14))
+      ..drawRSuperellipse(
+        shape,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = color,
+      );
   }
 
-  static const column = 760.0, _both = 1130.0, _apart = 30.0, _edge = 16.0;
-  final double start, list, gap, pane;
-
-  bool get beside => list > 0;
+  @override
+  bool shouldRepaint(_Glow old) => old.spot != spot || old.color != color;
 }
 
-class _Root extends StatelessWidget {
+class _Root extends StatelessWidget implements BroadSettings {
   const _Root({required this.list, required this.page});
   final Widget Function() list;
   final Widget page;
 
   @override
-  Widget build(BuildContext context) =>
-      SettingsPane.of(context)?.beside ?? false ? page : list();
-}
-
-class SettingsIndex extends StatelessWidget {
-  const SettingsIndex(this.title, this.groups, {super.key});
-  final String title;
-  final List<Widget> groups;
+  bool get broad => switch (page) {
+    final BroadSettings page => page.broad,
+    _ => false,
+  };
 
   @override
-  Widget build(BuildContext context) {
-    final alone = SettingsPane.of(context);
-    final status = alone?.clock ?? PhoneChrome.statusOf(context);
-    return ToneGround(
-      Tones.of(context).canvas,
-      child: ClearTop(
-        clock: status,
-        child: ListView(
-          primary: false,
-          padding: EdgeInsetsDirectional.fromSTEB(
-            16,
-            status + 6,
-            alone == null ? 0 : 16,
-            PhoneChrome.clearanceOf(context) + 24,
-          ),
-          children: [
-            SizedBox(
-              height: TopRow.height(context),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: PhoneTitle(title, landscape: false),
-                    ),
-                  ),
-                  if (alone != null || !_shares(context)) const _Close(),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            ...groups,
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      SettingsPane.of(context)?.beside ?? false ? page : list();
 }

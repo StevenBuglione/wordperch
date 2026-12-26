@@ -30,6 +30,7 @@ client::trait Client::fn login (& self , username : & str , password : & str) ->
 client::trait Client::fn metadata (& self , key : & str , series : & str) -> impl Future < Output = Result < SeriesMetadata , Failure > > + Send
 client::trait Client::fn new (base : & str , ca : Option < & Path >) -> Result < Self , TrustError >
 client::trait Client::fn newest_series (& self , key : & str , page : u32 , size : u32 , filter : Option < Filter > ,) -> impl Future < Output = Result < SeriesPage , Failure > > + Send
+client::trait Client::fn part (& self , key : & str , chapter : & str , span : Span) -> impl Future < Output = Result < Part , Failure > > + Send
 client::trait Client::fn people (& self , key : & str) -> impl Future < Output = Result < Vec < PersonDetail > , Failure > > + Send
 client::trait Client::fn portrait (& self , key : & str , person : & str) -> impl Future < Output = Result < Cover , Failure > > + Send
 client::trait Client::fn progress (& self , key : & str , book : & str) -> impl Future < Output = Result < Option < ProgressLocator > , Failure > > + Send

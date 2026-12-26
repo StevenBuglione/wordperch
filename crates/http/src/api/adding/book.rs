@@ -59,7 +59,7 @@ fn wire(found: Details, editable: bool, asking: &str) -> t::AddedBookDetails {
             .fields
             .into_iter()
             .map(|field| t::AddedBookDetail {
-                editable: editable && field.editable,
+                editable,
                 source: source(&field.source, asking),
                 field: field.field,
                 value: field.value,

@@ -52,7 +52,6 @@ public class MainActivity extends FlutterActivity {
     private VoiceBridge voice;
     private AlertBridge alerts;
     private MethodChannel inbox;
-    private Runnable detachAccounts;
 
     @Override
     protected void onNewIntent(@NonNull Intent intent) {
@@ -131,8 +130,6 @@ public class MainActivity extends FlutterActivity {
         alerts = null;
         if (inbox != null) inbox.setMethodCallHandler(null);
         inbox = null;
-        if (detachAccounts != null) detachAccounts.run();
-        detachAccounts = null;
         super.cleanUpFlutterEngine(engine);
     }
 
@@ -164,7 +161,6 @@ public class MainActivity extends FlutterActivity {
         super.configureFlutterEngine(engine);
         DiagnosticsBridge.watch(getApplicationContext());
         diagnostics = new DiagnosticsBridge(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
-        detachAccounts = AccountPreview.attach(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
         dictation = new DictationBridge(this, engine.getDartExecutor().getBinaryMessenger());
         alerts = new AlertBridge(this, engine.getDartExecutor().getBinaryMessenger());
         inbox = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/inbox");

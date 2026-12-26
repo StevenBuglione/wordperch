@@ -1,8 +1,8 @@
 use serde_json::{Map, Value, json};
 
 use super::book::Excerpt;
+use super::cards::{CATALOG, fields};
 
-pub(super) const CATALOG: &str = "https://wordperch.app/a2ui/stage/1";
 const VERSION: &str = "1.0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,18 +31,6 @@ impl Kind {
         Self::ALL
             .into_iter()
             .find(|kind| kind.name().eq_ignore_ascii_case(name))
-    }
-
-    pub(super) const fn props(self) -> &'static [&'static str] {
-        match self {
-            Self::Passage => &["heading", "text", "quote", "lifted", "lit", "echo", "echoFrom"],
-            Self::Edge => &["title", "chapters", "people", "moments", "open", "left"],
-            Self::Ties => &["title", "nodes", "links", "focus", "shape", "blanks", "lit"],
-            Self::Place => &["line", "waters", "ways", "places", "people", "rise", "focus"],
-            Self::Count => &[
-                "line", "one", "many", "start", "every", "unit", "time", "end", "kept", "hidden", "control",
-            ],
-        }
     }
 }
 
@@ -97,10 +85,9 @@ impl Picture {
         let mut root = json!({"id": "root", "component": self.kind.name()});
         if let Some(root) = root.as_object_mut() {
             root.extend(
-                self.kind
-                    .props()
+                fields(self.kind)
                     .iter()
-                    .map(|key| ((*key).to_owned(), json!({"@path": format!("/{key}")}))),
+                    .map(|(key, _)| ((*key).to_owned(), json!({"@path": format!("/{key}")}))),
             );
         }
         root

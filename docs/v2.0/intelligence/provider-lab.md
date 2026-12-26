@@ -1,6 +1,6 @@
 # Developer sign-in checks
 
-For in-app account controls, see [Personal accounts](personal-accounts.md). These separate tools are for engineering checks only.
+For the accounts in the app, see [Personal accounts](personal-accounts.md). These separate tools are for engineering checks only.
 
 [Implementation record](implementation.md) · [Provider decisions](providers.md) · [Release checks](qualification.md)
 

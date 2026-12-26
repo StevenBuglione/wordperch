@@ -28,29 +28,44 @@ import 'looks_again.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
 import 'rereads.dart';
+import 'search/find_page.dart';
+import 'search/library_find.dart';
 import 'search_groups.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
 
 class LibraryGrid extends StatefulWidget {
   const LibraryGrid(this.session, this.open, {super.key, this.read})
-    : only = null;
+    : only = null,
+      seed = null,
+      frame = null;
   const LibraryGrid.only(
     this.session,
     this.open,
     String this.only, {
     super.key,
     this.read,
-  });
+  }) : seed = null,
+       frame = null;
+  const LibraryGrid.framed(
+    this.session,
+    this.open, {
+    required Widget Function(LibraryGridState grid) this.frame,
+    this.seed,
+    this.read,
+    super.key,
+  }) : only = null;
   final LibrarySession session;
   final BookAction open;
   final BookAction? read;
   final String? only;
+  final ShelfPage? seed;
+  final Widget Function(LibraryGridState grid)? frame;
   @override
-  State<LibraryGrid> createState() => _LibraryGrid();
+  State<LibraryGrid> createState() => LibraryGridState();
 }
 
-class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
+class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
   @override
   LibrarySession get source => widget.session;
   @override
@@ -94,8 +109,16 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   }
 
   final scroll = ScrollController();
+  late final find = widget.only == null
+      ? null
+      : LibraryFind(
+          widget.session,
+          within: FindIn.shelf(widget.only!),
+          list: scroll,
+        );
   late String status = widget.only ?? 'all';
   String sort = 'added';
+  bool aside = false;
   final pages = LoadedPages<CatalogBook>((book) => book.id);
   List<CatalogBook> get books => pages.items;
   Json? index;
@@ -110,16 +133,27 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     super.initState();
     scroll.addListener(more);
     unawaited(facets());
+    if (widget.seed case final seed?) {
+      pages.add(null, seed.books);
+      cursor = seed.cursor;
+      total = listed = seed.total;
+      counts = seed.counts;
+      syncing = seed.syncing;
+      arriving = seed.arriving;
+      return;
+    }
     unawaited(load());
   }
 
   @override
   void dispose() {
+    find?.dispose();
     scroll.dispose();
     super.dispose();
   }
 
   void more() {
+    if (aside || (find?.searching ?? false)) return;
     unawaited(renew());
     if (!loading &&
         problem == null &&
@@ -130,6 +164,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   }
 
   void refresh() {
+    find?.refresh();
     unawaited(facets());
     if (books.isEmpty) {
       reset();
@@ -243,7 +278,19 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     unawaited(load());
   }
 
-  Future<void> load({bool replace = false}) async {
+  void turn({String? status, String? sort}) {
+    if ((status ?? this.status) == this.status &&
+        (sort ?? this.sort) == this.sort) {
+      return;
+    }
+    this.status = status ?? this.status;
+    this.sort = sort ?? this.sort;
+    generation++;
+    renewing = false;
+    unawaited(load(replace: true, first: true));
+  }
+
+  Future<void> load({bool replace = false, bool first = false}) async {
     final version = generation;
     setState(() {
       loading = true;
@@ -285,7 +332,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
         );
         if (!mounted || generation != version) return;
         if (next == null) {
-          if (replace && shrinks(page)) {
+          if (replace && !first && shrinks(page)) {
             syncing = page.syncing;
             arriving = page.arriving;
             return;
@@ -303,8 +350,9 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
           break;
         }
         next = page.cursor;
-      } while (replace && next != null && read < books.length);
+      } while (replace && !first && next != null && read < books.length);
       if (replace) pages.clear();
+      if (first && scroll.hasClients) scroll.jumpTo(0);
       for (final (cursor, books) in replacement) {
         pages.add(cursor, books);
       }
@@ -343,6 +391,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   void choose(String id) {
     if (status == id) return;
     status = id;
+    find?.look(FindIn.shelf(id));
     reset();
   }
 
@@ -430,29 +479,34 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     arriving: widget.session.offline ? null : arriving,
     shown: (books.length, syncing?['done']),
     look: lookAgain,
-    child: Builder(builder: page),
+    child: widget.frame?.call(this) ?? Builder(builder: page),
   );
 
   Widget page(BuildContext context) {
     final d = displayOf(context);
     final inset = libraryInset(context);
     final w = context.words;
-    if (widget.only != null) {
+    if (find case final find?) {
+      final title = switch (status) {
+        'all' => w.libraryBooks,
+        'unread' => w.libraryUnreadShort,
+        'shelves' when d.mobile && !d.short => w.libraryCollections,
+        _ => libraryFilters(w)[status]!,
+      };
       return Subpage.flowing(
-        switch (status) {
-          'all' => w.libraryBooks,
-          'shelves' when d.mobile && !d.short => w.libraryCollections,
-          _ => libraryFilters(w)[status]!,
-        },
+        title,
         (context) => LibraryGround(
-          CustomScrollView(
-            controller: scroll,
+          FindPage(
+            widget.session,
+            find,
+            widget.open,
+            hint: findHint(w, find.within),
+            top: const HeadingRoom(),
+            bottom: const CollectionClearance(),
             slivers: [
-              const SliverToBoxAdapter(child: HeadingRoom()),
               SliverToBoxAdapter(child: gap(12)),
               results(d),
               footing(24),
-              const SliverToBoxAdapter(child: CollectionClearance()),
             ],
           ),
         ),

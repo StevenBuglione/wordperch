@@ -122,6 +122,7 @@ fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
     Part::Citation {
         label,
         chapter: at.chapter,
+        chapter_title: None,
         quote: Some(at.quote.to_owned()),
         before: at.before.map(str::to_owned),
         after: at.after.map(str::to_owned),

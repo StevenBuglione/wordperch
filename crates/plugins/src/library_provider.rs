@@ -12,17 +12,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use transport::Permit;
 pub(crate) use transport::Remote;
-use wordperch_library_provider_api::{ChangePage, ReadingList, ReadingListItem};
 
 use serde_json::Value;
 use tokio::sync::{Mutex, mpsc};
 use wasmtime::component::{Component, HasSelf, Linker};
 use wasmtime::{Engine, Store, StoreLimits, StoreLimitsBuilder, Trap, UpdateDeadline};
 use wordperch_library_provider_api::{
-    AgeLimit, BookListing, BookRef, Call, Capability, CatalogPage, ContentReceipt, ContentSink, Cover,
+    AgeLimit, BookListing, BookRef, Call, Capability, CatalogPage, ChangePage, ContentReceipt, ContentSink, Cover,
     LibraryCollection, LibraryFailure, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount,
-    PageRequest, Person, PersonDetail, ProgressLocator, SeriesFilter, SeriesListing, SeriesMetadata, SeriesPage,
-    SeriesRef,
+    PageRequest, Part, Person, PersonDetail, ProgressLocator, ReadingList, ReadingListItem, SeriesFilter,
+    SeriesListing, SeriesMetadata, SeriesPage, SeriesRef, Span,
 };
 
 use self::world::exports::wordperch::plugin::library_provider as wit;
@@ -196,7 +195,7 @@ impl WasmLibraryProvider {
             state.files.clear();
             let answer = answer.map_err(|error| failure(&error))?;
             if answer.is_ok()
-                && matches!(permit, Permit::Content(_, _))
+                && matches!(permit, Permit::Content(_, _) | Permit::Part(_, _))
                 && state.request.as_ref().is_some_and(|r| r.delivered.is_none())
             {
                 return Err(LibraryFailure::INCOMPLETE);
@@ -224,10 +223,6 @@ fn failure(error: &wasmtime::Error) -> LibraryFailure {
 }
 
 impl library_types::Host for State {}
-
-fn size(value: u32) -> i32 {
-    i32::try_from(value).unwrap_or(i32::MAX)
-}
 
 impl LibraryProvider for WasmLibraryProvider {
     fn kind(&self) -> &'static str {
@@ -289,7 +284,7 @@ impl LibraryProvider for WasmLibraryProvider {
 
     fn catalog<'a>(&'a self, link: &'a str, page: PageRequest) -> Call<'a, CatalogPage> {
         Box::pin(async move {
-            let (n, size) = (size(page.page), size(page.size));
+            let (n, size) = (mapping::size(page.page), mapping::size(page.size));
             let found = self
                 .run(link, Permit::Read, None, async |s, p, link| {
                     p.call_catalog(s, link, n, size).await
@@ -337,7 +332,7 @@ impl LibraryProvider for WasmLibraryProvider {
         filter: Option<&'a SeriesFilter>,
     ) -> Call<'a, SeriesPage> {
         Box::pin(async move {
-            let (n, size) = (size(page.page), size(page.size));
+            let (n, size) = (mapping::size(page.page), mapping::size(page.size));
             let filter = filter.map(|f| match f {
                 SeriesFilter::Author(id) => library_types::SeriesFilter::Author(id.clone()),
                 SeriesFilter::Collection(id) => library_types::SeriesFilter::Collection(id.clone()),
@@ -443,6 +438,10 @@ impl LibraryProvider for WasmLibraryProvider {
                 bytes: found.bytes,
             })
         })
+    }
+
+    fn part<'a>(&'a self, link: &'a str, book: &'a str, span: Span) -> Call<'a, Part> {
+        Box::pin(self.some_of(link, book, span))
     }
 
     fn content<'a>(

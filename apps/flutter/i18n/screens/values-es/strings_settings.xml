@@ -649,9 +649,6 @@
     <string name="settings_help_back_menu">Atrás o Menú</string>
     <string name="settings_help_play_pause">Reproducir/Pausa</string>
     <string name="settings_help_play_pause_note">En Enfoque, pausa o continúa.</string>
-    <string name="settings_chatgpt_connected">ChatGPT conectado</string>
-    <string name="settings_chatgpt_connected_note">Las solicitudes que cumplen los requisitos usan tu plan o tus créditos de ChatGPT. Puedes administrar el uso en los ajustes de ChatGPT. Esta vista previa solo conecta tu cuenta.</string>
-    <string name="settings_got_it">Entendido</string>
     <string name="settings_working">Procesando…</string>
     <string name="settings_kavita_auth_key">Auth Key de Kavita</string>
     <string name="settings_api_key">Clave de API</string>

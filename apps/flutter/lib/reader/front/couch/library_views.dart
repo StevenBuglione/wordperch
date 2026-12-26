@@ -5,6 +5,7 @@ import '../../../data/browse.dart';
 import '../../../ui/couch/side_list.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../search/library_find.dart';
 import '../library_shelf.dart';
 import 'book_feed.dart';
 
@@ -53,6 +54,7 @@ class LibraryContents {
     GenreView() => null,
   };
 
+  static const search = 'search';
   static const _everyGroup = 1 << 20;
   static const _fewest = 3, _most = 16;
 
@@ -101,6 +103,12 @@ class LibraryContents {
   List<SideItem> items(BuildContext context) {
     final words = context.words;
     return [
+      (
+        id: LibraryContents.search,
+        name: words.appTabSearch,
+        small: false,
+        heading: null,
+      ),
       for (final part in LibraryPart.values)
         if (has(PartView(part)))
           (
@@ -118,6 +126,15 @@ class LibraryContents {
         ),
     ];
   }
+
+  static FindIn? finds(LibraryView view) => switch (view) {
+    GenreView(:final name) => FindIn.shelf('all', genre: name),
+    PartView(:final part) => switch (part) {
+      LibraryPart.added => null,
+      LibraryPart.all => const FindIn.shelf('all'),
+      _ => FindIn.shelf(part.name),
+    },
+  };
 
   static BookFeed feed(LibrarySession session, LibraryView view) =>
       switch (view) {

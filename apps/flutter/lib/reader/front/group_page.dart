@@ -8,6 +8,7 @@ import '../library_session.dart';
 import '../page_top.dart';
 import '../rereads.dart';
 import '../shelves.dart';
+import '../wide/parts.dart';
 import 'author_page.dart';
 import 'couch/author.dart';
 import 'couch/look.dart';
@@ -46,6 +47,12 @@ class _FrontGroupState extends State<FrontGroup> with Rereads<FrontGroup> {
     if (now == language) return;
     language = now;
     unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(FrontGroup old) {
+    super.didUpdateWidget(old);
+    if (old.type != widget.type || old.id != widget.id) unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -89,8 +96,14 @@ class _FrontGroupState extends State<FrontGroup> with Rereads<FrontGroup> {
       widget.session,
       found,
       widget.open,
+      key: ValueKey(found.id),
     ),
-    final found? => AuthorFace(widget.session, found, widget.open),
+    final found? => AuthorFace(
+      widget.session,
+      found,
+      widget.open,
+      key: ValueKey(found.id),
+    ),
     null => ReachTop(
       heading: const GroupTop(''),
       (context, status) => Padding(
@@ -99,7 +112,7 @@ class _FrontGroupState extends State<FrontGroup> with Rereads<FrontGroup> {
           final error? => Notice(humanError(error), retry: _load),
           null => const SingleChildScrollView(
             physics: NeverScrollableScrollPhysics(),
-            child: FrontWaiting([84, 204, 232]),
+            child: WideRow(FrontWaiting([84, 204, 232])),
           ),
         },
       ),

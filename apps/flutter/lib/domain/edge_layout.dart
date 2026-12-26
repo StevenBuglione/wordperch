@@ -10,7 +10,6 @@ typedef EdgeMoment = ({
   double at,
   String quote,
 });
-typedef EdgeDeed = ({int chapter, String words});
 typedef EdgeRun = ({int first, int last, double at, double much});
 typedef EdgeSlice = ({int chapter, double from, double to});
 

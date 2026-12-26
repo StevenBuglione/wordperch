@@ -89,7 +89,7 @@ Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entr
 
 1. `cargo fmt --check`
 2. `xtask comments` and `tools/dev/ratchet`: no comments, no baseline grows and no coverage floor falls
-3. `xtask contract --check` and `xtask dart --check`
+3. `xtask contract --check`, `xtask dart --check` and `xtask cards --check`
 4. `xtask sql-check`: every SQL statement in the server's code is prepared against a freshly migrated database. In accounts, library and reading, which almost every request uses, it also refuses a statement SQLite would plan again on each call: a plain `prepare` or `query_row`, or a bound `LIMIT ?`. Write the limit into the statement. In every crate it runs each statement with and without the partial indexes, and refuses one that an index on a fixed value (`WHERE connection_id = 'native-folders'`) makes SQLite plan again because the same column is bound there: put that column in the index instead of a condition. A statement built at run time isn't seen by this. An exception needs a reason in `xtask/src/sql/allowed.rs`
 5. `clippy -D warnings`
 6. nextest, including the [architecture tests](rust-architecture.md)
@@ -138,6 +138,8 @@ The API contract is generated. Never edit `contracts/v2/setup.openapi.json` or `
 1. Change or add the wire types in `crates/contract/src/types/` and the operation in `crates/contract/src/operations/`. `#[wire(description = "...")]` gives a type or field its description. `#[wire(...)]` also adds what serde can't say: `optional`, `nullable`, `format`, `pattern`, lengths, ranges, `default`, or a whole `schema = "..."` for a shape the derive doesn't model. A paired display's access goes in the operation's `display` field.
 2. Run `tools/dev/cargo xtask contract` to write the contract, then `tools/dev/cargo xtask dart` to write the Dart client.
 3. `tools/dev/rust-gate` checks both files byte for byte.
+
+The cards an answer can show have a list of their own, `contracts/cards/stage.v1.json`. After changing it, run `tools/dev/cargo xtask cards`. See [the five kinds](../v2.0/intelligence/live-stage.md#the-five-kinds).
 
 The Dart client has three parts:
 - `operations.g.dart`: the `Operation` table, `forDisplay`, `operationFor` and the `WebSocketRoute` paths.

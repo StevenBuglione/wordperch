@@ -34,6 +34,7 @@ import '../data/offline/kept_covers.dart';
 import '../data/offline/notes.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
+import '../data/offline/sound_carrier.dart';
 import '../data/offline/sound_files.dart';
 import '../data/offline/storage.dart';
 import '../data/quiet_questions.dart';
@@ -104,6 +105,7 @@ class LibrarySession extends ChangeNotifier {
         reader.id,
         allowed: !offline && reader.permissions['download'] != false,
         sounds: deviceSounds(),
+        carrier: deviceCarrier(),
       );
       if (!offline) {
         cancelReconnect = store.listen((key) {
@@ -222,6 +224,8 @@ class LibrarySession extends ChangeNotifier {
   final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook;
+  ValueChanged<String>? searchFor;
+  bool Function()? endFind;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
   void Function(RemoteNow tv)? takeHanded;
   void Function(HeardBook book)? playRecording;
