@@ -212,8 +212,9 @@ class _Said extends StatelessWidget {
   final double width, lift;
 
   static const _shade = [
-    Color(0xeb000000),
-    Color(0xb8000000),
+    Color(0xf5000000),
+    Color(0xf0000000),
+    Color(0x99000000),
     Color(0x00000000),
   ];
 
@@ -227,7 +228,12 @@ class _Said extends StatelessWidget {
             alignment: Alignment.bottomCenter,
             child: Container(
               width: double.infinity,
-              padding: EdgeInsets.fromLTRB(12, 64, 12, width * .07 + lift),
+              padding: EdgeInsets.fromLTRB(
+                12,
+                width * .5,
+                12,
+                width * .07 + lift,
+              ),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
@@ -236,7 +242,7 @@ class _Said extends StatelessWidget {
                     for (final color in _shade)
                       color.withValues(alpha: color.a * shown),
                   ],
-                  stops: const [.1, .5, 1],
+                  stops: const [0, .4, .66, 1],
                 ),
               ),
               child: text(
