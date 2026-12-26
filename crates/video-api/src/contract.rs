@@ -8,7 +8,11 @@ mod watch;
 
 pub use shelf::Lab;
 use shelf::{Bench, clip, film, typed};
-pub use watch::*;
+pub use watch::{
+    a_film_tells_what_is_in_its_file, a_folder_can_be_kept_from_a_reader,
+    a_place_outlives_the_plugin_that_had_the_film, films_and_series_stand_in_order_for_who_may_watch,
+    the_next_episode_follows_the_last_one,
+};
 
 use crate::{Ages, Changes, GROWN_UP, Relation, Saved, Subject};
 

@@ -162,17 +162,17 @@
       "category": "OTHER",
       "icon": "film",
       "name": "Video files",
-      "summary": "Trailers for the films made from your books",
+      "summary": "Your films and series, and the trailers of the films made from your books",
       "gets": [
         "Trailers from folders on your server, on the TV's Home",
-        "Your own films, ready to link to their books"
+        "Films and series to watch on your phone, tablet and TV"
       ],
       "know": [
         "It finds MP4, M4V, MOV, WebM and MKV files. MP4 plays everywhere.",
-        "Name a film's folder like Tide (2020) and put trailer.mp4 inside."
+        "Name a film's folder like Tide (2020) and put trailer.mp4, poster.jpg and fanart.jpg inside. An .nfo file adds what it is about."
       ],
       "sees": [
-        "The names of the files in the folders you choose. It can't change them, and nothing leaves your server."
+        "The names of the files in the folders you choose, and what .nfo files beside your films say. It can't change them, and nothing leaves your server."
       ]
     },
     {

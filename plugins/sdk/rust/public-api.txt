@@ -106,14 +106,29 @@ contract::reading_assistant::fn the_passage_is_never_kept < P : Plugin + Default
 contract::video::fn a_file_that_is_gone_is_told < P : Plugin + Video + VideoFile + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::video::fn a_restart_changes_no_id < P : Plugin + Video + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::video::fn an_unknown_item_is_left_out < P : Plugin + Video + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::video::fn details_are_about_what_was_asked < P > (host : fn () -> TestHost < P >) -> Checked where P : Plugin + Video + VideoDetails + Default ,
 contract::video::fn every_file_can_be_opened < P : Plugin + Video + VideoFile + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::video::fn every_item_can_be_shown < P : Plugin + Video + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::video::fn every_picture_can_be_opened < P > (host : fn () -> TestHost < P >) -> Checked where P : Plugin + Video + VideoArtwork + Default ,
 contract::video::fn the_manifest_declares_it < P : Plugin + Video + Default > (host : fn () -> TestHost < P >) -> Checked
+draft::video::artwork::const fn exported < T : exports :: Guest > ()
+draft::video::artwork::impl < T : Exports >T : exports :: Guest
+draft::video::artwork::impl < T : Exports >T::fn artwork (ids : Vec < String >) -> Result < Vec < Drawn > , VideoFailure >
+draft::video::artwork::pub use exports :: { Drawn , Picture , PictureKind , PicturePlace } ;
+draft::video::artwork::trait VideoArtwork
+draft::video::artwork::trait VideoArtwork::fn artwork (& self , ids : & [String]) -> Result < Vec < Drawn > , VideoFailure >
 draft::video::const FILE: & str
 draft::video::const LONGEST_ID: usize
+draft::video::const LONGEST_SUMMARY: usize
 draft::video::const LONGEST_TITLE: usize
 draft::video::const MOST_ITEMS: usize
 draft::video::const MOST_LISTED: usize
+draft::video::details::const fn exported < T : exports :: Guest > ()
+draft::video::details::impl < T : Exports >T : exports :: Guest
+draft::video::details::impl < T : Exports >T::fn details (ids : Vec < String >) -> Result < Vec < Description > , VideoFailure >
+draft::video::details::pub use exports :: Description ;
+draft::video::details::trait VideoDetails
+draft::video::details::trait VideoDetails::fn details (& self , ids : & [String]) -> Result < Vec < Description > , VideoFailure >
 draft::video::file::const fn exported < T : exports :: Guest > ()
 draft::video::file::impl < T : Exports >T : exports :: Guest
 draft::video::file::impl < T : Exports >T::fn file (item : String , version : String) -> Result < FilePlace , VideoFailure >
@@ -131,6 +146,8 @@ draft::video::listing::trait Video
 draft::video::listing::trait Video::fn catalogue (& self , after : Option < & str >) -> Result < Listing , VideoFailure >
 draft::video::listing::trait Video::fn items (& self , ids : & [String]) -> Result < Vec < Item > , VideoFailure >
 draft::video::listing::trait Video::fn sections (& self) -> Result < Vec < Section > , VideoFailure >
+draft::video::pub use artwork :: { Drawn , Picture , PictureKind , PicturePlace , VideoArtwork } ;
+draft::video::pub use details :: { Description , VideoDetails } ;
 draft::video::pub use file :: VideoFile ;
 draft::video::pub use listing :: bindings :: wordperch :: draft :: video_types :: { ClipKind , FilePlace , Identifier , Item , Kind , Section , Version , VideoFailure , } ;
 draft::video::pub use listing :: { Listed , Listing , Video } ;
@@ -177,7 +194,9 @@ folders::pub use bindings :: wordperch :: plugin :: folders :: { Entry , Folder 
 macro __background_music_part
 macro __contract_tests
 macro __export_music
+macro __export_video
 macro __facts_tests
+macro __video_part_contract
 macro background_music_contract
 macro backup_storage_contract
 macro export
@@ -247,7 +266,7 @@ manifest::pub use protocol :: { Guard , Protocol } ;
 manifest::pub use supply :: { LibrarySource , ProgramSignIn , Source , Supply , SupplyLimits } ;
 manifest::pub use terminal :: { OwnerOnly , Phrases , StatusReport , Terminal } ;
 manifest::pub use thinking :: Thinking ;
-manifest::pub use video :: { DRAFT , VideoSpec , VideoWay } ;
+manifest::pub use video :: { DRAFT , VideoPart , VideoSpec , VideoWay } ;
 manifest::pub use voice :: { ACTIONS , AgentName , MODEL_SETTING , VoiceName , VoiceSpec } ;
 media::# [derive (Debug)] pub struct Media { length : Option < u64 > , before : u64 , ended : bool , incoming : Incoming , }
 media::fn open (path : & str , offset : u64) -> Result < Media , ServiceError >

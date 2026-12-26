@@ -257,6 +257,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_re_to_sa(registry);
     register_se_to_sp(registry);
     books::catch_up::register(registry);
+    books::study::register(registry);
     books::test_me::register(registry);
     books::chapter_question::register(registry);
     books::register_words(registry);
@@ -465,7 +466,6 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginRegistryList>();
     registry.include::<PluginRegistryListing>();
     registry.include::<PluginStatus>();
-    registry.include::<PreparedStudy>();
     registry.include::<ProviderDescriptor>();
     registry.include::<ProviderId>();
     registry.include::<PushConfig>();
@@ -583,15 +583,7 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
 
 fn register_sr_to_wo(registry: &mut crate::wire::Registry) {
     registry.include::<StatsPeriod>();
-    registry.include::<StudyBlock>();
-    registry.include::<StudyCost>();
     registry.include::<StudyOperation>();
-    registry.include::<StudyPage>();
-    registry.include::<StudyRecord>();
-    registry.include::<StudyRequest>();
-    registry.include::<StudyRun>();
-    registry.include::<StudySave>();
-    registry.include::<StudySource>();
     registry.include::<Suggestion>();
     registry.include::<SuggestionFields>();
     registry.include::<Suggestions>();

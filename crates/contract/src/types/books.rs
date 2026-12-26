@@ -3,7 +3,7 @@ mod ask;
 pub(super) mod catch_up;
 pub(super) mod chapter_question;
 mod printed;
-mod study;
+pub(super) mod study;
 pub(super) mod test_me;
 mod words;
 mod xray;

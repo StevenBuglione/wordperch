@@ -383,3 +383,15 @@ pub struct TrialChoice {
     pub id: String,
     pub label: String,
 }
+
+pub(in crate::types) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<PreparedStudy>();
+    registry.include::<StudyBlock>();
+    registry.include::<StudyCost>();
+    registry.include::<StudyPage>();
+    registry.include::<StudyRecord>();
+    registry.include::<StudyRequest>();
+    registry.include::<StudyRun>();
+    registry.include::<StudySave>();
+    registry.include::<StudySource>();
+}

@@ -181,12 +181,17 @@ async fn video_files_comes_from_the_plugins_page_and_leaves_the_same_way() {
     wordperch_plugins::reviewed::set_developer(&home.lab.store, false).unwrap();
     home.put("Films/Tide (2020)/Tide (2020).mp4", FILM);
     home.put("Films/Tide (2020)/trailer.mp4", TRAILER);
+    home.put("Films/Tide (2020)/poster.jpg", b"a drawn poster");
+    home.put(
+        "Films/Tide (2020)/movie.nfo",
+        b"<movie><plot>A keeper waits.</plot></movie>",
+    );
     home.put("Films/Vale (2018)/Vale (2018)-trailer.mp4", TRAILER);
     let market = plugins_page(&home);
     assert_eq!(state(&market).await, MarketplaceState::Get);
     let wanted = MarketplaceGet {
         receipt: None,
-        version: "1.0.0".to_owned(),
+        version: "1.1.0".to_owned(),
         permissions: vec!["folders:read".to_owned(), "storage".to_owned()],
         registry: None,
         terms: None,
@@ -198,7 +203,8 @@ async fn video_files_comes_from_the_plugins_page_and_leaves_the_same_way() {
 
     home.lab.host.choose_folder(FILES, "Films").unwrap();
     settled_of(&home, FILES, 3).await;
-    let found = items(&*of(&home, FILES).unwrap().source).await;
+    let source = of(&home, FILES).unwrap().source;
+    let found = items(&*source).await;
     let named = |title: &str| {
         let film = found.iter().find(|item| item.kind == Kind::Film && item.title == title);
         film.unwrap().id.clone()
@@ -208,6 +214,13 @@ async fn video_files_comes_from_the_plugins_page_and_leaves_the_same_way() {
         let mut clips = found.iter().filter(|item| item.parent.as_ref() == Some(&film));
         assert_eq!(clips.next().unwrap().clip, Some(ClipKind::Trailer), "{title}");
     }
+
+    let tide = [named("Tide")];
+    let told = source.details(&tide).await.unwrap();
+    assert_eq!(told[0].summary.as_deref(), Some("A keeper waits."));
+    let drawn = source.artwork(&tide).await.unwrap();
+    assert_eq!(drawn[0].pictures[0].kind, PictureKind::Poster);
+    assert_eq!(drawn[0].pictures[0].place.path, "Tide (2020)/poster.jpg");
 
     home.lab.host.set_enabled(FILES, false).await.unwrap();
     assert!(of(&home, FILES).is_none(), "turned off");
