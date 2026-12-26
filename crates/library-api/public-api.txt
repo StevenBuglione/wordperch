@@ -84,6 +84,7 @@ catalog::states::trait States< D : Db >::fn minutes_for (chars : i64) -> i32
 catalog::states::trait States< D : Db >::fn only_chapter (db : & D :: Conn , connection : & str , book : & str) -> Result < Option < String > , D :: Error >
 catalog::states::trait States< D : Db >::fn opened (db : & D :: Conn , principal : & str) -> Result < Vec < (String , i64) > , D :: Error >
 catalog::states::trait States< D : Db >::fn position (db : & D :: Conn , edition : & str , href : Option < & str > , offset : i32) -> Result < Position , D :: Error >
+catalog::states::trait States< D : Db >::fn reading_state (db : & D :: Conn , principal : & str , book : & str) -> Result < Option < BookState > , D :: Error >
 catalog::states::trait States< D : Db >::fn reading_states (db : & D :: Conn , principal : & str) -> Result < HashMap < String , BookState > , D :: Error >
 catalog::states::trait States< D : Db >::fn reading_states_ordered (db : & D :: Conn , principal : & str) -> Result < OrderedStates , D :: Error >
 catalog::states::trait States< D : Db >::fn section_words (db : & D :: Conn , edition : & str) -> Result < Vec < SectionWords > , D :: Error >
