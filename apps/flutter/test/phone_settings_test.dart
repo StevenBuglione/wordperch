@@ -17,6 +17,7 @@ const pageFiles = {
   SettingsRow.account: [
     '$settings/phone_account_page.dart',
     '$settings/phone_data.dart',
+    'lib/reader/account_advanced.dart',
   ],
   SettingsRow.theme: ['$settings/phone_theme.dart'],
   SettingsRow.intelligence: ['$settings/phone_ai.dart'],
@@ -24,6 +25,13 @@ const pageFiles = {
   SettingsRow.library: ['$settings/phone_library.dart'],
   SettingsRow.help: ['$settings/phone_help.dart', '$settings/diagnostics.dart'],
 };
+
+const wide = 'lib/reader/wide';
+const wideFiles = {
+  SettingsRow.account: ['$wide/settings_account.dart'],
+  SettingsRow.theme: ['$wide/settings_theme.dart'],
+};
+const searchFile = '$wide/settings_find.dart';
 
 const placeFiles = {
   OwnerPlace.overview: [
@@ -186,18 +194,27 @@ void main() {
   });
 
   test('every setting is mounted once, on the page of its own row', () {
-    final mounted = <String, List<String>>{};
+    final mounted = <String, Set<String>>{};
     for (final path in readerSources()) {
+      if (path == searchFile) continue;
       for (final use in RegExp(
         r'PhoneSetting\.(\w+)',
       ).allMatches(source(path))) {
-        (mounted[use[1]!] ??= []).add(path);
+        (mounted[use[1]!] ??= {}).add(path);
       }
     }
     for (final setting in PhoneSetting.values) {
-      final places = mounted[setting.name] ?? const [];
+      final (large, places) = (
+        mounted[setting.name]?.where((path) => path.startsWith(wide)) ??
+            const <String>[],
+        mounted[setting.name]?.where((path) => !path.startsWith(wide)) ??
+            const <String>[],
+      );
       expect(places, hasLength(1), reason: setting.name);
       expect(pageFiles[setting.row], contains(places.single));
+      for (final path in large) {
+        expect(wideFiles[setting.row], contains(path), reason: setting.name);
+      }
     }
   });
 

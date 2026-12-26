@@ -15,6 +15,7 @@ import 'kept_shelf.dart';
 import 'picture_keeper.dart';
 import 'saved_books.dart';
 import 'saved_copy.dart';
+import 'sound_carrier.dart';
 import 'sound_files.dart';
 import 'sound_keeper.dart';
 
@@ -30,10 +31,16 @@ class Downloads {
     required this.allowed,
     Network? network,
     SoundFiles? sounds,
+    SoundCarrier? carrier,
   }) : network = network ?? Network() {
     if (sounds != null) {
       final kept = KeptRecordings(books.store, sounds, books.owner);
-      keeper = SoundKeeper(kept, KeptShelf(api, reader, kept), this.network);
+      keeper = SoundKeeper(
+        kept,
+        KeptShelf(api, reader, kept),
+        this.network,
+        carrier: carrier,
+      );
     }
   }
   final Network network;

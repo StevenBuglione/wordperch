@@ -9210,5 +9210,221 @@
   "wideShortcutFilter": {
     "en": "Search on this page",
     "es": "Buscar en esta página"
+  },
+  "wideSettingsLeave": {
+    "en": "Back to your books",
+    "es": "Volver a tus libros"
+  },
+  "wideSettingsFind": {
+    "en": "Find a setting",
+    "es": "Buscar un ajuste"
+  },
+  "wideSettingsNone": {
+    "en": "No setting is called “%1$s”.",
+    "es": "Ningún ajuste se llama «%1$s»."
+  },
+  "wideThemePreviewTitle": {
+    "en": "The Harbour Lamps",
+    "es": "Las luces del puerto"
+  },
+  "wideThemePreviewPage": {
+    "en": "The harbour lamps came on one by one, and the boats rocked at their ropes. Nell counted them from the kitchen window, as she had every evening since the ferry stopped running.\n\nTonight there was one lamp too many.\n\nShe put on her father’s coat, the one with the torn pocket, and went down the hill without a light of her own. The tide was out. Somebody had left a small boat on the stones, and in it lay a book, wrapped in oilcloth and quite dry.\n\nInside the cover was her name, in a hand she knew, and a date that had not come yet.",
+    "es": "Las luces del puerto se encendieron una a una y las barcas se mecían en sus amarras. Nell las contaba desde la ventana de la cocina, como cada tarde desde que el ferri dejó de pasar.\n\nEsta noche había una luz de más.\n\nSe puso el abrigo de su padre, el del bolsillo roto, y bajó la cuesta sin llevar luz. La marea estaba baja. Alguien había dejado una barca pequeña sobre las piedras, y dentro había un libro envuelto en hule y completamente seco.\n\nEn la cubierta estaba su nombre, con una letra que conocía, y una fecha que aún no había llegado."
+  },
+  "wideAccountPasswordNote": {
+    "en": "For this account on any device",
+    "es": "Para esta cuenta en cualquier dispositivo"
+  },
+  "wideAccountPasskeysNote": {
+    "en": "Sign in with your face, finger or screen lock",
+    "es": "Entra con tu cara, tu huella o el bloqueo de pantalla"
+  },
+  "wideAccountChange": {
+    "en": "Change",
+    "es": "Cambiar"
+  },
+  "wideAccountManage": {
+    "en": "Manage",
+    "es": "Gestionar"
+  },
+  "wideAccountEverywhereNote": {
+    "en": "Leaves every phone, TV and browser",
+    "es": "Cierra la sesión en todos los teléfonos, teles y navegadores"
+  },
+  "wideAccountDataNote": {
+    "en": "Export, import, forget a book or delete",
+    "es": "Exporta, importa, olvida un libro o borra"
+  },
+  "wideAccountAdvancedNote": {
+    "en": "Automations and your scripts",
+    "es": "Automatizaciones y tus scripts"
+  },
+  "wideServerMore": {
+    "en": "%1$s more to look at",
+    "es": "%1$s cosas más por revisar"
+  },
+  "wideFindAccount": {
+    "en": "password, sign in, log in, log out, name, profile, user, my data, export, delete, import",
+    "es": "contraseña, iniciar sesión, entrar, salir, nombre, perfil, usuario, mis datos, exportar, borrar, importar"
+  },
+  "wideFindInbox": {
+    "en": "messages, mail, news, replies",
+    "es": "mensajes, correo, novedades, respuestas"
+  },
+  "wideFindActivity": {
+    "en": "statistics, time read, streak, goals, history, minutes",
+    "es": "estadísticas, tiempo leído, racha, metas, historial, minutos"
+  },
+  "wideFindAiActivity": {
+    "en": "history, usage, tasks, questions",
+    "es": "historial, uso, tareas, preguntas"
+  },
+  "wideFindTheme": {
+    "en": "dark mode, light mode, night, colors, colours, white, black, contrast, bigger letters, font, accessibility, appearance, language",
+    "es": "modo oscuro, modo claro, noche, colores, blanco, negro, contraste, letra más grande, fuente, accesibilidad, apariencia, idioma"
+  },
+  "wideFindAi": {
+    "en": "artificial intelligence, assistant, chat, Claude, ChatGPT, OpenRouter, talk, speak, live voice",
+    "es": "inteligencia artificial, asistente, chat, Claude, ChatGPT, OpenRouter, hablar, voz en directo"
+  },
+  "wideFindDevices": {
+    "en": "phone, tablet, TV, computer, browser, connect, pair, code",
+    "es": "teléfono, tableta, tele, televisor, ordenador, navegador, conectar, vincular, código"
+  },
+  "wideFindNotifications": {
+    "en": "alerts, reminder, new books, sounds, quiet, push",
+    "es": "avisos, recordatorio, libros nuevos, sonidos, silencio"
+  },
+  "wideFindLibrary": {
+    "en": "books, offline, saved, storage, Kavita, OPDS, Kindle, KOReader, plugins",
+    "es": "libros, sin conexión, guardados, espacio, Kavita, OPDS, Kindle, KOReader, complementos"
+  },
+  "wideFindServer": {
+    "en": "admin, administration, manage, setup, household",
+    "es": "administrador, administración, gestionar, configuración, casa"
+  },
+  "wideFindHelp": {
+    "en": "support, contact, question, version, about, shortcuts, licenses",
+    "es": "soporte, contacto, pregunta, versión, acerca de, atajos, licencias"
+  },
+  "wideFindPeople": {
+    "en": "users, readers, invite, family, permissions, accounts",
+    "es": "usuarios, lectores, invitar, familia, permisos, cuentas"
+  },
+  "wideFindLibraries": {
+    "en": "books, folders, add books, authors, upload, covers",
+    "es": "libros, carpetas, añadir libros, autores, subir, portadas"
+  },
+  "wideFindBackups": {
+    "en": "save, copy, restore, recovery",
+    "es": "guardar, copia, restaurar, recuperación"
+  },
+  "wideFindUpdates": {
+    "en": "version, upgrade, new",
+    "es": "versión, actualizar, nueva"
+  },
+  "wideFindProblems": {
+    "en": "errors, log, broken, diagnostics",
+    "es": "errores, registro, roto, diagnóstico"
+  },
+  "wideFindAddress": {
+    "en": "https, link, internet, Tailscale, outside, domain",
+    "es": "https, enlace, internet, Tailscale, fuera de casa, dominio"
+  },
+  "wideAccountQuestions": {
+    "en": "Questions",
+    "es": "Preguntas"
+  },
+  "wideAdminOffer": {
+    "en": "Open without a code next time",
+    "es": "Abrir sin código la próxima vez"
+  },
+  "wideAiAllAccounts": {
+    "en": "All AI accounts",
+    "es": "Todas las cuentas de IA"
+  },
+  "wideVoiceChoose": {
+    "en": "Choose a voice",
+    "es": "Elegir una voz"
+  },
+  "wideModelPicked": {
+    "en": "%1$s, picked for you",
+    "es": "%1$s, elegido para ti"
+  },
+  "wideNewsBook": {
+    "en": "The Harbour Lamps is in your library",
+    "es": "Las luces del puerto está en tu biblioteca"
+  },
+  "wideNewsGuide": {
+    "en": "The guide to The Harbour Lamps is ready",
+    "es": "La guía de Las luces del puerto está lista"
+  },
+  "wideNewsReply": {
+    "en": "I added the book you asked for",
+    "es": "He añadido el libro que pediste"
+  },
+  "wideNewsReminder": {
+    "en": "Time for a few pages?",
+    "es": "¿Lees unas páginas?"
+  },
+  "wideLibrariesNote": {
+    "en": "Where your books come from",
+    "es": "De dónde vienen tus libros"
+  },
+  "wideKavitaNote": {
+    "en": "Sign in to see your Kavita books here",
+    "es": "Entra para ver aquí tus libros de Kavita"
+  },
+  "wideAppsNote": {
+    "en": "Read your books in another app",
+    "es": "Lee tus libros en otra aplicación"
+  },
+  "widePluginsNote": {
+    "en": "What plugins may see of yours",
+    "es": "Qué pueden ver de ti los complementos"
+  },
+  "wideSavedSize": {
+    "en": "%1$s on this device",
+    "es": "%1$s en este dispositivo"
+  },
+  "wideSavedNone": {
+    "en": "None on this device yet",
+    "es": "Ninguno en este dispositivo todavía"
+  },
+  "widePluginUpdates": {
+    "en": "Updates ready: %1$d",
+    "es": "Actualizaciones listas: %1$d"
+  },
+  "widePluginUpdatesSee": {
+    "en": "See updates",
+    "es": "Ver actualizaciones"
+  },
+  "wideAiConnected": {
+    "en": "Connected",
+    "es": "Conectada"
+  },
+  "wideAiOther": {
+    "en": "A different account is connected",
+    "es": "Hay otra cuenta conectada"
+  },
+  "wideAiAgain": {
+    "en": "Sign in again",
+    "es": "Vuelve a iniciar sesión"
+  },
+  "wideAiKey": {
+    "en": "Replace the key",
+    "es": "Cambia la clave"
+  },
+  "wideAiOut": {
+    "en": "Not connected",
+    "es": "Sin conectar"
+  },
+  "wideAiNotYours": {
+    "en": "Not available to this reader",
+    "es": "No disponible para este lector"
+  },
+  "wideAiUnavailable": {
+    "en": "Unavailable",
+    "es": "No disponible"
   }
 }

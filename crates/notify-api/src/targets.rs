@@ -37,9 +37,12 @@ pub struct Chapter {
     pub href: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub number: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Highlight {
     pub id: String,
     pub quote: String,
@@ -47,6 +50,8 @@ pub struct Highlight {
     pub href: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -59,7 +64,7 @@ pub struct Quiz {
 pub struct Note {
     pub quote: String,
     pub body: String,
-    pub chapter: Option<i32>,
+    pub chapter: Option<String>,
 }
 
 pub trait Targets<D: Db> {

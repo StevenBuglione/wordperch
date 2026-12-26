@@ -20,6 +20,7 @@ use wordperch_store::Error;
 use super::super::Api;
 use super::super::account::{Call, Stop, id_in};
 use super::super::ask::Turned;
+use super::super::chapter_names;
 use super::super::reading::param;
 use super::super::support::private;
 use super::connected::connected;
@@ -100,13 +101,17 @@ pub(super) async fn thread_route<S: Services>(
     let (reader, _) = early_reader(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let ids = account_ids(api, &reader).await?;
-    let page = on_threads(api, move |t| {
+    let asking = reader.clone();
+    let mut page = on_threads(api, move |t| {
         let store = t.tasks().store();
         let mut page = store.read(|db| t.page(db, &reader, &id, &accounts::<S>(reader.clone(), ids.clone())))?;
         space::name_sources::<S>(store, &reader, page.thread.book.as_deref(), &mut page.messages)?;
         Ok(page)
     })
     .await?;
+    if let Some(book) = &page.thread.book {
+        chapter_names::citations(api, &asking, book, &mut page.messages).await;
+    }
     Ok(reply(&page))
 }
 

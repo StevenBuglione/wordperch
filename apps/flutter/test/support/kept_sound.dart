@@ -5,6 +5,7 @@ import 'package:wordperch_playground/data/network.dart';
 import 'package:wordperch_playground/data/offline/book_files.dart';
 import 'package:wordperch_playground/data/offline/downloads.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
+import 'package:wordperch_playground/data/offline/sound_carrier.dart';
 import 'package:wordperch_playground/data/offline/sound_files.dart';
 import 'package:wordperch_playground/data/offline/sound_keeper.dart';
 
@@ -93,14 +94,19 @@ final heardBook = CatalogBook.fromJson({
 });
 
 class ListeningPhone {
-  ListeningPhone(this.server, {MemoryStore? store, SoundFiles? sounds})
-    : store = store ?? MemoryStore(),
-      sounds = sounds ?? MemorySounds() {
+  ListeningPhone(
+    this.server, {
+    MemoryStore? store,
+    SoundFiles? sounds,
+    this.carrier,
+  }) : store = store ?? MemoryStore(),
+       sounds = sounds ?? MemorySounds() {
     this.store.data['notes.lastReader'] = 'alice';
   }
   final AudiobookServer server;
   final MemoryStore store;
   final SoundFiles sounds;
+  final SoundCarrier? carrier;
   bool gone = false;
   final network = FakeNetwork();
   late final Downloads downloads = _made();
@@ -122,6 +128,7 @@ class ListeningPhone {
       network,
       piece: 400,
       waits: const [1],
+      carrier: carrier,
     );
     return made;
   }
