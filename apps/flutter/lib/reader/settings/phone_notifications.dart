@@ -41,10 +41,14 @@ class PhoneNotificationsPage extends StatelessWidget {
               await session.alerts.changed(changed);
               return changed;
             });
+        final phone = switch (session.alerts.device) {
+          final device? => device.form == 'phone',
+          null => !displayOf(context).roomy,
+        };
         Widget news(PhoneSetting setting, String key, String label) =>
             PhoneToggle(
               label,
-              alerts(values[key]),
+              alerts(values[key], phone: phone),
               (on) => save(key, alertRoute(on: on), alerting: on),
               key: ValueKey(setting),
             );

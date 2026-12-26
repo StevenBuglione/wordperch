@@ -4296,8 +4296,8 @@
     "es": "Recordatorio diario de lectura"
   },
   "phoneNewsNote": {
-    "en": "Everything is still listed in your Inbox. Your phone’s own settings decide when it stays quiet.",
-    "es": "Todo sigue apareciendo en tu bandeja de entrada. Los ajustes del teléfono deciden cuándo guarda silencio."
+    "en": "New books, guides and replies count for all your devices. Everything is still listed in your Inbox. Your phone’s own settings decide when it stays quiet.",
+    "es": "Los libros nuevos, las guías y las respuestas valen para todos tus dispositivos. Todo sigue apareciendo en tu bandeja de entrada. Los ajustes del teléfono deciden cuándo guarda silencio."
   },
   "phoneQuietNote": {
     "en": "You set these before. Turn them off to let your phone decide.",
@@ -8752,8 +8752,8 @@
     "es": "dispositivo"
   },
   "widePhoneNewsNote": {
-    "en": "Everything is still listed in your Inbox. This device’s own settings decide when it stays quiet.",
-    "es": "Todo sigue apareciendo en tu bandeja de entrada. Los ajustes de este dispositivo deciden cuándo guarda silencio."
+    "en": "New books, guides and replies count for all your devices. Everything is still listed in your Inbox. This device’s own settings decide when it stays quiet.",
+    "es": "Los libros nuevos, las guías y las respuestas valen para todos tus dispositivos. Todo sigue apareciendo en tu bandeja de entrada. Los ajustes de este dispositivo deciden cuándo guarda silencio."
   },
   "widePhoneQuietNote": {
     "en": "You set these before. Turn them off to let this device decide.",
