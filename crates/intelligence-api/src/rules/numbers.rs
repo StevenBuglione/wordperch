@@ -144,6 +144,12 @@ impl<'a> Numbers<'a> {
             .map_or(0, |chapter| chapter.number)
     }
 
+    pub(super) fn begins_within(&self, href: &str, start: i32, end: i32) -> Option<i32> {
+        let last = self.division(href, end - 1)?;
+        let begins = int(last.at.1);
+        (self.contents?.section(href) == Some(last.at.0) && begins >= start).then_some(begins)
+    }
+
     pub fn put(&self, spot: &mut Spot) {
         spot.chapter = self.holding(&spot.href, spot.start, spot.end);
     }

@@ -40,6 +40,7 @@ Map<String, Object> _replies({
   bool notes = false,
   int percent = 41,
   String? lines = _lines,
+  int chapter = 4,
   bool marked = true,
   List<int> minutes = const [0, 38, 22, 0, 41, 16, 27],
 }) {
@@ -88,7 +89,7 @@ Map<String, Object> _replies({
         if (lines != null)
           'lastLines': {
             'quote': lines,
-            'chapter': 4,
+            'chapter': chapter,
             'href': 'c4',
             'start': 1100,
             'end': 1200,
@@ -191,6 +192,25 @@ void main() {
       expect(couch.focused, startsWith('2 h 24 min'));
       expect(tester.takeException(), isNull);
     }, replies: _replies());
+  });
+
+  testWidgets('the last words of a chapter are told with that chapter', (
+    tester,
+  ) async {
+    await Couch.app(tester, (couch) async {
+      await _down(couch, 'Where You Stopped');
+      expect(find.text(_lines), findsOneWidget);
+      expect(find.text('Salt Roads · End of Chapter 3'), findsOneWidget);
+      expect(find.textContaining('Chapter 4'), findsNothing);
+    }, replies: _replies(chapter: 3, offset: 0));
+  });
+
+  testWidgets('words before the first chapter name none', (tester) async {
+    await Couch.app(tester, (couch) async {
+      await _down(couch, 'Where You Stopped');
+      expect(find.text('Salt Roads'), findsWidgets);
+      expect(find.textContaining('Salt Roads ·'), findsNothing);
+    }, replies: _replies(chapter: 0));
   });
 
   testWidgets('Home leaves out what there is nothing to say about', (

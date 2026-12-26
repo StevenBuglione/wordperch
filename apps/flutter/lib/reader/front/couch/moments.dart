@@ -34,20 +34,26 @@ class StoppedHere extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: stop,
     builder: (context, _) {
-      final lines = linesRead(stop.at?.story.lastLines?.words ?? '');
+      final said = stop.at?.story.lastLines;
+      final lines = linesRead(said?.words ?? '');
       return lines.isEmpty
           ? const SizedBox.shrink()
-          : _card(context, lines, stop.at?.stopped?.chapter);
+          : _card(context, lines, _place(context.words, said?.chapter));
     },
   );
 
-  Widget _card(BuildContext context, String lines, int? chapter) {
+  String? _place(ReaderStrings words, int? chapter) {
+    if (chapter == null) return null;
+    final here = stop.at?.stopped?.chapter;
+    return here != null && chapter < here
+        ? words.couchEndOfChapter('$chapter')
+        : words.liveChapter('$chapter');
+  }
+
+  Widget _card(BuildContext context, String lines, String? place) {
     final words = context.words;
     final cover = CoverRef.of(book);
-    final from = [
-      book.title,
-      if (chapter != null) words.liveChapter('$chapter'),
-    ];
+    final from = [book.title, ?place];
     return MomentCard(
       session,
       words.couchStoppedRow,
