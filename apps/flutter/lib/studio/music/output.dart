@@ -4,7 +4,7 @@ import '../../speech/music_output.dart';
 
 class SampleOutput implements MusicOutput {
   Timer? _clock;
-  double _seconds = 0;
+  double _seconds = 0, _times = 1;
   int _load = 0;
   bool _ready = false;
   @override
@@ -29,7 +29,7 @@ class SampleOutput implements MusicOutput {
   void play() {
     if (!_ready) return;
     _clock ??= Timer.periodic(const Duration(seconds: 1), (_) {
-      onPlace?.call(_seconds += 1, null);
+      onPlace?.call(_seconds += _times, null);
     });
     onSignal?.call(MusicSignal.sounding);
   }
@@ -44,6 +44,8 @@ class SampleOutput implements MusicOutput {
   void seek(double seconds) => _seconds = seconds;
   @override
   void volume(double level) {}
+  @override
+  void rate(double times) => _times = times;
 
   @override
   void clear() {

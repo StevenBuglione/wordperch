@@ -97,6 +97,8 @@ class FakeOutput implements MusicOutput {
   @override
   void volume(double level) => this.level = level;
   @override
+  void rate(double times) => log.add('rate $times');
+  @override
   void clear() {
     playing = false;
     log.add('clear');

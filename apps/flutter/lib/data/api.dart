@@ -237,9 +237,11 @@ class Api {
       request.bodyBytes = utf8.encode(jsonEncode(body));
     }
     if (reader != null && !isDisplay) {
-      headers[op == Operation.saveCheckpoint
-              ? 'WordPerch-Reader'
-              : 'X-WordPerch-Reader'] =
+      headers[switch (op) {
+            Operation.saveCheckpoint ||
+            Operation.saveAudiobookPlace => 'WordPerch-Reader',
+            _ => 'X-WordPerch-Reader',
+          }] =
           reader;
     }
     if (display != null) headers['X-WordPerch-Display'] = display;

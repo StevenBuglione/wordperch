@@ -56,29 +56,29 @@ final class PlaybackBridge {
   private func show(_ item: [String: Any]) -> Bool {
     guard let title = item["title"] as? String,
           let playing = item["playing"] as? Bool,
-          let elapsed = item["elapsed"] as? NSNumber,
-          let duration = item["duration"] as? NSNumber,
           let rate = item["rate"] as? NSNumber else { return false }
     if let cover = item["artwork"] as? FlutterStandardTypedData {
       artwork = UIImage(data: cover.data).map { image in
         MPMediaItemArtwork(boundsSize: image.size) { _ in image }
       }
     }
-    length = duration.doubleValue
+    let duration = (item["duration"] as? NSNumber)?.doubleValue
+    length = duration ?? 0
     var info: [String: Any] = [
       MPMediaItemPropertyTitle: title,
       MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
-      MPMediaItemPropertyPlaybackDuration: duration.doubleValue,
-      MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed.doubleValue,
       MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
       MPNowPlayingInfoPropertyPlaybackRate: playing ? rate.doubleValue : 0.0,
     ]
+    info[MPMediaItemPropertyPlaybackDuration] = duration
+    info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = (item["elapsed"] as? NSNumber)?.doubleValue
     info[MPMediaItemPropertyArtist] = item["author"] as? String
     info[MPMediaItemPropertyAlbumTitle] = item["book"] as? String
     info[MPMediaItemPropertyArtwork] = artwork
     Self.showing = true
     center.nowPlayingInfo = info
     listen()
+    remote.changePlaybackPositionCommand.isEnabled = duration != nil
     return true
   }
 

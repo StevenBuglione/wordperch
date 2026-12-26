@@ -70,6 +70,14 @@ void main() {
     heading: 'Music',
   );
 
+  test('A speed is passed on to the phone’s player', () async {
+    final output = NativeMusic();
+    expect(await output.load(Song()), isTrue);
+    output.rate(2.5);
+    expect(last('rate')['times'], 2.5);
+    output.dispose();
+  });
+
   test('The phone reads the song through the reader’s own session', () async {
     final output = NativeMusic();
     final song = Song();

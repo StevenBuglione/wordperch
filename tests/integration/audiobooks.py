@@ -1,5 +1,9 @@
 """An audiobook in a folder library against a real server and its content helper: found, listed, streamed to a reader and
-a paired TV, and one place between them (#127). The sound is generated tones."""
+a paired TV, and one place between them (#127). The sound is generated tones.
+
+    python3 tests/integration/audiobooks.py            # the server alone
+    python3 tests/integration/audiobooks.py --player   # and the app's own player on it, as a phone and as a TV; needs Flutter
+"""
 
 import sys
 from pathlib import Path
@@ -8,7 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: F401
 
 # isort: split
+import os
 import shutil
+import subprocess
 from urllib.request import Request
 
 from flutter_folder_library import reader
@@ -24,6 +30,14 @@ def stream(wp, path, session, span):
     asked = Request(f"{wp.origin}/api/v2/{path}", headers={"Cookie": session, "Range": span})
     with OPEN(asked, timeout=10) as reply:
         return reply.status, reply.headers, reply.read()
+
+
+def play(wp, book, reader, session, tv):
+    subprocess.run(["flutter", "test", "--no-pub", "tool/audiobook_probe.dart"], cwd=TALES.parents[2] / "apps/flutter",
+                   check=True, timeout=300, env={
+                       **os.environ, "WORDPERCH_PROBE_SERVER": wp.origin, "WORDPERCH_PROBE_AUDIOBOOK": book,
+                       "WORDPERCH_PROBE_READER": reader, "WORDPERCH_PROBE_COOKIES": session, "WORDPERCH_PROBE_TV": tv,
+                       "WORDPERCH_PROBE_FILE": str(TALES / "tale.mp3")})
 
 
 def check(wp, invite, owner, state):
@@ -79,6 +93,8 @@ def check(wp, invite, owner, state):
     wp.request(folder + "/scan", session=owner, body={})
     again, _ = wp.request(here, session=alex)
     assert again["audiobook"]["place"]["atMs"] == 9600, again
+    if "--player" in sys.argv[1:]:
+        play(wp, double["audiobook"]["id"], profile["id"], alex, tv.session)
     print("Audiobooks: found, listed, streamed and kept in place across a phone and a TV")
 
 

@@ -45,6 +45,7 @@ abstract interface class MusicOutput {
   void pause();
   void seek(double seconds);
   void volume(double level);
+  void rate(double times);
   void clear();
   void show(MusicShown? shown);
   void dispose();

@@ -117,6 +117,8 @@ class NativeMusic implements MusicOutput {
   void seek(double seconds) => _tell('seek', {'seconds': seconds});
   @override
   void volume(double level) => _tell('volume', {'level': level});
+  @override
+  void rate(double times) => _tell('rate', {'times': times});
 
   @override
   void clear() {

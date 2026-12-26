@@ -60,6 +60,8 @@ final class MusicBridge {
       if let seconds = values["seconds"] as? NSNumber { voice?.seek(seconds.doubleValue) }
     case "volume":
       if let level = values["level"] as? NSNumber { voice?.volume(level.floatValue) }
+    case "rate":
+      if let times = values["times"] as? NSNumber { voice?.rate(times.floatValue) }
     case "clear":
       voice?.clear()
     case "show":
@@ -216,6 +218,7 @@ private final class MusicVoice: NSObject, AVAssetResourceLoaderDelegate {
     let asset = AVURLAsset(url: address)
     asset.resourceLoader.setDelegate(self, queue: .main)
     let item = AVPlayerItem(asset: asset)
+    item.audioTimePitchAlgorithm = .timeDomain
     watchers = Array(watchers.prefix(1))
     watchers.append(item.observe(\.status) { [weak self] item, _ in
       DispatchQueue.main.async { self?.settle(item) }
@@ -256,10 +259,15 @@ private final class MusicVoice: NSObject, AVAssetResourceLoaderDelegate {
 
   func seek(_ seconds: Double) {
     player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
-                toleranceBefore: .zero, toleranceAfter: .positiveInfinity)
+                toleranceBefore: .zero, toleranceAfter: CMTime(value: 1, timescale: 2))
   }
 
   func volume(_ level: Float) { player.volume = level }
+
+  func rate(_ times: Float) {
+    player.defaultRate = times
+    if wanted { player.rate = times }
+  }
 
   func clear() {
     loading?(false)

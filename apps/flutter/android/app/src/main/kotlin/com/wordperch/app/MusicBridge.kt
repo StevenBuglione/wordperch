@@ -69,6 +69,7 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
             }
             "seek" -> call.argument<Number>("seconds")?.let { voice?.seek(it.toDouble()) }
             "volume" -> call.argument<Number>("level")?.let { voice?.volume(it.toFloat()) }
+            "rate" -> call.argument<Number>("times")?.let { voice?.rate(it.toFloat()) }
             "clear" -> {
                 voice?.clear()
                 restSoon()

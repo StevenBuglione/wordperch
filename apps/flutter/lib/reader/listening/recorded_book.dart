@@ -1,0 +1,604 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../data/api.dart' show ApiFailure;
+import '../../data/api/models.g.dart';
+import '../../data/audiobooks.dart';
+import '../../data/reading_settings.dart';
+import '../../domain/narration.dart';
+import '../../domain/recording.dart';
+import '../../speech/music_output.dart';
+import '../../speech/native_music.dart'
+    if (dart.library.js_interop) '../../speech/web_music.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../music/reading_music.dart';
+import '../now_playing.dart';
+import '../voice/sound_floor.dart';
+import 'heard_book.dart';
+import 'recorded_outside.dart';
+
+class RecordedBook extends ChangeNotifier with HeardBook implements Speaks {
+  RecordedBook(this.shelf, this._book, this.look, {MusicOutput? output})
+    : output = output ?? makeMusicOutput(),
+      _map = recordingOf(_book),
+      _journal = AudiobookJournal(
+        shelf,
+        _book.audiobook.id,
+        _book.version,
+        _book.audiobook.place,
+      ) {
+    this.output
+      ..onSignal = _signal
+      ..onPlace = _place;
+    _open(_book.audiobook.place);
+    _life = AppLifecycleListener(onResume: () => unawaited(_look()));
+  }
+
+  static Future<RecordedBook> open(
+    AudiobookShelf shelf,
+    String id,
+    ReadingSettings look, {
+    MusicOutput? output,
+  }) async =>
+      RecordedBook(shelf, await shelf.details(id), look, output: output);
+
+  static const _back = 15, _forward = 30;
+  static const recordedRates = [.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0];
+  static const saveEvery = Duration(seconds: 30);
+  static const slow = Duration(milliseconds: 1200);
+  static const _unplayable = ApiFailure(415, 'audio_unplayable');
+  static const _landing = Duration(seconds: 3);
+
+  final AudiobookShelf shelf;
+  final ReadingSettings look;
+  final MusicOutput output;
+  final AudiobookJournal _journal;
+  late final AppLifecycleListener _life;
+  AudiobookDetails _book;
+  Recording _map;
+  late RecordedPlace _at;
+  RecordedPlace? _kept;
+  int? _loaded, _loading, _aim;
+  int _turn = 0, _moves = 0;
+  bool _on = false, _ended = false, _interrupted = false, _closed = false;
+  Timer? _slow, _landed, _stop, _timer, _saving;
+  late final _outside = RecordedOutside(this, output);
+
+  Audiobook get audiobook => _book.audiobook;
+
+  void _open(AudiobookPlace? saved) {
+    _at = _kept = saved == null
+        ? Recording.beginning
+        : _map.fitted(AudiobookJournal.at(saved));
+    _ended = saved != null && _map.leftFrom(_at) == 0;
+  }
+
+  @override
+  String get id => audiobook.id;
+  @override
+  String get title => audiobook.title;
+  @override
+  String? get author =>
+      audiobook.authors.isEmpty ? null : audiobook.authors.join(', ');
+  @override
+  String? get readBy => audiobook.narrator;
+  @override
+  Future<Uint8List?> cover(int size) async =>
+      audiobook.cover ? shelf.cover(id, size) : null;
+  @override
+  String? chapterIn(ReaderStrings words) => switch (chapterHere) {
+    final index? =>
+      _map.chapters[index].title ?? words.libraryChapter(index + 1),
+    null => null,
+  };
+
+  @override
+  HeardRefusal? get refusal => switch (audiobook.state) {
+    AudiobookState.protected => HeardRefusal.protected,
+    AudiobookState.unreadable => HeardRefusal.unreadable,
+    _ => _book.parts.isEmpty ? HeardRefusal.unreadable : null,
+  };
+  @override
+  int get leftOut => _book.leftOut;
+
+  @override
+  bool get playing => _on;
+  @override
+  bool get canPause => _on;
+  @override
+  bool preparing = false;
+  @override
+  String? error;
+  @override
+  ReadingMusic? get music => null;
+
+  @override
+  List<HeardChapter> get chapters => [
+    for (final (i, chapter) in _map.chapters.indexed)
+      (number: i + 1, name: chapter.title),
+  ];
+  @override
+  int? get chapterHere => _map.chapterAt(_at);
+
+  int? get _end => switch (chapterHere) {
+    final index? => _map.endOf(index),
+    null => null,
+  };
+
+  @override
+  Object get stretch => (_journal.version, chapterHere, _end);
+  @override
+  Object get moment => (chapterHere, _moves, preparing);
+
+  @override
+  HeardTime? timeAt([double? share]) {
+    final index = chapterHere, end = _end;
+    if (index == null || end == null) return null;
+    final start = _map.chapters[index].start, whole = end - start;
+    final gone = share == null
+        ? (_at.at - start).clamp(0, whole)
+        : (whole * share.clamp(0, 1)).round();
+    return (
+      share: gone / whole,
+      gone: Duration(milliseconds: gone),
+      left: Duration(milliseconds: whole - gone),
+      whole: Duration(milliseconds: whole),
+    );
+  }
+
+  @override
+  Duration? get leftInBook => switch (_map.leftFrom(_at)) {
+    final left? => Duration(milliseconds: left),
+    null => null,
+  };
+
+  @override
+  HeardMoves get moves => HeardMoves.seconds;
+  @override
+  void skip(int sign) => jump((sign < 0 ? -_back : _forward).toDouble());
+  @override
+  void jump(double seconds) => _go(_map.moved(_at, (seconds * 1000).round()));
+  @override
+  void seek(double share) {
+    final index = chapterHere;
+    if (index == null) return;
+    if (_map.within(index, share) case final place?) _go(place);
+  }
+
+  @override
+  Future<void> goToChapter(int index) async {
+    final chapter = _map.chapters.elementAtOrNull(index);
+    if (chapter != null) _go((part: chapter.part, at: chapter.start));
+  }
+
+  void _go(RecordedPlace place) {
+    if (_closed || refusal != null) return;
+    _ended = false;
+    error = null;
+    _moves++;
+    _at = place;
+    if (_loaded == place.part) {
+      _send();
+    } else if (_loading != place.part) {
+      _drop();
+      if (_on) unawaited(_begin());
+    }
+    _watchEnd();
+    unawaited(_keep());
+    _notify();
+  }
+
+  void _send() {
+    _aim = _at.at;
+    _landed?.cancel();
+    _landed = Timer(_landing, () => _aim = null);
+    output.seek(_at.at / 1000);
+  }
+
+  void _drop() {
+    _turn++;
+    if (_loaded != null || _loading != null) output.clear();
+    _loaded = _loading = _aim = null;
+  }
+
+  @override
+  void toggle() {
+    if (_on) {
+      pause();
+      return;
+    }
+    if (_closed || refusal != null) return;
+    SoundFloor.shared.take(this);
+    if (_ended) {
+      _ended = false;
+      _moves++;
+      _at = Recording.beginning;
+      _drop();
+    }
+    _interrupted = false;
+    error = null;
+    _on = true;
+    _saving ??= Timer.periodic(saveEvery, (_) => unawaited(_keep()));
+    _await();
+    if (_loaded == _at.part) {
+      output.play();
+    } else if (_loading == null) {
+      unawaited(_begin());
+    }
+    _watchEnd();
+    _notify();
+  }
+
+  @override
+  void pause() {
+    if (!_on) return;
+    _rest();
+    unawaited(_keep());
+    _notify();
+  }
+
+  void _rest() {
+    _on = _interrupted = false;
+    _saving?.cancel();
+    _saving = null;
+    _stop?.cancel();
+    _still();
+    if (_loaded != null) output.pause();
+  }
+
+  Future<void> _begin() async {
+    final turn = ++_turn, part = _at.part;
+    _loaded = _aim = null;
+    _loading = part;
+    _await();
+    try {
+      final ready = await output.load(AudiobookFile(shelf, id, part));
+      if (turn != _turn || _closed) return;
+      _loading = null;
+      if (!ready) return _fail(_unplayable);
+    } on ApiFailure catch (failure) {
+      if (turn != _turn || _closed) return;
+      _loading = null;
+      if (failure.code == 'music_changed') {
+        return _reload(unchanged: () => _fail(_unplayable));
+      }
+      return _fail(failure);
+    }
+    _loaded = part;
+    output
+      ..volume(1)
+      ..rate(rate);
+    if (_at.at > 0) _send();
+    if (_on) output.play();
+    _watchEnd();
+    _notify();
+  }
+
+  void _fail(ApiFailure failure) {
+    _drop();
+    _rest();
+    error = humanError(failure);
+    unawaited(_keep());
+    _notify();
+  }
+
+  Future<void> _broke() async {
+    if (_loaded == null) return;
+    final turn = _turn;
+    await _reload(
+      unchanged: () {
+        if (turn == _turn) _fail(_unplayable);
+      },
+    );
+  }
+
+  void _await() {
+    _slow?.cancel();
+    if (!_on) return;
+    _slow = Timer(slow, () {
+      preparing = true;
+      _notify();
+    });
+  }
+
+  void _still() {
+    _slow?.cancel();
+    preparing = false;
+  }
+
+  void _place(double seconds, double? length) {
+    final part = _loaded;
+    if (part == null || _closed) return;
+    final learned = length != null && _map.learn(part, (length * 1000).round());
+    final at = (seconds * 1000).round();
+    final aim = _aim;
+    if (aim != null) {
+      if ((at - aim).abs() > _landing.inMilliseconds) {
+        if (learned) _notify();
+        return;
+      }
+      _aim = null;
+    }
+    if (at == _at.at) {
+      if (learned) _notify();
+      return;
+    }
+    final before = (chapterHere, _at.at ~/ 1000, preparing);
+    _at = (part: part, at: at);
+    if (_on) {
+      _still();
+      _await();
+    }
+    final passed = before.$1;
+    if (_on && sleep == -1 && passed != null && passed != chapterHere) {
+      _restAfter(passed);
+      return;
+    }
+    _watchEnd();
+    if (learned || before != (chapterHere, at ~/ 1000, preparing)) _notify();
+  }
+
+  void _watchEnd() {
+    _stop?.cancel();
+    final index = chapterHere, end = _end;
+    if (!_on || sleep != -1 || index == null || end == null) return;
+    final left = ((end - _at.at) / rate).round();
+    if (left > slow.inMilliseconds || _loaded == null) return;
+    _stop = Timer(
+      Duration(milliseconds: left < 0 ? 0 : left),
+      () => _restAfter(index),
+    );
+  }
+
+  void _restAfter(int index) {
+    setTimer(0);
+    final next = _map.chapters.elementAtOrNull(index + 1);
+    if (next == null) {
+      _finish();
+      return;
+    }
+    _rest();
+    _go((part: next.part, at: next.start));
+  }
+
+  void _finish() {
+    _rest();
+    setTimer(0);
+    _ended = true;
+    _at = (part: _at.part, at: _map.lengths[_at.part] ?? _at.at);
+    unawaited(_keep());
+    _notify();
+  }
+
+  void _over() {
+    final part = _loaded;
+    if (!_on || part == null) return;
+    final last = _map.lastIn(part);
+    if (sleep == -1 && last != null) {
+      _restAfter(last);
+    } else if (part + 1 < _map.lengths.length) {
+      _at = (part: part + 1, at: 0);
+      unawaited(_begin());
+      unawaited(_keep());
+      _notify();
+    } else {
+      _finish();
+    }
+  }
+
+  void _signal(MusicSignal signal) {
+    if (_closed) return;
+    switch (signal) {
+      case MusicSignal.ended:
+        _over();
+      case MusicSignal.failed:
+        unawaited(_broke());
+      case MusicSignal.interrupted:
+        if (!_on) return;
+        pause();
+        _interrupted = true;
+      case MusicSignal.resumed:
+        if (_interrupted) toggle();
+      case MusicSignal.unplugged || MusicSignal.pause:
+        pause();
+      case MusicSignal.play:
+        if (!_on) toggle();
+      case MusicSignal.toggle:
+        toggle();
+      case MusicSignal.next || MusicSignal.waiting || MusicSignal.sounding:
+        return;
+    }
+  }
+
+  @override
+  double get rate => switch (look.recordedRate) {
+    final kept? when recordedRates.contains(kept) => kept,
+    _ => 1,
+  };
+  @override
+  List<double> get rates => recordedRates;
+  @override
+  void chooseRate(double next) {
+    if (!recordedRates.contains(next)) return;
+    look.setRecordedRate(next);
+    if (_loaded != null) output.rate(next);
+    _watchEnd();
+    _notify();
+  }
+
+  @override
+  int sleep = 0;
+  @override
+  List<int> get timers => [
+    for (final choice in listenTimers)
+      if (choice != -1 || chapterHere != null) choice,
+  ];
+  @override
+  void setTimer(int choice) {
+    if (!timers.contains(choice)) return;
+    _timer?.cancel();
+    sleep = choice;
+    if (choice > 0) {
+      _timer = Timer(Duration(minutes: choice), () {
+        sleep = 0;
+        pause();
+        _notify();
+      });
+    }
+    _watchEnd();
+    _notify();
+  }
+
+  @override
+  HeardElsewhere? get elsewhere => switch (_journal.ahead) {
+    final there? => (
+      device: there.savedBy,
+      at: DateTime.fromMillisecondsSinceEpoch(there.savedAt * 1000),
+    ),
+    null => null,
+  };
+
+  @override
+  Future<void> goThere() async {
+    if (_journal.ahead == null) return;
+    try {
+      final book = await shelf.details(id);
+      if (_closed) return;
+      _take(book);
+      _return();
+    } on ApiFailure catch (failure) {
+      if (_closed) return;
+      error = humanError(failure);
+    }
+    _notify();
+  }
+
+  @override
+  void stayHere() {
+    if (_journal.ahead == null) return;
+    _journal.settle();
+    _kept = null;
+    unawaited(_keep());
+    _notify();
+  }
+
+  void _take(AudiobookDetails book) {
+    _book = book;
+    _map = recordingOf(book);
+    _journal.version = book.version;
+  }
+
+  void _return() {
+    final saved = audiobook.place;
+    _journal.settle(at: saved?.revision ?? 0);
+    _open(saved);
+    _moves++;
+    _again();
+  }
+
+  void _again() {
+    _drop();
+    if (refusal != null) _rest();
+    if (_on) unawaited(_begin());
+  }
+
+  Future<void> _reload({required VoidCallback unchanged}) async {
+    final AudiobookDetails book;
+    try {
+      book = await shelf.details(id);
+    } on ApiFailure catch (failure) {
+      if (!_closed) _fail(failure);
+      return;
+    }
+    if (_closed) return;
+    if (book.version == _journal.version) return unchanged();
+    final now = sameFile(_book.parts, _at.part, book.parts);
+    final stays = now == _at.part && _loaded != null;
+    _take(book);
+    if (now == null) {
+      _return();
+    } else {
+      _at = (part: now, at: _at.at);
+      final saved = audiobook.place;
+      if (!_journal.meet(saved, _at)) {
+        _journal.settle(at: saved?.revision ?? 0);
+      }
+      _kept = null;
+      if (!stays) _again();
+      unawaited(_keep());
+    }
+    _notify();
+  }
+
+  Future<void> _look() async {
+    if (_on || refusal != null || _journal.ahead != null) return;
+    try {
+      final there = await shelf.place(audiobook.id);
+      if (!_closed && !_on && _journal.meet(there, _at)) _notify();
+    } on ApiFailure catch (_) {}
+  }
+
+  @override
+  Future<bool> save() async {
+    if (refusal != null) return true;
+    if (_journal.ahead != null) return false;
+    final here = _at;
+    if (here == _kept) return true;
+    try {
+      final kept = await _journal.save(here);
+      if (kept) {
+        _kept = here;
+      } else {
+        _notify();
+      }
+      return kept;
+    } on ApiFailure catch (failure) {
+      if (failure.code != 'audiobook_changed') rethrow;
+      if (!_closed) await _reload(unchanged: () {});
+      return elsewhere == null;
+    }
+  }
+
+  Future<void> _keep() async {
+    try {
+      await save();
+    } on ApiFailure catch (_) {}
+  }
+
+  @override
+  bool get sounding => _on;
+  @override
+  bool get canCarryOn => !_closed && !_on && refusal == null;
+  @override
+  void giveWay() => pause();
+  @override
+  void carryOn() {
+    if (canCarryOn) toggle();
+  }
+
+  void showOutside(NowPlaying Function() surface, MusicWords words) =>
+      _outside.open(surface, words);
+
+  void _notify() {
+    if (_closed) return;
+    notifyListeners();
+    _outside.update();
+  }
+
+  @override
+  void dispose() {
+    _rest();
+    unawaited(_keep());
+    _closed = true;
+    SoundFloor.shared.leave(this);
+    _timer?.cancel();
+    _landed?.cancel();
+    _outside.dispose();
+    _life.dispose();
+    output.dispose();
+    super.dispose();
+  }
+}

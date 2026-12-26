@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -69,7 +68,7 @@ class _Heard {
   _Heard(this.name) {
     output
       ..onPlace = ((seconds, _) => at = seconds)
-      ..onSignal = ((signal) => signals.add(signal));
+      ..onSignal = signals.add;
   }
   final String name;
   final output = makeMusicOutput();
@@ -130,6 +129,22 @@ Future<bool> _check() async {
   expect(
     'the music outlasts the end of the book',
     book.signals.contains(MusicSignal.ended) && music.at - from > 2.5,
+  );
+  await book.output.load(_Tone(40, 330));
+  book.output
+    ..volume(1)
+    ..rate(3)
+    ..seek(20)
+    ..play();
+  await _rest(2);
+  from = book.at;
+  final since = Stopwatch()..start();
+  await _rest(3);
+  final times = (book.at - from) * 1000 / since.elapsedMilliseconds;
+  expect(
+    'the next file starts partway in, three times as fast '
+    '(${times.toStringAsFixed(2)})',
+    from >= 20 && times > 2.4 && times < 3.6,
   );
   book.output.dispose();
   music.output.dispose();

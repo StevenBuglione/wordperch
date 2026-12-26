@@ -77,6 +77,10 @@ class WebMusic implements MusicOutput {
   void seek(double seconds) => _element.currentTime = seconds;
   @override
   void volume(double level) => _element.volume = level.clamp(0, 1);
+  @override
+  void rate(double times) => _element
+    ..defaultPlaybackRate = times
+    ..playbackRate = times;
 
   @override
   void clear() {

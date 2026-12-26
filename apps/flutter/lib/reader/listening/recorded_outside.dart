@@ -1,0 +1,60 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import '../../speech/music_output.dart';
+import '../music/reading_music.dart';
+import '../now_playing.dart';
+import 'heard_book.dart';
+
+class RecordedOutside {
+  RecordedOutside(this._book, this._output);
+  final HeardBook _book;
+  final MusicOutput _output;
+  NowPlaying? _surface;
+  MusicWords? _words;
+  Uint8List? _cover;
+  bool _started = false, _closed = false;
+  static const _coverSize = 600;
+
+  void open(NowPlaying Function() surface, MusicWords words) {
+    if (NowPlaying.supported) {
+      _surface ??= surface();
+      return;
+    }
+    final first = _words == null;
+    _words = words;
+    if (first) unawaited(_find());
+  }
+
+  Future<void> _find() async {
+    _cover = await _book.cover(_coverSize);
+    update();
+  }
+
+  double _seconds(Duration time) => time.inMilliseconds / 1000 / _book.rate;
+
+  void update() {
+    final words = _words;
+    _started |= _book.playing;
+    if (words == null || !_started || _closed) return;
+    final time = _book.timeAt();
+    _output.show((
+      title: _book.title,
+      artist: _book.author,
+      cover: _cover,
+      playing: _book.playing,
+      more: false,
+      seconds: time == null ? 0 : _seconds(time.gone),
+      length: time == null ? null : _seconds(time.whole),
+      next: words.next,
+      play: words.play,
+      pause: words.pause,
+      heading: words.heading,
+    ));
+  }
+
+  void dispose() {
+    _closed = true;
+    _surface?.dispose();
+  }
+}

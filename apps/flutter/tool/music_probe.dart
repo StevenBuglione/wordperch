@@ -68,6 +68,8 @@ class _Ear implements MusicOutput {
   @override
   void volume(double level) {}
   @override
+  void rate(double times) {}
+  @override
   void clear() => playing = false;
   @override
   void show(MusicShown? shown) {}
