@@ -25,6 +25,12 @@ import 'reading_session.dart';
 int? chapterNumber(ReadingSession r, [(int section, int offset)? place]) =>
     _chapter(r, place).number;
 
+bool countsDown(ReadingSession r) {
+  if (r.edition.chapters.length == 1) return true;
+  final (:number, :name) = _chapter(r);
+  return number != null || name.isNotEmpty;
+}
+
 String? chapterShort(ReaderStrings words, ReadingSession r) =>
     switch (_chapter(r)) {
       (:final int number, name: _) => words.libraryChapter(number),
