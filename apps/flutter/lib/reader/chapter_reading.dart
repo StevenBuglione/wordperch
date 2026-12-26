@@ -2,6 +2,7 @@ import '../domain/chapter_span.dart';
 import '../domain/printed_chapters.dart';
 import '../domain/text_anchor.dart';
 import 'reading_session.dart';
+import 'words_ahead.dart';
 
 extension ChapterReading on ReadingSession {
   int get _place => focus && offset < text.length ? playback.position : offset;
@@ -19,9 +20,11 @@ extension ChapterReading on ReadingSession {
       ? null
       : printed!.at(section, text.length - 1)?.number;
 
+  int get nextFile => following ?? section + 1;
+
   BookPoint get nextChapter => switch (printed?.at(section, _place)?.to) {
     final to? when to.section == section => to,
-    _ => (section: section + 1, offset: 0),
+    _ => (section: nextFile, offset: 0),
   };
 
   int? chapterEndAfter(int offset) =>
@@ -30,7 +33,7 @@ extension ChapterReading on ReadingSession {
         _ => null,
       };
 
-  bool get chapterGoesOn => printed?.runsInto(section + 1) ?? false;
+  bool get chapterGoesOn => printed?.runsInto(nextFile) ?? false;
 
   double get chapterShare => chapterSpan.share(section, _place);
 

@@ -254,6 +254,7 @@ Prefetching the next book and evicting originals within the owner's cap run afte
   - **Nesting deeper than 512 elements.** jsoup closes the deepest open element when its stack reaches 512. html5ever has no limit and keeps its stack private. For `<div>` × 600 then `<p>a<b>b</b></p>`, jsoup gives `"a\n\nb"` and WordPerch `"ab"`.
   - **A tag that mixes line-break forms around an attribute value.** html5ever reports no positions inside a tag, so a CR inside an attribute value comes back only when every break in that tag is written the same way. For `<img\nsrc='…' alt='one\r\ntwo'/>`, the `alt` is `one\ntwo`.
   - **Charsets with no decoder here**, such as Big5-HKSCS (`residual-opf-big5-hkscs.epub`), are refused as `invalid_epub`.
+- **Pictures inside SVG.** The recorded reading dropped every `<svg>`, so a cover page written as `<svg><image xlink:href="cover.jpg"/></svg>`, as Calibre writes them, was empty. WordPerch replaces each `<svg>` with the pictures it shows. Only the picture's `xlink:href` or `href` is kept, and only if it names a file in the book. Scripts, styles, links, words and outside addresses in the drawing are dropped. The text, its version and every reading position stay the same. Marks are read from the book when a chapter is opened, so a stored book needs no new preparation.
 
 ### KEPUB and FB2
 

@@ -1,9 +1,9 @@
-import 'dart:typed_data';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import 'chapter_picture.dart';
 import 'chapter_style.dart';
+import 'display_options.dart';
 import 'i18n/language.dart';
 import 'page_layout.dart';
 import 'page_taps.dart';
@@ -55,7 +55,13 @@ class ChapterSurface extends StatelessWidget {
         result.add(
           SizedBox(
             height: height,
-            child: _Picture(reader, f, key: ValueKey((f.path, f.at))),
+            child: ChapterPicture(
+              () => reader.editions.illustration(reader.edition.id, f.path),
+              f.alt,
+              ink: pageInk(context, reader),
+              alone: layout.pictureOnly,
+              key: ValueKey((f.path, f.at)),
+            ),
           ),
         );
       }
@@ -70,41 +76,6 @@ class ChapterSurface extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Picture extends StatefulWidget {
-  const _Picture(this.reader, this.figure, {super.key});
-  final ReadingSession reader;
-  final Figure figure;
-  @override
-  State<_Picture> createState() => _PictureState();
-}
-
-class _PictureState extends State<_Picture> {
-  late final image = widget.reader.editions.illustration(
-    widget.reader.edition.id,
-    widget.figure.path,
-  );
-  @override
-  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
-    future: image,
-    builder: (c, s) {
-      final label = widget.figure.alt;
-      if (s.hasError) return Center(child: Text(label));
-      if (s.data == null) {
-        return const Center(child: CircularProgressIndicator.adaptive());
-      }
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Image.memory(
-          s.data!,
-          fit: BoxFit.contain,
-          semanticLabel: label,
-          errorBuilder: (_, _, _) => Center(child: Text(label)),
-        ),
-      );
-    },
-  );
 }
 
 class _Footnotes extends StatelessWidget {

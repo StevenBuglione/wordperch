@@ -19,6 +19,7 @@ import '../listen_controller.dart';
 import '../reading_session.dart';
 import '../test_me/open.dart';
 import '../tv_controls.dart';
+import '../words_ahead.dart';
 
 class TvEnds {
   TvEnds(
@@ -48,7 +49,7 @@ class TvEnds {
     if (stage.active) return true;
     final at = r.section, way = tv.way;
     final to = r.nextChapter, inFile = to.section == at;
-    final last = !inFile && at + 1 >= r.edition.chapters.length;
+    final last = !inFile && r.following == null;
     if (!inFile &&
         !last &&
         (r.chapterGoesOn || !stops && r.chapter(r.href) == null)) {

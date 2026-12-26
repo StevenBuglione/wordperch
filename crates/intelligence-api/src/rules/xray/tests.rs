@@ -200,3 +200,35 @@ fn a_captain_is_never_a_place() {
     let names: Vec<&str> = index.entries.iter().map(|entry| entry.name.as_str()).collect();
     assert_eq!(names, ["Meryton", "Queen Street"]);
 }
+
+#[test]
+fn a_name_before_the_page_is_not_on_it_when_the_stored_text_cuts_the_paragraph() {
+    let parts = [
+        "They walked along the shore to Pemberley, and slept at Pemberley",
+        "until the rain had stopped, and then left Pemberley for good.",
+    ];
+    let mut start = 0;
+    let stored = parts.map(|text| {
+        let end = start + i32::try_from(text.len()).unwrap();
+        let own = passage(1, "c1.xhtml", start, end, text);
+        start = end + 1;
+        own
+    });
+    let second = stored[1].start;
+    let scope = Scope {
+        up_to: Some(1),
+        passages: stored.into(),
+        notes: Vec::new(),
+    };
+    let on = |from, to| {
+        let index = xray_index(&scope, "page", Some("c1.xhtml"), Some(from), Some(to)).unwrap();
+        let entries = index.entries.into_iter();
+        entries
+            .map(|entry| (entry.name, entry.mentions, entry.total))
+            .collect::<Vec<_>>()
+    };
+    let pemberley = |mentions| vec![("Pemberley".to_owned(), mentions, 3)];
+    assert_eq!(on(second + 5, second + 60), pemberley(1));
+    assert_eq!(on(0, 40), pemberley(2));
+    assert_eq!(on(0, second + 60), pemberley(3));
+}
