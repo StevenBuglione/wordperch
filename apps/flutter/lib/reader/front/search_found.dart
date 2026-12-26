@@ -70,7 +70,7 @@ class _SearchFoundState extends State<SearchFound> {
   };
 
   static Widget _noteRoom(BuildContext context, Widget note) =>
-      displayOf(context).roomy
+      displayOf(context).abreast
       ? ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: WideColumn.words),
           child: note,
@@ -170,7 +170,7 @@ class _SearchFoundState extends State<SearchFound> {
       ],
     ];
     return [
-      if (displayOf(context).roomy)
+      if (displayOf(context).abreast)
         Abreast(gap: 8, [
           for (final part in [lead, also])
             if (part.isNotEmpty) _stacked(part),

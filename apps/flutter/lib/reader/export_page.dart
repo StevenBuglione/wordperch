@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/reader_exports.dart';
 import '../kit.dart';
+import '../ui/filling_column.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
@@ -279,42 +280,32 @@ class _ExportPage extends State<ExportPage> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             const SliverToBoxAdapter(child: HeadingRoom()),
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      6,
-                      16,
-                      8 + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ...groups,
-                        const Spacer(),
-                        if (busy) const LinearProgressIndicator(),
-                        if (!typing) ...[
-                          gap(4),
-                          text(
-                            summary,
-                            16,
-                            color: muted,
-                            align: TextAlign.center,
-                            lines: 2,
-                            phone: PhoneText.second,
-                          ),
-                          gap(8),
-                          action,
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
+            FillingColumn(
+              maxWidth: 720,
+              padding: EdgeInsets.fromLTRB(
+                16,
+                6,
+                16,
+                8 + MediaQuery.paddingOf(context).bottom,
               ),
+              children: [
+                ...groups,
+                const Spacer(),
+                if (busy) const LinearProgressIndicator(),
+                if (!typing) ...[
+                  gap(4),
+                  text(
+                    summary,
+                    16,
+                    color: muted,
+                    align: TextAlign.center,
+                    lines: 2,
+                    phone: PhoneText.second,
+                  ),
+                  gap(8),
+                  action,
+                ],
+              ],
             ),
           ],
         ),

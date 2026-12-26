@@ -1443,162 +1443,183 @@ class NotePageViewState extends State<NotePageView>
               now?.card.book,
               strength: typing ? .32 : .5,
             ),
-            if (now == null)
-              _away(context, look)
-            else
-              _ordered(
-                2,
-                GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: _below,
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (moved) {
-                      if (moved.depth != 0) return false;
-                      if (moved is UserScrollNotification) {
-                        _hand++;
-                        _scrolled = DateTime.now();
-                      } else if (moved is ScrollEndNotification) {
-                        _look();
-                      }
-                      return false;
-                    },
-                    child: ClearTop(
-                      clock: edge.top,
-                      child: CustomScrollView(
-                        controller: scroll,
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        slivers: [
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(76, top, 124, 0),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minHeight: 44,
-                                ),
-                                child: BookPlace(widget.doors, now.card),
+            SafeArea(
+              top: false,
+              bottom: false,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (now == null)
+                    _away(context, look)
+                  else
+                    _ordered(
+                      2,
+                      GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: _below,
+                        child: NotificationListener<ScrollNotification>(
+                          onNotification: (moved) {
+                            if (moved.depth != 0) return false;
+                            if (moved is UserScrollNotification) {
+                              _hand++;
+                              _scrolled = DateTime.now();
+                            } else if (moved is ScrollEndNotification) {
+                              _look();
+                            }
+                            return false;
+                          },
+                          child: ClearTop(
+                            clock: edge.top,
+                            child: CustomScrollView(
+                              controller: scroll,
+                              physics: const AlwaysScrollableScrollPhysics(
+                                parent: BouncingScrollPhysics(),
                               ),
+                              slivers: [
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      76,
+                                      top,
+                                      124,
+                                      0,
+                                    ),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 44,
+                                      ),
+                                      child: BookPlace(widget.doors, now.card),
+                                    ),
+                                  ),
+                                ),
+                                SliverToBoxAdapter(
+                                  child: _titleLine(context, look, now),
+                                ),
+                                if (writer.trouble case final trouble?)
+                                  SliverToBoxAdapter(
+                                    child: _trouble(context, look, trouble),
+                                  ),
+                                if (now.blocks.isEmpty)
+                                  SliverToBoxAdapter(child: _firstLine(look))
+                                else
+                                  SliverReorderableList(
+                                    itemCount: now.blocks.length,
+                                    findChildIndexCallback: (key) {
+                                      return switch (key) {
+                                        GlobalObjectKey(
+                                          value: ValueKey<String>(
+                                            value: final id,
+                                          ),
+                                        ) ||
+                                        ValueKey<String>(
+                                          value: final id,
+                                        ) => now.at(id) < 0 ? null : now.at(id),
+                                        _ => null,
+                                      };
+                                    },
+                                    itemBuilder: (context, i) =>
+                                        _line(context, look, i),
+                                    proxyDecorator: _lift,
+                                    onReorderStart: _start,
+                                    onReorderItem: _drop,
+                                    onReorderEnd: _end,
+                                  ),
+                                if (now.linkedFrom.isNotEmpty && !typing)
+                                  SliverToBoxAdapter(
+                                    child: _linked(context, look, now),
+                                  ),
+                                SliverToBoxAdapter(
+                                  child: SizedBox(height: _foot(context)),
+                                ),
+                              ],
                             ),
                           ),
-                          SliverToBoxAdapter(
-                            child: _titleLine(context, look, now),
-                          ),
-                          if (writer.trouble case final trouble?)
-                            SliverToBoxAdapter(
-                              child: _trouble(context, look, trouble),
-                            ),
-                          if (now.blocks.isEmpty)
-                            SliverToBoxAdapter(child: _firstLine(look))
-                          else
-                            SliverReorderableList(
-                              itemCount: now.blocks.length,
-                              findChildIndexCallback: (key) {
-                                return switch (key) {
-                                  GlobalObjectKey(
-                                    value: ValueKey<String>(value: final id),
-                                  ) ||
-                                  ValueKey<String>(
-                                    value: final id,
-                                  ) => now.at(id) < 0 ? null : now.at(id),
-                                  _ => null,
-                                };
-                              },
-                              itemBuilder: (context, i) =>
-                                  _line(context, look, i),
-                              proxyDecorator: _lift,
-                              onReorderStart: _start,
-                              onReorderItem: _drop,
-                              onReorderEnd: _end,
-                            ),
-                          if (now.linkedFrom.isNotEmpty && !typing)
-                            SliverToBoxAdapter(
-                              child: _linked(context, look, now),
-                            ),
-                          SliverToBoxAdapter(
-                            child: SizedBox(height: _foot(context)),
-                          ),
-                        ],
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    top: top,
+                    left: 16,
+                    child: _ordered(
+                      0,
+                      GlassSurface(
+                        overArtwork: true,
+                        child: circle(
+                          w.commonBack,
+                          Icons.chevron_left,
+                          () => Navigator.of(context).maybePop(),
+                          flat: true,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            Positioned(
-              top: top,
-              left: 16,
-              child: _ordered(
-                0,
-                GlassSurface(
-                  overArtwork: true,
-                  child: circle(
-                    w.commonBack,
-                    Icons.chevron_left,
-                    () => Navigator.of(context).maybePop(),
-                    flat: true,
-                  ),
-                ),
+                  if (now != null)
+                    Positioned(
+                      top: top,
+                      right: 16,
+                      child: _ordered(
+                        1,
+                        GlassSurface(
+                          overArtwork: true,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Opacity(
+                                opacity: writer.canUndo ? 1 : .36,
+                                child: Semantics(
+                                  enabled: writer.canUndo,
+                                  child: circle(
+                                    w.readerUndo,
+                                    Icons.undo_rounded,
+                                    () {
+                                      if (writer.canUndo) unawaited(_undo());
+                                    },
+                                    flat: true,
+                                  ),
+                                ),
+                              ),
+                              Builder(
+                                builder: (anchor) => circle(
+                                  w.pagesMore,
+                                  Icons.more_horiz,
+                                  () => unawaited(_more(anchor)),
+                                  flat: true,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (now != null) _toolbar(context, keys, edge.bottom),
+                  if (live case final live? when now != null && live.reachable)
+                    PageTalk(
+                      live,
+                      key: talking,
+                      tap: () => unawaited(_talk()),
+                      keys: keys,
+                      safe: edge.bottom,
+                      typing: typing,
+                      tools: typing && current != _title,
+                      chosen: asked != null,
+                      hint: _hinting,
+                      missed: switch (_missed) {
+                        null => null,
+                        (sight: final sight, added: final added) => (
+                          label: switch ((sight, added)) {
+                            (Sight.above, true) => w.pagesAddedAbove,
+                            (Sight.above, false) => w.pagesChangedAbove,
+                            (_, true) => w.pagesAddedBelow,
+                            (_, false) => w.pagesChangedBelow,
+                          },
+                          up: sight == Sight.above,
+                          go: _visitMissed,
+                        ),
+                      },
+                    ),
+                ],
               ),
             ),
-            if (now != null)
-              Positioned(
-                top: top,
-                right: 16,
-                child: _ordered(
-                  1,
-                  GlassSurface(
-                    overArtwork: true,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Opacity(
-                          opacity: writer.canUndo ? 1 : .36,
-                          child: Semantics(
-                            enabled: writer.canUndo,
-                            child: circle(w.readerUndo, Icons.undo_rounded, () {
-                              if (writer.canUndo) unawaited(_undo());
-                            }, flat: true),
-                          ),
-                        ),
-                        Builder(
-                          builder: (anchor) => circle(
-                            w.pagesMore,
-                            Icons.more_horiz,
-                            () => unawaited(_more(anchor)),
-                            flat: true,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            if (now != null) _toolbar(context, keys, edge.bottom),
-            if (live case final live? when now != null && live.reachable)
-              PageTalk(
-                live,
-                key: talking,
-                tap: () => unawaited(_talk()),
-                keys: keys,
-                safe: edge.bottom,
-                typing: typing,
-                tools: typing && current != _title,
-                chosen: asked != null,
-                hint: _hinting,
-                missed: switch (_missed) {
-                  null => null,
-                  (sight: final sight, added: final added) => (
-                    label: switch ((sight, added)) {
-                      (Sight.above, true) => w.pagesAddedAbove,
-                      (Sight.above, false) => w.pagesChangedAbove,
-                      (_, true) => w.pagesAddedBelow,
-                      (_, false) => w.pagesChangedBelow,
-                    },
-                    up: sight == Sight.above,
-                    go: _visitMissed,
-                  ),
-                },
-              ),
           ],
         ),
       ),

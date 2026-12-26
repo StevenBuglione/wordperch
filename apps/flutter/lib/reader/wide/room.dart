@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../data/menu_choice.dart';
 import '../../data/offline/platform_store.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/tokens.dart';
 
 typedef HeldSeat =
     ({double start, double width}) Function(double width, double letters);
@@ -64,6 +65,10 @@ class WideRoom {
       : width >= 760
       ? 44
       : 32;
+
+  static double sideOf(BuildContext context) => displayOf(context).short
+      ? UiEdge.page
+      : side(MediaQuery.sizeOf(context).width);
 
   static double side(double width) {
     final edge = WideRoom.edge(width);

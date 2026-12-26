@@ -71,7 +71,7 @@ class _LetteredListState<T> extends State<LetteredList<T>> {
     final whole = MediaQuery.sizeOf(context).width;
     final large = ruler.scaler.scale(17) / 17;
     _across =
-        displayOf(context).roomy && whole >= 2 * LetteredList.abreast * large
+        displayOf(context).abreast && whole >= 2 * LetteredList.abreast * large
         ? 2
         : 1;
     final width = whole / _across;

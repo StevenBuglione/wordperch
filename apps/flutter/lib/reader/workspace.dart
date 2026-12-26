@@ -745,11 +745,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     void returnToShelf() {
       final nav = Navigator.of(c);
       final book = ModalRoute.of(c);
-      if (size.mobile &&
-          !size.short &&
-          book != null &&
-          book.isCurrent &&
-          !book.isFirst) {
+      if (size.mobile && book != null && book.isCurrent && !book.isFirst) {
         if (book.settings.arguments case final ReaderLocation location
             when location.key == 'book') {
           setState(() => removedBook = location);
@@ -921,7 +917,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   void open(CatalogBook book, [OverReader? over]) {
     final size = displayOf(context);
-    final source = size.mobile && !size.short ? routes?.collection : null;
+    final source = size.mobile ? routes?.collection : null;
     final localDock = GlobalKey();
     final page = over != null
         ? over.page(
@@ -950,7 +946,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             },
           );
     final location = ReaderLocation(['book', book.id], book.title);
-    if (size.mobile && !size.short) {
+    if (size.mobile) {
       unawaited(
         Navigator.of(context).push(
           BookRoute(
@@ -962,14 +958,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       );
     } else {
-      unawaited(
-        showPage<void>(
-          context,
-          page,
-          location: location,
-          allowSnapshotting: !size.mobile,
-        ),
-      );
+      unawaited(showPage<void>(context, page, location: location));
     }
   }
 

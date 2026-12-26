@@ -5,6 +5,7 @@ abstract final class LandscapeDock {
   static const bottom = 6.0;
   static const limit = 780.0;
   static const gap = 10.0;
+  static const taken = 76.0;
   static double width(double available) => available.clamp(0.0, limit);
   static double player(double span) => (span * .34).clamp(192.0, 266.0);
   static Rect bounds(BuildContext context) {

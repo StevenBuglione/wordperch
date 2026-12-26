@@ -231,7 +231,7 @@ class _FrontHomeState extends State<FrontHome> {
 
   Widget? _week() => switch (_feed.activity) {
     null => null,
-    final load => _weekOf(load, headed: displayOf(context).roomy),
+    final load => _weekOf(load, headed: displayOf(context).abreast),
   };
 
   Widget _weekOf(Future<ReadingActivity?> load, {required bool headed}) =>
@@ -269,7 +269,7 @@ class _FrontHomeState extends State<FrontHome> {
   static bool _spacesItself(Widget section) => section is FutureBuilder;
 
   Widget _own(Widget child) =>
-      displayOf(context).roomy ? child : _spaced(child);
+      displayOf(context).abreast ? child : _spaced(child);
 
   static Widget _spaced(Widget child) =>
       Padding(padding: const EdgeInsets.only(top: 46), child: child);
@@ -312,7 +312,7 @@ class _FrontHomeState extends State<FrontHome> {
 
   @override
   Widget build(BuildContext context) => ReachTop(
-    heading: displayOf(context).roomy
+    heading: displayOf(context).abreast
         ? WideTitle(context.words.appTabHome)
         : const PhoneHomeTitle(),
     (context, status) => RefreshIndicator(
@@ -337,7 +337,7 @@ class _FrontHomeState extends State<FrontHome> {
                     child: LateLine(late),
                   ),
                 if (home.featured case final book?
-                    when displayOf(context).roomy)
+                    when displayOf(context).abreast)
                   WideOpening(
                     session,
                     book,
@@ -355,7 +355,7 @@ class _FrontHomeState extends State<FrontHome> {
                     listen: home.canRead ? widget.listen : null,
                   ),
                 ?_return(),
-                if (displayOf(context).roomy)
+                if (displayOf(context).abreast)
                   WideSections(_wide(context))
                 else
                   for (final section in _sections(context))

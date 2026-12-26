@@ -93,7 +93,7 @@ class PageMeasure {
             ? place.intersect(_screen)
             : Rect.zero;
         final size = seen.width * seen.height;
-        if (size > area) {
+        if (size > area && seen.height >= 80) {
           area = size;
           largest = element;
         }
