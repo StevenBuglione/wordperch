@@ -22,7 +22,7 @@ final _mara = _text.indexOf('Mara held it close');
 class _Den {
   int offset = _mara;
   String mode = 'focus';
-  bool cards = true, carded = false, deaf = false;
+  bool cards = true, carded = false, deaf = false, told = true;
   final sent = <String>[];
   final notes = <Json>[];
   int _version = 0;
@@ -84,19 +84,20 @@ class _Den {
       'definition': 'A way made for walking.',
       'partOfSpeech': 'noun',
     },
-    'GET books/test/chapter-people': {
-      'state': 'known',
+    'GET books/test/chapter-people': () => _json({
+      'state': told ? 'known' : 'unsure',
       'people': [
-        {
-          'name': 'Mara Quill',
-          'quote': 'Mara counted the ropes twice.',
-          'href': 'a',
-          'start': 0,
-          'end': 20,
-          'here': true,
-        },
+        if (told)
+          {
+            'name': 'Mara Quill',
+            'quote': 'Mara counted the ropes twice.',
+            'href': 'a',
+            'start': 0,
+            'end': 20,
+            'here': true,
+          },
       ],
-    },
+    }),
     'POST books/test/notes': (http.BaseRequest request) {
       final body = jsonDecode((request as http.Request).body) as Json;
       notes.add(body);
@@ -324,6 +325,21 @@ void main() {
       await tester.tap(find.text('All people'));
       await tour.settle(24);
       expect(find.text('People so far'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a person the book has named since is known at once', (
+    tester,
+  ) async {
+    final den = _Den()..told = false;
+    await remote(tester, den, (tour) async {
+      await tester.tap(find.textContaining('Mara held it close').first);
+      await tour.settle(24);
+      den.told = true;
+      await tester.pump(const Duration(seconds: 16));
+      await tour.settle(8);
+      await tapWord(tour, 'Mara');
+      expect(find.text('Mara Quill'), findsOneWidget);
     });
   });
 }

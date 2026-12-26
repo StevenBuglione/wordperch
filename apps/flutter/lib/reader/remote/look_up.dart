@@ -15,14 +15,6 @@ import 'card.dart';
 import 'desk.dart';
 import 'passage.dart';
 
-PersonMet? personNamed(List<PersonMet> met, String word) {
-  final said = word.replaceFirst(RegExp(r"['’]s$"), '');
-  if (said.length < 2 || said[0] == said[0].toLowerCase()) return null;
-  return met
-      .where((one) => one.name.split(RegExp(r'\s+')).contains(said))
-      .firstOrNull;
-}
-
 Future<void> lookUpOnTv(
   BuildContext context,
   RemoteDesk desk,
@@ -33,7 +25,8 @@ Future<void> lookUpOnTv(
   if (lines == null) return;
   passage.hold();
   try {
-    final person = personNamed(passage.met, word.text);
+    final person = await passage.person(word.text);
+    if (!context.mounted) return;
     final highlighted = await showPanel<bool>(
       context,
       person == null
