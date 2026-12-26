@@ -3631,6 +3631,7 @@ final class AiPart {
     this.count,
     this.chars,
     this.n,
+    this.chapterTitle,
     this.before,
     this.after,
     this.origin,
@@ -3667,6 +3668,7 @@ final class AiPart {
     count: switch (json['count']) { null => null, final v => (v as num).toInt() },
     chars: switch (json['chars']) { null => null, final v => (v as num).toInt() },
     n: switch (json['n']) { null => null, final v => (v as num).toInt() },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     before: switch (json['before']) { null => null, final v => v as String },
     after: switch (json['after']) { null => null, final v => v as String },
     origin: switch (json['origin']) { null => null, final v => v as String },
@@ -3702,6 +3704,7 @@ final class AiPart {
   final int? count;
   final int? chars;
   final int? n;
+  final String? chapterTitle;
   final String? before;
   final String? after;
   final String? origin;
@@ -3737,6 +3740,7 @@ final class AiPart {
     if (count != null) 'count': count!,
     if (chars != null) 'chars': chars!,
     if (n != null) 'n': n!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     if (before != null) 'before': before!,
     if (after != null) 'after': after!,
     if (origin != null) 'origin': origin!,
