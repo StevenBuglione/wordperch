@@ -141,6 +141,7 @@ class NowPlaying {
 
   static void _take(FilmNowPlaying film) {
     _film = film;
+    NativeMusic.yieldToFilm();
     channel.setMethodCallHandler(film._command);
     shown.value = true;
   }
@@ -152,6 +153,7 @@ class NowPlaying {
     if (book == null || !book._visible) {
       _clear(sent: true);
       if (book != null) channel.setMethodCallHandler(book._command);
+      NativeMusic.filmClosed();
       return;
     }
     channel.setMethodCallHandler(book._command);
@@ -159,6 +161,7 @@ class NowPlaying {
       .._shown = null
       .._followsFilm = true
       .._update();
+    NativeMusic.filmClosed();
   }
 }
 

@@ -20,6 +20,7 @@ class NativeMusic implements MusicOutput {
   static final _open = <int, NativeMusic>{};
   static int _players = 0, _sounds = 0;
   static NativeMusic? _held;
+  static bool _yields = false;
   final bool _film;
 
   final _id = ++_players;
@@ -34,8 +35,22 @@ class NativeMusic implements MusicOutput {
 
   static List<NativeMusic> get _pressed => switch (_held) {
     final film? => [film],
+    null when _yields => const [],
     null => _open.values.toList(),
   };
+
+  static void yieldToFilm() {
+    _yields = true;
+    for (final player in _open.values) {
+      if (player._last.any) player._tell('hide');
+      player._last.forget();
+    }
+  }
+
+  static void filmClosed() {
+    _yields = false;
+    _return();
+  }
 
   static List<NativeMusic> _hearing(MusicSignal signal) => switch (signal) {
     MusicSignal.interrupted ||
@@ -165,7 +180,7 @@ class NativeMusic implements MusicOutput {
       if (_last.any) _tell('hide');
       return _last.forget();
     }
-    if (_held != null && !_film) return _last.forget();
+    if ((_held != null || _yields) && !_film) return _last.forget();
     if (_last.same(shown)) return;
     final newCover = _last.newCover(shown) || !_last.any;
     _last.keep(shown);

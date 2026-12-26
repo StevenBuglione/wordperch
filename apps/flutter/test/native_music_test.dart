@@ -236,6 +236,30 @@ void main() {
     book.dispose();
   });
 
+  test('A book’s music is out of reach while a film is open', () async {
+    final music = NativeMusic(), pressed = <Object>[];
+    music
+      ..onSignal = pressed.add
+      ..onSeek = pressed.add
+      ..show(shown());
+    NativeMusic.yieldToFilm();
+    expect(sent.last.method, 'hide');
+    final before = sent.length;
+    for (final name in ['play', 'toggle', 'next']) {
+      await native(name, {});
+    }
+    await native('seek', {'seek': 3.0});
+    music.show(shown(playing: false, seconds: 40));
+    expect(pressed, isEmpty);
+    expect(sent.length, before);
+
+    NativeMusic.filmClosed();
+    expect((last('show')['seconds'], last('show')['playing']), (40, false));
+    await native('play', {});
+    expect(pressed, [MusicSignal.play]);
+    music.dispose();
+  });
+
   test('The lock screen is told only what changed', () async {
     final output = NativeMusic();
     final cover = Uint8List.fromList([1, 2, 3]);

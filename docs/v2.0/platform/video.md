@@ -706,15 +706,16 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 ### Buttons outside the app
 
 While a film is open, the lock screen, the notification and the buttons on headphones belong to it: play, pause, ten
-seconds back and ahead, and the place. The track buttons on headphones go ten seconds too on Android. Nothing pressed there
-reaches the book or its music, also before the film's first picture and while it is paused. When the film is closed, the book is
+seconds back and ahead, and the place. The track buttons on headphones go ten seconds too, because a double press is the
+only way to skip with some of them. Nothing pressed there reaches the book or its music, also before the film's first picture and while it is paused. When the film is closed, the book is
 shown again, paused at its place, if it was there before.
 
 - `FilmOutside` (`lib/reader/watch/film_outside.dart`) tells the phone about the film and does what is pressed. Both
   players have one.
 - On Android it is `NativeMusic.film()`. While one exists, the other players' notifications wait and their presses go to it.
   Taking the sound from a book arrives as `lost`, which a film never hears, so it can't pause itself.
-- On iPhone and iPad it is `FilmNowPlaying`, which takes the place of the book's `NowPlaying`.
+- On iPhone and iPad it is `FilmNowPlaying`, which takes the place of the book's `NowPlaying`. The book's own music gives up
+  the buttons through `NativeMusic.yieldToFilm`.
 - A film pauses when the app leaves the screen or headphones are pulled out. Pressing play on the lock screen goes on with
   its sound.
 - In a browser the buttons are the browser's own.

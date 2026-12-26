@@ -25,6 +25,7 @@ final class PlaybackBridge {
   private let center = MPNowPlayingInfoCenter.default()
   private let remote = MPRemoteCommandCenter.shared()
   private var targets: [(command: MPRemoteCommand, target: Any)] = []
+  private var tracks: [(command: MPRemoteCommand, target: Any)] = []
   private var artwork: MPMediaItemArtwork?
   private var length = 0.0
 
@@ -62,7 +63,8 @@ final class PlaybackBridge {
         MPMediaItemArtwork(boundsSize: image.size) { _ in image }
       }
     }
-    let kind: MPNowPlayingInfoMediaType = item["film"] as? Bool == true ? .video : .audio
+    let film = item["film"] as? Bool == true
+    let kind: MPNowPlayingInfoMediaType = film ? .video : .audio
     let duration = (item["duration"] as? NSNumber)?.doubleValue
     length = duration ?? 0
     var info: [String: Any] = [
@@ -79,6 +81,7 @@ final class PlaybackBridge {
     Self.showing = true
     center.nowPlayingInfo = info
     listen()
+    trackButtons(skip: film)
     remote.skipBackwardCommand.preferredIntervals = [item["back"] as? NSNumber ?? 15]
     remote.skipForwardCommand.preferredIntervals = [item["ahead"] as? NSNumber ?? 15]
     remote.changePlaybackPositionCommand.isEnabled = duration != nil
@@ -88,6 +91,7 @@ final class PlaybackBridge {
   private func clear() {
     for entry in targets { entry.command.removeTarget(entry.target) }
     targets = []
+    trackButtons(skip: false)
     artwork = nil
     Self.showing = false
     if !MusicBridge.showing { center.nowPlayingInfo = nil }
@@ -98,31 +102,50 @@ final class PlaybackBridge {
 
   private func listen() {
     guard targets.isEmpty else { return }
-    on(remote.playCommand) { _ in ("play", nil) }
-    on(remote.pauseCommand) { _ in ("pause", nil) }
-    on(remote.togglePlayPauseCommand) { _ in ("toggle", nil) }
-    on(remote.skipForwardCommand) { event in
-      ("skip", (event as? MPSkipIntervalCommandEvent)?.interval ?? 15)
+    targets = [
+      on(remote.playCommand) { _ in ("play", nil) },
+      on(remote.pauseCommand) { _ in ("pause", nil) },
+      on(remote.togglePlayPauseCommand) { _ in ("toggle", nil) },
+      on(remote.skipForwardCommand) { event in
+        ("skip", (event as? MPSkipIntervalCommandEvent)?.interval ?? 15)
+      },
+      on(remote.skipBackwardCommand) { event in
+        ("skip", -((event as? MPSkipIntervalCommandEvent)?.interval ?? 15))
+      },
+      on(remote.changePlaybackPositionCommand) { [weak self] event in
+        guard let self, self.length > 0,
+              let place = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime else { return nil }
+        return ("seek", min(max(place / self.length, 0), 1))
+      },
+    ]
+  }
+
+  private func trackButtons(skip: Bool) {
+    guard skip == tracks.isEmpty else { return }
+    if skip {
+      tracks = [
+        on(remote.nextTrackCommand) { _ in ("skip", 10) },
+        on(remote.previousTrackCommand) { _ in ("skip", -10) },
+      ]
+      return
     }
-    on(remote.skipBackwardCommand) { event in
-      ("skip", -((event as? MPSkipIntervalCommandEvent)?.interval ?? 15))
+    for entry in tracks {
+      entry.command.removeTarget(entry.target)
+      entry.command.isEnabled = false
     }
-    on(remote.changePlaybackPositionCommand) { [weak self] event in
-      guard let self, self.length > 0,
-            let place = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime else { return nil }
-      return ("seek", min(max(place / self.length, 0), 1))
-    }
+    tracks = []
   }
 
   private func on(_ command: MPRemoteCommand,
-                  _ action: @escaping (MPRemoteCommandEvent) -> (String, Double?)?) {
+                  _ action: @escaping (MPRemoteCommandEvent) -> (String, Double?)?)
+      -> (command: MPRemoteCommand, target: Any) {
     command.isEnabled = true
     let target = command.addTarget { [weak self] event in
       guard let self, let (name, value) = action(event) else { return .commandFailed }
       self.events.invokeMethod(name, arguments: value)
       return .success
     }
-    targets.append((command, target))
+    return (command, target)
   }
 
   @objc private func interrupted(_ notice: Notification) {
