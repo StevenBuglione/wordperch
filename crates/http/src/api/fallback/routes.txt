@@ -320,6 +320,21 @@ health
           {id}
             {action}
               (method:POST) *
+        screen
+          links
+            (method:GET) *
+            (method:POST) *
+            {link}
+              (method:PUT) *
+              (method:DELETE) *
+          films
+            (method:GET) *
+        video
+          (method:GET) *
+          sources
+            {source}
+              readers
+                (method:PUT) *
       capabilities
         (method:GET) *
       reader
@@ -468,6 +483,8 @@ health
               {list}
                 (method:DELETE) *
             (method:DELETE) *
+            screen
+              (method:GET) *
         ai
           tasks
             (method:GET) *
@@ -710,6 +727,11 @@ health
               (method:POST) *
             retry
               (method:POST) *
+        video
+          works
+            {work}
+              play
+                (method:POST) *
       display
         (method:GET) *
         reading
@@ -949,6 +971,8 @@ health
                   (method:POST) *
               start-over
                 (method:POST) *
+              screen
+                (method:GET) *
           lists
             (method:GET) *
             {list}
@@ -963,6 +987,13 @@ health
             (method:GET) *
           feedback
             (method:POST) *
+          video
+            trailers
+              (method:GET) *
+            works
+              {work}
+                play
+                  (method:POST) *
         jobs
           (method:GET) *
       devices
@@ -1239,6 +1270,9 @@ health
         (method:GET) *
       jobs
         (method:GET) *
+      play
+        {part}
+          (method:GET) *
   (RateLimit reader-sign-in)
     api
       v2

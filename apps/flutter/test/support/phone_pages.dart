@@ -48,6 +48,7 @@ import 'adding_door.dart';
 import 'address_pages.dart';
 import 'author_sources.dart';
 import 'backup_pages.dart';
+import 'film_pages.dart';
 import 'front_library.dart';
 import 'lock.dart';
 import 'music.dart';
@@ -848,6 +849,7 @@ final phonePages = <PhonePage>[
   ...addressPages,
   ...updatePages,
   ...pluginPages,
+  ...filmPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),
   _music('Add a music folder', (t) async {

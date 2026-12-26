@@ -123,6 +123,16 @@ fn lending_off_ends_every_loan_and_lists_the_household() {
                 .map(|c| c.name)
                 .collect();
             assert_eq!(names, vec!["Ann".to_owned()]);
+            db.execute_batch(
+                "INSERT INTO library_reader(id, name, key_ciphertext, active, key_in_vault) VALUES('dee','Dee',x'01',1,1);
+                 INSERT INTO reader_account(principal_id, username, password_hash, recovery_verifier, changed_at, legacy_sign_in)
+                     VALUES('cy','cy','unused',randomblob(32),1,1),('dee','dee','unused',randomblob(32),1,1);",
+            )?;
+            let names: Vec<String> = loans::household(db, "native-folders", &["bob"])?
+                .into_iter()
+                .map(|c| c.name)
+                .collect();
+            assert_eq!(names, ["Cy", "Dee"], "people with an account need no Kavita");
             assert_eq!(loans::reader_name(db, "nobody")?, "A reader");
             Ok::<_, wordperch_store::Error>(())
         })

@@ -7,6 +7,7 @@ pub(crate) mod media;
 mod music;
 pub(crate) mod records;
 pub(crate) mod service;
+mod video;
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -214,6 +215,14 @@ impl<P: Plugin + Default> TestHost<P> {
         let mut state = self.state.borrow_mut();
         state.folders.retain(|folder| folder.id() != id);
         state.progress.remove(id);
+    }
+
+    pub fn holds(&self, folder: &str, path: &str, stamp: &str) -> bool {
+        let state = self.state.borrow();
+        state
+            .folders
+            .iter()
+            .any(|one| one.id() == folder && one.holds(path, stamp))
     }
 
     pub fn progress(&self, folder: &str) -> Option<Progress> {

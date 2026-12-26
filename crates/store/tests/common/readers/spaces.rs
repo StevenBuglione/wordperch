@@ -164,6 +164,31 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM reader_catch_up ORDER BY principal_id, edition_id"),
     },
     Fact {
+        name: "the films an admin named",
+        since: super::FILMS,
+        sql: Sql::Same("SELECT * FROM screen_works ORDER BY id"),
+    },
+    Fact {
+        name: "what a film is recognised by",
+        since: super::FILMS,
+        sql: Sql::Same("SELECT * FROM screen_identifiers ORDER BY work, kind, value"),
+    },
+    Fact {
+        name: "the films linked to books",
+        since: super::FILMS,
+        sql: Sql::Same("SELECT * FROM screen_links ORDER BY id"),
+    },
+    Fact {
+        name: "the video plugins that were asked",
+        since: super::FILMS,
+        sql: Sql::Same("SELECT source, first_at FROM video_sources ORDER BY source"),
+    },
+    Fact {
+        name: "who may watch",
+        since: super::FILMS,
+        sql: Sql::Same("SELECT * FROM video_access ORDER BY principal_id, source, section"),
+    },
+    Fact {
         name: "where a reader is in an audiobook",
         since: super::AUDIOBOOKS,
         sql: Sql::Same("SELECT * FROM audiobook_place ORDER BY principal_id, recording_id"),

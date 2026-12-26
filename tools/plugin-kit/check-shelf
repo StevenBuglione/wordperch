@@ -18,16 +18,26 @@ def unique(pairs):
     return result
 
 
+def source(made):
+    require(re.fullmatch("[a-f0-9]{40}", made["revision"]), "Missing collection revision")
+    require(re.fullmatch("[a-f0-9]{64}", made["sdk"]), "Missing SDK archive fingerprint")
+
+
 def check(folder):
     shelf = folder / "shelf"
     lock = json.loads((folder / "shelf.lock").read_text(), object_pairs_hook=unique)
-    require(set(lock) == {"format", "revision", "sdk", "files"} and lock["format"] == 1, "Unrecognized lock")
-    require(re.fullmatch("[a-f0-9]{40}", lock["revision"]), "Missing collection revision")
-    require(re.fullmatch("[a-f0-9]{64}", lock["sdk"]), "Missing SDK archive fingerprint")
+    require(set(lock) - {"apart"} == {"format", "revision", "sdk", "files"} and lock["format"] == 1, "Unrecognized lock")
+    source(lock)
     require(not shelf.is_symlink() and shelf.is_dir(), "Expected a directory")
     pins = lock["files"]
     require(set(pins) == {p.name for p in shelf.iterdir()}, "Unexpected or missing file")
     require({"shelf.json", "blocked.json"} <= pins.keys(), "Missing listing or block list")
+    # Packages from another commit of the collection than the rest, so that adding one never changes what others ship.
+    apart = lock.get("apart", {})
+    require({name for name in pins if name.endswith(".wasm")} >= apart.keys(), "A source for a package that isn't here")
+    for made in apart.values():
+        require(set(made) == {"revision", "sdk"}, "Unrecognized source")
+        source(made)
     for name, expected in pins.items():
         path = shelf / name
         require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 64 * 1024 * 1024, name)
@@ -46,6 +56,8 @@ def check(folder):
     expected = [f"{v}  ../shelf/{k}" for k, v in pins.items() if k.endswith(".wasm")]
     require(sorted(approved) == sorted(expected), "Host approval list differs")
     print(f"Verified {len(files) - 2} packages from {lock['revision']}")
+    for name, made in apart.items():
+        print(f"  {name} from {made['revision']}")
 
 
 if __name__ == "__main__":

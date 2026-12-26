@@ -216,7 +216,8 @@ pub fn reader_name(db: &Connection, id: &str) -> rusqlite::Result<String> {
 pub fn household(db: &Connection, connection: &str, except: &[&str]) -> rusqlite::Result<Vec<Candidate>> {
     let all = db
         .prepare_cached(
-            "SELECT id, name FROM library_reader WHERE connection_id=? AND active=1 ORDER BY name COLLATE NOCASE",
+            "SELECT id, name FROM library_reader WHERE (connection_id=? AND active=1)
+             OR id IN (SELECT principal_id FROM reader_account) ORDER BY name COLLATE NOCASE",
         )?
         .query_map([connection], |r| {
             Ok(Candidate {

@@ -2119,6 +2119,50 @@ final class AdminTrustRequest {
   };
 }
 
+final class AdminVideo {
+  const AdminVideo({
+    required this.sources,
+  });
+
+  factory AdminVideo.fromJson(Json json) => AdminVideo(
+    sources: switch (json['sources']) { final v? => [for (final e in v as List) AdminVideoSource.fromJson(e as Json)], _ => throw const FormatException('sources') },
+  );
+
+  final List<AdminVideoSource> sources;
+
+  Json toJson() => {
+    'sources': [for (final e in sources) e.toJson()],
+  };
+}
+
+final class AdminVideoSource {
+  const AdminVideoSource({
+    required this.id,
+    required this.name_,
+    required this.readers,
+    this.folders,
+  });
+
+  factory AdminVideoSource.fromJson(Json json) => AdminVideoSource(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    readers: switch (json['readers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('readers') },
+    folders: switch (json['folders']) { null => null, final v => PluginFolders.fromJson(v as Json) },
+  );
+
+  final String id;
+  final String name_;
+  final List<String> readers;
+  final PluginFolders? folders;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'readers': readers,
+    if (folders != null) 'folders': folders!.toJson(),
+  };
+}
+
 final class AgentActivity {
   const AgentActivity({
     required this.tool,
@@ -7138,6 +7182,42 @@ final class BookEnrichment {
   };
 }
 
+final class BookFilm {
+  const BookFilm({
+    required this.work,
+    required this.kind,
+    required this.title,
+    this.year,
+    required this.relation,
+    required this.trailer,
+  });
+
+  factory BookFilm.fromJson(Json json) => BookFilm(
+    work: switch (json['work']) { final v? => v as String, _ => throw const FormatException('work') },
+    kind: switch (json['kind']) { final v? => ScreenKind.fromJson(v), _ => throw const FormatException('kind') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    year: switch (json['year']) { null => null, final v => (v as num).toInt() },
+    relation: switch (json['relation']) { final v? => ScreenRelation.fromJson(v), _ => throw const FormatException('relation') },
+    trailer: switch (json['trailer']) { final v? => v as bool, _ => throw const FormatException('trailer') },
+  );
+
+  final String work;
+  final ScreenKind kind;
+  final String title;
+  final int? year;
+  final ScreenRelation relation;
+  final bool trailer;
+
+  Json toJson() => {
+    'work': work,
+    'kind': kind.toJson(),
+    'title': title,
+    if (year != null) 'year': year!,
+    'relation': relation.toJson(),
+    'trailer': trailer,
+  };
+}
+
 final class BookFoundCover {
   const BookFoundCover({
     required this.kind,
@@ -7543,6 +7623,22 @@ final class BookRecording {
   };
 }
 
+final class BookScreen {
+  const BookScreen({
+    required this.films,
+  });
+
+  factory BookScreen.fromJson(Json json) => BookScreen(
+    films: switch (json['films']) { final v? => [for (final e in v as List) BookFilm.fromJson(e as Json)], _ => throw const FormatException('films') },
+  );
+
+  final List<BookFilm> films;
+
+  Json toJson() => {
+    'films': [for (final e in films) e.toJson()],
+  };
+}
+
 final class BookSeries {
   const BookSeries({
     required this.id,
@@ -7567,6 +7663,42 @@ final class BookSeries {
     'id': id.toJson(),
     'name': name_,
     if (number != null) 'number': number!,
+    'books': [for (final e in books) e.toJson()],
+  };
+}
+
+final class BookTrailer {
+  const BookTrailer({
+    required this.book,
+    required this.work,
+  });
+
+  factory BookTrailer.fromJson(Json json) => BookTrailer(
+    book: switch (json['book']) { final v? => v as String, _ => throw const FormatException('book') },
+    work: switch (json['work']) { final v? => v as String, _ => throw const FormatException('work') },
+  );
+
+  final String book;
+  final String work;
+
+  Json toJson() => {
+    'book': book,
+    'work': work,
+  };
+}
+
+final class BookTrailers {
+  const BookTrailers({
+    required this.books,
+  });
+
+  factory BookTrailers.fromJson(Json json) => BookTrailers(
+    books: switch (json['books']) { final v? => [for (final e in v as List) BookTrailer.fromJson(e as Json)], _ => throw const FormatException('books') },
+  );
+
+  final List<BookTrailer> books;
+
+  Json toJson() => {
     'books': [for (final e in books) e.toJson()],
   };
 }
@@ -9125,6 +9257,7 @@ final class DebriefMoment {
   const DebriefMoment({
     required this.kind,
     required this.title,
+    this.written,
     required this.quote,
     this.shown,
     required this.href,
@@ -9136,6 +9269,7 @@ final class DebriefMoment {
   factory DebriefMoment.fromJson(Json json) => DebriefMoment(
     kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    written: switch (json['written']) { null => null, final v => v as String },
     quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
     shown: switch (json['shown']) { null => null, final v => v as String },
     href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
@@ -9146,6 +9280,7 @@ final class DebriefMoment {
 
   final String kind;
   final String title;
+  final String? written;
   final String quote;
   final String? shown;
   final String href;
@@ -9156,6 +9291,7 @@ final class DebriefMoment {
   Json toJson() => {
     'kind': kind,
     'title': title,
+    if (written != null) 'written': written!,
     'quote': quote,
     if (shown != null) 'shown': shown!,
     'href': href,
@@ -20036,6 +20172,278 @@ final class SavedParagraph {
   };
 }
 
+final class ScreenFilm {
+  const ScreenFilm({
+    required this.id,
+    required this.kind,
+    required this.title,
+    this.year,
+    required this.identifiers,
+    required this.copies,
+    required this.trailers,
+  });
+
+  factory ScreenFilm.fromJson(Json json) => ScreenFilm(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    kind: switch (json['kind']) { final v? => ScreenKind.fromJson(v), _ => throw const FormatException('kind') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    year: switch (json['year']) { null => null, final v => (v as num).toInt() },
+    identifiers: switch (json['identifiers']) { final v? => [for (final e in v as List) ScreenIdentifier.fromJson(e as Json)], _ => throw const FormatException('identifiers') },
+    copies: switch (json['copies']) { final v? => (v as num).toInt(), _ => throw const FormatException('copies') },
+    trailers: switch (json['trailers']) { final v? => (v as num).toInt(), _ => throw const FormatException('trailers') },
+  );
+
+  final String id;
+  final ScreenKind kind;
+  final String title;
+  final int? year;
+  final List<ScreenIdentifier> identifiers;
+  final int copies;
+  final int trailers;
+
+  Json toJson() => {
+    'id': id,
+    'kind': kind.toJson(),
+    'title': title,
+    if (year != null) 'year': year!,
+    'identifiers': [for (final e in identifiers) e.toJson()],
+    'copies': copies,
+    'trailers': trailers,
+  };
+}
+
+final class ScreenFilmNamed {
+  const ScreenFilmNamed({
+    required this.kind,
+    required this.title,
+    this.year,
+    required this.identifiers,
+  });
+
+  factory ScreenFilmNamed.fromJson(Json json) => ScreenFilmNamed(
+    kind: switch (json['kind']) { final v? => ScreenKind.fromJson(v), _ => throw const FormatException('kind') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    year: switch (json['year']) { null => null, final v => (v as num).toInt() },
+    identifiers: switch (json['identifiers']) { final v? => [for (final e in v as List) ScreenIdentifier.fromJson(e as Json)], _ => throw const FormatException('identifiers') },
+  );
+
+  final ScreenKind kind;
+  final String title;
+  final int? year;
+  final List<ScreenIdentifier> identifiers;
+
+  Json toJson() => {
+    'kind': kind.toJson(),
+    'title': title,
+    if (year != null) 'year': year!,
+    'identifiers': [for (final e in identifiers) e.toJson()],
+  };
+}
+
+final class ScreenFilms {
+  const ScreenFilms({
+    required this.films,
+    required this.more,
+  });
+
+  factory ScreenFilms.fromJson(Json json) => ScreenFilms(
+    films: switch (json['films']) { final v? => [for (final e in v as List) ScreenFilm.fromJson(e as Json)], _ => throw const FormatException('films') },
+    more: switch (json['more']) { final v? => v as bool, _ => throw const FormatException('more') },
+  );
+
+  final List<ScreenFilm> films;
+  final bool more;
+
+  Json toJson() => {
+    'films': [for (final e in films) e.toJson()],
+    'more': more,
+  };
+}
+
+final class ScreenIdentifier {
+  const ScreenIdentifier({
+    required this.kind,
+    required this.value,
+  });
+
+  factory ScreenIdentifier.fromJson(Json json) => ScreenIdentifier(
+    kind: switch (json['kind']) { final v? => ScreenIdentifierKind.fromJson(v), _ => throw const FormatException('kind') },
+    value: switch (json['value']) { final v? => v as String, _ => throw const FormatException('value') },
+  );
+
+  final ScreenIdentifierKind kind;
+  final String value;
+
+  Json toJson() => {
+    'kind': kind.toJson(),
+    'value': value,
+  };
+}
+
+enum ScreenIdentifierKind {
+  imdb('imdb'),
+  tmdb('tmdb'),
+  tvdb('tvdb'),
+  wikidata('wikidata');
+
+  const ScreenIdentifierKind(this.wire);
+  final String wire;
+
+  static ScreenIdentifierKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ScreenIdentifierKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+enum ScreenKind {
+  film('film'),
+  series('series');
+
+  const ScreenKind(this.wire);
+  final String wire;
+
+  static ScreenKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ScreenKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class ScreenLink {
+  const ScreenLink({
+    required this.id,
+    required this.about,
+    required this.relation,
+    required this.film,
+    required this.suggestions,
+  });
+
+  factory ScreenLink.fromJson(Json json) => ScreenLink(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    about: switch (json['about']) { final v? => ScreenLinkAbout.fromJson(v), _ => throw const FormatException('about') },
+    relation: switch (json['relation']) { final v? => ScreenRelation.fromJson(v), _ => throw const FormatException('relation') },
+    film: switch (json['film']) { final v? => ScreenFilm.fromJson(v as Json), _ => throw const FormatException('film') },
+    suggestions: switch (json['suggestions']) { final v? => [for (final e in v as List) ScreenFilm.fromJson(e as Json)], _ => throw const FormatException('suggestions') },
+  );
+
+  final String id;
+  final ScreenLinkAbout about;
+  final ScreenRelation relation;
+  final ScreenFilm film;
+  final List<ScreenFilm> suggestions;
+
+  Json toJson() => {
+    'id': id,
+    'about': about.toJson(),
+    'relation': relation.toJson(),
+    'film': film.toJson(),
+    'suggestions': [for (final e in suggestions) e.toJson()],
+  };
+}
+
+enum ScreenLinkAbout {
+  book('book'),
+  series('series');
+
+  const ScreenLinkAbout(this.wire);
+  final String wire;
+
+  static ScreenLinkAbout fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ScreenLinkAbout: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class ScreenLinkChange {
+  const ScreenLinkChange({
+    required this.relation,
+    this.film,
+    this.named,
+  });
+
+  factory ScreenLinkChange.fromJson(Json json) => ScreenLinkChange(
+    relation: switch (json['relation']) { final v? => ScreenRelation.fromJson(v), _ => throw const FormatException('relation') },
+    film: switch (json['film']) { null => null, final v => v as String },
+    named: switch (json['named']) { null => null, final v => ScreenFilmNamed.fromJson(v as Json) },
+  );
+
+  final ScreenRelation relation;
+  final String? film;
+  final ScreenFilmNamed? named;
+
+  Json toJson() => {
+    'relation': relation.toJson(),
+    if (film != null) 'film': film!,
+    if (named != null) 'named': named!.toJson(),
+  };
+}
+
+final class ScreenLinkNew {
+  const ScreenLinkNew({
+    required this.book,
+    required this.about,
+    required this.film,
+  });
+
+  factory ScreenLinkNew.fromJson(Json json) => ScreenLinkNew(
+    book: switch (json['book']) { final v? => v as String, _ => throw const FormatException('book') },
+    about: switch (json['about']) { final v? => ScreenLinkAbout.fromJson(v), _ => throw const FormatException('about') },
+    film: switch (json['film']) { final v? => ScreenLinkChange.fromJson(v as Json), _ => throw const FormatException('film') },
+  );
+
+  final String book;
+  final ScreenLinkAbout about;
+  final ScreenLinkChange film;
+
+  Json toJson() => {
+    'book': book,
+    'about': about.toJson(),
+    'film': film.toJson(),
+  };
+}
+
+final class ScreenLinks {
+  const ScreenLinks({
+    required this.links,
+    this.series,
+  });
+
+  factory ScreenLinks.fromJson(Json json) => ScreenLinks(
+    links: switch (json['links']) { final v? => [for (final e in v as List) ScreenLink.fromJson(e as Json)], _ => throw const FormatException('links') },
+    series: switch (json['series']) { null => null, final v => v as String },
+  );
+
+  final List<ScreenLink> links;
+  final String? series;
+
+  Json toJson() => {
+    'links': [for (final e in links) e.toJson()],
+    if (series != null) 'series': series!,
+  };
+}
+
+enum ScreenRelation {
+  adaptation('adaptation'),
+  looselyBased('loosely_based'),
+  novelisation('novelisation'),
+  about('about');
+
+  const ScreenRelation(this.wire);
+  final String wire;
+
+  static ScreenRelation fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ScreenRelation: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class SearchResults {
   const SearchResults({
     required this.query,
@@ -24415,6 +24823,72 @@ final class UsageSummary {
     if (costs != null) 'costs': [for (final e in costs!) e.toJson()],
     if (unpriced != null) 'unpriced': unpriced!,
     if (spend != null) 'spend': [for (final e in spend!) e.toJson()],
+  };
+}
+
+enum VideoPart {
+  trailer('trailer');
+
+  const VideoPart(this.wire);
+  final String wire;
+
+  static VideoPart fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown VideoPart: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class VideoPlay {
+  const VideoPlay({
+    required this.address,
+    required this.mediaType,
+  });
+
+  factory VideoPlay.fromJson(Json json) => VideoPlay(
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    mediaType: switch (json['mediaType']) { final v? => v as String, _ => throw const FormatException('mediaType') },
+  );
+
+  final String address;
+  final String mediaType;
+
+  Json toJson() => {
+    'address': address,
+    'mediaType': mediaType,
+  };
+}
+
+final class VideoPlayRequest {
+  const VideoPlayRequest({
+    required this.part,
+  });
+
+  factory VideoPlayRequest.fromJson(Json json) => VideoPlayRequest(
+    part: switch (json['part']) { final v? => VideoPart.fromJson(v), _ => throw const FormatException('part') },
+  );
+
+  final VideoPart part;
+
+  Json toJson() => {
+    'part': part.toJson(),
+  };
+}
+
+final class VideoReaders {
+  const VideoReaders({
+    required this.readers,
+  });
+
+  factory VideoReaders.fromJson(Json json) => VideoReaders(
+    readers: switch (json['readers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('readers') },
+  );
+
+  final List<String> readers;
+
+  Json toJson() => {
+    'readers': readers,
   };
 }
 

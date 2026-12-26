@@ -10,7 +10,10 @@ use super::providers::PIN;
 use super::status::{Standing, blocker};
 use crate::harness::{Bounds, Refusal, Translator};
 use crate::library_provider::WasmLibraryProvider;
-use crate::manifest::{BACKGROUND_MUSIC, BACKUP_STORAGE, FACTS, Manifest, MusicSpec, READING_ALOUD};
+use crate::manifest::{
+    BACKGROUND_MUSIC, BACKUP_STORAGE, DRAFT, DRAFTS, FACTS, Manifest, MusicSpec, READING_ALOUD, VIDEO, VideoSpec,
+};
+use crate::reviewed::may_use_drafts;
 use crate::state::Record;
 
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -47,6 +50,8 @@ pub const EXPORTS: &[&str] = &[
     "assistants",
     "schedules",
 ];
+const DRAFT_VERSION: &str = "@0.1.0";
+const DRAFT_TYPES: &str = "video-types";
 const SPEECH: &str = "speech";
 pub(super) const SPEECH_TIMES: &str = "speech-times";
 pub const TESTING: &str = "wordperch:plugin/testing@2.0.0";
@@ -186,6 +191,12 @@ pub(crate) fn candidate(bytes: &[u8]) -> Option<Translator> {
 
 pub(super) fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, InvalidPlugin> {
     let manifest = manifest(bytes)?;
+    let sha256 = sha256(bytes);
+    if DRAFTS.iter().any(|(contract, _)| manifest.provides(contract)) && !testing && !may_use_drafts(&sha256) {
+        return Err(invalid(
+            "The plugin uses an interface that isn't ready for other plugins yet.",
+        ));
+    }
     let component = Component::new(engine, bytes).map_err(|error| {
         let first = error.to_string();
         invalid(format!(
@@ -212,25 +223,32 @@ pub(super) fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Packa
         if manifest.permissions.iter().any(|p| p == crate::manifest::MODIFY) {
             return Err(invalid("Library writes need a provider."));
         }
-        check_interfaces(engine, &component, testing)?;
+        check_interfaces(engine, &component, &manifest, testing)?;
         check_provided(engine, &component, &manifest)?;
     }
     Ok(Package {
         manifest,
-        sha256: sha256(bytes),
+        sha256,
         component,
         unconnected: Arc::default(),
     })
 }
 
-fn check_interfaces(engine: &Engine, component: &Component, testing: bool) -> Result<(), InvalidPlugin> {
+fn check_interfaces(
+    engine: &Engine,
+    component: &Component,
+    manifest: &Manifest,
+    testing: bool,
+) -> Result<(), InvalidPlugin> {
     let ty = component.component_type();
+    let draft = manifest.provides(VIDEO).then(|| named(DRAFT_TYPES, true));
     for (name, _) in ty.imports(engine) {
         let allowed = name
             .strip_prefix("wordperch:plugin/")
             .and_then(|rest| rest.strip_suffix(VERSION))
             .is_some_and(|interface| IMPORTS.contains(&interface))
-            || (testing && name == TESTING);
+            || (testing && name == TESTING)
+            || draft.as_deref() == Some(name);
         if !allowed {
             return Err(invalid(format!(
                 "The plugin imports {name}, which is not part of the WordPerch plugin API."
@@ -247,8 +265,19 @@ fn check_interfaces(engine: &Engine, component: &Component, testing: bool) -> Re
     Ok(())
 }
 
+fn named(interface: &str, draft: bool) -> String {
+    if draft {
+        format!("{DRAFT}/{interface}{DRAFT_VERSION}")
+    } else {
+        format!("wordperch:plugin/{interface}{VERSION}")
+    }
+}
+
 pub(super) fn exports(engine: &Engine, component: &Component, interface: &str) -> bool {
-    let export = format!("wordperch:plugin/{interface}{VERSION}");
+    exported(engine, component, &named(interface, false))
+}
+
+fn exported(engine: &Engine, component: &Component, export: &str) -> bool {
     component
         .component_type()
         .exports(engine)
@@ -262,6 +291,7 @@ fn check_provided(engine: &Engine, component: &Component, manifest: &Manifest) -
             BACKUP_STORAGE => vec![BACKUP_STORAGE],
             FACTS => vec![FACTS],
             BACKGROUND_MUSIC => manifest.music.iter().flat_map(MusicSpec::interfaces).collect(),
+            VIDEO => manifest.video.iter().flat_map(VideoSpec::interfaces).collect(),
             other => {
                 return Err(invalid(format!(
                     "This server can't use '{other}' from this kind of plugin yet."
@@ -269,9 +299,10 @@ fn check_provided(engine: &Engine, component: &Component, manifest: &Manifest) -
             }
         };
         for interface in interfaces {
-            if !exports(engine, component, interface) {
+            let export = named(interface, one.contract == VIDEO);
+            if !exported(engine, component, &export) {
                 return Err(invalid(format!(
-                    "The manifest provides '{}', but the plugin does not export wordperch:plugin/{interface}{VERSION}.",
+                    "The manifest provides '{}', but the plugin does not export {export}.",
                     one.contract
                 )));
             }

@@ -213,6 +213,7 @@ class _GuideState extends State<_Guide> {
                         widget.session.notes,
                         name,
                         select,
+                        reader: widget.reader,
                         panel: !displayOf(context).short,
                         key: ValueKey(name),
                       ),
@@ -249,6 +250,7 @@ class _GuideState extends State<_Guide> {
                   widget.session.notes,
                   name,
                   select,
+                  reader: widget.reader,
                   panel: true,
                   key: ValueKey(name),
                 ),
@@ -316,6 +318,7 @@ class _GuideState extends State<_Guide> {
               widget.session.notes,
               name,
               select,
+              reader: widget.reader,
               key: ValueKey(name),
             )
           else ...[

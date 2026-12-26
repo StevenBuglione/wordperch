@@ -187,7 +187,7 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 100] = [
+const PERSONAL: [&str; 101] = [
     "development_mode",
     "admin_account",
     "ai_forgotten",
@@ -281,6 +281,7 @@ const PERSONAL: [&str; 100] = [
     "reader_music",
     "reader_music_book",
     "music_access",
+    "video_access",
     "music_destination",
     "notebook_question",
     "notebook_trial",

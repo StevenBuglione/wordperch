@@ -7,6 +7,7 @@ import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'plugin_folders.dart';
+import 'who.dart';
 
 class OwnerMusic extends StatefulWidget {
   const OwnerMusic(this.api, this.open, {super.key});
@@ -28,26 +29,8 @@ class OwnerMusic extends StatefulWidget {
   State<OwnerMusic> createState() => _OwnerMusicState();
 }
 
-typedef _People = ({String? me, Map<String, String> names});
-
 class _OwnerMusicState extends State<OwnerMusic> {
-  late final people = _find();
-
-  Future<_People> _find() async {
-    final readers = await widget.api.get(Operation.adminReaders);
-    String? me;
-    try {
-      me = (await widget.api.get(Operation.currentOwner))['id'] as String?;
-    } on ApiFailure catch (_) {}
-    return (
-      me: me,
-      names: {
-        for (final reader in items(readers, 'readers'))
-          if (reader['active'] != false)
-            reader['id'] as String: reader['name'] as String,
-      },
-    );
-  }
+  late final people = findPeople(widget.api);
 
   Future<void> _allow(
     OwnerSectionState page,
@@ -80,7 +63,7 @@ class _OwnerMusicState extends State<OwnerMusic> {
         ], footer: w.musicNoPlugin);
       }
       final only = music.sources.length == 1;
-      return FutureBuilder<_People>(
+      return FutureBuilder<People>(
         future: people,
         builder: (context, found) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -112,37 +95,16 @@ class _OwnerMusicState extends State<OwnerMusic> {
   Widget _who(
     AdminMusicSource source,
     String title,
-    _People people,
+    People people,
     OwnerSectionState page,
   ) {
-    final readers = source.readers.toSet();
-    final always = source.folders != null && readers.contains(people.me);
-    final rows = [
-      for (final MapEntry(key: id, value: name) in people.names.entries)
-        if (!always || id != people.me)
-          PhoneToggle(
-            name,
-            readers.contains(id),
-            (on) => page.change(
-              () => _allow(
-                page,
-                source.id,
-                on ? {...readers, id} : readers.difference({id}),
-              ),
-            ),
-          ),
-    ];
-    final footer = always ? context.words.musicYouCan : null;
-    if (rows.isEmpty) {
-      return footer == null
-          ? const SizedBox.shrink()
-          : PhoneGroup([
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 18, 16),
-                child: text(footer, PhoneType.row, tracking: -.12),
-              ),
-            ], title: title);
-    }
-    return PhoneGroup(rows, title: title, footer: footer);
+    final always = source.folders != null && source.readers.contains(people.me);
+    return WhoGroup(
+      title,
+      people,
+      source.readers.toSet(),
+      (readers) => page.change(() => _allow(page, source.id, readers)),
+      always: always ? context.words.musicYouCan : null,
+    );
   }
 }

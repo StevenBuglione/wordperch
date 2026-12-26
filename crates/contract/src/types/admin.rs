@@ -96,3 +96,12 @@ pub(super) fn register_pages(registry: &mut crate::wire::Registry) {
     registry.include::<AdminReaders>();
     registry.include::<AdminRoleChange>();
 }
+
+pub(super) fn register_keys(registry: &mut crate::wire::Registry) {
+    registry.include::<ApiKey>();
+    registry.include::<ApiKeyCreated>();
+    registry.include::<ApiKeyInput>();
+    registry.include::<ApiKeyLibrary>();
+    registry.include::<ApiKeyList>();
+    registry.include::<ApiKeyUse>();
+}

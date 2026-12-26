@@ -28,6 +28,7 @@ mod plugin_views;
 mod providers;
 mod reader;
 mod release;
+mod screen;
 mod search;
 mod series;
 mod setup;
@@ -211,6 +212,11 @@ pub use plugin_views::{PluginViewOut, PluginViewOutNode, PluginViews, ViewAction
 pub use providers::ProviderDescriptor;
 pub use reader::ReaderCapabilities;
 pub use release::ServerRelease;
+pub use screen::{
+    AdminVideo, AdminVideoSource, BookFilm, BookScreen, BookTrailer, BookTrailers, ScreenFilm, ScreenFilmNamed,
+    ScreenFilms, ScreenIdentifier, ScreenIdentifierKind, ScreenKind, ScreenLink, ScreenLinkAbout, ScreenLinkChange,
+    ScreenLinkNew, ScreenLinks, ScreenRelation, VideoPart, VideoPlay, VideoPlayRequest, VideoReaders,
+};
 pub use search::{PersonResult, PersonResultKind, SearchResults};
 pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups, SeriesSummaryOf};
 pub use setup::{ClaimRequest, SetupStatus, SetupStatusState};
@@ -259,13 +265,14 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     speech::register(registry);
     music::register(registry);
     audiobooks::register(registry);
+    plugin_views::register(registry);
     setup::register(registry);
     signed_in::register(registry);
+    screen::register(registry);
     tidy::register(registry);
     admin::register_access(registry);
     voice::agents::register(registry);
-    register_sr_to_vo(registry);
-    register_wo(registry);
+    register_sr_to_wo(registry);
 }
 
 fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
@@ -281,12 +288,7 @@ fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AgentTokenInput>();
     registry.include::<AgentTokenList>();
     me::register_ai(registry);
-    registry.include::<ApiKey>();
-    registry.include::<ApiKeyCreated>();
-    registry.include::<ApiKeyInput>();
-    registry.include::<ApiKeyLibrary>();
-    registry.include::<ApiKeyList>();
-    registry.include::<ApiKeyUse>();
+    admin::register_keys(registry);
 }
 
 fn register_as_to_de(registry: &mut crate::wire::Registry) {
@@ -453,8 +455,6 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginRegistryList>();
     registry.include::<PluginRegistryListing>();
     registry.include::<PluginStatus>();
-    registry.include::<PluginViewOut>();
-    registry.include::<PluginViews>();
     registry.include::<PreparedStudy>();
     registry.include::<ProviderDescriptor>();
     registry.include::<ProviderId>();
@@ -570,7 +570,7 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SpendConsent>();
 }
 
-fn register_sr_to_vo(registry: &mut crate::wire::Registry) {
+fn register_sr_to_wo(registry: &mut crate::wire::Registry) {
     registry.include::<StatsPeriod>();
     registry.include::<StudyBlock>();
     registry.include::<StudyCost>();
@@ -589,11 +589,7 @@ fn register_sr_to_vo(registry: &mut crate::wire::Registry) {
     registry.include::<UpNextOrder>();
     registry.include::<UsageSpend>();
     registry.include::<UsageSummary>();
-    registry.include::<ViewActionInput>();
     registry.include::<VoiceAvailability>();
-}
-
-fn register_wo(registry: &mut crate::wire::Registry) {
     registry.include::<WorkMatches>();
     registry.include::<WorkPair>();
     registry.include::<WorkSplit>();

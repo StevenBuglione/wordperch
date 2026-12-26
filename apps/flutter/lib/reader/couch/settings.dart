@@ -13,6 +13,7 @@ import '../../speech/native_speaker.dart'
 import '../../speech/speaker.dart';
 import '../device_style.dart';
 import '../display_options.dart';
+import '../front/couch/trailer.dart' show HomeTrailer;
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../licences.dart';
@@ -299,6 +300,15 @@ class _CouchSettingsState extends State<CouchSettings> {
         pick('size'),
         pick('font'),
         pick('language'),
+        if (widget.session.trailers.any)
+          turn(
+            HomeTrailer.choice,
+            words.couchTrailers,
+            words.couchTrailersNote,
+            on: look.chrome.enabled(HomeTrailer.choice),
+            change: (s, on) =>
+                s.setChrome(s.chrome.change(HomeTrailer.choice, on)),
+          ),
         couchLabel(words.settingsFocusListen),
         pick('focus'),
         pick('listen'),

@@ -6964,6 +6964,8 @@ dependencies = [
  "wordperch-testkit",
  "wordperch-updates",
  "wordperch-updates-api",
+ "wordperch-video",
+ "wordperch-video-api",
  "wordperch-voice-api",
  "workspace-hack",
  "zeroize",
@@ -7380,6 +7382,7 @@ dependencies = [
  "wordperch-speech-api",
  "wordperch-store",
  "wordperch-testkit",
+ "wordperch-video-api",
  "wordperch-voice-api",
  "workspace-hack",
  "zeroize",
@@ -7400,6 +7403,7 @@ dependencies = [
  "wordperch-music-api",
  "wordperch-sources-api",
  "wordperch-speech-api",
+ "wordperch-video-api",
  "wordperch-voice-api",
  "workspace-hack",
 ]
@@ -7557,6 +7561,7 @@ dependencies = [
  "wordperch-telemetry-api",
  "wordperch-testkit",
  "wordperch-updates",
+ "wordperch-video",
  "wordperch-voice-api",
  "workspace-hack",
  "zeroize",
@@ -7740,6 +7745,27 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-video"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+ "tokio",
+ "wordperch-store",
+ "wordperch-video-api",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-video-api"
+version = "0.0.0"
+dependencies = [
+ "thiserror 2.0.21",
+ "wordperch-core",
  "workspace-hack",
 ]
 

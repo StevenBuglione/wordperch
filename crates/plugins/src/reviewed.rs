@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_store::{CachedReads as _, Store, StoreError};
 
 const BUILDS: &str = include_str!("../../../plugins/fixtures/SHA256SUMS");
+const DRAFT_USERS: &str = include_str!("../../../plugins/draft/allowed.sha256");
 const SETTING: &str = "plugins.developer";
 const ON: &str = "on";
 const KEPT: &str = "kept";
@@ -23,6 +24,11 @@ static SHIPPED: LazyLock<HashSet<&str>> = LazyLock::new(|| {
 
 pub fn shipped(sha256: &str) -> bool {
     SHIPPED.contains(sha256)
+}
+
+pub(crate) fn may_use_drafts(sha256: &str) -> bool {
+    let allowed = |line: &str| line.split_once("  ").is_some_and(|(digest, _)| digest == sha256);
+    shipped(sha256) || DRAFT_USERS.lines().any(allowed)
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -75,5 +81,18 @@ mod tests {
         assert!(!shipped(digest("../samples/hello-assistant/hello-assistant.wasm")));
         assert!(!shipped(digest("minimal/minimal.wasm")));
         assert!(!shipped(""));
+    }
+
+    #[test]
+    fn only_our_own_plugins_use_interfaces_that_are_still_a_draft() {
+        for line in DRAFT_USERS.lines() {
+            let (digest, file) = line.split_once("  ").unwrap();
+            let extension = std::path::Path::new(file).extension();
+            assert!(digest.len() == 64 && extension == Some("wasm".as_ref()), "{line}");
+            assert!(may_use_drafts(digest));
+        }
+        let sample = BUILDS.lines().find(|line| line.ends_with("hello-video.wasm")).unwrap();
+        assert!(!may_use_drafts(sample.split_once("  ").unwrap().0));
+        assert!(!may_use_drafts(""));
     }
 }

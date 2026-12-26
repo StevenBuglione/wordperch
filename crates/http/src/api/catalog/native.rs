@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
+use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_folders_api::{Files, Folders as _, NATIVE, NativeProvider as _, adding::Adding as _};
 use wordperch_kavita_api::client::Adapt as _;
@@ -13,10 +13,12 @@ use zeroize::Zeroizing;
 use super::{Api, Reader, Services, Stop, Upstream};
 use crate::api::access::{Asking, granted};
 use crate::api::audiobooks::scanning;
+use crate::api::prepare::still;
 
 const EVERY: Duration = Duration::from_secs(60);
 const SOON: Duration = Duration::from_secs(2);
 const AUDIOBOOK_RESTS: u32 = 4;
+const PEOPLE_HELD: usize = 16;
 
 #[derive(Debug)]
 struct Cached<P> {
@@ -45,7 +47,7 @@ pub(super) async fn open<S: Services>(
     reader: &Reader,
 ) -> std::result::Result<Upstream<S::KavitaClient>, Stop> {
     let state = Arc::clone(api);
-    let (grant, asking) = (reader.grant.clone(), reader.asking.clone());
+    let asked = reader.clone();
     let (snapshot, sections, can_download, projected) = api
         .db(move |store| {
             let mut held = state
@@ -53,12 +55,12 @@ pub(super) async fn open<S: Services>(
                 .0
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let p = &grant.id;
+            let p = &asked.grant.id;
             let (sections, can_download) = store.read(|db| -> Result<_> {
-                if !S::AccountsReader::still_current(db, &grant, NATIVE, now())? {
+                if !still::<S>(db, &asked)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                allowed::<S>(db, p, asking.as_deref())
+                allowed::<S>(db, p, asked.asking.as_deref())
             })?;
             let (snapshot, projected) = listed(&state, store, &mut held, p, &sections)?;
             Ok((snapshot, sections, can_download, projected))
@@ -141,7 +143,7 @@ fn listed<S: Services>(
         Ok(snapshot)
     })?;
     held.retain(|hit| hit.principal != *principal);
-    if held.len() >= 4 {
+    if held.len() >= PEOPLE_HELD {
         held.remove(0);
     }
     held.push(Cached {

@@ -54,6 +54,7 @@ pub trait Upstream<D: Db> {
     fn reject_member(tx: &D::Tx<'_>, connection: &str, linked: &Linked, now: i64) -> Result<(), D::Failure>;
     fn scoped_sections(allowed: Option<&[String]>, connection: &str, sections: &[String]) -> Vec<String>;
     fn readers_of(db: &D::Conn, library: Library<'_>, now: i64) -> Result<Vec<String>, D::Failure>;
+    fn sources_of(db: &D::Conn, reader: &str, now: i64) -> Result<Vec<String>, D::Failure>;
     fn scheduled(db: &D::Conn, reader: &str, connection: &str) -> Result<Linked, D::Failure>;
     fn still_current(db: &D::Conn, linked: &Linked, connection: &str) -> Result<bool, D::Failure>;
     fn key(

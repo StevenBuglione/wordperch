@@ -219,7 +219,7 @@ void main() {
         await tour.settle();
         expect(reader.citedRange, isNull);
         await openMara();
-        await tour.tap('Chapter 1');
+        await tour.tap('The crossing');
         await tour.settle();
         expect(reader.citedRange, isNotNull);
       });

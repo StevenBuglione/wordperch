@@ -11,6 +11,7 @@ import '../data/alerts/alerts.dart';
 import '../data/answer_saves.dart';
 import '../data/api.dart';
 import '../data/arrival.dart';
+import '../data/book_trailers.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/catch_ups.dart';
@@ -32,6 +33,7 @@ import '../data/offline/notes.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/storage.dart';
+import '../data/quiet_questions.dart';
 import '../data/reader_account.dart';
 import '../data/reader_fonts.dart';
 import '../data/reading_settings.dart';
@@ -50,6 +52,7 @@ import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
 import 'remote/offer.dart';
+import 'sounding.dart';
 import 'tv_controls.dart';
 import 'tv_link.dart';
 import 'tv_watch.dart';
@@ -173,6 +176,8 @@ class LibrarySession extends ChangeNotifier {
   }
 
   late final music = MusicDesk(MusicShelf(api), allowed: !offline);
+  late final trailers = HomeTrailers(api);
+  final sounding = Sounding();
   late final account = ReaderAccount(api)..unread.addListener(_attend);
   late final alerts = DeviceAlerts(account, reader.id);
   late final shelves = ShelfRepository(api);
@@ -195,6 +200,9 @@ class LibrarySession extends ChangeNotifier {
   late TestRounds? testRounds = offline
       ? null
       : ServerTestRounds(api, reader.id);
+  late QuietQuestions? quietQuestions = offline || api.isDisplay
+      ? null
+      : ServerQuietQuestions(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
   final _coverWeights = <String, int>{};
   late final _coverLine = CoverLine<Uint8List?>();
@@ -527,6 +535,8 @@ class LibrarySession extends ChangeNotifier {
     elsewhere.close();
     _adding?.dispose();
     music.dispose();
+    trailers.dispose();
+    sounding.dispose();
     _focusProfile?.dispose();
     readingSpot.dispose();
     heard.dispose();

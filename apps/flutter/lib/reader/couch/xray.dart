@@ -8,6 +8,7 @@ import '../../data/discovery.dart';
 import '../../data/reader_lookup.dart';
 import '../../domain/reader_citation.dart';
 import '../../kit.dart';
+import '../chapter_name.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../listen_controller.dart';
@@ -127,6 +128,7 @@ class _CouchXrayState extends State<CouchXray> {
                   widget.lookup,
                   name,
                   person,
+                  reader: widget.reader,
                   see: _see,
                   node: _node,
                   ask: () => _ask(name, place: person['kind'] == 'place'),
@@ -230,6 +232,7 @@ class _Person extends StatefulWidget {
     this.lookup,
     this.name,
     this.person, {
+    required this.reader,
     required this.see,
     required this.node,
     required this.ask,
@@ -237,6 +240,7 @@ class _Person extends StatefulWidget {
   final ReaderLookup lookup;
   final String name;
   final Json person;
+  final ReadingSession reader;
   final ValueChanged<String> see;
   final FocusNode Function(String name) node;
   final VoidCallback ask;
@@ -388,7 +392,7 @@ class _PersonState extends State<_Person> {
           CouchRow(
             moment['quote'] as String,
             () => _jump(moment),
-            detail: words.readerXrayChapter(moment['chapter']),
+            detail: chapterOfPassage(words, widget.reader, moment),
             serif: true,
             lines: 4,
           ),
