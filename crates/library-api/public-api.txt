@@ -414,6 +414,7 @@ notes::# [derive (Debug , Clone , Serialize)] pub struct Review { pub note : Not
 notes::# [derive (Debug , Clone , Serialize)] pub struct Revisions { pub revisions : Vec < Revision > , }
 notes::const fn first_revision () -> i32
 notes::fn called (number : Option < i32 > , title : Option < & str >) -> Option < String >
+notes::fn only_a_number (title : & str) -> bool
 notes::impl Note::fn stored (& self) -> serde_json :: Value
 notes::trait Notes< D : Db >
 notes::trait Notes< D : Db >::fn book_of (db : & D :: Conn , note : & str) -> Result < String , D :: Failure >

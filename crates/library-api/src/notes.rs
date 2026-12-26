@@ -33,7 +33,8 @@ pub struct Noted {
     pub updated_at: i64,
 }
 
-fn only_a_number(title: &str) -> bool {
+#[must_use]
+pub fn only_a_number(title: &str) -> bool {
     let numeral = |c: char| c.is_numeric() || "ivxlcdmIVXLCDM".contains(c);
     let mark = |c: char| c.is_whitespace() || ".:)\u{2013}\u{2014}-".contains(c);
     title.chars().all(|c| numeral(c) || mark(c))
