@@ -236,6 +236,7 @@ pub struct BroughtBack {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
 pub struct Home {
     pub device_name: Option<String>,
     pub reader_name: String,
@@ -257,6 +258,8 @@ pub struct Home {
     pub arriving: Option<Arriving>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub arriving_from: Vec<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub silent_for_a_while: bool,
 }
 
 impl Home {

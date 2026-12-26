@@ -426,6 +426,10 @@ pub struct Shelf {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub arriving_from: Option<Vec<String>>,
+    #[wire(description = "Whether the libraries `arriving` is about haven't answered for a minute or longer.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub silent_for_a_while: Option<bool>,
     #[wire(
         description = "Where each letter begins, in the list's order. Only on the first page and only when letters is asked for. Left out while the library's list isn't ready."
     )]

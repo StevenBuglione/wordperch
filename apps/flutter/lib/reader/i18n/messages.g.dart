@@ -2910,6 +2910,10 @@ class ReaderStrings {
   String get libraryShortestUnread => _language == 'es' ? "El más corto que no has leído" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé šĥöŕţéšţ ýöû ĥåʋéñ’ţ ŕéåđ ŏñé ţŵŏ ţ⟧" : "The shortest you haven’t read";
   String get libraryShowDescription => _language == 'es' ? "Mostrar descripción" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ đéšçŕîþţîöñ ŏñé ţ⟧" : "Show description";
   String get libraryShowMore => _language == 'es' ? "Mostrar más" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ ɱöŕé ŏñé⟧" : "Show more";
+  String get librarySilent => _language == 'es' ? "Tu biblioteca no responde" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ļîƀŕåŕý îšñ’ţ åñšŵéŕîñĝ ŏñé ţŵŏ⟧" : "Your library isn’t answering";
+  String librarySilentOne(Object? v1) => _language == 'es' ? "$v1 no responde" : kDebugMode && _language == 'en-XA' ? "⟦$v1 îšñ’ţ åñšŵéŕîñĝ ŏñé ţ⟧" : "$v1 isn’t answering";
+  String get librarySilentSome => _language == 'es' ? "Algunas bibliotecas no responden" : kDebugMode && _language == 'en-XA' ? "⟦Šöɱé ļîƀŕåŕîéš åŕéñ’ţ åñšŵéŕîñĝ ŏñé ţŵŏ ţ⟧" : "Some libraries aren’t answering";
+  String librarySilentTwo(Object? v1, Object? v2) => _language == 'es' ? "$v1 y $v2 no responden" : kDebugMode && _language == 'en-XA' ? "⟦$v1 åñđ $v2 åŕéñ’ţ åñšŵéŕîñĝ ŏñé ţŵŏ⟧" : "$v1 and $v2 aren’t answering";
   String get librarySlow => _language == 'es' ? "Tu biblioteca tarda en responder" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ļîƀŕåŕý îš šļöŵ ţö åñšŵéŕ ŏñé ţŵŏ ţ⟧" : "Your library is slow to answer";
   String get librarySlowNote => _language == 'es' ? "Tus libros aparecerán aquí cuando responda." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ƀööķš ŵîļļ šĥöŵ ûþ ĥéŕé öñçé îţ åñšŵéŕš. ŏñé ţŵŏ ţĥŕéé⟧" : "Your books will show up here once it answers.";
   String librarySlowOne(Object? v1) => _language == 'es' ? "$v1 tarda en responder" : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš šļöŵ ţö åñšŵéŕ ŏñé ţ⟧" : "$v1 is slow to answer";

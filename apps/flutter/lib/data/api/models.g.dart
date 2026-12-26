@@ -11817,6 +11817,7 @@ final class Home {
     this.libraryOffline,
     this.arriving,
     this.arrivingFrom,
+    this.silentForAWhile,
     this.featured,
     required this.books,
     required this.notes,
@@ -11837,6 +11838,7 @@ final class Home {
     libraryOffline: switch (json['libraryOffline']) { null => null, final v => v as bool },
     arriving: switch (json['arriving']) { null => null, final v => Arriving.fromJson(v) },
     arrivingFrom: switch (json['arrivingFrom']) { null => null, final v => [for (final e in v as List) e as String] },
+    silentForAWhile: switch (json['silentForAWhile']) { null => null, final v => v as bool },
     featured: switch (json['featured']) { null => null, final v => HomeBook.fromJson(v as Json) },
     books: switch (json['books']) { final v? => [for (final e in v as List) HomeBook.fromJson(e as Json)], _ => throw const FormatException('books') },
     notes: switch (json['notes']) { final v? => [for (final e in v as List) HomeNote.fromJson(e as Json)], _ => throw const FormatException('notes') },
@@ -11856,6 +11858,7 @@ final class Home {
   final bool? libraryOffline;
   final Arriving? arriving;
   final List<String>? arrivingFrom;
+  final bool? silentForAWhile;
   final HomeBook? featured;
   final List<HomeBook> books;
   final List<HomeNote> notes;
@@ -11875,6 +11878,7 @@ final class Home {
     if (libraryOffline != null) 'libraryOffline': libraryOffline!,
     if (arriving != null) 'arriving': arriving!.toJson(),
     if (arrivingFrom != null) 'arrivingFrom': arrivingFrom!,
+    if (silentForAWhile != null) 'silentForAWhile': silentForAWhile!,
     if (featured != null) 'featured': featured!.toJson(),
     'books': [for (final e in books) e.toJson()],
     'notes': [for (final e in notes) e.toJson()],
@@ -22425,6 +22429,7 @@ final class Shelf {
     this.syncing,
     this.arriving,
     this.arrivingFrom,
+    this.silentForAWhile,
     this.letters,
   });
 
@@ -22437,6 +22442,7 @@ final class Shelf {
     syncing: switch (json['syncing']) { null => null, final v => CatalogProgress.fromJson(v as Json) },
     arriving: switch (json['arriving']) { null => null, final v => Arriving.fromJson(v) },
     arrivingFrom: switch (json['arrivingFrom']) { null => null, final v => [for (final e in v as List) e as String] },
+    silentForAWhile: switch (json['silentForAWhile']) { null => null, final v => v as bool },
     letters: switch (json['letters']) { null => null, final v => [for (final e in v as List) LetterAt.fromJson(e as Json)] },
   );
 
@@ -22448,6 +22454,7 @@ final class Shelf {
   final CatalogProgress? syncing;
   final Arriving? arriving;
   final List<String>? arrivingFrom;
+  final bool? silentForAWhile;
   final List<LetterAt>? letters;
 
   Json toJson() => {
@@ -22459,6 +22466,7 @@ final class Shelf {
     if (syncing != null) 'syncing': syncing!.toJson(),
     if (arriving != null) 'arriving': arriving!.toJson(),
     if (arrivingFrom != null) 'arrivingFrom': arrivingFrom!,
+    if (silentForAWhile != null) 'silentForAWhile': silentForAWhile!,
     if (letters != null) 'letters': [for (final e in letters!) e.toJson()],
   };
 }

@@ -6395,6 +6395,22 @@
     "en": "Loading books from %1$s",
     "es": "Cargando libros de %1$s"
   },
+  "librarySilent": {
+    "en": "Your library isn’t answering",
+    "es": "Tu biblioteca no responde"
+  },
+  "librarySilentOne": {
+    "en": "%1$s isn’t answering",
+    "es": "%1$s no responde"
+  },
+  "librarySilentTwo": {
+    "en": "%1$s and %2$s aren’t answering",
+    "es": "%1$s y %2$s no responden"
+  },
+  "librarySilentSome": {
+    "en": "Some libraries aren’t answering",
+    "es": "Algunas bibliotecas no responden"
+  },
   "librarySlowOne": {
     "en": "%1$s is slow to answer",
     "es": "%1$s tarda en responder"
