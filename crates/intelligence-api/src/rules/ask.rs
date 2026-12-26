@@ -192,6 +192,7 @@ pub struct Pending {
     focus: Vec<Vec<u16>>,
     explained: Option<Vec<AskMoment>>,
     trusting: bool,
+    pointing: bool,
     numbered: bool,
 }
 
@@ -418,6 +419,7 @@ fn pending(
         focus,
         explained: None,
         trusting: false,
+        pointing: false,
         numbered: scope.numbered,
     }
 }

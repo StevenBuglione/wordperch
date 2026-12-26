@@ -2,6 +2,7 @@ use crate::hosts::Choice;
 use std::sync::Arc;
 use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::assistant::offer::{Bound, Offer, OfferCalls as _};
+use wordperch_intelligence_api::returning::ReturningCalls as _;
 
 use axum::http::request::Parts;
 use axum::response::Response;
@@ -17,7 +18,7 @@ use super::super::book::with_book_titled;
 use super::super::catalog::reader;
 use super::super::reading::param;
 use super::super::running::{self, Calls};
-use super::{Description, answered, checked, choose, refused, scope_of, write_request};
+use super::{Description, answered, checked, choose, read_current, refused, scope_of, write_request};
 use crate::Services;
 use crate::api::access::Token;
 
@@ -112,7 +113,7 @@ async fn described<S: Services>(
         format!("Who is {clean}?")
     };
     let tasks = running::tasks(api)?;
-    let asked = Asked::Pending(Box::new(asking::for_model(&calls.scope, &question, None)));
+    let asked = Asked::Pending(Box::new(asking::for_model(&calls.scope, &question, None).pointing()));
     let about = answered(
         calls,
         Some(&tasks),
@@ -123,11 +124,14 @@ async fn described<S: Services>(
     .await?;
     with_book_titled(api, &calls.reader, &calls.book).await?;
     checked(api, calls, Some(choice)).await?;
-    Ok(if about.empty.is_none() {
-        serde_json::to_value(&about).map_err(|_| Error::Internal("the description couldn't be written"))?
-    } else {
-        Value::Null
+    let (edition, scope) = (calls.edition.clone(), Arc::clone(&calls.scope));
+    let about = read_current(api, &calls.reader, move |db, _| {
+        let ahead = S::AiReturning::later(db, &edition, &scope)?;
+        Ok(S::AiReturning::standing(about, &scope, &ahead))
     })
+    .await?
+    .ok_or(Error::Failure(asking::UNANSWERED))?;
+    Ok(serde_json::to_value(&about).map_err(|_| Error::Internal("the description couldn't be written"))?)
 }
 
 pub(super) async fn person_route<S: Services>(

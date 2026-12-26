@@ -1,0 +1,116 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/api.dart';
+import '../data/word_lookup.dart';
+import '../kit.dart';
+import 'i18n/language.dart';
+
+class WordHelp extends ChangeNotifier {
+  WordHelp(this.lookup) {
+    unawaited(_define());
+  }
+  final WordLookup lookup;
+  late final Future<WordAccount> _account = lookup.account();
+  Json? found;
+  WordAccount? account;
+  Object? failure;
+  bool waiting = true;
+  bool _closed = false;
+
+  bool _untranslated = false;
+
+  bool get _private => account?.private ?? false;
+
+  WordAccount? get defines =>
+      _private || !_undefined && !_inDictionary ? account : null;
+
+  WordAccount? get translates => _private || !_untranslated ? account : null;
+
+  bool get _inDictionary => found?['definedBy'] == 'dictionary';
+
+  bool get _undefined => !waiting && found?['definition'] == null;
+
+  Future<void> _define() async {
+    try {
+      found = await lookup.onServer();
+      _tell();
+      account = await _account;
+      _tell();
+      final model = account?.model;
+      if (found?['definition'] == null && model != null && !_closed) {
+        found = await lookup.from(model);
+      }
+    } on Object catch (e) {
+      failure = e;
+    }
+    waiting = false;
+    _tell();
+  }
+
+  Future<Json> translate(String language) async {
+    _untranslated = false;
+    final model = (await _account).model;
+    if (model == null) return const {};
+    final reply = await lookup.from(model, language);
+    _untranslated = reply['translation'] == null;
+    _tell();
+    return reply;
+  }
+
+  String undefined(ReaderStrings words) => _why(
+    found?['defineReason'],
+    words.readerWordDefineNeedsAccount,
+    words.readerWordNoDefinition,
+  );
+
+  String untranslated(ReaderStrings words, Json reply) => _why(
+    reply['translateReason'],
+    words.readerWordTranslateNeedsAccount,
+    words.readerWordNotTranslated,
+  );
+
+  String _why(Object? said, String needsAccount, String nothing) =>
+      switch (account) {
+        (private: false, model: null) => needsAccount,
+        (private: false, model: _) => said as String? ?? nothing,
+        _ => nothing,
+      };
+
+  void _tell() {
+    if (!_closed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
+  }
+}
+
+class WordRecipient extends StatelessWidget {
+  const WordRecipient(this.account, {super.key});
+  final WordAccount? account;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    final line = switch (account) {
+      (private: true, model: _) => words.readerWordBookPrivate,
+      (private: false, :final model?) => words.readerWordAnswers(model.service),
+      _ => null,
+    };
+    return line == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: text(
+              line,
+              14,
+              color: Tones.of(context).secondary,
+              phone: PhoneText.second,
+            ),
+          );
+  }
+}

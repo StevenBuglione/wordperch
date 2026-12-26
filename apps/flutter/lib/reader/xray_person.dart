@@ -86,14 +86,34 @@ class _XrayPerson extends State<XrayPerson> {
       if (answer['name'] == widget.name && body?['written'] == true) {
         about = body;
       } else {
-        notice =
-            'The model didn’t give a description that matches your book. Try again or pick another model.';
+        notice = context.words.readerXrayNoPassage;
       }
     } on Object catch (e) {
-      if (mounted && request == pending) notice = humanError(e);
+      if (mounted && request == pending) {
+        final unbacked = e is ApiFailure && e.code == 'ai_answer_empty';
+        notice = unbacked ? context.words.readerXrayNoPassage : humanError(e);
+      }
     } finally {
       if (mounted && request == pending) setState(() => request = null);
     }
+  }
+
+  void open(Json passage) {
+    final href = passage['href'] as String;
+    final start = passage['start'] as int;
+    Navigator.pop(
+      context,
+      Moment(
+        href,
+        start,
+        citation: ReaderCitation(
+          widget.lookup.book,
+          '$href#$start',
+          passage['quote'] as String,
+          end: passage['end'] as int?,
+        ),
+      ),
+    );
   }
 
   Future<void> save(Json moment) async {
@@ -200,8 +220,25 @@ class _XrayPerson extends State<XrayPerson> {
                       phone: PhoneText.body,
                     ),
                   ),
+                for (final passage in items(info, 'moments'))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: text(
+                      chapterOfPassage(context.words, widget.reader, passage),
+                      14,
+                      color: muted,
+                      phone: PhoneText.second,
+                    ),
+                    subtitle: text(
+                      passage['quote'] as String,
+                      16,
+                      book: true,
+                      height: 1.42,
+                    ),
+                    onTap: () => open(passage),
+                  ),
                 text(
-                  'From your reading · ${offer?['model']}',
+                  words.readerXrayFromReading(offer?['model']),
                   14,
                   color: muted,
                   phone: PhoneText.second,
@@ -211,11 +248,7 @@ class _XrayPerson extends State<XrayPerson> {
               else if (request != null)
                 text(context.words.readerXrayPreparing, 15, color: muted)
               else if (offer != null)
-                text(
-                  'Describe using what you’ve read so far with ${offer['model']}.',
-                  15,
-                  color: muted,
-                ),
+                text(words.readerXrayAnswers(offer['model']), 15, color: muted),
             ],
           ),
         ),
@@ -294,23 +327,7 @@ class _XrayPerson extends State<XrayPerson> {
             moments: moments,
             links: links,
             select: widget.select,
-            jump: (m) {
-              final href = m['href'] as String;
-              final start = m['start'] as int;
-              Navigator.pop(
-                context,
-                Moment(
-                  href,
-                  start,
-                  citation: ReaderCitation(
-                    widget.lookup.book,
-                    '$href#$start',
-                    m['quote'] as String,
-                    end: m['end'] as int?,
-                  ),
-                ),
-              );
-            },
+            jump: open,
             chart: counts.length > 1 ? _Counts(counts, widget.reader) : null,
           )
         else ...[
