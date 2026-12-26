@@ -81,15 +81,13 @@ class PhoneNotificationsPage extends StatelessWidget {
                   (on) => save(
                     'notify.reminder',
                     reminderTime(on: on),
-                    alerting: on,
+                    alerting: on && session.alerts.remindsHere,
                   ),
-                  subtitle: switch (reminder) {
-                    '19:00' => w.appAlertsReminder_19,
-                    '20:00' => w.appAlertsReminder_20,
-                    '21:00' => w.appAlertsReminder_21,
-                    '22:00' => w.appAlertsReminder_22,
-                    _ => null,
-                  },
+                  subtitle: _reminded(
+                    context,
+                    reminder,
+                    here: session.alerts.remindsHere,
+                  ),
                   key: const ValueKey(PhoneSetting.readingReminder),
                 ),
               ],
@@ -125,4 +123,16 @@ class PhoneNotificationsPage extends StatelessWidget {
       },
     );
   }
+}
+
+String? _reminded(BuildContext context, String? time, {required bool here}) {
+  final w = context.words;
+  final at = switch (time) {
+    '19:00' => w.appAlertsReminder_19,
+    '20:00' => w.appAlertsReminder_20,
+    '21:00' => w.appAlertsReminder_21,
+    '22:00' => w.appAlertsReminder_22,
+    _ => null,
+  };
+  return here ? at : [?at, w.phoneReminderElsewhere].join('\n');
 }

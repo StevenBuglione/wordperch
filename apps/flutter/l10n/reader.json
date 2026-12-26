@@ -4295,6 +4295,10 @@
     "en": "Daily reading reminder",
     "es": "Recordatorio diario de lectura"
   },
+  "phoneReminderElsewhere": {
+    "en": "Comes from the app on your phone or tablet, if alerts are on there.",
+    "es": "Llega desde la app de tu teléfono o tableta, si allí están activadas las alertas."
+  },
   "phoneNewsNote": {
     "en": "New books, guides and replies count for all your devices. Everything is still listed in your Inbox. Your phone’s own settings decide when it stays quiet.",
     "es": "Los libros nuevos, las guías y las respuestas valen para todos tus dispositivos. Todo sigue apareciendo en tu bandeja de entrada. Los ajustes del teléfono deciden cuándo guarda silencio."
