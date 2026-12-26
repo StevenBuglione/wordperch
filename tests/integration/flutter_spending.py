@@ -2,6 +2,7 @@
 import re
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server
+from wording import WORDS
 
 
 def verify(engine, width, height):
@@ -42,21 +43,20 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings/intelligence")
             accessible(page)
-            if width < 600:
-                page.get_by_role("button", name=re.compile("^AI accounts")).first.click()
+            page.get_by_role("button", name=re.compile("^AI accounts")).first.click()
             page.get_by_role("button", name=re.compile("OpenRouter")).first.click()
             toggle = page.get_by_role("switch", name=re.compile("Free models only"))
             with page.expect_response(lambda r: r.url == wp.origin + prefs and r.request.method == "PATCH") as save:
                 toggle.click()
             assert save.value.ok, save.value.status
             assert save.value.json()["settings"]["openRouterFreeOnly"] is False
-            click(page, "Not now")
+            click(page, WORDS.studyCompareNotNow)
             assert actions == []
             open_terms()
             initial = change("PUT", "Allow OpenRouter").json()
             assert initial["perTask"] == 20000 and initial["daily"] == 200000
             open_terms()
-            expect(button(page, "Save limits")).to_be_disabled()
+            expect(button(page, WORDS.optionsConsentSave)).to_be_disabled()
             page.get_by_role("checkbox", name="$0.05", exact=True).click()
             changed = change("PUT", "Save limits")
             assert changed.request.post_data_json["revision"] == initial["revision"]

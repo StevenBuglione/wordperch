@@ -4,6 +4,7 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, focus_field, note_errors, reading_server, sign_in, signed_out
+from wording import WORDS
 
 
 def verify(browser):
@@ -29,22 +30,22 @@ def verify(browser):
             page.reload()
             accessible(page)
             sign_in(page)
-            click(page, "Start reading")
-            expect(button(page, "Connect")).to_be_visible()
+            click(page, WORDS.libraryStart)
+            expect(button(page, WORDS.optionsAiConnectButton)).to_be_visible()
             assert not pending() and not approvals
-            click(page, "Cancel")
+            click(page, WORDS.commonCancel)
             exchange(409)
             assert not approvals
-            click(page, "Review device")
-            click(page, "Connect")
+            click(page, WORDS.clientReviewDevice)
+            click(page, WORDS.optionsAiConnectButton)
             assert len(approvals) == 1
             tv, display = wp.request(f'pairings/{offer["id"]}/exchange', body={"proof": offer["proof"]})
             assert tv["name"] == "Sample TV"
             page.reload()
             accessible(page)
             page.get_by_role("button", name=re.compile("^Sample TV")).click()
-            expect(button(page, "Disconnect")).to_be_visible()
-            expect(button(page, "Connect")).to_have_count(0)
+            expect(button(page, WORDS.settingsDisconnect)).to_be_visible()
+            expect(button(page, WORDS.optionsAiConnectButton)).to_have_count(0)
             assert not pending() and not errors and len(approvals) == 1
             remote(page, wp, display, book)
             assert not errors, errors
@@ -64,18 +65,18 @@ def remote(page, wp, display, book):
         return [cmd["action"] for cmd in reply.get("commands", [])]
 
     assert not poll()
-    click(page, "Remote")
-    click(page, "Next page")
+    click(page, WORDS.settingsRemote)
+    click(page, WORDS.tvRemoteNextPage)
     assert poll() == ["next"]
     assert not poll()
-    click(page, "Save a note")
-    field = page.get_by_role("textbox", name="Your note on this passage")
+    click(page, WORDS.tvRemoteSaveNote)
+    field = page.get_by_role("textbox", name=WORDS.tvRemoteNoteHint)
     focus_field(page, field)
     page.keyboard.type("Before the page turned.")
     expect(field).to_have_value("Before the page turned.")
     state.update(mode="focus", offset=750, playing=False)
     assert not poll()
-    click(page, "Play")
+    click(page, WORDS.readerChromePlay)
     assert poll() == ["play"]
     state.update(playing=True)
     assert not poll()
@@ -84,16 +85,16 @@ def remote(page, wp, display, book):
     page.wait_for_timeout(350)
     assert poll() == ["pause"]
     with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as made:
-        click(page, "Save note")
+        click(page, WORDS.tvNoteSave)
     assert made.value.ok
     value = made.value.request.post_data_json
     assert value["start"] == 0 and value["body"] == "Before the page turned."
     assert value["quote"].startswith("The lantern")
-    expect(button(page, "Ask about this")).to_be_visible()
+    expect(button(page, WORDS.tvRemoteAsk)).to_be_visible()
     click(page, "Read on this phone")
     # The local reader opens at the passage. Next page belongs to the phone
     # remote above. The default reader uses continuous scrolling.
-    expect(button(page, "Reading mode")).to_be_visible()
+    expect(button(page, WORDS.clientReadingMode)).to_be_visible()
     expect(page.get_by_role("group", name=re.compile("^The Lantern"))).to_be_visible()
     expect(page.get_by_text(re.compile("The lantern by the quay")).first).to_be_visible()
 

@@ -20,6 +20,7 @@ import time
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, note_errors, reading_server, sign_in
+from wording import WORDS
 
 LATE = ("newsreader-italic.ttf", "inter-italic.ttf", "jetbrains-mono.ttf")
 PLACE = "until the lamp"
@@ -90,15 +91,15 @@ def watch(engine, wp, edition, offset, out, *, delay):
         accessible(page)
         assert not asked, f"The opening asked for {asked}"
         sign_in(page)
-        click(page, "Start reading")
-        expect(button(page, "Continue reading")).to_be_visible()
+        click(page, WORDS.libraryStart)
+        expect(button(page, WORDS.libraryContinueReading)).to_be_visible()
         at_home = time.monotonic() - started
         if not delay:
             page.wait_for_timeout(6000)
             assert {n for n, _ in asked} == set(LATE), asked
         page.reload()
         accessible(page)
-        button(page, "Continue reading").click()
+        button(page, WORDS.libraryContinueReading).click()
         opened = time.monotonic()
         while time.monotonic() - opened < 4:
             shot = page.screenshot()

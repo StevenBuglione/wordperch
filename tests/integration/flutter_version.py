@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from browser import expect, sync_playwright
 from flutter_contract import reading_server
 from flutter_reader import accessible, click, settings, sign_in, signed_out
+from wording import WORDS
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -29,14 +30,14 @@ def verify(engine, width, height):
         accessible(page)
         signed_out(page)
         host = urlsplit(wp.origin).netloc
-        named = page.get_by_text(host) if width >= 600 else page.get_by_role(
+        named = page.get_by_role(
             "button", name="Home Library, your server")
         expect(named.first).to_be_visible()
         signing = page.locator("body").aria_snapshot()
         assert (f"{host} WordPerch {label}" in signing) == (width >= 600)
         assert width >= 600 or host not in signing and version not in signing
         sign_in(page)
-        click(page, "Start reading")
+        click(page, WORDS.libraryStart)
         settings(page)
 
         def newer(route):
@@ -44,7 +45,7 @@ def verify(engine, width, height):
             route.fulfill(json={"build": build + 1, "version": version})
 
         page.route("**/api/v2/release", newer)
-        about = page.get_by_role("button", name=re.compile("^Help" if width < 600 else "^About")).first
+        about = page.get_by_role("button", name=re.compile("^Help")).first
         page.mouse.move(*(size // 2 for size in page.viewport_size.values()))
         for _ in range(12):
             if about.count():
@@ -58,8 +59,6 @@ def verify(engine, width, height):
                     if build else (f"Version {label}", "A development build"))
         for text in expected:
             page.get_by_text(text).first.wait_for()
-        if width >= 600:
-            assert f"Connected to {host}" in page.locator("body").aria_snapshot()
         assert requests == [("GET", wp.origin + "/api/v2/release")]
         with context.expect_page(timeout=8000) as opened:
             link.click()

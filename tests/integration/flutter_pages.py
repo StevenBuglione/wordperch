@@ -4,6 +4,7 @@ from pathlib import Path
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server
+from wording import WORDS
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -16,12 +17,12 @@ def verify(browser, fixture, count, width, height):
             text = fixture == "pdf/text.pdf"
             comic = fixture.startswith("comics/")
             if text:
-                click(page, "Display")
+                click(page, WORDS.settingsDisplay)
                 # The decoded PDF image and its text hit boxes arrive independently.
                 with page.expect_response(lambda r: r.url.endswith("/words")) as words:
-                    click(page, "Original pages")
+                    click(page, WORDS.clientOriginalPages)
                 assert words.value.ok and words.value.json()["words"]
-                expect(button(page, "Text view")).to_be_visible()
+                expect(button(page, WORDS.clientTextView)).to_be_visible()
             expect(page.get_by_role("img", name=f"Page 1 of {count}", exact=True)).to_be_visible()
             if text:
                 # Long-press the title in the synthetic page. The stored range
@@ -33,44 +34,44 @@ def verify(browser, fixture, count, width, height):
                 page.wait_for_timeout(800)
                 page.mouse.move(115, line, steps=10)
                 page.mouse.up()
-                click(page, "Highlight")
-                expect(page.get_by_text("Highlighted", exact=True).last).to_be_visible()
+                click(page, WORDS.readerOriginalHighlight)
+                expect(page.get_by_text(WORDS.readerHighlighted, exact=True).last).to_be_visible()
                 _, reader = wp.sign_in()
                 notes = wp.request(f"books/{book}/notes", session=reader)[0]["notes"]
                 assert [(n["start"], n["end"], n["quote"]) for n in notes] == [(0, 14, "The Tide Clock")]
-            click(page, "Next page")
+            click(page, WORDS.tvRemoteNextPage)
             expect(page.get_by_role("img", name=f"Page 2 of {count}", exact=True)).to_be_visible()
             if text:
                 # The third page is the second half of the second chapter.
-                click(page, "Next page")
-                click(page, "Text view")
-                click(page, "Display")
-                click(page, "Original pages")
+                click(page, WORDS.tvRemoteNextPage)
+                click(page, WORDS.clientTextView)
+                click(page, WORDS.settingsDisplay)
+                click(page, WORDS.clientOriginalPages)
             if comic:
-                click(page, "Display")
+                click(page, WORDS.settingsDisplay)
                 direction = "Right to left" if "sky" in fixture else "Left to right"
-                page.get_by_role("checkbox" if width < 600 else "button", name=direction, exact=True).click()
+                page.get_by_role("checkbox", name=direction, exact=True).click()
                 page.keyboard.press("Escape")
-                expect(button(page, "Add bookmark")).to_be_visible()
+                expect(button(page, WORDS.clientAddBookmark)).to_be_visible()
             target = 3 if text else 2
-            click(page, "Add bookmark")
-            expect(button(page, "Remove bookmark")).to_be_visible()
-            click(page, "Close book")
-            expect(button(page, "Resume" if width < 900 else "Continue reading")).to_be_visible()
+            click(page, WORDS.clientAddBookmark)
+            expect(button(page, WORDS.readerRemoveBookmark)).to_be_visible()
+            click(page, WORDS.clientCloseBook)
+            expect(button(page, WORDS.libraryBookResume)).to_be_visible()
             page.reload()
             accessible(page)
-            click(page, "Resume" if width < 900 else "Continue reading")
-            expect(button(page, "Remove bookmark")).to_be_visible()
+            click(page, WORDS.libraryBookResume)
+            expect(button(page, WORDS.readerRemoveBookmark)).to_be_visible()
             expect(page.get_by_role("img", name=f"Page {target} of {count}", exact=True)).to_be_visible()
-            click(page, "Previous page")
-            expect(button(page, "Add bookmark")).to_be_visible()
-            click(page, "Bookmarks")
+            click(page, WORDS.tvRemotePreviousPage)
+            expect(button(page, WORDS.clientAddBookmark)).to_be_visible()
+            click(page, WORDS.readerBookmarks)
             page.get_by_role("button", name=f"Page {target}").first.click()
-            expect(button(page, "Remove bookmark")).to_be_visible()
-            click(page, "Remove bookmark")
-            expect(button(page, "Add bookmark")).to_be_visible()
-            click(page, "Close book")
-            expect(button(page, "Resume" if width < 900 else "Continue reading")).to_be_visible()
+            expect(button(page, WORDS.readerRemoveBookmark)).to_be_visible()
+            click(page, WORDS.readerRemoveBookmark)
+            expect(button(page, WORDS.clientAddBookmark)).to_be_visible()
+            click(page, WORDS.clientCloseBook)
+            expect(button(page, WORDS.libraryBookResume)).to_be_visible()
             assert not errors, errors
             print(browser.browser_type.name, fixture, "page, mark, resume and removal passed", flush=True)
         finally:

@@ -1,6 +1,7 @@
 """Exercise the real consent state on a temporary account. No provider or generation."""
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server
+from wording import WORDS
 
 
 def verify(engine, width, height):
@@ -22,14 +23,14 @@ def verify(engine, width, height):
 
         try:
             before = visit()
-            expect(button(page, "Use free models")).to_be_visible()
+            expect(button(page, WORDS.aiUseFreeModels)).to_be_visible()
             assert not writes
             assert "terms=" not in page.url
-            click(page, "Not now")
+            click(page, WORDS.studyCompareNotNow)
             assert not writes
             assert visit()["revision"] == before["revision"]
             with page.expect_response(lambda r: r.url == state and r.request.method == "PATCH") as save:
-                click(page, "Use free models")
+                click(page, WORDS.aiUseFreeModels)
             assert save.value.ok, save.value.status
             assert save.value.request.post_data_json["revision"] == before["revision"]
             assert save.value.request.headers.get("x-wordperch-reader")
@@ -37,7 +38,7 @@ def verify(engine, width, height):
             assert after["settings"].pop("openRouterFreeAcceptedAt") > 0
             before["settings"].pop("openRouterFreeAcceptedAt", None)
             assert before["settings"] == after["settings"]
-            click(page, "Done")
+            click(page, WORDS.commonDone)
             assert writes == [state]
             assert not errors, errors
             print(engine.name, "phone consent link, cancellation, acceptance and reload passed", flush=True)

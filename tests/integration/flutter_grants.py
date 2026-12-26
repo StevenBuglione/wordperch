@@ -4,6 +4,7 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server
+from wording import WORDS
 
 
 def verify(engine, width, height):
@@ -18,10 +19,6 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            if width >= 600:
-                row("Library and server").click()
-                row(title).click()
-                return
             for step in {"Reading apps": ["Library & downloads", "Other reading apps"],
                          "AI agents": ["AI & voice", "Other AI apps"],
                          "API keys": ["Account", "Advanced", "Your scripts"],
@@ -48,7 +45,7 @@ def verify(engine, width, height):
             if end == "reading-apps":
                 expect(button(page, "Copy username")).to_be_visible()
             with page.expect_response(lambda r: r.request.method == "GET" and r.url == path) as fresh:
-                click(page, "Done")
+                click(page, WORDS.commonDone)
             assert doc["secret"] not in fresh.value.text()
             assert doc["secret"] not in page.url
             assert page.evaluate("secret => ![localStorage,sessionStorage].some(s => JSON.stringify(s).includes(secret))",
@@ -60,20 +57,16 @@ def verify(engine, width, height):
                     page.get_by_role("switch", name=re.compile("^Allow changes")).last.click()
                 assert changed.value.ok and changed.value.json()["allowChanges"]
             row("Revoke " + field).click()
-            click(page, "Cancel")
+            click(page, WORDS.commonCancel)
             row("Revoke " + field).click()
             with page.expect_response(lambda r: r.request.method == "DELETE" and r.url == target) as revoked:
-                click(page, "Revoke")
+                click(page, WORDS.adminRevoke)
             assert revoked.value.status == 204
             expect(row("Revoke " + field)).to_have_count(0)
             print(engine.name, title, "created, dismissed, refreshed and revoked", flush=True)
         settings("Plugins")
-        if width < 600:
-            expect(row("Other reading apps")).to_be_visible()
-            expect(row("Plugin access")).to_have_count(0)
-        else:
-            nothing = page.get_by_text("None yet", exact=False).or_(page.get_by_role("group", name=re.compile("^None yet")))
-            expect(nothing.first).to_be_attached()
+        expect(row("Other reading apps")).to_be_visible()
+        expect(row("Plugin access")).to_have_count(0)
         assert not errors, errors
 
 

@@ -4,6 +4,7 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_reader import button, click, open_reader, reading_server
+from wording import WORDS
 
 
 def verify(engine):
@@ -30,28 +31,28 @@ def verify(engine):
             moved = page.get_by_role("progressbar", name=re.compile(r"Chapter progress [1-9]\d*$"))
             expect(moved).to_be_visible()
             at = int(re.search(r"Chapter progress (\d+)", moved.get_attribute("aria-label"))[1])
-            click(page, "Display")
-            expect(button(page, "Scroll")).to_have_attribute("aria-current", "true")
-            click(page, "Page layout")
+            click(page, WORDS.settingsDisplay)
+            expect(button(page, WORDS.readerScroll)).to_have_attribute("aria-current", "true")
+            click(page, WORDS.clientPageLayout)
             click(page, "First-line indent Book")
             layout("1.5 em").click()
             expect(button(page, "First-line indent 1.5 em")).to_be_visible()
-            click(page, "Back")
-            click(page, "Pages")
-            click(page, "Close")
+            click(page, WORDS.commonBack)
+            click(page, WORDS.readerPages)
+            click(page, WORDS.commonClose)
             check_position()
             for width, height in [(834, 1194), (1194, 834)]:
                 page.set_viewport_size({"width": width, "height": height})
                 expect(passages).to_have_count(1 if width < 980 else 2)
                 check_position()
-            click(page, "Display")
-            click(page, "Page layout")
+            click(page, WORDS.settingsDisplay)
+            click(page, WORDS.clientPageLayout)
             expect(button(page, "First-line indent 1.5 em")).to_be_visible()
-            click(page, "Close")
+            click(page, WORDS.commonClose)
             check_position()
-            click(page, "Display")
-            click(page, "Scroll")
-            click(page, "Close")
+            click(page, WORDS.settingsDisplay)
+            click(page, WORDS.readerScroll)
+            click(page, WORDS.commonClose)
             check_position()
             expect(passages.first).to_be_visible()
             page.wait_for_timeout(650)

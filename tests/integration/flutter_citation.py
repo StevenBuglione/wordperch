@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button
 from study_home import EXPLANATION, RECAP, saved_study
+from wording import WORDS
 
 
 def check(engine):
@@ -42,16 +43,16 @@ def check(engine):
             button(page, shortcut).tap()
             heading = page.get_by_role("heading", name=title, exact=True)
             expect(heading).to_be_visible()
-            button(page, "Read passage").tap()
+            button(page, WORDS.studyReadPassage).tap()
             page.wait_for_url(wp.origin + "/reader/#/reader/*")
-            button(page, "Reading mode").wait_for()
+            button(page, WORDS.clientReadingMode).wait_for()
             # Wait beyond the autosave interval after the paragraph near the bottom is clamped.
             page.wait_for_timeout(3000)
             assert "Mara left the old iron key with Jory by the river." in page.locator("body").aria_snapshot()
             if shortcut == "Saved recap":
                 page.go_back()
             else:
-                button(page, "Close book").tap()
+                button(page, WORDS.clientCloseBook).tap()
             expect(heading).to_be_visible()
             assert not errors and not writes, (errors, writes)
             page.close()

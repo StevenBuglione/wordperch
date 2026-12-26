@@ -5,6 +5,7 @@ from pathlib import Path
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server
+from wording import WORDS
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 SAVED = "JSON.parse(localStorage.getItem('wordperch.saved.books'))?.[0]"
@@ -21,8 +22,8 @@ def verify_auto(browser):
         try:
             page.wait_for_function(f"() => {SAVED}?.automatic === true")
             assert page.evaluate(SAVED)["bookId"] == book
-            click(page, "Close book")
-            expect(button(page, "Start")).to_be_visible()
+            click(page, WORDS.clientCloseBook)
+            expect(button(page, WORDS.libraryStart)).to_be_visible()
             page.close()
             page = context.new_page()
             requests = []
@@ -30,8 +31,8 @@ def verify_auto(browser):
             page.goto(wp.origin + "/reader/")
             accessible(page)
             click(page, "The Lantern")
-            click(page, "Start")
-            expect(button(page, "Reading mode")).to_be_visible()
+            click(page, WORDS.libraryStart)
+            expect(button(page, WORDS.clientReadingMode)).to_be_visible()
             assert any("/manifest" in r for r in requests)
             assert not any("/blocks/" in r for r in requests)
             assert not errors, errors
@@ -46,9 +47,9 @@ def verify(browser, comic=False):
         errors = []
         page = open_reader(browser, wp.origin, 402, 874, errors)
         try:
-            click(page, "Close book")
-            expect(button(page, "Start")).to_be_visible()
-            click(page, "Details")
+            click(page, WORDS.clientCloseBook)
+            expect(button(page, WORDS.libraryStart)).to_be_visible()
+            click(page, WORDS.libraryDetails)
             page.get_by_role("switch", name=re.compile("Keep on this device")).first.click()
             page.wait_for_function(f"() => {{const e = {SAVED}; return e && !e.automatic}}")
             entry = page.evaluate(SAVED)
@@ -59,21 +60,21 @@ def verify(browser, comic=False):
             page.reload()
             assert page.evaluate(KEPT) > 0, "The report the reload cut off was lost."
             accessible(page)
-            expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
+            expect(page.get_by_text(WORDS.libraryHomeSavedHere, exact=True)).to_be_visible()
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
-            expect(button(page, "Next page" if comic else "Reading mode")).to_be_visible()
+            expect(button(page, WORDS.tvRemoteNextPage if comic else WORDS.clientReadingMode)).to_be_visible()
             if comic:
-                click(page, "Next page")
+                click(page, WORDS.tvRemoteNextPage)
             else:
                 page.keyboard.press("PageDown")
                 page.wait_for_timeout(350)
             if comic:
                 expect(page.get_by_role("img", name="Page 2 of 10", exact=True)).to_be_visible()
-            click(page, "Close book")
+            click(page, WORDS.clientCloseBook)
             page.wait_for_function(f"() => {SAVED}?.placeUnsent === true")
             page.context.set_offline(False)
             with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/progress")) as saved:
-                click(page, "Try again")
+                click(page, WORDS.commonTryAgain)
             assert saved.value.ok
             # WebKit doesn't keep this answer's body, so ask the server what it holds.
             assert wp.request(saved.value.url.split("/api/v2/")[1], session=wp.reader_session)[0]["revision"] > 0
@@ -85,12 +86,12 @@ def verify(browser, comic=False):
               return keys.flat().map(k => k.url);
             }''')
             assert cached and all(url.startswith(wp.origin + "/reader/") and "?" not in url for url in cached)
-            click(page, "Back")
-            click(page, "Library")
-            expect(page.get_by_role("heading", name="On this phone", exact=True)).to_be_visible()
+            click(page, WORDS.commonBack)
+            click(page, WORDS.libraryLibrary)
+            expect(page.get_by_role("heading", name=WORDS.libraryOnThisPhone, exact=True)).to_be_visible()
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
-            expect(button(page, "Next page" if comic else "Reading mode")).to_be_visible()
-            click(page, "Close book")
+            expect(button(page, WORDS.tvRemoteNextPage if comic else WORDS.clientReadingMode)).to_be_visible()
+            click(page, WORDS.clientCloseBook)
             assert not errors, errors
             print(browser.browser_type.name, "comic" if comic else "text",
                   "saved, opened offline, turned page, replayed place", flush=True)

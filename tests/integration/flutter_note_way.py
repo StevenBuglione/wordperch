@@ -15,6 +15,7 @@ from uuid import uuid4
 from browser import expect, sync_playwright
 from flutter_notes_tab import until
 from flutter_reader import button, click, focus_field, open_reader, reading_server
+from wording import WORDS
 
 NOTES = [
     ("Mara keeps the lamp lit every night, whatever the weather, and never says who it is for.",
@@ -94,7 +95,7 @@ def verify(browser, screens=None):
                         for text, cue, name in NOTES]))[0]["page"]["id"]
             with closing(sqlite3.connect(held["path"], timeout=20)) as db, db:
                 db.execute("UPDATE notebook_block SET author='agent' WHERE page_id=?", [mara])
-            for label in ("Close book", "Back", "Notebook"):
+            for label in (WORDS.clientCloseBook, WORDS.commonBack, WORDS.appTabNotes):
                 click(page, label)
             door = page.get_by_role("button", name=re.compile("^How your notes are kept")).first
             for _ in range(8):
@@ -103,46 +104,46 @@ def verify(browser, screens=None):
                 scroll(250)
             shot("1-door")
             door.click()
-            page.get_by_role("heading", name="How your notes are kept").first.wait_for()
-            expect(button(page, "Back")).to_be_visible()
+            page.get_by_role("heading", name=WORDS.notebookLookWay).first.wait_for()
+            expect(button(page, WORDS.commonBack)).to_be_visible()
             shot("2-way")
-            title = page.get_by_role("heading", name="How your notes are kept").first.bounding_box()
-            back = button(page, "Back").bounding_box()
+            title = page.get_by_role("heading", name=WORDS.notebookLookWay).first.bounding_box()
+            back = button(page, WORDS.commonBack).bounding_box()
             assert 0 < title["y"] - back["y"] - back["height"] < 40, (title, back)
 
             spoken = page.locator("flt-semantics-host").aria_snapshot()
             assert spoken.count(NOTES[0][0]) == 1, "The small pictures' notes are read aloud"
             questions = page.get_by_role("button", name=re.compile("^Questions\\.")).first
             questions.click()
-            button(page, "Use this for my notes").wait_for()
+            button(page, WORDS.notebookLookWayKeep).wait_for()
             shot("3-questions-tried")
             assert way()["layout"] == "plain", "Looking at a layout changed it"
-            click(page, "Not now")
-            expect(button(page, "Use this for my notes")).to_have_count(0)
+            click(page, WORDS.studyCompareNotNow)
+            expect(button(page, WORDS.notebookLookWayKeep)).to_have_count(0)
             page.get_by_role("button", name=re.compile("^Idea cards")).first.click()
-            click(page, "Use this for my notes")
+            click(page, WORDS.notebookLookWayKeep)
             said("Your notes look like this now").wait_for()
             until(lambda: way()["layout"] == "cards", "The layout was not kept")
             shot("4-cards-kept")
-            click(page, "Undo")
+            click(page, WORDS.voiceUndo)
             until(lambda: way()["layout"] == "plain", "The layout was not undone")
 
             scroll(900)
-            click(page, "Add a rule")
+            click(page, WORDS.notebookLookAddRule)
             focus_field(page, page.locator("flt-semantics-host").get_by_role("textbox").first)
             page.keyboard.type(RULE)
             shot("5-writing")
-            click(page, "Done")
+            click(page, WORDS.commonDone)
             rule = until(lambda: way()["rules"], "The rule was not kept")[0]
             assert rule["words"] == RULE and "book" not in rule, rule
             said("New notes will follow this").wait_for()
-            expect(button(page, "Show me on a page")).to_have_count(0)
+            expect(button(page, WORDS.notebookLookRuleShow)).to_have_count(0)
             shot("6-rule")
 
             before = texts()
             page.route(re.compile("/me/notebook/way(/|$)"), able)
             page.route("**/me/notebook/way/trial", lambda route: asked(route) if route.request.method == "POST" else able(route))
-            click(page, "Back")
+            click(page, WORDS.commonBack)
             page.wait_for_timeout(700)
             door.click()
             scroll(900)
@@ -150,9 +151,9 @@ def verify(browser, screens=None):
             focus_field(page, page.locator("flt-semantics-host").get_by_role("textbox").first)
             page.keyboard.press("End")
             page.keyboard.type(" each")
-            click(page, "Done")
+            click(page, WORDS.commonDone)
             until(lambda: way()["rules"][0]["words"] == RULE + " each", "The rule was not changed")
-            button(page, "Show me on a page").click()
+            button(page, WORDS.notebookLookRuleShow).click()
             said("Trying it on your page").wait_for()
             said(f"Your page with “{RULE} each”").wait_for()
             said("Lines left out: 1").wait_for()
@@ -162,44 +163,44 @@ def verify(browser, screens=None):
             said("This page follows it now").wait_for()
             until(lambda: texts() == SHORT[:3], "The page was not changed")
             shot("8-changed")
-            click(page, "Undo")
+            click(page, WORDS.voiceUndo)
             until(lambda: texts() == before, "The change was not undone")
 
             answered(rule["id"])
-            click(page, "Back")
+            click(page, WORDS.commonBack)
             page.wait_for_timeout(700)
             door.click()
-            click(page, "Only new notes")
+            click(page, WORDS.notebookLookRuleLeave)
             until(lambda: "trial" not in way(), "The trial stayed")
             assert texts() == before
 
             with closing(sqlite3.connect(held["path"], timeout=20)) as db, db:
                 db.execute("UPDATE notebook_block SET fields='{\"chapter\":1}' WHERE page_id=?", [mara])
-            click(page, "Back")
+            click(page, WORDS.commonBack)
             page.wait_for_timeout(700)
             door.click()
             page.get_by_role("button", name=re.compile("^Questions\\.")).first.click()
             said("Getting your page ready").wait_for()
-            click(page, "Use this for my notes")
+            click(page, WORDS.notebookLookWayKeep)
             until(lambda: way()["layout"] == "questions", "The layout was not kept")
             cues = [block["fields"].get("cue") for block in wp.request("me/notebook/pages/" + mara, session=reader)[0]["blocks"]]
             assert cues[0] == NOTES[0][1], cues
-            click(page, "Undo")
+            click(page, WORDS.voiceUndo)
             until(lambda: way()["layout"] == "plain", "The layout was not undone")
             assert [list(ask)[-1] for ask in asks] == ["rule", "layout"], asks
 
             wp.request("me/notebook/way/rules", session=reader, status=201, body=dict(words="Write long notes with everything", book=book))
-            click(page, "Back")
+            click(page, WORDS.commonBack)
             page.wait_for_timeout(700)
             door.click()
-            page.get_by_role("heading", name="How your notes are kept").first.wait_for()
+            page.get_by_role("heading", name=WORDS.notebookLookWay).first.wait_for()
             scroll(900)
             said("Write long notes with everything").wait_for()
             shot("9-clash")
 
             for layout in ("questions", "cards"):
                 wp.request("me/notebook/way", method="PUT", session=reader, body=dict(layout=layout))
-                click(page, "Back")
+                click(page, WORDS.commonBack)
                 page.wait_for_timeout(700)
                 opened = page.get_by_role("button", name=re.compile("^Mara and the lamp")).first
                 for _ in range(8):
@@ -208,17 +209,17 @@ def verify(browser, screens=None):
                     scroll(250)
                 opened.click()
                 page.get_by_role("heading", name="Mara and the lamp").first.wait_for()
-                expect(button(page, "Edit")).to_be_visible()
+                expect(button(page, WORDS.libraryHomeEdit)).to_be_visible()
                 shot(f"a-page-{layout}")
-            click(page, "Edit")
+            click(page, WORDS.libraryHomeEdit)
             page.wait_for_timeout(900)
             page.get_by_text(NOTES[3][0]).first.click()
             page.wait_for_timeout(500)
             page.keyboard.press("End")
             page.keyboard.type(" I heard it.")
             until(lambda: texts()[3].endswith("I heard it."), "The edit never reached the server")
-            click(page, "Done")
-            click(page, "Back")
+            click(page, WORDS.commonDone)
+            click(page, WORDS.commonBack)
             said("The ferry bell rang twice. I heard it.").wait_for()
             shot("b-edited")
             assert not errors, errors

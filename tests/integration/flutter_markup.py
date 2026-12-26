@@ -5,6 +5,7 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_reader import button, click, open_reader, reading_server
+from wording import WORDS
 
 BOOKS = Path(__file__).resolve().parents[1] / "fixtures" / "ebooks"
 
@@ -16,16 +17,16 @@ def verify(browser, filename):
         page = open_reader(browser, wp.origin, 834, 1194, errors)
         try:
             if orchard:
-                click(page, "Continue")
+                click(page, WORDS.setupContinue)
                 expect(page.get_by_role("img", name="A stone well")).to_be_visible()
             marker = page.get_by_role("button", name=re.compile("^Footnote"))
             marker.click()
             note = "The slate came from the quarry" if orchard else "Oil lamps were replaced"
             expect(page.get_by_text(note).last).to_be_visible()
-            click(page, "Close")
-            expect(button(page, "Reading mode")).to_be_visible()
+            click(page, WORDS.commonClose)
+            expect(button(page, WORDS.clientReadingMode)).to_be_visible()
             if not orchard and not page.get_by_role("img").count():
-                click(page, "Continue")
+                click(page, WORDS.setupContinue)
             expect(page.get_by_role("img").first).to_be_visible()
             assert not errors, errors
             print(browser.browser_type.name, filename, "illustration and footnote passed", flush=True)

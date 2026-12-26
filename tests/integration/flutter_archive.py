@@ -6,6 +6,7 @@ from zipfile import ZipFile
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, signed_out, open_reader, reading_server
+from wording import WORDS
 
 
 def verify(engine, width, height):
@@ -19,9 +20,9 @@ def verify(engine, width, height):
 
         def download():
             with page.expect_download() as file:
-                click(page, "Download")
+                click(page, WORDS.notesExportDownload)
             contents = file.value.path().read_bytes()
-            expect(button(page, "Download")).to_be_visible()
+            expect(button(page, WORDS.notesExportDownload)).to_be_visible()
             return contents
 
         def restore(payload, name, ok=True):
@@ -66,7 +67,7 @@ def verify(engine, width, height):
             choose("WordPerch archive")
             raw = download()
             assert b"Jory" in raw and json.loads(raw)
-            click(page, "Back")
+            click(page, WORDS.commonBack)
             assert restore(b"{", "truncated.json", False)["code"] == "invalid_archive"
             wp.request(f"me/books/{book}", method="DELETE", session=peer, status=204)
             assert not wp.request("me/data", session=peer)[0].get("notes")
@@ -75,11 +76,11 @@ def verify(engine, width, height):
                 report = restore(raw, "wordperch.json")
                 assert report["alreadyHere"] >= 1 and not report.get("notes"), report
             choose("Delete my profile")
-            click(page, "Cancel")
+            click(page, WORDS.commonCancel)
             assert wp.request("me/data", session=peer)[0]["notes"] == 1
             choose("Delete my profile")
             with page.expect_response(lambda r: r.url.endswith("/me") and r.request.method == "DELETE") as removed:
-                click(page, "Delete")
+                click(page, WORDS.settingsDelete)
             assert removed.value.status == 204
             signed_out(page)
             wp.request("me/data", session=peer, status=401)

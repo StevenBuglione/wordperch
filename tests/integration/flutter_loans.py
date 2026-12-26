@@ -4,12 +4,12 @@ from zipfile import ZipFile
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server
+from wording import WORDS
 
 
 def leave_details(page, width):
     """A phone shows the details in a sheet over the chapters. Its close button is named for them."""
-    if width < 600:
-        click(page, "Chapters")
+    click(page, WORDS.libraryBookChapters)
 
 
 def verify(engine, width, height):
@@ -18,16 +18,16 @@ def verify(engine, width, height):
         _, other = wp.join("other")
         page = open_reader(browser, wp.origin, width, height, errors)
         try:
-            click(page, "Close book")
-            click(page, "Details")
+            click(page, WORDS.clientCloseBook)
+            click(page, WORDS.libraryDetails)
             with page.expect_download() as file:
                 page.get_by_role("button", name=re.compile("^Download original")).click()
             with ZipFile(file.value.path()) as epub:
                 assert "a.xhtml" in epub.namelist()
             assert page.request.get(file.value.url).status in {401, 403}
             leave_details(page, width)
-            click(page, "Book actions")
-            page.get_by_text("Lend", exact=True).click()
+            click(page, WORDS.clientBookActions)
+            page.get_by_text(WORDS.libraryMenuLend, exact=True).click()
             page.get_by_text("Lend to other", exact=True).click()
             expect(page.get_by_text(re.compile("^Ask other for it back"))).to_be_visible()
             loan = wp.request(f"books/{book}/loans", session=other)[0]["borrowed"]
@@ -41,23 +41,23 @@ def verify(engine, width, height):
                         if r.url.endswith(f"/books/{book}/detail") and r.status == 404 else None)
             borrower.goto(f"{wp.origin}/reader/#/book/{book}")
             accessible(borrower)
-            click(borrower, "Start reading")
+            click(borrower, WORDS.libraryStart)
             expect(borrower.get_by_text(re.compile("^Borrowed from reader until"))).to_be_attached()
-            click(borrower, "Details")
+            click(borrower, WORDS.libraryDetails)
             expect(borrower.get_by_role("button", name=re.compile("^Download original"))).to_have_count(0)
             expect(borrower.get_by_role("switch",name=re.compile("^Keep on this device"))).to_have_count(0)
             leave_details(borrower, width)
-            click(borrower, "Book actions")
+            click(borrower, WORDS.clientBookActions)
             borrower.get_by_text("Borrowed from reader", exact=True).click()
             borrower.get_by_text("Renew for 21 more days", exact=True).click()
             expect(borrower.get_by_text(re.compile("renewed it once already"))).to_be_visible()
             renewed = wp.request(f"books/{book}/loans", session=other)[0]["borrowed"]
             assert not renewed["canRenew"] and renewed["dueAt"] - loan["dueAt"] == 21 * 86400
             borrower.get_by_text("Give it back to reader", exact=True).click()
-            expect(button(borrower, "Library")).to_be_visible()
-            click(page, "Back")
-            expect(page.get_by_text("Lend", exact=True)).to_be_visible()
-            page.get_by_text("Lend", exact=True).click()
+            expect(button(borrower, WORDS.libraryLibrary)).to_be_visible()
+            click(page, WORDS.commonBack)
+            expect(page.get_by_text(WORDS.libraryMenuLend, exact=True)).to_be_visible()
+            page.get_by_text(WORDS.libraryMenuLend, exact=True).click()
             page.get_by_text("Lend to other", exact=True).click()
             page.get_by_text(re.compile("^Ask other for it back")).click()
             expect(page.get_by_text("Lend to other", exact=True)).to_be_visible()

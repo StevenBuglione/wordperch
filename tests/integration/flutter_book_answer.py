@@ -1,6 +1,7 @@
 """Hide Study on a disposable server, preserving the real /ask handler."""
 from browser import expect, sync_playwright
 from flutter_reader import button, click, older_notes, open_reader, reading_server
+from wording import WORDS
 
 
 def verify(engine, width, height):
@@ -21,25 +22,24 @@ def verify(engine, width, height):
         for path in ("intelligence/prepare", "study", "ask"):
             page.route("**/books/*/" + path, old_server)
         try:
-            for label in ("Close book", "Back", "Notebook"):
+            for label in (WORDS.clientCloseBook, WORDS.commonBack, WORDS.appTabNotes):
                 click(page, label)
-            if width < 845:
-                older_notes(page)
+            older_notes(page)
             click(page, "Chapter 1 The Lantern")
-            page.get_by_role("tab", name="Explain").or_(button(page, "Explain")).first.click()
+            page.get_by_role("tab", name=WORDS.aiFeatureExplain).or_(button(page, WORDS.aiFeatureExplain)).first.click()
             for _ in range(40):
                 if len(requests) == 3:
                     break
                 page.wait_for_timeout(150)
-            expect(button(page, "Read passage")).to_be_visible()
+            expect(button(page, WORDS.studyReadPassage)).to_be_visible()
             assert [name for name, _ in requests] == ["prepare", "study", "ask"]
             assert requests[2][1] == {
                 "noteId": requests[0][1]["noteId"],
                 "question": "Explain the first passage in plain language. Why does it matter?",
             }
-            click(page, "Read passage")
-            click(page, "Close book")
-            expect(button(page, "Read passage")).to_be_visible()
+            click(page, WORDS.studyReadPassage)
+            click(page, WORDS.clientCloseBook)
+            expect(button(page, WORDS.studyReadPassage)).to_be_visible()
             assert len(requests) == 3
             assert not errors, errors
             print(engine.name, "original note explanation and passage return passed", flush=True)

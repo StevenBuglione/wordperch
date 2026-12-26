@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from browser import expect, sync_playwright
 from flutter_reader import button, click, older_notes, open_reader, reading_server
+from wording import WORDS
 
 
 def until(check, what, seconds=15):
@@ -44,17 +45,17 @@ def verify(browser, screens=None):
                 page.screenshot(path=screens / (name + ".png"))
 
         try:
-            for label in ("Close book", "Back", "Notebook"):
+            for label in (WORDS.clientCloseBook, WORDS.commonBack, WORDS.appTabNotes):
                 click(page, label)
             shot("home")
 
-            click(page, "New page")
+            click(page, WORDS.pagesNew)
             page.wait_for_timeout(900)
-            click(page, "Back")
+            click(page, WORDS.commonBack)
             page.wait_for_timeout(1200)
             assert pages() == [], "An empty page was kept"
 
-            click(page, "New page")
+            click(page, WORDS.pagesNew)
             page.wait_for_timeout(900)
             page.keyboard.type("Why the lantern matters")
             page.keyboard.press("Enter")
@@ -84,12 +85,12 @@ def verify(browser, screens=None):
             page.wait_for_timeout(900)
             shot("edited-elsewhere")
 
-            click(page, "Done")
-            click(page, "More")
-            page.get_by_role("button", name="Delete page").or_(
-                page.get_by_role("menuitem", name="Delete page")).first.click()
+            click(page, WORDS.commonDone)
+            click(page, WORDS.readerChromeMore)
+            page.get_by_role("button", name=WORDS.pagesDeletePage).or_(
+                page.get_by_role("menuitem", name=WORDS.pagesDeletePage)).first.click()
             until(lambda: pages() == [], "The page wasn't deleted")
-            click(page, "Undo")
+            click(page, WORDS.voiceUndo)
             until(lambda: [p["id"] for p in pages()] == [note], "The deleted page didn't come back")
             assert texts(note) == both, texts(note)
             page.wait_for_timeout(900)
@@ -102,7 +103,7 @@ def verify(browser, screens=None):
             page.wait_for_timeout(1500)
             shot("journal")
             page.get_by_role("button", name=re.compile("lantern|Jory", re.I)).first.wait_for()
-            click(page, "Back")
+            click(page, WORDS.commonBack)
             older_notes(page)
             expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
             assert not errors, errors

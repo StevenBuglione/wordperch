@@ -3,6 +3,7 @@ import re
 import time
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server
+from wording import WORDS
 
 
 def verify(engine, width, height):
@@ -49,28 +50,27 @@ def verify(engine, width, height):
             # Test the real catalog first. No provider sign-in is configured.
             with page.expect_response(lambda r: r.url == wp.origin + base) as result:
                 visit("#/settings/intelligence")
-                if width < 600:
-                    page.get_by_role("button", name=re.compile("^AI accounts")).first.click()
+                page.get_by_role("button", name=re.compile("^AI accounts")).first.click()
             assert result.value.ok
-            expect(button(page, "Back")).to_be_visible()
+            expect(button(page, WORDS.commonBack)).to_be_visible()
             page.route(re.compile(re.escape(wp.origin + base) + r"(?:/claude/.*)?$"), fake)
             visit("?connect=claude&handoff=" + ref)
-            expect(button(page, "Continue")).to_be_visible()
+            expect(button(page, WORDS.setupContinue)).to_be_visible()
             assert ref not in page.url and ref not in page.locator("body").aria_snapshot()
             assert not written
             page.get_by_role("button", name=re.compile("^(Close|Cancel)$")).first.click()
             page.wait_for_timeout(350)
             assert not written
             visit("?connect=claude&handoff=" + ref)
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
             expect(page.get_by_role("button", name=re.compile("^(Open sign-in page|Sign in to )")).first).to_be_visible()
             assert written == [("POST", redeem)]
             with page.expect_response(lambda r: r.url == wp.origin + finish and r.request.method == "DELETE"):
                 page.get_by_role("button", name=re.compile("^(Close|Cancel)$")).first.click()
             page.reload()
             accessible(page)
-            expect(button(page, "Back")).to_be_visible()
-            expect(button(page, "Continue")).to_have_count(0)
+            expect(button(page, WORDS.commonBack)).to_be_visible()
+            expect(button(page, WORDS.setupContinue)).to_have_count(0)
             assert written == [("POST", redeem), ("DELETE", finish)]
             assert not errors, errors
             print(engine.name, "real connection list and simulated one-time sign-in, cancellation and reload passed", flush=True)

@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flutter_reader import accessible, note_errors
 import intelligence_demo as demo
 from tv_study import CHAPTER, EXPLANATION, RECAP, seed
+from wording import WORDS
 
 
 def check_profile_guard(wp, book, reader):
@@ -197,7 +198,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             # the top of the portrait tablet. Wait past the reader's autosave debounce.
             page.set_viewport_size(screen)
             page.wait_for_timeout(500)
-            activate(page.get_by_role("button", name="Read passage", exact=True).first)
+            activate(page.get_by_role("button", name=WORDS.studyReadPassage, exact=True).first)
             page.wait_for_url(wp.origin + "/reader/#/reader/*")
             page.get_by_text("Mara left the old iron key with Jory by the river.", exact=False).first.wait_for()
             page.wait_for_timeout(3000)
@@ -217,7 +218,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             assert .03 < ink < .11, ("Sources only not painted", ink)
 
         with page.expect_response("**/books/*/intelligence/run") as explained:
-            activate(page.get_by_role("tab", name="Explain", exact=True))
+            activate(page.get_by_role("tab", name=WORDS.aiFeatureExplain, exact=True))
         assert explained.value.ok
         original = explained.value.request.post_data_json
         picker = button("Sources only").first
@@ -235,13 +236,13 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             return [r.url.split("/")[-1] for r in writes if "/intelligence/" in r.url]
 
         open_settings(page, activate)
-        back = page.get_by_role("button", name="Back", exact=True)
-        privacy = page.get_by_role("switch", name="Keep this book private")
+        back = page.get_by_role("button", name=WORDS.commonBack, exact=True)
+        privacy = page.get_by_role("switch", name=WORDS.optionsPrivacyKeepPrivate)
         privacy.wait_for()
         assert privacy.get_attribute("aria-checked") == "false"
         bounds = privacy.bounding_box()
         assert bounds and bounds["height"] >= 44 and bounds["y"] + bounds["height"] <= sizes[-1][1], bounds
-        title = page.get_by_role("heading", name="Models and privacy", exact=True).bounding_box()
+        title = page.get_by_role("heading", name=WORDS.settingsIntelligenceSummary, exact=True).bounding_box()
         assert bounds["y"] >= title["y"] + title["height"], ("The page starts under its title", title, bounds)
         page.wait_for_timeout(500)
         capture(f"{sizes[0][0]}-settings")
@@ -252,7 +253,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         # A page under Models and privacy opens and comes back without writing anything.
         listing = "Requests and costs" if sizes[0][0] < 600 else "Recent activity"
         activate(button(listing).first)
-        empty = page.get_by_text("No recent requests", exact=True)
+        empty = page.get_by_text(WORDS.settingsNoRecentRequests, exact=True)
         empty.wait_for()
         page.wait_for_timeout(300)
         capture(f"{sizes[0][0]}-activity")
@@ -336,12 +337,12 @@ def answered(page, url, answer):
 
 def open_settings(page, activate):
     """Open the page about models and this book's privacy from the explanation's source menu."""
-    activate(page.get_by_role("button", name="Sources only").first)
-    item = page.get_by_role("button", name="Models and privacy", exact=True)
+    activate(page.get_by_role("button", name=WORDS.settingsSourcesOnly).first)
+    item = page.get_by_role("button", name=WORDS.settingsIntelligenceSummary, exact=True)
     item.wait_for()
     page.wait_for_timeout(350)
     activate(item)
-    page.get_by_role("heading", name="Models and privacy", exact=True).wait_for()
+    page.get_by_role("heading", name=WORDS.settingsIntelligenceSummary, exact=True).wait_for()
 
 
 def check_book_privacy(page, wp, reader, book, capture):
@@ -355,9 +356,9 @@ def check_book_privacy(page, wp, reader, book, capture):
     def stale_tab(route):
         route.continue_(headers={**route.request.headers, "x-wordperch-reader": "someone-else"})
 
-    privacy = page.get_by_role("switch", name="Keep this book private")
+    privacy = page.get_by_role("switch", name=WORDS.optionsPrivacyKeepPrivate)
     picker = button("Sources only").first
-    back = page.get_by_role("button", name="Back", exact=True)
+    back = page.get_by_role("button", name=WORDS.commonBack, exact=True)
     path = f"me/books/{book}/intelligence"
     lookup = f"me/intelligence?book={book}"
     person = wp.request("me", session=reader)[0]["id"]
@@ -373,7 +374,7 @@ def check_book_privacy(page, wp, reader, book, capture):
 
     def open_private_picker():
         activate(picker)
-        page.get_by_text("Choose a model", exact=True).wait_for()
+        page.get_by_text(WORDS.composerPickModel, exact=True).wait_for()
         privacy.wait_for()
         page.wait_for_timeout(400)
 
@@ -385,7 +386,7 @@ def check_book_privacy(page, wp, reader, book, capture):
     activate(button("Saved explanation"))
     page.get_by_role("heading", name=EXPLANATION, exact=True).wait_for()
     page.wait_for_timeout(350)
-    activate(page.get_by_role("tab", name="Explain", exact=True))
+    activate(page.get_by_role("tab", name=WORDS.aiFeatureExplain, exact=True))
     picker.wait_for()
     page.wait_for_timeout(350)
     # A tab left open while the browser moved to another reader shows neither reader's settings.
@@ -402,7 +403,7 @@ def check_book_privacy(page, wp, reader, book, capture):
     with page.expect_response("**/me/intelligence/usage") as usage:
         activate(button("Recent activity"))
     assert usage.value.ok and usage.value.request.headers.get("x-wordperch-reader") == person
-    page.get_by_role("heading", name="Recent activity", exact=True).wait_for()
+    page.get_by_role("heading", name=WORDS.settingsRecentActivity, exact=True).wait_for()
     page.go_back()
     privacy.wait_for()
     assert privacy.get_attribute("aria-checked") == "false"
@@ -427,7 +428,7 @@ def check_book_privacy(page, wp, reader, book, capture):
     confirm.wait_for()
     page.wait_for_timeout(350)
     capture("privacy-confirm")
-    activate(page.get_by_role("button", name="Cancel", exact=True))
+    activate(page.get_by_role("button", name=WORDS.commonCancel, exact=True))
     confirm.wait_for(state="detached")
     assert len(changes) == 1
     activate(privacy)

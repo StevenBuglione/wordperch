@@ -12,6 +12,7 @@ from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, focus_field, note_errors
 from kavita_contract import PASSPHRASE
 from intelligence_demo import ComparisonBooks, fixture_server, sample_publication, stop, wait_for_server
+from wording import WORDS
 
 
 class SetupLibrary(ComparisonBooks):
@@ -50,35 +51,35 @@ def verify(browser, width, height):
             wait_for_server(wp, process)
             page.goto(wp.origin + "/reader/#/setup")
             accessible(page)
-            click(page, "Set up your server")
+            click(page, WORDS.setupClaimTitle)
             enter("Your name", "Sample")
             enter("Server code", claim)
-            click(page, "Claim this server")
-            page.get_by_role("heading", name="Create your account", exact=True).wait_for()
+            click(page, WORDS.setupClaimServer)
+            page.get_by_role("heading", name=WORDS.setupPhoneAccount, exact=True).wait_for()
             assert "Kavita" not in page.locator("body").aria_snapshot(), "setup named a library before the account"
-            click(page, "Create account")
+            click(page, WORDS.finishAccountCreate)
             enter("Username", "Sample")
             enter("New password", PASSPHRASE)
-            click(page, "Continue")
-            page.get_by_role("heading", name="Save your password and code", exact=True).wait_for()
-            click(page, "I’ve saved them")
-            expect(button(page, "Connect your library")).to_be_visible()
+            click(page, WORDS.setupContinue)
+            page.get_by_role("heading", name=WORDS.setupPhoneSaveCode, exact=True).wait_for()
+            click(page, WORDS.setupPhoneSavedCode)
+            expect(button(page, WORDS.setupConnectLibraryTitle)).to_be_visible()
             enter("Kavita address", address)
             enter("Administrator Auth Key", "synthetic-reader")
-            click(page, "Connect your library")
-            click(page, "Install and continue")
-            click(page, "Continue")
-            expect(button(page, "Make an invitation")).to_be_visible()
-            click(page, "Skip for now")
-            expect(button(page, "Open library")).to_be_visible()
+            click(page, WORDS.setupConnectLibraryTitle)
+            click(page, WORDS.partInstall)
+            click(page, WORDS.setupContinue)
+            expect(button(page, WORDS.setupInviteMake)).to_be_visible()
+            click(page, WORDS.setupSkipForNow)
+            expect(button(page, WORDS.clientOpenLibrary)).to_be_visible()
             kavita = page.evaluate("async () => (await (await fetch('/api/v2/me')).json()).libraryAvailable !== false")
             assert kavita is True, "setup left its owner's own shelves without the library it connected"
             page.reload()
             accessible(page)
-            expect(button(page, "Open library")).to_be_visible()
-            click(page, "Skip for now")
-            click(page, "Resume")
-            expect(button(page, "Make an invitation")).to_be_visible()
+            expect(button(page, WORDS.clientOpenLibrary)).to_be_visible()
+            click(page, WORDS.setupSkipForNow)
+            click(page, WORDS.libraryBookResume)
+            expect(button(page, WORDS.setupInviteMake)).to_be_visible()
             assert not errors, errors
             print(browser.browser_type.name, "claim, connection, preview, skip, reload and resume passed", flush=True)
         finally:
@@ -146,33 +147,33 @@ def verify_phone(browser, screens=None, text=1):
             heading("Become the owner")
             assert code not in page.url, "the code stayed in the address"
             shot("become-the-owner")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
             heading("Create your account")
             enter("Username", "Alex")
             enter("Password", "short")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
             page.get_by_text("at least 15 characters").first.wait_for()
             shot("password-too-short")
             enter("Password", " synthetic words only")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
             heading("Save your password and code")
             shot("recovery-code")
-            click(page, "I’ve saved them")
+            click(page, WORDS.setupPhoneSavedCode)
 
             heading("Find your books")
             shot("find-your-books")
-            click(page, "Finish later")
-            button(page, "Continue setup").wait_for()
+            click(page, WORDS.setupPhoneLater)
+            button(page, WORDS.setupContinueSetup).wait_for()
             page.get_by_text("Carry on setting up to add your books").first.wait_for()
             shot("finished-later")
-            click(page, "Continue setup")
+            click(page, WORDS.setupContinueSetup)
             heading("Set up your server")
             page.reload()
             accessible(page)
             heading("Set up your server")
             shot("resumed")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
             heading("Find your books")
             with page.expect_file_chooser() as chooser:
@@ -184,27 +185,27 @@ def verify_phone(browser, screens=None, text=1):
             heading("1 book found")
             page.get_by_text("Couldn’t add Holiday.jpg").first.wait_for()
             shot("books-found")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
             heading("Connect an AI")
             shot("connect-an-ai")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
             heading("Invite people")
             shot("invite-people")
             enter("Username", "Robin")
-            click(page, "Make an invitation")
+            click(page, WORDS.setupInviteMake)
             heading("An invitation for Robin")
             shot("invitation")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
             heading("Your server is ready")
             shot("ready")
-            click(page, "Start reading")
-            page.get_by_role("heading", name="Your server is ready").wait_for(state="detached")
+            click(page, WORDS.libraryStart)
+            page.get_by_role("heading", name=WORDS.setupReadyTitle).wait_for(state="detached")
             page.wait_for_timeout(2500)
             shot("signed-in")
-            assert button(page, "Continue setup").count() == 0
+            assert button(page, WORDS.setupContinueSetup).count() == 0
             assert not errors, errors
             print(browser.browser_type.name, f"phone setup at {text}x text: owner, account, books, resume and invitation passed", flush=True)
         except Exception:
@@ -238,14 +239,14 @@ def verify_missing_key(browser, screens=None):
             assert "doesn't exist" in log.read_text() and not folder.exists()
             page.goto(wp.origin + "/reader/" + link[link.index("#"):])
             accessible(page)
-            click(page, "Continue")
-            page.get_by_role("heading", name="Create your account", exact=True).wait_for()
+            click(page, WORDS.setupContinue)
+            page.get_by_role("heading", name=WORDS.setupPhoneAccount, exact=True).wait_for()
             for label, value in (("Username", "Alex"), ("Password", " synthetic words only")):
                 focus_field(page, page.get_by_role("textbox", name=label, exact=True))
                 page.keyboard.insert_text(value)
                 page.wait_for_timeout(180)
-            click(page, "Continue")
-            click(page, "I’ve saved them")
+            click(page, WORDS.setupContinue)
+            click(page, WORDS.setupPhoneSavedCode)
             page.get_by_text("couldn’t save the key").first.wait_for()
             if screens:
                 page.wait_for_timeout(500)
@@ -256,8 +257,8 @@ def verify_missing_key(browser, screens=None):
             assert (folder / "key").stat().st_mode & 0o777 == 0o600
             page.reload()
             accessible(page)
-            click(page, "Continue setup" if button(page, "Continue setup").count() else "Continue")
-            page.get_by_role("heading", name="Find your books", exact=True).wait_for()
+            click(page, WORDS.setupContinueSetup if button(page, WORDS.setupContinueSetup).count() else WORDS.setupContinue)
+            page.get_by_role("heading", name=WORDS.setupPhoneBooks, exact=True).wait_for()
             assert page.get_by_text("couldn’t save the key").count() == 0
             print(browser.browser_type.name, "setup explains a key it can't save and recovers", flush=True)
         except Exception:
