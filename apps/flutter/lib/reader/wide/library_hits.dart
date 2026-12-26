@@ -63,8 +63,9 @@ abstract final class LibraryHits {
     BuildContext context,
     LibrarySession session,
     BookAction open,
-    LibraryFind find,
-  ) {
+    LibraryFind find, {
+    required VoidCallback widen,
+  }) {
     final words = context.words;
     final side = WideRoom.sideOf(context);
     final below = SliverToBoxAdapter(
@@ -90,14 +91,22 @@ abstract final class LibraryHits {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(top: 80),
-            child: Semantics(
-              liveRegion: true,
-              child: text(
-                words.wideNothingMatches(found.term),
-                PhoneText.lead.size,
-                align: TextAlign.center,
-                color: Tones.of(context).coverCaption,
-              ),
+            child: Column(
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: text(
+                    words.wideNothingMatches(found.term),
+                    PhoneText.lead.size,
+                    align: TextAlign.center,
+                    color: Tones.of(context).coverCaption,
+                  ),
+                ),
+                if (!find.within.whole) ...[
+                  gap(18),
+                  action(words.wideFindBooks, Icons.search, widen),
+                ],
+              ],
             ),
           ),
         ),

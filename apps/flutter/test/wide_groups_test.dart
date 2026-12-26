@@ -7,16 +7,16 @@ import 'package:wordperch_playground/reader/collection_chrome.dart';
 import 'package:wordperch_playground/reader/collection_page.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/front/author_page.dart';
-import 'package:wordperch_playground/reader/front/authors_list.dart';
 import 'package:wordperch_playground/reader/front/fact_strip.dart';
-import 'package:wordperch_playground/reader/front/groups_page.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
 import 'package:wordperch_playground/reader/front/pushed_page.dart';
 import 'package:wordperch_playground/reader/front/series_page.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/reader/resume_strip.dart';
 import 'package:wordperch_playground/reader/wide/ask_field.dart';
+import 'package:wordperch_playground/reader/wide/beside.dart';
 import 'package:wordperch_playground/reader/wide/frame.dart';
+import 'package:wordperch_playground/reader/wide/groups.dart';
 import 'package:wordperch_playground/reader/wide/room.dart';
 import 'package:wordperch_playground/reader/wide/tabs.dart';
 
@@ -185,31 +185,58 @@ void main() {
     ),
   );
 
-  testWidgets(
-    'authors stand two abreast where there is room',
-    (tester) => PhoneTour.run(
-      tester,
-      screen: const Size(1440, 900),
-      replies: {
-        '*': FrontServer(
-          [for (var id = 1; id < 7; id++) _book(id)],
-          authors: const ['Mae Linden', 'Ada Reed', 'Tom Hale'],
-        ).call,
-      },
-      (tour) async {
-        await tour.visit(['authors']);
-        await tour.settle(40);
-        expect(find.byType(FrontGroups), findsOneWidget);
-        final rows = find.descendant(
-          of: find.byType(FrontGroups),
-          matching: find.byType(WriterRow),
-        );
-        expect(
-          tester.getTopLeft(rows.at(0)).dy,
-          tester.getTopLeft(rows.at(1)).dy,
-        );
-        expect(tester.takeException(), isNull);
-      },
-    ),
-  );
+  for (final window in const [
+    Size(834, 1194),
+    Size(1194, 834),
+    Size(1440, 900),
+  ]) {
+    testWidgets(
+      'the list of authors stays beside the chosen one at $window',
+      (tester) => PhoneTour.run(
+        tester,
+        screen: window,
+        replies: {
+          '*': FrontServer(
+            [for (var id = 1; id < 7; id++) _book(id)],
+            authors: const ['Mae Linden', 'Ada Reed', 'Tom Hale'],
+          ).call,
+        },
+        (tour) async {
+          await tour.visit(['authors']);
+          await tour.settle(40);
+          expect(find.byType(WideGroups), findsOneWidget);
+          Finder line(String name) => find.byWidgetPredicate(
+            (one) => one is ListLine && one.name == name,
+          );
+          bool chosen(String name) =>
+              tester.widget<ListLine>(line(name)).chosen;
+          final page = find.byType(AuthorFace);
+          expect(page, findsOneWidget);
+          expect(
+            tester.getRect(line('Tom Hale')).right,
+            lessThanOrEqualTo(tester.getRect(page).left),
+          );
+          await tester.tap(line('Tom Hale'));
+          await tour.settle(40);
+          expect(chosen('Tom Hale'), isTrue);
+          expect(chosen('Mae Linden'), isFalse);
+          expect(
+            find.descendant(of: page, matching: find.text('Tom Hale')),
+            findsWidgets,
+          );
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+          await tour.settle();
+          tester.testTextInput.enterText('ada');
+          await tour.settle();
+          expect(line('Ada Reed'), findsOneWidget);
+          expect(line('Mae Linden'), findsNothing);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tour.settle();
+          expect(line('Mae Linden'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      ),
+    );
+  }
 }

@@ -74,7 +74,9 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
   BookAction get open => widget.open;
 
   late final find = LibraryFind(widget.session, list: grid.scroll);
+  final _typing = FocusNode(debugLabel: 'Search the library');
   bool _opens = false;
+  double? _left;
 
   @override
   LibrarySession get source => widget.session;
@@ -85,6 +87,7 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
   void initState() {
     super.initState();
     find.addListener(_found);
+    _typing.addListener(_rested);
     grid.scroll.addListener(_more);
   }
 
@@ -101,10 +104,26 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
     grid.scroll.removeListener(_more);
     grid.aside = false;
     find.dispose();
+    _typing.dispose();
     super.dispose();
   }
 
+  void _rested() {
+    if (!_typing.hasFocus && !find.searching) _left = null;
+  }
+
+  void _return(double left) => scheduleMicrotask(() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || find.searching || !grid.scroll.hasClients) return;
+      grid.scroll.jumpTo(math.min(left, grid.scroll.position.maxScrollExtent));
+    });
+  });
+
   void _found() {
+    if (_left case final left? when grid.aside && !find.searching) {
+      _left = null;
+      _return(left);
+    }
     grid.aside = find.searching;
     if (_opens) _enter();
     if (mounted) setState(() {});
@@ -147,6 +166,10 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
         : context.words.wideFindThese,
     key: const ValueKey('find books'),
     field: find.input,
+    focus: _typing,
+    reached: () => _left = grid.scroll.hasClients && !find.searching
+        ? grid.scroll.offset
+        : _left,
     glass: glass,
     changed: find.type,
     entered: _submit,
@@ -193,7 +216,13 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
             ),
           SliverToBoxAdapter(child: _controls(context, inBar: inBar || alone)),
           if (find.searching)
-            ...LibraryHits.slivers(context, widget.session, open, find)
+            ...LibraryHits.slivers(
+              context,
+              widget.session,
+              open,
+              find,
+              widen: () => grid.turn(status: 'all'),
+            )
           else ...[
             ?_noted(context),
             ..._books(context),

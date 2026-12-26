@@ -13,6 +13,7 @@ class FindField extends StatefulWidget {
     this.label, {
     required this.changed,
     this.entered,
+    this.reached,
     this.field,
     this.focus,
     this.wait = Duration.zero,
@@ -21,7 +22,7 @@ class FindField extends StatefulWidget {
   });
   final String label;
   final ValueChanged<String> changed;
-  final VoidCallback? entered;
+  final VoidCallback? entered, reached;
   final TextEditingController? field;
   final FocusNode? focus;
   final Duration wait;
@@ -33,6 +34,7 @@ class FindField extends StatefulWidget {
   static bool reach() {
     for (final one in _here.reversed) {
       if (!one.mounted || !one._shown) continue;
+      if (!one._focus.hasFocus) one.widget.reached?.call();
       one._focus.requestFocus();
       return true;
     }
