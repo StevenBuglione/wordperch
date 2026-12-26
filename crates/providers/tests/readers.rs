@@ -57,6 +57,7 @@ enum Act {
 struct Scripted {
     declaration: Declaration,
     act: Mutex<Act>,
+    readied: Mutex<Vec<String>>,
     usage: Option<Usage>,
 }
 
@@ -116,6 +117,9 @@ impl AccountProvider for Scripted {
     fn disconnect<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
         Box::pin(async { Ok(Disconnection::Removed) })
     }
+    fn stand_by(&self, reader: &str) {
+        self.readied.lock().unwrap().push(reader.to_owned());
+    }
     fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {
         let act = self.act.lock().unwrap().clone();
         Box::pin(async move {
@@ -162,6 +166,7 @@ fn scripted(act: Act, usage: Option<Usage>) -> (Arc<Scripted>, ReaderProviders) 
     let provider = Arc::new(Scripted {
         declaration: declaration(),
         act: Mutex::new(act),
+        readied: Mutex::default(),
         usage,
     });
     let readers = ReaderProviders::new(Arc::<Scripted>::clone(&provider));
@@ -449,6 +454,40 @@ async fn a_refused_sign_in_is_still_known_after_a_restart() {
     after.disconnect("ann").await.unwrap();
     let again = started(Act::Fail(Problem::Failed));
     assert_eq!(again.status("ann").await.unwrap(), AccountStatus::Connected);
+}
+
+#[tokio::test]
+async fn an_account_is_readied_only_for_a_reader_who_could_ask_right_now() {
+    let (provider, readers) = scripted(Act::Fail(Problem::SignedOut), None);
+    let readied = || provider.readied.lock().unwrap().clone();
+    let readers = readers.precheck(Arc::new(|reader: &str| (reader == "cat").then_some("not_yet")));
+    readers.stand_by("ann");
+    readers.stand_by("cat");
+    assert_eq!(readied(), ["ann"]);
+    code(readers.run("ann", request("explain"), &Recorded::new()).await);
+    readers.stand_by("ann");
+    assert_eq!(readied(), ["ann"], "the sign-in was refused");
+    *provider.act.lock().unwrap() = Act::Hang;
+    let readers = Arc::new(readers);
+    let asked = TaskRequest {
+        reader: "ben".into(),
+        ..request("explain")
+    };
+    let running = {
+        let readers = Arc::clone(&readers);
+        tokio::spawn(async move { code(readers.run("ben", asked, &Recorded::new()).await) })
+    };
+    for _ in 0..200 {
+        if readers.busy("ben") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(readers.busy("ben"));
+    readers.stand_by("ben");
+    assert_eq!(readied(), ["ann"], "an answer is already on its way");
+    readers.cancel("ben");
+    running.await.unwrap();
 }
 
 #[tokio::test]

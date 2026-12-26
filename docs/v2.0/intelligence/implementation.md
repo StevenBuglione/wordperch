@@ -207,6 +207,19 @@ That first line comes before the model answers anything, so this is the time to 
 
 The first question also starts the bridge to WordPerch's tools. For Claude, 2.3 and 2.5 seconds passed before that bridge existed. What took them wasn't measured. Claude's program starts twice for each answer, once only to check the sign-in. A higher priority for the server's own processes changed the median from 1.3 to 1.2 seconds for Claude and from 1.3 to 1.5 for ChatGPT, which is no clear gain.
 
+**What was done about it.** Claude's sign-in result is kept for a few minutes, and a chat that opens [gets its account ready](providers.md#ready-before-the-first-question). Neither starts the real program before a question. Whether that is worth doing has to be measured with the real programs first:
+
+| To measure | How | Requests |
+| --- | --- | --- |
+| Start of Claude Code and Codex to their first line, on an idle and on a busy computer | Start each in its container without a question | 0, if the proxy's log shows that nothing left |
+| Whether a started program waits for its question without contacting the provider, and for how long | The same start, with the proxy's log read after ten minutes | 0 |
+| Memory of a program that waits | The same start, read from the container | 0 |
+| Whether the token, model and instructions, which are given at the start, still fit when the question comes | Read from the code, then the question below | 0 |
+| Whether `claude auth status` answers within 3 seconds without a network, and which hosts it contacts with one | One start of each kind | 0 |
+| Whether a program that waited answers, and how much sooner | One question to each program that waited, compared with the times above | 2 |
+
+That is 2 requests, one for each program. A comparison on the same day needs one more question for each, 4 in all. If the proxy's log shows that a start contacts the model by itself, each of those starts counts as a request too, and starting early is ruled out. Each run needs the owner's approval.
+
 ## Using Explain, Recap and Quiz
 
 ### Personal recap (#61)

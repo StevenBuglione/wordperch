@@ -14,6 +14,7 @@ struct Account {
     changes: u64,
     changing: usize,
     connected: Option<Check>,
+    looking: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Default)]
@@ -48,6 +49,10 @@ pub(super) struct Known {
 impl Known {
     fn account<T>(&self, change: impl FnOnce(&mut Account) -> T) -> T {
         change(self.checks.accounts().entry(self.reader.clone()).or_default())
+    }
+
+    pub(super) fn looking(&self) -> Arc<tokio::sync::Mutex<()>> {
+        self.account(|account| Arc::clone(&account.looking))
     }
 
     pub(super) fn begin(&self, program: &str, plugin: &Plugin) -> Check {

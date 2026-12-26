@@ -93,11 +93,13 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       ..draft.addListener(_typed);
     speech.words.addListener(_refresh);
     widget.live?.addListener(_refresh);
+    desk.shown();
   }
 
   @override
   void dispose() {
     desk
+      ..hidden()
       ..removeListener(_refresh)
       ..moved.removeListener(_left)
       ..draft.removeListener(_typed);

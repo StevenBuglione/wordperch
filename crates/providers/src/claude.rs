@@ -142,6 +142,7 @@ impl ClaudeModel {
 #[derive(Debug, Clone, Copy)]
 pub struct Times {
     pub status: Duration,
+    pub early: Duration,
     pub sign_out: Duration,
     pub address: Duration,
     pub submit: Duration,
@@ -152,6 +153,7 @@ impl Default for Times {
     fn default() -> Self {
         Self {
             status: Duration::from_secs(20),
+            early: Duration::from_secs(3),
             sign_out: Duration::from_secs(30),
             address: Duration::from_secs(20),
             submit: Duration::from_secs(60),
@@ -289,6 +291,22 @@ impl Inner {
             return Ok(None);
         }
         self.program(reader).await.map(Some).map_err(unavailable)
+    }
+
+    fn stand_by(self: &Arc<Self>, reader: &str) {
+        let Ok(looking) = self.checks.of(reader).looking().try_lock_owned() else {
+            return;
+        };
+        let (inner, reader) = (Arc::clone(self), reader.to_owned());
+        tokio::spawn(async move {
+            if let Ok(Some(program)) = inner.session(&reader, false).await {
+                tokio::join!(
+                    inner.hosting.desk.stand_by(PROVIDER),
+                    session::look_early(&program, &inner.times)
+                );
+            }
+            drop(looking);
+        });
     }
 
     async fn remove(&self, reader: &str) -> Result<(), ClaudeFailure> {
@@ -496,6 +514,10 @@ impl AccountProvider for ClaudeProvider {
             self.0.listed.forget(reader);
             Ok(Disconnection::Removed)
         })
+    }
+
+    fn stand_by(&self, reader: &str) {
+        self.0.stand_by(reader);
     }
 
     fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {

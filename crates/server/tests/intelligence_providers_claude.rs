@@ -7,6 +7,7 @@ mod support {
 }
 
 mod claude_harness {
+    mod early;
     mod image;
     mod kept_check;
     mod plan;
@@ -141,6 +142,7 @@ async fn world_running(version: &str) -> World {
 fn quick() -> Times {
     Times {
         status: Duration::from_secs(5),
+        early: Duration::from_secs(3),
         sign_out: Duration::from_secs(5),
         address: Duration::from_secs(5),
         submit: Duration::from_secs(5),

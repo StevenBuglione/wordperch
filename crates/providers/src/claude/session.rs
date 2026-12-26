@@ -8,6 +8,7 @@ use tokio::task::JoinHandle;
 use wordperch_agents::recipes::document::compare_versions;
 use wordperch_harness_api::{AccountState, Allowance, Launch, Task, Values};
 
+use super::checks::Known;
 use super::containers::{ClaudeRun, Program, Step, schema, sign_in_arguments, sign_out_arguments};
 use super::stream::{self, valid_authorize_url, valid_code};
 use super::{ClaudeFailure, ClaudeProblem, Times};
@@ -70,13 +71,17 @@ async fn finish<T>(
 }
 
 pub async fn account(program: &Program, times: &Times) -> Result<AccountState, ClaudeFailure> {
+    look(program, Step::Status, times.status).await
+}
+
+async fn look(program: &Program, step: Step, limit: Duration) -> Result<AccountState, ClaudeFailure> {
     let arguments = arguments(program.harness.spec.account.as_ref(), Values::default())?;
     let check = program
         .known()
         .map(|known| (known, known.begin(&program.sha256, &program.plugin())));
-    let run = program.start(Step::Status, &arguments).await?;
-    let state = harness::account(&program.harness, driven(program, &run), times.status).await;
-    let state = finish(&run, times.status, state).await;
+    let run = program.start(step, &arguments).await?;
+    let state = harness::account(&program.harness, driven(program, &run), limit).await;
+    let state = finish(&run, limit, state).await;
     match (check, &state) {
         (Some((known, check)), Ok(AccountState::Connected)) => known.keep(check),
         (Some((known, _)), _) => known.forget(),
@@ -90,12 +95,33 @@ fn known_to_be_connected(program: &Program) -> bool {
     known.is_some_and(|known| known.connected(&program.sha256, &program.plugin()))
 }
 
+pub(super) async fn look_early(program: &Program, times: &Times) {
+    if !known_to_be_connected(program)
+        && let Err(problem) = look(program, Step::EarlyStatus, times.early).await
+    {
+        tracing::debug!(%problem, "Claude's sign-in could not be checked early");
+    }
+}
+
 async fn looked_connected(program: &Program, times: &Times) -> Result<(), ClaudeFailure> {
     match account(program, times).await? {
         AccountState::Connected => Ok(()),
         AccountState::SignedOut => Err(ClaudeFailure::new(ClaudeProblem::SignedOut)),
         AccountState::OtherAccount => Err(ClaudeFailure::new(ClaudeProblem::Account)),
     }
+}
+
+async fn connected(program: &Program, times: &Times) -> Result<bool, ClaudeFailure> {
+    let looking = program.known().map(Known::looking);
+    let _alone = match &looking {
+        Some(looking) => tokio::time::timeout(times.early, looking.lock()).await.ok(),
+        None => None,
+    };
+    let kept = known_to_be_connected(program);
+    if !kept {
+        looked_connected(program, times).await?;
+    }
+    Ok(kept)
 }
 
 pub async fn sign_out(program: &Program, times: &Times) -> Result<AccountState, ClaudeFailure> {
@@ -125,10 +151,7 @@ pub async fn answer(
     asked: Asked,
     listener: &dyn Listener,
 ) -> Result<harness::Answer, ClaudeFailure> {
-    let kept = known_to_be_connected(program);
-    if !kept {
-        looked_connected(program, times).await?;
-    }
+    let kept = connected(program, times).await?;
     let answered = asked_of(program, model, asked, listener).await;
     let Err(problem) = answered else {
         return answered;
