@@ -24,7 +24,7 @@ fn offered<S: Services>(db: &Connection, principal: &str) -> Result<bool> {
     Ok(S::ReadingMarks::marked(db, principal, "finished")?.len() >= FINISHED_BOOKS)
 }
 
-fn shown<S: Services>(db: &Connection, opened: &Opened) -> Result<Option<t::HomeHelpers>> {
+fn shown<S: Services>(db: &Connection, opened: &mut Opened) -> Result<Option<t::HomeHelpers>> {
     let principal = opened.reader.grant.id.as_str();
     if !S::Helpers::any(db, principal)? {
         let offer = opened.reader.device.is_none() && offered::<S>(db, principal)?;
@@ -33,10 +33,12 @@ fn shown<S: Services>(db: &Connection, opened: &Opened) -> Result<Option<t::Home
             cards: Vec::new(),
         }));
     }
-    if S::Helpers::server_off(db)? || S::Helpers::reader(db, principal)?.off {
+    let told = S::Helpers::reader(db, principal)?;
+    if told.off || S::Helpers::server_off(db)? {
         return Ok(None);
     }
     let zone = zone::<S>(db, principal)?;
+    opened.pace = opened.asked_pace.or(told.pace).unwrap_or(DEFAULT_WPM);
     let cards = opened.cards::<S>(db, &zone, zone.day_of(now()))?;
     Ok((!cards.is_empty()).then_some(t::HomeHelpers { offer: None, cards }))
 }
@@ -48,14 +50,14 @@ pub(in crate::api) async fn on_home<S: Services>(
     view: View,
 ) -> Option<t::HomeHelpers> {
     let (language, asked_pace) = asking(parts);
-    let opened = Opened {
+    let mut opened = Opened {
         reader,
         view,
         language,
         pace: asked_pace.unwrap_or(DEFAULT_WPM),
         asked_pace,
     };
-    let found = api.db(move |store| store.read(|db| shown::<S>(db, &opened))).await;
+    let found = api.db(move |store| store.read(|db| shown::<S>(db, &mut opened))).await;
     found.unwrap_or_else(|_| {
         tracing::warn!("helpers were left off Home");
         None

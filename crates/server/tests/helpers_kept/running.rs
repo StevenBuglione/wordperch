@@ -1,4 +1,4 @@
-use wordperch_helpers_api::{Cause, Edit, Ended, Helpers as _, Outcome, Refused, Settled, State, Undo, limits};
+use wordperch_helpers_api::{Cause, Due, Edit, Ended, Helpers as _, Outcome, Refused, Settled, State, Undo, limits};
 
 use crate::{DAY, FRIDAY_NOON, Kept, LINE, PICK, books, fresh, keep, next, picked, press, settle};
 
@@ -33,29 +33,27 @@ fn a_press_happens_once_and_can_be_taken_back() {
 fn a_day_brings_no_more_messages_than_agreed() {
     let db = fresh();
     let pick = keep(&db, "alice", PICK);
-    assert!(told(
-        &settle(&db, &pick, &press("1"), picked("b1"), FRIDAY_NOON).unwrap()
-    ));
-    assert!(!told(
-        &settle(&db, &pick, &press("2"), picked("b2"), FRIDAY_NOON).unwrap()
-    ));
+    let first = next(&db, &pick);
+    let timed = |book: &str, later: i64| {
+        db.execute("UPDATE helper_due SET next_at=next_at+?", [later]).unwrap();
+        let due = next(&db, &pick);
+        let again = Due { day: first.day, ..due };
+        told(&settle(&db, &pick, &Cause::Time(again), picked(book), first.at).unwrap())
+    };
+    assert!(timed("b1", 1));
+    assert!(!timed("b2", 2));
     let runs = Kept::runs(&db, "alice", &pick.id).unwrap();
     assert_eq!(
         (runs[0].message.as_deref(), runs[0].told),
         (Some("Tonight: b2."), false)
     );
-    let more = Kept::edit(&db, "alice", &pick.id, Edit::Messages(9), FRIDAY_NOON)
+    let more = Kept::edit(&db, "alice", &pick.id, Edit::Messages(9), first.at)
         .unwrap()
         .unwrap();
     assert_eq!(more.messages, limits::MESSAGES);
-    assert!(told(
-        &settle(&db, &pick, &press("3"), picked("b3"), FRIDAY_NOON).unwrap()
-    ));
-    Kept::edit(&db, "alice", &pick.id, Edit::Messages(0), FRIDAY_NOON)
-        .unwrap()
-        .unwrap();
+    assert!(timed("b3", 3));
     assert!(!told(
-        &settle(&db, &pick, &press("4"), picked("b4"), FRIDAY_NOON + DAY).unwrap()
+        &settle(&db, &pick, &press("1"), picked("b4"), first.at + DAY).unwrap()
     ));
 }
 
