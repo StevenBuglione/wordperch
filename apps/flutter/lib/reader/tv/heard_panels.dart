@@ -56,7 +56,13 @@ List<PausePanel> heardPanels(
       BookPanel.info,
       words.tvPauseInfo,
       width: PauseToolCard.width,
-      beside: PauseFacts(book.facts(words), book.about),
+      beside: PauseFacts(book.facts(words), switch ([
+        ?book.leftOutIn(words),
+        ?book.about,
+      ]) {
+        [] => null,
+        final told => told.join('\n'),
+      }),
       cards: [
         if (book.timeAt() != null)
           tool(words.tvPauseFromStart, Icons.replay, () => book.seek(0))

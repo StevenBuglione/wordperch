@@ -17,11 +17,12 @@ class HeardCorners extends StatelessWidget {
   const HeardCorners(
     this.book, {
     required this.close,
+    required this.leave,
     this.chapters,
     super.key,
   });
   final HeardBook book;
-  final VoidCallback close;
+  final VoidCallback close, leave;
   final VoidCallback? chapters;
 
   @override
@@ -52,13 +53,14 @@ class HeardCorners extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (book.bookLeft(words) case final left?)
-            middle(room.topMiddle, room.topWidth, QuietCapsule(left)),
-          middle(room.bottomMiddle, room.middleWidth, ListenRate(book)),
+            middle(room.close.center.dy, room.topWidth, QuietCapsule(left)),
+          if (book.refusal == null)
+            middle(room.view.center.dy, room.middleWidth, ListenRate(book)),
           round(
             room.close,
             words.clientCloseBook,
             const CornerSymbol(WpSymbol.close),
-            (_) => close(),
+            (_) => leave(),
           ),
           if (chapters case final open?)
             round(
@@ -67,12 +69,15 @@ class HeardCorners extends StatelessWidget {
               const CornerMark(CornerIcons.contents),
               (_) => open(),
             ),
-          round(
-            room.more,
-            words.readerChromeMore,
-            const CornerSymbol(WpSymbol.more),
-            (anchor) => unawaited(listenTools(anchor, book, book.title)),
-          ),
+          if (book.refusal == null)
+            round(
+              room.more,
+              words.readerChromeMore,
+              const CornerSymbol(WpSymbol.more),
+              (anchor) => unawaited(
+                listenTools(anchor, book, book.title, close: close),
+              ),
+            ),
         ],
       ),
     );

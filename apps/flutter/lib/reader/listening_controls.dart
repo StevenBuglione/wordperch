@@ -40,9 +40,9 @@ class ListeningControls extends StatelessWidget {
     required this.lift,
     required this.collapse,
     required bool hasBookmarks,
+    this.credit,
     super.key,
   }) : more = null,
-       credit = null,
        bookLeft = null,
        contents = null,
        bookmark = hasBookmarks ? const SizedBox.square(dimension: 44) : null;
@@ -135,10 +135,26 @@ class ListeningControls extends StatelessWidget {
             color: Color.lerp(dim, ink, mini)!,
             lines: lines,
           ),
-        if (credit case final credit?) ...[
-          gap(3),
-          text(credit, 15, tracking: -.2, color: dim, lines: lines),
-        ],
+        if (credit case final credit? when expanded > 0)
+          ClipRect(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              heightFactor: expanded,
+              child: Opacity(
+                opacity: expanded,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: text(
+                    credit,
+                    15,
+                    tracking: -.2,
+                    color: dim,
+                    lines: lines,
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
     final heading = Row(

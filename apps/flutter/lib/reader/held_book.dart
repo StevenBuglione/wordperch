@@ -10,7 +10,9 @@ import 'front/cover_faces.dart';
 import 'held_catch_up.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'listening/heard_words.dart';
 import 'listening_dock.dart';
+import 'player_seat.dart';
 import 'reading_spot.dart';
 
 enum HeldMove {
@@ -37,6 +39,7 @@ class HeldBook {
     this.detail, {
     required this.moves,
     this.changes,
+    this.heard = false,
   }) : lines = null,
        catchUp = null;
 
@@ -48,9 +51,12 @@ class HeldBook {
     required Listenable this.changes,
     this.catchUp,
   }) : detail = null,
+       heard = false,
        moves = const {HeldMove.about, HeldMove.contents};
 
-  double? get shape => CoverFaces.shapeOf(session, book);
+  PlayerSeat get seat =>
+      PlayerSeat(CoverFaces.shapeOf(session, book), heard: heard);
+  bool get offers => lines != null || moves.isNotEmpty;
 
   factory HeldBook.spot(
     LibrarySession session,
@@ -93,15 +99,19 @@ class HeldBook {
         session,
         item.book,
         ReadingWay.listen,
-        (words) => _line(
-          words,
-          chapterLine(words, item.player.r),
-          countsDown(item.player.r)
-              ? _chapterLeft(words, item.player.minutesLeft)
-              : null,
-        ),
-        moves: _moves(session),
+        switch (item.voice) {
+          final voice? => (words) => _line(
+            words,
+            chapterLine(words, voice.r),
+            countsDown(voice.r) ? _chapterLeft(words, voice.minutesLeft) : null,
+          ),
+          null => (words) => item.player.whereNow(words) ?? '',
+        },
+        moves: item.heard
+            ? {if (item.player.chapters.length > 1) HeldMove.contents}
+            : _moves(session),
         changes: item.player,
+        heard: item.heard,
       );
 
   final LibrarySession session;
@@ -112,6 +122,7 @@ class HeldBook {
   final Set<HeldMove> moves;
   final Listenable? changes;
   final HeldCatchUp? catchUp;
+  final bool heard;
 
   List<String> told(ReaderStrings words) => [
     ...?lines?.call(words).map(joined),

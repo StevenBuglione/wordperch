@@ -8495,6 +8495,30 @@
     "en": "Focus from here",
     "es": "Focus desde aquí"
   },
+  "listenElsewhereNamed": {
+    "en": "%1$s is further on in this book.",
+    "es": "%1$s va más adelante en este libro."
+  },
+  "listenElsewhere": {
+    "en": "Another device is further on in this book.",
+    "es": "Otro dispositivo va más adelante en este libro."
+  },
+  "listenProtected": {
+    "en": "This audiobook is copy-protected, so it can’t be played here.",
+    "es": "Este audiolibro tiene protección anticopia, así que no se puede reproducir aquí."
+  },
+  "listenUnreadable": {
+    "en": "This audiobook can’t be played because its files can’t be read.",
+    "es": "No se puede reproducir este audiolibro porque no se pueden leer sus archivos."
+  },
+  "listenLeftOutOne": {
+    "en": "One file can’t be played, so it’s left out.",
+    "es": "Un archivo no se puede reproducir, así que se ha dejado fuera."
+  },
+  "listenLeftOut": {
+    "en": "%1$d files can’t be played, so they’re left out.",
+    "es": "%1$d archivos no se pueden reproducir, así que se han dejado fuera."
+  },
   "listenChapterEndsAt": {
     "en": "Chapter ends at %1$s",
     "es": "El capítulo termina a las %1$s"

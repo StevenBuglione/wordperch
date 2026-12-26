@@ -28,12 +28,13 @@ class TvHeard extends StatefulWidget {
     this.book,
     this.jacket, {
     required this.close,
+    required this.leave,
     super.key,
   });
   final LibrarySession session;
   final HeardBook book;
   final CatalogBook jacket;
-  final VoidCallback close;
+  final VoidCallback close, leave;
 
   @override
   State<TvHeard> createState() => _TvHeardState();
@@ -49,7 +50,7 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
       _card = Duration(milliseconds: 150);
 
   HeardBook get book => widget.book;
-  bool get _shown => _asked || !book.canPause;
+  bool get _shown => book.refusal == null && (_asked || !book.canPause);
 
   @override
   void initState() {
@@ -111,6 +112,13 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
 
   KeyEventResult _key(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (book.refusal != null) {
+      if (event.logicalKey != LogicalKeyboardKey.escape) {
+        return KeyEventResult.ignored;
+      }
+      if (event is KeyDownEvent) widget.leave();
+      return KeyEventResult.handled;
+    }
     final down = event is KeyDownEvent, open = _desk.open && _shown;
     void across(int by) {
       if (!open) {
@@ -140,6 +148,8 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
         if (down) open && !_desk.onLine ? _desk.press() : _toggle();
       case LogicalKeyboardKey.mediaPlayPause:
         if (down) _toggle();
+      case LogicalKeyboardKey.escape:
+        if (down) _back();
       default:
         return KeyEventResult.ignored;
     }
@@ -151,7 +161,7 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
       _asked = false;
       _desk.back();
     } else {
-      widget.close();
+      widget.leave();
     }
   }
 
@@ -220,7 +230,7 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              BookSky(widget.session, widget.jacket, veil: .06),
+              BookSky(widget.session, widget.jacket, veil: .06, picked: true),
               const TvHeardShade(),
               TvHeardPicture(
                 widget.session,
@@ -228,12 +238,13 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
                 widget.jacket,
                 paused: _shown,
               ),
-              PauseStage(
-                _desk,
-                paused: _shown,
-                playing: (context, {required covered}) => _foot(context),
-                view: _controls,
-              ),
+              if (book.refusal == null)
+                PauseStage(
+                  _desk,
+                  paused: _shown,
+                  playing: (context, {required covered}) => _foot(context),
+                  view: _controls,
+                ),
             ],
           ),
         ),

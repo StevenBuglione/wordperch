@@ -64,7 +64,8 @@ class ListeningMetrics {
   late final bool landscape, phone, short, largeType;
   late final double gapY, height, horizontal, broadest;
 
-  static const topBand = 58.0;
+  static const topBand = 58.0, column = 455.0;
+  static const credited = (19 + 15 + 15) * 1.26;
   double get foot => phone ? 48 : 0;
 
   double top(bool question) => landscape

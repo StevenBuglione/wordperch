@@ -73,7 +73,11 @@ class Recording extends ChangeNotifier with HeardBook {
   }
 
   @override
-  void pause() => playing = false;
+  void pause() {
+    playing = false;
+    notifyListeners();
+  }
+
   @override
   HeardMoves get moves => HeardMoves.seconds;
   @override
@@ -116,7 +120,44 @@ class Recording extends ChangeNotifier with HeardBook {
   @override
   void setTimer(int choice) => sleep = choice;
   @override
-  Future<bool> save() async => true;
+  Future<bool> save() async {
+    saves++;
+    return true;
+  }
+
+  int saves = 0;
+  @override
+  HeardRefusal? refusal;
+  @override
+  int leftOut = 0;
+  @override
+  HeardElsewhere? elsewhere;
+  @override
+  Future<void> goThere() async {
+    asked.add('there');
+    elsewhere = null;
+    notifyListeners();
+  }
+
+  @override
+  void stayHere() {
+    asked.add('here');
+    elsewhere = null;
+    notifyListeners();
+  }
+
+  void furtherOn(String? device) {
+    elsewhere = (device: device, at: DateTime(2026));
+    notifyListeners();
+  }
+
+  bool gone = false;
+  @override
+  void dispose() {
+    gone = true;
+    super.dispose();
+  }
+
   @override
   ReadingMusic? get music => null;
 }
