@@ -30,11 +30,15 @@ tools/dev/task finish 63                       # removes the worktree once its c
 
 ### Check before and after pushing
 
-One gate checks `main`, so task lanes don't each run the full suite.
+Each change meets the full suite once: in the gate. Task lanes and the round that joins them don't run it as well.
+
+- **On a task branch,** run only the tests of what you changed, and the ones that could notice it. The full suite on a branch proves nothing about `main`, because the branch is joined with others first.
+- **Joining several branches,** run the short checks, then let the gate judge the joined commit before it is pushed: `tools/dev/main-gate --commit HEAD`. When it passes, push that same commit. The gate has already judged it and doesn't run again, and a commit that fails never reaches `main`.
+- **A single small change** can still go to `main` after its own tests, and the gate checks it there.
 
 - **Before pushing,** after a clean rebase, run:
   - compilation for every target your change touches (the server, the web reader, Android, and iOS when native code changes);
-  - the tests of the crates and Flutter code you changed (`tools/dev/rust-gate check`, `tools/dev/flutter-review check`).
+  - the tests of the crates and Flutter code you changed (`tools/dev/cargo nextest run -p <crate>`, `flutter test <file>`), not the whole suite.
 
   A new migration also needs `wordperch-store`'s `continuity` and `interrupted` tests. A change to the server's library, reading or access paths also runs `tools/verify household` on this computer: it starts a real Kavita, which the builders can't download. Build the server (`tools/dev/cargo build -p wordperch-server -p wordperch-content-helper`, with `WORDPERCH_RUST_SERVER` naming it) and the reader (`tools/dev/flutter-reader`) from the same tree first, and run it as the household build does: `CHROME_BIN=$(which chromium) WORDPERCH_READING_LOAD_SECONDS=90 tools/verify household`. The Nix store's Playwright Chromium stalls the Wasm reader on Home on the NixOS workstation, and the longer allowance covers a loaded machine. A change to `tools/release` still runs its full household checks first.
 - **After pushing,** don't rerun the full suite. `tools/dev/main-gate` runs it once for each new `main` commit on a builder:
