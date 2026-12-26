@@ -1,47 +1,48 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/wide/room.dart';
 import 'package:wordperch_playground/ui/adaptive.dart';
 
-Future<Display> _shown(
-  WidgetTester tester,
-  Size window, {
+String _name(
+  double width,
+  double height, {
   bool tv = false,
-  bool roomy = false,
-}) async {
-  late Display found;
-  await tester.pumpWidget(
-    MediaQuery(
-      data: MediaQueryData(size: window),
-      child: DisplayScope(
-        tv,
-        roomy: roomy,
-        child: Builder(
-          builder: (context) {
-            found = displayOf(context);
-            return const SizedBox();
-          },
-        ),
-      ),
-    ),
-  );
-  return found;
-}
+  bool phoneScreen = false,
+  bool browser = false,
+}) => windowDisplay(
+  Size(width, height),
+  tv: tv,
+  phoneScreen: phoneScreen,
+  browser: browser,
+).name;
 
 void main() {
-  testWidgets('the wide draft stays away until a screen asks for it', (
-    tester,
-  ) async {
-    for (final window in const [Size(1194, 834), Size(1440, 900)]) {
-      expect((await _shown(tester, window)).roomy, isFalse);
-      expect((await _shown(tester, window, roomy: true)).roomy, isTrue);
+  test('a window from 600 points wide gets the wide pages', () {
+    for (final browser in const [false, true]) {
+      for (final (width, height) in const [
+        (600.0, 760.0),
+        (834.0, 1194.0),
+        (1194.0, 834.0),
+        (1440.0, 900.0),
+        (1920.0, 1080.0),
+      ]) {
+        expect(_name(width, height, browser: browser), 'roomy');
+      }
+      expect(_name(599, 900, browser: browser), 'phone');
+      expect(_name(402, 874, browser: browser), 'phone');
+      expect(_name(874, 402, browser: browser), 'landscape');
+      expect(_name(1440, 420, browser: browser), 'landscape');
     }
-    for (final window in const [Size(402, 874), Size(874, 402)]) {
-      expect((await _shown(tester, window, roomy: true)).roomy, isFalse);
+  });
+
+  test('a phone stays a phone when its browser claims more width', () {
+    expect(_name(980, 1800, phoneScreen: true, browser: true), 'phone');
+  });
+
+  test('a television keeps its own pages', () {
+    for (final (width, height) in const [(1920.0, 1080.0), (960.0, 540.0)]) {
+      expect(_name(width, height, tv: true), 'tv');
     }
-    const tv = Size(1920, 1080);
-    expect((await _shown(tester, tv, tv: true, roomy: true)).roomy, isFalse);
   });
 
   test('width alone decides what stands beside the page', () {

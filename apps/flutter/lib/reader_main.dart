@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
@@ -22,6 +23,7 @@ import 'reader/awake.dart';
 import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
 import 'reader/letters_shown.dart';
+import 'ui/screen_kind.dart' if (dart.library.js_interop) 'ui/screen_kind_web.dart';
 import 'ui/steady_semantics.dart';
 
 Future<void> main() => startReader();
@@ -92,6 +94,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
     );
   }
   SteadyBinding.ensureInitialized();
+  if (!browserPhone) unawaited(BrowserContextMenu.disableContextMenu());
   final reports = watchThisDevice();
   final style = DeviceStyle(await ReadingSettings.open(null));
   void look() => wearLook(style.settings.appearance.key);

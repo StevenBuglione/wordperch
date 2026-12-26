@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -14,6 +16,62 @@ class WideTabs extends StatelessWidget {
   final bool foldable;
 
   static const height = 48.0;
+  static const _most = 1.35, _narrow = 760.0, _tools = 146.0;
+
+  static double _pad(BuildContext context, {required bool mark}) =>
+      MediaQuery.sizeOf(context).width < _narrow ? 11 : (mark ? 13 : 17);
+
+  static double _long(
+    String words,
+    double size,
+    TextScaler scale, {
+    FontWeight weight = FontWeight.w600,
+    double tracking = -.3,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: words,
+        style: type(size, optical: true, weight: weight, tracking: tracking),
+      ),
+      textScaler: scale,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  static bool crowds(
+    BuildContext context,
+    PrimaryBar nav, {
+    required bool foldable,
+  }) {
+    final words = context.words;
+    final width = MediaQuery.sizeOf(context).width;
+    final scale = MediaQuery.textScalerOf(context);
+    final names = [
+      for (final tab in Destination.visible(
+        nav.prefs,
+        phone: true,
+        chats: nav.chats,
+      ))
+        tab.title(words),
+    ];
+    final held = scale.clamp(maxScaleFactor: _most);
+    final marks = (foldable ? 1 : 0) + (nav.search == null ? 0 : 1);
+    var bar = 8 + marks * (21 + 2 * _pad(context, mark: true));
+    var title = _tools;
+    for (final name in names) {
+      bar +=
+          _long(name, PhoneText.body.size, held) +
+          2 * _pad(context, mark: false);
+      title = math.max(
+        title,
+        _long(name, 34, scale, weight: FontWeight.w700, tracking: -.95),
+      );
+    }
+    return (width - bar) / 2 - WideRoom.side(width) < title;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +79,7 @@ class WideTabs extends StatelessWidget {
     final tabs = Destination.visible(nav.prefs, phone: true, chats: nav.chats);
     return GlassSurface(
       child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.35,
+        maxScaleFactor: _most,
         child: SizedBox(
           height: height,
           child: Padding(
@@ -31,8 +89,8 @@ class WideTabs extends StatelessWidget {
               children: [
                 if (foldable)
                   _Tab(
-                    words.settingsNavigation,
-                    () => wideMenu.value = true,
+                    words.wideMenuShow,
+                    () => foldMenu(context),
                     mark: Icons.view_sidebar_outlined,
                   ),
                 for (final tab in tabs)
@@ -68,7 +126,6 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final color = chosen ? GlassSurface.selection(context) : tone.ink;
-    final snug = MediaQuery.sizeOf(context).width < 760;
     return Semantics(
       selected: chosen,
       child: Press(
@@ -77,7 +134,7 @@ class _Tab extends StatelessWidget {
         Container(
           height: double.infinity,
           padding: EdgeInsets.symmetric(
-            horizontal: snug ? 11 : (mark == null ? 17 : 13),
+            horizontal: WideTabs._pad(context, mark: mark != null),
           ),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -134,9 +191,9 @@ class WideMenu extends StatelessWidget {
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: circle(
-                words.settingsNavigation,
+                words.wideMenuHide,
                 Icons.view_sidebar_outlined,
-                () => wideMenu.value = false,
+                () => foldMenu(context),
                 flat: true,
               ),
             ),

@@ -19,6 +19,7 @@ class ResumeWatch extends StatefulWidget {
 }
 
 class _ResumeWatchState extends State<ResumeWatch> {
+  static _ResumeWatchState? _newest;
   ScrollPosition? _scroll;
   Animation<double>? _cover;
   ValueNotifier<Route<dynamic>?>? _front;
@@ -28,6 +29,12 @@ class _ResumeWatchState extends State<ResumeWatch> {
   bool get _fronted {
     final front = _front?.value;
     return _seen && (_page == null || front == null || front == _page);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _newest = this;
   }
 
   @override
@@ -69,6 +76,8 @@ class _ResumeWatchState extends State<ResumeWatch> {
     _front?.removeListener(_look);
     final shown = widget.session.resumeShown, book = widget.book;
     SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (_newest != this) return;
+      _newest = null;
       if (shown.value == book) shown.value = null;
     });
     super.dispose();

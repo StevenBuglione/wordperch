@@ -93,6 +93,7 @@ import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
 import 'wide/frame.dart';
+import 'wide/room.dart';
 import 'workspace_control.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
@@ -565,6 +566,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   void initState() {
     super.initState();
+    if (!session.api.isDisplay) recallMenu();
     session.readingSpot.addListener(changedSpot);
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
@@ -1568,6 +1570,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           nav: nav as PrimaryBar,
           session: session,
           account: account,
+          escape: stepBack,
           light: WorkspaceLight(session, selected, homeScroll),
           held: player == null
               ? null
@@ -1667,30 +1670,40 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   void back() {
+    if (!stepBack()) tab(Destination.home);
+  }
+
+  bool stepBack() {
     if (selected == Destination.ask && newChatOn(context)) {
-      if (!showingHistory && rooms.fromList) return showHistory(true);
-      if (showingHistory && rooms.room != null) return rooms.leave();
-      return tab(Destination.home);
+      if (!showingHistory && rooms.fromList) {
+        showHistory(true);
+        return true;
+      }
+      if (showingHistory && rooms.room != null) {
+        rooms.leave();
+        return true;
+      }
+      return false;
     }
     if (selected == Destination.ask && showingHistory) {
       showHistory(false);
-      return;
+      return true;
     }
     if (selected == Destination.library && search.searching) {
       leaveSearch();
-      return;
+      return true;
     }
     if (selected == Destination.notebook && highlights) {
       if (highlightView.currentState?.clear() != true) {
         setHighlights(false);
       }
-      return;
+      return true;
     }
     if (selected == Destination.notebook &&
         (notebookKey.currentState?.back() == true ||
             notebookStage.currentState?.back() == true)) {
-      return;
+      return true;
     }
-    tab(Destination.home);
+    return false;
   }
 }

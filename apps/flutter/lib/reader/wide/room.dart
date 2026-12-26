@@ -1,6 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+
+import '../../data/menu_choice.dart';
+import '../../data/offline/platform_store.dart';
+import '../../ui/adaptive.dart';
 
 enum WideStep { upright, sideways, broad }
 
@@ -9,8 +14,11 @@ class WideRoom {
   final double window;
 
   static const _sideways = 1000.0, _broad = 1400.0, _three = 1500.0;
-  static const menu = 252.0, inset = 10.0, talk = 392.0;
+  static const _menu = 252.0, inset = 10.0, talk = 392.0;
   static const _widest = 1560.0;
+
+  static double menuWidth(BuildContext context) =>
+      _menu * (MediaQuery.textScalerOf(context).scale(17) / 17).clamp(1, 1.4);
 
   WideStep get step => window >= _broad
       ? WideStep.broad
@@ -58,9 +66,22 @@ class WideRoom {
   }
 }
 
-final wideMenu = ValueNotifier<bool?>(null);
+final wideMenu = MenuChoice();
 
 bool menuOpen(BuildContext context) {
   final room = WideRoom(MediaQuery.sizeOf(context).width);
-  return room.besides && (wideMenu.value ?? room.menuStarts);
+  return room.besides && (wideMenu.value ?? (room.menuStarts && !heldScreen()));
+}
+
+void foldMenu(BuildContext context) {
+  final open = !menuOpen(context);
+  if (platformStore() case final store?) {
+    unawaited(wideMenu.choose(store, open: open));
+  } else {
+    wideMenu.value = open;
+  }
+}
+
+void recallMenu() {
+  if (platformStore() case final store?) unawaited(wideMenu.load(store));
 }

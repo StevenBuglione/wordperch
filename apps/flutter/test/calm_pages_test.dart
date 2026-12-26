@@ -144,11 +144,13 @@ void main() {
     });
   });
 
-  testWidgets('a tablet and Settings keep their own look', (tester) async {
+  testWidgets('a tablet has the bird too and Settings keeps its own look', (
+    tester,
+  ) async {
     await PhoneTour.run(tester, screen: const Size(1024, 1366), (tour) async {
       await tour.show(invitation(tour));
-      expect(find.byType(PerchStill), findsNothing);
-      expect(find.byType(PerchButton), findsNothing);
+      expect(find.byType(PerchStill), findsOneWidget);
+      expect(find.byType(PerchButton), findsWidgets);
     });
     await PhoneTour.run(tester, screen: _phone, (tour) async {
       await tour.show(ChoosePasswordPage(tour.session.access, 'avery'));

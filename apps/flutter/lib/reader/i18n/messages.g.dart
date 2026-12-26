@@ -7183,6 +7183,15 @@ class ReaderStrings {
   String get webTitleSuggestions => _language == 'es' ? "Cambios sugeridos" : kDebugMode && _language == 'en-XA' ? "⟦Šûĝĝéšţéđ çĥåñĝéš ŏñé ţ⟧" : "Suggested changes";
   String get webTitleUpNext => _language == 'es' ? "A continuación" : kDebugMode && _language == 'en-XA' ? "⟦Ûþ ñéхţ ŏñ⟧" : "Up next";
   List<String> get weekdaysShort => _language == 'es' ? const <String>["lun", "mar", "mié", "jue", "vie", "sáb", "dom"] : kDebugMode && _language == 'en-XA' ? const <String>["⟦Ṁöñ ŏ⟧", "⟦Ţûé ŏ⟧", "⟦Ŵéđ ŏ⟧", "⟦Ţĥû ŏ⟧", "⟦Ƒŕî ŏ⟧", "⟦Šåţ ŏ⟧", "⟦Šûñ ŏ⟧"] : const <String>["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  String get wideMenuHide => _language == 'es' ? "Ocultar el menú lateral" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîđé šîđé ɱéñû ŏñé⟧" : "Hide side menu";
+  String get wideMenuShow => _language == 'es' ? "Mostrar el menú lateral" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ šîđé ɱéñû ŏñé⟧" : "Show side menu";
+  String get wideShortcutBack => _language == 'es' ? "Atrás o cerrar" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ öŕ çļöšé ŏñé⟧" : "Back or close";
+  String get wideShortcutFind => _language == 'es' ? "Buscar en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñđ îñ ţĥé ƀööķ ŏñé ţ⟧" : "Find in the book";
+  String get wideShortcutMenu => _language == 'es' ? "Mostrar u ocultar el menú lateral" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ öŕ ĥîđé ţĥé šîđé ɱéñû ŏñé ţŵŏ⟧" : "Show or hide the side menu";
+  String get wideShortcutPages => _language == 'es' ? "Pasar la página" : kDebugMode && _language == 'en-XA' ? "⟦Ţûŕñ ţĥé þåĝé ŏñé⟧" : "Turn the page";
+  String get wideShortcuts => _language == 'es' ? "Atajos de teclado" : kDebugMode && _language == 'en-XA' ? "⟦Ķéýƀöåŕđ šĥöŕţçûţš ŏñé ţ⟧" : "Keyboard shortcuts";
+  String get wideShortcutsEverywhere => _language == 'es' ? "En todas partes" : kDebugMode && _language == 'en-XA' ? "⟦Éʋéŕýŵĥéŕé ŏñé⟧" : "Everywhere";
+  String get wideShortcutsReading => _language == 'es' ? "Mientras lees" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥîļé ŕéåđîñĝ ŏñé⟧" : "While reading";
   String get withTvAnswerHere => _language == 'es' ? "Solo en este teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Öñļý öñ ţĥîš þĥöñé ŏñé ţ⟧" : "Only on this phone";
   String withTvAnswerOn(Object? v1) => _language == 'es' ? "Respuestas en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åñšŵéŕš öñ $v1 ŏñé⟧" : "Answers on $v1";
   String get withTvAnswerWhere => _language == 'es' ? "Dónde se ven las respuestas" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé åñšŵéŕš šĥöŵ ŏñé ţ⟧" : "Where answers show";

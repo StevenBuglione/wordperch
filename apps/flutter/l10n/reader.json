@@ -8442,5 +8442,41 @@
   "couchMarkedMany": {
     "en": "%1$d highlights",
     "es": "%1$d subrayados"
+  },
+  "wideMenuShow": {
+    "en": "Show side menu",
+    "es": "Mostrar el menú lateral"
+  },
+  "wideMenuHide": {
+    "en": "Hide side menu",
+    "es": "Ocultar el menú lateral"
+  },
+  "wideShortcuts": {
+    "en": "Keyboard shortcuts",
+    "es": "Atajos de teclado"
+  },
+  "wideShortcutsEverywhere": {
+    "en": "Everywhere",
+    "es": "En todas partes"
+  },
+  "wideShortcutsReading": {
+    "en": "While reading",
+    "es": "Mientras lees"
+  },
+  "wideShortcutMenu": {
+    "en": "Show or hide the side menu",
+    "es": "Mostrar u ocultar el menú lateral"
+  },
+  "wideShortcutBack": {
+    "en": "Back or close",
+    "es": "Atrás o cerrar"
+  },
+  "wideShortcutPages": {
+    "en": "Turn the page",
+    "es": "Pasar la página"
+  },
+  "wideShortcutFind": {
+    "en": "Find in the book",
+    "es": "Buscar en el libro"
   }
 }

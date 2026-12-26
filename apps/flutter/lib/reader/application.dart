@@ -50,6 +50,7 @@ import 'setup_page.dart';
 import 'signed_in_check.dart';
 import 'television.dart';
 import 'welcome.dart';
+import 'wide/escape.dart';
 import 'workspace.dart';
 
 String? invitationFrom(Uri here) {
@@ -347,7 +348,12 @@ class _ReaderApplication extends State<ReaderApplication>
                       ClockTap(
                         child: DevelopmentMark(
                           widget.api,
-                          child: _curtained(KeyboardDrag(child!)),
+                          child: _curtained(
+                            EscapeCloses(
+                              pages: () => routes.navigator,
+                              child: KeyboardDrag(child!),
+                            ),
+                          ),
                         ),
                       ),
                     ),

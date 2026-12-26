@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,7 @@ import '../dock_scroll.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
 import '../primary_bar.dart';
+import 'keys.dart';
 import 'room.dart';
 import 'tabs.dart';
 
@@ -20,27 +22,49 @@ class WideFrame extends StatelessWidget {
     this.trailing,
     this.account,
     this.held,
+    this.escape,
     super.key,
   });
   final PrimaryBar nav;
   final LibrarySession session;
   final Widget light, child;
   final Widget? leading, trailing, account, held;
+  final VoidCallback? escape;
 
   static const _bar = 48.0;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: wideMenu,
-    builder: (context, _) => _frame(context),
+    builder: (context, _) => WideKeys(
+      wideKeys(
+        context,
+        nav,
+        foldable: WideRoom(MediaQuery.sizeOf(context).width).besides,
+      ),
+      back: escape ?? () => unawaited(Navigator.maybePop(context)),
+      child: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: _frame(context),
+      ),
+    ),
+  );
+
+  static Widget _turn(double place, Widget child) => FocusTraversalOrder(
+    order: NumericFocusOrder(place),
+    child: FocusTraversalGroup(child: child),
   );
 
   Widget _frame(BuildContext context) {
     final around = MediaQuery.of(context);
     final room = WideRoom(around.size.width);
     final open = menuOpen(context);
-    final start = open ? WideRoom.menu + WideRoom.inset : 0.0;
+    final menu = WideRoom.menuWidth(context);
+    final start = open ? menu + WideRoom.inset : 0.0;
     final width = around.size.width - start;
+    final drop = !open && WideTabs.crowds(context, nav, foldable: room.besides)
+        ? WideTabs.height + 8
+        : 0.0;
     return Material(
       type: MaterialType.transparency,
       child: LayoutBuilder(
@@ -70,22 +94,25 @@ class WideFrame extends StatelessWidget {
               PositionedDirectional(
                 start: start,
                 width: width,
-                top: first,
+                top: first + drop,
                 bottom: -below,
                 child: MediaQuery(
                   data: around.copyWith(
                     size: Size(width, around.size.height),
                     padding: EdgeInsets.zero,
                   ),
-                  child: DockScroll(
-                    child: DockScroll.content(
-                      PhoneChrome(
-                        button: open ? null : account,
-                        homeActions: open ? null : account,
-                        clearance:
-                            below + foot + (held == null ? 0 : _bar + 14),
-                        status: clock + pad,
-                        child: child,
+                  child: _turn(
+                    4,
+                    DockScroll(
+                      child: DockScroll.content(
+                        PhoneChrome(
+                          button: open ? null : account,
+                          homeActions: open ? null : account,
+                          clearance:
+                              below + foot + (held == null ? 0 : _bar + 14),
+                          status: clock + pad + drop,
+                          child: child,
+                        ),
                       ),
                     ),
                   ),
@@ -100,10 +127,13 @@ class WideFrame extends StatelessWidget {
                       if (open)
                         PositionedDirectional(
                           start: WideRoom.inset,
-                          width: WideRoom.menu,
+                          width: menu,
                           top: clock > 0 ? first : WideRoom.inset,
                           bottom: clock > 0 ? foot - 2 : WideRoom.inset,
-                          child: WideMenu(nav, name: session.reader.name),
+                          child: _turn(
+                            2,
+                            WideMenu(nav, name: session.reader.name),
+                          ),
                         )
                       else
                         Positioned(
@@ -111,20 +141,23 @@ class WideFrame extends StatelessWidget {
                           left: 120,
                           right: 120,
                           child: Center(
-                            child: WideTabs(nav, foldable: room.besides),
+                            child: _turn(
+                              2,
+                              WideTabs(nav, foldable: room.besides),
+                            ),
                           ),
                         ),
                       if (leading case final tool?)
                         PositionedDirectional(
                           start: start + edge,
-                          top: first + 5,
-                          child: tool,
+                          top: first + 5 + drop,
+                          child: _turn(1, tool),
                         ),
                       if (trailing case final tool?)
                         PositionedDirectional(
                           end: edge,
-                          top: first + 5,
-                          child: tool,
+                          top: first + 5 + drop,
+                          child: _turn(3, tool),
                         ),
                       if (held case final bar?)
                         PositionedDirectional(
@@ -136,7 +169,7 @@ class WideFrame extends StatelessWidget {
                               constraints: BoxConstraints(
                                 maxWidth: room.besides ? 480 : 440,
                               ),
-                              child: bar,
+                              child: _turn(5, bar),
                             ),
                           ),
                         ),
