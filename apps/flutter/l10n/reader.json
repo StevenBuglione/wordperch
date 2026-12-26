@@ -9034,5 +9034,9 @@
   "tvTurnNo": {
     "en": "Not now",
     "es": "Ahora no"
+  },
+  "readerWordSaved": {
+    "en": "“%1$s” is in your notebook",
+    "es": "«%1$s» está en tu cuaderno"
   }
 }

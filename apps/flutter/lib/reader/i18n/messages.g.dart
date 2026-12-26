@@ -4929,6 +4929,7 @@ class ReaderStrings {
   String get readerWordNotTranslated => _language == 'es' ? "No se pudo traducir esta palabra." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŵöŕđ çöûļđñ'ţ ƀé ţŕåñšļåţéđ. ŏñé ţŵŏ ţĥ⟧" : "This word couldn't be translated.";
   String get readerWordPickLanguage => _language == 'es' ? "Elige un idioma. Este dispositivo lo recordará." : kDebugMode && _language == 'en-XA' ? "⟦Þîçķ å ļåñĝûåĝé. Ţĥîš đéʋîçé ŕéɱéɱƀéŕš îţ. ŏñé ţŵŏ ţĥŕéé⟧" : "Pick a language. This device remembers it.";
   String get readerWordSave => _language == 'es' ? "Guardar palabra" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋé ŵöŕđ ŏñé⟧" : "Save word";
+  String readerWordSaved(Object? v1) => _language == 'es' ? "«$v1» está en tu cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦“$v1” îš îñ ýöûŕ ñöţéƀööķ ŏñé ţŵŏ⟧" : "“$v1” is in your notebook";
   String get readerWordServerDictionary => _language == 'es' ? "Diccionario del servidor" : kDebugMode && _language == 'en-XA' ? "⟦Šéŕʋéŕ đîçţîöñåŕý ŏñé ţ⟧" : "Server dictionary";
   String get readerWordStartReading => _language == 'es' ? "Empieza a leer y aquí verás dónde aparece la palabra en lo que has leído." : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ ŕéåđîñĝ, åñđ ţĥîš šĥöŵš ŵĥéŕé ţĥé ŵöŕđ çöɱéš ûþ îñ ŵĥåţ ýöû'ʋé ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "Start reading, and this shows where the word comes up in what you've read.";
   String get readerWordTabDefine => _language == 'es' ? "Definir" : kDebugMode && _language == 'en-XA' ? "⟦Đéƒîñé ŏñ⟧" : "Define";

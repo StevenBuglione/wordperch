@@ -119,7 +119,7 @@ The separate **Use favorites for Automatic** preference is off by default. When 
 
 ## Word help and X-Ray
 
-Long-press a word on a page to open **Define**. The shared client sends the word and its position. A server dictionary takes priority. With a granted household model, WordPerch can look up the selected word or translate it in context. The server resolves the sentence inside confirmed reading progress. If the page has not synced, reopen the selection after sync. Choosing another language dismisses search and reveals the translation. Switching tabs keeps the last result. A failed or stopped transfer needs an explicit retry.
+Long-press a word on a page to open **Define**. The shared client sends the word and its position. When an AI account is chosen for Word help and the sentence is inside confirmed reading progress, that account defines the word in its sentence and can translate it. Opening the sheet sends the word and its sentence at once, with no preview. Otherwise the server's own dictionary answers, if the owner set one with `WORDPERCH_DICTIONARY`. None ships with WordPerch. Without either, the sheet says that defining words needs an AI account. The server resolves the sentence inside confirmed reading progress. If the page has not synced, reopen the selection after sync. Choosing another language dismisses search and reveals the translation. Switching tabs keeps the last result. A failed or stopped transfer needs an explicit retry.
 
 Opening a person or place in **X-Ray** shows mentions without a model call. **Describe** appears only for a granted server model and a recognized name. The offer includes the model name. **Stop** dismisses the pending response. The server may already be working, so stopping cannot promise zero usage. A reader or paired display must open a fresh entry after the session, edition, grant or reading boundary changes. Older clients still receive the mentions. A new client on an older server has no offer. See the [task checks](qualification.md#reading-task-boundaries).
 
@@ -159,7 +159,7 @@ The chat quality cases (`chat-quality-v1`) were written for both the agent and t
 
 ### What the reader can see of the work (#218)
 
-The server passes on what an account's program shows of its thinking, in pieces, and each tool it uses when it starts and when it ends, for typed and spoken questions. [How it is checked](ai-tasks.md#thinking-and-the-readers-place), [what each program shows](../platform/harness-contract.md#showing-what-the-program-is-thinking) and [the messages of a live conversation](../platform/voice-agents.md#the-work-behind-an-answer) are described where they belong. No screen shows the live line yet. Only stand-ins have been used: whether Claude, Codex and Antigravity really send their summaries needs one approved run each.
+The server passes on what an account's program shows of its thinking, in pieces, and each tool it uses when it starts and when it ends, for typed and spoken questions. [How it is checked](ai-tasks.md#thinking-and-the-readers-place), [what each program shows](../platform/harness-contract.md#showing-what-the-program-is-thinking) and [the messages of a live conversation](../platform/voice-agents.md#the-work-behind-an-answer) are described where they belong. The chat shows it as one live line. The TV doesn't show it yet. Only stand-ins have been used: whether Claude, Codex and Antigravity really send their summaries needs one approved run each.
 
 ## Using Explain, Recap and Quiz
 

@@ -45,14 +45,41 @@ Future<void> jumpTo(
     toast(context, context.words.clientThatPassageIsNoLongerInThis);
     return;
   }
+  final from = (section: r.section, offset: r.offset);
   try {
     await r.load(chapter, offset);
+    if (context.mounted) _offerBack(context, r, from);
     if (citation != null && context.mounted && !r.markCitation(citation)) {
       toast(context, context.words.tvReaderCitationChanged);
     }
   } on Object catch (e) {
     if (context.mounted) toast(context, humanError(e));
   }
+}
+
+void _offerBack(
+  BuildContext context,
+  ReadingSession r,
+  ({int section, int offset}) from,
+) {
+  if (displayOf(context).couch ||
+      from == (section: r.section, offset: r.offset)) {
+    return;
+  }
+  final words = context.words;
+  toast(
+    context,
+    chapterShort(words, r) ??
+        words.readerPagePlace(r.section + 1, r.edition.chapters.length),
+    action: (
+      label: words.readerBackToPlace,
+      tap: () => unawaited(
+        r.load(from.section, from.offset).onError<Object>((error, _) {
+          if (context.mounted) toast(context, humanError(error));
+        }),
+      ),
+    ),
+  );
 }
 
 class BookSearch extends ChangeNotifier {
