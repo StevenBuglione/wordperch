@@ -142,6 +142,7 @@ recipe["version"] = "9.9.9"
 recipe["downloads"]["linux/amd64"]["sha256"] = {digest!r}
 p.write_text(json.dumps(recipe, indent=2) + "\\n")
 """
+LISTED = ("/owner: admin/plugins/1/plugins/2/", "/owner: admin/settings/1/readerOpenCode/")
 PATHS = 'export PATH="$HOME/stand-ins:$HOME/flutter/bin:$PATH"'
 
 
@@ -183,7 +184,7 @@ class Workshop:
     def lists_a_program(self):
         """What the owner did for the AI programs: an archive, and `household ai`. Gives the change to the recipe."""
         packed = io.BytesIO()
-        with tarfile.open(fileobj=packed, mode="w:gz") as archive:
+        with tarfile.open(fileobj=packed, mode="w:gz", format=tarfile.USTAR_FORMAT) as archive:  # Like the vendor's.
             archive.add(stand_in_program(self.args.work), "opencode")
         subprocess.run([*self.machine.ssh("ada"), "cat > opencode.tar.gz"], input=packed.getvalue(), check=True)
         return RECIPE.format(digest=sha256(packed.getvalue()).hexdigest())
@@ -306,7 +307,9 @@ def releases(trial, args):
         build += 1
         assert "Household update verified." in said, said
         shop.says(build, good)
-        trial.same(before, volatile, "after household update --wait")
+        # The first update is also the first to list what `household ai` asked for.
+        trial.same(before, volatile, "after household update --wait", LISTED)
+        before, volatile = trial.photographed()
         listed, program = shop.ai()
         assert 'WORDPERCH_AI_PROVIDERS="openrouter"' in listed and program["version"] == "9.9.9", (listed, program, shop.log())
         say(f"the update read ai.json, built and qualified the program's image and listed it: {program['state']}, {listed.split()}")
