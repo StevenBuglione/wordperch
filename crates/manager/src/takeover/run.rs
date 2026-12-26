@@ -141,14 +141,19 @@ impl<H: Host> Installer<H> {
             self.save(record).map_err(said)?;
             self.host.passed(Step::Switch, "done");
         }
-        if operation.step < Step::Ready {
+        let just_started = operation.step < Step::Ready;
+        if just_started {
             self.enter(operation, Step::Start).map_err(said)?;
             self.host.stop(SERVICE).map_err(said)?;
             self.host.start(SERVICE).map_err(said)?;
             self.host.passed(Step::Start, "done");
         }
         self.enter(operation, Step::Ready).map_err(said)?;
-        self.bring_up(record, &operation.to)?;
+        if just_started {
+            self.become_ready(record, &operation.to)?;
+        } else {
+            self.bring_up(record, &operation.to)?;
+        }
         self.host.passed(Step::Ready, "done");
         self.enter(operation, Step::Compare).map_err(said)?;
         let before = self.place.backups().join(&backup).join("data").join(DATABASE_FILE);
