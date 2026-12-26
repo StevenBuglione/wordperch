@@ -87,12 +87,14 @@ Future<void> returning(
   Map<String, String> settings = const {},
   TestRounds? rounds,
   QuietQuestions? quiet,
+  Map<String, Object> replies = const {},
 }) => PhoneTour.run(
   tester,
   screen: const Size(402, 874),
   appearance: appearance,
   textScale: textScale,
   settings: settings,
+  replies: replies,
   novel: SampleNovel(
     place: {
       ...SampleNovel.near(7, _stop),

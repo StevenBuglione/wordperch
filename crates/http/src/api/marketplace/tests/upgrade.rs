@@ -4,6 +4,10 @@ use wordperch_agents::images::ImageFacts;
 
 use super::*;
 
+const PREFERRED: [&str; 2] = [
+    r#"{"defaultModel":"account:claude","openRouterFreeOnly":false,"chatFavorites":[{"account":"account:claude","model":"opus"},{"account":"account:codex"}],"keepNotes":false}"#,
+    r#"{"openRouterFreeModel":"simulated/one:free","openRouterFreeAcceptedAt":1797268100,"askAboutChapters":false}"#,
+];
 const AI: [&str; 3] = [CLAUDE, "wordperch-codex", "wordperch-opencode"];
 
 struct Before {
@@ -40,6 +44,8 @@ async fn before_the_upgrade() -> Before {
     let cookie = world.reader("ada").await;
     let (_, me) = send(&world.server, "GET", "me", &cookie, Value::Null).await;
     let reader = me["id"].as_str().unwrap();
+    let guest = world.reader("ben").await;
+    let (_, guest) = send(&world.server, "GET", "me", &guest, Value::Null).await;
     let runtime = world.host.runtime.as_ref().unwrap();
     world
         .engine
@@ -56,6 +62,13 @@ async fn before_the_upgrade() -> Before {
         [reader],
     )
     .unwrap();
+    for ((one, revision), settings) in [(reader, 3), (guest["id"].as_str().unwrap(), 1)]
+        .into_iter()
+        .zip(PREFERRED)
+    {
+        db.execute("INSERT INTO ai_preference VALUES(?,?,?)", (one, revision, settings))
+            .unwrap();
+    }
     Before {
         world,
         cookie,
@@ -70,6 +83,7 @@ impl Before {
             ("server_setting WHERE name NOT LIKE 'plugins.%'", "name || value"),
             ("reader_credential", "handle || provider || state"),
             ("plugin_change", "plugin_id || how"),
+            ("ai_preference", "principal_id || revision || settings"),
         ] {
             let query = format!("SELECT coalesce(group_concat({columns}, ' '), '') FROM {table}");
             let row = self.world.home.db.query_row(&query, [], |row| row.get(0));
@@ -83,6 +97,12 @@ impl Before {
         let host = Some(Arc::clone(&self.world.host));
         self.world.server = self.world.home.server(folder, host);
         crate::api::marketplace::adopt_signed_in(&self.world.server, &self.world.host).await;
+    }
+
+    async fn favorites(&self) -> Value {
+        let (status, models) = send(&self.world.server, "GET", "me/ai/models", &self.cookie, Value::Null).await;
+        assert_eq!(status, 200, "{models}");
+        models["favorites"].clone()
     }
 
     async fn installed(&self) -> Vec<Value> {
@@ -116,6 +136,12 @@ async fn every_ai_in_use_becomes_an_installed_plugin_and_nothing_is_lost() {
     assert!(world.host.images.installing().is_empty(), "nothing is downloaded again");
     assert_eq!(state(&world.item(CLAUDE).await), "INSTALLED");
     assert!(world.offered(&before.cookie).await.contains(&"codex".to_owned()));
+    let favorites = before.favorites().await;
+    let served = favorites.as_array().unwrap();
+    assert!(
+        served.contains(&json!({"account": "account:codex", "model": null})),
+        "{favorites}"
+    );
 
     before.restart(Some(shelf())).await;
     assert_eq!(before.installed().await, installed, "a second start changes nothing");

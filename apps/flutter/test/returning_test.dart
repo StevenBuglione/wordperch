@@ -130,6 +130,21 @@ void main() {
     });
   });
 
+  testWidgets('without a voice that can recap the loose page has no talk', (
+    tester,
+  ) async {
+    final returns = SampleReturns(away: const Duration(days: 43));
+    const silent = {
+      'me/voice': {'account': 'Simulated', 'available': true},
+    };
+    await returning(tester, returns, replies: silent, (tour, r) async {
+      expect(leaf, findsOneWidget);
+      expect(find.text('Read on'), findsOneWidget);
+      expect(find.text('Talk me back in'), findsNothing);
+      expect(find.text('Let me try first'), findsNothing);
+    });
+  });
+
   testWidgets('a failed answer leaves the plain page', (tester) async {
     final returns = SampleReturns(
       away: const Duration(days: 43),
