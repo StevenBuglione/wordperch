@@ -69,7 +69,8 @@ def remote(page, wp, display, book):
     click(page, WORDS.tvRemoteNextPage)
     assert poll() == ["next"]
     assert not poll()
-    click(page, WORDS.tvRemoteSaveNote)
+    click(page, WORDS.readerChromeMore)
+    page.get_by_role("menuitem", name=WORDS.tvRemoteSaveNote, exact=True).or_(button(page, WORDS.tvRemoteSaveNote)).first.click()
     field = page.get_by_role("textbox", name=WORDS.tvRemoteNoteHint)
     focus_field(page, field)
     page.keyboard.type("Before the page turned.")

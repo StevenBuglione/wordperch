@@ -7,7 +7,7 @@ from browser import expect, sync_playwright
 
 from flutter_contract import reading_server
 from flutter_home import SIZES
-from flutter_reader import accessible, click, open_reader
+from flutter_reader import accessible, click, older_notes, open_reader
 from wording import WORDS
 
 
@@ -15,6 +15,7 @@ def grade(page):
     click(page, WORDS.clientCloseBook)
     click(page, WORDS.commonBack)
     click(page, WORDS.appTabNotes)
+    older_notes(page)
     click(page, WORDS.clientNotebookTools)
     click(page, WORDS.clientReviewCards)
     click(page, WORDS.clientShowAnswer)
@@ -69,6 +70,7 @@ def kept(page, pattern):
 
 def compare_edits(page, wp, book):
     _, other = wp.sign_in()
+    older_notes(page)
     click(page, "Chapter 1 The Lantern")
     click(page, WORDS.notesEditNote)
     field = page.get_by_role("textbox", name=WORDS.talkAnswer)
@@ -80,14 +82,14 @@ def compare_edits(page, wp, book):
     page.context.set_offline(True)
     click(page, WORDS.commonSave)
     expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesWaitingToSync, exact=True)).to_be_visible()
+    click(page, WORDS.notesBackToList)
     expect(page.locator("flt-semantics-host").get_by_text("1 note waiting to sync", exact=True)).to_be_visible()
-    # The selected edit must stay visible as the list and detail panes
-    # collapse into a single phone view and return to a split workspace.
+    click(page, "Chapter 1 The Lantern")
+    # The open note stays in view in a window of any size.
     initial = page.viewport_size
     for width, height in SIZES.values():
         page.set_viewport_size({"width": width, "height": height})
-        split = width >= 845 and height >= 525
-        expect(page.get_by_role("button", name=WORDS.notesBackToList, exact=True)).to_have_count(0 if split else 1)
+        expect(page.get_by_role("button", name=WORDS.notesBackToList, exact=True)).to_have_count(1)
         expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesWaitingToSync, exact=True)).to_be_in_viewport()
         expect(page.get_by_text(re.compile("On this device")).last).to_be_in_viewport()
     page.set_viewport_size(initial)
@@ -109,6 +111,7 @@ def compare_edits(page, wp, book):
         accessible(page)
     assert conflict.value.status == 409
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key))[0].conflict", arg=key)
+    older_notes(page)
     click(page, "Chapter 1 The Lantern")
     # Flutter also reads the sentence aloud from a live region outside the page's own elements.
     expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesChangedElsewhere, exact=True)).to_be_visible()

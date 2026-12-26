@@ -35,16 +35,14 @@ def verify(engine, width, height):
             expect(button(page, WORDS.notesUnpin)).to_be_visible()
             # A phone gives an open note the whole screen. A wide window keeps its sections in reach.
             expect(button(page, WORDS.appTabHome)).to_have_count(0 if width < 600 else 1)
-            if width < 600:
-                click(page, WORDS.notesBackToList)
+            click(page, WORDS.notesBackToList)
             page.reload()
             accessible(page)
             older_notes(page)
             click(page, "Chapter 1 The Lantern")
             expect(button(page, WORDS.notesUnpin)).to_be_visible()
             click(page, WORDS.notesUnpin)
-            if width < 600:
-                click(page, WORDS.notesBackToList)
+            click(page, WORDS.notesBackToList)
             click(page, WORDS.notesNewNote)
             click(page, "The Lantern")
             # Empty Flutter fields include the localized hint in their accessible name.
@@ -81,7 +79,6 @@ def verify(engine, width, height):
             focus_field(page, search)
             expect(search).to_have_value("#return")
             expect(page.get_by_role("button", name=NOTE_ROW)).to_have_count(1)
-            expect(button(page, WORDS.notesEditNote)).to_have_count(int(width >= 845))
             assert sum(path.endswith("/notes") for path in writes) == 1, writes
             assert all(path.endswith(("/prepare", "/notes")) and "/intelligence/" not in path for path in writes), writes
             writes.clear()

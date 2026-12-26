@@ -68,6 +68,11 @@ def place(wp, edition):
     return wp.request(f"editions/{edition}/progress", session=wp.reader_session)[0]
 
 
+def resume(page):
+    """Home's own button, or the bar with the book being read."""
+    return page.get_by_role("button", name=re.compile(f"^{WORDS.libraryBookResume}\\b")).first
+
+
 def watch(engine, wp, edition, offset, out, *, delay):
     errors, asked, arrived, frames = [], [], {}, []
     with engine.launch() as browser:
@@ -92,14 +97,14 @@ def watch(engine, wp, edition, offset, out, *, delay):
         assert not asked, f"The opening asked for {asked}"
         sign_in(page)
         click(page, WORDS.libraryStart)
-        expect(button(page, WORDS.libraryContinueReading)).to_be_visible()
+        expect(resume(page)).to_be_visible()
         at_home = time.monotonic() - started
         if not delay:
             page.wait_for_timeout(6000)
             assert {n for n, _ in asked} == set(LATE), asked
         page.reload()
         accessible(page)
-        button(page, WORDS.libraryContinueReading).click()
+        resume(page).click()
         opened = time.monotonic()
         while time.monotonic() - opened < 4:
             shot = page.screenshot()

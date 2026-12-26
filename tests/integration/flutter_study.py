@@ -36,7 +36,7 @@ def verify(engine, width, height):
             for size in ((height, width), (width, height)):
                 page.set_viewport_size(dict(width=size[0], height=size[1]))
                 page.wait_for_timeout(500)
-                focus_field(page, field)
+                expect(field).to_be_focused()
                 expect(field).to_have_value(draft)
             click(page, WORDS.commonClose)
             click(page, WORDS.settingsKeepWriting)

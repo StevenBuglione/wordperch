@@ -671,6 +671,14 @@ With a screen reader's tree on, each text field is a real input that the browser
 
 Run both in Chromium and with `--engine webkit` after changing the script and on every Flutter upgrade. `flutter_typing.py` fails when nothing is lost without the script: then remove `typing.js` and both tests. `test_typing_workaround.py` runs in the gate and fails when the pinned Flutter version changes, until the version in `typing.js` says it was tested again.
 
+### Turning the screen while writing
+
+With a screen reader's tree on, Flutter 3.50.3 puts that tree in a new order when the window changes its size. The field in use is moved with it, and a browser takes the focus from an element that is moved. The words stayed, but what was typed next went nowhere. It happened on every turn between 834 by 1194 and 1194 by 834 in Chromium and in Playwright's WebKit. Without the tree nothing is moved.
+
+The second part of `web_reader/typing.js` moves the field with `moveBefore` where the browser has it, which leaves the focus and the caret alone. Safari doesn't have it yet. It also doesn't tell Flutter that the focus is gone, so for 1.5 seconds after a new size the script gives a field that lost the focus to nothing the focus back. A tap, Tab, Escape or Enter ends that.
+
+`python3 tests/integration/flutter_tablet.py` turns the screen while a note is written, in both browsers. `flutter test test/page_resize_focus_test.dart` checks the app's own part, also at the widths of iPad's Split View.
+
 ### Reading appearance and bookmarks
 
 Web storage, Android shared preferences and iOS defaults use the same preference names. The native preference bridge allows only known display preferences, note ownership and pending queue keys. Page tone, text scale, typeface, line spacing, margins and justification inherit device defaults until changed for a book. **Make default** promotes those overrides. **Use device defaults** clears them. Other settings remain untouched. The Focus speed, ceiling, grouping, punctuation delay and typeface belong to the device. The reader restores the selected mode for this reader and book. Links into a passage open on the page. Focus and Listen wait for Play.

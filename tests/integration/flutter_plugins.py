@@ -84,7 +84,7 @@ def upload(browser, wp, owner, width, height, errors):
         assert installed() == {**shipped, "fixture.probe": "AWAITING_APPROVAL"}, installed()
         click(page, WORDS.commonBack)
         click(page, WORDS.commonBack)
-        click(page, WORDS.settingsPlugins)
+        page.get_by_role("button", name=re.compile(f"^{WORDS.settingsPlugins}( [0-9]+)?$")).first.click()
         page.get_by_role("button", name=re.compile("^Probe")).first.click()
         click(page, WORDS.marketAllow)
         expect(button(page, WORDS.addressOff)).to_be_visible()

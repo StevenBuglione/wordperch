@@ -1,90 +1,17 @@
 """Drive a previously unclaimed, disposable WordPerch installation.
 
-A wide browser uses the web wizard. A phone uses the four-step setup, starting from the link the server prints."""
+Every window uses the same steps, starting from the link the server prints."""
 import argparse
 from pathlib import Path
 import re
 import subprocess
 import time
 
-from browser import expect, sync_playwright
+from browser import sync_playwright
 
 from flutter_reader import accessible, button, click, focus_field, note_errors
-from kavita_contract import PASSPHRASE
-from intelligence_demo import ComparisonBooks, fixture_server, sample_publication, stop, wait_for_server
+from intelligence_demo import fixture_server, sample_publication, stop, wait_for_server
 from wording import WORDS
-
-
-class SetupLibrary(ComparisonBooks):
-    def do_GET(self):
-        if self.path == "/api/Server/server-info-slim":
-            return self.send_json({"installId": "synthetic-install-0001"})
-        if self.path == "/api/Account":
-            return self.send_json(dict(id=1, username="reader", kavitaVersion="0.9.1.4",
-                                       createdUtc="2026-01-01T00:00:00Z", roles=["Admin", "Download"]))
-        super().do_GET()
-
-
-def verify(browser, width, height):
-    with fixture_server(compare=True) as (_, books, server, _, env, wp):
-        books.RequestHandlerClass = SetupLibrary
-        address = env.pop("WORDPERCH_KAVITA_URL")
-
-        def admin(task):
-            return subprocess.check_output([server, "admin", task], env=env, text=True,
-                                           stderr=subprocess.DEVNULL).strip()
-        claim = admin("claim")
-        process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        page = browser.new_page(viewport={"width": width, "height": height})
-        page.set_default_timeout(9500)
-        errors = []
-        note_errors(page.context, wp.origin, errors)
-
-        def enter(label, value):
-            page.get_by_role("textbox", name=label, exact=True).click()
-            page.wait_for_function("() => document.activeElement?.matches('input, textarea')")
-            page.wait_for_timeout(180)
-            page.keyboard.insert_text(value)
-            page.wait_for_timeout(180)
-
-        try:
-            wait_for_server(wp, process)
-            page.goto(wp.origin + "/reader/#/setup")
-            accessible(page)
-            click(page, WORDS.setupClaimTitle)
-            enter("Your name", "Sample")
-            enter("Server code", claim)
-            click(page, WORDS.setupClaimServer)
-            page.get_by_role("heading", name=WORDS.setupPhoneAccount, exact=True).wait_for()
-            assert "Kavita" not in page.locator("body").aria_snapshot(), "setup named a library before the account"
-            click(page, WORDS.finishAccountCreate)
-            enter("Username", "Sample")
-            enter("New password", PASSPHRASE)
-            click(page, WORDS.setupContinue)
-            page.get_by_role("heading", name=WORDS.setupPhoneSaveCode, exact=True).wait_for()
-            click(page, WORDS.setupPhoneSavedCode)
-            expect(button(page, WORDS.setupConnectLibraryTitle)).to_be_visible()
-            enter("Kavita address", address)
-            enter("Administrator Auth Key", "synthetic-reader")
-            click(page, WORDS.setupConnectLibraryTitle)
-            click(page, WORDS.partInstall)
-            click(page, WORDS.setupContinue)
-            expect(button(page, WORDS.setupInviteMake)).to_be_visible()
-            click(page, WORDS.setupSkipForNow)
-            expect(button(page, WORDS.clientOpenLibrary)).to_be_visible()
-            kavita = page.evaluate("async () => (await (await fetch('/api/v2/me')).json()).libraryAvailable !== false")
-            assert kavita is True, "setup left its owner's own shelves without the library it connected"
-            page.reload()
-            accessible(page)
-            expect(button(page, WORDS.clientOpenLibrary)).to_be_visible()
-            click(page, WORDS.setupSkipForNow)
-            click(page, WORDS.libraryBookResume)
-            expect(button(page, WORDS.setupInviteMake)).to_be_visible()
-            assert not errors, errors
-            print(browser.browser_type.name, "claim, connection, preview, skip, reload and resume passed", flush=True)
-        finally:
-            page.context.close()
-            stop(process)
 
 
 def printed_link(log, process):
@@ -98,15 +25,15 @@ def printed_link(log, process):
     raise AssertionError("The server printed no setup link.")
 
 
-def verify_phone(browser, screens=None, text=1):
+def verify(browser, screens=None, text=1, size=(402, 874)):
     with fixture_server() as (tmp, _, server, _, env, wp):
         env.pop("WORDPERCH_KAVITA_URL")
         key = Path(env["WORDPERCH_KEY_FILE"])
         log = tmp / "server.log"
         with log.open("w") as output:
             process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=output)
-        context = browser.new_context(viewport={"width": 402, "height": 874}, device_scale_factor=2,
-                                      has_touch=True)
+        context = browser.new_context(viewport=dict(width=size[0], height=size[1]), device_scale_factor=2,
+                                      has_touch=size[0] < 600)
         page = context.new_page()
         if text != 1:
             page.add_init_script("addEventListener('DOMContentLoaded', () => "
@@ -207,7 +134,7 @@ def verify_phone(browser, screens=None, text=1):
             shot("signed-in")
             assert button(page, WORDS.setupContinueSetup).count() == 0
             assert not errors, errors
-            print(browser.browser_type.name, f"phone setup at {text}x text: owner, account, books, resume and invitation passed", flush=True)
+            print(browser.browser_type.name, f"setup at {size[0]} x {size[1]} and {text}x text: owner, account, books, resume and invitation passed", flush=True)
         except Exception:
             if screens:
                 page.screenshot(path=screens / "failed.png")
@@ -272,20 +199,18 @@ def verify_missing_key(browser, screens=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--screens", type=Path, help="Save a screenshot of every phone step here")
-    parser.add_argument("--phone-only", action="store_true", help="Skip the web wizard and WebKit")
+    parser.add_argument("--screens", type=Path, help="Save a screenshot of every step here")
+    parser.add_argument("--phone-only", action="store_true", help="Skip the wide window and WebKit")
     args = parser.parse_args()
     large = args.screens and args.screens / "large-text"
     if args.screens:
         large.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         with pw.chromium.launch() as chrome:
-            verify_phone(chrome, args.screens)
-            verify_phone(chrome, large, text=2)
+            verify(chrome, args.screens)
+            verify(chrome, large, text=2)
             verify_missing_key(chrome, args.screens)
-            if not args.phone_only:
-                verify(chrome, 1440, 900)
         if not args.phone_only:
             with pw.webkit.launch() as webkit:
-                verify_phone(webkit)
-                verify(webkit, 1280, 800)
+                verify(webkit)
+                verify(webkit, size=(1280, 800))

@@ -95,7 +95,6 @@ def verify(engine, width, height):
             page.evaluate(SYNTHETIC)
             click(page, WORDS.libraryStart)
             click(page, WORDS.clientReadingMode)
-            expect(button(page, WORDS.readerTalk)).to_be_visible()
             assert not wires
             click(page, WORDS.readerTalk)
             expect(page.get_by_text("Your voice and this passage go to voice.home:8000.").last).to_be_visible()

@@ -14,12 +14,11 @@ LARGE = 1.5
 TALL, WIDE = (834, 1194), (1194, 834)
 CONTROLS = """() => {
   const roles = ['button', 'tab', 'switch', 'checkbox', 'slider', 'link', 'textbox', 'menuitem', 'menuitemradio'];
-  const host = document.querySelector('flutter-view')?.shadowRoot ?? document;
   const all = [...document.querySelectorAll('flt-semantics, flt-semantics input, flt-semantics textarea')];
   return all.filter(e => roles.includes(e.getAttribute('role')) || /INPUT|TEXTAREA/.test(e.tagName)).map(e => {
     const {left, right, top, bottom} = e.getBoundingClientRect();
-    return {role: e.getAttribute('role') ?? e.tagName, name: (e.getAttribute('aria-label') || e.textContent || '').trim(),
-            left, right, top, bottom};
+    const name = e.getAttribute('aria-label') || (e.readOnly && e.value) || e.textContent || '';
+    return {role: e.getAttribute('role') ?? e.tagName, name: name.trim(), left, right, top, bottom};
   });
 }"""
 FOCUSED = """() => {
@@ -48,7 +47,8 @@ class Tablet:
                 if on_screen and not control["name"]:
                     self.found.append(said + " has no name")
                 in_row = control["left"] >= size[0] or control["right"] <= 0
-                if on_screen and not in_row and (control["left"] < -1 or control["right"] > size[0] + 1):
+                # Browsers give a slider's input a margin of two.
+                if on_screen and not in_row and (control["left"] < -2 or control["right"] > size[0] + 2):
                     self.found.append(said + " is cut off")
             if self.screens:
                 self.page.screenshot(path=self.screens / f"{self.engine}-{where.replace(' ', '-')}-{size[0]}.png")
@@ -119,13 +119,14 @@ def verify(engine, screens=None):
             page.keyboard.press("ControlOrMeta+Home")
             page.keyboard.type("Draft. ")
             tablet.check("Editor")
-            expect(field).to_have_value(re.compile("^Draft. "))
             expect(field).to_be_focused()
+            page.keyboard.type("Still here. ")
+            expect(field).to_have_value(re.compile("^Draft. Still here. "))
             tablet.press("Escape")
             expect(button(page, WORDS.settingsKeepWriting)).to_be_visible()
             tablet.check("Discard")
             click(page, WORDS.settingsKeepWriting)
-            expect(field).to_have_value(re.compile("^Draft. "))
+            expect(field).to_have_value(re.compile("^Draft. Still here. "))
             assert not tablet.found, "\n".join(tablet.found)
             assert not errors, errors
             print(engine.name, "keyboard, Escape, names, whole controls and a kept draft with large text passed", flush=True)

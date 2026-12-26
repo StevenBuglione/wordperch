@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/adaptive.dart';
+import '../../ui/dialog_choice.dart';
 import '../i18n/language.dart';
 
 Future<bool?> ownerReceipt(
@@ -41,8 +42,8 @@ Future<bool?> ownerReceipt(
           ),
         ),
         actions: [
-          CupertinoDialogAction(onPressed: more, child: Text(secondary)),
-          CupertinoDialogAction(
+          DialogChoice(onPressed: more, child: Text(secondary)),
+          DialogChoice(
             isDefaultAction: true,
             onPressed: finish,
             child: Text(done),

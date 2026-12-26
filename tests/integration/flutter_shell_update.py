@@ -27,6 +27,10 @@ def alternate(build):
     shutil.copytree(FLUTTER / "build/reader", build)
     for asset in ("sw.js", "index.html"):
         shutil.copyfile(FLUTTER / "web_reader" / asset, build / asset)
+    # index.html names the opening scenes and sizes that the build put together, so it is assembled again.
+    shutil.rmtree(build / "opening")
+    shutil.copytree(FLUTTER / "web_reader/opening", build / "opening")
+    subprocess.run([sys.executable, FLUTTER / "tool/openings.py", build], check=True)
     script = build / "startup.js"
     script.write_bytes(b"window.alternateRelease = true;\n" + script.read_bytes())
     subprocess.run([sys.executable, FLUTTER / "tool/offline_shell.py", build], check=True)
