@@ -33,7 +33,9 @@ pub use rules::rule_condition;
 pub use terms::{fts_query, search_terms};
 pub use totals::{keep_series_total, series_total};
 pub(crate) use visible::{limited, opened_by};
-pub use visible::{view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books};
+pub use visible::{
+    view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books, view_whole_books,
+};
 pub use wordperch_library_api::catalog::query::{
     Author, BY_LETTER, Book, Brief, Condition, Genre, Group, Grouping, Key, Page, Placed, Query, Series, SeriesTotal,
     Shown, View, Writers,

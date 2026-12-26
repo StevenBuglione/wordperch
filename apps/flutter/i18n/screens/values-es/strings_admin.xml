@@ -403,7 +403,7 @@
     <string name="admin_server">Servidor</string>
     <string name="admin_signing_in">Inicio de sesión</string>
     <string name="admin_covers_toggle">Mostrar portadas de la biblioteca antes de iniciar sesión</string>
-    <string name="admin_covers_note">Desactivado por defecto. Al activarlo, cualquiera que abra el inicio de sesión o la vinculación de TV verá portadas de libros abiertos aquí. Si no, se muestran clásicos.</string>
+    <string name="admin_covers_note">Desactivado por defecto. Al activarlo, cualquiera que abra el inicio de sesión o la vinculación de TV verá portadas de libros que todos los lectores de este servidor pueden abrir. Si no, se muestran clásicos.</string>
     <string name="admin_covers_note_count">Cualquiera que abra el inicio de sesión o la vinculación de TV verá hasta %1$d portadas de la biblioteca. Desactiva para mostrar clásicos.</string>
     <string name="admin_owner_access">Acceso del propietario</string>
     <string name="admin_recover_note">Si pierdes la sesión de propietario de este navegador, ejecuta esto en el equipo del servidor y usa el código en la página de configuración:</string>

@@ -8,22 +8,22 @@ use wordperch_testkit::library::data::OWNER;
 use crate::api::browse::tests::linked::{bind, connect};
 use crate::api::catalog::tests::Shelves;
 
-const NONE: &[String] = &[];
+pub(super) const NONE: &[String] = &[];
 
 impl Shelves {
-    fn pictured(&self, name: &str, title: &str, owner: Option<&str>) -> String {
+    pub(super) fn pictured(&self, name: &str, title: &str, owner: Option<&str>) -> String {
         let about = format!("<dc:title>{title}</dc:title><dc:creator>Mara Ellison</dc:creator>");
         self.shelved(name, &book::illustrated(&about, "The lamp is lit at dusk."), owner)
     }
 
-    fn turns_the_wall(&self, on: bool) {
+    pub(super) fn turns_the_wall(&self, on: bool) {
         self.change(
             "INSERT OR REPLACE INTO server_setting(name,value) VALUES('sign_in_covers',?)",
             [on.to_string()],
         );
     }
 
-    async fn looks_at_every_cover(&self, cookie: &str) {
+    pub(super) async fn looks_at_every_cover(&self, cookie: &str) {
         for (title, id) in self.books(cookie).await {
             let path = format!("books/{id}/cover");
             let seen = self.house.call("GET", &path, cookie, Value::Null).await.status;
@@ -31,14 +31,14 @@ impl Shelves {
         }
     }
 
-    async fn stranger_gets(&self, path: &str) -> (u16, Vec<u8>) {
+    pub(super) async fn stranger_gets(&self, path: &str) -> (u16, Vec<u8>) {
         let sent = Request::get(format!("/api/v2/{path}")).body(Body::empty()).unwrap();
         let reply = Box::pin(self.house.server.serve(sent)).await.unwrap();
         let status = reply.status().as_u16();
         (status, to_bytes(reply.into_body(), usize::MAX).await.unwrap().to_vec())
     }
 
-    async fn stranger_sees(&self) -> Vec<String> {
+    pub(super) async fn stranger_sees(&self) -> Vec<String> {
         let (status, body) = self.stranger_gets("showcase").await;
         assert_eq!(status, 200);
         let told: Value = serde_json::from_slice(&body).unwrap();

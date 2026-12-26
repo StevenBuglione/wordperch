@@ -443,7 +443,7 @@
     <string name="admin_server">Server</string>
     <string name="admin_signing_in">Signing in</string>
     <string name="admin_covers_toggle">Show library covers before sign-in</string>
-    <string name="admin_covers_note">Off by default. Anyone who reaches sign-in or TV pairing can see covers of books opened here if enabled. Otherwise the app uses classic covers.</string>
+    <string name="admin_covers_note">Off by default. If enabled, anyone who reaches sign-in or TV pairing can see covers of books every reader here may open. Otherwise the app uses classic covers.</string>
     <!-- %1$d is how many covers it has so far. -->
     <string name="admin_covers_note_count">Anyone who reaches sign-in or TV pairing can see up to %1$d library covers. Turn off to show classic covers.</string>
     <string name="admin_owner_access">Owner access</string>

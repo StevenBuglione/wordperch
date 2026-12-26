@@ -107,6 +107,21 @@ pub fn view_visible_books(this: &View, db: &Connection, ids: &[String]) -> rusql
     Ok(seen)
 }
 
+pub fn view_whole_books(this: &View, db: &Connection, ids: &[String]) -> rusqlite::Result<Vec<String>> {
+    let sql = format!(
+        "SELECT b.book_id FROM catalog_book b
+         LEFT JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+         WHERE b.book_id=? GROUP BY b.book_id HAVING min(coalesce({},0))=1",
+        view_visible(this)
+    );
+    let mut statement = db.prepare_cached(&sql)?;
+    let mut whole = Vec::new();
+    for id in ids {
+        whole.extend(statement.query_row([id], |r| r.get::<_, String>(0)).optional()?);
+    }
+    Ok(whole)
+}
+
 fn scope_of<'a>(this: &'a View, book: &Book) -> Option<&'a Scope> {
     this.sources.iter().find(|source| {
         source
