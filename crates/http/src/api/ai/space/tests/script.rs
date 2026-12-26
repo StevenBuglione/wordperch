@@ -72,6 +72,7 @@ fn whole(request: &TaskRequest) -> String {
 pub(in crate::api) struct Script {
     pub(in crate::api) steps: Mutex<VecDeque<Step>>,
     pub(in crate::api) asked: Mutex<Vec<Asked>>,
+    pub(in crate::api) readied: Mutex<Vec<String>>,
     pub(in crate::api) told: Mutex<Vec<Value>>,
     pub(in crate::api) token: Mutex<String>,
     pub(in crate::api) reached: Notify,
@@ -194,6 +195,11 @@ impl AccountProvider for Scripted {
 
     fn disconnect<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
         Box::pin(async { Ok(Disconnection::Removed) })
+    }
+
+    fn stand_by(&self, reader: &str) {
+        let readied = format!("{} for {reader}", self.declaration.id);
+        self.script.readied.lock().unwrap().push(readied);
     }
 
     fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {

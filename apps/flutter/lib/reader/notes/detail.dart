@@ -25,6 +25,7 @@ import '../study/entry_controls.dart';
 import '../study/layout.dart';
 import '../study/note_tabs.dart';
 import 'hold.dart';
+import 'placed.dart';
 import 'writing.dart';
 
 class NoteDetail extends StatelessWidget {
@@ -136,7 +137,7 @@ class NoteDetail extends StatelessWidget {
                 ),
                 text(
                   [
-                    if (note.location.isNotEmpty) note.location,
+                    if (note.location.isNotEmpty) note.placeIn(context.words),
                     kind,
                   ].join(d.mobile ? ' · ' : '  ·  '),
                   tv
@@ -366,7 +367,9 @@ class NoteContent extends StatelessWidget {
                 children: [
                   text(
                     [
-                      other.location.isEmpty ? other.book : other.location,
+                      other.location.isEmpty
+                          ? other.book
+                          : other.placeIn(context.words),
                       ?reason,
                     ].join('  ·  '),
                     14 * k,
