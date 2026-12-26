@@ -1,6 +1,7 @@
 # Films, series and trailers
 
-**Approved on December 25, 2026, and not built yet.** It covers a plugin contract for video, links from books
+**Approved on December 25, 2026.** [Stage 1](#stage-1-as-built) is built: a book's trailer on the TV's Home. The rest is
+a plan. It covers a plugin contract for video, links from books
 to their films, trailers on Home, and playing. Outside facts were looked up on December 25, 2026
 ([sources](#sources-and-what-is-unproven)). Names and numbers are drafts.
 
@@ -461,7 +462,7 @@ Each reader route has a `/api/v2/display/…` twin for a paired TV. Admin routes
 | `GET /api/v2/me/books/{book}/screen` | The films of a book, and its trailer |
 | `POST /api/v2/me/video/works/{work}/play` | Starts playing: sends what the device can play, gets the answer below |
 | `POST /api/v2/me/video/plays/{play}/report`, `DELETE …/{play}` | State and place, and the end |
-| `GET /api/v2/play/{ticket}/{part}` | The bytes, with ranges |
+| `GET /api/v2/play/{part}?ticket=…` | The bytes, with ranges |
 | `PUT /api/v2/me/video/works/{work}/watched` | Watched, not watched, keep off the TV |
 | `GET, POST, DELETE /api/v2/me/plugins/{plugin}/account` | The sign-in steps |
 | `GET, POST, PUT /api/v2/admin/screen/links` | Links and suggestions |
@@ -470,10 +471,10 @@ Each reader route has a `/api/v2/display/…` twin for a paired TV. Admin routes
 ```json
 {
   "play": "p_7c…", "way": "STREAM", "source": { "id": "plex", "name": "Plex" }, "effort": "AS_IS",
-  "media": { "address": "/api/v2/play/t_9f…/main.m3u8", "shape": "HLS", "zeroMs": 0, "jumps": true },
+  "media": { "address": "api/v2/play/main.m3u8?ticket=t_9f…", "shape": "HLS", "zeroMs": 0, "jumps": true },
   "startMs": 1830000, "durationMs": 7260000, "reportEverySeconds": 10,
   "audio": [{ "id": "a1", "language": "en", "name": "English 5.1", "chosen": true }],
-  "subtitles": [{ "id": "s2", "language": "en", "address": "/api/v2/play/t_9f…/s2.vtt" }],
+  "subtitles": [{ "id": "s2", "language": "en", "address": "api/v2/play/s2.vtt?ticket=t_9f…" }],
   "chapters": [{ "kind": "INTRO", "startMs": 61000, "endMs": 120000 }]
 }
 ```
@@ -641,6 +642,26 @@ sending. Neither waits for the other.
 **Out of scope:** live TV, recording, downloads for the road, watching together across homes, DRM, getting video from
 anywhere, extracting streams from web pages, and telling the reading assistant about films.
 
+## Stage 1, as built
+
+- **Linking.** On a book's page, *Details* has a row *Film or series* for people who manage libraries. They choose a film the
+  plugin found, or type its title, year and identifier. A link names the film, not a file, so it stays when the plugin
+  is removed and finds the trailer again later.
+- **Routes.** Links are at `/api/v2/admin/screen/links`, films to choose from at `/api/v2/admin/screen/films`, and who
+  may watch at `/api/v2/admin/video`. A TV asks once for all its trailers at `/api/v2/display/me/video/trailers`.
+- **Addresses.** `play` answers with an address relative to the server, `api/v2/play/main?ticket=…`, so it also works
+  under a path. Tickets live in memory, end after two idle minutes, and there are at most 4 for a reader and 16 in all.
+- **The picture is a surface beneath the app.** Flutter leaves an opening in Home's background and draws the shade and
+  the words over it. A texture was tried first: the app then redraws the whole screen for every picture of the film.
+  With the surface it draws nothing while the trailer plays.
+- **The app's window must be see-through for that.** Android decides this when the app starts. So a TV remembers whether
+  its server has a trailer, and only then starts with such a window. After the very first film is linked, the trailer
+  shows once the TV app has been started again. A server without films keeps today's solid window.
+- **When it stays still.** Besides the cases above: with a light theme or more contrast, and when the film doesn't start
+  within 12 seconds. The decoder is given back when the light moves, Home is left or the app goes to the background.
+- **Who may use the contract.** `plugins/draft/video.wit` is offered only to builds listed in
+  `plugins/draft/allowed.sha256`. A new version of Video files needs its digest there.
+
 ## Sources and what is unproven
 
 All read on December 25, 2026.
@@ -673,5 +694,5 @@ Unproven:
   how a stopped conversion is cleaned up.
 - YouTube documents its player's script, not the messages below it.
 - What licence fees, if any, apply to a free, self-hosted converter.
-- HDR and fading video under Flutter on a real TV. The trailer may need a texture, the film a surface.
-- Nothing here has been built. The drafts parse together with today's plugin API, and that is all.
+- HDR under Flutter on a real TV, and what the see-through window costs on a TV with a weak chip.
+- Everything after stage 1. Those drafts parse together with today's plugin API, and that is all.
