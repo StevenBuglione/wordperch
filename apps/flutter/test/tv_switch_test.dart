@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -140,6 +142,42 @@ void main() {
       }
       expect(alex.seen, hasLength(asked), reason: 'nobody asks for Alex now');
       expect(pictures, lessThan(200));
+    });
+  });
+
+  testWidgets('what was still on its way for Alex never reaches Sam', (
+    tester,
+  ) async {
+    final alex = Member('a', 'Alex'), sam = Member('s', 'Sam');
+    final house = TvHousehold([alex]);
+    final vault = Shelf()
+      ..values['${TvHousehold.server}'] = TvHousehold.cookie(alex);
+    await evening(tester, house, vault, (couch, kept) async {
+      await openPeople(couch);
+      await couch.press(Remote.arrowDown);
+      await couch.press(Remote.select);
+      house.pairs = sam;
+      await couch.settle(50);
+      await openPeople(couch);
+      await couch.press(Remote.select);
+      await couch.settle(30);
+      final way = alex.holds = Completer<void>();
+      await couch.back();
+      await couch.along(Remote.arrowDown, 'Library');
+      await couch.press(Remote.select);
+      await couch.settle(10);
+      expect(alex.held, isPositive);
+      await openPeople(couch);
+      await couch.press(Remote.select);
+      await couch.settle(30);
+      expect(names('Sam'), findsWidgets);
+      final stored = {...kept}, cookies = {...vault.values};
+      way.complete();
+      await couch.settle(40);
+      expect(names('Sam'), findsWidgets);
+      expect(find.textContaining('Alex', skipOffstage: false), findsNothing);
+      expect(kept, stored);
+      expect(vault.values, cookies);
     });
   });
 

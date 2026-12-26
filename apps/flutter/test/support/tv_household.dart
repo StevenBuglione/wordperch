@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -21,6 +22,8 @@ class Member {
   bool asks, resting = false, said = false, refused = false, there = true;
   late final http.Client books = _client(library);
   final seen = <String>[];
+  Completer<void>? holds;
+  int held = 0;
 
   static http.Client _client(String state) {
     late http.Client found;
@@ -106,6 +109,10 @@ class TvHousehold {
         'name': 'Living Room TV',
         'expiresAt': 4102444800,
       });
+    }
+    if (member.holds case final holds?) {
+      member.held++;
+      await holds.future;
     }
     final reply = await http.Response.fromStream(
       await member.books.send(_copy(request)),

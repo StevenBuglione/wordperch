@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{ATTIC, DEN, PHONE, Room, pair, searching};
+use super::{ATTIC, DEN, PHONE, Room, actions, pair, searching, settled};
 use crate::api::signed_in::tests::Reply;
 
 const BOOKS: &str = "display/books";
@@ -98,6 +98,41 @@ async fn leaving_the_tv_shows_on_the_phone_at_once_and_needs_no_phone_to_return(
     assert_eq!(room.screens(&room.phone, "").await.body["devices"][0]["live"], false);
     assert_eq!(room.take(&ada).await["open"], true);
     assert_eq!(room.reads(&ada).await, 200);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_was_asked_of_one_reader_never_reaches_the_next_or_waits_for_their_return() {
+    let (room, ada) = Room::new().await;
+    let bob = room.house.enroll("bob", PHONE).await;
+    let bobs = pair(&room.house, &bob, (ATTIC, "Den", 'u'));
+    let home = json!({ "mode": "home", "can": ["open", "show", "key", "text"] });
+    room.shows(&ada, home.clone()).await;
+    room.taken(&ada, "").await;
+    let under_way = room.waits("display/commands?wait=2", &ada);
+    settled().await;
+    room.leave(&ada).await;
+    room.shows(&bobs, home.clone()).await;
+    let late = room.asks(&room.phone, DEN, "key:down").await;
+    assert_eq!((late.status, &late.body["code"]), (409, &json!("display_not_on")));
+    let (heard, _) = under_way.await.unwrap();
+    assert_eq!((heard.status, actions(&heard.body)), (200, vec![]));
+
+    room.take(&ada).await;
+    room.shows(&ada, home.clone()).await;
+    assert_eq!(room.asks(&room.phone, DEN, "key:down").await.status, 202);
+    room.leave(&ada).await;
+    assert!(
+        actions(&room.taken(&bobs, "").await.body).is_empty(),
+        "bob hears nothing of ada's"
+    );
+    let seen = room.screens(&bob, "").await;
+    assert_eq!(seen.body["devices"].as_array().unwrap().len(), 1);
+    room.take(&ada).await;
+    room.shows(&ada, home).await;
+    assert!(
+        actions(&room.taken(&ada, "").await.body).is_empty(),
+        "an old request isn't carried out on return"
+    );
 }
 
 #[tokio::test]

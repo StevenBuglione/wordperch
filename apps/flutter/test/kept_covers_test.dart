@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,6 +21,7 @@ class _Server {
   final asked = <({String path, String? known})>[];
   final statuses = <int>[];
   bool reachable = true;
+  Completer<void>? holds;
 
   String tag(String book) => '"${pictures[book].hashCode}-medium"';
 
@@ -34,6 +36,7 @@ class _Server {
         ? http.Response('', 304, headers: {'etag': tag(book)})
         : http.Response(pictures[book]!, 200, headers: {'etag': tag(book)});
     statuses.add(reply.statusCode);
+    await holds?.future;
     return reply;
   }
 
@@ -118,6 +121,21 @@ void main() {
       expect(server.asked.last.known, isNotNull);
     },
   );
+
+  test('a cover that comes after its reader left is kept for nobody', () async {
+    final way = server.holds = Completer<void>();
+    final alex = TvCovers(server.catalog, folder('alex'));
+    final late = alex.cover('one');
+    await pumpEventQueue();
+    alex.close();
+    final sam = folder('sam');
+    expect(await sam.read('one', 'medium'), isNull);
+    way.complete();
+    await late;
+    await sam.drop('nothing', 'medium');
+    await pumpEventQueue();
+    expect(files(), 0);
+  });
 
   test('the covers unused for longest leave first', () async {
     KeptCover cover(String book) => (tag: '"$book"', bytes: Uint8List(400));
