@@ -36,7 +36,10 @@ A TV keeps the people who have read on it. **Who's reading?** opens from the nam
 - **One row each.** Every person has a `display_device` row and a display cookie of their own on that TV. A switch uses the other cookie and never asks for a new code. `POST display/turn` begins a turn and `DELETE display/turn` ends one.
 - **Ask on this phone first.** The question is on the sheet that adds a TV and on the TV's page in **Settings → Devices**. It starts on when the app lock is on. Without it, anyone at the TV can switch to that person, and the sheet says so.
 - **A resting person.** With the question on, the end of a turn moves the row's verifier to `resting`. The TV's cookie then opens nothing until `PUT devices/{id}/turn` brings a yes from a phone signed in to the same account. A question ends six seconds after the TV stops asking. It is kept in memory only.
-- **What leaves the TV.** A switch ends what is read aloud and builds the app again for the next person. It clears search history, the remembered Home and the pictures in memory. Kept covers have one folder for each person, and taking someone off the TV deletes theirs.
+- **A server out of reach.** The TV writes down whose turn it still has to end before it clears anything. It ends that turn before it asks for any other, so a person who wants to be asked is asked even when the server missed their leaving. Without the server nobody can be switched to.
+- **What leaves the TV.** A switch first keeps the place of what is playing, for at most three seconds. It then ends the book or recording with its music and its notification, and builds the app again for the next person. It clears search history, the remembered Home and the pictures in memory. Kept covers have one folder for each person, and taking someone off the TV deletes theirs.
+
+An open app waits on `GET devices/now` even while its reader has no TV. The first one is therefore known at once, wherever it was added, and can ask right away.
 
 A turn renews the 30 days of that person's sign-in. `TvPeople` in `lib/data/tv_people.dart` has the client rules.
 

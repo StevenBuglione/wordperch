@@ -200,6 +200,25 @@ void main() {
     });
   });
 
+  testWidgets('an open phone is asked by a first TV added somewhere else', (
+    tester,
+  ) async {
+    final hall = _Hall()..tvs = [];
+    await phone(tester, hall, (tour) async {
+      await tester.pump(const Duration(minutes: 2));
+      await tour.settle(8);
+      expect(find.byType(TvTurnPage), findsNothing);
+      hall
+        ..tvs = ['Hall TV']
+        ..asks = true;
+      await hears(tour);
+      expect(find.byType(TvTurnPage), findsOneWidget);
+      await tester.tap(find.text('Yes, it’s me'));
+      await tour.settle(24);
+      expect(hall.heard.single.$2, {'yes': true});
+    });
+  });
+
   testWidgets('who may switch is said once, where the TV is added', (
     tester,
   ) async {

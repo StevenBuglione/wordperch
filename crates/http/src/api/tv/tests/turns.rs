@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{ATTIC, DEN, PHONE, Room, actions, pair, searching, settled};
+use super::{ATTIC, DEN, Duration, Instant, PHONE, Room, actions, pair, searching, settled};
 use crate::api::signed_in::tests::Reply;
 
 const BOOKS: &str = "display/books";
@@ -31,6 +31,12 @@ impl Room {
 
     async fn asked(&self, who: &str) -> bool {
         self.screens(who, "").await.body["devices"][0]["asks"] == true
+    }
+
+    async fn joins(&self, id: &str, proof: &str) -> u16 {
+        let path = format!("pairings/{id}/exchange");
+        let proof = json!({ "proof": proof });
+        self.house.call("POST", &path, "", proof).await.status
     }
 
     async fn reads(&self, tv: &str) -> u16 {
@@ -179,14 +185,7 @@ async fn saying_yes_on_a_phone_adds_only_the_person_whose_phone_it_is() {
     assert_eq!(room.house.call("POST", &approve, &bob, other).await.status, 400);
     let yes = json!({ "code": code["code"], "askFirst": true });
     assert_eq!(room.house.call("POST", &approve, &bob, yes).await.status, 204);
-    let exchange = format!("pairings/{id}/exchange");
-    assert_eq!(
-        room.house
-            .call("POST", &exchange, "", json!({ "proof": proof }))
-            .await
-            .status,
-        200
-    );
+    assert_eq!(room.joins(id, proof).await, 200);
     let bobs = room.screens(&bob, "").await.body;
     assert_eq!(
         (&bobs["devices"][0]["deviceId"], &bobs["devices"][0]["askFirst"]),
@@ -194,4 +193,26 @@ async fn saying_yes_on_a_phone_adds_only_the_person_whose_phone_it_is() {
     );
     let adas = room.screens(&room.phone, "").await.body;
     assert_eq!(adas["devices"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_open_phone_hears_of_its_first_tv_at_once_wherever_it_was_added() {
+    let (room, _) = Room::new().await;
+    let bob = room.house.enroll("bob", PHONE).await;
+    let none = room.screens(&bob, "").await.body;
+    assert_eq!(none["devices"], json!([]));
+    let path = format!("devices/now?after={}&wait=25", none["version"].as_str().unwrap());
+    let waiting = room.waits(&path, &bob);
+    let code = room.house.call("POST", "pairings", "", json!({ "name": "Den" })).await.body;
+    let (id, proof) = (code["id"].as_str().unwrap(), code["proof"].as_str().unwrap());
+    let yes = json!({ "code": code["code"], "askFirst": true });
+    let approve = format!("pairings/{id}/approve");
+    assert_eq!(room.house.call("POST", &approve, &bob, yes).await.status, 204);
+    settled().await;
+    assert!(!waiting.is_finished(), "a phone without a TV waits like any other");
+    let joined = Instant::now();
+    assert_eq!(room.joins(id, proof).await, 200);
+    let (reply, heard) = waiting.await.unwrap();
+    assert_eq!(reply.body["devices"][0]["deviceId"], json!(id));
+    assert!(heard - joined < Duration::from_secs(10), "it was told, not timed out");
 }

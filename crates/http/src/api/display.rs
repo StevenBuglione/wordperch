@@ -233,9 +233,20 @@ pub(super) async fn exchange<S: Services>(api: &Arc<Api<S>>, request: Request, i
         return failure(&Error::Failure("invalid_display_request"));
     }
     let redeemed = api
-        .db(move |store| store.write(|tx| S::AccountsDisplay::redeem(tx, &id, &exchange.proof, wordperch_store::now())))
+        .db(move |store| {
+            store.write(|tx| {
+                let now = wordperch_store::now();
+                let (device, token) = S::AccountsDisplay::redeem(tx, &id, &exchange.proof, now)?;
+                let digest = wordperch_crypto::tokens::verifier(&token);
+                let reader = S::AccountsDisplay::device_principal(tx, &digest, now)?;
+                Ok((device, token, reader))
+            })
+        })
         .await;
-    reply(redeemed.map(|(device, token)| {
+    reply(redeemed.map(|(device, token, reader)| {
+        if let Some(reader) = reader {
+            api.live.told(&reader);
+        }
         let mut reply = private_json(StatusCode::OK, &device);
         reply
             .headers_mut()

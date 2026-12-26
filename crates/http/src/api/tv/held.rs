@@ -325,7 +325,6 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
         let mark = api.live.mark(&line);
         let waits = known.as_ref().is_none_or(|known| *known == mark)
             && !ending
-            && !found.all.is_empty()
             && after.as_ref() == Some(&version)
             && Instant::now() < until;
         if waits && place.is_none() {

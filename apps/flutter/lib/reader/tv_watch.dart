@@ -25,7 +25,7 @@ class TvWatch extends ChangeNotifier {
   Object? _failure;
   int _turn = 0, _closeUp = 0, _failed = 0;
   bool _running = false, _away = false, _closed = false;
-  bool _older = false, _none = false, _silent = false;
+  bool _older = false, _silent = false;
   Timer? _hearing;
 
   List<RemoteNow> get all => _all;
@@ -36,7 +36,7 @@ class TvWatch extends ChangeNotifier {
   Iterable<RemoteNow> get reading => on.where((tv) => tv.reading);
   RemoteNow? named(String id) => _all.where((tv) => tv.id == id).firstOrNull;
 
-  bool get _wanted => hasListeners && !_away && !_closed && !_onTv && !_none;
+  bool get _wanted => hasListeners && !_away && !_closed && !_onTv;
 
   @override
   void addListener(VoidCallback listener) {
@@ -62,7 +62,6 @@ class TvWatch extends ChangeNotifier {
   }
 
   void look() {
-    _none = false;
     _begin();
     _wake();
   }
@@ -142,7 +141,6 @@ class TvWatch extends ChangeNotifier {
         if (turn != _turn) return;
         _show(news.tvs, news.version);
         if (news.changed case final mark?) changed?.call(mark);
-        _none = news.tvs.isEmpty;
         if (news.version == before && took.elapsed < _often) {
           await _pause(_seldom);
         }
