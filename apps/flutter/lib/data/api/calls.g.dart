@@ -2908,8 +2908,8 @@ final class ApiCalls {
     return _decode(() => AdminVideo.fromJson(_json(reply) as Json));
   }
 
-  Future<VideoShelf> getVideo({String? kind, String? order, String? after, int? limit, String? reader}) async {
-    final reply = await api.call(Operation.getVideo, query: {'kind': ?kind, 'order': ?order, 'after': ?after, 'limit': ?limit?.toString()}, reader: reader);
+  Future<VideoShelf> getVideo({String? kind, String? query, String? order, String? after, int? limit, String? reader}) async {
+    final reply = await api.call(Operation.getVideo, query: {'kind': ?kind, 'query': ?query, 'order': ?order, 'after': ?after, 'limit': ?limit?.toString()}, reader: reader);
     return _decode(() => VideoShelf.fromJson(_json(reply) as Json));
   }
 
@@ -2966,8 +2966,8 @@ final class ApiCalls {
     return _decode(() => VideoSubtitles.fromJson(_json(reply) as Json));
   }
 
-  Future<VideoShelf> displayVideo({String? kind, String? order, String? after, int? limit, String? reader}) async {
-    final reply = await api.call(Operation.displayVideo, query: {'kind': ?kind, 'order': ?order, 'after': ?after, 'limit': ?limit?.toString()}, reader: reader);
+  Future<VideoShelf> displayVideo({String? kind, String? query, String? order, String? after, int? limit, String? reader}) async {
+    final reply = await api.call(Operation.displayVideo, query: {'kind': ?kind, 'query': ?query, 'order': ?order, 'after': ?after, 'limit': ?limit?.toString()}, reader: reader);
     return _decode(() => VideoShelf.fromJson(_json(reply) as Json));
   }
 

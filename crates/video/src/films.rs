@@ -1,6 +1,7 @@
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension as _, Row, params, params_from_iter};
-use wordperch_store::{CachedReads as _, Result};
+use wordperch_core::names::fold;
+use wordperch_store::{CachedReads as _, Error, Result};
 use wordperch_video_api::{
     About, Card, FilePlace, Format, Kind, Order, Page, PictureKind, Place, Playable, Season, Shelf, Viewer, Within,
 };
@@ -199,18 +200,42 @@ pub(crate) fn there_are(db: &Connection, viewer: Viewer<'_>, kind: Kind) -> Resu
     Ok(db.query_row_cached(&query, values, |row| row.get(0))?)
 }
 
+const NAMED: &str = "(?10 IS NULL OR r.id IN (SELECT value FROM json_each(?10)))";
+
+fn named_so(db: &Connection, page: &Page<'_>) -> Result<Value> {
+    let Some(words) = page.words.map(fold) else {
+        return Ok(Value::Null);
+    };
+    let asked: Vec<&str> = words.split_whitespace().collect();
+    let mut query = db.prepare_cached("SELECT id, title FROM screen_works WHERE filed IS NOT NULL")?;
+    let mut rows = query.query([])?;
+    let mut found: Vec<String> = Vec::new();
+    while let Some(row) = rows.next()? {
+        let title = fold(&row.get::<_, String>(1)?);
+        if asked
+            .iter()
+            .all(|word| title.split_whitespace().any(|one| one.starts_with(word)))
+        {
+            found.push(row.get(0)?);
+        }
+    }
+    let found = serde_json::to_string(&found).map_err(|_| Error::Internal("the films found could not be named"))?;
+    Ok(found.into())
+}
+
 fn by_title(db: &Connection, viewer: Viewer<'_>, page: &Page<'_>) -> Result<Vec<(String, String)>> {
     let after = page.after.and_then(|after| after.split_once(APART));
     let (filed, id) = after.unwrap_or_default();
     let mut query = db.prepare_cached(&format!(
         "SELECT r.id, r.filed FROM screen_works r WHERE r.filed IS NOT NULL AND (?6 IS NULL OR r.kind=?6)
-         AND (r.filed, r.id)>(?7, ?8) AND {MAY_WATCH} AND {SUITS} ORDER BY r.filed, r.id LIMIT ?9"
+         AND (r.filed, r.id)>(?7, ?8) AND {NAMED} AND {MAY_WATCH} AND {SUITS} ORDER BY r.filed, r.id LIMIT ?9"
     ))?;
     let more = [
         page.kind.map(|kind| kind.name().to_owned()).into(),
         text(filed),
         text(id),
         i64::from(page.most).into(),
+        named_so(db, page)?,
     ];
     let rows = query.query_map(params_from_iter(asked(viewer, more)?), |row| {
         Ok((row.get(0)?, row.get(1)?))
@@ -224,13 +249,14 @@ fn by_added(db: &Connection, viewer: Viewer<'_>, page: &Page<'_>) -> Result<Vec<
     let (added, id) = after.unwrap_or((i64::MAX, ""));
     let mut query = db.prepare_cached(&format!(
         "SELECT r.id, r.added_at FROM screen_works r WHERE r.filed IS NOT NULL AND (?6 IS NULL OR r.kind=?6)
-         AND (r.added_at, r.id)<(?7, ?8) AND {MAY_WATCH} AND {SUITS} ORDER BY r.added_at DESC, r.id DESC LIMIT ?9"
+         AND (r.added_at, r.id)<(?7, ?8) AND {NAMED} AND {MAY_WATCH} AND {SUITS} ORDER BY r.added_at DESC, r.id DESC LIMIT ?9"
     ))?;
-    let more: [Value; 4] = [
+    let more: [Value; 5] = [
         page.kind.map(|kind| kind.name().to_owned()).into(),
         added.into(),
         text(id),
         i64::from(page.most).into(),
+        named_so(db, page)?,
     ];
     let rows = query.query_map(params_from_iter(asked(viewer, more)?), |row| {
         Ok((row.get(0)?, row.get::<_, i64>(1)?.to_string()))

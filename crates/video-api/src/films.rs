@@ -42,6 +42,7 @@ pub enum Order {
 pub struct Page<'a> {
     pub kind: Option<Kind>,
     pub order: Order,
+    pub words: Option<&'a str>,
     pub after: Option<&'a str>,
     pub most: u32,
 }

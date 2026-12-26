@@ -41,6 +41,11 @@ const SHELF: &[Parameter] = &[
         r#"{"type": "string", "enum": ["film", "series"]}"#,
     ),
     asked(
+        "query",
+        "Only these whose title has a word that starts with each of these words.",
+        r#"{"type": "string", "maxLength": 100}"#,
+    ),
+    asked(
         "order",
         "By title without its article, or the newest first.",
         r#"{"type": "string", "enum": ["title", "added"], "default": "title"}"#,

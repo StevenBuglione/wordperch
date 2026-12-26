@@ -12991,6 +12991,13 @@
             "schema": {"type": "string", "enum": ["film", "series"]}
           },
           {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "description": "Only these whose title has a word that starts with each of these words.",
+            "schema": {"type": "string", "maxLength": 100}
+          },
+          {
             "name": "order",
             "in": "query",
             "required": false,
@@ -13388,6 +13395,13 @@
             "required": false,
             "description": "Only these. Both without it.",
             "schema": {"type": "string", "enum": ["film", "series"]}
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "description": "Only these whose title has a word that starts with each of these words.",
+            "schema": {"type": "string", "maxLength": 100}
           },
           {
             "name": "order",

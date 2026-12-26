@@ -92,6 +92,11 @@ async fn a_film_has_a_place_on_the_shelf_and_a_page() {
     let second = world.get(ANN, &format!("me/video?limit=1&after={after}")).await;
     assert_eq!(titles(&second), ["The Tide"]);
     assert_eq!(world.send(ANN, "GET", "me/video?kind=song", &Value::Null).await.0, 400);
+    assert_eq!(titles(&world.get(ANN, "me/video?query=tid").await), ["The Tide"]);
+    let none = world.get(TV, "display/me/video?query=lantern").await;
+    assert_eq!((titles(&none), &none["films"]), (vec![], &json!(true)));
+    let long = format!("me/video?query={}", "a".repeat(101));
+    assert_eq!(world.send(ANN, "GET", &long, &Value::Null).await.0, 400);
 
     let link = json!({"book": BOOK, "about": "book", "film": {"relation": "adaptation", "film": work}});
     world.ok(ANN, "POST", "admin/screen/links", &link).await;

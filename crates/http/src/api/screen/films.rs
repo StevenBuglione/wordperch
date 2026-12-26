@@ -24,8 +24,17 @@ const A_PAGE: u32 = 50;
 const MOST_A_PAGE: u32 = 100;
 const MOST_CONTINUED: usize = 20;
 const LONGEST_AFTER: usize = 1_000;
+const LONGEST_WORDS: usize = 100;
 
-fn page(parts: &Parts) -> Option<(Option<Kind>, Order, Option<String>, u32)> {
+struct Asked {
+    kind: Option<Kind>,
+    order: Order,
+    words: Option<String>,
+    after: Option<String>,
+    most: u32,
+}
+
+fn page(parts: &Parts) -> Option<Asked> {
     let asked = |name| query(&parts.uri, name).filter(|value| !value.is_empty());
     let kind = match asked("kind").as_deref() {
         None => None,
@@ -42,13 +51,26 @@ fn page(parts: &Parts) -> Option<(Option<Kind>, Order, Option<String>, u32)> {
     if after.as_ref().is_some_and(|after| after.len() > LONGEST_AFTER) {
         return None;
     }
+    let words = asked("query");
+    if words
+        .as_ref()
+        .is_some_and(|words| words.chars().count() > LONGEST_WORDS)
+    {
+        return None;
+    }
     let most = asked("limit").map_or(Some(A_PAGE), |limit| limit.parse().ok())?;
-    (1..=MOST_A_PAGE).contains(&most).then_some((kind, order, after, most))
+    (1..=MOST_A_PAGE).contains(&most).then_some(Asked {
+        kind,
+        order,
+        words,
+        after,
+        most,
+    })
 }
 
 pub(super) async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
-    let (kind, order, after, most) = page(parts).ok_or_else(invalid)?;
+    let asked = page(parts).ok_or_else(invalid)?;
     let watcher = Watcher::of(api, &reader, display).await?;
     let (films, series, shelf) = if watcher.sources.is_empty() {
         (false, false, Shelf::default())
@@ -57,10 +79,11 @@ pub(super) async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display
             store.read(|db| {
                 let viewer = watcher.viewer();
                 let page = Page {
-                    kind,
-                    order,
-                    after: after.as_deref(),
-                    most,
+                    kind: asked.kind,
+                    order: asked.order,
+                    words: asked.words.as_deref(),
+                    after: asked.after.as_deref(),
+                    most: asked.most,
                 };
                 Ok((
                     S::Video::there_are(db, viewer, Kind::Film)?,

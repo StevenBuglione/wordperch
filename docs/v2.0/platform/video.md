@@ -457,7 +457,7 @@ Each reader route has a `/api/v2/display/…` twin for a paired TV. Admin routes
 
 | Route | Does |
 | --- | --- |
-| `GET /api/v2/me/video?kind=&order=&after=&limit=` | A page of films, series or both. Later, Search returns them as a group of its own |
+| `GET /api/v2/me/video?kind=&query=&order=&after=&limit=` | A page of films, series or both. With `query`, only those whose title has a word that starts with each word asked for, accents or not |
 | `GET /api/v2/me/video/works/{work}`, `…/artwork/{picture}` | One work: details, seasons, clips, copies, books |
 | `GET /api/v2/me/video/continue` | Continue Watching |
 | `GET /api/v2/me/books/{book}/screen` | The films of a book, and its trailer |

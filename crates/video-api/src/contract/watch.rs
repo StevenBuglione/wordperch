@@ -71,6 +71,7 @@ const fn whole(kind: Option<Kind>) -> Page<'static> {
     Page {
         kind,
         order: Order::Title,
+        words: None,
         after: None,
         most: 50,
     }
@@ -86,7 +87,7 @@ where
     bench.begin(FILES, &[READER])?;
     assert!(!held("none", V::there_are(tx, mine, Kind::Film))?);
     let mut entries = vec![
-        playing(film("z", "Zebra", 2001, &[])),
+        playing(film("z", "Zébra", 2001, &[])),
         playing(film("h", "The Harbour", 2020, &[])),
         film("n", "Nothing to play", 2020, &[]),
         clip("t", "n"),
@@ -94,10 +95,29 @@ where
     entries.extend(series("a", "Archipelago", 2));
     entries.extend(series("e", "Empty", 0));
     bench.change(FILES, entries, &[])?;
-    assert_eq!(titles(&bench.all(READER)?), ["Archipelago", "The Harbour", "Zebra"]);
+    assert_eq!(titles(&bench.all(READER)?), ["Archipelago", "The Harbour", "Zébra"]);
     assert_eq!(bench.all(OTHER_READER)?, Vec::new());
     let films = bench.shelf(mine, &whole(Some(Kind::Film)))?.cards;
-    assert_eq!(titles(&films), ["The Harbour", "Zebra"]);
+    assert_eq!(titles(&films), ["The Harbour", "Zébra"]);
+    for (words, found) in [
+        ("harb", &["The Harbour"][..]),
+        ("HÁR the", &["The Harbour"]),
+        ("arbour", &[]),
+        ("a", &["Archipelago"]),
+        ("zebra", &["Zébra"]),
+        ("nothing", &[]),
+        ("%", &[]),
+    ] {
+        for order in [Order::Title, Order::Added] {
+            let page = Page {
+                order,
+                words: Some(words),
+                ..whole(None)
+            };
+            assert_eq!(titles(&bench.shelf(mine, &page)?.cards), found, "{words}");
+            assert_eq!(bench.shelf(bench.viewer(OTHER_READER, None), &page)?.cards, Vec::new());
+        }
+    }
     assert!(held("films", V::there_are(tx, mine, Kind::Film))?);
     assert!(held("series", V::there_are(tx, mine, Kind::Series))?);
     for order in [Order::Title, Order::Added] {
@@ -115,13 +135,13 @@ where
             after = Some(next);
         }
         seen.sort();
-        assert_eq!(seen, ["Archipelago", "The Harbour", "Zebra"], "{order:?}");
+        assert_eq!(seen, ["Archipelago", "The Harbour", "Zébra"], "{order:?}");
     }
     let harbour = films.first().ok_or("the harbour is there")?;
     held("off", V::keep_off_tv(tx, READER, &harbour.work, true))?;
     let shared = on_a_shared_screen(mine);
     let there = bench.shelf(shared, &whole(Some(Kind::Film)))?.cards;
-    assert_eq!(titles(&there), ["Zebra"], "kept off the TV");
+    assert_eq!(titles(&there), ["Zébra"], "kept off the TV");
     assert_eq!(held("card", V::card(tx, shared, &harbour.work))?, None);
     assert_eq!(bench.shelf(mine, &whole(Some(Kind::Film)))?.cards.len(), 2);
     Ok(())
