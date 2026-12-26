@@ -238,7 +238,10 @@ class _Promise extends StatelessWidget {
       );
     }
     if (card.books.firstOrNull case final book?) {
-      final about = [?book.length, ?preview.fitsWords].join(' · ');
+      final about = [
+        ?helperBookTime(context, book),
+        ?preview.fitsWords,
+      ].join(' · ');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

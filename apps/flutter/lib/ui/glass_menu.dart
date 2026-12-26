@@ -39,8 +39,13 @@ Future<T?> showGlassMenu<T>(
     origin: origin,
     beside: beside,
     width: displayOf(context).mobile ? MenuLook.widthOf(context) : width,
-    builder: (_) =>
-        GlassMenuChoices(items, origin: origin, heading: heading, top: top),
+    builder: (_) => GlassMenuChoices(
+      items,
+      origin: origin,
+      heading: heading,
+      top: top,
+      atChosen: beside,
+    ),
   );
 }
 
@@ -51,8 +56,10 @@ class GlassMenuChoices<T> extends StatefulWidget {
     this.heading,
     this.choose,
     this.top = const [],
+    this.atChosen = false,
     super.key,
   });
+  final bool atChosen;
   final ValueChanged<T>? choose;
   final List<GlassMenuItem<T>?> items;
   final List<GlassMenuItem<T>> top;
@@ -106,6 +113,7 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>>
       widget.items,
       top: widget.top,
       heading: widget.heading,
+      atChosen: widget.atChosen,
       choose: pick,
       enter: (item, row) {
         item.onEnter?.call();

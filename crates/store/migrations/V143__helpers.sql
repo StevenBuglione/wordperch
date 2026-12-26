@@ -107,3 +107,7 @@ CREATE TABLE helper_server (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     off INTEGER NOT NULL DEFAULT 0 CHECK (off IN (0, 1))
 ) STRICT;
+
+-- A library's reader has a row for every book, nearly all of them unread. Helpers ask what is being read each time a
+-- front page opens, so the few with a page read are found without walking past the rest.
+CREATE INDEX catalog_progress_read ON catalog_progress(principal_id, connection_id) WHERE pages_read > 0;

@@ -44,7 +44,7 @@ class MenuPlacement extends SingleChildLayoutDelegate {
       maxHeight: !beside
           ? available.maxHeight
           : _goesUnder(constraints.maxHeight)
-          ? _under(constraints.maxHeight)
+          ? _under(constraints.maxHeight) + _apart + trigger.height
           : _over,
     );
   }

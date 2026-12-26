@@ -19220,9 +19220,14 @@
           "id": {"type": "string"},
           "title": {"type": "string"},
           "author": {"type": "string"},
-          "length": {"type": "string", "description": "How long it takes this reader, in words: \"About 2 hours\"."},
+          "length": {
+            "type": "string",
+            "description": "How long it takes this reader, in words: \"About 2 hours\". Left out for a book being read, which has what is left instead."
+          },
           "day": {"type": "string", "description": "When the helper chose it, in words: \"Yesterday\"."},
           "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100},
+          "wordsLeft": {"type": "integer"},
+          "minutesLeft": {"type": "integer"},
           "coverState": {
             "type": "string",
             "enum": ["none", "replaced", "original"],

@@ -129,13 +129,18 @@ impl<'a, S: Services> Here<'a, S> {
             let Some(book) = known.get(&id) else {
                 continue;
             };
-            let length = (book.words > 0).then(|| self.around(Around::Length(minutes(book.words, self.pace))));
+            let place = self.own.reading(&id)?;
+            let length = (place.is_none() && book.words > 0)
+                .then(|| self.around(Around::Length(minutes(book.words, self.pace))));
+            let place = place.unwrap_or_default();
             books.push(t::HelperBook {
                 title: book.title.clone(),
                 author: book.author.clone(),
                 length,
                 day,
-                progress_percent: self.own.percent(&id)?,
+                progress_percent: place.percent,
+                words_left: place.words_left,
+                minutes_left: place.minutes_left,
                 cover_state: covers.get(&id).map(|state| match state {
                     CoverState::None => t::CoverState::None,
                     CoverState::Replaced => t::CoverState::Replaced,

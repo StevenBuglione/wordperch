@@ -66,6 +66,9 @@ async fn a_kept_helper_has_a_page_a_history_and_a_way_back() {
     assert_eq!((&page["state"], &page["onTv"]), (&json!("on"), &json!(false)));
     assert_eq!(ids(&page["card"]), [ids(&seen["card"])[0]]);
     assert_eq!(page["card"]["books"][0]["day"], page["next"]);
+    let listed = shelves.done("GET", PATH, Value::Null).await["helpers"][0].take();
+    assert_eq!(listed["books"][0]["id"], page["card"]["books"][0]["id"]);
+    assert_eq!(listed["line"], page["next"]);
     assert_eq!(shelves.count("helper_run"), 0);
     assert_eq!(page["card"]["press"]["words"], "Pick another");
     assert!(page["next"].as_str().unwrap().contains("4 pm"), "{page}");
@@ -258,4 +261,37 @@ async fn helpers_are_their_readers_alone_and_move_with_their_export() {
     let back = format!("{PATH}/{}", list["helpers"][0]["id"].as_str().unwrap());
     let back = shelves.done("GET", &back, Value::Null).await;
     assert_eq!(ids(&back["card"]), ids(&pressed["card"]));
+}
+
+#[tokio::test]
+async fn a_book_being_read_says_what_is_left_and_never_its_whole_length() {
+    let shelves = Shelves::new().await;
+    let stocked = &shelves.stocked;
+    stocked.run(
+        "INSERT INTO reading_edition(id,series_id,source_sha256,text_version) VALUES('e1','persuasion','sha','wp-text-1')",
+        [],
+    );
+    stocked.run(
+        "INSERT INTO reading_resource VALUES('e1','a',?,'sha')",
+        [&"word ".repeat(1000)],
+    );
+    stocked.run(
+        "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at) VALUES(?,'e1','a',4500,1,5)",
+        [&stocked.ada],
+    );
+    let page = shelves.keep("nearly-done", json!([]), 1).await;
+    let shown = &page["card"]["books"][0];
+    assert_eq!(
+        (&shown["id"], &shown["progressPercent"]),
+        (&json!("persuasion"), &json!(90))
+    );
+    assert_eq!(shown.get("length"), None);
+    let home = shelves.done("GET", "home", Value::Null).await;
+    let card = &home["helpers"]["cards"][0]["card"]["books"][0];
+    let open = &home["featured"];
+    assert_eq!(open["id"], "persuasion");
+    assert_eq!(
+        (&card["wordsLeft"], &card["minutesLeft"]),
+        (&open["wordsLeft"], &open["minutesLeft"])
+    );
 }

@@ -6,7 +6,9 @@ import '../../data/helpers.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../device_style.dart';
 import '../front/parts.dart';
+import '../front/reading_length.dart';
 import '../front/seated_cover.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -26,10 +28,22 @@ String helperBookName(BuildContext context, HelperBook book) => [
   ?book.day,
   book.title,
   ?book.author,
-  ?book.length,
+  ?helperBookTime(context, book),
   if (book.progressPercent case final percent?)
     context.words.libraryPercentRead(percent),
 ].join(', ');
+
+String? helperBookTime(BuildContext context, HelperBook book) => switch ((
+  book.length,
+  spellMinutes(
+    context,
+    StyleScope.pace(context).minutes(book.wordsLeft, book.minutesLeft),
+  ),
+)) {
+  (final length?, _) => length,
+  (_, final left?) => context.words.libraryTimeLeft(left),
+  _ => null,
+};
 
 String helperProblem(BuildContext context, Object error) => switch (error) {
   ApiFailure(code: 'helpers_off') => context.words.helpersTurnedOff,
@@ -273,7 +287,7 @@ class HelperCovers extends StatelessWidget {
           height: 1.2,
           lines: 2,
         ),
-        if (book.length ?? book.author case final line?)
+        if (helperBookTime(context, book) ?? book.author case final line?)
           text(line, PhoneText.note.size, color: quiet(context), lines: 2),
       ],
     ),

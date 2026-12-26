@@ -113,8 +113,10 @@ class _CouchHelperState extends State<CouchHelper> {
 
   String? _under(BuildContext context, HelperBook book) =>
       switch (book.progressPercent) {
-        final percent? => context.words.libraryPercentRead(percent),
-        null => book.day ?? book.length,
+        final percent? =>
+          helperBookTime(context, book) ??
+              context.words.libraryPercentRead(percent),
+        null => book.day ?? helperBookTime(context, book) ?? book.author,
       };
 
   Widget _books(BuildContext context) {
@@ -135,7 +137,7 @@ class _CouchHelperState extends State<CouchHelper> {
             name,
             why: press == null
                 ? null
-                : [first.title, ?first.length].join(' · '),
+                : [first.title, ?helperBookTime(context, first)].join(' · '),
             under: press == null ? 24 : 40,
           ),
           CouchShelf(

@@ -41,6 +41,7 @@
     {"type":"index","name":"catalog_book_isbn13","tbl_name":"catalog_book","sql":"CREATE INDEX catalog_book_isbn13 ON catalog_book(isbn13) WHERE isbn13 IS NOT NULL"},
     {"type":"index","name":"catalog_book_title","tbl_name":"catalog_book","sql":"CREATE INDEX catalog_book_title ON catalog_book(connection_id, sort_title)"},
     {"type":"index","name":"catalog_book_work","tbl_name":"catalog_book","sql":"CREATE INDEX catalog_book_work ON catalog_book(book_id)"},
+    {"type":"index","name":"catalog_progress_read","tbl_name":"catalog_progress","sql":"CREATE INDEX catalog_progress_read ON catalog_progress(principal_id, connection_id) WHERE pages_read > 0"},
     {"type":"index","name":"catalog_series_added","tbl_name":"catalog_series","sql":"CREATE INDEX catalog_series_added ON catalog_series(connection_id, added_at)"},
     {"type":"index","name":"catalog_series_library","tbl_name":"catalog_series","sql":"CREATE INDEX catalog_series_library ON catalog_series(connection_id, library_id)"},
     {"type":"index","name":"catalog_writer_person","tbl_name":"catalog_writer","sql":"CREATE INDEX catalog_writer_person ON catalog_writer(connection_id, person_id)"},
@@ -572,6 +573,6 @@
     {"version":"139","sha256":"a3227d354a939869c573e4b79b7a1a17a7ec1117155276ad3c65b374ee0d8dcc"},
     {"version":"140","sha256":"2d42662615e82ea01acc7198cef53ef5e02038ec227ac3a7b4d06221437fa613"},
     {"version":"141","sha256":"f9bb6b46a589a108b96ea4e33102a880e3069b0e5e6b461c4f4c1ddb46617ee5"},
-    {"version":"143","sha256":"5c074103974ae87316e602bdffe3919ee41bc30cfce6dd48052191fe26aa3b3b"}
+    {"version":"143","sha256":"67c98a6809785040b17b130ff174d391e19930a0402886a6272cdd7952371ae5"}
   ]
 }

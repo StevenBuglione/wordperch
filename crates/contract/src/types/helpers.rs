@@ -89,7 +89,9 @@ pub struct HelperBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub author: Option<String>,
-    #[wire(description = "How long it takes this reader, in words: \"About 2 hours\".")]
+    #[wire(
+        description = "How long it takes this reader, in words: \"About 2 hours\". Left out for a book being read, which has what is left instead."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub length: Option<String>,
@@ -100,6 +102,12 @@ pub struct HelperBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0, maximum = 100)]
     pub progress_percent: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub words_left: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub minutes_left: Option<i64>,
     #[wire(description = "As for a book of the catalog: `none` and `replaced` ask for a drawn cover.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

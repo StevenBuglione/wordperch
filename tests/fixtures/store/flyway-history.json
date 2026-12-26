@@ -125,6 +125,6 @@
     {"installed_rank": 123, "version": "139", "description": "printed chapters", "type": "SQL", "script": "V139__printed_chapters.sql", "checksum": 804007783, "success": true},
     {"installed_rank": 124, "version": "140", "description": "chapter question", "type": "SQL", "script": "V140__chapter_question.sql", "checksum": -1649956969, "success": true},
     {"installed_rank": 125, "version": "141", "description": "films", "type": "SQL", "script": "V141__films.sql", "checksum": 1318204296, "success": true},
-    {"installed_rank": 126, "version": "143", "description": "helpers", "type": "SQL", "script": "V143__helpers.sql", "checksum": 1313628117, "success": true}
+    {"installed_rank": 126, "version": "143", "description": "helpers", "type": "SQL", "script": "V143__helpers.sql", "checksum": 1479822641, "success": true}
   ]
 }

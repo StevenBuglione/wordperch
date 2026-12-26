@@ -188,7 +188,10 @@ class SampleHelpers {
       if (!place)
         'length': i.isEven ? 'About 2 hours' : 'About 2 and a half hours',
       'day': ?day,
-      if (place) 'progressPercent': 94 - i * 5,
+      if (place) ...{
+        'progressPercent': 94 - i * 5,
+        'wordsLeft': 6000 + i * 5000,
+      },
     };
   }
 

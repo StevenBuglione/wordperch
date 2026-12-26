@@ -25,6 +25,13 @@ struct States {
     read: Read,
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Place {
+    pub(super) percent: Option<i64>,
+    pub(super) words_left: Option<i64>,
+    pub(super) minutes_left: Option<i64>,
+}
+
 pub(super) struct Collection {
     pub(super) id: String,
     pub(super) name: String,
@@ -182,11 +189,22 @@ impl<'a, S: Services> Own<'a, S> {
         Ok(self.states.get_or_init(|| States { all, read }))
     }
 
-    pub(super) fn percent(&self, book: &str) -> Result<Option<i64>> {
+    pub(super) fn reading(&self, book: &str) -> Result<Option<Place>> {
         let state = self.states()?.all.get(book);
-        Ok(state
-            .filter(|state| state.status == "reading")
-            .map(|state| i64::from(state.percent)))
+        let Some(state) = state.filter(|state| state.status == "reading") else {
+            return Ok(None);
+        };
+        if state.started_in.is_some() {
+            return Ok(Some(Place::default()));
+        }
+        let book = book.to_owned();
+        let told = S::LibraryCatalogStates::summaries(self.db, &self.reader.grant.id, std::slice::from_ref(&book))?;
+        let left = told.get(&book).filter(|told| told.checkpoint).map(|told| told.position);
+        Ok(Some(Place {
+            percent: Some(i64::from(state.percent)),
+            words_left: left.map(|left| i64::from(left.words_left)),
+            minutes_left: left.map(|left| i64::from(left.minutes_left)),
+        }))
     }
 
     pub(super) fn shelves(&self) -> Result<&[Shelf]> {

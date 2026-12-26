@@ -9,7 +9,7 @@ use wordperch_creations_api::format::{Deed, Place};
 use wordperch_creations_api::library::{Assistant, Drafted, Value};
 use wordperch_creations_api::run::{Because, Kept, Language, Ran, Screen};
 use wordperch_creations_api::{Creation, Creations as _};
-use wordperch_helpers_api::{Chosen, Ended, Helper, Helpers as _, State, Undo};
+use wordperch_helpers_api::{Chosen, Due, Ended, Helper, Helpers as _, State, Undo};
 use wordperch_store::{Connection, Error, Result, now};
 
 use super::library::Own;
@@ -215,6 +215,19 @@ impl Opened {
             .ok_or(Error::Failure("helper_not_found"))
     }
 
+    fn announced<S: Services>(
+        &self,
+        db: &Connection,
+        zone: &Zone,
+        (said, screen): (Said<'_>, Screen),
+        due: &Due,
+        mut kept: Kept,
+    ) -> Result<t::HelperCard> {
+        let then = self.here::<S>(db, zone, due.day);
+        ahead(&then, said, &due.rule, &mut kept)?;
+        then.card(said, &kept, screen)
+    }
+
     pub(super) fn page<S: Services>(&self, db: &Connection, id: &str) -> Result<t::Helper> {
         self.check::<S>(db)?;
         let helper = self.one::<S>(db, id)?;
@@ -223,7 +236,7 @@ impl Opened {
         let zone = zone::<S>(db, &helper.principal)?;
         let here = self.here::<S>(db, &zone, zone.day_of(now()));
         let lost = lost(&here.own, said);
-        let mut kept = S::Helpers::kept(db, id)?;
+        let kept = S::Helpers::kept(db, id)?;
         let (sentences, also) = here.sentences(said, &lost)?;
         let state = state(&helper, &lost);
         let due = match state {
@@ -235,9 +248,7 @@ impl Opened {
         if bare(&card)
             && let (Some(due), Some(next)) = (due, &next)
         {
-            let then = self.here::<S>(db, &zone, due.day);
-            ahead(&then, said, &due.rule, &mut kept)?;
-            card = then.card(said, &kept, self.screen(helper.on_tv))?;
+            card = self.announced::<S>(db, &zone, (said, self.screen(helper.on_tv)), &due, kept)?;
             card.books.iter_mut().for_each(|book| book.day = Some(next.clone()));
         }
         Ok(t::Helper {
@@ -258,23 +269,34 @@ impl Opened {
         })
     }
 
-    fn row<S: Services>(db: &Connection, here: &Here<'_, S>, zone: &Zone, helper: Helper) -> Result<t::HelperRow> {
+    fn row<S: Services>(
+        &self,
+        db: &Connection,
+        here: &Here<'_, S>,
+        zone: &Zone,
+        helper: Helper,
+    ) -> Result<t::HelperRow> {
         let made = Made::of::<S>(&helper)?;
         let said = made.said();
         let lost = lost(&here.own, said);
         let state = state(&helper, &lost);
         let kept = S::Helpers::kept(db, &helper.id)?;
-        let card = here.card(said, &kept, Screen::Own)?;
-        let next = || {
-            let due = S::Helpers::next(db, &helper.id)?;
-            Ok::<_, Error>(due.map(|due| here.moment(zone, due.at)))
-        };
+        let mut card = here.card(said, &kept, Screen::Own)?;
         let newest = card.books.first().map(|book| book.title.clone());
+        let due = match state {
+            t::HelperState::On if newest.is_none() => S::Helpers::next(db, &helper.id)?,
+            t::HelperState::On | t::HelperState::Paused | t::HelperState::Waiting | t::HelperState::Stopped => None,
+        };
         let line = match state {
             t::HelperState::Waiting => here.question(said, &lost)?,
             t::HelperState::Stopped | t::HelperState::Paused => None,
-            t::HelperState::On => newest.map_or_else(next, |title| Ok(Some(title)))?,
+            t::HelperState::On => newest.or_else(|| due.as_ref().map(|due| here.moment(zone, due.at))),
         };
+        if bare(&card)
+            && let Some(due) = &due
+        {
+            card = self.announced::<S>(db, zone, (said, Screen::Own), due, kept)?;
+        }
         Ok(t::HelperRow {
             state,
             line,
@@ -293,7 +315,7 @@ impl Opened {
         let zone = zone::<S>(db, principal)?;
         let here = self.here::<S>(db, &zone, zone.day_of(now()));
         let own = S::Helpers::list(db, principal)?;
-        let rows = own.into_iter().map(|helper| Self::row(db, &here, &zone, helper));
+        let rows = own.into_iter().map(|helper| self.row(db, &here, &zone, helper));
         let helpers = rows.collect::<Result<Vec<_>>>()?;
         let books = here.pictured(here.own.some(EXAMPLE_BOOKS)?)?;
         let newest = here.own.highlights(EXAMPLE_BOOKS)?;

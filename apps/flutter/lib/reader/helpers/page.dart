@@ -428,7 +428,7 @@ class _First extends StatelessWidget {
           ),
         ),
         gap(5),
-        if (book.length ?? book.author case final line?)
+        if (helperBookTime(context, book) ?? book.author case final line?)
           text(
             line,
             PhoneText.second.size,

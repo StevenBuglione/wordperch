@@ -11302,6 +11302,8 @@ final class HelperBook {
     this.length,
     this.day,
     this.progressPercent,
+    this.wordsLeft,
+    this.minutesLeft,
     this.coverState,
   });
 
@@ -11312,6 +11314,8 @@ final class HelperBook {
     length: switch (json['length']) { null => null, final v => v as String },
     day: switch (json['day']) { null => null, final v => v as String },
     progressPercent: switch (json['progressPercent']) { null => null, final v => (v as num).toInt() },
+    wordsLeft: switch (json['wordsLeft']) { null => null, final v => (v as num).toInt() },
+    minutesLeft: switch (json['minutesLeft']) { null => null, final v => (v as num).toInt() },
     coverState: switch (json['coverState']) { null => null, final v => HelperBookCoverState.fromJson(v) },
   );
 
@@ -11321,6 +11325,8 @@ final class HelperBook {
   final String? length;
   final String? day;
   final int? progressPercent;
+  final int? wordsLeft;
+  final int? minutesLeft;
   final HelperBookCoverState? coverState;
 
   Json toJson() => {
@@ -11330,6 +11336,8 @@ final class HelperBook {
     if (length != null) 'length': length!,
     if (day != null) 'day': day!,
     if (progressPercent != null) 'progressPercent': progressPercent!,
+    if (wordsLeft != null) 'wordsLeft': wordsLeft!,
+    if (minutesLeft != null) 'minutesLeft': minutesLeft!,
     if (coverState != null) 'coverState': coverState!.toJson(),
   };
 }
