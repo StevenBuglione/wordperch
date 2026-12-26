@@ -33,6 +33,8 @@ python3 tools/i18n/flutter_catalog.py --check
 (cd apps/flutter && flutter test test/front_words_test.dart)
 ```
 
+`tools/dev/flutter-review check` runs both checks first, so a missing translation stops it before any test starts.
+
 ## Adding a language
 
 Copy the English catalogs into the corresponding locale folders. Update `LANGUAGES` in both catalog tools, the generated message lookup and plural rules, `readerLocales` in the locale delegate and the [language picker](../../apps/flutter/lib/reader/i18n/language_picker.dart). Check fallback, directionality and plurals in the reader and record who reviewed the translation.
