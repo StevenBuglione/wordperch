@@ -1547,7 +1547,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           select: selectTab,
           find: findBooks,
           step: couchStep,
-          name: widget.reader.name,
           profile: () => unawaited(profile()),
           settings: () => unawaited(couchSettings()),
           activity: activity,
