@@ -84,6 +84,7 @@ class _KeptNote extends StatelessWidget {
         MaterialLocalizations.of(context).formatMediumDate(
           DateTime.fromMillisecondsSinceEpoch(note.time * 1000),
         ),
+      if (note.elsewhere) context.words.notesAnchoredElsewhere,
     ].join('  ·  '),
     run: () => read(note),
     focusNode: node(note.id),
