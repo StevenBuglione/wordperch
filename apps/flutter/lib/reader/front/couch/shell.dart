@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/tv_people.dart';
 import '../../../domain/personalization.dart';
 import '../../../kit.dart';
+import '../../../ui/couch/film_window.dart';
 import '../../../ui/couch/frame.dart';
 import '../../../ui/couch/standing.dart';
 import '../../../ui/wp_glyph.dart';
@@ -127,7 +128,8 @@ class _HomeSky extends StatelessWidget {
     listenable: session,
     builder: (_, _) => FutureBuilder(
       future: session.home,
-      builder: (_, found) => BookSky(session, found.data?.featured, veil: veil),
+      builder: (_, found) =>
+          FilmWindow(child: BookSky(session, found.data?.featured, veil: veil)),
     ),
   );
 }

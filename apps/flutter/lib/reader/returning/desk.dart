@@ -123,14 +123,23 @@ class ReturnDesk extends ChangeNotifier {
   Widget? _further(BuildContext context, Checkpoint there) {
     final r = visit.r, words = context.words;
     final section = r.edition.chapters.indexOf(there.href);
-    final chapter = section < 0
-        ? null
-        : chapterNumber(r, (section, there.offset));
-    if (chapter == null) return null;
-    return QuietCapsule(switch (there.device) {
-      final device? => words.catchUpFurtherNamed(chapter, device),
-      null => words.catchUpFurther(chapter),
-    }, tap: () => unawaited(_go(context)));
+    if (section < 0) return null;
+    final place = (section, there.offset), device = there.device;
+    void go() => unawaited(_go(context));
+    if (chapterHeard(r, place) case final number?) {
+      return QuietCapsule(
+        device == null
+            ? words.catchUpFurther(number)
+            : words.catchUpFurtherNamed(number, device),
+        tap: go,
+      );
+    }
+    return QuietCapsule(
+      device == null
+          ? words.catchUpElsewhere
+          : words.catchUpElsewhereNamed(device),
+      tap: go,
+    );
   }
 
   Future<void> _go(BuildContext context) async {

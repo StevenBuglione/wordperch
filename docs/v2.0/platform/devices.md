@@ -40,6 +40,12 @@ A TV keeps the people who have read on it. **Who's reading?** opens from the nam
 
 A turn renews the 30 days of that person's sign-in. `TvPeople` in `lib/data/tv_people.dart` has the client rules.
 
+## Work without a request
+
+Phone notifications, automations, lending and AI tools open a reader's library without a sign-in to check. They open the same libraries as the app: the server's Kavita, folders, the reader's own library and any linked server, each only if the reader has it. The age limit, hidden libraries and permissions are the same too. While a library doesn't answer, the last age limit it gave still applies to the others, in the app as well.
+
+A push registration ends when its device signs out, when its sign-in expires, or when the reader is gone or turned off. It also ends when the app hasn't renewed it for 60 days or when 20 deliveries in a row failed. A library that can't be opened just now never ends one. The server waits and tries again.
+
 ## A new sign-in
 
 The reader's other devices get an inbox notice and a push message. **It isn't me** signs the new device out. The first sign-in of an account, a repeated sign-in in the same browser and a paired TV aren't announced. These notices ignore quiet hours and the notification topics, but not the switch that turns notifications off for the whole device.

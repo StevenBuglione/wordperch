@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/cover_size.dart';
 import '../../ui/cover_colors.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/tones.dart';
@@ -50,7 +51,9 @@ class _BookTintState extends State<BookTint> {
   Future<void> load() async {
     final current = ++request;
     final id = widget.book;
-    final cover = id == null ? null : await widget.session.cover(id);
+    final cover = id == null
+        ? null
+        : await widget.session.cover(id, CoverSize.tint);
     if (!mounted || current != request) return;
     if (cover == null) return setState(() => colors = _plain);
     final stream = cover.resolve(ImageConfiguration.empty);

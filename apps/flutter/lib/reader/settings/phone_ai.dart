@@ -179,6 +179,14 @@ class _ModelsState extends State<_Models> {
           key: const ValueKey(PhoneSetting.keepNotes),
           detail: w.phoneKeepNotesNote,
         ),
+      if (state != null && usable && state.settings.keepNotes)
+        SettingsSwitch(
+          w.phoneAskAboutChapters,
+          state.settings.askAboutChapters ?? true,
+          busy ? null : (on) => save(state, {'askAboutChapters': on}),
+          key: const ValueKey(PhoneSetting.askAboutChapters),
+          detail: w.phoneAskAboutChaptersNote,
+        ),
     ], footer: usable ? w.phoneModelNote : null);
   }
 }

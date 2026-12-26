@@ -85,6 +85,21 @@ class CouchGlow extends ChangeNotifier {
   }
 }
 
+class FilmShare extends ValueNotifier<double> {
+  FilmShare() : super(0);
+  bool _gone = false;
+
+  void clear() {
+    if (!_gone) value = 0;
+  }
+
+  @override
+  void dispose() {
+    _gone = true;
+    super.dispose();
+  }
+}
+
 class CouchStage extends StatefulWidget {
   const CouchStage({required this.child, super.key});
   final Widget child;
@@ -95,6 +110,9 @@ class CouchStage extends StatefulWidget {
   static CouchGlow? glowOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<_StageScope>()?.stage.glow;
 
+  static FilmShare? filmOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_StageScope>()?.stage.film;
+
   @override
   State<CouchStage> createState() => CouchStageState();
 }
@@ -102,6 +120,7 @@ class CouchStage extends StatefulWidget {
 class CouchStageState extends State<CouchStage>
     with SingleTickerProviderStateMixin {
   final glow = CouchGlow();
+  final film = FilmShare();
   late final StreamSubscription<void> _watch;
   late final AnimationController _change = AnimationController(
     vsync: this,
@@ -129,6 +148,7 @@ class CouchStageState extends State<CouchStage>
     Heading.end();
     unawaited(_watch.cancel());
     _change.dispose();
+    film.dispose();
     glow.dispose();
     super.dispose();
   }

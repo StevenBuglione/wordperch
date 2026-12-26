@@ -371,6 +371,21 @@ pub(crate) const BUILT: &[Allowed] = &[
         "prepared",
         "crates/telemetry/schema.sql, which this check applies to its own database first",
     ),
+    allow(
+        "crates/video/src/links.rs",
+        "films",
+        "a helper given whole statements: its callers' texts are constants of the same file",
+    ),
+    allow(
+        "crates/video/src/links.rs",
+        "of",
+        "one text of constants: the film's columns and its two counts",
+    ),
+    allow(
+        "crates/video/src/links.rs",
+        "works_of",
+        "the condition is one of two constants, by whether a book or a series is asked for",
+    ),
 ];
 
 pub(crate) const REPLANNED: &[Allowed] = &[allow(

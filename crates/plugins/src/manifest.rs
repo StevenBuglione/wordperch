@@ -14,6 +14,8 @@ mod harness {
 }
 #[path = "../../../plugins/sdk/rust/src/manifest/music.rs"]
 mod music;
+#[path = "../../../plugins/sdk/rust/src/manifest/video.rs"]
+mod video;
 mod voice {
     pub(super) use wordperch_harness_api::{MODEL_SETTING, VoiceSpec};
 }
@@ -23,10 +25,11 @@ pub use wordperch_harness_api::{HarnessSpec, MODEL_SETTING, VoiceSpec};
 pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Turn};
 pub use facts::{BOOK_FIELDS, FactsAbout, FactsKey, FactsSpec, PERSON_FIELDS, identifier_kind};
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
+pub use video::{DRAFT, VideoSpec, VideoWay};
 
 pub use declared::{
-    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FACTS, FOLDERS, FoldersSpec,
-    KeyHeader, KeyUse, LIBRARY, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
+    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DRAFTS, DataUse, Declared, FACTS, FOLDERS, FoldersSpec,
+    KeyHeader, KeyUse, LIBRARY, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VIDEO, VOICE_AGENT,
     network_host,
 };
 
@@ -106,6 +109,8 @@ pub struct Manifest {
     pub backup_storage: Option<BackupStorageSpec>,
     #[serde(default)]
     pub facts: Option<FactsSpec>,
+    #[serde(default)]
+    pub video: Option<VideoSpec>,
     #[serde(default)]
     pub main: Option<serde_json::Value>,
 }
@@ -217,6 +222,7 @@ impl Manifest {
             folders: self.folders.as_ref(),
             backup_storage: self.backup_storage.as_ref(),
             facts: self.facts.as_ref(),
+            video: self.video.as_ref(),
             settings,
         }
     }

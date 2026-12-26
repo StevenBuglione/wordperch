@@ -18,6 +18,7 @@ import 'library_session.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
 import 'wide/column.dart';
+import 'wide/library.dart';
 
 double libraryInset(BuildContext context) {
   final d = displayOf(context);
@@ -97,13 +98,16 @@ class CoverGrid extends StatelessWidget {
           final width = box.crossAxisExtent;
           if (width == lastWidth && grid != null) return grid!;
           lastWidth = width;
-          final columns = math.min(
-            d.columns,
-            math.max(
-              1,
-              ((width + spacing) / ((d.mobile ? 82 : 116) + spacing)).floor(),
-            ),
-          );
+          final columns = d.roomy
+              ? WideLibrary.across(width)
+              : math.min(
+                  d.columns,
+                  math.max(
+                    1,
+                    ((width + spacing) / ((d.mobile ? 82 : 116) + spacing))
+                        .floor(),
+                  ),
+                );
           final h = (width - (columns - 1) * spacing) / columns / .68;
           return grid = SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

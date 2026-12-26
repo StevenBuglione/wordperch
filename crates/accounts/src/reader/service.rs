@@ -31,6 +31,10 @@ impl wordperch_accounts_api::reader::Reader<Sqlite> for crate::Accounts {
         super::source_for(db, grant, now)
     }
     #[inline]
+    fn still_a_reader(db: &Connection, reader: &str) -> Result<bool> {
+        super::still_a_reader(db, reader)
+    }
+    #[inline]
     fn active_connection(db: &Connection) -> Result<Option<String>> {
         super::active_connection(db)
     }

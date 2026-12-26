@@ -23,6 +23,7 @@ class MarketIcon extends StatelessWidget {
     's3_storage' => (Icons.cloud_outlined, const Color(0xff2f80ed)),
     'voice_service' => (Icons.mic_none, const Color(0xff8b5cf6)),
     'music' => (Icons.music_note, const Color(0xffef3261)),
+    'film' => (Icons.movie_outlined, const Color(0xff5e5ce6)),
     'voice' => (Icons.graphic_eq, const Color(0xffef3261)),
     _ => (Icons.extension_outlined, const Color(0xff00a5b9)),
   };

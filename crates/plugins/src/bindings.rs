@@ -108,6 +108,25 @@ pub mod music_destinations {
     });
 }
 
+pub mod video {
+    wasmtime::component::bindgen!({
+        world: "video-host",
+        path: "../../plugins/draft",
+        exports: { default: async },
+    });
+}
+
+pub mod video_file {
+    wasmtime::component::bindgen!({
+        world: "video-file-host",
+        path: "../../plugins/draft",
+        exports: { default: async },
+        with: {
+            "wordperch:draft/video-types": super::video::wordperch::draft::video_types,
+        },
+    });
+}
+
 pub mod folders {
     wasmtime::component::bindgen!({
         world: "folders-host",

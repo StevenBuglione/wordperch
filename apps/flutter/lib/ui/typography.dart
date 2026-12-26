@@ -82,43 +82,69 @@ Widget text(
   TextAlign? align,
   PhoneText? phone,
 }) => Builder(
-  builder: (context) {
-    final mobile = displayOf(context).mobile;
-    final shown = phone != null && mobile ? phone.size : size;
-    final named = label && mobile;
-    final strong =
-        weight ??
-        (!named
-            ? null
-            : shown < 22
-            ? FontWeight.w600
-            : FontWeight.w700);
-    final boldText = MediaQuery.maybeOf(context)?.boldText == true;
-    return Text(
-      title,
-      style: type(
-        shown,
-        book: book || label && !mobile,
-        optical: optical || mobile || Tones.of(context) == Tones.phoneDark,
-        bold: bold || boldText,
-        color: Tones.paint(context, color),
-        height: height,
-        tracking: named && tracking == 0
-            ? -shown * (shown < 22 ? .02 : .03)
-            : tracking,
-        weight: boldText && (strong?.value ?? 400) < 600
-            ? FontWeight.w600
-            : strong,
-      ),
-      maxLines: lines,
-      textAlign: align,
-      overflow: lines == null ? null : TextOverflow.ellipsis,
-    );
-  },
+  builder: (context) => Text(
+    title,
+    style: typeOn(
+      context,
+      size,
+      book: book,
+      label: label,
+      bold: bold,
+      tracking: tracking,
+      weight: weight,
+      color: color,
+      height: height,
+      optical: optical,
+      phone: phone,
+    ),
+    maxLines: lines,
+    textAlign: align,
+    overflow: lines == null ? null : TextOverflow.ellipsis,
+  ),
 );
 
+TextStyle typeOn(
+  BuildContext context,
+  double size, {
+  bool book = false,
+  bool label = false,
+  bool bold = false,
+  double tracking = 0,
+  FontWeight? weight,
+  Color color = white,
+  double height = 1.26,
+  bool optical = false,
+  PhoneText? phone,
+}) {
+  final mobile = displayOf(context).mobile;
+  final shown = phone != null && mobile ? phone.size : size;
+  final named = label && mobile;
+  final strong =
+      weight ??
+      (!named
+          ? null
+          : shown < 22
+          ? FontWeight.w600
+          : FontWeight.w700);
+  final boldText = MediaQuery.maybeOf(context)?.boldText == true;
+  return type(
+    shown,
+    book: book || label && !mobile,
+    optical: optical || mobile || Tones.of(context) == Tones.phoneDark,
+    bold: bold || boldText,
+    color: Tones.paint(context, color),
+    height: height,
+    tracking: named && tracking == 0
+        ? -shown * (shown < 22 ? .02 : .03)
+        : tracking,
+    weight: boldText && (strong?.value ?? 400) < 600 ? FontWeight.w600 : strong,
+  );
+}
+
 class BarTitle extends StatelessWidget {
-  const BarTitle(this.child, {this.most = 1.35, super.key});
+  const BarTitle(this.child, {this.most = usual, super.key});
+
+  static const usual = 1.35;
   final Widget child;
   final double most;
 

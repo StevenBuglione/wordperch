@@ -1,0 +1,23 @@
+{
+  "id": "wordperch-video-files",
+  "name": "Video files",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 4,
+  "description": "Finds the films, series and trailers in the folders you choose on your server. It only reads their names, and nothing leaves your server.",
+  "author": "WordPerch",
+  "permissions": ["folders:read", "storage"],
+  "provides": [{ "contract": "video", "version": 1 }],
+  "folders": {
+    "label": "Video folders",
+    "help": "Choose folders with MP4, M4V, MOV, WebM or MKV files, such as Tide (2020)/Tide (2020).mp4. A file called trailer.mp4 beside a film is its trailer."
+  },
+  "video": { "ways": ["FILE"] },
+  "data": {
+    "sends": "Nothing",
+    "to": "Nowhere. Your videos stay on your server",
+    "kept": "A list of your videos, on your server",
+    "paidBy": "NOBODY",
+    "signIn": "NONE"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "hello-video",
+  "name": "Hello Video",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 4,
+  "description": "WordPerch's own sample for video, which isn't part of the plugin API yet: it lists the films and trailers in the folders you choose.",
+  "author": "WordPerch",
+  "permissions": ["folders:read", "storage"],
+  "provides": [{ "contract": "video", "version": 1 }],
+  "folders": { "label": "Film folders", "help": "Choose folders with MP4 files in them." },
+  "video": { "ways": ["FILE"] },
+  "data": {
+    "sends": "Nothing",
+    "to": "Nowhere. Your films stay on your server",
+    "kept": "A list of your films, on your server",
+    "paidBy": "NOBODY",
+    "signIn": "NONE"
+  }
+}

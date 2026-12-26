@@ -1,0 +1,25 @@
+[package]
+name = "wordperch-video"
+description = "The video domain."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+serde_json.workspace = true
+wordperch-video-api = { path = "../video-api" }
+wordperch-store = { path = "../store" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
+wordperch-video-api = { path = "../video-api", features = ["contract"] }

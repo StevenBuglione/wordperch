@@ -138,6 +138,9 @@ Future<void> openOwnerLibraries(BuildContext context, LibrarySession session) =>
 Future<void> openOwnerPlugins(BuildContext context, LibrarySession session) =>
     _openOwner(context, session, OwnerPlace.plugins);
 
+Future<void> openOwnerVideo(BuildContext context, LibrarySession session) =>
+    _openOwner(context, session, OwnerPlace.video);
+
 Future<void> _openOwner(
   BuildContext context,
   LibrarySession session,

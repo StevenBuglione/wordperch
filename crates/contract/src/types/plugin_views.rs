@@ -61,3 +61,9 @@ pub enum ViewActionInputSlot {
     #[serde(rename = "reader")]
     Reader,
 }
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<PluginViewOut>();
+    registry.include::<PluginViews>();
+    registry.include::<ViewActionInput>();
+}

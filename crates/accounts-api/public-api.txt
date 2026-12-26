@@ -85,6 +85,7 @@ contract::sessions::fn a_key_is_created_used_and_revoked < 'c , D , A > (tx : & 
 contract::sessions::fn a_person_is_known_by_their_session_until_it_ends < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : OutsideIdentity < D > + Reader < D > + Standing < D > ,
 contract::sessions::fn a_reader_session_grants_its_reader_until_sign_out < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Reader < D > + OutsideIdentity < D > ,
 contract::sessions::fn an_invitation_needs_an_owner_session < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Owner < D > + Common < D > + Local < D > + Standing < D > ,
+contract::sessions::fn work_without_a_session_opens_only_a_current_readers_libraries < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Reader < D > + Upstream < D > ,
 devices::# [derive (Debug , Clone , Copy , Default)] pub struct Agent < 'a > { pub kind : Option < & 'a str > , pub name : Option < & 'a str > , pub user_agent : Option < & 'a str > , }
 devices::# [derive (Debug , Clone , Copy , PartialEq , Eq , Default)] pub enum Kind { # [default] Unknown , Phone , Tablet , Browser , Tv , }
 devices::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Session { SignedIn , SignedOut , SignedOutRemotely , }
@@ -372,6 +373,7 @@ reader::trait Reader< D : Db >::fn sign_out (db : & D :: Tx < '_ > , token : & s
 reader::trait Reader< D : Db >::fn signed_in (store : & D :: Store , token : Option < & str > , display : bool , now : i64) -> Result < Grant , D :: Failure >
 reader::trait Reader< D : Db >::fn source_for (db : & D :: Conn , grant : & Grant , now : i64) -> Result < Option < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn sources (db : & D :: Conn , grant : & Grant , now : i64) -> Result < Vec < String > , D :: Failure >
+reader::trait Reader< D : Db >::fn still_a_reader (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
 reader::trait Reader< D : Db >::fn still_current (db : & D :: Conn , grant : & Grant , connection : & str , now : i64) -> Result < bool , D :: Failure >
 reading_apps::# [derive (Clone , Serialize)] pub struct Created { pub password : Password , pub secret : String , }
 reading_apps::# [derive (Debug , Clone , Copy)] pub struct Fetch < 'a > { pub principal : & 'a str , pub password : & 'a str , pub book : & 'a str , pub title : & 'a str , }
@@ -420,6 +422,7 @@ upstream::trait Upstream< D : Db >::fn of_grant (db : & D :: Conn , grant : & cr
 upstream::trait Upstream< D : Db >::fn reject_member (tx : & D :: Tx < '_ > , connection : & str , linked : & Linked , now : i64) -> Result < () , D :: Failure >
 upstream::trait Upstream< D : Db >::fn scheduled (db : & D :: Conn , reader : & str , connection : & str) -> Result < Linked , D :: Failure >
 upstream::trait Upstream< D : Db >::fn scoped_sections (allowed : Option < & [String] > , connection : & str , sections : & [String]) -> Vec < String >
+upstream::trait Upstream< D : Db >::fn sources_of (db : & D :: Conn , reader : & str , now : i64) -> Result < Vec < String > , D :: Failure >
 upstream::trait Upstream< D : Db >::fn still_current (db : & D :: Conn , linked : & Linked , connection : & str) -> Result < bool , D :: Failure >
 vault::# [derive (Clone , Copy)] pub struct Entry < 'a > { pub slot : CredentialSlot < 'a > , pub secret : & 'a str , pub label : Option < & 'a str > , }
 vault::# [derive (Clone , Copy)] pub struct Swap < 'a > { pub expected : & 'a str , pub secret : & 'a str , }

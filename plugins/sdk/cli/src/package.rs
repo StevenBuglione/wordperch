@@ -38,6 +38,9 @@ pub const EXPORTS: [&str; 7] = [
     "schedules",
 ];
 
+pub const DRAFT_VERSION: &str = "0.1.0";
+pub const DRAFT_TYPES: &str = "video-types";
+
 const HARNESS: &str = "harness";
 const MODULE: [u8; 8] = *b"\0asm\x01\0\0\0";
 const COMPONENT: [u8; 8] = *b"\0asm\x0d\0\x01\0";
@@ -56,6 +59,10 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 
 fn interface(name: &str) -> String {
     format!("{PACKAGE}/{name}@{VERSION}")
+}
+
+fn draft(name: &str) -> String {
+    format!("{}/{name}@{DRAFT_VERSION}", manifest::DRAFT)
 }
 
 #[derive(Debug, Default)]
@@ -126,11 +133,8 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
         found.report.problems.extend(problems);
         return found;
     }
-    for name in &found.imports {
-        if let Some(problem) = import_problem(name, fixture) {
-            found.report.problems.push(problem);
-        }
-    }
+    let refused = import_problems(&found, fixture);
+    found.report.problems.extend(refused);
     let missing = EXPORTS
         .map(interface)
         .into_iter()
@@ -139,6 +143,7 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
     let missing: Vec<String> = missing.collect();
     found.report.problems.extend(missing);
     let mut unmet = music_problems(&found);
+    unmet.extend(video_problems(&found));
     unmet.extend(storage_problem(&found));
     unmet.extend(facts_problem(&found));
     found.report.problems.extend(unmet);
@@ -147,6 +152,17 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
         found.report.advice.extend(advice);
     }
     found
+}
+
+fn import_problems(found: &Inspection, fixture: bool) -> Vec<String> {
+    let drafts = found.manifest.as_ref().is_some_and(|manifest| manifest.video.is_some());
+    let types = draft(DRAFT_TYPES);
+    found
+        .imports
+        .iter()
+        .filter(|name| !(drafts && **name == types))
+        .filter_map(|name| import_problem(name, fixture))
+        .collect()
 }
 
 fn music_problems(found: &Inspection) -> Vec<String> {
@@ -158,6 +174,20 @@ fn music_problems(found: &Inspection) -> Vec<String> {
         .map(|name| {
             format!(
                 "plugin.json declares music the component can't play: it doesn't export {name}. Name every part in export!, such as export!(MyMusic, music, stream)."
+            )
+        })
+        .collect()
+}
+
+fn video_problems(found: &Inspection) -> Vec<String> {
+    let video = found.manifest.iter().filter_map(|manifest| manifest.video.as_ref());
+    video
+        .flat_map(manifest::VideoSpec::interfaces)
+        .map(draft)
+        .filter(|name| !found.exports.contains(name))
+        .map(|name| {
+            format!(
+                "plugin.json declares video the component can't play: it doesn't export {name}. Name every part in export!, such as export!(MyFilms, video, file)."
             )
         })
         .collect()

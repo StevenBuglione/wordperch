@@ -69,6 +69,15 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         &["music_track", "music_playlist", "music_playlist_entry"],
     ),
     (
+        "what the video plugins listed, asked for again",
+        &[
+            "video_items",
+            "video_item_identifiers",
+            "video_versions",
+            "screen_copies",
+        ],
+    ),
+    (
         "an index a plugin keeps, which it can always make again",
         &["plugin_record"],
     ),

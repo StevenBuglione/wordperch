@@ -8,6 +8,7 @@ import '../../data/reading_settings.dart';
 import '../../domain/read_share.dart';
 import '../../domain/reading_pace.dart';
 import '../../kit.dart';
+import '../../ui/cut_words.dart';
 import '../chapter_name.dart';
 import '../chapter_reading.dart';
 import '../grown_from.dart';
@@ -254,6 +255,13 @@ class _PlacePillState extends State<PlacePill> {
   Widget _two(BuildContext context, String? left) {
     final chapter = chapterShort(context.words, r);
     final ink = Tones.of(context).ink;
+    final title = type(
+      PhoneText.note.size,
+      weight: FontWeight.w600,
+      height: _line,
+      tracking: -.1,
+      color: ink,
+    );
     final under = type(
       PhoneText.note.size,
       height: _line,
@@ -265,30 +273,36 @@ class _PlacePillState extends State<PlacePill> {
         constraints: const BoxConstraints(minHeight: QuietCapsule.reach),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: _side, vertical: 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                widget.book.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: type(
-                  PhoneText.note.size,
-                  weight: FontWeight.w600,
-                  height: _line,
-                  tracking: -.1,
-                  color: ink,
-                ),
-              ),
-              if (chapter != null || left != null)
-                _under(context, chapter, left, under),
-            ],
+          child: Builder(
+            builder: (context) => Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _cut(context, widget.book.title, title, _room(context)),
+                if (chapter != null || left != null)
+                  _under(context, chapter, left, under),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  double _room(BuildContext context) =>
+      CornerRoom.of(context).topWidth - 2 * _side;
+
+  Widget _cut(
+    BuildContext context,
+    String words,
+    TextStyle style,
+    double room,
+  ) => Text(
+    CutWords.on(context, words, style, lines: 1, room: room),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: style,
+  );
 
   Widget _under(
     BuildContext context,
@@ -303,21 +317,22 @@ class _PlacePillState extends State<PlacePill> {
     if (chapter == null || left == null || chapterSaid(r) != null) {
       return whole([?chapter, ?left].join(' · '));
     }
-    final room = CornerRoom.of(context).topWidth - 2 * _side;
+    final room = _room(context), rest = ' · $left';
+    final painter = TextPainter(
+      text: TextSpan(text: rest, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final taken = math.min(painter.width, room * .72);
+    painter.dispose();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Flexible(
-          child: Text(
-            chapter,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style,
-          ),
-        ),
+        Flexible(child: _cut(context, chapter, style, room - taken - 1)),
         ConstrainedBox(
           constraints: BoxConstraints(maxWidth: room * .72),
-          child: whole(' · $left'),
+          child: whole(rest),
         ),
       ],
     );

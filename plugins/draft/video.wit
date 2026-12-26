@@ -1,0 +1,85 @@
+/// Interfaces that aren't part of the plugin API yet. They may change with any version of WordPerch, so only WordPerch's
+/// own plugins can use them. docs/v2.0/platform/video.md has the whole design.
+package wordperch:draft@0.1.0;
+
+interface video-types {
+    /// Such as kind `imdb` and value `tt0000001`. The kinds are `imdb`, `tmdb`, `tvdb` and `wikidata`.
+    record identifier { kind: string, value: string }
+
+    enum kind { film, series, season, episode, collection, clip }
+    enum clip-kind { trailer, teaser, featurette, interview, behind-the-scenes, deleted-scene, other }
+
+    /// One copy of an item, such as its 4K file. `way` is a name from the manifest. A server ignores one it doesn't know.
+    record version { id: string, name: option<string>, way: string }
+
+    record item {
+        /// The plugin's own, at most 500 characters. It stays the same when the file moves or is replaced.
+        id: string,
+        /// Changes when anything else about the item does, including where one of its files is.
+        revision: string,
+        kind: kind,
+        title: string,
+        sort-title: option<string>,
+        /// The series of a season, the season of an episode, whatever a clip belongs to.
+        parent: option<string>,
+        /// The season's or episode's number. 0 is for specials.
+        number: option<u32>,
+        /// The last number, for a file that holds several episodes.
+        number-end: option<u32>,
+        clip: option<clip-kind>,
+        year: option<u16>,
+        added-at: option<s64>,
+        /// A folder or library the admin can allow or refuse for each reader.
+        section: option<string>,
+        identifiers: list<identifier>,
+        /// In whole years. None when it isn't known, which is never the same as 0.
+        minimum-age: option<u8>,
+        /// Empty for a series, season or collection, and for a film with only a trailer.
+        versions: list<version>,
+    }
+
+    record section { id: string, name: string }
+
+    /// A file in one of the folders the owner chose, as `folders` names it.
+    record file-place { folder: string, path: string, stamp: string }
+
+    variant video-failure {
+        not-signed-in,
+        not-found,
+        not-allowed,
+        /// The reason, for the owner's log.
+        cannot-play(string),
+        busy(option<u32>),
+        unreachable,
+        failed(string),
+    }
+}
+
+interface video {
+    use video-types.{item, section, video-failure};
+
+    record listed { id: string, revision: string }
+    record listing { rows: list<listed>, after: option<string> }
+
+    sections: func() -> result<list<section>, video-failure>;
+
+    /// Everything the source has, in any steady order, at most 1,000 a page. Clips are listed too.
+    catalogue: func(after: option<string>) -> result<listing, video-failure>;
+
+    /// At most 100 ids. One that is gone is left out.
+    items: func(ids: list<string>) -> result<list<item>, video-failure>;
+}
+
+/// FILE. WordPerch opens the file itself. It asks while it brings its own list up to date, so a plugin never learns what
+/// is played.
+interface video-file {
+    use video-types.{file-place, video-failure};
+    file: func(item: string, version: string) -> result<file-place, video-failure>;
+}
+
+world video-plugin { export video; }
+world video-file-plugin { export video-file; }
+
+/// The same exports from the host's side.
+world video-host { export video; }
+world video-file-host { export video-file; }

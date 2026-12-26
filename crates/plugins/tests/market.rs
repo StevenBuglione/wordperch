@@ -28,6 +28,7 @@ use wordperch_testkit::registry::{Artifact, Entry, Registry, Serving, Signing};
 
 const CLAUDE: &str = "wordperch-claude";
 const FILES: &str = "wordperch-music-files";
+const FILMS: &str = "wordperch-video-files";
 const KIND: PluginUpdateKind = PluginUpdateKind::Plugin;
 
 fn repository() -> PathBuf {
@@ -172,6 +173,7 @@ async fn the_marketplace_works_with_nothing_to_paste_and_nothing_installed() {
             ("openlibrary", MarketplaceCategory::BookDetails, MarketplaceState::Get),
             ("wikipedia", MarketplaceCategory::BookDetails, MarketplaceState::Get),
             (FILES, MarketplaceCategory::Other, MarketplaceState::Get),
+            (FILMS, MarketplaceCategory::Other, MarketplaceState::Get),
             (KAVITA, MarketplaceCategory::Libraries, MarketplaceState::Get),
             (S3_STORAGE, MarketplaceCategory::Other, MarketplaceState::Get),
             (VOICE_SERVICE, MarketplaceCategory::Voices, MarketplaceState::Get),

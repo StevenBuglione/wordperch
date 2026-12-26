@@ -96,4 +96,26 @@ void main() {
       expect(await kept(), isTrue);
     });
   });
+
+  testWidgets('questions about chapters are on until they are turned off, and '
+      'leave with the notes', (tester) async {
+    await PhoneTour.run(tester, screen: _phone, (tour) async {
+      Future<bool?> asks() async {
+        final reader = tour.session.reader.id;
+        final now = await ReadingModels(tour.api, reader).read();
+        return now.settings.askAboutChapters;
+      }
+
+      const name = 'Ask me about a chapter';
+      await tour.visit(['settings']);
+      await tour.tap('AI & voice');
+      expect(await asks(), isNull);
+      await tour.tap(name);
+      expect(await asks(), isFalse);
+      await tour.tap(name);
+      expect(await asks(), isTrue);
+      await tour.tap('Keep my notes for me');
+      expect(find.text(name), findsNothing);
+    });
+  });
 }

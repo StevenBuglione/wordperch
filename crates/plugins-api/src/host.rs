@@ -8,6 +8,7 @@ use wordperch_core::db::Db;
 use wordperch_music_api::Source;
 use wordperch_sources_api::source::Source as FactSource;
 use wordperch_speech_api::Speaker;
+use wordperch_video_api::Source as VideoSource;
 pub use wordperch_voice_api::{Dial, Line, Payer, Pending as VoicePending, Plugged, VoiceFormat};
 
 use crate::folders::{Lent, Overview};
@@ -61,6 +62,13 @@ pub struct PluginPlayer {
     pub destination: String,
     pub data: Option<PluginData>,
     pub source: Arc<dyn Source>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PluginVideo {
+    pub id: String,
+    pub name: String,
+    pub source: Arc<dyn VideoSource>,
 }
 
 pub type NextChange = std::pin::Pin<Box<dyn Future<Output = Option<u64>> + Send>>;
@@ -139,6 +147,8 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn speakers(&self) -> Vec<PluginSpeaker>;
 
     fn music(&self, reader: &str) -> Vec<PluginPlayer>;
+
+    fn video(&self) -> Vec<PluginVideo>;
 
     fn backup_storage(&self, id: &str, place: &Place) -> Result<Arc<dyn Storage>, Failure>;
 

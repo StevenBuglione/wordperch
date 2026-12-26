@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use wordperch_plugins_api::host::{Host as _, Plugged, PluginPlayer, PluginSpeaker, VOICE_SERVICE, VoiceFormat};
+use wordperch_plugins_api::host::{
+    Host as _, Plugged, PluginPlayer, PluginSpeaker, PluginVideo, VOICE_SERVICE, VoiceFormat,
+};
 use wordperch_plugins_api::registry::Registries as _;
 
 use super::blocking;
@@ -31,6 +33,20 @@ pub(in crate::api) async fn music<S: Services>(
     let gate = blocking(move || registries.gate(reader.is_none(), reader.as_deref())).await?;
     players.retain(|player| gate.serves(&player.id));
     Ok(players)
+}
+
+pub(in crate::api) async fn video<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: Option<&str>,
+) -> Result<Vec<PluginVideo>, Stop> {
+    let Some(plugins) = api.running_plugins().await else {
+        return Ok(Vec::new());
+    };
+    let mut found = plugins.host.video();
+    let (registries, reader) = (plugins.registries.clone(), reader.map(str::to_owned));
+    let gate = blocking(move || registries.gate(reader.is_none(), reader.as_deref())).await?;
+    found.retain(|plugin| gate.serves(&plugin.id));
+    Ok(found)
 }
 
 pub(in crate::api) async fn voices<S: Services>(api: &Arc<Api<S>>, reader: Option<&str>) -> Result<Vec<Plugged>, Stop> {

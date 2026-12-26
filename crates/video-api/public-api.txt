@@ -1,0 +1,18 @@
+contract::const BOOK: & str
+contract::const CONNECTION: & str
+contract::const OTHER_BOOK: & str
+contract::const OTHER_READER: & str
+contract::const READER: & str
+contract::const SERIES: & str
+contract::fn a_link_stays_and_finds_the_trailer_again < D : Db , V : Lab < D > > (tx : & D :: Tx < '_ >) -> Result < () , String > where D :: Failure : Debug , for < 'c > D :: Tx < 'c > : Deref < Target = D :: Conn > ,
+contract::fn a_list_changes_only_what_changed < D : Db , V : Lab < D > > (tx : & D :: Tx < '_ >) -> Result < () , String > where D :: Failure : Debug , for < 'c > D :: Tx < 'c > : Deref < Target = D :: Conn > ,
+contract::fn a_series_link_covers_its_books_until_it_is_removed < D : Db , V : Lab < D > > (tx : & D :: Tx < '_ >) -> Result < () , String > where D :: Failure : Debug , for < 'c > D :: Tx < 'c > : Deref < Target = D :: Conn > ,
+contract::fn an_identifier_joins_and_a_name_alone_only_suggests < D : Db , V : Lab < D > > (tx : & D :: Tx < '_ >) -> Result < () , String > where D :: Failure : Debug , for < 'c > D :: Tx < 'c > : Deref < Target = D :: Conn > ,
+contract::fn only_who_may_watch_is_shown_a_trailer < D : Db , V : Lab < D > > (tx : & D :: Tx < '_ >) -> Result < () , String > where D :: Failure : Debug , for < 'c > D :: Tx < 'c > : Deref < Target = D :: Conn > ,
+contract::pub use shelf :: Lab ;
+macro video_contract
+pub use access :: Access ;
+pub use index :: { Changes , Entry , Index } ;
+pub use links :: { Film , Found , Identity , Link , Links , Named , Relation , Saved , Subject , Wanted } ;
+pub use source :: { ClipKind , Failure , File , FilePlace , Format , IDENTIFIERS , Identifier , Item , Kind , LONGEST_ID , LONGEST_TITLE , Listed , Listing , MOST_ITEMS , MOST_LISTED , MOST_OF_A_SOURCE , NAME , Opened , Pending , Section , Source , Version , } ;
+pub use trailers :: { Ages , GROWN_UP , Shown , Trailer , Trailers , Viewer , WithTrailer } ;
