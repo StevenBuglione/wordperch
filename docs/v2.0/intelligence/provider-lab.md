@@ -17,7 +17,97 @@ Automated tests never sign in with a real account, read a kept lab profile or re
 
 Live labs are manual. Each run needs the owner's approval and runs outside the test tasks, by hand, from the commands on this page. Never start a lab from a test, a Git hook or CI.
 
-The server-backed live labs (the Claude reader lab and `intelligence-lab`'s `openrouter-server` and `openrouter-recap`) are not part of the current server. A new live run against the server needs a lab built for it first. `intelligence-lab claude-console`, `antigravity` and `desktop` below remain.
+The earlier server-backed live labs (the Claude reader lab and `intelligence-lab`'s `openrouter-server` and `openrouter-recap`) are not part of the current server. The [live chat lab](#live-chat-lab) runs one chat against it. `intelligence-lab claude-console`, `antigravity` and `desktop` below remain.
+
+## Live chat lab
+
+`tools/dev/intelligence-lab chat` (#227, #218, #385) runs one short chat with Claude or ChatGPT through the production server, on a made-up book. It shows what the vendor's program really sends for thinking and steps, and whether the app gets the same.
+
+| Command | Who and when |
+| --- | --- |
+| `chat rehearse` | Anyone, on a builder. Runs both programs' stand-ins through the same steps as the live chat, in a throwaway folder that an earlier build set up (`--old`). No account, and no request to a vendor. |
+| `chat build` | Builds the server from this checkout into `target/lab`, with a note of what it was built from. |
+| `chat status` | Whether each program is installed and signed in, in the lab's own server, and whether the server, the plugin and the last chat's build are `current` or `old`. It sends no question and updates no plugin, but it starts the server, which updates the lab's database. |
+| `chat setup claude` or `codex` | **The owner only**, in a terminal. It shows the vendor's terms and WordPerch's notice, and waits for a typed yes. Then the server downloads the program and the owner signs in on the vendor's page. |
+| `chat run claude --approved N` or `codex` | One live chat of at most three questions, after the owner approved that chat. N counts the approvals for that program. |
+| `chat sign-out claude` or `codex` | **The owner only.** Ends the lab's sign-in. Never part of a run. |
+
+It needs the server from `chat build`, Go and Podman. The server can be built on another machine and brought back with its note:
+
+```bash
+tools/dev/remote run MACHINE --back target/lab -- tools/dev/intelligence-lab chat build
+nix shell --inputs-from . nixpkgs#go nixpkgs#podman --command tools/dev/intelligence-lab chat status
+```
+
+The rehearsal runs in a throwaway virtual machine, since our builders have no rootless Podman: [`tools/dev/chat_lab_vm.nix`](../../../tools/dev/chat_lab_vm.nix) has the commands and says how to make the earlier build's folder. It needs neither root nor KVM and has no way out to the internet.
+
+**Its own server and containers.** The lab keeps a database, key, book and results in `~/.local/state/wordperch/lab/chat`, closed to everyone else, and listens on loopback. Its Podman command names a store, a run folder and a network folder of the lab's own. A WordPerch server removes leftover WordPerch containers when it starts, so sharing a store with the reading installation would end that installation's answers. Sign-ins stay in the lab's own server and store. The lab never reads, copies or prints one, and never uses a sign-in made for another server.
+
+**Nothing by itself.** The lab holds real sign-ins, so its server must send nothing that nobody approved. The notes that keep themselves are turned off for the lab's reader before the server starts, and lookups outside are off. Only the [notes trial](#notes-trial) turns the notes on.
+
+**This checkout only.** A chat costs the owner an approval, so `chat run` refuses to test anything but the committed checkout. All of this happens before an attempt is noted:
+
+- The checkout must have no uncommitted changes. The server must match its note, and the note must match the checkout's sources. An old server never starts, so it never opens the lab's database.
+- An installed plugin that differs from the checkout's is updated through `POST admin/plugin-updates/plugin/{id}/update`, as in the app. The server checks the package against its reviewed list, keeps the earlier one to go back to and writes its own record. No file is replaced by hand, and sign-ins aren't part of a plugin. If the new version asks for more permissions, or the server doesn't offer it, the run is refused.
+- The lab server's made-up owner gets a new session if the old one ran out, as `wordperch admin recover` gives one. The reader's sign-ins stay.
+- The made-up reader signs in with a WordPerch account. A lab from before [accounts](../platform/independent-accounts.md) gets one from its owner first, and the reader keeps the book, the choices and the sign-ins. Its made-up password stays in the lab's own `lab.json`.
+- The sign-in must still be connected afterwards, and the server must offer a catch-up at the reader's place.
+
+The first start of a newer server also updates the lab's database, and there is no way back. Copy the lab's `db` and `plugins` folders and `lab.json` first if an earlier build may still need them.
+
+The result names the Git revision and the SHA-256 of the server and the plugin.
+
+**Once only.** `runs.json` notes each run before its first question. A second run is refused once anything may have been sent. A run in which no program was started to answer may be repeated once. When the owner approves another chat, say which approval it is, as in `chat run claude --approved 3`. Each covers one more chat and is written in `runs.json`.
+
+**The questions.** The reader has read three of six chapters, and one character is named only from chapter 5. `--asks` picks what a chat asks, never more than three things:
+
+| `--asks` | What happens |
+| --- | --- |
+| `reading`, the default | A question that needs several book tools. Then one that asks for chapter 5. If the model tries to open it, the server must refuse. The name must reach the app nowhere. |
+| `stop` | The same two questions, then a long retelling that the lab stops half-way. |
+| `earlier` | One question about an earlier chat of the same book. The answer must link to it. It needs a chat that was answered before. |
+| `catchup` | Only the app's **Catch me up** at the end of chapter 3, which is one request with a fixed form. |
+
+**Catch me up** needs the owner's approval of its own, so no other chat can send it: the lab refuses that request before it leaves. A failed answer ends the chat. The chat also ends when Claude reports paid extra usage.
+
+The server also starts a program without a question, to check the sign-in or list its models. The lab names each of these starts in its result. If one has a form the lab doesn't know, the chat ends and fails.
+
+**What the result says.** A check is `yes`, `NO`, `not seen` or `not attempted`. Which tools a model uses and whether it thinks are its own choice, so the lab doesn't call it a failure when a model never tries a chapter past the place. It doesn't call it a pass either. Thinking that arrives without its words is a failure, because the program has them and we didn't get them. The command ends with 0 when every check passed, with 1 when one failed, and with 3 when none failed but something wasn't seen or tried. The result also says how long after the question each container started.
+
+**What it keeps.** The lab listens to the standard output of the containers that answer, and to no sign-in, account check or standard error. It keeps field names, kinds and counts, never the program's text. The result also holds the made-up chat as the app shows it. An answer's token stays in memory: a small probe on the lab's own network asks for the list of tools before and after the stop.
+
+**Live chats · December 23, 2026.** The owner approved two chats with each program. All four ended in the first question, and none of them tested the fixes in `0dbacaaef`: `chat run` still used the plugins and the server from the day's setup. Neither the later questions nor thinking was seen.
+
+| Program | What it sent | Where the plugin of that day stopped |
+| --- | --- | --- |
+| Claude Code 2.1.337 | 108 frames in the second chat. `search_book` and `recap` answered, then came 74 pieces of the answer. | The program's own note after the answer, a user text marked `isSynthetic` |
+| Codex 0.180.0 | 21 frames in the second chat, 17 in the first. Five book tools were called and all failed. | The first `exec`, Code Mode's script wrapper, before any book tool |
+
+The plugins accept these forms since `0dbacaaef`. Their tests replay them with made-up words, in [`wordperch-plugins`](https://github.com/StevenBuglione/wordperch-plugins). The [live chats of December 26](implementation.md#live-chats-on-december-26-2026-227) showed it with both real programs.
+
+ChatGPT's tools failed because the answer was already over. Codex adds the field `mcp/www_authenticate`, holding a list, to a failed call only when the server answered 401 (`rmcp_client.rs`, `rust-v0.180.0`). The recorded calls have a field of that length and form, and WordPerch ends an answer's token with the answer. No second cause was found. On December 26 three book tools answered through Codex, and a fourth was refused for a chapter past the place, as it should be.
+
+**Rehearsal · December 26, 2026.** The whole path ran with stand-ins in the virtual machine, from a lab that the build of `ee409e878` had set up. Today's server updated its database, renewed the owner, gave the reader a WordPerch account and updated both plugins, to Claude 1.1.3 and ChatGPT 1.2.0. The sign-ins stayed. Each program then had the four chats `reading`, `earlier`, `stop` and `catchup`, and every check held. `reading` asked two questions and `catchup` made one request. Every other start of a program was a sign-in check or a list of models. A chat without a new approval was refused. This shows that the lab and our own code work. It says nothing about the real programs.
+
+One thing to look for in the live chat: the app orders thinking and tools as they reach the server. A stand-in that called a tool in the same instant as its last thought had the two shown the other way round once, on the slow virtual machine. The stand-ins now wait 0.4 seconds, as a model does while it writes a call.
+
+## Notes trial
+
+`tools/dev/intelligence-lab notes` (#330) shows what Claude and ChatGPT make of the notes that keep themselves. It uses the live-chat lab's server, sandbox and sign-ins, with the reader's notes keeping themselves, and only the four made-up books in `tests/fixtures/notebook-tidy`: eight sessions, from a first chapter to a nearly finished book.
+
+| Command | Who and when |
+| --- | --- |
+| `notes rehearse` | Anyone, on a builder: every session with both programs' stand-ins, in a throwaway folder. Build the machine with `lab = "notes"` in [`tools/dev/chat_lab_vm.nix`](../../../tools/dev/chat_lab_vm.nix). |
+| `notes copy` | Copies the lab's database and plugins to `before-notes-trial` in the lab's folder. Needed once, before a newer server updates them. |
+| `notes status` | Whether each program is signed in, and how many requests were made. |
+| `notes run codex --sessions the-last-bell-short --approved` | These sessions, live, after the owner approved the trial. |
+| `… --again you` | The same sessions once more, from the notebook as it was the first time. For comparing two versions of the instructions. The result is kept beside the first one, under this name. |
+
+- **What happens.** The runner puts one book on the shelf with what its reader left behind, as if they stopped an hour ago. The server notices it, asks the model, judges the answer and files the notes, as it would for a reader. Before a later session, everything moves a day back. Only one book ever has something to tidy.
+- **The limit.** The owner approved 20 requests on December 23, 2026, at most 12 of them to Claude. `notes-trial.json` counts each start before it can happen, and each further call the program shows: every reply of Claude after its first, and every look in the book or reconnection by ChatGPT. One too many is refused, or ends the server. ChatGPT's program doesn't report the calls it makes inside one start, so there may be more than were counted.
+- **When it stops.** At any word about a limit, terms or payment, at any failed answer, when a program starts without being counted, and when the runner can't read what it sent. The owner allowed one exception: Claude's `allowed_warning`, which comes with an answer. Each is kept with the result. The trial ends if Claude uses paid extra usage, and before it could.
+- **What it keeps.** The answers, the pages they became, the tokens and the time, in the lab's `results`. The books are made up, so the words can be kept.
+- **What it judges.** The server's own judge refuses an answer or leaves out a part of it, and names each reason. The runner then marks what is missing, invented or not linked, as `tools/dev/notebook-tidy` does, and every line that says "the reader" or "I".
 
 ## Retired device-side previews
 
