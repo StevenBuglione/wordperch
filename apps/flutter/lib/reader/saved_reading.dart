@@ -10,6 +10,7 @@ class SavedReading {
   Future<Json?>? details;
   Future<List<Json>?>? marks;
   Future<void>? caching;
+  ({String href, bool placed})? _kept;
 
   void keep(Checkpoint place) {
     final current = r.book, storage = r.downloads;
@@ -20,6 +21,9 @@ class SavedReading {
         r.href != place.href) {
       return;
     }
+    final now = (href: place.href, placed: r.journal.saved != null);
+    if (now == _kept) return;
+    _kept = now;
     caching = storage.keepCurrent(
       current,
       r.edition,

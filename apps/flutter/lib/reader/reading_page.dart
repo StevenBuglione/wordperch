@@ -81,6 +81,7 @@ import 'tv/print.dart';
 import 'tv/themes.dart';
 import 'tv_controls.dart';
 import 'tv_places.dart';
+import 'two_places.dart';
 import 'voice/deeds.dart';
 import 'voice/talk.dart';
 import 'word_sheet.dart';
@@ -773,27 +774,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (!keepLocal) {
         if (!mounted) return;
         restorePull();
-        final decision = await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            title: Text(context.words.clientYourPlaceChanged),
-            content: Text(
-              context.words.clientAnotherDeviceSavedADifferentPlaceWhich,
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: Text(context.words.clientOtherDevice),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: Text(context.words.clientThisDevice),
-              ),
-            ],
-          ),
-        );
+        final decision = await askWhichPlace(context, r);
         if (!mounted || decision == null) return;
-        if (decision) {
+        if (decision == WhichPlace.here) {
           keepLocal = true;
           r.journal.acceptRevision();
           if (!await r.save()) {

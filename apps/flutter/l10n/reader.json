@@ -95,10 +95,6 @@
     "en": "An earlier version was saved. Your current text is still here.",
     "es": "Se guardó una versión anterior. Tu texto actual sigue aquí."
   },
-  "clientAnotherDeviceSavedADifferentPlaceWhich": {
-    "en": "Another device saved a different place. Which one do you want to keep?",
-    "es": "Otro dispositivo guardó una posición diferente. ¿Cuál quieres conservar?"
-  },
   "clientApproveAndInstall": {
     "en": "Approve and install",
     "es": "Aprobar e instalar"
@@ -767,10 +763,6 @@
     "en": "Original pages",
     "es": "Páginas originales"
   },
-  "clientOtherDevice": {
-    "en": "Other device",
-    "es": "Otro dispositivo"
-  },
   "clientOtherReadersCanSeeBooksTheyHave": {
     "en": "Other readers can see books they have access to.",
     "es": "Los demás lectores pueden ver los libros a los que tienen acceso."
@@ -1146,10 +1138,6 @@
   "clientThisClearsYourSavedPositionAndFinished": {
     "en": "This clears your saved position and finished mark in WordPerch. Your notes, reading history and Kavita progress stay intact.",
     "es": "Se borrarán la posición guardada y la marca de finalización en WordPerch. Tus notas, tu historial de lectura y tu progreso en Kavita se conservarán."
-  },
-  "clientThisDevice": {
-    "en": "This device",
-    "es": "Este dispositivo"
   },
   "clientThisErasesSavedAskEntriesAndCompleted": {
     "en": "This erases saved questions and completed AI operations across your devices. Notes and separate chat threads stay in place.",
@@ -7654,6 +7642,22 @@
   "tvPlaceTwoBody": {
     "en": "Another device is at “%1$s”. This TV is at “%2$s”.",
     "es": "Otro dispositivo está en «%1$s». Esta tele está en «%2$s»."
+  },
+  "placeTwoNamed": {
+    "en": "%1$s is at “%2$s”. Here you are at “%3$s”.",
+    "es": "%1$s está en «%2$s». Aquí estás en «%3$s»."
+  },
+  "placeTwoBody": {
+    "en": "Another device is at “%1$s”. Here you are at “%2$s”.",
+    "es": "Otro dispositivo está en «%1$s». Aquí estás en «%2$s»."
+  },
+  "placeKeepThere": {
+    "en": "Keep the further place",
+    "es": "Conservar el más avanzado"
+  },
+  "placeKeepHere": {
+    "en": "Keep this place",
+    "es": "Conservar este"
   },
   "tvPlaceStay": {
     "en": "Stay here",
