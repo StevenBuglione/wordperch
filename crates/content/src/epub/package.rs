@@ -221,7 +221,8 @@ impl Book {
 pub(crate) fn markup(book: &mut Book, href: &str) -> Result<Vec<Markup>, Failure> {
     let opf = rootfile(book)?;
     let archive_path = in_directory(directory_of(&opf), href);
-    let marks = book.chapter(&archive_path, true)?.marks;
+    let mut marks = book.chapter(&archive_path, true)?.marks;
+    marks.retain(|mark| !mark.drawn || mark.image.as_ref().is_some_and(|path| book.holds(&stored(path))));
     let mut notes = Notes {
         book,
         archive_path: &archive_path,
@@ -307,13 +308,17 @@ pub(crate) fn image(book: &mut Book, path: &str) -> Result<Option<(Vec<u8>, Stri
     let Some(media_type) = found else {
         return Ok(None);
     };
-    if !matches!(
-        media_type.as_str(),
-        "image/jpeg" | "image/png" | "image/gif" | "image/webp"
-    ) {
-        return Ok(None);
+    Ok(shown(&media_type).and_then(|kind| Some((book.picture(path)?, kind.to_owned()))))
+}
+
+fn shown(media_type: &str) -> Option<&'static str> {
+    match media_type {
+        "image/jpeg" | "image/jpg" | "image/pjpeg" => Some("image/jpeg"),
+        "image/png" => Some("image/png"),
+        "image/gif" => Some("image/gif"),
+        "image/webp" => Some("image/webp"),
+        _ => None,
     }
-    Ok(book.picture(path).map(|bytes| (bytes, media_type)))
 }
 
 pub(crate) fn catalog(book: &mut Book) -> Result<super::CatalogFields, Failure> {
@@ -488,6 +493,55 @@ mod tests {
         assert_eq!(found("calibre", "12"), None);
         assert_eq!(found("", "some words"), None);
         assert_eq!(found("ISBN", " "), None);
+    }
+
+    #[test]
+    fn only_a_picture_the_book_holds_is_named_from_an_svg() {
+        let page = |name: &str| {
+            format!(
+                r#"<html xmlns="http://www.w3.org/1999/xhtml"><body><svg xmlns="http://www.w3.org/2000/svg"
+                xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="{name}"/></svg></body></html>"#
+            )
+        };
+        let files = [
+            ("mimetype", "application/epub+zip".to_owned()),
+            (
+                "META-INF/container.xml",
+                r#"<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#.to_owned(),
+            ),
+            (
+                "book.opf",
+                r#"<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata/><manifest><item id="c" href="cover.jpg" media-type="image/jpg"/></manifest><spine/></package>"#.to_owned(),
+            ),
+            ("cover.jpg", "a cover".to_owned()),
+            ("held.xhtml", page("cover.jpg")),
+            ("missing.xhtml", page("elsewhere.jpg")),
+        ];
+        let entries: Vec<(String, Vec<u8>)> = files
+            .into_iter()
+            .map(|(name, body)| (name.to_owned(), body.into_bytes()))
+            .collect();
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), crate::ebooks::write::zip(&entries).unwrap()).unwrap();
+        let images = |href: &str| -> Vec<Option<String>> {
+            super::super::markup(file.path(), href)
+                .into_iter()
+                .map(|mark| mark.image)
+                .collect()
+        };
+        assert_eq!(images("held.xhtml"), [Some("cover.jpg".to_owned())]);
+        assert_eq!(images("missing.xhtml"), []);
+        assert_eq!(
+            super::super::image(file.path(), "cover.jpg"),
+            Some((b"a cover".to_vec(), "image/jpeg".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_picture_named_in_an_old_way_is_shown() {
+        assert_eq!(shown("image/jpg"), Some("image/jpeg"));
+        assert_eq!(shown("image/jpeg"), Some("image/jpeg"));
+        assert_eq!(shown("image/svg+xml"), None);
     }
 
     #[test]
