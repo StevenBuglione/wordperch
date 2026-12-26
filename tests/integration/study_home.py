@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from flutter_reader import accessible
+from flutter_reader import accessible, note_errors
 import intelligence_demo as demo
 from tv_study import CHAPTER, EXPLANATION, RECAP, seed
 
@@ -51,7 +51,7 @@ def saved_study(*, with_position=False, keep_place=True):
         try:
             demo.wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=owner, name="Synthetic"), status=201)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.join("reader")
             book, started = seed(tmp / "db", wp, reader)
             check_profile_guard(wp, book, reader)
             if with_position:
@@ -110,7 +110,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         page.set_default_timeout(15000)
         page.add_init_script('localStorage.setItem("wordperch.welcomed","1")')
         errors, requests = [], []
-        page.on("pageerror", lambda e: errors.append(e.name))
+        note_errors(context, wp.origin, errors)
         page.on("request", lambda r: requests.append(r.method) if "/intelligence/" in r.url else None)
         page.goto(wp.origin + "/reader/#/")
         # Flutter builds its accessibility tree, which every check below reads, only once asked to.
@@ -314,6 +314,26 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         context.close()
 
 
+@contextmanager
+def answered(page, url, answer):
+    """Answer requests to url with answer until the block ends, and yield their methods.
+
+    A route with times=1 is taken away the moment it answers. In WebKit that collides now and then with the app's next
+    request, and Playwright reports "Route is already handled" when the browser closes.
+    """
+    methods = []
+
+    def handle(route):
+        methods.append(route.request.method)
+        answer(route)
+
+    page.route(url, handle)
+    try:
+        yield methods
+    finally:
+        page.unroute(url, handle)
+
+
 def open_settings(page, activate):
     """Open the page about models and this book's privacy from the explanation's source menu."""
     activate(page.get_by_role("button", name="Sources only").first)
@@ -342,7 +362,7 @@ def check_book_privacy(page, wp, reader, book, capture):
     lookup = f"me/intelligence?book={book}"
     person = wp.request("me", session=reader)[0]["id"]
     # A second session changes the policy before the first tab taps its switch.
-    _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+    _, peer = wp.sign_in()
     changes = []
     page.on("request", lambda r: changes.append(r) if r.method == "PUT" and r.url.endswith(path) else None)
 
@@ -429,10 +449,11 @@ def check_book_privacy(page, wp, reader, book, capture):
         assert route.fetch().ok
         route.abort()
 
-    page.route("**/" + path, lose_receipt, times=1)
-    with page.expect_response("**/" + lookup):
-        activate(privacy)
-    page.get_by_text("Checked the current setting on your server.").first.wait_for()
+    with answered(page, "**/" + path, lose_receipt) as lost:
+        with page.expect_response("**/" + lookup):
+            activate(privacy)
+        page.get_by_text("Checked the current setting on your server.").first.wait_for()
+    assert lost == ["PUT"], lost
     assert privacy.get_attribute("aria-checked") == "true" and len(changes) == 3
     assert all(r.headers.get("x-wordperch-reader") == person for r in changes)
     latest = wp.request(lookup, session=peer)[0]
@@ -446,11 +467,12 @@ def check_book_privacy(page, wp, reader, book, capture):
         assert confirm.is_visible() and privacy.get_attribute("aria-checked") == "true"
         assert len(changes) == 3
         capture(f"privacy-resize-{width}")
-    page.route("**/" + path, lambda route: route.abort(), times=1)
-    page.route("**/" + lookup, lambda route: route.abort(), times=1)
-    activate(confirm)
     retry = button("Check privacy")
-    retry.wait_for()
+    with (answered(page, "**/" + path, lambda route: route.abort()) as change,
+          answered(page, "**/" + lookup, lambda route: route.abort()) as recovery):
+        activate(confirm)
+        retry.wait_for()
+    assert (change, recovery) == (["PUT"], ["GET"]), (change, recovery)
     assert not privacy.count() and len(changes) == 4
     capture("privacy-offline")
     activate(retry)
@@ -459,11 +481,12 @@ def check_book_privacy(page, wp, reader, book, capture):
     assert wp.request(lookup, session=peer)[0]["bookRevision"] == 3
     # A stale tab with a different active reader stops there. Opening the choice again rechecks its original profile.
     activate(privacy)
-    page.route("**/" + path, stale_tab, times=1)
-    with page.expect_response("**/" + path) as stale:
-        activate(confirm)
-    assert stale.value.status == 403
-    page.get_by_text("Your profile changed.", exact=False).first.wait_for()
+    with answered(page, "**/" + path, stale_tab) as refused:
+        with page.expect_response("**/" + path) as stale:
+            activate(confirm)
+        assert stale.value.status == 403
+        page.get_by_text("Your profile changed.", exact=False).first.wait_for()
+    assert refused == ["PUT"], refused
     assert not privacy.count() and not retry.count() and len(changes) == 5
     capture("privacy-stale")
     leave_settings()
@@ -478,7 +501,7 @@ def run(out, webkit, citation_only=False):
     from browser import sync_playwright
 
     with saved_study(with_position=citation_only) as (wp, _, _, _), sync_playwright() as p:
-        _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, peer = wp.sign_in()
         browser = p.webkit.launch() if webkit else p.chromium.launch(
             executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
