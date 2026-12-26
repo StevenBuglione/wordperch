@@ -304,7 +304,7 @@ The `cover_check` job looks at every cover once and says in `coverState` when th
 
 `crates/jobs` holds the queue's statements (`claim`, `report`, `finish`, `release`, `recover`, `submit`, `submit_unless_finished`), the owner's and readers' views (`GET /admin/jobs`, `GET /jobs`, a TV's `GET /display/jobs`) and the controls (`pause`, `resume`, `cancel`, `up`, `down`).
 
-- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane), `cover_check` (one lane), `notebook_tidy` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
+- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane), `cover_check` (one lane), `notebook_tidy` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice. A catalogue sync or a cover check whose reader is no longer linked to the library when it ends, because the library was replaced or taken away, is cancelled instead of failing ([#338](https://github.com/StevenBuglione/wordperch/issues/338)).
 - **A control changes only the row.** Pausing or cancelling a running job clears its run token; the run sees that at its next report and stops.
 - **At start**, interrupted runs are put back up to their attempt limit. Finished jobs are deleted after a week and failures after a month, at start and hourly.
 - **The minute sweep**: expired study jobs deleted, stopped runs failed or blocked, AI receipts still open after 15 minutes ended `unknown`, and ended receipts older than 30 days deleted.
