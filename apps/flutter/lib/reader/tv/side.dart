@@ -52,7 +52,7 @@ class TvSide extends StatelessWidget {
                     book,
                     _cover.height,
                     lifted: true,
-                    alignment: Alignment.topLeft,
+                    alignment: Alignment.bottomLeft,
                   ),
                   gap(36),
                   text(
