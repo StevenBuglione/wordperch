@@ -15,7 +15,8 @@ pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recove
 backup now|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
 backup import-writes <writes.json>|backup before-update <directory>|\
-backup return-to <snapshot> <new-directory>|backup hand-back <snapshot> <new-directory>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
+backup return-to <snapshot> <new-directory>|\
+backup go-back <snapshot> <new-directory> <writes.json>|backup hand-back <snapshot> <new-directory>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Line {
@@ -42,6 +43,7 @@ pub(crate) enum Line {
     BeforeUpdate(PathBuf),
     ReturnTo(PathBuf, PathBuf),
     HandBack(PathBuf, PathBuf),
+    GoBack(PathBuf, PathBuf, PathBuf),
     Diagnostics(PathBuf),
     ForgetDiagnostics,
     Usage,
@@ -60,6 +62,9 @@ impl Line {
             (["backup", "import-writes", _], [_, _, file]) => Self::ImportWrites(file.into()),
             (["backup", "before-update", _], [_, _, target]) => Self::BeforeUpdate(target.into()),
             (["backup", "return-to", _, _], [_, _, snapshot, target]) => Self::ReturnTo(snapshot.into(), target.into()),
+            (["backup", "go-back", _, _, _], [_, _, snapshot, target, file]) => {
+                Self::GoBack(snapshot.into(), target.into(), file.into())
+            }
             (["backup", "hand-back", _, _], [_, _, snapshot, target]) => Self::HandBack(snapshot.into(), target.into()),
             (["diagnostics", "export", _], [_, _, file]) => Self::Diagnostics(file.into()),
             (["diagnostics", "delete"], _) => Self::ForgetDiagnostics,
@@ -104,6 +109,7 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::BeforeUpdate(target) => before_update(&target),
         Line::ReturnTo(snapshot, target) => return_to(&snapshot, &target, Access::AsBackedUp),
         Line::HandBack(snapshot, target) => return_to(&snapshot, &target, Access::AsToday),
+        Line::GoBack(snapshot, target, file) => go_back(&snapshot, &target, &file),
         Line::Diagnostics(file) => diagnostics(&file),
         Line::ForgetDiagnostics => forget_diagnostics(),
         Line::Usage => Err(USAGE.to_owned()),
@@ -223,6 +229,24 @@ fn return_to(snapshot: &Path, target: &Path, access: Access) -> Result<Option<St
     Ok(Some(
         serde_json::json!({ "accessKept": effects.access_kept }).to_string(),
     ))
+}
+
+fn go_back(snapshot: &Path, target: &Path, file: &Path) -> Result<Option<String>, String> {
+    let folders = Folders::from_env().map_err(|e| e.to_string())?;
+    let back =
+        wordperch_store::replace::prepare_going_back(&folders.state, &folders.assets, snapshot, target, file, &now)
+            .map_err(|e| e.to_string())?;
+    let access_kept = back.access_kept;
+    let said = match back.writes {
+        Ok(brought) => serde_json::json!({
+            "accessKept": access_kept,
+            "written": brought.written,
+            "brought": brought.brought,
+            "leftOut": brought.left_out,
+        }),
+        Err(error) => serde_json::json!({ "accessKept": access_kept, "failed": error.to_string() }),
+    };
+    Ok(Some(said.to_string()))
 }
 
 fn records() -> Result<Kept, String> {
@@ -420,6 +444,10 @@ mod tests {
         );
         assert_eq!(line(&["backup", "import-writes", "w"]), Line::ImportWrites("w".into()));
         assert_eq!(line(&["backup", "before-update", "d"]), Line::BeforeUpdate("d".into()));
+        assert_eq!(
+            line(&["backup", "go-back", "s", "d", "w"]),
+            Line::GoBack("s".into(), "d".into(), "w".into())
+        );
         assert_eq!(
             line(&["backup", "return-to", "s", "d"]),
             Line::ReturnTo("s".into(), "d".into())

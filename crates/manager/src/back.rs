@@ -1,16 +1,45 @@
 use std::fs;
 use std::path::Path;
 
+use serde::Deserialize;
 use serde_json::Value;
 use wordperch_manager_api::{Code, KeptWrites, Problem, Release, Step};
 use wordperch_store::DATABASE_FILE;
-use wordperch_store::replace::{applied, exchange};
+use wordperch_store::replace::{WITHOUT_WRITES, applied, exchange};
 
 use crate::files::{copy_synced, private_folder, remove_file};
 use crate::operation::Operation;
 use crate::record::Installation;
 use crate::run::down;
 use crate::{Host, Installer, SERVICE, failed, remove};
+
+const LEFT_OUT: &str = "not-brought-back.txt";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Writes {
+    Readers,
+    Nobody,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AddedWrites {
+    written: Option<u64>,
+    #[serde(rename = "brought")]
+    count: Option<u64>,
+    #[serde(default)]
+    left_out: Vec<String>,
+    failed: Option<String>,
+}
+
+fn name_what_stays(kept: &Path, left_out: &[String]) -> std::io::Result<()> {
+    let file = kept.join(LEFT_OUT);
+    remove_file(&file)?;
+    if left_out.is_empty() {
+        return Ok(());
+    }
+    fs::write(file, format!("{}\n", left_out.join("\n")))
+}
 
 const LARGEST: u64 = 1024 * 1024 * 1024;
 
@@ -38,7 +67,7 @@ impl<H: Host> Installer<H> {
         self.enter(operation, Step::GoBack)?;
         self.host.stop(SERVICE)?;
         let (newer, older) = (operation.to.clone(), operation.from.clone());
-        self.return_to(operation, record, &newer, &older)?;
+        self.return_to(operation, record, (&newer, &older), Writes::Nobody)?;
         problem.details.kept.clone_from(&operation.kept);
         problem.details.running = Some(older.clone());
         let problem = match self.bring_up(record, &older) {
@@ -65,7 +94,7 @@ impl<H: Host> Installer<H> {
             self.enter(operation, Step::Stop)?;
             self.host.stop(SERVICE)?;
             self.enter(operation, Step::GoBack)?;
-            if let Err(problem) = self.return_to(operation, record, &newer, &older) {
+            if let Err(problem) = self.return_to(operation, record, (&newer, &older), Writes::Readers) {
                 return self.return_forward(operation, record, problem.at(Step::GoBack));
             }
             self.enter(operation, Step::Start)?;
@@ -89,11 +118,11 @@ impl<H: Host> Installer<H> {
         &self,
         operation: &mut Operation,
         record: &Installation,
-        newer: &Release,
-        older: &Release,
+        (newer, older): (&Release, &Release),
+        since: Writes,
     ) -> Result<(), Problem> {
         if !self.manifest(older)?.opens(self.database()?) {
-            self.return_data(operation, record, newer, older)?;
+            self.return_data(operation, record, (newer, older), since)?;
         }
         self.point_to(older)?;
         self.host.passed(Step::GoBack, "switched");
@@ -104,8 +133,8 @@ impl<H: Host> Installer<H> {
         &self,
         operation: &mut Operation,
         record: &Installation,
-        newer: &Release,
-        older: &Release,
+        (newer, older): (&Release, &Release),
+        since: Writes,
     ) -> Result<(), Problem> {
         let backup = operation
             .backup
@@ -122,30 +151,41 @@ impl<H: Host> Installer<H> {
         remove_file(&file).map_err(|error| doing(&error))?;
         let work = self.clean_work()?;
         let ready = work.join("ready");
-        let ask = |words: [&str; 2], from: &Path, to: &Path| {
-            [newer, older].iter().any(|release| {
-                let args = [words[0].into(), words[1].into(), from.into(), to.into()];
-                self.server(record, release, &args)
-                    .is_ok_and(|run| self.host.server(&run).is_ok())
-            })
+        let brought = match since {
+            Writes::Readers => self.bring(record, newer, [&data, &ready, &file]),
+            Writes::Nobody => None,
         };
-        let exported = ask(["backup", "export-since"], &data, &file);
-        self.host.passed(Step::GoBack, "exported");
-        if !ask(["backup", "return-to"], &data, &ready) {
-            wordperch_store::snapshot::verify(&data)
-                .map_err(|error| Problem::new(Code::Failed, format!("The backup can't be used: {error}.")))?;
-            remove::tree(self.place.root(), &ready)?;
-            private_folder(&ready)
-                .and_then(|()| copy_synced(&data.join(DATABASE_FILE), &ready.join(DATABASE_FILE), 0o600))
-                .map_err(|error| doing(&error))?;
+        let untouched = ready.join(WITHOUT_WRITES);
+        if untouched.exists() {
+            fs::rename(&untouched, kept.join(WITHOUT_WRITES)).map_err(|error| doing(&error))?;
         }
-        let writes = count(&file).filter(|_| exported);
-        operation.kept = Some(KeptWrites {
-            folder: kept.display().to_string(),
-            file: exported.then(|| file.display().to_string()),
-            writes,
-            add_back: (exported && writes != Some(0))
-                .then(|| format!("wordperch backup import-writes {}", file.display())),
+        operation.kept = Some(match brought {
+            Some(AddedWrites {
+                written,
+                count: Some(count),
+                left_out,
+                ..
+            }) => {
+                self.host.passed(Step::GoBack, "brought");
+                name_what_stays(&kept, &left_out).map_err(|error| doing(&error))?;
+                KeptWrites {
+                    folder: kept.display().to_string(),
+                    file: Some(file.display().to_string()),
+                    writes: written,
+                    add_back: None,
+                    brought: Some(count),
+                    left_out,
+                }
+            }
+            other => {
+                let folders = [data.as_path(), &ready, &file, &kept];
+                let mut saved = self.return_as_backed_up(record, (newer, older), folders, other.is_some())?;
+                let failed = other.and_then(|brought| brought.failed);
+                saved.left_out.extend(
+                    failed.map(|why| format!("What readers wrote since couldn't be added to the older version: {why}")),
+                );
+                saved
+            }
         });
         self.note_down(operation)?;
         self.host.passed(Step::GoBack, "prepared");
@@ -153,6 +193,58 @@ impl<H: Host> Installer<H> {
             .map_err(|error| Problem::new(Code::Failed, format!("WordPerch couldn't put back your data: {error}.")))?;
         self.host.passed(Step::GoBack, "exchanged");
         put_back(&backup.join("plugins"), &self.place.plugins()).map_err(|error| doing(&error))
+    }
+
+    fn bring(&self, record: &Installation, newer: &Release, [data, ready, file]: [&Path; 3]) -> Option<AddedWrites> {
+        let args = [
+            "backup".into(),
+            "go-back".into(),
+            data.into(),
+            ready.into(),
+            file.into(),
+        ];
+        let run = self.server(record, newer, &args).ok()?;
+        serde_json::from_str(&self.host.server(&run).ok()?).ok()
+    }
+
+    fn return_as_backed_up(
+        &self,
+        record: &Installation,
+        (newer, older): (&Release, &Release),
+        [data, ready, file, kept]: [&Path; 4],
+        prepared: bool,
+    ) -> Result<KeptWrites, Problem> {
+        let ask = |words: [&str; 2], from: &Path, to: &Path| {
+            [newer, older].iter().any(|release| {
+                let args = [words[0].into(), words[1].into(), from.into(), to.into()];
+                self.server(record, release, &args)
+                    .is_ok_and(|run| self.host.server(&run).is_ok())
+            })
+        };
+        let exported = file.exists() || ask(["backup", "export-since"], data, file);
+        self.host.passed(Step::GoBack, "exported");
+        let ready_now = prepared && ready.join(DATABASE_FILE).exists();
+        if !ready_now {
+            remove::tree(self.place.root(), ready)?;
+        }
+        if !ready_now && !ask(["backup", "return-to"], data, ready) {
+            wordperch_store::snapshot::verify(data)
+                .map_err(|error| Problem::new(Code::Failed, format!("The backup can't be used: {error}.")))?;
+            remove::tree(self.place.root(), ready)?;
+            private_folder(ready)
+                .and_then(|()| copy_synced(&data.join(DATABASE_FILE), &ready.join(DATABASE_FILE), 0o600))
+                .map_err(|error| failed("put back your data", &error))?;
+        }
+        let writes = count(file).filter(|_| exported);
+        Ok(KeptWrites {
+            folder: kept.display().to_string(),
+            file: exported.then(|| file.display().to_string()),
+            writes,
+            add_back: (exported && writes != Some(0))
+                .then(|| format!("wordperch backup import-writes {}", file.display())),
+            brought: None,
+            left_out: Vec::new(),
+        })
     }
 
     fn return_forward(

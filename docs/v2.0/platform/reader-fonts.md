@@ -26,7 +26,7 @@ Each device loads the bytes with Flutter's `FontLoader` under the file's ID (`ap
 - Every query names the reader, so another reader, the owner and other apps can't list or fetch them.
 - They're left out of `wordperch.json` exports, `backup export-since` and Kavita.
 - Deleting the profile removes them with the reader's other records.
-- Fonts live in the server's database, so the household backup keeps them. A rollback that loses a font asks the reader to upload it again.
+- Fonts live in the server's database, so the household backup keeps them. `wordperch rollback` brings fonts added since along. A household restore from a snapshot doesn't, and the reader uploads the font again.
 
 ## The page's fine layout
 

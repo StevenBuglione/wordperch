@@ -92,7 +92,15 @@ wordperch rollback
 
 This returns to the version before the last update. You can go back one version.
 
-Some updates change how the database is stored, and the older version can't read that. WordPerch then puts back the backup from just before the update. What you read or wrote since isn't lost: it is saved in a file, and the command says how many things it holds and how to add them back. That file covers reading places, bookmarks, highlights, notes, ratings and study cards. Everything else, such as chats, stays in a full copy in the same folder. You stay signed in.
+Some updates change how the database is stored, and the older version can't read that. WordPerch then puts back the backup from just before the update. What readers wrote since comes along: places, bookmarks, highlights, notes, the Notebook, chats, ratings, study cards and their own settings. You stay signed in, and someone you removed stays removed.
+
+These don't come along:
+
+- accounts, libraries, plugins and server settings you added or changed since
+- new loans and automations, and agreements with an AI service given since
+- anything the older version has no place for
+
+The command names what readers wrote that it left out. All of it stays in a file, and everything else in a full copy of the newer data beside it. If adding it doesn't work, WordPerch still goes back, and the command says so and how to try again.
 
 ## Bring a server you installed another way
 

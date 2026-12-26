@@ -49,6 +49,7 @@ pub(crate) enum Fault {
     NeverReady,
     CannotHelp,
     LosesPlaces,
+    CannotAddWrites,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -385,6 +386,29 @@ impl Host for Computer {
             )
             .map(drop)
             .map_err(|error| said(&error)),
+            ["backup", "go-back", from, target, file] => {
+                let file = if build.fault == Fault::CannotAddWrites {
+                    state.join("no such folder/writes.json")
+                } else {
+                    file.into()
+                };
+                let back = wordperch_store::replace::prepare_going_back(
+                    &state,
+                    &assets,
+                    Path::new(from),
+                    Path::new(target),
+                    &file,
+                    &|| "now".into(),
+                )
+                .map_err(|error| said(&error))?;
+                return Ok(match back.writes {
+                    Ok(brought) => serde_json::json!({
+                        "written": brought.written, "brought": brought.brought, "leftOut": brought.left_out,
+                    }),
+                    Err(error) => serde_json::json!({ "failed": error.to_string() }),
+                }
+                .to_string());
+            }
             ["backup", "hand-back", from, target] => {
                 return wordperch_store::replace::prepare_return(
                     &state,

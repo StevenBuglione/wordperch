@@ -1,0 +1,504 @@
+#![cfg(test)]
+
+use workspace_hack as _;
+
+#[path = "common/readers.rs"]
+mod readers;
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
+use wordperch_store::replace::{WITHOUT_WRITES, WentBack, prepare_going_back};
+use wordperch_store::writes::import_writes;
+use wordperch_store::{DATABASE_FILE, Migrator, Store, migrate, migrations, snapshot};
+
+const FIRST_WRITES: u64 = 4;
+
+const ACCESS_AND_ACCOUNTS: &[&str] = &[
+    "AI agent activity",
+    "AI agent tokens",
+    "API key uses",
+    "each provider account's groups",
+    "independent accounts",
+    "invitations",
+    "metadata curators",
+    "offline access",
+    "reader passkeys",
+    "readers' own accounts on other libraries",
+    "reading app downloads",
+    "reading app passwords",
+    "scripts' API keys",
+    "sign-in emails",
+    "sign-in identities",
+    "the owner's provider secret, sealed",
+    "vault audit",
+    "vault entries",
+    "vault keys",
+    "who may listen to which music",
+    "who may watch",
+];
+
+const ASKED_AGAIN: &[&str] = &[
+    "loans",
+    "provider consents",
+    "readers' automations",
+    "readers' plugin choices",
+    "what a reader agreed to before connecting an AI program",
+    "where a reader lets book text be read aloud",
+    "where a reader lets their voice be sent",
+    "whether a reader knows their talks are saved",
+];
+
+const IMPORTED_LONG_AGO: &[&str] = &[
+    "imported Markdown notes",
+    "imported boards",
+    "imported bookmark receipts",
+    "imported note history",
+    "imported outbox",
+    "imported recordings",
+];
+
+const THE_SERVERS_OWN: &[&str] = &[
+    "AI installs under way",
+    "a book's identifiers",
+    "folder queue",
+    "libraries people add books to",
+    "library progress",
+    "metadata imports",
+    "metadata occurrences",
+    "metadata runs",
+    "metadata schedule books",
+    "metadata schedules",
+    "plugin packages in OCI registries",
+    "plugin registries",
+    "plugin registry keys",
+    "plugin storage",
+    "plugins",
+    "plugins from registries",
+    "recent plugin updates",
+    "reviewed plugins and the developer setting",
+    "server settings",
+    "source binding",
+    "source order",
+    "the author a book is shown under",
+    "the folders the owner lets a plugin read",
+    "the owner's music folders",
+    "the series a book is shown in",
+    "the version Go back returns to",
+    "the video plugins that were asked",
+    "versions the owner turned down",
+    "what each source said about a book",
+];
+
+fn now() -> String {
+    "2026-12-26T09:00:00Z".to_owned()
+}
+
+fn open(state: &Path) -> Connection {
+    let db = Connection::open(state.join(DATABASE_FILE)).unwrap();
+    db.pragma_update(None, "foreign_keys", true).unwrap();
+    db
+}
+
+fn newest() -> u64 {
+    migrations().last().unwrap().version.as_str().parse().unwrap()
+}
+
+const SET_UP: &[&str] = &[
+    "library_connection",
+    "library_member",
+    "library_series",
+    "library_copy",
+    "folder_source",
+    "folder_entry",
+    "audiobook",
+    "audiobook_recording",
+    "source_state",
+];
+
+fn sets_up(sql: &str) -> bool {
+    let table = sql.trim_start().strip_prefix("INSERT INTO ").unwrap_or_default();
+    let end = table.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
+    SET_UP.contains(&table.split_at(end.unwrap_or(0)).0)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Written {
+    Everything,
+    SetUp,
+}
+
+fn build(state: &Path, schema: u64, written: Written) {
+    let assets = state.with_extension("assets");
+    for (version, statements) in readers::HISTORY.iter().filter(|(version, _)| *version <= schema) {
+        up_to(state, &assets, *version);
+        let db = open(state);
+        if written == Written::Everything {
+            readers::write(&db, *version);
+            continue;
+        }
+        for sql in *statements {
+            if *version < FIRST_WRITES || sets_up(sql) {
+                db.execute_batch(sql)
+                    .unwrap_or_else(|error| panic!("V{version}: {sql}: {error}"));
+            }
+        }
+    }
+    up_to(state, &assets, schema);
+}
+
+fn up_to(state: &Path, assets: &Path, version: u64) {
+    let migration = migrations()
+        .iter()
+        .find(|migration| migration.version.as_str() == version.to_string())
+        .unwrap();
+    Migrator::new(state, assets).target(&migration.version).run().unwrap();
+}
+
+struct Trip {
+    root: tempfile::TempDir,
+}
+
+impl Trip {
+    fn new(schema: u64, written: Written) -> Self {
+        Self::filled(schema, written, |_| {})
+    }
+
+    fn filled(schema: u64, written: Written, more: fn(&Connection)) -> Self {
+        let trip = Self {
+            root: tempfile::tempdir().unwrap(),
+        };
+        build(&trip.at("older"), schema, written);
+        more(&open(&trip.at("older")));
+        let store = Store::open(trip.at("older").join(DATABASE_FILE)).unwrap();
+        snapshot::write(&store, &trip.at("backup"), None, &mut |_, _| true, &now).unwrap();
+        trip
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.root.path().join(name)
+    }
+
+    fn upgraded(self) -> Self {
+        fs::create_dir_all(self.at("live")).unwrap();
+        fs::copy(
+            self.at("older").join(DATABASE_FILE),
+            self.at("live").join(DATABASE_FILE),
+        )
+        .unwrap();
+        migrate(&self.at("live"), &self.at("live.assets")).unwrap();
+        self
+    }
+
+    fn back(&self) -> WentBack {
+        self.back_saving_to(&self.at("writes.json"))
+    }
+
+    fn back_saving_to(&self, file: &Path) -> WentBack {
+        prepare_going_back(
+            &self.at("live"),
+            &self.at("live.assets"),
+            &self.at("backup"),
+            &self.at("ready"),
+            file,
+            &now,
+        )
+        .unwrap()
+    }
+}
+
+fn told(name: &str, rows: &readers::Rows) -> readers::Rows {
+    let numbered = ["notebook pages", "what notebook pages say"].contains(&name);
+    rows.iter()
+        .map(|row| row.iter().skip(usize::from(numbered)).cloned().collect())
+        .collect()
+}
+
+fn everything_comes_back_to(schema: u64) -> Vec<String> {
+    let trip = Trip::new(schema, Written::SetUp);
+    build(&trip.at("live"), newest(), Written::Everything);
+    build(&trip.at("whole"), schema, Written::Everything);
+    let brought = trip.back().writes.unwrap();
+    let wanted = readers::read(&open(&trip.at("whole")), schema);
+    let found = readers::read(&open(&trip.at("ready")), schema);
+    let missing: BTreeSet<&str> = wanted
+        .iter()
+        .filter(|(name, rows)| found.get(*name).map(|found| told(name, found)) != Some(told(name, rows)))
+        .map(|(name, _)| *name)
+        .collect();
+    let left: BTreeSet<&str> = [ACCESS_AND_ACCOUNTS, ASKED_AGAIN, IMPORTED_LONG_AGO, THE_SERVERS_OWN]
+        .concat()
+        .into_iter()
+        .filter(|name| wanted.contains_key(name))
+        .collect();
+    assert_eq!(missing, left, "from {schema}: {brought:#?}");
+    brought.left_out
+}
+
+const SINCE_THE_UPDATE: &[&str] = &[
+    "UPDATE notebook_page SET title='What the tide returns', revision=3, title_revision=3, updated_at=1800000000000 WHERE id='page-tide'",
+    "UPDATE notebook_block SET text='The tide returns what Kay forgets.', revision=3 WHERE page_id='page-tide' AND id='b1'",
+    "INSERT INTO notebook_block(page_id,id,sort,kind,text,author,revision,content_change,order_change)
+         VALUES('page-tide','b2','j','paragraph','A second line.','reader',3,'change-3','change-3')",
+    "INSERT INTO notebook_source VALUES('page-tide','b2',0,'passage',NULL,1)",
+    "INSERT INTO notebook_change VALUES('change-3','alice','operation-3','6666','reader',NULL,NULL,'{}',1800000000000,NULL,NULL)",
+    "INSERT INTO notebook_change_page VALUES('change-3','page-tide',0,3,'{}')",
+    "UPDATE notebook_page SET deleted_at=1800000001000, revision=2, updated_at=1800000001000 WHERE id='page-kay'",
+    "INSERT INTO notebook_page(id,principal_id,kind,author,title,title_by,title_revision,title_change,layout,layout_by,layout_change,revision,created_at,updated_at,state_change)
+         VALUES('page-new','alice','page','reader','Gulls','reader',1,'change-4','plain','reader','change-4',1,1800000002000,1800000002000,'change-4')",
+    "INSERT INTO notebook_block(page_id,id,sort,kind,text,author,revision,content_change,order_change)
+         VALUES('page-new','b1','i','paragraph','Gulls keep watch.','reader',1,'change-4','change-4')",
+    "INSERT INTO notebook_link VALUES('page-new','b1','page-tide')",
+    "INSERT INTO ai_message(id,thread_id,principal_id,role,parts,text,created_at,seq)
+         VALUES('message-new','thread-1','alice','reader','[]','And the lighthouse?',1800000003000,90)",
+    "UPDATE ai_thread SET updated_at=1800000003000, last_line='And the lighthouse?' WHERE id='thread-1'",
+    "INSERT INTO ai_thread(id,principal_id,title,mode,created_at,updated_at) VALUES('thread-new','alice','Lamps','book',1800000004000,1800000004000)",
+    "INSERT INTO ai_book_policy VALUES('alice','harbor',1,1)",
+    "DELETE FROM voice_consent WHERE principal_id='alice'",
+    "UPDATE reader_spend_consent SET daily=per_task, revision=revision+1 WHERE principal_id='alice'",
+    "DELETE FROM music_access WHERE principal_id='alice'",
+    "INSERT INTO music_access VALUES('bob','server',1800000005)",
+    "UPDATE automation SET paused=1, updated_at=1800000006 WHERE principal_id='alice'",
+    "UPDATE library_reader SET active=0 WHERE id='bob'",
+    "DELETE FROM reader_font",
+    "INSERT INTO library_series VALUES('storm')",
+    "INSERT INTO library_copy(id,work_id,connection_id,upstream_series,upstream_chapter,link,linked_at) VALUES('storm','storm','kavita','3','0','origin',1800000007)",
+    "INSERT INTO reading_edition VALUES('storm-e','storm','cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','epub-text-v1')",
+    "INSERT INTO reader_note(id,principal_id,book_id,edition_id,href,start_offset,end_offset,quote,body,chapter,created_at,updated_at)
+         VALUES('note-storm','alice','storm','storm-e','s1.xhtml',0,4,'Wind','New book.',1,1800000008,1800000008)",
+    "INSERT INTO reader_font VALUES('font-new-one','alice','Gull','Regular',400,0,0,'ttf','gull.ttf','Latin',3,'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',x'00FF10',1800000009)",
+];
+
+fn asked(db: &Connection, sql: &str) -> String {
+    let rows = readers::rows(db, sql);
+    let words = rows.into_iter().map(|row| {
+        let row: Vec<String> = row
+            .into_iter()
+            .map(|value| value.unwrap_or_else(|| "-".to_owned()))
+            .collect();
+        row.join("|")
+    });
+    words.collect::<Vec<_>>().join("\n")
+}
+
+fn everything_in(database: &Path) -> Vec<(String, readers::Rows)> {
+    let db = Connection::open(database).unwrap();
+    let tables = readers::rows(
+        &db,
+        "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE '%\\_search%' ESCAPE '\\' ORDER BY 1",
+    );
+    tables
+        .into_iter()
+        .filter_map(|mut row| row.remove(0))
+        .map(|table| {
+            let rows = readers::rows(&db, &format!("SELECT * FROM \"{table}\""));
+            (table, rows)
+        })
+        .collect()
+}
+
+#[test]
+fn what_changed_since_the_update_comes_back_once_and_nothing_else_opens() {
+    let trip = Trip::new(newest(), Written::Everything).upgraded();
+    let live = open(&trip.at("live"));
+    for sql in SINCE_THE_UPDATE {
+        live.execute_batch(sql).unwrap_or_else(|error| panic!("{sql}: {error}"));
+    }
+    drop(live);
+    let went = trip.back();
+    let brought = went.writes.unwrap();
+    assert!(went.access_kept);
+    let ready = open(&trip.at("ready"));
+    for (sql, wanted) in [
+        (
+            "SELECT id,title,revision,deleted_at IS NULL FROM notebook_page ORDER BY id",
+            "page-kay|Kay|2|0\npage-new|Gulls|1|1\npage-tide|What the tide returns|3|1",
+        ),
+        (
+            "SELECT page_id,id,text FROM notebook_block WHERE page_id<>'page-kay' ORDER BY 1,2",
+            "page-new|b1|Gulls keep watch.\npage-tide|b1|The tide returns what Kay forgets.\npage-tide|b2|A second line.",
+        ),
+        (
+            "SELECT p.id FROM notebook_page p JOIN notebook_page_search s ON s.rowid=p.row WHERE notebook_page_search MATCH 'returns'",
+            "page-tide",
+        ),
+        (
+            "SELECT target_id FROM notebook_link WHERE page_id='page-new'",
+            "page-tide",
+        ),
+        ("SELECT kind FROM notebook_source WHERE block_id='b2'", "passage"),
+        (
+            "SELECT page_id FROM notebook_change_page WHERE change_id='change-3'",
+            "page-tide",
+        ),
+        (
+            "SELECT text FROM ai_message WHERE id='message-new'",
+            "And the lighthouse?",
+        ),
+        ("SELECT title FROM ai_thread WHERE id='thread-new'", "Lamps"),
+        (
+            "SELECT last_line FROM ai_thread WHERE id='thread-1'",
+            "And the lighthouse?",
+        ),
+        ("SELECT private FROM ai_book_policy WHERE book_id='harbor'", "1"),
+        ("SELECT count(*) FROM voice_consent WHERE principal_id='alice'", "0"),
+        (
+            "SELECT count(*) FROM reader_spend_consent WHERE principal_id='alice'",
+            "0",
+        ),
+        ("SELECT count(*) FROM music_access", "0"),
+        (
+            "SELECT paused, secret IS NOT NULL FROM automation WHERE principal_id='alice'",
+            "1|1",
+        ),
+        ("SELECT active FROM library_reader WHERE id='bob'", "0"),
+        ("SELECT body FROM reader_note WHERE id='note-storm'", "New book."),
+        ("SELECT id, hex(data) FROM reader_font", "font-new-one|00FF10"),
+        ("PRAGMA foreign_key_check", ""),
+    ] {
+        assert_eq!(asked(&ready, sql), wanted, "{sql}");
+    }
+    assert_eq!(
+        brought.left_out,
+        [
+            "spending limits: given or changed since, so it has to be given again (1)",
+            "who may use music: given or changed since, so it has to be given again (1)",
+        ]
+    );
+    let older = open_file(&trip.at("ready").join(WITHOUT_WRITES));
+    assert_eq!(
+        asked(&older, "SELECT title FROM notebook_page WHERE id='page-tide'"),
+        "What the tide keeps"
+    );
+    drop((ready, older));
+
+    let before = everything_in(&trip.at("ready").join(DATABASE_FILE));
+    let store = Store::open(trip.at("ready").join(DATABASE_FILE)).unwrap();
+    let again = import_writes(&store, &trip.at("writes.json")).unwrap();
+    assert_eq!((again.applied, again.removed, again.replaced), (vec![], vec![], None));
+    assert_eq!(before, everything_in(&trip.at("ready").join(DATABASE_FILE)));
+}
+
+fn open_file(file: &Path) -> Connection {
+    Connection::open(file).unwrap()
+}
+
+#[test]
+fn when_it_fails_the_older_data_is_as_it_was_and_the_way_back_goes_on() {
+    let trip = Trip::new(newest(), Written::Everything).upgraded();
+    open(&trip.at("live")).execute_batch(SINCE_THE_UPDATE[0]).unwrap();
+    let went = trip.back_saving_to(&trip.at("no such folder/writes.json"));
+    assert!(went.writes.is_err(), "{went:?}");
+    let ready = trip.at("ready");
+    assert_eq!(
+        everything_in(&ready.join(DATABASE_FILE)),
+        everything_in(&ready.join(WITHOUT_WRITES))
+    );
+    let title = "SELECT title FROM notebook_page WHERE id='page-tide'";
+    assert_eq!(asked(&open(&ready), title), "What the tide keeps");
+    let files: BTreeSet<_> = fs::read_dir(&ready)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(files, [DATABASE_FILE, WITHOUT_WRITES].map(Into::into).into());
+}
+
+#[test]
+fn a_text_changed_on_both_sides_is_set_aside_and_named() {
+    let trip = Trip::new(newest(), Written::Everything).upgraded();
+    let live = open(&trip.at("live"));
+    live.execute_batch(SINCE_THE_UPDATE[0]).unwrap();
+    live.execute_batch(
+        "UPDATE reader_note SET body='Written on the newer one.', revision=8, updated_at=1800000000 WHERE id='note-1'",
+    )
+    .unwrap();
+    drop(live);
+    trip.back().writes.unwrap();
+    let older = trip.at("ready").join(WITHOUT_WRITES);
+    let store = Store::open(older.clone()).unwrap();
+    open_file(&older)
+        .execute_batch(
+            "UPDATE notebook_page SET title='Written after going back', revision=3, updated_at=1700009999999 WHERE id='page-tide';
+             UPDATE reader_note SET body='Newest of all.', revision=4, updated_at=1900000000 WHERE id='note-1'",
+        )
+        .unwrap();
+    let imported = import_writes(&store, &trip.at("writes.json")).unwrap();
+    assert_eq!(imported.kept_newer, [("notes".to_owned(), 1)]);
+    let aside = fs::read_to_string(imported.replaced.unwrap()).unwrap();
+    assert!(aside.contains("Written after going back"), "{aside}");
+    let db = open_file(&older);
+    assert_eq!(
+        asked(&db, "SELECT body FROM reader_note WHERE id='note-1'"),
+        "Newest of all."
+    );
+    assert_eq!(
+        asked(&db, "SELECT title FROM notebook_page WHERE id='page-tide'"),
+        "What the tide returns"
+    );
+    let again = import_writes(&store, &trip.at("writes.json")).unwrap();
+    assert_eq!((again.applied, again.replaced), (vec![], None));
+}
+
+#[test]
+fn everything_a_reader_wrote_comes_back() {
+    everything_comes_back_to(newest());
+}
+
+#[test]
+fn everything_a_released_version_can_store_comes_back_to_it() {
+    let left_out = everything_comes_back_to(138);
+    for named in [
+        "questions about a chapter",
+        "audiobook places",
+        "links between books and films",
+    ] {
+        let named = format!("{named}: this build has nowhere to keep them");
+        assert!(
+            left_out.iter().any(|line| line.starts_with(&named)),
+            "{named}: {left_out:#?}"
+        );
+    }
+}
+
+const BOOKS: u32 = 6_000;
+const NOTES: u32 = 20_000;
+
+fn fill(db: &Connection) {
+    db.execute_batch(&format!(
+        "CREATE TEMP TABLE n AS WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<{NOTES}) SELECT i FROM c;
+         INSERT INTO library_series(id) SELECT 'large-'||i FROM n WHERE i<={BOOKS};
+         INSERT INTO library_copy(id,work_id,connection_id,upstream_series,upstream_chapter,link,linked_at)
+             SELECT 'large-'||i,'large-'||i,'kavita','large-'||i,'0','origin',1700000000 FROM n WHERE i<={BOOKS};
+         INSERT INTO reading_edition SELECT 'large-e-'||i,'large-'||i,printf('%064d',i),'epub-text-v1' FROM n WHERE i<={BOOKS};
+         INSERT INTO reader_note(id,principal_id,book_id,edition_id,href,start_offset,end_offset,quote,body,chapter,created_at,updated_at)
+             SELECT 'large-n-'||i,'alice','large-'||(i%{BOOKS}+1),'large-e-'||(i%{BOOKS}+1),'c1.xhtml',i,i+40,
+                 'A sentence that somebody marked while reading.','What it made them think of, in a line or two.',1,1700000000+i,1700000000+i FROM n;"
+    ))
+    .unwrap();
+}
+
+#[test]
+#[ignore = "takes long: run it to measure how long a large library needs"]
+fn a_large_library_goes_back() {
+    for (changed, what) in [("i%40=0", "500 notes"), ("1", "every note")] {
+        let trip = Trip::filled(newest(), Written::Everything, fill).upgraded();
+        open(&trip.at("live"))
+            .execute_batch(&format!(
+                "CREATE TEMP TABLE n AS WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<{NOTES}) SELECT i FROM c;
+                 UPDATE reader_note SET body='Thought about again.', revision=revision+1, updated_at=1800000000
+                     WHERE id IN (SELECT 'large-n-'||i FROM n WHERE {changed})"
+            ))
+            .unwrap();
+        let size = fs::metadata(trip.at("live").join(DATABASE_FILE)).unwrap().len() / 1_000_000;
+        let started = std::time::Instant::now();
+        let brought = trip.back().writes.unwrap();
+        let took = started.elapsed();
+        assert_eq!((brought.brought, brought.left_out), (brought.written, vec![]));
+        println!(
+            "{BOOKS} books, {NOTES} notes, {size} MB, {what} changed: {took:.1?} for {}",
+            brought.written
+        );
+    }
+}

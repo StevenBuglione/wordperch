@@ -146,7 +146,10 @@ pub(crate) enum Command {
         #[command(flatten)]
         source: Source,
     },
-    #[command(about = "Return to the version before the last update")]
+    #[command(
+        about = "Return to the version before the last update",
+        long_about = "Returns to the version before the last update. If that update changed how the database is stored, the backup from just before it is put back and what readers wrote since is added: places, notes, the Notebook, chats and their settings. Accounts, libraries, plugins and server settings go back to how they were. New loans, automations and agreements with an AI service have to be set up again. Whatever the older version can't store is named and kept in a file."
+    )]
     Rollback {
         #[command(flatten)]
         plan: Plan,

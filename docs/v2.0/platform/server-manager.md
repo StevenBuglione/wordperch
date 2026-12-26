@@ -164,12 +164,26 @@ If the same change fails five times, for example because the disk is full, the u
 
 If the older release can open the database, only the program changes and everything written stays. If the update changed the database, the older release refuses it, so the data returns to the backup:
 
-1. The newer server's `backup export-since` writes what readers did since the backup to `kept/<time>/writes.json`: positions, bookmarks, notes and highlights. The answer says how many there were.
-2. The newer server's `backup return-to` copies the backup's database and brings over what must not go back in time: who is signed in, which devices are connected, where encrypted copies of backups go, and access withdrawn since. It keeps what the older version has a place for.
-3. The whole newer database moves to `kept/<time>/` too, because the writes file doesn't cover everything, such as chats.
-4. The older database takes its place in one rename.
+1. The newer server's `backup go-back` copies the backup's database and brings over what must not go back in time: who is signed in, which devices are connected, where encrypted copies of backups go, and access withdrawn since. A reader removed since stays removed and a revoked device stays revoked.
+2. It keeps a copy of that older database as `kept/<time>/older.sqlite3`, and writes everything readers did since the backup to `kept/<time>/writes.json`.
+3. It adds those writes to the older database in one transaction. Only the newer version knows both databases, so it does this and not the older one.
+4. The whole newer database moves to `kept/<time>/` too.
+5. The older database takes its place in one rename.
 
-`wordperch backup import-writes <file>` adds the saved writes to the older version. The manager suggests it and never does it by itself. If the newer server can't run steps 1 and 2, the older one is asked. If neither can, the backup is put back as it was and the whole newer database is still kept.
+**What comes back:** places, bookmarks, notes and highlights, the Notebook with its links and sources, chats and their messages, study notes and reviews, ratings, fonts, and each reader's own settings. A page deleted since is deleted. For something changed on both sides, the newer revision wins and the other text is kept in a `.replaced-N.json` file beside the writes.
+
+**What doesn't come back:**
+
+- anything the older version has no place for;
+- accounts, invitations, API keys, libraries, plugins and server settings added or changed since, and what readers whose account is that new wrote;
+- agreements with an AI service, spending limits and access to music or films given or changed since. They have to be given again. One withdrawn since stays withdrawn;
+- new loans and automations. They have to be set up again.
+
+Left-out reader writes stay in `writes.json`. The answer names them in plain words, and `kept/<time>/not-brought-back.txt` has the same list. The rest is in the kept newer database.
+
+If adding the writes fails, the older database is exactly as it was in step 1. Going back still finishes, and the answer says what went wrong and where the writes are. The same happens when the newer release predates `backup go-back`: `backup export-since` then saves places, bookmarks, notes, highlights and study state, but not the Notebook or chats. In both cases the manager suggests `wordperch backup import-writes <file>` and doesn't run it. If the newer server can't run at all, the older one is asked. If neither can, the backup is put back as it was. The whole newer database is kept every time.
+
+An update that fails and goes back by itself uses `backup export-since` and `backup return-to` as before. Nobody could write in between.
 
 If the older version doesn't become ready, the rollback is undone: the newer database comes back from `kept/` and the newer version runs again. After a rollback that worked, the newer release is removed and there is nothing further to go back to.
 

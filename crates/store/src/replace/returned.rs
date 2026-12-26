@@ -11,6 +11,7 @@ use crate::migrate::SchemaLock;
 use crate::migration::SchemaVersion;
 use crate::snapshot::{self, SnapshotError};
 use crate::store::{DATABASE_FILE, UPGRADE_COPY};
+use crate::writes::{Brought, WritesError, Written, bring_back};
 
 pub fn applied(state: &Path) -> Result<Option<SchemaVersion>, StoreError> {
     let file = state.join(DATABASE_FILE);
@@ -39,6 +40,64 @@ pub fn prepare_return(
         single_file(&file).map_err(|error| SnapshotError::Io(io::Error::other(error.to_string())))?;
         snapshot::inspect(&file)?;
         Ok(kept)
+    })
+    .map_err(RestoreError::from)
+}
+
+pub const WITHOUT_WRITES: &str = "older.sqlite3";
+
+#[derive(Debug)]
+pub struct WentBack {
+    pub access_kept: bool,
+    pub writes: Result<Brought, WritesError>,
+}
+
+pub fn prepare_going_back(
+    state: &Path,
+    assets: &Path,
+    snapshot: &Path,
+    destination: &Path,
+    file: &Path,
+    at: &dyn Fn() -> String,
+) -> Result<WentBack, RestoreError> {
+    let info = snapshot::verify(snapshot)?;
+    snapshot::put_back_originals(snapshot, &info, assets)?;
+    let live = state.join(DATABASE_FILE);
+    let settle = |file: &Path| -> Result<(), SnapshotError> {
+        single_file(file).map_err(|error| SnapshotError::Io(io::Error::other(error.to_string())))?;
+        snapshot::inspect(file).map(drop)
+    };
+    snapshot::publish(destination, |staging| {
+        let ready = staging.join(DATABASE_FILE);
+        let untouched = staging.join(WITHOUT_WRITES);
+        snapshot::copy_database(snapshot, &info, &ready)?;
+        let access_kept = carry::today(&live, &ready, Access::AsToday)?.access_kept;
+        settle(&ready)?;
+        fs::copy(&ready, &untouched)?;
+        fs::File::open(&untouched)?.sync_all()?;
+        let scratch = staging.join("before");
+        let written = Written {
+            live: &live,
+            snapshot: &snapshot.join(DATABASE_FILE),
+            scratch: &scratch,
+            file,
+            at,
+        };
+        let writes = bring_back(&written, &ready).and_then(|brought| {
+            settle(&ready)?;
+            Ok(brought)
+        });
+        if scratch.exists() {
+            fs::remove_dir_all(&scratch)?;
+        }
+        if writes.is_err() {
+            for beside in BESIDE {
+                remove_if_present(&staging.join(format!("{DATABASE_FILE}{beside}")))?;
+            }
+            fs::copy(&untouched, &ready)?;
+            settle(&ready)?;
+        }
+        Ok(WentBack { access_kept, writes })
     })
     .map_err(RestoreError::from)
 }

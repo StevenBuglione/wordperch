@@ -36,7 +36,7 @@ fn going_back_without_a_database_change_keeps_everything_written() {
 }
 
 #[test]
-fn going_back_after_a_database_change_saves_and_counts_new_writes() {
+fn going_back_after_a_database_change_brings_what_readers_wrote_along() {
     let home = updated(&build(2).upgrading());
     home.read_on(900);
     home.db()
@@ -49,7 +49,7 @@ fn going_back_after_a_database_change_saves_and_counts_new_writes() {
     let change = home.manager().rollback(false, &()).unwrap();
     let kept = change.kept.unwrap();
     assert_eq!(kept.writes, Some(1), "{kept:?}");
-    assert_eq!((home.running(), home.place()), (1, 40));
+    assert_eq!((home.running(), home.place()), (1, 900));
     assert_eq!(
         home.sessions(),
         2,
@@ -63,11 +63,44 @@ fn going_back_after_a_database_change_saves_and_counts_new_writes() {
         .unwrap();
     assert_eq!(place, 900, "the newer database is kept whole");
 
-    let file = kept.file.unwrap();
-    assert!(kept.add_back.unwrap().ends_with(&file));
+    assert_eq!((kept.brought, kept.add_back), (Some(1), None));
+    assert_eq!(kept.left_out, Vec::<String>::new());
+    let untouched = Connection::open(Path::new(&kept.folder).join("older.sqlite3")).unwrap();
+    let place: i64 = untouched
+        .query_row("SELECT utf16_offset FROM reading_checkpoint", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(place, 40, "the older database from before anything was added is kept");
     let store = Store::open(home.root().join("data/state/wordperch.sqlite3")).unwrap();
-    writes::import_writes(&store, Path::new(&file)).unwrap();
+    let again = writes::import_writes(&store, Path::new(&kept.file.unwrap())).unwrap();
+    assert_eq!((again.applied, home.place()), (vec![], 900));
+}
+
+#[test]
+fn going_back_ends_well_when_nothing_could_be_added_and_says_so() {
+    let home = updated(&build(2).upgrading().with(Fault::CannotAddWrites));
+    home.read_on(900);
+    let kept = home.manager().rollback(false, &()).unwrap().kept.unwrap();
+    assert_eq!((home.running(), home.place()), (1, 40));
+    assert_eq!((kept.brought, kept.writes), (None, Some(1)));
+    assert!(
+        kept.left_out[0].starts_with("What readers wrote since couldn't be added"),
+        "{kept:?}"
+    );
+    let store = Store::open(home.root().join("data/state/wordperch.sqlite3")).unwrap();
+    writes::import_writes(&store, Path::new(&kept.file.unwrap())).unwrap();
     assert_eq!(home.place(), 900);
+}
+
+#[test]
+fn a_failed_update_goes_back_as_before() {
+    let home = Home::new();
+    home.install(&build(1));
+    let to = build(2).upgrading().with(Fault::NeverReady);
+    home.manager().update(&unsigned(&home.bundle(&to)), &()).unwrap_err();
+    assert_eq!((home.running(), home.place()), (1, 40));
+    let asked = home.commands();
+    assert!(asked.contains(&"2: backup return-to".to_owned()), "{asked:?}");
+    assert!(!asked.contains(&"2: backup go-back".to_owned()), "{asked:?}");
 }
 
 #[test]
@@ -101,6 +134,7 @@ fn a_dry_run_says_whether_writes_would_be_set_aside() {
         let plan = home.manager().rollback(true, &()).unwrap();
         assert_eq!(plan.outcome, Outcome::Planned);
         plan.plan.iter().any(|line| line.contains("Save what was written"))
+            && plan.plan.iter().any(|line| line.contains("the Notebook, chats"))
     };
     assert!(!says(&updated(&build(2))));
     let home = updated(&build(2).upgrading());

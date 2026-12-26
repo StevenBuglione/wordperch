@@ -46,9 +46,13 @@ impl<H: Host> Installer<H> {
             let mut change = self.change(Outcome::Planned, Some(previous.release.clone()));
             change.plan.push(format!("Stop {}", current.words()));
             if !opens {
-                change.plan.push(
-                    "Save what was written since the update to a file, then put back the data from just before it"
-                        .to_owned(),
+                change.plan.extend(
+                    [
+                        "Save what was written since the update to a file, then put back the data from just before it",
+                        "Add what readers wrote since: places, notes, the Notebook, chats and settings",
+                        "Name what the older version can't store, and keep it in the file. New loans, automations and agreements with an AI service aren't added",
+                    ]
+                    .map(str::to_owned),
                 );
             }
             change.plan.push(format!("Start {}", previous.release.words()));

@@ -63,7 +63,7 @@ pub struct ServerBack {
     #[wire(description = "When this version replaced it, in Unix seconds")]
     pub since: i64,
     #[wire(
-        description = "Whether everything written since stays in place. Otherwise the data returns to the backup from before the update, and what readers wrote since is kept in a file on the server."
+        description = "Whether everything written since stays in place. Otherwise the data returns to the backup from before the update, and what readers wrote since is added to it where the older version can store it. All of it is kept in a file on the server."
     )]
     pub keeps_writing: bool,
 }
