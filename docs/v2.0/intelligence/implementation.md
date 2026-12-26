@@ -132,6 +132,7 @@ The server has one list of the people in a book, made without AI from the text u
 - Whoever is certain at one place in the book stays certain at every later place, unless they turn out to be someone already listed. Nothing after the reader's place is used, and the list never says that somebody is missing from it.
 - The name shown is the one the book uses, with its title. "Bingley" alone is Mr. Bingley where the book calls a man that. Where it could be either of two people, it is nobody.
 - Places come from capitalised names that aren't people (`rules/names.rs`).
+- A preface, an introduction, a note about the author and a license page aren't part of the story, so nobody is counted from them (`rules/story.rs`). They're known by their heading, in English and Spanish, and end at the next numbered chapter or the next file. A preface with a heading of its own is not recognised.
 
 Names sent to a model are limited by length as well as number: 74 letters for each chapter of "welcome back", 54 for each chapter of the recap tool, and 22 names in the brief. The brief has no list while every word read so far is already in it.
 

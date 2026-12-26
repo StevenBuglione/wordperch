@@ -7,6 +7,7 @@ use super::{Told, YOUNG, clear_of, title};
 use crate::rules::ask::sentences;
 use crate::rules::numbers::in_paragraphs;
 use crate::rules::scope::{Passage, Scope, order};
+use crate::rules::story::story;
 use crate::rules::test_me::people::{Name, name_at, names_in};
 
 const FEWEST_TIMES: usize = 3;
@@ -32,7 +33,7 @@ pub(in crate::rules) struct Cast {
 
 impl Cast {
     pub(in crate::rules) fn new(limit: &Scope) -> Self {
-        let passages = in_paragraphs(limit).passages;
+        let passages = story(in_paragraphs(limit).passages);
         let (told, sure) = read(&passages);
         let people = people(&told, &passages, &sure);
         Self { passages, people, told }
