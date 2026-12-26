@@ -253,7 +253,7 @@ impl Tongue for Spanish {
             -1 => return "Mañana".to_owned(),
             0 => return "Hoy".to_owned(),
             1 => return "Ayer".to_owned(),
-            -6..=-2 | 2..=6 => return format!("El {}", self.weekday(weekday(day))),
+            -7..=-2 | 2..=6 => return format!("El {}", self.weekday(weekday(day))),
             _ => {}
         }
         let Civil { year, month, date } = civil(day);

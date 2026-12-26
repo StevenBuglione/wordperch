@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show
         CupertinoDatePicker,
         CupertinoDatePickerMode,
+        CupertinoTextThemeData,
         CupertinoTheme,
         CupertinoThemeData;
 import 'package:material_ui/material_ui.dart';
@@ -62,6 +63,13 @@ Future<String?> _time(BuildContext context, HelperTurn turn) async {
                 brightness: Tones.of(context) == Tones.paper
                     ? Brightness.light
                     : Brightness.dark,
+                textTheme: CupertinoTextThemeData(
+                  dateTimePickerTextStyle: TextStyle(
+                    fontFamily: interfaceFamily(21),
+                    fontSize: 21,
+                    color: Tones.of(context).ink,
+                  ),
+                ),
               ),
               child: CupertinoDatePicker(
                 mode: CupertinoDatePickerMode.time,

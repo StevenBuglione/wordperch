@@ -235,7 +235,7 @@ impl Tongue for English {
             -1 => return "Tomorrow".to_owned(),
             0 => return "Today".to_owned(),
             1 => return "Yesterday".to_owned(),
-            -6..=-2 | 2..=6 => return self.weekday(weekday(day)),
+            -7..=-2 | 2..=6 => return self.weekday(weekday(day)),
             _ => {}
         }
         let Civil { year, month, date } = civil(day);
