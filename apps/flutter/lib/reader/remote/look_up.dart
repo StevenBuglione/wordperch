@@ -131,7 +131,7 @@ class _WordState extends State<_Word> {
                   ),
           ),
           gap(14),
-          const _OnlyHere(),
+          _SeenWhere(widget.desk, widget.word.text),
           gap(18),
           _Pair(
             _Choice(
@@ -295,7 +295,7 @@ class _PeopleState extends State<_People> {
             ),
           ),
           gap(14),
-          const _OnlyHere(),
+          _SeenWhere(widget.desk, person.name),
           gap(18),
           _Pair(
             _Choice(
@@ -346,14 +346,24 @@ class _ShowsOnTv extends StatelessWidget {
   );
 }
 
-class _OnlyHere extends StatelessWidget {
-  const _OnlyHere();
+class _SeenWhere extends StatelessWidget {
+  const _SeenWhere(this.desk, this.title);
+  final RemoteDesk desk;
+  final String title;
 
   @override
-  Widget build(BuildContext context) => text(
-    context.words.remoteOnlyHere,
-    15,
-    color: Tones.of(context).secondary,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: desk,
+    builder: (context, _) => text(
+      switch (desk.now) {
+        final tv? when desk.carded(title) => context.words.remoteAlsoOn(
+          tv.name,
+        ),
+        _ => context.words.remoteOnlyHere,
+      },
+      15,
+      color: Tones.of(context).secondary,
+    ),
   );
 }
 
@@ -437,7 +447,15 @@ class _Choice extends StatelessWidget {
         spacing: 9,
         children: [
           WpGlyph(icon, size: 20, color: ink),
-          Flexible(child: text(label, 17, weight: FontWeight.w600, lines: 1)),
+          Flexible(
+            child: text(
+              label,
+              17,
+              color: ink,
+              weight: FontWeight.w600,
+              lines: 1,
+            ),
+          ),
         ],
       ),
     );

@@ -248,6 +248,21 @@ void main() {
       expect(find.text('Show on TV'), findsNothing);
       await hears();
       expect(find.text('On the TV'), findsOneWidget);
+      expect(find.text('Also on Den TV.'), findsOneWidget);
+      expect(find.text('Only on this phone.'), findsNothing);
+      final said = tester.widget<Text>(find.text('On the TV'));
+      final behind = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.text('On the TV'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final ink = said.style!.color!.computeLuminance();
+      final back = (behind.decoration! as BoxDecoration).color!
+          .computeLuminance();
+      expect((ink - back).abs(), greaterThan(.6));
       expect(
         tester.getSemantics(find.bySemanticsLabel('On the TV')),
         isSemantics(isToggled: true, isButton: true),

@@ -8171,6 +8171,10 @@
     "en": "Only on this phone.",
     "es": "Solo en este teléfono."
   },
+  "remoteAlsoOn": {
+    "en": "Also on %1$s.",
+    "es": "También en %1$s."
+  },
   "remoteShowOnTv": {
     "en": "Show on TV",
     "es": "Mostrar en la TV"

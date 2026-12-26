@@ -4958,6 +4958,7 @@ class ReaderStrings {
   String readersUnnamed(Object? v1) => _language == 'es' ? "Personas que aún no tienen nombre de usuario: $v1. Si una de ellas no tiene la sesión iniciada, crea aquí un nuevo código para ella." : kDebugMode && _language == 'en-XA' ? "⟦Þéöþļé ŵîţĥöûţ å ûšéŕñåɱé ýéţ: $v1. Îƒ öñé öƒ ţĥéɱ îš šîĝñéđ öûţ, ɱåķé ţĥéɱ å ñéŵ šîĝñ-îñ çöđé ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧" : "People without a username yet: $v1. If one of them is signed out, make them a new sign-in code here.";
   String get recoveryCopy => _language == 'es' ? "Copiar código de recuperación" : kDebugMode && _language == 'en-XA' ? "⟦Çöþý ŕéçöʋéŕý çöđé ŏñé ţ⟧" : "Copy recovery code";
   String get remoteAllPeople => _language == 'es' ? "Todas" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ þéöþļé ŏñé⟧" : "All people";
+  String remoteAlsoOn(Object? v1) => _language == 'es' ? "También en $v1." : kDebugMode && _language == 'en-XA' ? "⟦Åļšö öñ $v1. ŏñé⟧" : "Also on $v1.";
   String remoteAsleep(Object? v1) => _language == 'es' ? "No se puede conectar con $v1. Se intentará de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦$v1 çåñ’ţ ƀé ŕéåçĥéđ. Ţŕýîñĝ åĝåîñ. ŏñé ţŵŏ ţĥ⟧" : "$v1 can’t be reached. Trying again.";
   String get remoteBackSeconds => _language == 'es' ? "15 segundos atrás" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ 15 šéçöñđš ŏñé⟧" : "Back 15 seconds";
   String get remoteBackSentence => _language == 'es' ? "Una frase atrás" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ å šéñţéñçé ŏñé⟧" : "Back a sentence";
