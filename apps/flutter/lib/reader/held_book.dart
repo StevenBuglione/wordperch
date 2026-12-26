@@ -97,7 +97,7 @@ class HeldBook {
           words,
           chapterLine(words, item.player.r),
           countsDown(item.player.r)
-              ? _chapterLeft(words, item.player.minutesLeft)
+              ? words.readerListeningLeft(item.player.minutesLeft)
               : null,
         ),
         moves: _moves(session),
@@ -127,11 +127,7 @@ class HeldBook {
     });
 
   static String? _chapterLeft(ReaderStrings words, int? minutes) =>
-      switch (minutes) {
-        null => null,
-        < 1 => words.readerHoldAlmost,
-        _ => words.readerHoldMinutesLeft(minutes),
-      };
+      minutes == null ? null : words.readerHoldMinutesLeft(minutes);
 
   static String _line(ReaderStrings words, String? chapter, String? left) =>
       [?chapter, ?left].join(' · ');

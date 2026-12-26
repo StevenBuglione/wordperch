@@ -10,6 +10,8 @@ class SavedReading {
   Future<Json?>? details;
   Future<List<Json>?>? marks;
   Future<void>? caching;
+  bool unsent = false;
+  ({String href, bool placed})? _kept;
 
   void keep(Checkpoint place) {
     final current = r.book, storage = r.downloads;
@@ -20,6 +22,9 @@ class SavedReading {
         r.href != place.href) {
       return;
     }
+    final now = (href: place.href, placed: r.journal.saved != null);
+    if (now == _kept) return;
+    _kept = now;
     caching = storage.keepCurrent(
       current,
       r.edition,
@@ -65,10 +70,12 @@ class SavedReading {
       )) {
         rethrow;
       }
+      unsent = true;
       if (place == (href: r.href, offset: r.offset)) r.changed = false;
       return true;
     }
     if (ok) {
+      unsent = false;
       waiting?.serverTime(journal.saved?.at);
       await waiting?.sent(r.bookId, href: place.href, offset: place.offset);
     }

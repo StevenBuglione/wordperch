@@ -106,6 +106,25 @@ void main() {
     }
   });
 
+  testWidgets('a book underway says what is left of it, not its length', (
+    tester,
+  ) async {
+    await Couch.app(tester, (couch) async {
+      final hero = find.byType(CouchHeroPage);
+      final page = tester.widget<CouchHeroPage>(hero);
+      expect(page.book.percent, inExclusiveRange(0, 100));
+      final line = find.descendant(
+        of: hero,
+        matching: find.textContaining(RegExp(r'Chapter.*(to go|% read)')),
+      );
+      expect(line, findsOneWidget);
+      expect(
+        find.descendant(of: hero, matching: find.textContaining('About ')),
+        findsNothing,
+      );
+    });
+  });
+
   testWidgets('the hero turns to the next book past its last button', (
     tester,
   ) async {

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/data/test_rounds.dart';
+import 'package:wordperch_playground/reader/finished_book.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/test_me/couch/page.dart';
 import 'package:wordperch_playground/reader/tv/go.dart';
@@ -132,6 +133,27 @@ void main() {
       expect(sofa.controls.r.turns.waiting, isTrue);
     },
     rounds: SampleRounds(found: sampleRound()),
+  );
+
+  testWidgets(
+    'Back after finishing leaves the book and asks nothing again',
+    (tester) => TvSofa.run(tester, (sofa) async {
+      await sofa.open();
+      final r = sofa.controls.r;
+      await r.load(r.edition.chapters.length - 1, 0);
+      await sofa.tour.settle();
+      await finish(sofa, ReadingWay.page, Voice(tester));
+      expect(r.turns.turn!.ending, isTrue);
+      expect(chosen(sofa), 'Finish the book');
+      await sofa.press(ok);
+      await sofa.tour.settle();
+      expect(find.byType(FinishedBook), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await sofa.tour.settle();
+      expect(find.byType(FinishedBook), findsNothing);
+      expect(find.byType(TvTurn), findsNothing);
+      expect(find.byType(ReadingPage), findsNothing);
+    }),
   );
 
   turn('the largest text fits', ReadingWay.page, (sofa) async {

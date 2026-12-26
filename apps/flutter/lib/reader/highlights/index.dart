@@ -73,6 +73,40 @@ class HighlightIndex extends ChangeNotifier {
     }
   }
 
+  Future<void> renew() async {
+    if (_closed || rows.isEmpty) return reset();
+    if (loading) return;
+    final current = _version, wanted = rows.length;
+    final fresh = <String, Json>{};
+    String? token;
+    try {
+      do {
+        final page = await repo.page(filter, token);
+        if (_closed || current != _version || loading) return;
+        if (token == null) {
+          books = page.books;
+          tags = page.tags;
+          total = page.total;
+        }
+        for (final row in page.rows) {
+          fresh[row['id'] as String] = row;
+        }
+        token = token == page.cursor ? null : page.cursor;
+      } while (token != null && fresh.length < wanted);
+    } on Object catch (_) {
+      return;
+    }
+    rows
+      ..clear()
+      ..addAll(fresh.values);
+    _seen
+      ..clear()
+      ..addAll(fresh.keys);
+    next = token;
+    error = null;
+    notifyListeners();
+  }
+
   Future<void> more() async {
     if (loading || _closed || next == null) return;
     loading = true;

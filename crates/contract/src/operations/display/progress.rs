@@ -436,6 +436,16 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     deprecated: false,
                     schema: Schema::Json(r#"{"type": "integer", "minimum": 0, "maximum": 15}"#),
                 },
+                Parameter {
+                    name: "known",
+                    location: Location::Query,
+                    required: Some(false),
+                    description: Some(
+                        "The last changed this app was told. The answer comes as soon as there is another.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+                },
             ],
             body: None,
             responses: &[

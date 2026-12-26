@@ -43,7 +43,7 @@ FocusTurn turnToNext(
     heading: heading,
     minutes: begins == null
         ? ReadingPace(pace).section(facts)
-        : ReadingPace.voice(
+        : ReadingPace(
             pace,
           ).minutes(printed!.between(begins.from, begins.to).words, null),
     waits: waits,

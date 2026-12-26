@@ -1555,8 +1555,8 @@ final class ApiCalls {
     return _decode(() => DisplayPhone.fromJson(_json(reply) as Json));
   }
 
-  Future<DisplayWaiting> getDisplayCommands({String? after, int? wait, String? reader}) async {
-    final reply = await api.call(Operation.getDisplayCommands, query: {'after': ?after, 'wait': ?wait?.toString()}, reader: reader);
+  Future<DisplayWaiting> getDisplayCommands({String? after, int? wait, String? known, String? reader}) async {
+    final reply = await api.call(Operation.getDisplayCommands, query: {'after': ?after, 'wait': ?wait?.toString(), 'known': ?known}, reader: reader);
     return _decode(() => DisplayWaiting.fromJson(_json(reply) as Json));
   }
 
@@ -1607,8 +1607,8 @@ final class ApiCalls {
     await api.call(Operation.revokeDisplay, path: {'id': id}, reader: reader);
   }
 
-  Future<RemoteScreens> getDevicesNow({String? after, int? wait, int? input, String? reader}) async {
-    final reply = await api.call(Operation.getDevicesNow, query: {'after': ?after, 'wait': ?wait?.toString(), 'input': ?input?.toString()}, reader: reader);
+  Future<RemoteScreens> getDevicesNow({String? after, int? wait, String? known, int? input, String? reader}) async {
+    final reply = await api.call(Operation.getDevicesNow, query: {'after': ?after, 'wait': ?wait?.toString(), 'known': ?known, 'input': ?input?.toString()}, reader: reader);
     return _decode(() => RemoteScreens.fromJson(_json(reply) as Json));
   }
 

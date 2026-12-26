@@ -75,22 +75,20 @@ class _PlacePillState extends State<PlacePill> {
 
   ReadingPace get _pace => switch (widget.way) {
     ReadingWay.focus => ReadingPace(r.wpm),
-    ReadingWay.listen => ReadingPace(
-      (ListenController.wordsAMinute * (widget.player?.rate ?? 1)).round(),
-    ),
+    ReadingWay.listen => ReadingPace.aloud(widget.player?.rate ?? 1),
     ReadingWay.page => r.look.pace,
   };
 
   int? get _minutes => switch (widget.way) {
-    ReadingWay.focus => math.max(1, (r.focusLeft().inSeconds / 60).round()),
-    ReadingWay.listen => math.max(1, widget.player!.chapterMinutes.round()),
+    ReadingWay.focus => ReadingPace.told(r.focusLeft().inSeconds / 60),
+    ReadingWay.listen => widget.player!.minutesLeft,
     ReadingWay.page =>
       _pace.remaining(r.sections, r.href, r.offset, r.printed).chapter,
   };
 
   String? _left(ReaderStrings words) {
     if (!countsDown(r)) return null;
-    if (_listens) return words.readerMinutesLeftInChapter(_minutes);
+    if (_listens) return words.readerListeningLeft(_minutes);
     if (widget.way == ReadingWay.focus) {
       return words.readerHoldMinutesLeft(_minutes);
     }
@@ -125,14 +123,20 @@ class _PlacePillState extends State<PlacePill> {
             ? words.libraryAboutPercentRead(share)
             : words.libraryPercentRead(share),
         if (minutes != null && !last && countsDown(r))
-          words.readerMinutesLeftInChapter(minutes),
+          _listens
+              ? words.readerListeningLeft(minutes)
+              : words.readerMinutesLeftInChapter(minutes),
       ],
       if (rest != null) [_bookLeft(words, rest)],
     ];
   }
 
-  static String _bookLeft(ReaderStrings words, int minutes) =>
-      words.readerPillBook(spelledTime(words, math.max(1, minutes)));
+  String _bookLeft(ReaderStrings words, int minutes) {
+    final time = spelledTime(words, math.max(1, minutes));
+    return _listens
+        ? words.readerPillBookListening(time)
+        : words.readerPillBook(time);
+  }
 
   Rect? get _place => switch (_face.currentContext?.findRenderObject()) {
     final RenderBox box when !MediaQuery.disableAnimationsOf(context) =>

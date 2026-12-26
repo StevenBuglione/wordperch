@@ -39,6 +39,7 @@ import 'reading_chapters.dart';
 import 'reading_opening.dart';
 import 'ready_chapter.dart';
 import 'saved_reading.dart';
+import 'steady_place.dart';
 import 'stopped_place.dart';
 import 'words_ahead.dart';
 
@@ -271,10 +272,12 @@ class ReadingSession extends ChangeNotifier {
   String text = '';
   String get href => edition.chapters[section];
   Timer? _pulse;
-  void recordReading() => _pulse = Timer.periodic(
-    const Duration(seconds: 2),
-    (_) => journal.step(),
-  );
+  SteadyPlace? _steady;
+  void recordReading() {
+    _pulse = Timer.periodic(const Duration(seconds: 2), (_) => journal.step());
+    if (!editions.api.isDisplay) _steady = SteadyPlace(this);
+  }
+
   final turns = TurnStage();
   final holding = ValueNotifier(false);
   final stretch = FocusStretch();
@@ -568,7 +571,18 @@ class ReadingSession extends ChangeNotifier {
   WaitingPlaces? waiting;
   Future<bool> get unsent async => await waiting?.of(bookId) != null;
   late final saving = SavedReading(this);
-  Future<bool> save() => saving.save();
+  Future<bool> save() async {
+    if (await saving.save()) return true;
+    if (editions.api.isDisplay) return false;
+    final there = journal.remote;
+    if (there != null && ahead(there)) {
+      await stopped.lookElsewhere();
+      return false;
+    }
+    journal.acceptRevision();
+    changed = true;
+    return saving.save();
+  }
 
   Future<void> useRemote() async {
     final place = journal.remote;
@@ -587,6 +601,7 @@ class ReadingSession extends ChangeNotifier {
     _beside?.dispose();
     _numbered?.dispose();
     music?.dispose();
+    _steady?.dispose();
     speaking.dispose();
     _pulse?.cancel();
     onFocusBoundary = null;
