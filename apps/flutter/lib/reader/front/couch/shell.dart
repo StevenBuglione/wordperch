@@ -24,7 +24,6 @@ class CouchShell extends StatelessWidget {
     required this.select,
     required this.find,
     required this.step,
-    required this.name,
     required this.profile,
     required this.settings,
     this.activity,
@@ -39,7 +38,6 @@ class CouchShell extends StatelessWidget {
   final ValueChanged<Destination> select;
   final VoidCallback find;
   final bool Function() step;
-  final String name;
   final VoidCallback profile, settings;
   final Widget? activity, player;
 
@@ -85,7 +83,7 @@ class CouchShell extends StatelessWidget {
           run: settings,
         ),
       ],
-      reader: _Reader(name, profile),
+      reader: _Reader(session, profile),
       extra: activity,
       hint: device?.menuLearned == false ? words.couchBackForMenu : null,
       learned: device?.learnMenu,
@@ -114,13 +112,22 @@ class _HomeSky extends StatelessWidget {
 }
 
 class _Reader extends StatelessWidget {
-  const _Reader(this.name, this.open);
-  final String name;
+  const _Reader(this.session, this.open);
+  final LibrarySession session;
   final VoidCallback open;
 
   @override
-  Widget build(BuildContext context) => Press(
-    [name, context.words.settingsAccount].join(', '),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (_, _) => FutureBuilder(
+      future: session.home,
+      builder: (context, found) =>
+          _named(context, found.data?.readerName ?? ''),
+    ),
+  );
+
+  Widget _named(BuildContext context, String name) => Press(
+    [if (name.isNotEmpty) name, context.words.settingsAccount].join(', '),
     open,
     Builder(
       builder: (context) => Row(

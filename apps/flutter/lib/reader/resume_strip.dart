@@ -7,6 +7,7 @@ import '../data/reading_settings.dart';
 import '../data/remote.dart';
 import '../kit.dart';
 import '../ui/haptics.dart';
+import '../ui/named_line.dart';
 import '../ui/phone_transport.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
@@ -85,7 +86,7 @@ class ResumeStrip extends ShelfPlayer {
       ReadingWay.focus => w.settingsFocus,
       ReadingWay.listen => w.settingsListen,
     };
-    final chapter = namedChapter(w, spot.chapter, spot.chapterTitle);
+    final chapter = shortChapter(w, spot.chapterSaid, spot.chapterTitle);
     final pace = [
       if (spot.wpm case final speed?)
         w.readerWpm(speed)
@@ -184,7 +185,19 @@ class ResumeStrip extends ShelfPlayer {
                                     ? quiet(pace)
                                     : Row(
                                         children: [
-                                          Flexible(child: quiet(chapter)),
+                                          Flexible(
+                                            child: NamedLine(
+                                              chapter,
+                                              14,
+                                              lines: 1,
+                                              height: 1.16,
+                                              color: GlassSurface.quiet(
+                                                context,
+                                                Tones.of(context).coverCaption,
+                                              ),
+                                              phone: PhoneText.note,
+                                            ),
+                                          ),
                                           if (pace.isNotEmpty)
                                             quiet(' · $pace'),
                                         ],
@@ -241,7 +254,7 @@ class ResumeStrip extends ShelfPlayer {
             ),
             if (on != null && plays)
               PhoneTransport(
-                on.playing ? w.readerPlaybackPause : w.settingsPlay,
+                on.playing ? w.withTvPauseOn(on.name) : w.withTvPlayOn(on.name),
                 on.playing ? TransportMark.pause : TransportMark.play,
                 () => unawaited(_playPause(context, on)),
                 mini: true,

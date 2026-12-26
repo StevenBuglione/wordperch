@@ -123,7 +123,13 @@ class _TvPrintEndState extends State<TvPrintEnd> {
                   child: AnimatedOpacity(
                     opacity: looking ? 0 : 1,
                     duration: motion(context, 320),
-                    child: BookCover(widget.session, book, 680, lifted: true),
+                    child: BookCover(
+                      widget.session,
+                      book,
+                      680,
+                      lifted: true,
+                      alignment: Alignment.centerRight,
+                    ),
                   ),
                 ),
               ),

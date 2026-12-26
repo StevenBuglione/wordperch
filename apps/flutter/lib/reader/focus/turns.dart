@@ -28,7 +28,7 @@ FocusTurn turnToNext(
   final printed = r.printed, begins = printed?.at(to.section, to.offset);
   final heading = begins?.title, said = chapterHeading(heading ?? '');
   final chapter = switch (begins) {
-    null => facts?['chapter'] as int?,
+    null => saidNumber(facts?['chapter'] as int?, facts?['title'] as String?),
     final begins => begins.number,
   };
   final named =
@@ -43,7 +43,7 @@ FocusTurn turnToNext(
     heading: heading,
     minutes: begins == null
         ? ReadingPace(pace).section(facts)
-        : ReadingPace.voice(
+        : ReadingPace(
             pace,
           ).minutes(printed!.between(begins.from, begins.to).words, null),
     waits: waits,

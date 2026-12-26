@@ -87,13 +87,47 @@ void main() {
   });
 
   test('a book of files lists its files', () {
-    final details = _details(filedBook);
-    expect(details.chapters, filedBook.sections);
+    final details = _details(filedBook, percent: 60);
+    expect(
+      [for (final one in details.chapters) (one['href'], one['chapter'])],
+      [('a', 1), ('b', 2)],
+    );
     expect(details.current, 1);
     expect(details.count, 2);
-    expect(ChapterWindow(details).fraction, closeTo(0, .001));
+    expect(ChapterWindow(details).fraction, closeTo(.2, .001));
     final place = ChapterPlace.of(details, _spot(details.book, 'b', 400))!;
     expect((place.at, place.gone), (1, .4));
+  });
+
+  test('a list says the printed number and never counts the files', () {
+    Details listed(List<String> titles) => Details.fromJson({
+      'canRead': true,
+      'book': {'id': 'b', 'title': 'Shores', 'library': 'Home', 'chapter': 3},
+      'sections': [
+        for (final (i, title) in titles.indexed)
+          {'href': 'f$i', 'chapter': i + 1, 'length': 1000, 'title': title},
+      ],
+      'contents': [
+        for (final (i, title) in titles.indexed)
+          {'href': 'f$i', 'offset': 0, 'depth': 0, 'title': title},
+      ],
+    });
+    final numbered = listed([
+      'Historical Sketch',
+      'Introduction',
+      'CHAPTER I. TIDES',
+      'CHAPTER II. WINDS',
+    ]);
+    expect(
+      [for (final one in numbered.chapters) (one['chapter'], one['title'])],
+      [(1, 'TIDES'), (2, 'WINDS')],
+    );
+    final named = listed(['The Tern', 'Low Water', 'The Bell']);
+    expect(
+      [for (final one in named.chapters) (one['chapter'], one['title'])],
+      [(null, 'The Tern'), (null, 'Low Water'), (null, 'The Bell')],
+    );
+    expect(named.current, 2);
   });
 
   test('a book of shared files lists its printed chapters', () {
@@ -172,7 +206,7 @@ void main() {
     String said(CatalogBook book) =>
         HomeOpening.standing(context, book, null).first;
     expect(said(book(7)), 'Chapter 7');
-    expect(said(book(7, 'The Tern')), 'Chapter 7');
+    expect(said(book(7, 'The Tern')), 'The Tern');
     expect(said(book(24, 'CHAPTER XXIV.')), 'Chapter 24');
     expect(said(book(null, 'Prologue')), 'Prologue');
   });

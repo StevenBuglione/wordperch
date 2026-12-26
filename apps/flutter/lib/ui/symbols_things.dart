@@ -19,6 +19,12 @@ void drawDevices(SymbolPen pen) => pen
   ..box(14.2, 9.6, 21.4, 20.6, 2.2)
   ..line(6.6, 20.6, 10.6, 20.6);
 
+void drawRemote(SymbolPen pen) => pen
+  ..box(7, 2.4, 17, 21.6, 4)
+  ..ring(12, 8, 2.3)
+  ..dot(12, 13.4, .95)
+  ..dot(12, 16.8, .95);
+
 void drawKeyboard(SymbolPen pen) {
   pen.box(2.6, 5.4, 21.4, 18.6, 2.8);
   for (final x in const [6.6, 10.2, 13.8, 17.4]) {

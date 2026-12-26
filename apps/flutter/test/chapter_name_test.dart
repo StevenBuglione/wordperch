@@ -73,6 +73,20 @@ void main() {
     expect(chaptersShareFiles([row('Tern'), row('Ropes', depth: 1)]), isFalse);
   });
 
+  test('A counted file is a chapter’s number only when it has no name', () {
+    for (final (counted, title, said) in [
+      (7, null, 7),
+      (7, '  ', 7),
+      (7, 'The Tern', null),
+      (15, 'CHAPTER XIII. MUTUAL AFFINITIES', 13),
+      (3, '1. The Tern', 1),
+      (3, 'Part One', null),
+      (null, 'Chapter 2', 2),
+    ]) {
+      expect(saidNumber(counted, title), said, reason: '$counted $title');
+    }
+  });
+
   testWidgets('A printed heading is said the way the app says chapters', (
     tester,
   ) async {

@@ -15,8 +15,10 @@ import 'data/diagnostics/store_host.dart';
 import 'data/lock_device.dart';
 import 'data/native_session.dart';
 import 'data/offline/book_files_host.dart';
+import 'data/offline/kept_covers.dart';
 import 'data/offline/platform_store.dart';
 import 'data/offline/storage.dart';
+import 'data/reach.dart';
 import 'data/reader_link.dart';
 import 'data/this_device.dart';
 import 'kit.dart';
@@ -26,11 +28,13 @@ import 'native/code_scanner.dart';
 import 'native/installation.dart';
 import 'native/server_field.dart';
 import 'native/start_over.dart';
+import 'native/tv_vault.dart';
 import 'reader/application.dart';
 import 'reader/awake.dart';
 import 'reader/cover_wall.dart';
 import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
+import 'reader/front/couch/unreached.dart';
 import 'reader/i18n/language.dart';
 import 'reader/lock/gate.dart';
 import 'reader/perch/director.dart';
@@ -53,7 +57,7 @@ var _tv = false;
 void main() {
   SteadyBinding.ensureInitialized();
   final reports = watchThisDevice(tv: () => _tv);
-  final vault = Vault();
+  final vault = DeviceVault();
   const device = PhoneLockDevice();
   runApp(
     AwakeScope(
@@ -66,6 +70,7 @@ void main() {
           removeSaved: () async {
             await reports.signedOut();
             await DeviceFiles().clear();
+            await forgetKeptCovers();
             await forgetAddingFiles();
             await PlatformReports().clear();
           },
@@ -108,7 +113,7 @@ class _NativeReader extends State<NativeReader> {
   late final installations =
       widget.installations ??
       Installations(
-        Vault(),
+        DeviceVault(),
         allowLoopback: kDebugMode,
         householdTv:
             kReleaseMode &&
@@ -123,7 +128,7 @@ class _NativeReader extends State<NativeReader> {
   Api? api;
   String? waiting, invitation, setupCode;
   DeviceStyle get style => widget.style;
-  bool tv = false, busy = true, locked = false, restored = false;
+  bool tv = false, busy = true, locked = false, restored = false, calm = false;
   String Function(ReaderStrings)? error;
   @override
   void initState() {
@@ -153,7 +158,7 @@ class _NativeReader extends State<NativeReader> {
       setState(() {
         busy = true;
         error = null;
-        locked = false;
+        locked = calm = false;
       });
     }
     try {
@@ -174,6 +179,9 @@ class _NativeReader extends State<NativeReader> {
       if (install.server != null) {
         server.text = install.server.toString();
         api = buildApi(install.server!);
+      } else if (installations.lost(lastServer)) {
+        calm = true;
+        error = (w) => w.tvSignInLostAddress;
       }
     } on Object catch (_) {
       locked = true;
@@ -249,15 +257,29 @@ class _NativeReader extends State<NativeReader> {
     setState(() {
       busy = true;
       error = null;
+      calm = false;
     });
     try {
       await work();
     } on Object catch (e) {
-      error = trouble(e, address());
+      final barrier = await _barrier(e, address());
+      calm = barrier != null;
+      error = barrier ?? trouble(e, address());
     } finally {
       if (error != null) perch.refuse();
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<String Function(ReaderStrings)?> _barrier(
+    Object problem,
+    Uri? address,
+  ) async {
+    if (!tv || address == null || !CouchFailure.silent(problem)) return null;
+    final found = await Reach().barrier(address);
+    if (found == null) return null;
+    return (ReaderStrings words) =>
+        '${found.title(words)}. ${found.note(words)}';
   }
 
   String Function(ReaderStrings) trouble(Object problem, Uri? address) =>
@@ -325,6 +347,7 @@ class _NativeReader extends State<NativeReader> {
 
   Future<void> change() async {
     try {
+      await forgetKeptCovers();
       await installations.vault.write(api!.server.origin, null);
       await installations.remember(null);
     } on Object catch (_) {
@@ -359,6 +382,7 @@ class _NativeReader extends State<NativeReader> {
         setupBegun: begun,
         style: style,
         changeServer: change,
+        signInLost: () => installations.lost(client.server.origin),
         perch: perch,
       );
     }
@@ -445,6 +469,7 @@ class _NativeReader extends State<NativeReader> {
       typed: locked ? null : server,
       content: ServerField(server, tv: tv, go: busy || locked ? null : connect),
       problem: error?.call(w),
+      calm: calm,
       button: locked
           ? w.commonTryAgain
           : busy

@@ -107,6 +107,7 @@ enum WpSymbol {
   tablet(drawTablet),
   tv(drawTv),
   devices(drawDevices),
+  remote(drawRemote),
   keyboard(drawKeyboard),
   server(drawServer),
   cloud(drawCloud),

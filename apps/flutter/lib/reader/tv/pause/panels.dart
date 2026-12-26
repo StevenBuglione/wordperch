@@ -156,8 +156,8 @@ class BookPanels {
     if (rows.length < 2) return null;
     final here = math.max(0, outlineAt(rows, r.section, r.offset));
     final pace = tv.way == ReadingWay.listen
-        ? voicePace(context)
-        : ReadingPace.voice(r.wpm);
+        ? ReadingPace.aloud(tv.voice?.rate ?? 1)
+        : ReadingPace(r.wpm);
     final printed = r.printed, shared = <int>{}, seen = <int>{};
     for (final row in rows) {
       if (!seen.add(row.section)) shared.add(row.section);
@@ -174,7 +174,7 @@ class BookPanels {
           ? numberSaidBy(row)
           : row.offset > 0
           ? null
-          : facts?['chapter'] as int?;
+          : saidNumber(facts?['chapter'] as int?, row.title);
       final name = namedChapter(words, null, row.title);
       return (
         number: number,

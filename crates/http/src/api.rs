@@ -29,6 +29,7 @@ mod browse;
 mod catalog;
 mod catalog_sync;
 mod catch_up;
+mod changes;
 mod chapter_names;
 mod chapter_question;
 mod compress;

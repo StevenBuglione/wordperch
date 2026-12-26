@@ -6885,6 +6885,13 @@
             "required": false,
             "description": "Seconds to wait for a request, 0 without it.",
             "schema": {"type": "integer", "minimum": 0, "maximum": 15}
+          },
+          {
+            "name": "known",
+            "in": "query",
+            "required": false,
+            "description": "The last changed this app was told. The answer comes as soon as there is another.",
+            "schema": {"type": "string", "maxLength": 64}
           }
         ],
         "responses": {
@@ -7147,6 +7154,13 @@
             "required": false,
             "description": "Seconds to wait for a change, 0 without it.",
             "schema": {"type": "integer", "minimum": 0, "maximum": 25}
+          },
+          {
+            "name": "known",
+            "in": "query",
+            "required": false,
+            "description": "The last changed this app was told. The answer comes as soon as there is another.",
+            "schema": {"type": "string", "maxLength": 64}
           },
           {
             "name": "input",
@@ -15948,7 +15962,7 @@
       },
       "AiTaskEvent": {
         "type": "object",
-        "description": "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread), message (message) or space (book): what a book's page shows has changed, so read it again.",
+        "description": "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread), message (message), space (book): what a book's page shows has changed, so read it again, or changed (mark): where the reader's own changes stand, sent first and after each change made on any device.",
         "required": ["type"],
         "properties": {
           "type": {
@@ -15961,6 +15975,7 @@
               "reasoning",
               "tool",
               "ping",
+              "changed",
               "thread",
               "message",
               "space",
@@ -15985,6 +16000,10 @@
           "change": {
             "type": "string",
             "description": "With notebook: the change that was made or undone. Absent when notes went with their book."
+          },
+          "mark": {
+            "type": "string",
+            "description": "With changed: the server's start, the count of changes and the count of saved places, joined by hyphens. Counted for this reader alone."
           }
         }
       },
@@ -17803,6 +17822,10 @@
           "kind": {"type": "string"},
           "title": {"type": "string"},
           "quote": {"type": "string"},
+          "shown": {
+            "type": "string",
+            "description": "The quote as a reader should see it, when that differs from the book's own letters: an opening in small capitals in normal letters, or an ellipsis where it begins inside a sentence."
+          },
           "href": {"type": "string"},
           "start": {"type": "integer"},
           "end": {"type": "integer"},
@@ -18221,6 +18244,10 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "What this server takes in DisplayStateInput beyond the first version: showing and handoff."
+          },
+          "changed": {
+            "type": "string",
+            "description": "Where this reader's changes stand. Read an open page again when it differs from the last one. Send it back as known to be answered as soon as it changes."
           }
         }
       },
@@ -22272,7 +22299,11 @@
         "required": ["version", "devices"],
         "properties": {
           "version": {"type": "string", "description": "Send it back as after to wait for the next change."},
-          "devices": {"type": "array", "items": {"$ref": "#/components/schemas/RemoteScreen"}}
+          "devices": {"type": "array", "items": {"$ref": "#/components/schemas/RemoteScreen"}},
+          "changed": {
+            "type": "string",
+            "description": "Where this reader's changes stand. Read an open page again when it differs from the last one. Send it back as known to be answered as soon as it changes."
+          }
         }
       },
       "RestoreStatus": {

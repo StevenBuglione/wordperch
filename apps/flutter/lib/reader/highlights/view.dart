@@ -11,6 +11,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../rereads.dart';
 import 'export.dart';
 import 'filters.dart';
 import 'index.dart';
@@ -24,7 +25,13 @@ class HighlightView extends StatefulWidget {
   State<HighlightView> createState() => HighlightViewState();
 }
 
-class HighlightViewState extends State<HighlightView> {
+class HighlightViewState extends State<HighlightView>
+    with Rereads<HighlightView> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => reload();
+
   final search = TextEditingController();
   final scroll = ScrollController();
   late final index = HighlightIndex(Highlights(widget.session.api));
@@ -34,13 +41,12 @@ class HighlightViewState extends State<HighlightView> {
   void initState() {
     super.initState();
     index.addListener(changed);
-    widget.session.addListener(reload);
     scroll.addListener(extend);
     reload();
   }
 
   void reload() {
-    if (!opening) index.reset();
+    if (!opening) unawaited(index.renew());
   }
 
   void changed() {
@@ -84,7 +90,6 @@ class HighlightViewState extends State<HighlightView> {
 
   @override
   void dispose() {
-    widget.session.removeListener(reload);
     scroll.dispose();
     search.dispose();
     index.dispose();

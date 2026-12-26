@@ -16,6 +16,7 @@ import '../parts.dart' show bookCount;
 import 'covers.dart';
 import 'hold_menu.dart';
 import 'look.dart';
+import 'unreached.dart';
 
 abstract final class CouchCovers {
   static const columns = 7;
@@ -191,7 +192,7 @@ class _CouchShelfPageState extends State<CouchShelfPage> {
         builder: (context) => info == null
             ? _problem == null
                   ? const CouchWaiting()
-                  : Notice(humanError(_problem!), retry: _load)
+                  : CouchFailure(widget.session.api, _problem!, _load)
             : CouchScroll([
                 CouchTop.sliver(
                   context,

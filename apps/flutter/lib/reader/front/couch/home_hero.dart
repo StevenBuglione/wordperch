@@ -13,8 +13,10 @@ import '../../couch/book_notes.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../previously/open.dart';
+import '../../reading_spot.dart';
 import '../../shelves.dart';
 import '../../test_me/open.dart';
+import '../home_opening.dart';
 import 'evening_desk.dart';
 import 'here_time.dart';
 import 'hero.dart';
@@ -113,6 +115,11 @@ class _HomeHeroState extends State<HomeHero> {
     return KeyEventResult.handled;
   }
 
+  static bool _begun(CatalogBook book, ReadingSpot? saved) {
+    final percent = saved?.percent ?? book.percent;
+    return book.status != 'finished' && percent > 0 && percent < 100;
+  }
+
   Future<void> _test(CatalogBook book) async {
     final round = widget.evening.round;
     if (round == null) return;
@@ -178,8 +185,12 @@ class _HomeHeroState extends State<HomeHero> {
                     badge: (_, _) => [reason],
                     first: (_, tale) => [?book.author, ...tale.genres],
                     second: (context, tale) => [
-                      if (tale.year case final year?) '$year',
-                      ?tale.aloud(context.words),
+                      if (_begun(book, saved))
+                        ...HomeOpening.standing(context, book, saved)
+                      else ...[
+                        if (tale.year case final year?) '$year',
+                        ?tale.length(context),
+                      ],
                       ?tale.place(context.words),
                     ],
                     ways: Focus(
@@ -191,7 +202,7 @@ class _HomeHeroState extends State<HomeHero> {
                         book,
                         read: widget.read,
                         listen: widget.listen,
-                        here: HereTime.of(
+                        here: HereTime.listening(
                           context,
                           book,
                           percent: saved?.percent,

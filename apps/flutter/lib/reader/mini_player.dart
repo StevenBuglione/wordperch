@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/named_line.dart';
 import '../ui/phone_transport.dart';
 import 'artwork.dart';
 import 'chapter_name.dart';
@@ -176,8 +177,8 @@ class MiniPlayer extends ShelfPlayer {
                                 if (MediaQuery.textScalerOf(context).scale(1) <
                                     1.35)
                                   Flexible(
-                                    child: text(
-                                      chapterLine(w, p.r) ?? '',
+                                    child: NamedLine(
+                                      chapterShort(w, p.r) ?? '',
                                       tv
                                           ? 19
                                           : d.short

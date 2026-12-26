@@ -339,15 +339,26 @@ async fn retry_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
 
 async fn events_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
+    let (server, line) = (Arc::clone(api), api.live.reader(&reader));
     let mut feed = on_threads(api, move |t| t.tasks().subscribe(&reader)).await?;
     let (mut writer, out) = tokio::io::duplex(64 * 1024);
+    let closing = api.config.upkeep.closing.clone();
     tokio::spawn(async move {
-        let mut lines = std::collections::VecDeque::from([feed.snapshot().clone()]);
+        let mut mark = server.live.mark(&line);
+        let mut lines = std::collections::VecDeque::from([feed.snapshot().clone(), Event::Marked(mark.clone())]);
         loop {
             if !written(&mut writer, &mut lines).await {
                 return;
             }
-            match tokio::time::timeout(PING, feed.next()).await {
+            let news = tokio::select! {
+                news = tokio::time::timeout(PING, feed.next()) => news,
+                now = server.live.marked_other_than(&line, &mark) => {
+                    mark = now;
+                    Ok(Some(Event::Marked(mark.clone())))
+                }
+                () = closing.begun() => return,
+            };
+            match news {
                 Ok(Some(event)) => lines.push_back(event),
                 Ok(None) => return,
                 Err(_) => lines.push_back(Event::Ping),
@@ -365,6 +376,7 @@ async fn events_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
     response
         .headers_mut()
         .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/x-ndjson"));
+    response.extensions_mut().insert(super::activity::OnlyNews);
     private(response.headers_mut());
     Ok(response)
 }

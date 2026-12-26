@@ -31,7 +31,7 @@ void main() {
       await couch.back();
       await couch.settle();
       await couch.press(Remote.arrowDown, 2);
-      await couch.press(Remote.arrowRight, 2);
+      await couch.press(Remote.arrowRight);
       await couch.settle();
       await couch.press(Remote.select);
       await couch.settle(40);

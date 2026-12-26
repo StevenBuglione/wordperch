@@ -14,7 +14,7 @@ class TvDock {
   TvDock(this.session, this.player, ReaderStrings Function() words, this.awake)
     : controls = TvControls(player.r, words: words, voice: player) {
     session.showOnTv(controls);
-    places = TvPlaces(player.r, () => true, _keepOurs);
+    places = TvPlaces(player.r, () => true, (_) async => false);
     HardwareKeyboard.instance.addHandler(_key);
     player.addListener(_sounds);
     _sounds();
@@ -44,12 +44,6 @@ class TvDock {
     } on Object catch (_) {
       return;
     }
-  }
-
-  Future<void> _keepOurs() async {
-    player.r.journal.acceptRevision();
-    player.r.changed = true;
-    await player.r.save();
   }
 
   bool _key(KeyEvent event) {
