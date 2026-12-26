@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/page_numbers.dart';
+import '../domain/printed_chapters.dart';
 import 'page_layout.dart';
 import 'reading_session.dart';
 
@@ -41,13 +42,56 @@ class BookPages extends ChangeNotifier {
   BookPage? get place => _place;
   BookPage? get cameFrom => _jump.from;
   int? get number => _placed((numbers, at) => numbers.numberOf(at));
-  int? get leftInChapter => _placed((numbers, at) => numbers.leftIn(at));
+  int? get leftInChapter => _placed(
+    (numbers, at) => switch (_chapterEnd) {
+      final to? => numbers.leftUntil(at, _lastPage(numbers, to).page),
+      null => numbers.leftIn(at),
+    },
+  );
+  BookPoint? get _chapterEnd => r.printed?.at(r.section, r.offset)?.to;
+
+  ({BookPage page, bool counted}) _lastPage(PageNumbers numbers, BookPoint to) {
+    final (:section, :offset) = to;
+    if (offset <= 0) {
+      return (
+        page: numbers.lastBefore(section),
+        counted: _counts.containsKey(section - 1),
+      );
+    }
+    final index = _endIndex(section, offset);
+    final page = index ?? (offset / numbers.lettersPerPage).floor();
+    return (page: (section: section, index: page), counted: index != null);
+  }
+
+  int? _endIndex(int section, int offset) {
+    final layout = _layout;
+    if (section == _section && layout != null && layout.counted) {
+      return layout.indexOf(offset - 1);
+    }
+    final starts = _starts[section];
+    if (starts == null) {
+      if (_counts.containsKey(section) && _wanted.add(section)) {
+        unawaited(_learn(section));
+      }
+      return null;
+    }
+    final after = starts.indexWhere((start) => start >= offset);
+    return (after < 0 ? starts.length : after) - 1;
+  }
+
   bool get ending =>
       r.look.paged &&
       r.section + 1 == r.edition.chapters.length &&
       r.text.isNotEmpty &&
       r.offset >= r.text.length;
-  bool get chapterCounted => _counts.containsKey(r.section);
+  bool get chapterCounted {
+    final to = _chapterEnd, numbers = _numbers;
+    if (to == null || numbers == null) return _counts.containsKey(r.section);
+    for (var i = r.section; i < to.section; i++) {
+      if (!_counts.containsKey(i)) return false;
+    }
+    return _lastPage(numbers, to).counted;
+  }
 
   int? _placed(int Function(PageNumbers numbers, BookPage at) read) =>
       switch ((_numbers, _place)) {

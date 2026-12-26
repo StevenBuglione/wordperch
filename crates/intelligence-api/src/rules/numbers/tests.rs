@@ -302,11 +302,93 @@ fn a_paragraph_cut_in_two_by_a_block_is_one_again() {
     let cut = ask_scope(&sections, &blocks, end, &[]).unwrap();
     let whole = ask_scope(&sections, &HashMap::new(), end, &[]).unwrap();
     let joined = in_paragraphs(&cut).passages;
-    let split = whole
-        .passages
-        .iter()
-        .filter(|passage| !joined.contains(passage))
-        .count();
-    assert!(split < blocks["one"].len(), "only a space at a cut is lost: {split}");
+    assert_eq!(joined, whole.passages);
     assert_eq!(in_paragraphs(&whole).passages, whole.passages);
+}
+
+fn names(rows: &[Row<'_>], sections: &[(String, String)]) -> Vec<(String, Option<String>)> {
+    let contents = contents(rows, sections);
+    let every = Names::of(Some(&contents), "The Ferry: A Tale").every;
+    every.into_iter().map(|name| (name.title, name.part)).collect()
+}
+
+fn named(names: &[(&str, Option<&str>)]) -> Vec<(String, Option<String>)> {
+    let own = |(title, part): &(&str, Option<&str>)| ((*title).to_owned(), part.map(str::to_owned));
+    names.iter().map(own).collect()
+}
+
+#[test]
+fn chapters_are_named_and_the_pages_around_them_are_not() {
+    let sections = files(&[
+        ("cover", &["Cover"]),
+        ("one", &["Alder", "Birch"]),
+        ("two", &["Cedar"]),
+        ("after", &["Thanks"]),
+    ]);
+    let rows = [
+        ("Title Page", None, "cover", 0),
+        ("Also by the Ferryman", None, "cover", 40),
+        ("THE. FERRY", None, "cover", 80),
+        ("Prologue", None, "one", 0),
+        ("The Birch", None, "one", begins(&sections, "one", "Birch")),
+        ("The Cedar", None, "two", 0),
+        ("At the river", Some(5), "two", 300),
+        ("The Ferry", None, "two", 500),
+        ("Acknowledgements", None, "after", 0),
+        ("The Full Project Gutenberg\u{2122} License", None, "after", 60),
+    ];
+    let expected = [
+        ("Prologue", None),
+        ("The Birch", None),
+        ("The Cedar", None),
+        ("The Ferry", None),
+    ];
+    assert_eq!(names(&rows, &sections), named(&expected));
+}
+
+#[test]
+fn numbers_that_start_again_are_told_apart_by_their_part() {
+    let sections = files(&[("one", &["Alder", "Birch"]), ("two", &["Cedar", "Damson"])]);
+    let (second, fourth) = (begins(&sections, "one", "Birch"), begins(&sections, "two", "Damson"));
+    for (first, other, titles) in [
+        ("Volume I", "Volume II", ["Chapter 1", "Chapter 2"]),
+        ("I. The Valley", "II. The River", ["1", "2"]),
+    ] {
+        let rows = [
+            (first, None, "one", 0),
+            (titles[0], Some(0), "one", 0),
+            (titles[1], Some(0), "one", second),
+            (other, None, "two", 0),
+            (titles[0], Some(3), "two", 0),
+            (titles[1], Some(3), "two", fourth),
+        ];
+        let expected = [
+            (titles[0], Some(first)),
+            (titles[1], Some(first)),
+            (titles[0], Some(other)),
+            (titles[1], Some(other)),
+        ];
+        assert_eq!(names(&rows, &sections), named(&expected));
+    }
+}
+
+#[test]
+fn chapters_inside_one_heading_for_the_whole_book_are_named() {
+    let sections = files(&[("one", &["Alder", "Birch", "Cedar"])]);
+    let at = |name| begins(&sections, "one", name);
+    let rows = [
+        ("The Ferry", None, "one", 0),
+        ("The Alder", Some(0), "one", 0),
+        ("The Birch", Some(0), "one", at("Birch")),
+        ("The Cedar", Some(0), "one", at("Cedar")),
+    ];
+    let expected = [("The Alder", None), ("The Birch", None), ("The Cedar", None)];
+    assert_eq!(names(&rows, &sections), named(&expected));
+}
+
+#[test]
+fn a_book_without_contents_has_no_names() {
+    assert_eq!(Names::of(None, "The Ferry").every, []);
+    let sections = files(&[("one", &["Alder"])]);
+    assert_eq!(names(&[("Cover", None, "one", 0)], &sections), []);
 }

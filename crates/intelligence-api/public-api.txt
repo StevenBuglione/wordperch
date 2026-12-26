@@ -245,6 +245,12 @@ rules::brief::fn brief (scope : & Scope , Near { at , chapters : total } : Near 
 rules::brief::fn joined (passages : & [Passage] , most : usize) -> String
 rules::catch_up::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub struct Since { pub from : Option < i32 > , pub past : bool , }
 rules::catch_up::fn catch_up (scope : & Scope , Near { at , chapters } : Near , since : Since , title : & str) -> Option < String >
+rules::chapter_people::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] # [serde (rename_all = "lowercase")] pub enum Known { Known , Nobody , Unsure , }
+rules::chapter_people::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct ChapterPeople { pub state : Known , pub people : Vec < Seen > , }
+rules::chapter_people::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Seen { pub name : String , pub quote : String , pub href : String , pub start : i32 , pub end : i32 , pub here : bool , }
+rules::chapter_people::fn chapter_people (limit : & Scope , numbers : & Numbers < '_ > , place : (& str , i32)) -> ChapterPeople
+rules::chapter_people::impl ChapterPeople : From < Known >
+rules::chapter_people::impl ChapterPeople::fn from (state : Known) -> Self
 rules::conversation::const CARD_TEXT_CHARS: usize
 rules::conversation::const PICTURE: & str
 rules::conversation::fn conversation_list (messages : & [Message] , before : Option < i32 >) -> Told
@@ -274,7 +280,9 @@ rules::numbers::impl < 'a >Numbers < 'a >::fn newest (& self , limit : & Scope) 
 rules::numbers::impl < 'a >Numbers < 'a >::fn of (contents : Option < & 'a Contents >) -> Self
 rules::numbers::impl < 'a >Numbers < 'a >::fn put (& self , spot : & mut Spot)
 rules::numbers::impl < 'a >Numbers < 'a >::fn read (& self , limit : & Scope , place : Option < (& str , i32) >) -> Vec < Chapter >
+rules::numbers::impl < 'a >Numbers < 'a >::fn same_chapter (& self , one : (& str , i32) , other : (& str , i32)) -> bool
 rules::numbers::impl < 'a >Numbers < 'a >::fn scope (& self , limit : & Scope , place : Option < (& str , i32) >) -> Scope
+rules::numbers::pub use names :: { Name , Names } ;
 rules::page_talk::fn answers_about_writing (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn asks_to_write (said : & str) -> bool
 rules::page_talk::fn says_how_notes_are_kept (said : & str) -> bool
@@ -370,9 +378,9 @@ rules::study::pub use super :: ask :: { Challenge , StudySource } ;
 rules::test_me::# [derive (Debug , Clone , Copy , Default)] pub struct Kept < 'a > { pub told : Option < & 'a Told < Cited > > , pub ask : Option < & 'a Ask < Cited > > , }
 rules::test_me::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] # [serde (rename_all = "lowercase")] pub enum Kind { Order , Voice , Place , Words , }
 rules::test_me::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] pub struct Lit { pub start : i32 , pub end : i32 , }
-rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Choice { pub id : String , pub text : String , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , }
-rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Question { pub id : String , pub kind : Kind , pub choices : Vec < Choice > , pub answer : Vec < String > , pub from : Cited , # [serde (skip_serializing_if = "Option::is_none")] pub lit : Option < Lit > , # [serde (skip_serializing_if = "Option::is_none")] pub prompt : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub judged : Option < bool > , }
-rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Round { pub round : String , pub chapters : Vec < Chapter > , pub questions : Vec < Question > , }
+rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Choice { pub id : String , pub text : String , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub name : Option < i32 > , }
+rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Question { pub id : String , pub kind : Kind , pub choices : Vec < Choice > , pub answer : Vec < String > , pub from : Cited , # [serde (skip_serializing_if = "Option::is_none")] pub lit : Option < Lit > , # [serde (skip_serializing_if = "Option::is_none")] pub prompt : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub name : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub judged : Option < bool > , }
+rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Round { pub round : String , pub chapters : Vec < Chapter > , # [serde (skip_serializing_if = "Vec::is_empty")] pub names : Vec < Name > , pub questions : Vec < Question > , }
 rules::test_me::fn round (chapters : & Chapters , judges : bool , whose : & str) -> Round
 rules::test_me::pub use chapters :: { Chapters , chapters } ;
 rules::test_me::pub use judge :: { Judged , Judging , LONGEST_SAID , judged , judging , said } ;
