@@ -37,21 +37,22 @@ class _Hall {
 
   Map<String, Object> get replies => {
     'GET devices/now': () {
-      final facts = '$asks $askFirst $live';
+      final facts = '$asks $askFirst $live ${tvs.isEmpty}';
       if (facts != _told) _version++;
       _told = facts;
       return _json({
         'version': 'v-$_version',
         'devices': [
-          {
-            'deviceId': 'hall',
-            'device': 'Hall TV',
-            'live': live,
-            'asks': asks,
-            'askFirst': askFirst,
-            'can': <String>[],
-            'updatedAt': 1,
-          },
+          if (tvs.isNotEmpty)
+            {
+              'deviceId': 'hall',
+              'device': 'Hall TV',
+              'live': live,
+              'asks': asks,
+              'askFirst': askFirst,
+              'can': <String>[],
+              'updatedAt': 1,
+            },
         ],
       });
     },
@@ -167,6 +168,31 @@ void main() {
       await tester.pump(FreshScope.pause);
       await tour.settle(12);
       expect(find.text('Den TV'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the first TV of a reader is in the list once it is there', (
+    tester,
+  ) async {
+    final hall = _Hall()..tvs = [];
+    await phone(tester, hall, (tour) async {
+      final session = tour.session;
+      final context = tester.element(find.byType(Scaffold).first);
+      await tester.pump(const Duration(seconds: 16));
+      unawaited(
+        Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PhoneDevices(session, initialCode: 'ABCD2345'),
+          ),
+        ),
+      );
+      await tour.settle(30);
+      await tester.tap(find.text('Connect'));
+      hall.live = true;
+      await tour.settle(6);
+      hall.tvs = ['Hall TV'];
+      await tour.settle(40);
+      expect(find.text('Hall TV'), findsOneWidget);
     });
   });
 

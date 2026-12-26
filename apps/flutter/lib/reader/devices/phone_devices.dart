@@ -35,6 +35,7 @@ class _PhoneDevices extends State<PhoneDevices> {
   late final service = Devices(widget.session.api);
   late Future<SignedInDevices> devices = service.mine();
   Set<(String, bool)> _tvs = const {};
+  Timer? _arriving;
   bool busy = false;
 
   @override
@@ -51,8 +52,19 @@ class _PhoneDevices extends State<PhoneDevices> {
 
   @override
   void dispose() {
+    _arriving?.cancel();
     widget.session.tvs.removeListener(_tvsMoved);
     super.dispose();
+  }
+
+  void _awaitTv([int looks = 5]) {
+    _arriving?.cancel();
+    if (looks == 0) return;
+    _arriving = Timer(const Duration(seconds: 2), () {
+      widget.session.tvs.look();
+      unawaited(_look());
+      _awaitTv(looks - 1);
+    });
   }
 
   void _tvsMoved() {
@@ -87,7 +99,9 @@ class _PhoneDevices extends State<PhoneDevices> {
       context,
       ConnectTvPage(widget.session.api, code: code),
     );
-    if (connected == true) refresh();
+    if (connected != true || !mounted) return;
+    refresh();
+    _awaitTv();
   }
 
   Future<void> open(SignedInDevice device) async {
