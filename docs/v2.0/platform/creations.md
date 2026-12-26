@@ -1,6 +1,6 @@
 # Helpers: things people make themselves
 
-**Decision record for [#422](https://github.com/StevenBuglione/wordperch/issues/422), under [#416](https://github.com/StevenBuglione/wordperch/issues/416). December 26, 2026. Designed, with the format proved by tests. Nothing here ships yet.**
+**Decision record for [#422](https://github.com/StevenBuglione/wordperch/issues/422), under [#416](https://github.com/StevenBuglione/wordperch/issues/416). December 26, 2026. The first piece of [the building order](#building-order) is built: Sunday pick, A line for the morning and Nearly done, without an AI. [What is built](#what-is-built) says what that covers. The rest is designed, with the format proved by tests.**
 
 A reader says what they want, sees it working with their own books, and keeps it. Nobody writes code. This record covers how
 that works. [What plugins and helpers can do](plugin-next.md) covers the functions and permissions both share, and
@@ -203,10 +203,16 @@ who has been that far.**
 | Messages | One a day for each helper, three if the reader allows, none in quiet hours. Each has a switch to pause the helper. | No |
 | Requests to an AI for all of a reader's helpers | 30 a month at first | No |
 
-A run is late when the server was off. A timed rule then runs once if less than 12 hours have passed, and otherwise waits for
-the next time. Times are in the reader's own time zone.
+The last column is about the proof in `crates/creations`. The server now holds the limits marked No too, except the one for
+an AI, which nothing asks yet.
+
+A run is late when the server was off or the reader's library couldn't be reached. It still runs on the same day, and for an
+hour after its time when that hour crosses midnight. After that it's written down as missed and the next time comes as usual. A week
+away gives one missed run, never a pile. Times are in the reader's own time zone.
 
 ## What is stored
+
+This is the design. `V143` has the tables as built, under a placeholder number until the branch joins `main`.
 
 | Table | Holds | Kept |
 |---|---|---|
@@ -248,10 +254,27 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
   [the store rules](store-compliance.md).
 - `wordperch-plugin new --from my.helper` makes a plugin project that does the same, for someone who wants to go on in code.
 
+## What is built
+
+| | |
+|---|---|
+| **The three helpers** | Sunday pick, A line for the morning and Nearly done, from the server's own files. A request names an example and the words chosen. It can't send a helper of its own yet. |
+| **Where** | A phone, and rows on the TV's Home. The iPad and the web show the phone's pages until their own are drawn. |
+| **The doors** | Settings, the plus menu in a chat, and the card on Home after the third finished book. All three go when an admin turns helpers off. |
+| **The timer** | One look every 30 seconds, with one question to the database for every reader's helpers together. Each due day has a name of its own in the history, so a restart in the middle can't do it twice. |
+| **The clock** | The phone tells the server its time zone when helpers are opened or shown on Home. When clocks go forward over a helper's time it runs at the first minute that exists. When they go back it runs once. |
+| **Messages** | Through the inbox and the push that is there, as the kind `helper`, with its own row under Notifications. An app from before helpers gets the same message as the kind it already knows. |
+| **Books** | Title, writer, series, language, pages, words, minutes, state and progress. Highlights with their book. Everything else a helper could look at has no answer yet, so no example that needs it is offered. |
+
+`crates/helpers-api` and `crates/helpers` keep them, and [`crates/http/src/api/helpers`](../../../crates/http/src/api/helpers)
+brings the reader's library to them. `crates/creations` still knows neither a database nor a clock.
+
+**Not yet:** saying or typing one, an AI, events, a book's page, a chapter's end, the TV's pause view, sharing, and automations on the
+same page.
+
 ## What the proof shows
 
-`crates/creations-api` and `crates/creations` are pure functions: no database, no routes, no migration, and the server doesn't use
-them.
+`crates/creations-api` and `crates/creations` are pure functions: no database, no routes, no migration.
 
 - All twelve examples are read, checked and described in both languages, and so are sentences after a word was changed.
 - Seven of them run against made-up books: Sunday pick, Suspects, Word cards, Book club page, Books I have twice, Read in order, and More by
@@ -261,7 +284,7 @@ them.
   fields or an invented quote, a claim its words don't carry, a page that would show a claim without its words, a chapter past the
   reader's place, going back and starting over, a missing choice, a shared TV without a yes, and undo after a person's own change.
 
-It doesn't show how fast a run is on 20,000 real books, how often an AI writes a valid draft, or how good the second check is. No live
+It doesn't show how often an AI writes a valid draft, or how good the second check is. No live
 AI was asked.
 
 **Gaps the examples found:**
@@ -270,7 +293,7 @@ AI was asked.
 |---|---|
 | `without` had no opposite, so "by the same author as one you've finished" couldn't be said. | Closed: `with`. |
 | Looked-up words aren't kept anywhere. | A small record of their own, off until asked for. |
-| There is no timer for a reader, only for a plugin. | `schedule.fired` in the outbox. |
+| There was no timer for a reader, only for a plugin. | Closed: helpers have one of their own, `helper_due`. `schedule.fired` can come from it when automations join. |
 | The length of some books isn't known until the server has read them. | They're left out and counted: "12 books have no known length yet." A plugin can fill it in. |
 | A date or a length in a message comes out bare: "about 120 minutes". | The value keeps its kind, and the app or the message writer says it in the reader's language. Before the first piece ships. |
 | Nothing finds the places in a book today. People are found without an AI, places aren't. | Built with piece 4, and tried on real books before The journey is offered. |

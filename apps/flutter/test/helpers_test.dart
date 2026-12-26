@@ -147,6 +147,7 @@ void main() {
     helpers.keep('nearly-done');
     await tour.session.lookAgain();
     await tour.settle();
+    expect(helpers.zones, ['America/New_York']);
     await tour.tap('Nearly done');
     expect(find.byType(HelperPage), findsOneWidget);
   });

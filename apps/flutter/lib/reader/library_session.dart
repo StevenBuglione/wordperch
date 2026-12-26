@@ -322,6 +322,9 @@ class LibrarySession extends ChangeNotifier {
       if (request == _home && !_disposed) {
         if (result.hasBooks) _filled = result;
         unawaited(_shelve(result));
+        if (result.helpers?.cards.isNotEmpty ?? false) {
+          unawaited(helpers.keepTime());
+        }
         if (!result.canRead) {
           readingSpot.value = null;
         } else if (!hasOpenedBook) {

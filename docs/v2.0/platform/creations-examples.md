@@ -1,6 +1,6 @@
 # Ten examples, written out
 
-**Part of the record for [#416](https://github.com/StevenBuglione/wordperch/issues/416), for [#425](https://github.com/StevenBuglione/wordperch/issues/425). December 26, 2026. Written against the design. None is installed anywhere yet.**
+**Part of the record for [#416](https://github.com/StevenBuglione/wordperch/issues/416), for [#425](https://github.com/StevenBuglione/wordperch/issues/425). December 26, 2026. Written against the design. Sunday pick is in the server. The others aren't yet.**
 
 Seven of the ten are [helpers](creations.md), made without code. Three are plugins, written against
 [the next plugin contract](plugin-next.md). Each ends with what it needed that WordPerch doesn't have.
