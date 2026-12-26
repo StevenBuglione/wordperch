@@ -289,6 +289,76 @@ void main() {
     );
   });
 
+  for (final (reason, why) in const [
+    ('file', 'The files are identical.'),
+    ('isbn', 'The ISBN is the same.'),
+    ('title', 'The title is the same.'),
+  ]) {
+    testWidgets(
+      'two books with the same $reason can be kept apart, and undone',
+      (tester) async {
+        final asked = <String>[];
+        var apart = false;
+        final pair = {
+          'a': {...matchSide('t'), 'library': 'Kavita'},
+          'b': matchSide('u'),
+        };
+        http.Response? answer(http.BaseRequest request) {
+          final path = request.url.path.replaceFirst(RegExp('.*/admin/'), '');
+          if (path == 'tidy') return _Server._said(tidy(), 200);
+          if (!path.startsWith('works/')) return null;
+          if (request.method != 'GET') {
+            final body = (request as http.Request).body;
+            asked.add('${request.method} $path $body'.trim());
+            apart = request.method == 'POST';
+            return http.Response('', 204);
+          }
+          return _Server._said(
+            bookMatches(
+              suggestions: [
+                if (!apart) {...pair, 'reason': reason, 'sameLibrary': false},
+              ],
+              decisions: [
+                if (apart)
+                  {...pair, 'decision': 'different', 'decidedAt': 1767214900},
+              ],
+            ),
+            200,
+          );
+        }
+
+        await PhoneTour.run(
+          tester,
+          screen: const Size(402, 3200),
+          path: const ['admin', 'libraries'],
+          replies: {'*': answer},
+          (tour) async {
+            await tour.tap('Tidy up');
+            expect(
+              _detail(tester, 'The Salt Road'),
+              'Text, Kavita · Text, Books',
+            );
+            await tour.tap('The Salt Road');
+            expect(find.text(why), findsOne);
+            expect(find.text('Mae Linden'), findsAtLeast(2));
+            await tour.tap('Keep apart');
+            await tour.settle(30);
+            expect(asked, [
+              'POST works/decisions {"same":false,"a":"t","b":"u"}',
+            ]);
+            expect(_detail(tester, 'The Salt Road'), 'Kept apart');
+            await tour.tap('Undo');
+            expect(asked.last, 'DELETE works/decisions/t/u');
+            expect(
+              _detail(tester, 'The Salt Road'),
+              'Text, Kavita · Text, Books',
+            );
+          },
+        );
+      },
+    );
+  }
+
   testWidgets('what WordPerch joined can be separated, and undone', (
     tester,
   ) async {
