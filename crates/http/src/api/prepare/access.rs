@@ -11,7 +11,7 @@ use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::book::{Order, Own, forget, own_copy, refused, remember};
-use crate::api::catalog::{Reader, Upstream, current, library_failed, scheduled, with_upstream};
+use crate::api::catalog::{Reader, Upstream, combined, current, library_failed, scheduled};
 
 pub(in crate::api) struct Readable<K> {
     pub(in crate::api) copy: String,
@@ -107,7 +107,7 @@ pub(in crate::api) async fn lent_copy<S: Services>(
     reader: &Reader,
     loan: &Loan,
 ) -> Result<(Own<S::KavitaClient>, Order, Reader), Stop> {
-    let view = with_upstream(api, reader).await?.view();
+    let view = combined(api, reader).await?.view();
     let (b, c) = (loan.book.clone(), reader.connection.clone());
     let allowed = api
         .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::view_borrows(&view, db, &c, &b)?)))

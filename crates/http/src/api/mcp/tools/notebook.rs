@@ -18,7 +18,7 @@ use wordperch_store::Error;
 use super::super::super::Api;
 use super::super::super::account::Stop;
 use super::super::super::book::with_book;
-use super::super::super::catalog::{Reader, combined, for_agent};
+use super::super::super::catalog::{Reader, Upstream, combined, for_agent};
 use super::{Fail, failure, open_to_ai};
 use crate::Services;
 use crate::api::access::private_to_ai;
@@ -51,7 +51,15 @@ pub(in crate::api) async fn visible<S: Services>(
     if ids.is_empty() {
         return Ok(HashSet::new());
     }
-    let upstream = combined(api, reader).await?;
+    seen_in(api, &combined(api, reader).await?, reader, ids).await
+}
+
+pub(in crate::api) async fn seen_in<S: Services>(
+    api: &Arc<Api<S>>,
+    upstream: &Upstream<S::KavitaClient>,
+    reader: &Reader,
+    ids: Vec<String>,
+) -> Result<HashSet<String>, Stop> {
     let (view, age) = (upstream.view(), upstream.age);
     let (p, c, asked) = (reader.grant.id.clone(), reader.connection.clone(), ids.clone());
     let decided: Vec<Option<bool>> = api
