@@ -17,6 +17,7 @@ use super::super::account::{Call, Stop, act, no_content, ok, token, trusted, unt
 use super::super::catalog::reader;
 use super::super::diagnostics::Waited;
 use super::super::support::query;
+use super::live::{Line, Live};
 use super::{book_known, invalid};
 use crate::Services;
 use crate::api::book::in_edition;
@@ -31,22 +32,32 @@ const AIMED: [&str; 3] = ["note", "draft", "chat"];
 
 struct Wait {
     after: Option<String>,
+    known: Option<String>,
     until: Instant,
 }
 
 fn wait(parts: &Parts, most: u64) -> Result<Wait, Stop> {
-    let after = query(&parts.uri, "after").filter(|after| !after.is_empty());
-    if after.as_ref().is_some_and(|after| after.len() > 64) {
-        return Err(invalid());
-    }
+    let given = |name| match query(&parts.uri, name).filter(|text| !text.is_empty()) {
+        Some(text) if text.len() > 64 => Err(invalid()),
+        text => Ok(text),
+    };
+    let (after, known) = (given("after")?, given("known")?);
     let seconds = match query(&parts.uri, "wait") {
         None => 0,
         Some(wait) => wait.parse::<u64>().map_err(|_| invalid())?.min(most),
     };
     Ok(Wait {
         after,
+        known,
         until: Instant::now() + Duration::from_secs(seconds),
     })
+}
+
+async fn changed(live: &Live, reader: &Line, known: Option<&str>) {
+    match known {
+        Some(known) => drop(live.marked_other_than(reader, known).await),
+        None => std::future::pending().await,
+    }
 }
 
 fn waited(mut reply: Response, waited: Duration) -> Response {
@@ -66,7 +77,7 @@ fn requests(waiting: Vec<Request>) -> Vec<RemoteCommand> {
 
 pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, true).await?;
-    let Wait { after, until } = wait(parts, TV_WAITS)?;
+    let Wait { after, known, until } = wait(parts, TV_WAITS)?;
     let reader = reader(api, token.clone(), true).await?;
     let device = reader
         .device
@@ -80,12 +91,14 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
     })
     .await?;
     let started = Instant::now();
+    let line = api.live.reader(&reader.grant.id);
     if waiting.is_empty()
         && let Some(_place) = api.live.place(&tv.line)
     {
         while waiting.is_empty() {
             tokio::select! {
                 () = tv.line.moved_from(seen) => {}
+                () = changed(&api.live, &line, known.as_deref()) => break,
                 () = tokio::time::sleep_until(until) => break,
                 () = api.config.upkeep.closing.begun() => break,
             }
@@ -101,6 +114,7 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
         commands: requests(waiting),
         server: api.live.boot().to_owned(),
         takes: TAKES.map(str::to_owned).to_vec(),
+        changed: Some(api.live.mark(&line)),
     };
     Ok(waited(ok(&reply), started.elapsed()))
 }
@@ -275,7 +289,7 @@ fn screen(now: Now, state: Option<Arc<DisplayStateInput>>) -> RemoteScreen {
 
 pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
-    let Wait { after, until } = wait(parts, PHONE_WAITS)?;
+    let Wait { after, known, until } = wait(parts, PHONE_WAITS)?;
     let started = Instant::now();
     let mut held = Duration::ZERO;
     let (mut place, mut ending) = (None, false);
@@ -297,7 +311,12 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
         if phone && here.is_none() {
             here = Some(api.live.phones.here(&found.reader));
         }
-        let waits = !ending && !found.all.is_empty() && after.as_ref() == Some(&version) && Instant::now() < until;
+        let mark = api.live.mark(&line);
+        let waits = known.as_ref().is_none_or(|known| *known == mark)
+            && !ending
+            && !found.all.is_empty()
+            && after.as_ref() == Some(&version)
+            && Instant::now() < until;
         if waits && place.is_none() {
             place = api.live.place(&line);
         }
@@ -309,6 +328,7 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
             let reply = RemoteScreens {
                 version,
                 devices: all.collect(),
+                changed: Some(mark),
             };
             return Ok(waited(ok(&reply), held));
         }
@@ -318,6 +338,7 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
         });
         tokio::select! {
             () = line.moved_from(found.seen) => {}
+            () = changed(&api.live, &line, known.as_deref()) => {}
             () = tokio::time::sleep_until(next) => {}
             () = api.config.upkeep.closing.begun() => ending = true,
         }

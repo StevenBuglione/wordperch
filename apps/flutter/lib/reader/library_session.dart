@@ -40,6 +40,7 @@ import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
 import '../data/test_rounds.dart';
 import '../data/waiting_places.dart';
+import 'changes_elsewhere.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
 import 'music/desk.dart';
@@ -119,6 +120,7 @@ class LibrarySession extends ChangeNotifier {
         TaskFeed(
             Conversations(api, reader.id),
             memory: api.isDisplay ? null : const SeenActivity(),
+            changed: elsewhere.heard,
           )
           ..addListener(_attend)
           ..start();
@@ -201,7 +203,9 @@ class LibrarySession extends ChangeNotifier {
   void Function(RemoteNow tv)? takeHanded;
   ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;
-  late final tvs = TvWatch(api);
+  late final tvs = TvWatch(api)
+    ..known = (() => elsewhere.marks.known)
+    ..changed = elsewhere.heard;
   late final tvOffer = TvOffer(tvs);
   final _pages =
       <Object, ({String book, String href, int offset}) Function()>{};
@@ -209,7 +213,11 @@ class LibrarySession extends ChangeNotifier {
     Object page,
     ({String book, String href, int offset}) Function() place,
   ) => _pages[page] = place;
-  void closePage(Object page) => _pages.remove(page);
+  void closePage(Object page) {
+    final open = _pages.remove(page);
+    if (open != null && _pages.isEmpty) elsewhere.stoppedReading();
+  }
+
   ({String href, int offset})? pageOf(String book) {
     for (final place in _pages.values.toList().reversed) {
       final now = place();
@@ -277,16 +285,16 @@ class LibrarySession extends ChangeNotifier {
     }
   }
 
-  static const pageFresh = Duration(seconds: 20);
-  final _looked = Stopwatch()..start();
+  late final elsewhere = ChangesElsewhere(
+    _returned,
+    reading: () => _pages.isNotEmpty,
+    onTv: api.isDisplay,
+  );
+  bool _quietly = false;
+  bool get quietly => _quietly;
 
-  Future<void> turnedTo({Duration fresh = pageFresh}) async {
-    if (_looked.elapsed >= fresh) await returned();
-  }
-
-  Future<void> returned() async {
+  Future<void> _returned() async {
     if (_disposed || offline || _home == null) return;
-    _looked.reset();
     if (_pages.isEmpty && !await _unsent(readingSpot.value)) {
       hasOpenedBook = false;
     }
@@ -315,7 +323,9 @@ class LibrarySession extends ChangeNotifier {
     await _show(Future.value(found));
     if (_disposed) return;
     _personal.clear();
+    _quietly = true;
     notifyListeners();
+    _quietly = false;
   }
 
   Future<Discovery> _show(Future<Discovery> loaded) {
@@ -491,6 +501,7 @@ class LibrarySession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    elsewhere.close();
     _adding?.dispose();
     music.dispose();
     _focusProfile?.dispose();

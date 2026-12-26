@@ -17,6 +17,7 @@ import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../notebook_index.dart';
+import '../../rereads.dart';
 import '../../search/results_model.dart';
 import '../../search/search_route.dart';
 import '../../shelves.dart';
@@ -51,7 +52,12 @@ class CouchSearch extends StatefulWidget {
   State<CouchSearch> createState() => _CouchSearchState();
 }
 
-class _CouchSearchState extends State<CouchSearch> {
+class _CouchSearchState extends State<CouchSearch> with Rereads<CouchSearch> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => _refresh();
+
   static const _rests = Duration(milliseconds: 150);
   static const _left = 518.0, _right = 20.0;
 
@@ -78,14 +84,12 @@ class _CouchSearchState extends State<CouchSearch> {
   @override
   void initState() {
     super.initState();
-    session.addListener(_refresh);
     widget.route.asked.addListener(_asked);
     unawaited(_model.find(_input.text.trim()));
   }
 
   @override
   void dispose() {
-    session.removeListener(_refresh);
     widget.route.asked.removeListener(_asked);
     _wait?.cancel();
     _found.dispose();

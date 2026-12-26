@@ -15,6 +15,7 @@ import '../i18n/language.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
 import '../looks_again.dart';
+import '../rereads.dart';
 import '../shelves.dart';
 import 'book_shelf.dart';
 import 'cover_faces.dart';
@@ -40,7 +41,12 @@ class SearchStart extends StatefulWidget {
   SearchStartState createState() => SearchStartState();
 }
 
-class SearchStartState extends State<SearchStart> {
+class SearchStartState extends State<SearchStart> with Rereads<SearchStart> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => unawaited(_load());
+
   static const _each = 4;
   ShelfPage? page;
   Arrival? arriving;
@@ -50,14 +56,7 @@ class SearchStartState extends State<SearchStart> {
   @override
   void initState() {
     super.initState();
-    widget.session.addListener(_load);
     unawaited(_load());
-  }
-
-  @override
-  void dispose() {
-    widget.session.removeListener(_load);
-    super.dispose();
   }
 
   Future<void> _load() async {

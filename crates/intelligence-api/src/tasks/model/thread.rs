@@ -152,6 +152,7 @@ pub enum Event {
         call: ToolCall,
     },
     Ping,
+    Marked(String),
     Thread(Box<Thread>),
     Message(Box<Message>),
     Space(String),
@@ -185,6 +186,7 @@ impl Wire for Event {
                 .with("call", call, mode)
                 .done(),
             Self::Ping => Obj::typed(mode, "ping").done(),
+            Self::Marked(mark) => Obj::typed(mode, "changed").put("mark", mark.as_str()).done(),
             Self::Thread(thread) => Obj::typed(mode, "thread").with("thread", thread.as_ref(), mode).done(),
             Self::Message(message) => Obj::typed(mode, "message")
                 .with("message", message.as_ref(), mode)

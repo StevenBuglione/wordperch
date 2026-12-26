@@ -95,6 +95,11 @@ String? _accountProblem(String code) => switch (code) {
   _ => null,
 };
 
+Future<T> orKept<T>(Future<T> asked, Future<T>? shown) => asked.onError(
+  (error, _) => shown!,
+  test: (error) => shown != null && error is ApiFailure && error.unavailable,
+);
+
 class Pending<T> extends StatelessWidget {
   const Pending(
     this.future,

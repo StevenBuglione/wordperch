@@ -31,6 +31,7 @@ use gate::{Gate, expected};
 
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, id_in, library, no_content, ok, token, trusted, untrusted};
+use super::changes;
 use super::support::private;
 use crate::Services;
 use crate::api::access::Token;
@@ -153,7 +154,7 @@ async fn act<S: Services, T: Send + 'static>(
     write: bool,
     block: impl FnOnce(&Connection, &Grant, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
-    Ok(api
+    let (grant, done) = api
         .db(move |store| {
             let now = wordperch_store::now();
             if !write {
@@ -161,13 +162,16 @@ async fn act<S: Services, T: Send + 'static>(
                     gate.passed::<S>(db, grant)?;
                     block(db, grant, now)
                 };
-                return S::AccountsReader::reading(store, token.as_deref(), display, now, read).map(|(_, found)| found);
+                return S::AccountsReader::reading(store, token.as_deref(), display, now, read);
             }
             let check = |db: &Connection, grant: &Grant, _: String| gate.passed::<S>(db, grant);
             let (grant, ()) = S::AccountsReader::reading(store, token.as_deref(), display, now, check)?;
-            S::AccountsReader::account(store, &grant, write, now, |db| block(db, &grant, now))
+            let done = S::AccountsReader::account(store, &grant, write, now, |db| block(db, &grant, now))?;
+            Ok((grant, done))
         })
-        .await?)
+        .await?;
+    changes::by(&grant.id);
+    Ok(done)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

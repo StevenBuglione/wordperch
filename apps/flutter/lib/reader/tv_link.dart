@@ -75,6 +75,8 @@ class TvLink {
   final _done = <String>{};
   ReadingSession? current;
   bool Function()? visible;
+  String? Function()? known;
+  void Function(String mark)? changed;
 
   AppLifecycleListener? _life;
   TvControls? _heard;
@@ -344,6 +346,7 @@ class TvLink {
           Operation.getDisplayCommands,
           query: {
             'after': ?_after,
+            'known': ?known?.call(),
             'wait': _server == null ? '0' : '${_wait.inSeconds}',
           },
           cancellation: held,
@@ -352,6 +355,7 @@ class TvLink {
         if (turn != _turn) return;
         final waiting = reply.decode(wire.DisplayWaiting.fromJson);
         _failed = 0;
+        if (waiting.changed case final mark?) changed?.call(mark);
         final met = _server == null;
         if (_server != waiting.server) {
           _server = waiting.server;

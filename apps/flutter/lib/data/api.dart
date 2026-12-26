@@ -94,6 +94,7 @@ class Api {
   final RequestWatch? watch;
   bool _closed = false;
   void Function()? onUnauthorized;
+  void Function(String mark)? onChanged;
   final _inFlight = <Completer<void>>{};
 
   Uri address(
@@ -319,6 +320,9 @@ class Api {
         type: response.headers['content-type'],
         headers: response.headers,
       );
+      if (response.headers['wordperch-changed'] case final mark?) {
+        onChanged?.call(mark);
+      }
       if (reply.status >= 200 && reply.status < 300 ||
           allow.contains(reply.status)) {
         return reply;

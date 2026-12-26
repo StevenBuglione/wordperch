@@ -13,6 +13,7 @@ use super::super::super::Api;
 use super::super::super::book::{in_edition, with_book_titled};
 use super::super::super::browse::{ShelfBook, own};
 use super::super::super::catalog::{Reader, for_agent};
+use super::super::super::changes;
 use super::super::super::prepare::still;
 use super::{Fail, LISTED, failure, open_to_ai};
 use crate::Services;
@@ -117,6 +118,9 @@ pub(super) async fn create<S: Services>(
         Ok((shelf, true))
     })
     .await?;
+    if created {
+        let _nobody_waits = api.live.changed(&reader.grant.id, changes::Change::Shelf);
+    }
     Ok(json!({ "shelf": told(&shelf), "created": created, "untrusted": NAMES }).to_string())
 }
 
@@ -189,6 +193,9 @@ pub(super) async fn change<S: Services>(
         Ok((shelf, book, true))
     })
     .await?;
+    if changed {
+        let _nobody_waits = api.live.changed(&reader.grant.id, changes::Change::Shelf);
+    }
     Ok(json!({
         "shelf": told(&shelf),
         "bookId": book,

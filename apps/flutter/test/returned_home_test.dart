@@ -94,7 +94,7 @@ void main() {
     var told = 0;
     session.addListener(() => told++);
     server.featured = _book('lights', 6, 70);
-    await session.returned();
+    await session.elsewhere.returned();
     expect((await session.home).featured?.id, 'lights');
     expect(await spot(session), ('lights', 6));
     expect(told, 1, reason: 'the pages in view read again');
@@ -103,20 +103,9 @@ void main() {
   session('the place just left here stays as it was', (server, session) async {
     final left = _left(server.featured, 2, 20);
     session.rememberReading(left);
-    await session.returned();
+    await session.elsewhere.returned();
     await pumpEventQueue();
     expect(session.readingSpot.value, same(left));
-  });
-
-  session('turning to another page reads again, though not every time', (
-    server,
-    session,
-  ) async {
-    server.featured = _book('lights', 6, 70);
-    await session.turnedTo();
-    expect((await session.home).featured?.id, 'harbor');
-    await session.turnedTo(fresh: Duration.zero);
-    expect((await session.home).featured?.id, 'lights');
   });
 
   session('coming back without a network keeps what is shown', (
@@ -125,7 +114,7 @@ void main() {
   ) async {
     session.rememberReading(_left(server.featured, 3, 31));
     server.away = true;
-    await session.returned();
+    await session.elsewhere.returned();
     expect(await spot(session), ('harbor', 3));
     expect((await session.home).featured?.id, 'harbor');
   });

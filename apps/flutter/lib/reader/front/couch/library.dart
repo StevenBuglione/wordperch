@@ -12,6 +12,7 @@ import '../../collection_page.dart' show showGroup;
 import '../../components.dart';
 import '../../library_session.dart';
 import '../../looks_again.dart';
+import '../../rereads.dart';
 import '../../search/results_model.dart';
 import '../../shelves.dart';
 import '../covers_once_still.dart';
@@ -34,7 +35,18 @@ class CouchLibrary extends StatefulWidget {
   State<CouchLibrary> createState() => _CouchLibraryState();
 }
 
-class _CouchLibraryState extends State<CouchLibrary> {
+class _CouchLibraryState extends State<CouchLibrary>
+    with Rereads<CouchLibrary> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() {
+    unawaited(_load());
+    for (final feed in _feeds.values) {
+      feed.seen();
+    }
+  }
+
   static const _list = 360.0, _pill = 50.0;
 
   final _feeds = <LibraryView, BookFeed>{};
@@ -53,13 +65,11 @@ class _CouchLibraryState extends State<CouchLibrary> {
   @override
   void initState() {
     super.initState();
-    session.addListener(_load);
     unawaited(_load());
   }
 
   @override
   void dispose() {
-    session.removeListener(_load);
     _handle.dispose();
     _again.dispose();
     for (final feed in _feeds.values) {
@@ -157,7 +167,8 @@ class _CouchLibraryState extends State<CouchLibrary> {
     ),
     _ => FeedShelf(
       session,
-      _feeds[_view] ??= LibraryContents.feed(session, _view),
+      _feeds[_view] ??= LibraryContents.feed(session, _view)
+        ..hidden = (() => !inView),
       widget.open,
       memory: _view,
       handle: _handle,

@@ -565,7 +565,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void initState() {
     super.initState();
     session.readingSpot.addListener(changedSpot);
-    _back = AppLifecycleListener(onShow: () => unawaited(session.returned()));
+    session.elsewhere.watch();
+    session.api.onChanged = session.elsewhere.made;
+    _back = AppLifecycleListener(
+      onHide: session.elsewhere.left,
+      onShow: () => unawaited(session.elsewhere.returned()),
+    );
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
     session.resumePending((message) {
@@ -638,7 +643,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         openOnTv,
         shows: widget.reader.canAsk && !session.offline,
         goHome: () => unawaited(homeOnTv()),
-      )..start();
+      );
+      tv
+        ..known = (() => session.elsewhere.marks.known)
+        ..changed = session.elsewhere.heard
+        ..start();
       guests = GuestHost(
         session,
         tv.guest,
@@ -1068,6 +1077,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (!mounted || book.id != id || raw['canRead'] == false) return;
     final reading = session.tv?.current;
     if (reading == null) {
+      if (way == ReadingWay.listen) return hear(book);
       session.readFrom?.call(book, way: HeldMove.of(way));
       return;
     }
@@ -1077,7 +1087,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         _ => route.isFirst,
       },
     );
-      if (way == ReadingWay.listen) return hear(book);
     if (way != null) session.onTv.once(id, (tv) => tv.turnTo(way));
     await reading.openAnother?.call(book);
   }
@@ -1136,7 +1145,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       selected = next;
       used.add(next);
     });
-    unawaited(session.turnedTo());
+    session.elsewhere.turned();
   }
 
   Widget settings({String? initial}) => ReaderSettings(
