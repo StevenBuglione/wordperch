@@ -32,7 +32,7 @@ class PauseScene {
   final TextScaler scaler;
   final Color ink, golden;
 
-  static const _near = 44.0, _between = 34.0;
+  static const _near = 44.0, _between = 34.0, _leading = 1.3, _roomy = 58.0;
   static final _edge = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
   late final TextPainter _now;
@@ -98,7 +98,9 @@ class PauseScene {
       ],
     );
     var now = _lay(sentence());
-    while (now.height > area.height && points > 30) {
+    final beside = 2 * (_between + scaler.scale(_near) * _leading);
+    bool crowded() => points > _roomy && now.height > area.height - beside;
+    while (crowded() || now.height > area.height && points > 30) {
       points -= 4;
       now.dispose();
       now = _lay(sentence());
@@ -152,11 +154,11 @@ class PauseScene {
     final style = type(
       _near,
       book: true,
-      height: 1.3,
+      height: _leading,
     ).copyWith(color: ink.withValues(alpha: TvSaid.waiting));
     var words = said.split(' ');
     var cut = false;
-    while (words.length > 2) {
+    while (!cut || words.length > 2) {
       final line = words.join(' ');
       final painter = _lay(
         TextSpan(
@@ -180,6 +182,7 @@ class PauseScene {
 
   double get top => _top;
   double get height => _now.height;
+  int get neighbours => [_before, _after].nonNulls.length;
 
   void paintWords(Canvas canvas) {
     _before?.paint(

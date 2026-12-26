@@ -24,6 +24,7 @@ class TvListen extends StatelessWidget {
   final ListenController player;
 
   static final _sources = Expando<ListenSource>();
+  ListenSource get _source => _sources[player] ??= ListenSource(player);
 
   @override
   Widget build(BuildContext context) => ToneScope(
@@ -40,7 +41,7 @@ class TvListen extends StatelessWidget {
               book,
               host,
               key: ObjectKey(player),
-              source: _sources[player] ??= ListenSource(player),
+              source: _source,
               standing: true,
               playing: (context, {required covered}) => _playing(context),
             )
@@ -71,13 +72,17 @@ class TvListen extends StatelessWidget {
 
   Widget _foot(BuildContext context) {
     final words = context.words;
-    final minutes = math.max(1, player.chapterMinutes.round());
+    final span = _source.chapter(words, _source.place), at = player.r.offset;
+    final time = _source.between(at, span.end);
+    final minutes = math.max(1, (time.inSeconds / 60).round());
     final ends = DateTime.now().add(Duration(minutes: minutes));
     return TvFoot(
-      share: player.position,
-      left: words.readerMinutesLeftInChapter(minutes),
+      share: _source.share(span, at),
+      left: span.ends ? words.readerMinutesLeftInChapter(minutes) : '',
       right: player.preparing
           ? words.tvListenGettingReady
+          : player.canPause && !span.ends
+          ? null
           : player.canPause
           ? words.tvListenEndsAt(
               MaterialLocalizations.of(

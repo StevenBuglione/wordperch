@@ -199,6 +199,9 @@ class PauseSpot extends StatelessWidget {
   );
 }
 
+bool _covered(BuildContext context) =>
+    ModalRoute.of(context)?.isCurrent == false;
+
 class _Heading extends StatelessWidget {
   const _Heading(this.lead, this.title, this.desk, this.buttons);
   final String? lead;
@@ -210,6 +213,7 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) {
     final desk = this.desk;
     final lit = desk?.part == PausePart.buttons ? desk!.button : null;
+    final covered = _covered(context);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -223,12 +227,13 @@ class _Heading extends StatelessWidget {
                 for (final (i, one) in buttons.indexed)
                   PauseSpot(
                     [one.name, ?one.value].join(', '),
-                    lit: lit == i,
+                    lit: lit == i && !covered,
                     run: () => desk.point(PausePart.buttons, i),
                     child: PauseRound(
                       one.icon,
                       symbol: one.symbol,
-                      lit: lit == i,
+                      lit: lit == i && !covered,
+                      chosen: lit == i && covered,
                     ),
                   ),
             ],
@@ -347,15 +352,16 @@ class _Panel extends StatelessWidget {
     final panel = desk.panel!;
     final lit = desk.part == PausePart.cards ? desk.card : -1;
     final cards = panel.cards, beside = panel.beside;
+    final covered = _covered(context);
     final strip = PauseStrip(
       width: panel.width,
       from: lit < 0 ? panel.first : lit,
       count: cards.length,
       card: (context, i) => PauseSpot(
         cards[i].name,
-        lit: i == lit,
+        lit: i == lit && !covered,
         run: () => desk.point(PausePart.cards, i),
-        child: cards[i].face(context, i == lit),
+        child: cards[i].face(context, i == lit && !covered),
       ),
     );
     return TweenAnimationBuilder<double>(

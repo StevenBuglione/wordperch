@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../domain/book_outline.dart';
 import '../../../domain/narration.dart';
 import '../../../domain/text_anchor.dart';
+import '../../contents/names.dart';
 import '../../front/couch/here_time.dart';
 import '../../i18n/language.dart';
 import '../../listen_controller.dart';
@@ -22,7 +23,15 @@ abstract class PauseSource {
   bool get paused;
   NarrationTrack get track;
   PausePlace get place;
+  Duration between(int from, int to);
   PauseTime time(ReaderStrings words, ChapterSpan span, int place, int at);
+
+  ChapterSpan chapter(ReaderStrings words, PausePlace place) => chapterSpan(
+    BookNames(r, words).outline,
+    r.section,
+    place.offset,
+    place.text.length,
+  );
 
   double share(ChapterSpan span, int offset) => span.end <= span.start
       ? 0
@@ -60,21 +69,22 @@ class FocusSource extends PauseSource {
     },
   );
 
+  Duration _after(int offset) => offset >= r.text.length
+      ? Duration.zero
+      : r.playback.timeLeft(preview: offset / r.text.length);
+
   @override
-  PauseTime time(ReaderStrings words, ChapterSpan span, int place, int at) {
-    Duration from(int offset) => offset >= r.text.length
-        ? Duration.zero
-        : r.playback.timeLeft(preview: offset / r.text.length);
-    final now = from(at);
-    return (
-      place: share(span, place),
-      at: share(span, at),
-      gone: span.begins ? pauseClock(from(span.start) - now) : '',
-      left: span.ends
-          ? words.tvPauseTimeLeft(pauseClock(now - from(span.end)))
-          : '',
-    );
-  }
+  Duration between(int from, int to) => _after(from) - _after(to);
+
+  @override
+  PauseTime time(ReaderStrings words, ChapterSpan span, int place, int at) => (
+    place: share(span, place),
+    at: share(span, at),
+    gone: span.begins ? pauseClock(between(span.start, at)) : '',
+    left: span.ends
+        ? words.tvPauseTimeLeft(pauseClock(between(at, span.end)))
+        : '',
+  );
 }
 
 class ListenSource extends PauseSource {
@@ -97,17 +107,26 @@ class ListenSource extends PauseSource {
   );
 
   @override
+  Duration between(int from, int to) => Duration(
+    milliseconds:
+        ((track.word(to) - track.word(from)) *
+                60000 /
+                (ListenController.wordsAMinute * player.rate))
+            .round(),
+  );
+
+  @override
   PauseTime time(ReaderStrings words, ChapterSpan span, int place, int at) {
-    final done = track.word(at);
-    final speed = ListenController.wordsAMinute * player.rate;
-    String minutes(int count) =>
-        shortTime(words, count <= 0 ? 0 : math.max(1, (count / speed).round()));
+    String minutes(Duration time) => shortTime(
+      words,
+      time <= Duration.zero ? 0 : math.max(1, (time.inSeconds / 60).round()),
+    );
     return (
       place: share(span, place),
       at: share(span, at),
-      gone: span.begins ? minutes(done - track.word(span.start)) : '',
+      gone: span.begins ? minutes(between(span.start, at)) : '',
       left: span.ends
-          ? words.tvPauseTimeLeft(minutes(track.word(span.end) - done))
+          ? words.tvPauseTimeLeft(minutes(between(at, span.end)))
           : '',
     );
   }

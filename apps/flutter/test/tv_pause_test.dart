@@ -10,6 +10,7 @@ import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/narration.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/tv/foot.dart';
 import 'package:wordperch_playground/reader/tv/pause/cards.dart';
 import 'package:wordperch_playground/reader/tv/pause/flight.dart';
 import 'package:wordperch_playground/reader/tv/pause/info.dart';
@@ -91,11 +92,7 @@ void main() {
   };
   List<String> lit(TvSofa sofa) => <String>{
     for (final element in find.byType(PauseSpot).evaluate())
-      if (element.widget case PauseSpot(
-        :final name,
-        lit: true,
-      ) when ModalRoute.of(element)?.isCurrent ?? true)
-        name,
+      if (element.widget case PauseSpot(:final name, lit: true)) name,
     ...Couch(sofa.tester).lit,
   }.toList();
 
@@ -136,6 +133,16 @@ void main() {
     expect(sentence(sofa), before);
     expect(gold(sofa), 'current,');
     expect((tv.r.offset, tv.r.changed, tv.playing), (at, false, false));
+  });
+
+  sofa('the line while reading and the line while paused agree', (sofa) async {
+    double share() => sofa.tester
+        .widgetList<TvLineOfPlace>(find.byType(TvLineOfPlace))
+        .single
+        .share;
+    final paused = sofa.tester.widget<PauseLine>(find.byType(PauseLine)).at;
+    await sofa.press(ok);
+    expect(share(), closeTo(paused, .02));
   });
 
   sofa('OK and Play read on from the sentence that is shown', (sofa) async {
@@ -464,6 +471,27 @@ void main() {
       expect(find.text(w.tvPauseInChapter), findsNothing);
     });
   }
+
+  test('a sentence of five lines leaves room for its neighbours', () {
+    const long =
+        'I am most thankful that the discovery is made in time for me to pay '
+        'my respects to him, which I am now going to do, and trust he will '
+        'excuse my not having done it before.';
+    const text = 'It rained. $long It rained again.';
+    final track = NarrationTrack(text);
+    final scene = PauseScene(
+      text: text,
+      sentences: track.sentences,
+      index: 1,
+      word: null,
+      area: PauseView.area,
+      scaler: TextScaler.noScaling,
+      ink: const Color(0xffffffff),
+    );
+    expect(track.sentences, hasLength(3));
+    expect(scene.neighbours, 2);
+    scene.dispose();
+  });
 
   test('a word broken over two lines stays gold in its sentence', () {
     const text = 'One two three-four five.';

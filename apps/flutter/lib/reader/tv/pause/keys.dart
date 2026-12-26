@@ -40,10 +40,16 @@ class PausePill extends StatelessWidget {
 }
 
 class PauseRound extends StatelessWidget {
-  const PauseRound(this.icon, {required this.lit, this.symbol, super.key});
+  const PauseRound(
+    this.icon, {
+    required this.lit,
+    this.chosen = false,
+    this.symbol,
+    super.key,
+  });
   final IconData? icon;
   final WpSymbol? symbol;
-  final bool lit;
+  final bool lit, chosen;
 
   static const tall = 72.0;
 
@@ -52,6 +58,7 @@ class PauseRound extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Key(
     lit: lit,
+    chosen: chosen,
     tall: tall,
     child: SizedBox(
       width: tall,

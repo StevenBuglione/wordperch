@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../domain/person_name.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/glass.dart';
 import '../../../ui/couch/standing.dart';
@@ -229,7 +230,7 @@ class _Initial extends StatelessWidget {
       color: Colors.white.withValues(alpha: .16),
       border: Border.all(color: Colors.white.withValues(alpha: .2), width: 1.5),
     ),
-    child: text(name.characters.first, 42, weight: FontWeight.w600),
+    child: text(PersonName.initial(name), 42, weight: FontWeight.w600),
   );
 }
 

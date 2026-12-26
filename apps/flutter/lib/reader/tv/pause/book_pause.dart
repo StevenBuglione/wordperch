@@ -9,7 +9,6 @@ import '../../../domain/book_outline.dart';
 import '../../../kit.dart';
 import '../../artwork.dart';
 import '../../chapter_name.dart';
-import '../../contents/names.dart';
 import '../../front/couch/lit.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -133,12 +132,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
     });
   }
 
-  ChapterSpan get _span => chapterSpan(
-    BookNames(r, context.words).outline,
-    r.section,
-    _place.offset,
-    source.track.text.length,
-  );
+  ChapterSpan get _span => source.chapter(context.words, _place);
 
   @override
   int get first => source.track.sentences.isEmpty

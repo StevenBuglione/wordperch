@@ -72,19 +72,25 @@ class TvWord extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           _Word(r, session.focusProfile, hidden: covered && !spoken),
-          if (!r.turns.active)
-            TvFoot(
-              share: r.fraction,
-              lead: chapterLine(context.words, r),
-              left: context.words.readerHoldMinutesLeft(
-                (r.playback.timeLeft().inSeconds / 60).round().clamp(1, 9999),
-              ),
-              right: context.words.settingsWordsAMinute(r.wpm),
-              ink: ink,
-              strength: .62,
-            ),
+          if (!r.turns.active) _foot(context, ink),
         ],
       ),
+    );
+  }
+
+  Widget _foot(BuildContext context, Color ink) {
+    final words = context.words;
+    final span = _source.chapter(words, _source.place);
+    final left = _source.between(r.offset, span.end).inSeconds / 60;
+    return TvFoot(
+      share: _source.share(span, r.offset),
+      lead: chapterLine(words, r),
+      left: span.ends
+          ? words.readerHoldMinutesLeft(left.round().clamp(1, 9999))
+          : '',
+      right: words.settingsWordsAMinute(r.wpm),
+      ink: ink,
+      strength: .62,
     );
   }
 }
