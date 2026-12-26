@@ -151,7 +151,7 @@ pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now
     .ok_or(Error::Failure("sign_in_required"))
 }
 
-const NATIVE: &str = "native-folders";
+pub(crate) const NATIVE: &str = "native-folders";
 
 pub(crate) fn native_access(db: &Connection, principal: &str) -> Result<bool> {
     if !crate::local::enrolled(db, principal)? {

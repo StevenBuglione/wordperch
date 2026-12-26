@@ -212,6 +212,9 @@ fn project<S: Services>(
         },
         now(),
     )?;
+    if !changed.is_empty() {
+        crate::api::tidy::join_namesakes::<S>(tx, now())?;
+    }
     Ok(())
 }
 

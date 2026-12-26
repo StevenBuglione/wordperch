@@ -134,7 +134,10 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
 }
 
 fn with_text(rows: &[Row]) -> HashSet<&str> {
-    rows.iter().filter(|row| !row.recorded).map(|row| row.work.as_str()).collect()
+    rows.iter()
+        .filter(|row| !row.recorded)
+        .map(|row| row.work.as_str())
+        .collect()
 }
 
 fn same_files(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {

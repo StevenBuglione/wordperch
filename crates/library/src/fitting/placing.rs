@@ -18,7 +18,7 @@ const UNREADABLE: Error = Error::Internal("a placement could not be read");
 const PLACED: &str = "LEFT JOIN shown_series p ON p.copy_id=b.copy_id
     LEFT JOIN catalog_series t ON t.connection_id=p.connection_id AND t.upstream_id=p.upstream_series";
 
-pub(super) const NATIVE: &str = "native-folders";
+pub(crate) const NATIVE: &str = "native-folders";
 const WAITING: i64 = 0;
 
 impl Placing<Sqlite> for Library {
@@ -114,8 +114,16 @@ fn identifiers(db: &Connection) -> rusqlite::Result<HashMap<String, Vec<Known>>>
     Ok(found)
 }
 
-pub(crate) fn seen(view: &View, private: bool) -> String {
-    let mut visible = view_visible(view) + " AND b.recorded=0";
+pub(super) fn seen(view: &View, private: bool) -> String {
+    visible(view, private) + " AND b.recorded=0"
+}
+
+pub(crate) fn shared(view: &View) -> String {
+    visible(view, false)
+}
+
+fn visible(view: &View, private: bool) -> String {
+    let mut visible = view_visible(view);
     if !private {
         visible.push_str(" AND NOT EXISTS (SELECT 1 FROM private_copy own WHERE own.id=b.copy_id)");
     }

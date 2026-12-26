@@ -397,6 +397,7 @@ standing::trait Standing< D : Db >::fn person (db : & D :: Conn , caller : Calle
 trait Common< D : Db >
 trait Common< D : Db >::fn token_shaped (token : & str) -> bool
 upstream::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum KeyFailure { Reader (& 'static str) , Unexpected , }
+upstream::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Library < 'a > { pub connection : & 'a str , pub section : & 'a str , }
 upstream::# [derive (Debug , Clone , serde :: Serialize)] # [serde (rename_all = "camelCase")] pub struct Member { pub id : String , pub name : String , pub state : String , pub account : Option < String > , pub linked_at : Option < i64 > , pub credential : & 'static str , }
 upstream::# [derive (Debug , Clone)] pub struct Linked { pub id : String , pub upstream_id : String , pub name : String , pub fence : Vec < u8 > , pub created : Option < String > , pub in_vault : bool , }
 upstream::impl Binding < '_ > : std :: fmt :: Debug
@@ -411,6 +412,7 @@ upstream::trait Upstream< D : Db >::fn key_rejected (tx : & D :: Tx < '_ > , lin
 upstream::trait Upstream< D : Db >::fn members (db : & D :: Conn , principal : & str) -> Result < Vec < Member > , D :: Failure >
 upstream::trait Upstream< D : Db >::fn of_grant (db : & D :: Conn , grant : & crate :: reader :: Grant) -> Result < Linked , D :: Failure >
 upstream::trait Upstream< D : Db >::fn reject_member (tx : & D :: Tx < '_ > , connection : & str , linked : & Linked , now : i64) -> Result < () , D :: Failure >
+upstream::trait Upstream< D : Db >::fn same_readers (db : & D :: Conn , one : Library < '_ > , other : Library < '_ > , now : i64) -> Result < bool , D :: Failure >
 upstream::trait Upstream< D : Db >::fn scheduled (db : & D :: Conn , reader : & str , connection : & str) -> Result < Linked , D :: Failure >
 upstream::trait Upstream< D : Db >::fn scoped_sections (allowed : Option < & [String] > , connection : & str , sections : & [String]) -> Vec < String >
 upstream::trait Upstream< D : Db >::fn still_current (db : & D :: Conn , linked : & Linked , connection : & str) -> Result < bool , D :: Failure >

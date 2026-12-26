@@ -9,7 +9,7 @@ use wordperch_store::Result;
 use super::decisions::credited;
 use super::{Apart, are_apart, suggestion};
 use crate::catalog::query::JOINED;
-use crate::fitting::{INITIAL, MIDDLE_LEFT_OUT, Spelled, TURNED_AROUND, seen};
+use crate::fitting::{INITIAL, MIDDLE_LEFT_OUT, Spelled, TURNED_AROUND, shared};
 
 struct Written {
     copy: String,
@@ -17,15 +17,23 @@ struct Written {
     name: String,
     book: String,
     title: String,
+    library: String,
+}
+
+#[derive(Debug)]
+pub(super) struct Shelved {
+    pub(super) side: Side,
+    pub(super) libraries: BTreeSet<Place>,
 }
 
 fn written(db: &Connection, view: &View) -> rusqlite::Result<Vec<Written>> {
     db.prepare_cached(&format!(
-        "SELECT b.copy_id,w.connection_id,w.person_id,w.name,b.book_id,b.title {JOINED} JOIN catalog_writer w
+        "SELECT b.copy_id,w.connection_id,w.person_id,w.name,b.book_id,b.title,
+            CAST(s.library_id AS TEXT) {JOINED} JOIN catalog_writer w
             ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
             AND w.upstream_chapter=b.upstream_chapter
          WHERE {} ORDER BY b.book_id,b.copy_id",
-        seen(view, false)
+        shared(view)
     ))?
     .query_map([], |r| {
         Ok(Written {
@@ -37,23 +45,15 @@ fn written(db: &Connection, view: &View) -> rusqlite::Result<Vec<Written>> {
             name: r.get(3)?,
             book: r.get(4)?,
             title: r.get(5)?,
+            library: r.get(6)?,
         })
     })?
     .collect()
 }
 
-pub(super) fn shown(db: &Connection, view: &View) -> Result<Vec<Side>> {
-    let written = written(db, view)?;
-    let credited = credited(db)?;
-    let names: HashMap<&Place, &str> = written.iter().map(|one| (&one.own, one.name.as_str())).collect();
-    let mut found: BTreeMap<&Place, BTreeMap<&str, &str>> = BTreeMap::new();
-    for one in &written {
-        let elsewhere = credited.get(&(one.copy.clone(), one.own.id.clone()));
-        let place = elsewhere.filter(|place| names.contains_key(place)).unwrap_or(&one.own);
-        found.entry(place).or_default().entry(&one.book).or_insert(&one.title);
-    }
-    let side = |(place, books): (&Place, BTreeMap<&str, &str>)| Side {
-        name: names.get(place).copied().unwrap_or_default().to_owned(),
+fn side(place: &Place, name: &str, books: &BTreeMap<&str, &str>) -> Side {
+    Side {
+        name: name.to_owned(),
         place: place.clone(),
         books: books.len(),
         covers: books.keys().take(MOST_COVERS).map(|id| (*id).to_owned()).collect(),
@@ -62,14 +62,41 @@ pub(super) fn shown(db: &Connection, view: &View) -> Result<Vec<Side>> {
             .take(MOST_COVERS)
             .map(|title| (*title).to_owned())
             .collect(),
-    };
-    Ok(found.into_iter().map(side).collect())
+    }
 }
 
-struct Records<'a>(HashMap<&'a Place, HashMap<&'a str, &'a str>>);
+pub(super) fn shelved(db: &Connection, view: &View) -> Result<Vec<Shelved>> {
+    let written = written(db, view)?;
+    let credited = credited(db)?;
+    let names: HashMap<&Place, &str> = written.iter().map(|one| (&one.own, one.name.as_str())).collect();
+    let mut found: BTreeMap<&Place, (BTreeMap<&str, &str>, BTreeSet<Place>)> = BTreeMap::new();
+    for one in &written {
+        let elsewhere = credited.get(&(one.copy.clone(), one.own.id.clone()));
+        let place = elsewhere.filter(|place| names.contains_key(place)).unwrap_or(&one.own);
+        let (books, libraries) = found.entry(place).or_default();
+        books.entry(&one.book).or_insert(&one.title);
+        libraries.insert(Place {
+            connection: one.own.connection.clone(),
+            id: one.library.clone(),
+        });
+    }
+    Ok(found
+        .into_iter()
+        .map(|(place, (books, libraries))| Shelved {
+            side: side(place, names.get(place).copied().unwrap_or_default(), &books),
+            libraries,
+        })
+        .collect())
+}
+
+pub(super) fn shown(db: &Connection, view: &View) -> Result<Vec<Side>> {
+    Ok(shelved(db, view)?.into_iter().map(|author| author.side).collect())
+}
+
+pub(super) struct Records<'a>(HashMap<&'a Place, HashMap<&'a str, &'a str>>);
 
 impl<'a> Records<'a> {
-    fn new(recorded: &'a [Recorded]) -> Self {
+    pub(super) fn new(recorded: &'a [Recorded]) -> Self {
         let mut found: HashMap<&Place, HashMap<&str, &str>> = HashMap::new();
         for one in recorded {
             found.entry(&one.place).or_default().insert(&one.source, &one.record);
@@ -77,7 +104,7 @@ impl<'a> Records<'a> {
         Self(found)
     }
 
-    fn compare(&self, a: &Place, b: &Place) -> (Vec<&'a str>, bool) {
+    pub(super) fn compare(&self, a: &Place, b: &Place) -> (Vec<&'a str>, bool) {
         let (Some(a), Some(b)) = (self.0.get(a), self.0.get(b)) else {
             return (Vec::new(), false);
         };
@@ -93,7 +120,7 @@ impl<'a> Records<'a> {
     }
 }
 
-fn well_written(name: &str) -> bool {
+pub(super) fn well_written(name: &str) -> bool {
     !name.contains(',') && name.chars().any(char::is_lowercase)
 }
 

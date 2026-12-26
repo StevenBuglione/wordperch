@@ -102,3 +102,11 @@ CREATE INDEX audiobook_place_receipt_age ON audiobook_place_receipt(recording_id
 ALTER TABLE catalog_book ADD COLUMN recorded INTEGER NOT NULL DEFAULT 0 CHECK (recorded IN (0, 1));
 CREATE INDEX catalog_book_recording ON catalog_book(book_id) WHERE recorded = 1;
 CREATE INDEX library_copy_native ON library_copy(upstream_chapter) WHERE connection_id = 'native-folders';
+
+-- A join that nobody asked for: one author with the same name in a library that the same readers see. Taking it back
+-- keeps the two apart, so that the next scan doesn't join them again.
+ALTER TABLE tidy_step ADD COLUMN itself INTEGER NOT NULL DEFAULT 0 CHECK (itself IN (0, 1));
+
+-- The libraries a source showed a reader at their last sync, as a JSON array. Without it nobody knows whether two
+-- libraries have the same readers.
+ALTER TABLE catalog_sync ADD COLUMN libraries TEXT;

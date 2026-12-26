@@ -17,6 +17,7 @@ mod fitting;
 mod keeping;
 mod later;
 mod looking;
+mod namesakes;
 mod pages;
 mod seeing;
 mod sending;

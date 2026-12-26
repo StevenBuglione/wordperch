@@ -1,5 +1,5 @@
 use super::{Aead, Connection, KeyFailure, Linked, Result, Store, Transaction, Zeroizing};
-use wordperch_accounts_api::upstream::{Binding, Member};
+use wordperch_accounts_api::upstream::{Binding, Library, Member};
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
@@ -18,6 +18,10 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
     #[inline]
     fn scoped_sections(allowed: Option<&[String]>, connection: &str, sections: &[String]) -> Vec<String> {
         super::members::allowed(allowed, connection, sections)
+    }
+    #[inline]
+    fn readers_of(db: &Connection, library: Library<'_>, now: i64) -> Result<Vec<String>> {
+        super::members::readers_of(db, library, now)
     }
     #[inline]
     fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
