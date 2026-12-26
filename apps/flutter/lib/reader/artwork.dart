@@ -264,7 +264,7 @@ class _ClothLight extends StatelessWidget {
   }
 }
 
-enum CoverCut { framed, whole, seated }
+enum CoverCut { framed, whole, seated, standing }
 
 class BookCover extends StatelessWidget {
   const BookCover(
@@ -289,7 +289,7 @@ class BookCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final portrait = d.mobile && !d.short;
-    if (!portrait || cut == CoverCut.framed) {
+    if (cut != CoverCut.standing && (!portrait || cut == CoverCut.framed)) {
       return CoverSlot(
         session,
         CoverRef.of(book),

@@ -299,10 +299,14 @@ The player's controls, timeline, speed, sleep timer and lock screen don't know w
 - **Times** are given at normal speed. The screens divide them by the speed. `timeAt()` is where the reader is, and `timeAt(share)` is a point on the chapter's timeline. A source that doesn't know the chapter's length returns null, and no timeline is shown. `leftInBook` is null when the book's length isn't known.
 - **Moves** belong to the source. The screen calls `skip` for its two buttons, `jump` for the lock screen, `seek` for the timeline and `goToChapter` for the chapter list. It never counts seconds, sentences or files. `moves` only tells the buttons whether to say "Previous sentence" or "Back 15 seconds".
 - **Choices** come from the source: `rates` and `timers`. Leave out what can't be done, for example "End of chapter" (-1) when no chapter end is known.
-- **The place** belongs to the source. `save()` returns false only if another device is further on. `elsewhere` then names that device and the time, and the screen offers `goThere` and `stayHere`. The source never moves by itself.
+- **The place** belongs to the source. `save()` returns false only if another device is further on. `elsewhere` then names that device and the time, and the screen offers `goThere` and `stayHere`. The device is null when the server doesn't know its name. The source never moves by itself.
 - **`stretch`** is an object that changes when the timeline covers something else. **`moment`** changes when the lock screen has to be told again.
+- **`id`** is stable and different for every recording. **`cover(size)`** gives the picture's bytes, or null for the drawn cover.
+- **`about`**, **`year`**, **`bookLength`** and each chapter's `length` are null when the files or the server don't say. The page leaves them out and never guesses.
 - **`refusal`** says why there is nothing to play, and **`leftOut`** counts files that were left out of a book that still plays.
 - A screen that needs the text, such as the passage, the voice choices or X-Ray, asks whether the source is a `SpokenBook` or a `ListenController`.
+
+A source without text is shown by `HeardPage` (`lib/reader/listening/heard_page.dart`). It takes the session and the `HeardBook`, and draws `TvHeard` on a TV. Whoever opens the page owns the source and releases it.
 
 `test/heard_book_test.dart` plays a recording without words through the same controls.
 

@@ -19,8 +19,11 @@ class PauseView extends StatelessWidget {
     required this.lead,
     required this.title,
     required this.time,
+    this.paused = true,
+    this.heard = false,
     super.key,
   });
+  final bool paused, heard;
   final PauseDesk desk;
   final Animation<double> open;
   final Widget picture;
@@ -99,6 +102,7 @@ class PauseView extends StatelessWidget {
               gone: time.gone,
               left: time.left,
               lit: desk.onLine && !desk.quiet,
+              paused: paused,
             ),
             on: !up,
           ),
@@ -108,7 +112,7 @@ class PauseView extends StatelessWidget {
           PausePill.tall,
           seen(_row(context), on: extras),
         ),
-        here(_pills, PausePill.tall, seen(const _Hint(), on: desk.stepping)),
+        here(_pills, PausePill.tall, seen(_Hint(heard), on: desk.stepping)),
         here(
           up ? _panel : _below,
           PauseStrip.tall,
@@ -307,7 +311,8 @@ class _Above extends SingleChildLayoutDelegate {
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint();
+  const _Hint(this.heard);
+  final bool heard;
 
   @override
   Widget build(BuildContext context) {
@@ -335,7 +340,10 @@ class _Hint extends StatelessWidget {
       child: Row(
         spacing: 46,
         children: [
-          key(words.tvPauseKeyOk, words.tvPauseReadHere),
+          key(
+            words.tvPauseKeyOk,
+            heard ? words.tvPauseListenHere : words.tvPauseReadHere,
+          ),
           key(words.tvPauseKeyBack, words.tvPauseGoBack),
         ],
       ),
@@ -383,12 +391,13 @@ class _Panel extends StatelessWidget {
               spacing: 64,
               children: [
                 Expanded(child: beside),
-                SizedBox(
-                  width:
-                      cards.length * (panel.width + PauseStrip.space) -
-                      PauseStrip.space,
-                  child: strip,
-                ),
+                if (cards.isNotEmpty)
+                  SizedBox(
+                    width:
+                        cards.length * (panel.width + PauseStrip.space) -
+                        PauseStrip.space,
+                    child: strip,
+                  ),
               ],
             ),
     );

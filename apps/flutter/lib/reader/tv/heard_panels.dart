@@ -1,0 +1,96 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/book_outline.dart';
+import '../corners/icons.dart';
+import '../i18n/language.dart';
+import '../listening/heard_book.dart';
+import '../listening/heard_words.dart';
+import 'pause/cards.dart';
+import 'pause/desk.dart';
+import 'pause/info.dart';
+import 'pause/panels.dart' show BookPanel;
+
+List<PausePanel> heardPanels(
+  ReaderStrings words,
+  HeardBook book, {
+  required VoidCallback close,
+}) {
+  final chapters = book.chapters, at = book.chapterHere ?? -1;
+  PauseCard tool(String name, IconData icon, VoidCallback run) => (
+    name: name,
+    run: run,
+    face: (_, lit) => PauseToolCard(name, icon: icon, lit: lit),
+  );
+  void go(int chapter) => unawaited(book.goToChapter(chapter));
+
+  PauseCard chapter(int i) {
+    final one = chapters[i], number = one.number, name = one.name?.trim() ?? '';
+    return (
+      name: [
+        book.chapterNamed(words, one),
+        if (i == at) words.listenPlayingNow,
+        if (i < at) words.libraryBookCompleted,
+      ].join(', '),
+      run: () => go(i),
+      face: (_, lit) => PauseChapterCard(
+        (
+          number: number,
+          name: name.isEmpty || onlyItsNumber(name, number)
+              ? null
+              : withoutItsNumber(name, number),
+          time: book.lengthOf(words, one),
+          here: i == at,
+          read: i < at,
+        ),
+        lit: lit,
+        now: words.listenPlayingNow,
+      ),
+    );
+  }
+
+  return [
+    PausePanel(
+      BookPanel.info,
+      words.tvPauseInfo,
+      width: PauseToolCard.width,
+      beside: PauseFacts(book.facts(words), book.about),
+      cards: [
+        if (book.timeAt() != null)
+          tool(words.tvPauseFromStart, Icons.replay, () => book.seek(0))
+        else if (at >= 0)
+          tool(words.tvPauseFromStart, Icons.replay, () => go(at)),
+      ],
+    ),
+    if (chapters.length > 1)
+      PausePanel(
+        BookPanel.chapters,
+        words.libraryBookChapters,
+        width: PauseChapterCard.width,
+        first: math.max(0, at),
+        cards: [for (var i = 0; i < chapters.length; i++) chapter(i)],
+      ),
+    PausePanel(
+      BookPanel.more,
+      words.readerMore,
+      width: PauseToolCard.width,
+      cards: [
+        if (at > 0)
+          tool(
+            words.listenPreviousChapter,
+            Icons.skip_previous_rounded,
+            () => go(at - 1),
+          ),
+        if (at >= 0 && at < chapters.length - 1)
+          tool(
+            words.listenNextChapter,
+            Icons.skip_next_rounded,
+            () => go(at + 1),
+          ),
+        tool(words.clientCloseBook, CornerIcons.close, close),
+      ],
+    ),
+  ];
+}

@@ -18,13 +18,14 @@ enum HeardMoves { sentences, seconds }
 enum HeardRefusal { protected, unreadable }
 
 mixin HeardBook implements Listenable {
-  String get id => title;
+  String get id;
+  Future<Uint8List?> cover(int size) async => null;
   String get title;
   String? get author;
   String? get readBy => null;
-  Future<Uint8List?> cover(int size) async => null;
   String? get about => null;
   int? get year => null;
+  Duration? get bookLength => null;
   String? chapterIn(ReaderStrings words);
 
   bool get playing;
@@ -46,7 +47,6 @@ mixin HeardBook implements Listenable {
   HeardTime? timeAt([double? share]);
   void seek(double share);
   Duration? get leftInBook => null;
-  Duration? get bookLength => null;
 
   List<HeardChapter> get chapters => const [];
   int? get chapterHere => null;

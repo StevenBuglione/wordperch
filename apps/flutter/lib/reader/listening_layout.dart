@@ -11,6 +11,7 @@ class ListeningMetrics {
     required double screenHeight,
     required bool mobile,
     required double typeScale,
+    double wrapped = 0,
   }) {
     final h = viewport.height, width = viewport.width;
     landscape = h < 480 && width > 530;
@@ -44,11 +45,12 @@ class ListeningMetrics {
               gapY * (1 + .46 + 1) +
               (largeType ? 24 : 12)
         : (short ? 201.0 : 238.0) + gapY * 2 + (largeType ? 48 : 0);
+    final wraps = largeType && !landscape ? wrapped * typeScale : 0.0;
     height = math.max(
       48.0,
       math.min(
         math.min(maxCover, width * (phone && !short ? 1.06 : .99)),
-        h - (phone ? topBand + foot + 8 : 44) - reserve,
+        h - (phone ? topBand + foot + 8 : 44) - reserve - wraps,
       ),
     );
     horizontal = landscape

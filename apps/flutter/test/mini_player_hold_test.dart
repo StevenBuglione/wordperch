@@ -4,13 +4,17 @@ import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/contents/sheet.dart';
 import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/held_bar.dart';
+import 'package:wordperch_playground/reader/held_book.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/listening_stage.dart';
+import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'support/evening.dart';
 import 'support/kept_book.dart';
 import 'support/phone_tour.dart';
+import 'support/unnamed_part.dart';
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -39,6 +43,21 @@ void main() {
     await evening.tour.settle(24);
     await body(evening.tour);
   });
+
+  testWidgets(
+    'the bar counts down only a part with a name',
+    (tester) => evening(tester, (evening) async {
+      await keepListening(evening.tour);
+      final bar = tester.widget<MiniPlayer>(find.byType(MiniPlayer));
+      String told() => HeldBook.listening(
+        bar.session,
+        bar.item,
+      ).told(const ReaderStrings('en')).single;
+      expect(told(), matches(r'^Chapter 1.* · .+$'));
+      unnamePart(bar.item.player.r);
+      expect(told(), isEmpty);
+    }),
+  );
 
   testWidgets(
     'a hold opens the card and letting go leaves it open',
