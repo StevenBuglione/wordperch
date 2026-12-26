@@ -17402,6 +17402,10 @@
           "kind": {"type": "string"},
           "title": {"type": "string"},
           "quote": {"type": "string"},
+          "shown": {
+            "type": "string",
+            "description": "The quote as a reader should see it, when that differs from the book's own letters: an opening in small capitals in normal letters, or an ellipsis where it begins inside a sentence."
+          },
           "href": {"type": "string"},
           "start": {"type": "integer"},
           "end": {"type": "integer"},
