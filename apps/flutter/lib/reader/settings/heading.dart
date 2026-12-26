@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/clear_top.dart';
 import '../../ui/full_sheet.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/small_title.dart';
 import '../../ui/top_middle.dart';
 import '../../ui/top_row.dart';
 import '../components.dart';
@@ -210,7 +211,8 @@ class PhoneSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final short = d.short;
-    final edge = d.roomy ? math.max(16.0, (d.w - 760) / 2) : 16.0;
+    final paned = SettingsPane.holds(context);
+    final edge = d.roomy && !paned ? math.max(16.0, (d.w - 760) / 2) : 16.0;
     final base = preferenceBackground(context, sheet: sheet);
     return Scaffold(
       backgroundColor: base,
@@ -233,7 +235,7 @@ class PhoneSettingsPage extends StatelessWidget {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 edge,
-                short || rides
+                short || rides || paned
                     ? 10
                     : sheet
                     ? 30
@@ -343,8 +345,45 @@ class SettingsHeading extends StatelessWidget {
     return long > TopMiddle.beside(width, middle) - _start;
   }
 
-  double room(BuildContext context) =>
-      height(context) + (_lowered(context) ? 32 : 0);
+  bool _paned(BuildContext context) => !inSheet && SettingsPane.holds(context);
+
+  double room(BuildContext context) => _paned(context)
+      ? TopRow.height(context) + _above + 8
+      : height(context) + (_lowered(context) ? 32 : 0);
+
+  static const _above = 6.0;
+
+  Widget _besideList(BuildContext context) => GlassGroup(
+    child: Container(
+      height: room(context),
+      alignment: Alignment.topCenter,
+      padding: const EdgeInsets.fromLTRB(
+        PanePlace.edge,
+        _above,
+        PanePlace.edge,
+        0,
+      ),
+      child: BarRow(
+        height: TopRow.height(context),
+        leading: SettingsPane.startsAt(context)
+            ? null
+            : _back(context, context.words.commonBack),
+        large: RidingTitle(
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Semantics(
+              header: true,
+              child: PhoneTitle(title, landscape: false),
+            ),
+          ),
+        ),
+        title: SettledTitle(SmallTitle(title, shrinks: true)),
+        trailing: actions.isEmpty
+            ? null
+            : Row(mainAxisSize: MainAxisSize.min, children: actions),
+      ),
+    ),
+  );
 
   Widget _besideTabs(BuildContext context) {
     final lowered = _lowered(context);
@@ -398,6 +437,7 @@ class SettingsHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
+    if (_paned(context)) return _besideList(context);
     final framed = _framed(context);
     if (framed && TopMiddle.of(context) > 0) return _besideTabs(context);
     return SizedBox(

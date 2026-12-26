@@ -14,6 +14,7 @@ import 'package:wordperch_playground/reader/settings/phone_theme.dart';
 import 'package:wordperch_playground/reader/shelf_player.dart';
 import 'package:wordperch_playground/reader/typefaces.dart';
 import 'package:wordperch_playground/reader/wide/settings.dart';
+import 'package:wordperch_playground/reader/wide/settings_index.dart';
 
 import 'support/phone_tour.dart';
 
