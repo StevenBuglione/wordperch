@@ -12,6 +12,13 @@ import 'words.dart';
 
 typedef LinkedBook = ({CatalogBook book, String? line});
 
+CatalogBook bookOfFilm(VideoBook one) => CatalogBook.fromJson({
+  'id': one.book,
+  'title': one.title,
+  'author': one.author,
+  'library': '',
+});
+
 class FilmDesk extends ChangeNotifier {
   FilmDesk(this.session, this.work) {
     session.films.addListener(_moved);
@@ -64,14 +71,7 @@ class FilmDesk extends ChangeNotifier {
     final told = _books[one.book];
     final book = told?.book;
     if (told == null || book == null) {
-      return (
-        book: CatalogBook.fromJson({
-          'id': one.book,
-          'title': one.title,
-          'author': one.author,
-        }),
-        line: null,
-      );
+      return (book: bookOfFilm(one), line: null);
     }
     final line = book.percent >= 100
         ? words.watchReadAll

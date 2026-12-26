@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
-import '../../data/catalog.dart';
 import '../../data/films.dart';
 import '../../data/remote.dart';
 import '../../data/watching.dart';
@@ -16,6 +15,7 @@ import '../library_session.dart';
 import '../shelves.dart';
 import 'couch_film.dart';
 import 'couch_player.dart';
+import 'film_desk.dart';
 import 'film_panels.dart' show FilmExit;
 import 'inline_player.dart';
 import 'phone_film.dart';
@@ -93,13 +93,7 @@ Future<void> playFilm(
     case FilmExit.book:
       final linked = watching.about?.books.firstOrNull;
       if (linked == null) return;
-      book(
-        CatalogBook.fromJson({
-          'id': linked.book,
-          'title': linked.title,
-          'author': linked.author,
-        }),
-      );
+      book(bookOfFilm(linked));
   }
 }
 

@@ -58,7 +58,9 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.session.sounding.hush();
+    widget.session.sounding
+      ..hush()
+      ..addListener(_yield);
     watching.addListener(_changed);
     unawaited(
       watching.start(
@@ -73,6 +75,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    widget.session.sounding.removeListener(_yield);
     WidgetsBinding.instance.removeObserver(this);
     _rest?.cancel();
     watching
@@ -89,6 +92,10 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
         state == AppLifecycleState.hidden) {
       unawaited(watching.pause());
     }
+  }
+
+  void _yield() {
+    if (widget.session.sounding.on) unawaited(watching.pause());
   }
 
   void _changed() {

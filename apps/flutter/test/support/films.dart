@@ -17,6 +17,7 @@ class FilmServer {
   int refusesWith = 409;
   int _plays = 0;
   final forgotten = <String>{};
+  bool bookAway = false;
   final asked = <String>[];
   final reports = <(String, Json)>[];
   final states = <Json>[];
@@ -238,6 +239,11 @@ class FilmServer {
       _ => const <String, dynamic>{},
     };
     return switch (path) {
+      ['books', '1', 'detail'] when bookAway => http.Response(
+        '{"code":"book_unavailable"}',
+        404,
+        headers: {'content-type': 'application/json'},
+      ),
       ['me', 'video', ...final rest] => _video(request, rest, sent),
       ['me', 'books', _, 'screen'] => _say({
         'films': [

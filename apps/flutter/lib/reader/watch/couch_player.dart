@@ -75,7 +75,9 @@ class _CouchPlayerState extends State<CouchPlayer>
   @override
   void initState() {
     super.initState();
-    widget.session.sounding.hush();
+    widget.session.sounding
+      ..hush()
+      ..addListener(_yield);
     desk
       ..take(this)
       ..stays = () =>
@@ -105,6 +107,7 @@ class _CouchPlayerState extends State<CouchPlayer>
 
   @override
   void dispose() {
+    widget.session.sounding.removeListener(_yield);
     _brief?.cancel();
     widget.session.leaveFilmOnTv(_told);
     watching
@@ -116,6 +119,10 @@ class _CouchPlayerState extends State<CouchPlayer>
     _node.dispose();
     _nextNode.dispose();
     super.dispose();
+  }
+
+  void _yield() {
+    if (widget.session.sounding.on) unawaited(watching.pause());
   }
 
   void _changed() {

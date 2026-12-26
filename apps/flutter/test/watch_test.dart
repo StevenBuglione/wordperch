@@ -2,21 +2,27 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart' show Json;
+import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/films.dart';
 import 'package:wordperch_playground/data/watching.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/listening_dock.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/reader/watch/open.dart';
 import 'package:wordperch_playground/reader/watch/phone_rows.dart';
 import 'package:wordperch_playground/reader/watch/picture.dart';
+import 'package:wordperch_playground/studio/library.dart'
+    show StudioLibrary, jsonReply;
 import 'package:wordperch_playground/ui/couch/glass.dart';
 
 import 'support/couch.dart';
 import 'support/films.dart';
 import 'support/phone_tour.dart';
+import 'support/recording.dart';
 
 const _phone = Size(402, 874), _sideways = Size(874, 402);
 const _tv = Size(1920, 1080);
@@ -90,12 +96,16 @@ extension on Scene {
     await tour.settle();
   }
 
-  Future<void> play(String work, {bool trailer = false}) async {
+  Future<void> play(
+    String work, {
+    bool trailer = false,
+    BookAction? book,
+  }) async {
     playFilm(
       tour.context,
       session,
       VideoCard.fromJson(server.card(work)),
-      (_) {},
+      book ?? (_) {},
       trailer: trailer,
     ).ignore();
     await tour.settle();
@@ -126,6 +136,36 @@ extension on Scene {
   }
 
   bool shows(String words) => find.textContaining(words).evaluate().isNotEmpty;
+}
+
+class _FilmsAndRecordings extends FilmServer {
+  _FilmsAndRecordings({super.art});
+  final books = StudioLibrary('owner').books;
+  static const _heard = 5;
+
+  @override
+  http.Response? answer(http.BaseRequest request) {
+    if (request.method != 'GET' || request.url.path != '/api/v2/books') {
+      return super.answer(request);
+    }
+    final status = request.url.queryParameters['status'];
+    final shown = switch (status) {
+      null => books,
+      'listening' => books.skip(2).take(_heard).toList(),
+      _ => books.where((book) => book['status'] == status).toList(),
+    };
+    return jsonReply({
+      'books': shown,
+      'libraries': ['Stories'],
+      'total': shown.length,
+      'counts': {
+        'all': books.length,
+        for (final status in ['reading', 'unread', 'finished'])
+          status: books.where((book) => book['status'] == status).length,
+        'listening': _heard,
+      },
+    });
+  }
 }
 
 void main() {
@@ -579,6 +619,60 @@ void main() {
     });
   });
 
+  for (final tv in [false, true]) {
+    final where = tv ? 'the TV' : 'the phone';
+    _visit('a film and an audiobook never sound together on $where', tv: tv, (
+      scene,
+    ) async {
+      final dock = ListeningDock(), recording = Recording();
+      final sounding = scene.session.sounding
+        ..leave()
+        ..follow(dock, ValueNotifier(false));
+      dock.park((
+        book: CatalogBook.fromJson({
+          'id': '9',
+          'title': 'Aloud',
+          'library': 'Stories',
+        }),
+        player: recording,
+      ));
+      recording.toggle();
+      expect(sounding.on, isTrue);
+
+      await scene.play('lamp');
+      expect(sounding.on, isFalse);
+      expect(scene.player.state, FilmState.playing);
+
+      recording.toggle();
+      await scene.tour.settle();
+      expect(sounding.on, isTrue);
+      expect(scene.player.state, FilmState.paused);
+      recording.pause();
+      dock.take();
+    });
+  }
+
+  _visit(
+    'a film’s page names its book when the book is away',
+    made: () => FilmServer()..bookAway = true,
+    (scene) async {
+      await scene.film('lamp');
+      await scene.scroll(400);
+      expect(find.text('Based on This Book'), findsOneWidget);
+      expect(find.text('Ines Calloway'), findsOneWidget);
+    },
+  );
+
+  _visit('the pause view opens the film’s book', tv: true, (scene) async {
+    final opened = <String>[];
+    await scene.play('lamp', book: (book) => opened.add(book.id));
+    await scene.press(LogicalKeyboardKey.select);
+    await scene.press(LogicalKeyboardKey.arrowDown, 2);
+    await scene.press(LogicalKeyboardKey.arrowRight);
+    await scene.press(LogicalKeyboardKey.select);
+    expect(opened, ['1']);
+  });
+
   group('the phone and the TV', () {
     Json state(Scene scene) => scene.server.states.last;
 
@@ -695,13 +789,14 @@ void main() {
       Size? screen,
       double textScale = 1,
       String appearance = 'DARK',
+      FilmServer Function()? made,
     }) => _visit(
       name,
       tv: tv,
       screen: screen,
       textScale: textScale,
       appearance: appearance,
-      made: drawn,
+      made: made ?? drawn,
       plays: () => PretendPlayer(
         sounds: const [
           (id: '0', name: null, language: 'eng'),
@@ -879,6 +974,23 @@ void main() {
       await scene.tour.visit(['book', '1']);
       await scene.scroll(700);
     });
+    FilmServer both() => _FilmsAndRecordings(art: art);
+    for (final (way, screen, home, library) in [
+      ('upright', _phone, 330.0, 250.0),
+      ('sideways', _sideways, 200.0, 370.0),
+    ]) {
+      shoot('both-home-top-$way', made: both, screen: screen, (_) async {});
+      shoot('both-home-$way', made: both, screen: screen, (scene) async {
+        await scene.scroll(home);
+      });
+      shoot('both-library-top-$way', made: both, screen: screen, (scene) async {
+        await scene.tour.tap('Library');
+      });
+      shoot('both-library-$way', made: both, screen: screen, (scene) async {
+        await scene.tour.tap('Library');
+        await scene.scroll(library);
+      });
+    }
     shoot('phone-next', (scene) async {
       await scene.play('brass-1');
       scene.player.becomes(FilmState.ended);
