@@ -139,6 +139,10 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>>
 
   Widget wide(BuildContext context, GlassMenuItem<T>? current) {
     final tv = televisionOf(context);
+    final tick = tv ? 28.0 : 19.0;
+    final corner = tv
+        ? CouchMenuShape.row
+        : onPhone(context, UiCorner.cell, 15.0);
     final warning = Theme.of(context).colorScheme.error;
     final items = current?.submenu ?? widget.items;
     final initial = tv ? items.whereType<GlassMenuItem<T>>().firstOrNull : null;
@@ -153,20 +157,25 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>>
               back,
               ConstrainedBox(
                 constraints: BoxConstraints(minHeight: tv ? 74 : 48),
-                child: Row(
-                  spacing: 10,
-                  children: [
-                    const WpGlyph(Icons.chevron_left, size: 21),
-                    Expanded(
-                      child: text(current.label, tv ? 26 : 17, bold: true),
-                    ),
-                  ],
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: tv ? 22 : 0),
+                  child: Row(
+                    spacing: tv ? 18 : 10,
+                    children: [
+                      WpGlyph(Icons.chevron_left, size: tv ? 30 : 21),
+                      Expanded(
+                        child: text(current.label, tv ? 26 : 17, bold: true),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              grow: !tv,
+              radius: tv ? corner : 100,
             )
           else if (widget.heading case final title?)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              padding: EdgeInsets.fromLTRB(tv ? 22 : 12, 8, tv ? 22 : 12, 4),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: text(
@@ -195,24 +204,24 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>>
                   () => pick(item),
                   Container(
                     constraints: BoxConstraints(minHeight: tv ? 74 : 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tv ? 22 : 12,
                       vertical: 8,
                     ),
                     child: Row(
-                      spacing: 12,
+                      spacing: tv ? 18 : 12,
                       children: [
                         if (item.icon case final icon?)
                           WpGlyph(
                             icon,
-                            size: 20,
+                            size: tv ? 30 : 20,
                             color: item.destructive ? warning : null,
                           )
                         else if (item.checked != null)
                           SizedBox.square(
-                            dimension: 19,
+                            dimension: tick,
                             child: item.checked!
-                                ? const WpGlyph(Icons.check, size: 19)
+                                ? WpGlyph(Icons.check, size: tick)
                                 : null,
                           ),
                         Expanded(
@@ -232,19 +241,20 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>>
                         if (item.submenu != null)
                           WpGlyph(
                             Icons.chevron_right,
-                            size: 17,
+                            size: tv ? 26 : 17,
                             color: GlassSurface.quiet(
                               context,
                               Tones.of(context).secondary,
                             ),
                           ),
                         if (item.icon != null && item.checked == true)
-                          const WpGlyph(Icons.check, size: 19),
+                          WpGlyph(Icons.check, size: tick),
                       ],
                     ),
                   ),
                   first: item == initial,
-                  radius: onPhone(context, UiCorner.cell, 15),
+                  grow: !tv,
+                  radius: corner,
                 ),
               ),
         ],
@@ -370,6 +380,10 @@ Future<T?> showGlassPopover<T>(
   );
 }
 
+abstract final class CouchMenuShape {
+  static const panel = 44.0, inset = 14.0, row = 32.0;
+}
+
 class GlassMenuPanel extends StatefulWidget {
   const GlassMenuPanel(
     this.trigger,
@@ -435,7 +449,13 @@ class _PanelState extends State<GlassMenuPanel> {
           ? SingleChildScrollView(
               primary: true,
               physics: const ClampingScrollPhysics(),
-              padding: EdgeInsets.all(phone ? MenuLook.inset : 8),
+              padding: EdgeInsets.all(
+                phone
+                    ? MenuLook.inset
+                    : televisionOf(context)
+                    ? CouchMenuShape.inset
+                    : 8,
+              ),
               child: MenuContent(child: Builder(builder: widget.builder)),
             )
           : MenuContent(child: Builder(builder: widget.builder)),
@@ -485,7 +505,11 @@ class GlassMenuReveal extends StatelessWidget {
             scaleX: .15 + .85 * p,
             scaleY: .10 + .9 * p,
             child: GlassSurface(
-              radius: UiCorner.menu + 72 * (1 - p) * (1 - p),
+              radius:
+                  (televisionOf(context)
+                      ? CouchMenuShape.panel
+                      : UiCorner.menu) +
+                  72 * (1 - p) * (1 - p),
               overArtwork: true,
               child: body!,
             ),
