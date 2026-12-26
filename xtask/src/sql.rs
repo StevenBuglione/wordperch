@@ -1,5 +1,6 @@
 mod allowed;
 mod finder;
+mod fixed;
 mod scan;
 mod template;
 
@@ -14,6 +15,7 @@ use crate::contract::root;
 use scan::{Cost, Found, Site, Statement};
 
 const ON_REQUESTS: &[&str] = &["crates/accounts/src/", "crates/library/src/", "crates/reading/src/"];
+const PLANNED: &[&str] = &["SELECT", "WITH", "INSERT", "UPDATE", "DELETE"];
 
 pub(crate) fn check() -> anyhow::Result<()> {
     let started = Instant::now();
@@ -64,6 +66,7 @@ pub(crate) fn check() -> anyhow::Result<()> {
         ));
     }
     replanned(&found, &mut problems);
+    fixed_indexes(&db, &found, &mut problems).context("running each statement with and without the partial indexes")?;
     stale(allowed::UNPREPARED, &used_unprepared, "UNPREPARED", &mut problems);
     stale(allowed::BUILT, &used_built, "BUILT", &mut problems);
     unexplained(allowed::UNPREPARED, "UNPREPARED", &mut problems);
@@ -114,6 +117,26 @@ fn replanned(found: &Found, problems: &mut Vec<String>) {
     }
     stale(allowed::REPLANNED, &used, "REPLANNED", problems);
     unexplained(allowed::REPLANNED, "REPLANNED", problems);
+}
+
+fn fixed_indexes(db: &Connection, found: &Found, problems: &mut Vec<String>) -> rusqlite::Result<()> {
+    let db = &fixed::writable_copy(db)?;
+    let indexes = fixed::conditional(db)?;
+    let planned = |sql: &str| PLANNED.iter().any(|verb| sql.trim_start().starts_with(verb));
+    for statement in found.statements.iter().filter(|s| !s.batch && planned(&s.sql)) {
+        if db.prepare(&statement.sql).is_err() {
+            continue;
+        }
+        let Some(index) = fixed::at_fault(db, &indexes, &statement.sql)? else {
+            continue;
+        };
+        problems.push(format!(
+            "{}: SQLite plans this statement again on every run, because the index `{index}` holds only one fixed \
+             value of a column that is bound here: give the index that column instead of a condition",
+            at(&statement.site)
+        ));
+    }
+    Ok(())
 }
 
 fn at(site: &Site) -> String {
