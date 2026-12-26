@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use wordperch_video::Video;
 use wordperch_video_api::{
-    ClipKind, Failure, FilePlace, Index, Item, Kind, Listed, Listing, Opened, Pending, Section, Source, Version,
+    ClipKind, Description, Drawn, Failure, FilePlace, Index, Item, Kind, Listed, Listing, Opened, Pending, Section,
+    Source, Version,
 };
 
 type Rows = Vec<(&'static str, &'static str)>;
@@ -69,6 +70,21 @@ impl Source for Shelf {
         })
     }
 
+    fn details<'a>(&'a self, ids: &'a [String]) -> Pending<'a, Vec<Description>> {
+        Box::pin(async move {
+            let told = |id: &String| Description {
+                id: id.clone(),
+                summary: Some(format!("About {id}")),
+                genres: Vec::new(),
+            };
+            Ok(ids.iter().map(told).collect())
+        })
+    }
+
+    fn artwork<'a>(&'a self, _: &'a [String]) -> Pending<'a, Vec<Drawn>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
     fn file<'a>(&'a self, item: &'a str, _: &'a str) -> Pending<'a, FilePlace> {
         Box::pin(async move {
             Ok(FilePlace {
@@ -102,6 +118,8 @@ async fn only_what_changed_is_asked_for() {
     let read: Vec<&str> = changes.changed.iter().map(|entry| entry.item.id.as_str()).collect();
     assert_eq!(read, ["b", "c"]);
     assert_eq!(changes.changed[0].files[0].place.path, "b.mp4");
+    let told = changes.changed[0].description.as_ref().unwrap();
+    assert_eq!(told.summary.as_deref(), Some("About b"));
     assert_eq!(changes.gone, ["d", "old"]);
     assert_eq!(shelf.asked.load(Ordering::SeqCst), 3);
 }

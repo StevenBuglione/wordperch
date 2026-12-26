@@ -2135,11 +2135,36 @@ final class AdminVideo {
   };
 }
 
+final class AdminVideoSection {
+  const AdminVideoSection({
+    required this.id,
+    required this.name_,
+    required this.readers,
+  });
+
+  factory AdminVideoSection.fromJson(Json json) => AdminVideoSection(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    readers: switch (json['readers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('readers') },
+  );
+
+  final String id;
+  final String name_;
+  final List<String> readers;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'readers': readers,
+  };
+}
+
 final class AdminVideoSource {
   const AdminVideoSource({
     required this.id,
     required this.name_,
     required this.readers,
+    required this.sections,
     this.folders,
   });
 
@@ -2147,18 +2172,21 @@ final class AdminVideoSource {
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     readers: switch (json['readers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('readers') },
+    sections: switch (json['sections']) { final v? => [for (final e in v as List) AdminVideoSection.fromJson(e as Json)], _ => throw const FormatException('sections') },
     folders: switch (json['folders']) { null => null, final v => PluginFolders.fromJson(v as Json) },
   );
 
   final String id;
   final String name_;
   final List<String> readers;
+  final List<AdminVideoSection> sections;
   final PluginFolders? folders;
 
   Json toJson() => {
     'id': id,
     'name': name_,
     'readers': readers,
+    'sections': [for (final e in sections) e.toJson()],
     if (folders != null) 'folders': folders!.toJson(),
   };
 }
@@ -6938,6 +6966,8 @@ final class BookFilm {
     this.year,
     required this.relation,
     required this.trailer,
+    required this.watchable,
+    required this.pictures,
   });
 
   factory BookFilm.fromJson(Json json) => BookFilm(
@@ -6947,6 +6977,8 @@ final class BookFilm {
     year: switch (json['year']) { null => null, final v => (v as num).toInt() },
     relation: switch (json['relation']) { final v? => ScreenRelation.fromJson(v), _ => throw const FormatException('relation') },
     trailer: switch (json['trailer']) { final v? => v as bool, _ => throw const FormatException('trailer') },
+    watchable: switch (json['watchable']) { final v? => v as bool, _ => throw const FormatException('watchable') },
+    pictures: switch (json['pictures']) { final v? => [for (final e in v as List) VideoPicture.fromJson(e as Json)], _ => throw const FormatException('pictures') },
   );
 
   final String work;
@@ -6955,6 +6987,8 @@ final class BookFilm {
   final int? year;
   final ScreenRelation relation;
   final bool trailer;
+  final bool watchable;
+  final List<VideoPicture> pictures;
 
   Json toJson() => {
     'work': work,
@@ -6963,6 +6997,8 @@ final class BookFilm {
     if (year != null) 'year': year!,
     'relation': relation.toJson(),
     'trailer': trailer,
+    'watchable': watchable,
+    'pictures': [for (final e in pictures) e.toJson()],
   };
 }
 
@@ -24442,7 +24478,197 @@ final class UsageSummary {
   };
 }
 
+final class VideoBook {
+  const VideoBook({
+    required this.book,
+    required this.title,
+    this.author,
+    required this.relation,
+  });
+
+  factory VideoBook.fromJson(Json json) => VideoBook(
+    book: switch (json['book']) { final v? => v as String, _ => throw const FormatException('book') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    author: switch (json['author']) { null => null, final v => v as String },
+    relation: switch (json['relation']) { final v? => ScreenRelation.fromJson(v), _ => throw const FormatException('relation') },
+  );
+
+  final String book;
+  final String title;
+  final String? author;
+  final ScreenRelation relation;
+
+  Json toJson() => {
+    'book': book,
+    'title': title,
+    if (author != null) 'author': author!,
+    'relation': relation.toJson(),
+  };
+}
+
+final class VideoCard {
+  const VideoCard({
+    required this.work,
+    required this.kind,
+    required this.title,
+    this.year,
+    this.durationMs,
+    required this.pictures,
+    this.place,
+    this.within,
+  });
+
+  factory VideoCard.fromJson(Json json) => VideoCard(
+    work: switch (json['work']) { final v? => v as String, _ => throw const FormatException('work') },
+    kind: switch (json['kind']) { final v? => VideoKind.fromJson(v), _ => throw const FormatException('kind') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    year: switch (json['year']) { null => null, final v => (v as num).toInt() },
+    durationMs: switch (json['durationMs']) { null => null, final v => (v as num).toInt() },
+    pictures: switch (json['pictures']) { final v? => [for (final e in v as List) VideoPicture.fromJson(e as Json)], _ => throw const FormatException('pictures') },
+    place: switch (json['place']) { null => null, final v => VideoPlace.fromJson(v as Json) },
+    within: switch (json['within']) { null => null, final v => VideoWithin.fromJson(v as Json) },
+  );
+
+  final String work;
+  final VideoKind kind;
+  final String title;
+  final int? year;
+  final int? durationMs;
+  final List<VideoPicture> pictures;
+  final VideoPlace? place;
+  final VideoWithin? within;
+
+  Json toJson() => {
+    'work': work,
+    'kind': kind.toJson(),
+    'title': title,
+    if (year != null) 'year': year!,
+    if (durationMs != null) 'durationMs': durationMs!,
+    'pictures': [for (final e in pictures) e.toJson()],
+    if (place != null) 'place': place!.toJson(),
+    if (within != null) 'within': within!.toJson(),
+  };
+}
+
+final class VideoCards {
+  const VideoCards({
+    required this.works,
+  });
+
+  factory VideoCards.fromJson(Json json) => VideoCards(
+    works: switch (json['works']) { final v? => [for (final e in v as List) VideoCard.fromJson(e as Json)], _ => throw const FormatException('works') },
+  );
+
+  final List<VideoCard> works;
+
+  Json toJson() => {
+    'works': [for (final e in works) e.toJson()],
+  };
+}
+
+final class VideoFile {
+  const VideoFile({
+    required this.mediaType,
+    this.picture,
+    required this.width,
+    required this.height,
+    required this.sounds,
+  });
+
+  factory VideoFile.fromJson(Json json) => VideoFile(
+    mediaType: switch (json['mediaType']) { final v? => v as String, _ => throw const FormatException('mediaType') },
+    picture: switch (json['picture']) { null => null, final v => v as String },
+    width: switch (json['width']) { final v? => (v as num).toInt(), _ => throw const FormatException('width') },
+    height: switch (json['height']) { final v? => (v as num).toInt(), _ => throw const FormatException('height') },
+    sounds: switch (json['sounds']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('sounds') },
+  );
+
+  final String mediaType;
+  final String? picture;
+  final int width;
+  final int height;
+  final List<String> sounds;
+
+  Json toJson() => {
+    'mediaType': mediaType,
+    if (picture != null) 'picture': picture!,
+    'width': width,
+    'height': height,
+    'sounds': sounds,
+  };
+}
+
+final class VideoHistory {
+  const VideoHistory({
+    required this.watched,
+  });
+
+  factory VideoHistory.fromJson(Json json) => VideoHistory(
+    watched: switch (json['watched']) { final v? => [for (final e in v as List) VideoWatched.fromJson(e as Json)], _ => throw const FormatException('watched') },
+  );
+
+  final List<VideoWatched> watched;
+
+  Json toJson() => {
+    'watched': [for (final e in watched) e.toJson()],
+  };
+}
+
+enum VideoKind {
+  film('film'),
+  series('series'),
+  season('season'),
+  episode('episode');
+
+  const VideoKind(this.wire);
+  final String wire;
+
+  static VideoKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown VideoKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class VideoMark {
+  const VideoMark({
+    required this.startMs,
+    this.title,
+  });
+
+  factory VideoMark.fromJson(Json json) => VideoMark(
+    startMs: switch (json['startMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('startMs') },
+    title: switch (json['title']) { null => null, final v => v as String },
+  );
+
+  final int startMs;
+  final String? title;
+
+  Json toJson() => {
+    'startMs': startMs,
+    if (title != null) 'title': title!,
+  };
+}
+
+final class VideoOffTvChange {
+  const VideoOffTvChange({
+    required this.offTv,
+  });
+
+  factory VideoOffTvChange.fromJson(Json json) => VideoOffTvChange(
+    offTv: switch (json['offTv']) { final v? => v as bool, _ => throw const FormatException('offTv') },
+  );
+
+  final bool offTv;
+
+  Json toJson() => {
+    'offTv': offTv,
+  };
+}
+
 enum VideoPart {
+  main('main'),
   trailer('trailer');
 
   const VideoPart(this.wire);
@@ -24456,23 +24682,119 @@ enum VideoPart {
   String toJson() => wire;
 }
 
+final class VideoPicture {
+  const VideoPicture({
+    required this.kind,
+    required this.version,
+  });
+
+  factory VideoPicture.fromJson(Json json) => VideoPicture(
+    kind: switch (json['kind']) { final v? => VideoPictureKind.fromJson(v), _ => throw const FormatException('kind') },
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+  );
+
+  final VideoPictureKind kind;
+  final String version;
+
+  Json toJson() => {
+    'kind': kind.toJson(),
+    'version': version,
+  };
+}
+
+enum VideoPictureKind {
+  poster('poster'),
+  backdrop('backdrop'),
+  still('still');
+
+  const VideoPictureKind(this.wire);
+  final String wire;
+
+  static VideoPictureKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown VideoPictureKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class VideoPlace {
+  const VideoPlace({
+    required this.positionMs,
+    this.durationMs,
+    required this.going,
+    required this.watched,
+    required this.changedAt,
+    this.device,
+  });
+
+  factory VideoPlace.fromJson(Json json) => VideoPlace(
+    positionMs: switch (json['positionMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('positionMs') },
+    durationMs: switch (json['durationMs']) { null => null, final v => (v as num).toInt() },
+    going: switch (json['going']) { final v? => v as bool, _ => throw const FormatException('going') },
+    watched: switch (json['watched']) { final v? => v as bool, _ => throw const FormatException('watched') },
+    changedAt: switch (json['changedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('changedAt') },
+    device: switch (json['device']) { null => null, final v => v as String },
+  );
+
+  final int positionMs;
+  final int? durationMs;
+  final bool going;
+  final bool watched;
+  final int changedAt;
+  final String? device;
+
+  Json toJson() => {
+    'positionMs': positionMs,
+    if (durationMs != null) 'durationMs': durationMs!,
+    'going': going,
+    'watched': watched,
+    'changedAt': changedAt,
+    if (device != null) 'device': device!,
+  };
+}
+
 final class VideoPlay {
   const VideoPlay({
+    required this.play,
     required this.address,
     required this.mediaType,
+    required this.startMs,
+    this.durationMs,
+    required this.reportEverySeconds,
+    required this.marks,
+    this.next,
   });
 
   factory VideoPlay.fromJson(Json json) => VideoPlay(
+    play: switch (json['play']) { final v? => v as String, _ => throw const FormatException('play') },
     address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
     mediaType: switch (json['mediaType']) { final v? => v as String, _ => throw const FormatException('mediaType') },
+    startMs: switch (json['startMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('startMs') },
+    durationMs: switch (json['durationMs']) { null => null, final v => (v as num).toInt() },
+    reportEverySeconds: switch (json['reportEverySeconds']) { final v? => (v as num).toInt(), _ => throw const FormatException('reportEverySeconds') },
+    marks: switch (json['marks']) { final v? => [for (final e in v as List) VideoMark.fromJson(e as Json)], _ => throw const FormatException('marks') },
+    next: switch (json['next']) { null => null, final v => VideoCard.fromJson(v as Json) },
   );
 
+  final String play;
   final String address;
   final String mediaType;
+  final int startMs;
+  final int? durationMs;
+  final int reportEverySeconds;
+  final List<VideoMark> marks;
+  final VideoCard? next;
 
   Json toJson() => {
+    'play': play,
     'address': address,
     'mediaType': mediaType,
+    'startMs': startMs,
+    if (durationMs != null) 'durationMs': durationMs!,
+    'reportEverySeconds': reportEverySeconds,
+    'marks': [for (final e in marks) e.toJson()],
+    if (next != null) 'next': next!.toJson(),
   };
 }
 
@@ -24495,16 +24817,216 @@ final class VideoPlayRequest {
 final class VideoReaders {
   const VideoReaders({
     required this.readers,
+    this.section,
   });
 
   factory VideoReaders.fromJson(Json json) => VideoReaders(
     readers: switch (json['readers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('readers') },
+    section: switch (json['section']) { null => null, final v => v as String },
   );
 
   final List<String> readers;
+  final String? section;
 
   Json toJson() => {
     'readers': readers,
+    if (section != null) 'section': section!,
+  };
+}
+
+final class VideoReport {
+  const VideoReport({
+    required this.positionMs,
+    this.durationMs,
+  });
+
+  factory VideoReport.fromJson(Json json) => VideoReport(
+    positionMs: switch (json['positionMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('positionMs') },
+    durationMs: switch (json['durationMs']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final int positionMs;
+  final int? durationMs;
+
+  Json toJson() => {
+    'positionMs': positionMs,
+    if (durationMs != null) 'durationMs': durationMs!,
+  };
+}
+
+final class VideoSeason {
+  const VideoSeason({
+    required this.work,
+    this.number,
+    required this.title,
+    required this.episodes,
+  });
+
+  factory VideoSeason.fromJson(Json json) => VideoSeason(
+    work: switch (json['work']) { final v? => v as String, _ => throw const FormatException('work') },
+    number: switch (json['number']) { null => null, final v => (v as num).toInt() },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    episodes: switch (json['episodes']) { final v? => [for (final e in v as List) VideoCard.fromJson(e as Json)], _ => throw const FormatException('episodes') },
+  );
+
+  final String work;
+  final int? number;
+  final String title;
+  final List<VideoCard> episodes;
+
+  Json toJson() => {
+    'work': work,
+    if (number != null) 'number': number!,
+    'title': title,
+    'episodes': [for (final e in episodes) e.toJson()],
+  };
+}
+
+final class VideoShelf {
+  const VideoShelf({
+    required this.films,
+    required this.series,
+    required this.works,
+    this.after,
+  });
+
+  factory VideoShelf.fromJson(Json json) => VideoShelf(
+    films: switch (json['films']) { final v? => v as bool, _ => throw const FormatException('films') },
+    series: switch (json['series']) { final v? => v as bool, _ => throw const FormatException('series') },
+    works: switch (json['works']) { final v? => [for (final e in v as List) VideoCard.fromJson(e as Json)], _ => throw const FormatException('works') },
+    after: switch (json['after']) { null => null, final v => v as String },
+  );
+
+  final bool films;
+  final bool series;
+  final List<VideoCard> works;
+  final String? after;
+
+  Json toJson() => {
+    'films': films,
+    'series': series,
+    'works': [for (final e in works) e.toJson()],
+    if (after != null) 'after': after!,
+  };
+}
+
+final class VideoWatched {
+  const VideoWatched({
+    required this.card,
+    required this.startedAt,
+    required this.endedAt,
+  });
+
+  factory VideoWatched.fromJson(Json json) => VideoWatched(
+    card: switch (json['card']) { final v? => VideoCard.fromJson(v as Json), _ => throw const FormatException('card') },
+    startedAt: switch (json['startedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('startedAt') },
+    endedAt: switch (json['endedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('endedAt') },
+  );
+
+  final VideoCard card;
+  final int startedAt;
+  final int endedAt;
+
+  Json toJson() => {
+    'card': card.toJson(),
+    'startedAt': startedAt,
+    'endedAt': endedAt,
+  };
+}
+
+final class VideoWatchedChange {
+  const VideoWatchedChange({
+    required this.watched,
+  });
+
+  factory VideoWatchedChange.fromJson(Json json) => VideoWatchedChange(
+    watched: switch (json['watched']) { final v? => v as bool, _ => throw const FormatException('watched') },
+  );
+
+  final bool watched;
+
+  Json toJson() => {
+    'watched': watched,
+  };
+}
+
+final class VideoWithin {
+  const VideoWithin({
+    required this.series,
+    required this.title,
+    this.season,
+    this.episode,
+  });
+
+  factory VideoWithin.fromJson(Json json) => VideoWithin(
+    series: switch (json['series']) { final v? => v as String, _ => throw const FormatException('series') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    season: switch (json['season']) { null => null, final v => (v as num).toInt() },
+    episode: switch (json['episode']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String series;
+  final String title;
+  final int? season;
+  final int? episode;
+
+  Json toJson() => {
+    'series': series,
+    'title': title,
+    if (season != null) 'season': season!,
+    if (episode != null) 'episode': episode!,
+  };
+}
+
+final class VideoWork {
+  const VideoWork({
+    required this.card,
+    this.summary,
+    required this.genres,
+    required this.trailer,
+    this.file,
+    required this.marks,
+    required this.books,
+    required this.seasons,
+    this.next,
+    required this.offTv,
+  });
+
+  factory VideoWork.fromJson(Json json) => VideoWork(
+    card: switch (json['card']) { final v? => VideoCard.fromJson(v as Json), _ => throw const FormatException('card') },
+    summary: switch (json['summary']) { null => null, final v => v as String },
+    genres: switch (json['genres']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('genres') },
+    trailer: switch (json['trailer']) { final v? => v as bool, _ => throw const FormatException('trailer') },
+    file: switch (json['file']) { null => null, final v => VideoFile.fromJson(v as Json) },
+    marks: switch (json['marks']) { final v? => [for (final e in v as List) VideoMark.fromJson(e as Json)], _ => throw const FormatException('marks') },
+    books: switch (json['books']) { final v? => [for (final e in v as List) VideoBook.fromJson(e as Json)], _ => throw const FormatException('books') },
+    seasons: switch (json['seasons']) { final v? => [for (final e in v as List) VideoSeason.fromJson(e as Json)], _ => throw const FormatException('seasons') },
+    next: switch (json['next']) { null => null, final v => v as String },
+    offTv: switch (json['offTv']) { final v? => v as bool, _ => throw const FormatException('offTv') },
+  );
+
+  final VideoCard card;
+  final String? summary;
+  final List<String> genres;
+  final bool trailer;
+  final VideoFile? file;
+  final List<VideoMark> marks;
+  final List<VideoBook> books;
+  final List<VideoSeason> seasons;
+  final String? next;
+  final bool offTv;
+
+  Json toJson() => {
+    'card': card.toJson(),
+    if (summary != null) 'summary': summary!,
+    'genres': genres,
+    'trailer': trailer,
+    if (file != null) 'file': file!.toJson(),
+    'marks': [for (final e in marks) e.toJson()],
+    'books': [for (final e in books) e.toJson()],
+    'seasons': [for (final e in seasons) e.toJson()],
+    if (next != null) 'next': next!,
+    'offTv': offTv,
   };
 }
 

@@ -1,9 +1,12 @@
 use wordperch_video_api::{
-    ClipKind, Failure, FilePlace, Identifier, Item, Kind, LONGEST_ID, LONGEST_TITLE, Listed, Listing, Section, Version,
+    ClipKind, Description, Drawn, Failure, FilePlace, Identifier, Item, Kind, LONGEST_ID, LONGEST_SUMMARY,
+    LONGEST_TITLE, Listed, Listing, MOST_GENRES, Picture, PictureKind, Section, Version,
 };
 
 use crate::bindings::video::exports::wordperch::draft::video;
 use crate::bindings::video::wordperch::draft::video_types as types;
+use crate::bindings::video_artwork::exports::wordperch::draft::video_artwork as artwork;
+use crate::bindings::video_details::exports::wordperch::draft::video_details as details;
 
 const FILE: &str = "FILE";
 const LONGEST_PATH: usize = 2048;
@@ -123,4 +126,51 @@ pub(super) fn place(found: types::FilePlace) -> Option<FilePlace> {
         path: found.path,
         stamp: found.stamp,
     })
+}
+
+fn paragraphs(text: &str) -> Option<String> {
+    let kept = text.chars().filter(|letter| *letter == '\n' || !letter.is_control());
+    let kept: String = kept.take(LONGEST_SUMMARY).collect();
+    let kept = kept.trim();
+    (!kept.is_empty()).then(|| kept.to_owned())
+}
+
+pub(super) fn description(found: details::Description) -> Description {
+    let mut genres = Vec::new();
+    for genre in found
+        .genres
+        .iter()
+        .filter_map(|genre| line(&short(genre, LONGEST_VALUE)))
+    {
+        if genres.len() < MOST_GENRES && !genres.contains(&genre) {
+            genres.push(genre);
+        }
+    }
+    Description {
+        id: found.id,
+        summary: found.summary.as_deref().and_then(paragraphs),
+        genres,
+    }
+}
+
+const fn picture_kind(kind: artwork::PictureKind) -> PictureKind {
+    match kind {
+        artwork::PictureKind::Poster => PictureKind::Poster,
+        artwork::PictureKind::Backdrop => PictureKind::Backdrop,
+        artwork::PictureKind::Still => PictureKind::Still,
+    }
+}
+
+pub(super) fn drawn(found: artwork::Drawn) -> Drawn {
+    let mut pictures: Vec<Picture> = Vec::new();
+    for one in found.pictures {
+        let artwork::PicturePlace::File(named) = one.place;
+        let kind = picture_kind(one.kind);
+        if let Some(place) = place(named)
+            && pictures.iter().all(|other| other.kind != kind)
+        {
+            pictures.push(Picture { kind, place });
+        }
+    }
+    Drawn { id: found.id, pictures }
 }

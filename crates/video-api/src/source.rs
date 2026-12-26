@@ -9,6 +9,8 @@ pub const MOST_ITEMS: usize = 100;
 pub const MOST_OF_A_SOURCE: usize = 250_000;
 pub const LONGEST_ID: usize = 500;
 pub const LONGEST_TITLE: usize = 500;
+pub const LONGEST_SUMMARY: usize = 10_000;
+pub const MOST_GENRES: usize = 10;
 pub const NAME: &str = "name";
 pub const IDENTIFIERS: [&str; 4] = ["imdb", "tmdb", "tvdb", "wikidata"];
 
@@ -150,6 +152,42 @@ pub struct File {
     pub place: FilePlace,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Description {
+    pub id: String,
+    pub summary: Option<String>,
+    pub genres: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PictureKind {
+    Poster,
+    Backdrop,
+    Still,
+}
+
+impl PictureKind {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Poster => "POSTER",
+            Self::Backdrop => "BACKDROP",
+            Self::Still => "STILL",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Picture {
+    pub kind: PictureKind,
+    pub place: FilePlace,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Drawn {
+    pub id: String,
+    pub pictures: Vec<Picture>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     Mp4,
@@ -191,5 +229,7 @@ pub trait Source: Debug + Send + Sync {
     fn catalogue<'a>(&'a self, after: Option<&'a str>) -> Pending<'a, Listing>;
     fn items<'a>(&'a self, ids: &'a [String]) -> Pending<'a, Vec<Item>>;
     fn file<'a>(&'a self, item: &'a str, version: &'a str) -> Pending<'a, FilePlace>;
+    fn details<'a>(&'a self, ids: &'a [String]) -> Pending<'a, Vec<Description>>;
+    fn artwork<'a>(&'a self, ids: &'a [String]) -> Pending<'a, Vec<Drawn>>;
     fn open(&self, place: &FilePlace) -> Result<Opened, Failure>;
 }

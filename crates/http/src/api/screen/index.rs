@@ -6,7 +6,7 @@ use wordperch_plugins_api::host::{Host as _, PluginVideo};
 use wordperch_store::{Error, now};
 use wordperch_video_api::Index as _;
 
-use super::installed;
+use super::{installed, measure};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
@@ -59,6 +59,7 @@ pub(super) async fn everything<S: Services>(api: &Arc<Api<S>>) -> Result<(), Sto
         .await?;
     for plugin in installed(api, None).await? {
         one(api, &plugin).await?;
+        measure::plugin(api, &plugin).await?;
     }
     Ok(())
 }

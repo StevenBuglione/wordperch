@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
-use wordperch_store::{CachedReads as _, Result};
-use wordperch_video_api::{Changes, Entry, IDENTIFIERS, Identifier, Identity, Item, Kind};
+use wordperch_store::{CachedReads as _, Error, Result};
+use wordperch_video_api::{Changes, Entry, IDENTIFIERS, Identifier, Identity, Item, Kind, Section};
 
-use crate::{access, works};
+use crate::{access, episodes, works};
 
 pub(crate) fn begin(tx: &Transaction<'_>, source: &str, readers: &[String], now: i64) -> Result<()> {
     let new = tx.execute(
@@ -44,8 +44,9 @@ fn place(tx: &Transaction<'_>, source: &str, item: &Item, now: i64) -> Result<()
     let film = identity(item);
     let held: Option<String> = tx
         .query_row_cached(
-            "SELECT work FROM screen_copies WHERE source=? AND item=?",
-            [source, &item.id],
+            "SELECT c.work FROM screen_copies c JOIN screen_works w ON w.id=c.work
+             WHERE c.source=? AND c.item=? AND w.kind=?",
+            [source, &item.id, item.kind.name()],
             |row| row.get(0),
         )
         .optional()?;
@@ -58,7 +59,7 @@ fn place(tx: &Transaction<'_>, source: &str, item: &Item, now: i64) -> Result<()
         Some(work) => work,
         None => match works::said_to_be(tx, &film)? {
             Some(work) if !works::clash(tx, &work.id, &film.identifiers)? => work.id,
-            _ => works::create(tx, &film, now)?,
+            Some(_) | None => works::create(tx, &film, now)?,
         },
     };
     works::recognise(tx, &work, &film.identifiers)?;
@@ -70,6 +71,51 @@ fn place(tx: &Transaction<'_>, source: &str, item: &Item, now: i64) -> Result<()
          ON CONFLICT(source, item) DO UPDATE SET work=excluded.work",
         [source, &item.id, &work],
     )?;
+    Ok(())
+}
+
+fn told(tx: &Transaction<'_>, source: &str, entry: &Entry) -> Result<()> {
+    let item = &entry.item.id;
+    for table in ["video_descriptions", "video_pictures"] {
+        tx.execute(
+            &format!("DELETE FROM {table} WHERE source=? AND item=?"),
+            [source, item],
+        )?;
+    }
+    if let Some(one) = &entry.description {
+        let genres =
+            serde_json::to_string(&one.genres).map_err(|_| Error::Internal("a film's genres could not be kept"))?;
+        tx.execute(
+            "INSERT INTO video_descriptions(source, item, summary, genres) VALUES (?, ?, ?, ?)",
+            params![source, item, one.summary, genres],
+        )?;
+    }
+    for picture in &entry.pictures {
+        let place = &picture.place;
+        tx.execute(
+            "INSERT INTO video_pictures(source, item, kind, folder, path, stamp) VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT DO NOTHING",
+            [
+                source,
+                item,
+                picture.kind.name(),
+                &place.folder,
+                &place.path,
+                &place.stamp,
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+fn sections(tx: &Transaction<'_>, source: &str, found: &[Section]) -> Result<()> {
+    tx.execute("DELETE FROM video_sections WHERE source=?", [source])?;
+    for one in found {
+        tx.execute(
+            "INSERT INTO video_sections(source, section, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+            [source, &one.id, &one.name],
+        )?;
+    }
     Ok(())
 }
 
@@ -121,25 +167,32 @@ fn keep(tx: &Transaction<'_>, source: &str, entry: &Entry, now: i64) -> Result<(
             ],
         )?;
     }
-    if matches!(item.kind, Kind::Film | Kind::Series) {
-        place(tx, source, item, now)?;
-    } else {
-        tx.execute(
-            "DELETE FROM screen_copies WHERE source=? AND item=?",
-            [source, &item.id],
-        )?;
+    told(tx, source, entry)?;
+    match item.kind {
+        Kind::Film | Kind::Series => place(tx, source, item, now)?,
+        Kind::Season | Kind::Episode => {}
+        Kind::Collection | Kind::Clip => {
+            tx.execute(
+                "DELETE FROM screen_copies WHERE source=? AND item=?",
+                [source, &item.id],
+            )?;
+        }
     }
     Ok(())
 }
 
 pub(crate) fn change(tx: &Transaction<'_>, source: &str, changes: &Changes, now: i64) -> Result<()> {
+    sections(tx, source, &changes.sections)?;
     for item in &changes.gone {
         tx.execute("DELETE FROM video_items WHERE source=? AND item=?", [source, item])?;
     }
     for entry in &changes.changed {
         keep(tx, source, entry, now)?;
     }
-    Ok(())
+    if changes.changed.is_empty() && changes.gone.is_empty() {
+        return Ok(());
+    }
+    episodes::arrange(tx, source, now)
 }
 
 pub(crate) fn finish(tx: &Transaction<'_>, source: &str, now: i64) -> Result<()> {

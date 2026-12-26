@@ -4,9 +4,11 @@ use std::ops::Deref;
 use wordperch_core::db::Db;
 
 mod shelf;
+mod watch;
 
 pub use shelf::Lab;
 use shelf::{Bench, clip, film, typed};
+pub use watch::*;
 
 use crate::{Ages, Changes, GROWN_UP, Relation, Saved, Subject};
 
@@ -193,7 +195,12 @@ macro_rules! video_contract {
             an_identifier_joins_and_a_name_alone_only_suggests,
             a_series_link_covers_its_books_until_it_is_removed,
             only_who_may_watch_is_shown_a_trailer,
-            a_list_changes_only_what_changed
+            a_list_changes_only_what_changed,
+            films_and_series_stand_in_order_for_who_may_watch,
+            a_place_outlives_the_plugin_that_had_the_film,
+            the_next_episode_follows_the_last_one,
+            a_folder_can_be_kept_from_a_reader,
+            a_film_tells_what_is_in_its_file
         );
     };
     (@each $db:ty, $video:ty, $fresh:expr, $begin:expr; $($name:ident),+) => {

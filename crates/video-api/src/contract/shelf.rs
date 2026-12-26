@@ -8,13 +8,13 @@ use wordperch_core::db::Db;
 
 use super::held;
 use crate::{
-    Access, Ages, Changes, ClipKind, Entry, File, FilePlace, Film, Identifier, Identity, Index, Item, Kind, Link,
-    Links, Named, Relation, Saved, Shown, Subject, Trailer, Trailers, Version, Viewer, Wanted,
+    Access, Ages, Changes, ClipKind, Entry, File, FilePlace, Film, Films, Identifier, Identity, Index, Item, Kind,
+    Link, Links, Named, Relation, Saved, Section, Shown, Subject, Trailer, Trailers, Version, Viewer, Wanted, Watching,
 };
 
-pub trait Lab<D: Db>: Access<D> + Index<D> + Links<D> + Trailers<D> {}
+pub trait Lab<D: Db>: Access<D> + Index<D> + Links<D> + Trailers<D> + Films<D> + Watching<D> {}
 
-impl<D: Db, V: Access<D> + Index<D> + Links<D> + Trailers<D>> Lab<D> for V {}
+impl<D: Db, V: Access<D> + Index<D> + Links<D> + Trailers<D> + Films<D> + Watching<D>> Lab<D> for V {}
 
 fn imdb(value: &str) -> Identifier {
     Identifier {
@@ -40,6 +40,8 @@ pub(super) fn film(id: &str, title: &str, year: u16, known_as: &[&str]) -> Entry
             versions: Vec::new(),
         },
         files: Vec::new(),
+        description: None,
+        pictures: Vec::new(),
     }
 }
 
@@ -48,6 +50,10 @@ pub(super) fn clip(id: &str, of: &str) -> Entry {
     entry.item.kind = Kind::Clip;
     entry.item.clip = Some(ClipKind::Trailer);
     entry.item.parent = Some(of.to_owned());
+    playing(entry)
+}
+
+pub(super) fn playing(mut entry: Entry) -> Entry {
     entry.item.versions = vec![Version {
         id: "file".to_owned(),
         file: true,
@@ -56,7 +62,7 @@ pub(super) fn clip(id: &str, of: &str) -> Entry {
         version: "file".to_owned(),
         place: FilePlace {
             folder: "folder".to_owned(),
-            path: format!("{id}.mp4"),
+            path: format!("{}.mp4", entry.item.id),
             stamp: "1:2:3".to_owned(),
         },
     }];
@@ -86,7 +92,7 @@ pub(super) struct Bench<'a, 'c, D: Db + 'a, V>
 where
     'c: 'a,
 {
-    tx: &'a D::Tx<'c>,
+    pub(super) tx: &'a D::Tx<'c>,
     sources: Vec<String>,
     count: Cell<u32>,
     video: PhantomData<V>,
@@ -110,10 +116,11 @@ where
         }
     }
 
-    fn viewer<'v>(&'v self, reader: &'v str, ages: Option<Ages>) -> Viewer<'v> {
+    pub(super) fn viewer<'v>(&'v self, reader: &'v str, ages: Option<Ages>) -> Viewer<'v> {
         Viewer {
             reader,
             ages,
+            shared: false,
             sources: &self.sources,
         }
     }
@@ -123,7 +130,17 @@ where
     }
 
     pub(super) fn change(&self, source: &str, entries: Vec<Entry>, gone: &[&str]) -> Result<(), String> {
+        let mut sections: Vec<Section> = Vec::new();
+        for id in entries.iter().filter_map(|entry| entry.item.section.as_ref()) {
+            if sections.iter().all(|one| one.id != *id) {
+                sections.push(Section {
+                    id: id.clone(),
+                    name: id.to_uppercase(),
+                });
+            }
+        }
         let changes = Changes {
+            sections,
             changed: entries,
             gone: owned(gone),
         };

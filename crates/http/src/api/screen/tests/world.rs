@@ -1,3 +1,4 @@
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,6 +8,7 @@ use axum::http::{Request, header};
 use axum::response::Response;
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
+use wordperch_content::helper::{Helper, Limits};
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{OWNER, READER, SECTIONS};
 
@@ -22,6 +24,16 @@ pub(super) const TV: &str = "tv";
 pub(super) const FILES: &str = "hello-video";
 pub(super) const TRAILER: &[u8] = b"a drawn trailer, one frame after another";
 const ORIGIN: &str = "https://books.test";
+const READS: &str = r#"#!/bin/sh
+read -r asked
+case $asked in *film-read*) ;; *) exit 1 ;; esac
+films=
+while case $asked in */proc/*) true ;; *) false ;; esac; do
+  asked=${asked#*/proc/}
+  films="$films${films:+,}{\"duration_ms\":6000,\"picture\":\"avc1.640028\",\"width\":96,\"height\":54,\"sounds\":[\"mp4a.40.2\"],\"marks\":[{\"start_ms\":0,\"title\":\"The Crossing\"},{\"start_ms\":4500,\"title\":null}]}"
+done
+printf '{"status":"done","result":{"kind":"films","films":[%s]}}' "$films"
+"#;
 const PATIENCE: Duration = Duration::from_secs(60);
 
 pub(super) struct World {
@@ -107,6 +119,10 @@ impl World {
         ];
         seed(&db, kavita.base().trim_end_matches('/'), keys);
         server.config.identity.allow_http = true;
+        let program = state.path().join("reads");
+        std::fs::write(&program, READS).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        server.prepare.helper = Some(Helper::new(program, Limits::default()));
         server.config.plugins.folder = state.path().join("plugins");
         server.config.origins = vec![ORIGIN.to_owned()];
         let api = Arc::new(server);
@@ -120,9 +136,18 @@ impl World {
     }
 
     pub(super) async fn with_films() -> Self {
+        Self::having(&[
+            ("Tide (2020).mp4", b"a drawn film"),
+            ("Tide (2020)-trailer.mp4", TRAILER),
+        ])
+        .await
+    }
+
+    pub(super) async fn having(files: &[(&str, &[u8])]) -> Self {
         let world = Box::pin(Self::new()).await;
-        world.put("Tide (2020).mp4", b"a drawn film");
-        world.put("Tide (2020)-trailer.mp4", TRAILER);
+        for (name, bytes) in files {
+            world.put(name, bytes);
+        }
         world.install().await;
         world.look().await;
         world

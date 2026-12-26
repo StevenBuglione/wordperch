@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use wordperch_video_api::{Changes, ClipKind, Entry, Failure, File, Item, MOST_ITEMS, MOST_OF_A_SOURCE, Source};
+use wordperch_video_api::{
+    Changes, ClipKind, Description, Entry, Failure, File, Item, Kind, MOST_ITEMS, MOST_OF_A_SOURCE, Picture, Source,
+};
 
 async fn rows(source: &dyn Source) -> Result<BTreeMap<String, String>, Failure> {
     let mut rows = BTreeMap::new();
@@ -24,7 +26,8 @@ async fn rows(source: &dyn Source) -> Result<BTreeMap<String, String>, Failure> 
 
 async fn files(source: &dyn Source, item: &Item) -> Result<Vec<File>, Failure> {
     let mut files = Vec::new();
-    if item.clip != Some(ClipKind::Trailer) {
+    let plays = matches!(item.kind, Kind::Film | Kind::Episode) || item.clip == Some(ClipKind::Trailer);
+    if !plays {
         return Ok(files);
     }
     for version in item.versions.iter().filter(|version| version.file) {
@@ -40,6 +43,20 @@ async fn files(source: &dyn Source, item: &Item) -> Result<Vec<File>, Failure> {
     Ok(files)
 }
 
+type Told = BTreeMap<String, (Option<Description>, Vec<Picture>)>;
+
+async fn told(source: &dyn Source, asked: &[String]) -> Result<Told, Failure> {
+    let mut told = Told::new();
+    for one in source.details(asked).await? {
+        let id = one.id.clone();
+        told.entry(id).or_default().0 = Some(one);
+    }
+    for one in source.artwork(asked).await? {
+        told.entry(one.id).or_default().1 = one.pictures;
+    }
+    Ok(told)
+}
+
 pub(crate) async fn gather(source: &dyn Source, known: &BTreeMap<String, String>) -> Result<Changes, Failure> {
     let rows = rows(source).await?;
     let changed = rows.iter().filter(|(id, revision)| known.get(*id) != Some(*revision));
@@ -48,14 +65,22 @@ pub(crate) async fn gather(source: &dyn Source, known: &BTreeMap<String, String>
     let mut entries = Vec::with_capacity(changed.len());
     for asked in changed.chunks(MOST_ITEMS) {
         let items = source.items(asked).await?;
+        let mut told = told(source, asked).await?;
         gone.extend(asked.iter().filter(|id| known.contains_key(*id)).cloned());
         for item in items {
             gone.remove(&item.id);
             let files = files(source, &item).await?;
-            entries.push(Entry { item, files });
+            let (description, pictures) = told.remove(&item.id).unwrap_or_default();
+            entries.push(Entry {
+                item,
+                files,
+                description,
+                pictures,
+            });
         }
     }
     Ok(Changes {
+        sections: source.sections().await?,
         changed: entries,
         gone: gone.into_iter().collect(),
     })

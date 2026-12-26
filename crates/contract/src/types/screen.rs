@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::PluginFolders;
+use super::VideoPicture;
 use crate::wire::{Registry, Wire};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -151,6 +151,10 @@ pub struct BookFilm {
     pub relation: ScreenRelation,
     #[wire(description = "There is a trailer this reader may watch here.")]
     pub trailer: bool,
+    #[wire(description = "This reader may watch the film itself here, so it has a page to open.")]
+    pub watchable: bool,
+    #[wire(description = "Only of a film this reader may watch. Never what happens in it.")]
+    pub pictures: Vec<VideoPicture>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -168,58 +172,7 @@ pub struct BookTrailers {
     pub books: Vec<BookTrailer>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "snake_case")]
-pub enum VideoPart {
-    Trailer,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct VideoPlayRequest {
-    pub part: VideoPart,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct VideoPlay {
-    #[wire(
-        description = "Where the bytes are, below the server's address. It holds a ticket for this reader and video, so it needs no sign-in and must not be kept. It ends two minutes after the last request."
-    )]
-    pub address: String,
-    #[wire(description = "Such as video/mp4.")]
-    pub media_type: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminVideo {
-    #[wire(description = "The installed plugins that have videos.")]
-    pub sources: Vec<AdminVideoSource>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminVideoSource {
-    #[wire(description = "The plugin's id.")]
-    pub id: String,
-    pub name: String,
-    #[wire(description = "Who may watch what it has. Only the admins until one of them says otherwise.")]
-    pub readers: Vec<String>,
-    #[wire(optional, description = "The folders it reads. Absent for a plugin that reads none.")]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub folders: Option<PluginFolders>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct VideoReaders {
-    pub readers: Vec<String>,
-}
-
 pub(super) fn register(registry: &mut Registry) {
-    registry.include::<AdminVideo>();
-    registry.include::<AdminVideoSource>();
     registry.include::<BookFilm>();
     registry.include::<BookScreen>();
     registry.include::<BookTrailer>();
@@ -236,8 +189,4 @@ pub(super) fn register(registry: &mut Registry) {
     registry.include::<ScreenLinkNew>();
     registry.include::<ScreenLinks>();
     registry.include::<ScreenRelation>();
-    registry.include::<VideoPart>();
-    registry.include::<VideoPlay>();
-    registry.include::<VideoPlayRequest>();
-    registry.include::<VideoReaders>();
 }

@@ -12344,6 +12344,60 @@
         }
       }
     },
+    "/api/v2/me/books/{book}/screen": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "get": {
+        "operationId": "getBookScreen",
+        "summary": "The films of a book.",
+        "responses": {
+          "200": {
+            "description": "The films",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookScreen"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayBookScreen"
+      }
+    },
+    "/api/v2/display/me/books/{book}/screen": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "get": {
+        "operationId": "displayBookScreen",
+        "responses": {
+          "200": {
+            "description": "The films",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookScreen"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/trailers": {
+      "get": {
+        "operationId": "displayTrailers",
+        "summary": "The books whose film has a trailer that may play by itself on this TV.",
+        "description": "A film for adults, one above the reader's age limit, and one whose age isn't known to a reader with a limit are left out.",
+        "responses": {
+          "200": {
+            "description": "The books",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookTrailers"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/video": {
       "get": {
         "operationId": "getAdminVideo",
@@ -12370,7 +12424,7 @@
       ],
       "put": {
         "operationId": "setAdminVideoReaders",
-        "summary": "Says who may watch what a plugin has. A video that plays for someone else stops.",
+        "summary": "Says who may watch what a plugin has, or one part of it. A video that plays for someone else stops.",
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoReaders"}}}
@@ -12390,24 +12444,148 @@
         }
       }
     },
-    "/api/v2/me/books/{book}/screen": {
-      "parameters": [
-        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
-      ],
+    "/api/v2/me/video": {
       "get": {
-        "operationId": "getBookScreen",
-        "summary": "The films of a book.",
+        "operationId": "getVideo",
+        "summary": "The films and series this reader may watch, a page at a time.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "Only these. Both without it.",
+            "schema": {"type": "string", "enum": ["film", "series"]}
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "By title without its article, or the newest first.",
+            "schema": {"type": "string", "enum": ["title", "added"], "default": "title"}
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Where the page before said the next one starts.",
+            "schema": {"type": "string", "maxLength": 1000}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The films",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookScreen"}}}
+            "description": "The films and series",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoShelf"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideo"
+      }
+    },
+    "/api/v2/me/video/continue": {
+      "get": {
+        "operationId": "getVideoContinue",
+        "summary": "What this reader is in the middle of, and the next episodes.",
+        "responses": {
+          "200": {
+            "description": "What to go on with",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoCards"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoContinue"
+      }
+    },
+    "/api/v2/me/video/works/{work}": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "get": {
+        "operationId": "getVideoWork",
+        "summary": "A film, series or episode with everything its page shows.",
+        "responses": {
+          "200": {
+            "description": "The film, series or episode",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoWork"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         },
-        "x-wordperch-display": "displayBookScreen"
+        "x-wordperch-display": "displayVideoWork"
+      }
+    },
+    "/api/v2/me/video/works/{work}/artwork/{picture}": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        {
+          "name": "picture",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "enum": ["poster", "backdrop", "still"]}
+        }
+      ],
+      "get": {
+        "operationId": "getVideoArtwork",
+        "summary": "A picture of a film. An episode without its own has the one of its season or series.",
+        "description": "The plugin it comes from isn't asked and isn't told.",
+        "parameters": [
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "description": "The picture is made to fit the next larger of 240, 480, 960 and 1920 pixels, and never larger than it is.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 4000, "default": 480}
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "description": "The picture's version. With the current one, the reply may be kept for a year.",
+            "schema": {"type": "string", "maxLength": 200}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The picture",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}}
+            }
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoArtwork"
       }
     },
     "/api/v2/me/video/works/{work}/play": {
@@ -12416,13 +12594,13 @@
           "name": "work",
           "in": "path",
           "required": true,
-          "description": "The film, by its id.",
+          "description": "The film, series or episode, by its id.",
           "schema": {"type": "string", "minLength": 1, "maxLength": 200}
         }
       ],
       "post": {
         "operationId": "playVideo",
-        "summary": "Starts playing a film's trailer.",
+        "summary": "Starts playing a film, an episode or a trailer.",
         "description": "The plugin it comes from isn't asked and isn't told.",
         "requestBody": {
           "required": true,
@@ -12442,6 +12620,148 @@
           "503": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "displayVideoPlay"
+      }
+    },
+    "/api/v2/me/video/works/{work}/watched": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "put": {
+        "operationId": "setVideoWatched",
+        "summary": "Marks a film or episode as watched or not. For a series or season, every episode.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoWatchedChange"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoWatched"
+      }
+    },
+    "/api/v2/me/video/plays/{play}/report": {
+      "parameters": [
+        {
+          "name": "play",
+          "in": "path",
+          "required": true,
+          "description": "What plays, as the answer to starting it named it.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "post": {
+        "operationId": "reportVideo",
+        "summary": "Says where the reader is in what plays.",
+        "description": "The place belongs to the reader and the film, whatever file or device it came from. It never moves a place in a book.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoReport"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoReport"
+      }
+    },
+    "/api/v2/me/video/plays/{play}": {
+      "parameters": [
+        {
+          "name": "play",
+          "in": "path",
+          "required": true,
+          "description": "What plays, as the answer to starting it named it.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "delete": {
+        "operationId": "endVideo",
+        "summary": "Ends what plays, so that its address opens nothing any more.",
+        "responses": {
+          "204": {"description": "It no longer plays"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoEnd"
+      }
+    },
+    "/api/v2/me/video/works/{work}/off-tv": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "put": {
+        "operationId": "setVideoOffTv",
+        "summary": "Keeps a film or series off every shared screen of this reader, or shows it there again.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoOffTvChange"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/video/history": {
+      "get": {
+        "operationId": "getVideoHistory",
+        "summary": "What this reader watched, 50 at a time.",
+        "description": "It is never shown on a shared screen or to anyone else.",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Only what was started before, in seconds since 1970.",
+            "schema": {"type": "integer", "minimum": 0}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was watched",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoHistory"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "forgetVideoHistory",
+        "summary": "Forgets what this reader watched. Their places stay.",
+        "responses": {
+          "204": {"description": "Forgotten"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
       }
     },
     "/api/v2/play/{part}": {
@@ -12490,16 +12810,81 @@
         }
       }
     },
-    "/api/v2/display/me/books/{book}/screen": {
-      "parameters": [
-        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
-      ],
+    "/api/v2/display/me/video": {
       "get": {
-        "operationId": "displayBookScreen",
+        "operationId": "displayVideo",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "Only these. Both without it.",
+            "schema": {"type": "string", "enum": ["film", "series"]}
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "By title without its article, or the newest first.",
+            "schema": {"type": "string", "enum": ["title", "added"], "default": "title"}
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Where the page before said the next one starts.",
+            "schema": {"type": "string", "maxLength": 1000}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The films",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookScreen"}}}
+            "description": "The films and series",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoShelf"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/continue": {
+      "get": {
+        "operationId": "displayVideoContinue",
+        "responses": {
+          "200": {
+            "description": "What to go on with",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoCards"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/works/{work}": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "get": {
+        "operationId": "displayVideoWork",
+        "responses": {
+          "200": {
+            "description": "The film, series or episode",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoWork"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
@@ -12508,18 +12893,54 @@
         }
       }
     },
-    "/api/v2/display/me/video/trailers": {
+    "/api/v2/display/me/video/works/{work}/artwork/{picture}": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        {
+          "name": "picture",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "enum": ["poster", "backdrop", "still"]}
+        }
+      ],
       "get": {
-        "operationId": "displayTrailers",
-        "summary": "The books whose film has a trailer that may play by itself on this TV.",
-        "description": "A film for adults, one above the reader's age limit, and one whose age isn't known to a reader with a limit are left out.",
+        "operationId": "displayVideoArtwork",
+        "parameters": [
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "description": "The picture is made to fit the next larger of 240, 480, 960 and 1920 pixels, and never larger than it is.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 4000, "default": 480}
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "description": "The picture's version. With the current one, the reply may be kept for a year.",
+            "schema": {"type": "string", "maxLength": 200}
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The books",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookTrailers"}}}
+            "description": "The picture",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}}
+            }
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -12530,7 +12951,7 @@
           "name": "work",
           "in": "path",
           "required": true,
-          "description": "The film, by its id.",
+          "description": "The film, series or episode, by its id.",
           "schema": {"type": "string", "minLength": 1, "maxLength": 200}
         }
       ],
@@ -12551,6 +12972,78 @@
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/works/{work}/watched": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "put": {
+        "operationId": "displayVideoWatched",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoWatchedChange"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/plays/{play}/report": {
+      "parameters": [
+        {
+          "name": "play",
+          "in": "path",
+          "required": true,
+          "description": "What plays, as the answer to starting it named it.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "post": {
+        "operationId": "displayVideoReport",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoReport"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/plays/{play}": {
+      "parameters": [
+        {
+          "name": "play",
+          "in": "path",
+          "required": true,
+          "description": "What plays, as the answer to starting it named it.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "delete": {
+        "operationId": "displayVideoEnd",
+        "responses": {
+          "204": {"description": "It no longer plays"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -14981,17 +15474,32 @@
           }
         }
       },
-      "AdminVideoSource": {
+      "AdminVideoSection": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "name", "readers"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "readers": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "AdminVideoSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "readers", "sections"],
         "properties": {
           "id": {"type": "string", "description": "The plugin's id."},
           "name": {"type": "string"},
           "readers": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "Who may watch what it has. Only the admins until one of them says otherwise."
+            "description": "Who may watch any of what it has. Only the admins until one of them says otherwise."
+          },
+          "sections": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AdminVideoSection"},
+            "description": "The parts it says its videos are in, such as folders, and who may watch each."
           },
           "folders": {
             "$ref": "#/components/schemas/PluginFolders",
@@ -17000,14 +17508,23 @@
       "BookFilm": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["work", "kind", "title", "relation", "trailer"],
+        "required": ["work", "kind", "title", "relation", "trailer", "watchable", "pictures"],
         "properties": {
           "work": {"type": "string"},
           "kind": {"$ref": "#/components/schemas/ScreenKind"},
           "title": {"type": "string"},
           "year": {"type": "integer", "minimum": 1800, "maximum": 9999},
           "relation": {"$ref": "#/components/schemas/ScreenRelation"},
-          "trailer": {"type": "boolean", "description": "There is a trailer this reader may watch here."}
+          "trailer": {"type": "boolean", "description": "There is a trailer this reader may watch here."},
+          "watchable": {
+            "type": "boolean",
+            "description": "This reader may watch the film itself here, so it has a page to open."
+          },
+          "pictures": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoPicture"},
+            "description": "Only of a film this reader may watch. Never what happens in it."
+          }
         }
       },
       "BookFoundCover": {
@@ -24422,17 +24939,158 @@
           }
         }
       },
-      "VideoPart": {"type": "string", "enum": ["trailer"]},
+      "VideoBook": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["book", "title", "relation"],
+        "properties": {
+          "book": {"type": "string"},
+          "title": {"type": "string"},
+          "author": {"type": "string"},
+          "relation": {"$ref": "#/components/schemas/ScreenRelation"}
+        }
+      },
+      "VideoCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["work", "kind", "title", "pictures"],
+        "properties": {
+          "work": {"type": "string"},
+          "kind": {"$ref": "#/components/schemas/VideoKind"},
+          "title": {"type": "string"},
+          "year": {"type": "integer", "minimum": 1800, "maximum": 9999},
+          "durationMs": {
+            "type": "integer",
+            "description": "As the server read it in the file. Absent until then, and for a series.",
+            "minimum": 1
+          },
+          "pictures": {"type": "array", "items": {"$ref": "#/components/schemas/VideoPicture"}},
+          "place": {
+            "$ref": "#/components/schemas/VideoPlace",
+            "description": "Where this reader is. Absent when they never watched it."
+          },
+          "within": {"$ref": "#/components/schemas/VideoWithin", "description": "The series an episode belongs to."}
+        }
+      },
+      "VideoCards": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["works"],
+        "properties": {
+          "works": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoCard"},
+            "description": "Newest first. A film the reader is in the middle of, and of a series the episode they are in or the next one."
+          }
+        }
+      },
+      "VideoFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mediaType", "width", "height", "sounds"],
+        "properties": {
+          "mediaType": {"type": "string", "description": "Such as video/mp4."},
+          "picture": {
+            "type": "string",
+            "description": "The codec of the picture as in RFC 6381, such as avc1.640028, so an app can tell before it starts whether the device plays it. Absent until the server has read the file."
+          },
+          "width": {"type": "integer", "minimum": 0},
+          "height": {"type": "integer", "minimum": 0},
+          "sounds": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The codecs of its sound tracks, in the order of the file."
+          }
+        }
+      },
+      "VideoHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["watched"],
+        "properties": {
+          "watched": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoWatched"},
+            "description": "Newest first, and only what this reader may still watch."
+          }
+        }
+      },
+      "VideoKind": {"type": "string", "enum": ["film", "series", "season", "episode"]},
+      "VideoMark": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["startMs"],
+        "properties": {
+          "startMs": {"type": "integer", "minimum": 0},
+          "title": {
+            "type": "string",
+            "description": "As it is in the file. It can give away what happens, so a scene the reader hasn't reached is shown by its number and time."
+          }
+        }
+      },
+      "VideoOffTvChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["offTv"],
+        "properties": {"offTv": {"type": "boolean"}}
+      },
+      "VideoPart": {"type": "string", "enum": ["main", "trailer"]},
+      "VideoPicture": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "version"],
+        "properties": {
+          "kind": {"$ref": "#/components/schemas/VideoPictureKind"},
+          "version": {
+            "type": "string",
+            "description": "Changes with the picture. Given back as v, the answer may be kept."
+          }
+        }
+      },
+      "VideoPictureKind": {"type": "string", "enum": ["poster", "backdrop", "still"]},
+      "VideoPlace": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["positionMs", "going", "watched", "changedAt"],
+        "properties": {
+          "positionMs": {"type": "integer", "minimum": 0},
+          "durationMs": {"type": "integer", "minimum": 1},
+          "going": {
+            "type": "boolean",
+            "description": "The reader is somewhere in the middle, so playing goes on from here."
+          },
+          "watched": {"type": "boolean", "description": "Watched to the end at least once."},
+          "changedAt": {"type": "integer", "description": "Seconds since 1970."},
+          "device": {"type": "string", "description": "The device it was last watched on, by its name."}
+        }
+      },
       "VideoPlay": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["address", "mediaType"],
+        "required": ["play", "address", "mediaType", "startMs", "reportEverySeconds", "marks"],
         "properties": {
+          "play": {
+            "type": "string",
+            "description": "Names what plays when the app reports its place. It opens nothing by itself."
+          },
           "address": {
             "type": "string",
-            "description": "Where the bytes are, below the server's address. It holds a ticket for this reader and video, so it needs no sign-in and must not be kept. It ends two minutes after the last request."
+            "description": "Where the bytes are, below the server's address. It holds a ticket for this reader and video, so it needs no sign-in and must not be kept. It ends two minutes after the last request or report."
           },
-          "mediaType": {"type": "string", "description": "Such as video/mp4."}
+          "mediaType": {"type": "string", "description": "Such as video/mp4."},
+          "startMs": {
+            "type": "integer",
+            "description": "Where this reader was. 0 at the start and for a trailer.",
+            "minimum": 0
+          },
+          "durationMs": {"type": "integer", "minimum": 1},
+          "reportEverySeconds": {
+            "type": "integer",
+            "description": "How often the app says where it is, also while it is paused. A trailer needs no reports.",
+            "minimum": 1
+          },
+          "marks": {"type": "array", "items": {"$ref": "#/components/schemas/VideoMark"}},
+          "next": {"$ref": "#/components/schemas/VideoCard", "description": "The episode after this one."}
         }
       },
       "VideoPlayRequest": {
@@ -24445,7 +25103,102 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["readers"],
-        "properties": {"readers": {"type": "array", "items": {"type": "string"}}}
+        "properties": {
+          "readers": {"type": "array", "items": {"type": "string"}},
+          "section": {"type": "string", "description": "Only for this part. Without it, for everything the plugin has."}
+        }
+      },
+      "VideoReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["positionMs"],
+        "properties": {
+          "positionMs": {"type": "integer", "minimum": 0, "maximum": 604800000},
+          "durationMs": {
+            "type": "integer",
+            "description": "As the player knows it.",
+            "minimum": 1,
+            "maximum": 604800000
+          }
+        }
+      },
+      "VideoSeason": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["work", "title", "episodes"],
+        "properties": {
+          "work": {"type": "string"},
+          "number": {"type": "integer", "description": "0 for extras outside every season.", "minimum": 0},
+          "title": {"type": "string"},
+          "episodes": {"type": "array", "items": {"$ref": "#/components/schemas/VideoCard"}}
+        }
+      },
+      "VideoShelf": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["films", "series", "works"],
+        "properties": {
+          "films": {
+            "type": "boolean",
+            "description": "There is a film this reader may watch here. Without one, nothing about films is shown."
+          },
+          "series": {"type": "boolean", "description": "There is a series this reader may watch here."},
+          "works": {"type": "array", "items": {"$ref": "#/components/schemas/VideoCard"}},
+          "after": {"type": "string", "description": "Where the next page starts. Absent on the last one."}
+        }
+      },
+      "VideoWatched": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["card", "startedAt", "endedAt"],
+        "properties": {
+          "card": {"$ref": "#/components/schemas/VideoCard"},
+          "startedAt": {"type": "integer", "description": "Seconds since 1970."},
+          "endedAt": {"type": "integer", "description": "Seconds since 1970."}
+        }
+      },
+      "VideoWatchedChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["watched"],
+        "properties": {
+          "watched": {"type": "boolean", "description": "Without it, the reader's place is taken away too."}
+        }
+      },
+      "VideoWithin": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["series", "title"],
+        "properties": {
+          "series": {"type": "string", "description": "The series, by its id."},
+          "title": {"type": "string"},
+          "season": {"type": "integer", "minimum": 0},
+          "episode": {"type": "integer", "minimum": 0}
+        }
+      },
+      "VideoWork": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["card", "genres", "trailer", "marks", "books", "seasons", "offTv"],
+        "properties": {
+          "card": {"$ref": "#/components/schemas/VideoCard"},
+          "summary": {"type": "string"},
+          "genres": {"type": "array", "items": {"type": "string"}},
+          "trailer": {"type": "boolean", "description": "There is a trailer this reader may watch here."},
+          "file": {"$ref": "#/components/schemas/VideoFile", "description": "What plays. Absent for a series."},
+          "marks": {"type": "array", "items": {"$ref": "#/components/schemas/VideoMark"}},
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoBook"},
+            "description": "The books it is linked to, of those this reader sees."
+          },
+          "seasons": {"type": "array", "items": {"$ref": "#/components/schemas/VideoSeason"}},
+          "next": {
+            "type": "string",
+            "description": "The episode of a series to play now: the one the reader is in, the next one, or the first."
+          },
+          "offTv": {"type": "boolean", "description": "This reader keeps it off every shared screen."}
+        }
       },
       "ViewActionInput": {
         "type": "object",

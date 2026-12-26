@@ -1,4 +1,5 @@
 use rusqlite::{Connection, OptionalExtension as _, Row, Transaction, params};
+use wordperch_core::names::filed_title;
 use wordperch_store::{CachedReads as _, Result, uuid};
 use wordperch_video_api::{Identifier, Identity, Kind, NAME};
 
@@ -114,8 +115,16 @@ pub(crate) fn remember_name(tx: &Transaction<'_>, work: &str) -> Result<()> {
 pub(crate) fn create(tx: &Transaction<'_>, film: &Identity, now: i64) -> Result<String> {
     let id = uuid()?;
     tx.execute(
-        "INSERT INTO screen_works(id, kind, title, name, year, added_at) VALUES (?, ?, ?, ?, ?, ?)",
-        params![id, film.kind.name(), film.title, name(&film.title), film.year, now],
+        "INSERT INTO screen_works(id, kind, title, name, filed, year, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        params![
+            id,
+            film.kind.name(),
+            film.title,
+            name(&film.title),
+            filed_title(&film.title).key,
+            film.year,
+            now
+        ],
     )?;
     recognise(tx, &id, &film.identifiers)?;
     Ok(id)
@@ -123,8 +132,14 @@ pub(crate) fn create(tx: &Transaction<'_>, film: &Identity, now: i64) -> Result<
 
 pub(crate) fn rename(tx: &Transaction<'_>, work: &str, film: &Identity) -> Result<()> {
     tx.execute(
-        "UPDATE screen_works SET title=?2, name=?3, year=?4 WHERE id=?1",
-        params![work, film.title, name(&film.title), film.year],
+        "UPDATE screen_works SET title=?2, name=?3, filed=?4, year=?5 WHERE id=?1",
+        params![
+            work,
+            film.title,
+            name(&film.title),
+            filed_title(&film.title).key,
+            film.year
+        ],
     )?;
     Ok(())
 }
@@ -156,11 +171,24 @@ pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Work>> {
 }
 
 pub(crate) fn drop_unused(tx: &Transaction<'_>) -> Result<()> {
-    tx.execute(
+    while tx.execute(
         "DELETE FROM screen_works AS w WHERE NOT EXISTS (SELECT 1 FROM screen_links l WHERE l.work=w.id)
          AND NOT EXISTS (SELECT 1 FROM screen_copies c WHERE c.work=w.id)
-         AND NOT EXISTS (SELECT 1 FROM screen_works p WHERE p.parent=w.id)",
+         AND NOT EXISTS (SELECT 1 FROM screen_works p WHERE p.parent=w.id)
+         AND NOT EXISTS (SELECT 1 FROM watch_places p WHERE p.work=w.id)
+         AND NOT EXISTS (SELECT 1 FROM watch_history h WHERE h.work=w.id)
+         AND NOT EXISTS (SELECT 1 FROM watch_off_tv o WHERE o.work=w.id)",
         [],
-    )?;
+    )? > 0
+    {}
     Ok(())
+}
+
+pub(crate) fn root(db: &Connection, work: &str) -> Result<String> {
+    Ok(db.query_row_cached(
+        "SELECT COALESCE((SELECT COALESCE(p.parent, p.id) FROM screen_works p WHERE p.id=w.parent), w.id)
+         FROM screen_works w WHERE w.id=?",
+        [work],
+        |row| row.get(0),
+    )?)
 }

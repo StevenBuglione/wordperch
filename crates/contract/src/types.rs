@@ -36,6 +36,7 @@ mod signed_in;
 mod sources;
 mod speech;
 mod tidy;
+mod video;
 mod voice;
 
 pub use admin::{
@@ -208,9 +209,9 @@ pub use providers::ProviderDescriptor;
 pub use reader::ReaderCapabilities;
 pub use release::ServerRelease;
 pub use screen::{
-    AdminVideo, AdminVideoSource, BookFilm, BookScreen, BookTrailer, BookTrailers, ScreenFilm, ScreenFilmNamed,
-    ScreenFilms, ScreenIdentifier, ScreenIdentifierKind, ScreenKind, ScreenLink, ScreenLinkAbout, ScreenLinkChange,
-    ScreenLinkNew, ScreenLinks, ScreenRelation, VideoPart, VideoPlay, VideoPlayRequest, VideoReaders,
+    BookFilm, BookScreen, BookTrailer, BookTrailers, ScreenFilm, ScreenFilmNamed, ScreenFilms, ScreenIdentifier,
+    ScreenIdentifierKind, ScreenKind, ScreenLink, ScreenLinkAbout, ScreenLinkChange, ScreenLinkNew, ScreenLinks,
+    ScreenRelation,
 };
 pub use search::{PersonResult, PersonResultKind, SearchResults};
 pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups, SeriesSummaryOf};
@@ -228,6 +229,12 @@ pub use speech::{
 pub use tidy::{
     AdminTidy, TidyAbout, TidyCertainty, TidyChoice, TidyJoin, TidyOutcome, TidyReason, TidyReasonKind, TidySide,
     TidyStep, TidySuggestion,
+};
+pub use video::{
+    AdminVideo, AdminVideoSection, AdminVideoSource, VideoBook, VideoCard, VideoCards, VideoFile, VideoHistory,
+    VideoKind, VideoMark, VideoOffTvChange, VideoPart, VideoPicture, VideoPictureKind, VideoPlace, VideoPlay,
+    VideoPlayRequest, VideoReaders, VideoReport, VideoSeason, VideoShelf, VideoWatched, VideoWatchedChange,
+    VideoWithin, VideoWork,
 };
 pub use voice::agents::{
     OwnerVoice, OwnerVoiceChange, VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent,
@@ -266,6 +273,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     setup::register(registry);
     signed_in::register(registry);
     screen::register(registry);
+    video::register(registry);
     tidy::register(registry);
     admin::register_access(registry);
     voice::agents::register(registry);

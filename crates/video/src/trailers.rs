@@ -1,9 +1,9 @@
-use rusqlite::types::Value;
-use rusqlite::{Connection, OptionalExtension as _, Row, params_from_iter};
-use wordperch_store::{CachedReads as _, Error, Result};
-use wordperch_video_api::{File, FilePlace, Kind, Shown, Subject, Trailer, Viewer, WithTrailer};
+use rusqlite::{Connection, OptionalExtension as _, Row, params, params_from_iter};
+use wordperch_store::{CachedReads as _, Result};
+use wordperch_video_api::{File, FilePlace, Kind, Relation, Shown, Subject, Trailer, Viewer, WithTrailer};
 
 use crate::links::works_of;
+use crate::shown::{asked, text};
 
 const WATCHABLE: &str = "FROM screen_copies c
     JOIN screen_works w ON w.id=c.work
@@ -16,20 +16,22 @@ const WATCHABLE: &str = "FROM screen_copies c
         AND (?3 IS NULL OR ?3 > COALESCE(
             (SELECT max(o.minimum_age) FROM screen_copies s JOIN video_items o ON o.source=s.source AND o.item=s.item
              WHERE s.work=w.id AND o.minimum_age IS NOT NULL),
-            t.minimum_age, CASE WHEN ?4 THEN 0 ELSE 255 END))";
+            t.minimum_age, CASE WHEN ?4 THEN 0 ELSE 255 END))
+        AND NOT (?5 AND EXISTS(SELECT 1 FROM watch_off_tv h WHERE h.principal_id=?1 AND h.work=w.id))";
 
-fn asked(viewer: Viewer<'_>, more: &[&str]) -> Result<Vec<Value>> {
-    let sources =
-        serde_json::to_string(viewer.sources).map_err(|_| Error::Internal("the video sources could not be named"))?;
-    let mut values = vec![
-        viewer.reader.to_owned().into(),
-        sources.into(),
-        viewer.ages.map(|ages| i64::from(ages.below)).into(),
-        i64::from(viewer.ages.is_none_or(|ages| ages.unknown)).into(),
-    ];
-    values.extend(more.iter().map(|text| Value::from((*text).to_owned())));
-    Ok(values)
-}
+const MOST_BOOKS: u32 = 200;
+
+const BOOKS_OF_LINKED: &str = "found(book, work, relation, own, at) AS (
+        SELECT COALESCE(a.work_id, l.book_work), l.work, l.relation, 0, l.decided_at FROM linked l
+        LEFT JOIN work_alias a ON a.alias=l.book_work WHERE l.book_work IS NOT NULL
+        UNION ALL
+        SELECT b.book_id, l.work, l.relation, 1, l.decided_at FROM linked l JOIN catalog_book b
+            ON b.connection_id=l.connection_id AND b.upstream_series=l.book_series
+        WHERE NOT EXISTS (SELECT 1 FROM shown_series s WHERE s.copy_id=b.copy_id)
+        UNION ALL
+        SELECT b.book_id, l.work, l.relation, 1, l.decided_at FROM linked l JOIN shown_series s
+            ON s.connection_id=l.connection_id AND s.upstream_series=l.book_series
+        JOIN catalog_book b ON b.copy_id=s.copy_id)";
 
 fn trailer_row(row: &Row<'_>) -> rusqlite::Result<Trailer> {
     Ok(Trailer {
@@ -48,10 +50,10 @@ fn trailer_row(row: &Row<'_>) -> rusqlite::Result<Trailer> {
 
 pub(crate) fn trailer(db: &Connection, viewer: Viewer<'_>, work: &str) -> Result<Option<Trailer>> {
     let query = format!(
-        "SELECT t.source, t.item, v.version, v.folder, v.path, v.stamp {WATCHABLE} AND w.id=?5
+        "SELECT t.source, t.item, v.version, v.folder, v.path, v.stamp {WATCHABLE} AND w.id=?6
          ORDER BY t.source, t.title, t.item, v.version LIMIT 1"
     );
-    let values = params_from_iter(asked(viewer, &[work])?);
+    let values = params_from_iter(asked(viewer, [text(work)])?);
     Ok(db.query_row_cached(&query, values, trailer_row).optional()?)
 }
 
@@ -79,20 +81,10 @@ pub(crate) fn books(db: &Connection, viewer: Viewer<'_>) -> Result<Vec<WithTrail
     let mut query = db.prepare_cached(&format!(
         "WITH shown(work) AS MATERIALIZED (SELECT DISTINCT w.id {WATCHABLE}),
          linked AS (SELECT * FROM screen_links WHERE state='CONFIRMED' AND work IN (SELECT work FROM shown)),
-         found(book, work, own, at) AS (
-             SELECT COALESCE(a.work_id, l.book_work), l.work, 0, l.decided_at FROM linked l
-             LEFT JOIN work_alias a ON a.alias=l.book_work WHERE l.book_work IS NOT NULL
-             UNION ALL
-             SELECT b.book_id, l.work, 1, l.decided_at FROM linked l JOIN catalog_book b
-                 ON b.connection_id=l.connection_id AND b.upstream_series=l.book_series
-             WHERE NOT EXISTS (SELECT 1 FROM shown_series s WHERE s.copy_id=b.copy_id)
-             UNION ALL
-             SELECT b.book_id, l.work, 1, l.decided_at FROM linked l JOIN shown_series s
-                 ON s.connection_id=l.connection_id AND s.upstream_series=l.book_series
-             JOIN catalog_book b ON b.copy_id=s.copy_id)
+         {BOOKS_OF_LINKED}
          SELECT DISTINCT book, first_value(work) OVER (PARTITION BY book ORDER BY own, at, work) FROM found ORDER BY 1"
     ))?;
-    let rows = query.query_map(params_from_iter(asked(viewer, &[])?), |row| {
+    let rows = query.query_map(params_from_iter(asked(viewer, [])?), |row| {
         Ok(WithTrailer {
             book: row.get(0)?,
             work: row.get(1)?,
@@ -101,8 +93,23 @@ pub(crate) fn books(db: &Connection, viewer: Viewer<'_>) -> Result<Vec<WithTrail
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+pub(crate) fn based_on(db: &Connection, work: &str) -> Result<Vec<(String, Relation)>> {
+    let mut query = db.prepare_cached(&format!(
+        "WITH linked AS (SELECT * FROM screen_links WHERE state='CONFIRMED' AND work=?1), {BOOKS_OF_LINKED}
+         SELECT book, relation, min(own) AS own, min(at) AS at FROM found GROUP BY book ORDER BY own, at, book LIMIT ?2"
+    ))?;
+    let rows = query.query_map(params![work, MOST_BOOKS], |row| {
+        let relation: String = row.get(1)?;
+        Ok((row.get(0)?, Relation::named(&relation).unwrap_or(Relation::Adaptation)))
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 pub(crate) fn may_go_on(db: &Connection, viewer: Viewer<'_>, trailer: &Trailer) -> Result<bool> {
-    let query = format!("SELECT EXISTS(SELECT 1 {WATCHABLE} AND t.source=?5 AND t.item=?6 AND v.version=?7)");
-    let values = asked(viewer, &[&trailer.source, &trailer.item, &trailer.file.version])?;
+    let query = format!("SELECT EXISTS(SELECT 1 {WATCHABLE} AND t.source=?6 AND t.item=?7 AND v.version=?8)");
+    let values = asked(
+        viewer,
+        [&trailer.source, &trailer.item, &trailer.file.version].map(|one| text(one)),
+    )?;
     Ok(db.query_row_cached(&query, params_from_iter(values), |row| row.get(0))?)
 }

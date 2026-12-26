@@ -127,6 +127,28 @@ pub mod video_file {
     });
 }
 
+pub mod video_details {
+    wasmtime::component::bindgen!({
+        world: "video-details-host",
+        path: "../../plugins/draft",
+        exports: { default: async },
+        with: {
+            "wordperch:draft/video-types": super::video::wordperch::draft::video_types,
+        },
+    });
+}
+
+pub mod video_artwork {
+    wasmtime::component::bindgen!({
+        world: "video-artwork-host",
+        path: "../../plugins/draft",
+        exports: { default: async },
+        with: {
+            "wordperch:draft/video-types": super::video::wordperch::draft::video_types,
+        },
+    });
+}
+
 pub mod folders {
     wasmtime::component::bindgen!({
         world: "folders-host",

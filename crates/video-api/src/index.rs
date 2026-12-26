@@ -2,16 +2,19 @@ use std::collections::BTreeMap;
 
 use wordperch_core::db::Db;
 
-use crate::{Failure, File, Item, Source};
+use crate::{Description, Failure, File, Item, Picture, Section, Source};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub item: Item,
     pub files: Vec<File>,
+    pub description: Option<Description>,
+    pub pictures: Vec<Picture>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Changes {
+    pub sections: Vec<Section>,
     pub changed: Vec<Entry>,
     pub gone: Vec<String>,
 }

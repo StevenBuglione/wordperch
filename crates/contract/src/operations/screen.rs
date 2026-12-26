@@ -1,12 +1,12 @@
-use super::music::{BINARY, BOOK, RANGE, SOURCE};
+use super::music::BOOK;
 use super::{
     Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Response, Schema, Scope,
     error, reply,
 };
 use crate::types as t;
 
-const ADMIN: Needs = Needs::Scoped(Permission::ManageLibraries, Scope::Admin);
-const OWN: Needs = Needs::Permission(Permission::ReadOwn);
+pub(super) const ADMIN: Needs = Needs::Scoped(Permission::ManageLibraries, Scope::Admin);
+pub(super) const OWN: Needs = Needs::Permission(Permission::ReadOwn);
 
 macro_rules! json {
     ($type:ty) => {
@@ -26,7 +26,7 @@ macro_rules! body {
     };
 }
 
-const fn text(name: &'static str, location: Location, description: &'static str) -> Parameter {
+pub(super) const fn text(name: &'static str, location: Location, description: &'static str) -> Parameter {
     Parameter {
         name,
         location,
@@ -37,8 +37,9 @@ const fn text(name: &'static str, location: Location, description: &'static str)
     }
 }
 
+pub(super) use {body, json};
+
 const LINK: Parameter = text("link", Location::Path, "The id of the link.");
-const WORK: Parameter = text("work", Location::Path, "The film, by its id.");
 const FOR_BOOK: Parameter = text("book", Location::Query, "The book the links are about.");
 const WORDS: Parameter = Parameter {
     name: "words",
@@ -48,34 +49,13 @@ const WORDS: Parameter = Parameter {
     deprecated: false,
     schema: Schema::Json(r#"{"type": "string", "maxLength": 200}"#),
 };
-const PART: Parameter = text("part", Location::Path, "The part to send. A file has only main.");
-const TICKET: Parameter = Parameter {
-    name: "ticket",
-    location: Location::Query,
-    required: Some(false),
-    description: Some("The ticket that is part of the address the video plays from."),
-    deprecated: false,
-    schema: Schema::Json(r#"{"type": "string", "minLength": 43, "maxLength": 43}"#),
-};
-const FILE: &[Media] = &[Media {
-    media_type: "video/*",
-    schema: BINARY,
-}];
-
 const LINKS: Response = reply("200", "The links of the book as they are now", json!(t::ScreenLinks));
-const SOURCES: Response = reply("200", "The video plugins and who may watch", json!(t::AdminVideo));
-const PLAYS: &[Response] = &[
-    reply("200", "Where it plays from", json!(t::VideoPlay)),
-    error("400"),
-    error("401"),
-    error("403"),
-    error("404"),
-    error("409"),
-    error("429"),
-    error("503"),
-];
-
-const fn operation(method: Method, id: &'static str, needs: Needs, responses: &'static [Response]) -> Operation {
+pub(super) const fn operation(
+    method: Method,
+    id: &'static str,
+    needs: Needs,
+    responses: &'static [Response],
+) -> Operation {
     Operation {
         method,
         id,
@@ -200,42 +180,6 @@ pub(super) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
-        path: "/api/v2/admin/video",
-        parameters: &[],
-        operations: &[Operation {
-            summary: Some("The plugins that have videos, who may watch each, and the folders they read."),
-            ..operation(
-                Method::Get,
-                "getAdminVideo",
-                ADMIN,
-                &[SOURCES, error("401"), error("403"), error("503")],
-            )
-        }],
-    },
-    PathItem {
-        path: "/api/v2/admin/video/sources/{source}/readers",
-        parameters: &[SOURCE],
-        operations: &[Operation {
-            summary: Some("Says who may watch what a plugin has. A video that plays for someone else stops."),
-            body: body!(t::VideoReaders),
-            ..operation(
-                Method::Put,
-                "setAdminVideoReaders",
-                ADMIN,
-                &[
-                    SOURCES,
-                    error("400"),
-                    error("401"),
-                    error("403"),
-                    error("404"),
-                    error("413"),
-                    error("415"),
-                    error("503"),
-                ],
-            )
-        }],
-    },
-    PathItem {
         path: "/api/v2/me/books/{book}/screen",
         parameters: &[BOOK],
         operations: &[Operation {
@@ -250,39 +194,6 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("401"),
                     error("403"),
                     error("404"),
-                    error("503"),
-                ],
-            )
-        }],
-    },
-    PathItem {
-        path: "/api/v2/me/video/works/{work}/play",
-        parameters: &[WORK],
-        operations: &[Operation {
-            summary: Some("Starts playing a film's trailer."),
-            description: Some("The plugin it comes from isn't asked and isn't told."),
-            body: body!(t::VideoPlayRequest),
-            display: Display::Twin("displayVideoPlay"),
-            ..operation(Method::Post, "playVideo", OWN, PLAYS)
-        }],
-    },
-    PathItem {
-        path: "/api/v2/play/{part}",
-        parameters: &[PART],
-        operations: &[Operation {
-            summary: Some("The bytes of what is playing, with ranges."),
-            parameters: &[TICKET, RANGE],
-            ..operation(
-                Method::Get,
-                "playPart",
-                Needs::Ticketed(Permission::ReadOwn, None),
-                &[
-                    reply("200", "The whole file", FILE),
-                    reply("206", "The bytes that were asked for", FILE),
-                    error("401"),
-                    error("404"),
-                    error("409"),
-                    reply("416", "Those bytes are not in the file", &[]),
                     error("503"),
                 ],
             )
@@ -323,14 +234,6 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("503"),
                 ],
             )
-        }],
-    },
-    PathItem {
-        path: "/api/v2/display/me/video/works/{work}/play",
-        parameters: &[WORK],
-        operations: &[Operation {
-            body: body!(t::VideoPlayRequest),
-            ..operation(Method::Post, "displayVideoPlay", OWN, PLAYS)
         }],
     },
 ];

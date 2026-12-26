@@ -278,7 +278,9 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type Video: wordperch_video_api::Access<wordperch_store::Sqlite>
         + wordperch_video_api::Index<wordperch_store::Sqlite>
         + wordperch_video_api::Links<wordperch_store::Sqlite>
-        + wordperch_video_api::Trailers<wordperch_store::Sqlite>;
+        + wordperch_video_api::Trailers<wordperch_store::Sqlite>
+        + wordperch_video_api::Films<wordperch_store::Sqlite>
+        + wordperch_video_api::Watching<wordperch_store::Sqlite>;
     type Notebook: wordperch_notebook_api::Notebook<wordperch_store::Sqlite>;
     type SpeechChoices: wordperch_speech_api::Choices<wordperch_store::Sqlite>;
     type SpeechConnect: wordperch_speech_api::Connect;

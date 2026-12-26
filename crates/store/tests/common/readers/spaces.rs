@@ -166,7 +166,9 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "the films an admin named",
         since: super::FILMS,
-        sql: Sql::Same("SELECT * FROM screen_works ORDER BY id"),
+        sql: Sql::Same(
+            "SELECT id, kind, parent, number, title, name, year, minimum_age, added_at FROM screen_works ORDER BY id",
+        ),
     },
     Fact {
         name: "what a film is recognised by",
@@ -187,5 +189,20 @@ pub(crate) const FACTS: &[Fact] = &[
         name: "who may watch",
         since: super::FILMS,
         sql: Sql::Same("SELECT * FROM video_access ORDER BY principal_id, source, section"),
+    },
+    Fact {
+        name: "where a reader is in a film",
+        since: super::WATCHING,
+        sql: Sql::Same("SELECT * FROM watch_places ORDER BY principal_id, work"),
+    },
+    Fact {
+        name: "what a reader watched",
+        since: super::WATCHING,
+        sql: Sql::Same("SELECT * FROM watch_history ORDER BY id"),
+    },
+    Fact {
+        name: "what a reader keeps off shared screens",
+        since: super::WATCHING,
+        sql: Sql::Same("SELECT * FROM watch_off_tv ORDER BY principal_id, work"),
     },
 ];
