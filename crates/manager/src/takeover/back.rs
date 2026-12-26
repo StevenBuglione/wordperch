@@ -93,10 +93,13 @@ impl<H: Host> Installer<H> {
         let mut change = self.change(Outcome::Planned, Some(took.old.release.clone()));
         change.plan = vec![
             format!("Stop {}", current.words()),
-            format!("Save {written} things readers wrote since the switch to a file, which the old server can read in"),
+            format!(
+                "Save what readers wrote since the switch ({written} in all) to a file, which the old server can read in"
+            ),
             "Give the old server today's access: devices, keys, readers and roles taken away since stay away, and changed passwords stay changed".to_owned(),
             format!("Start {} from {}", took.old.release.words(), took.old.folder.display()),
             format!("Keep the new server's data in {}", self.place.kept().display()),
+            "Bring back what readers deleted since the switch: the old server has its data from that moment".to_owned(),
         ];
         if !left.is_empty() {
             let shown: Vec<String> = left.iter().map(|(what, count)| format!("{count} {what}")).collect();
