@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use serde_json::{Value, json};
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{OWNER, READER, RESTRICTED};
@@ -261,4 +263,102 @@ async fn the_next_book_of_a_series_is_found_in_an_added_library() {
     let reader = scheduled(server, &home.id("ada")).await.ok().unwrap();
     assert_eq!(next_in_series(server, &reader, &first).await, Some(second.clone()));
     assert_eq!(next_in_series(server, &reader, &second).await, None);
+}
+
+#[tokio::test]
+async fn a_loan_gives_no_file_shows_the_lender_no_reading_and_leaves_the_borrowers_notes() {
+    let (home, _north) = Shelves::reaching(connect);
+    let cellar = home.library("Cellar", "The Iron Gate", None);
+    home.library("Attic", "The Lantern Road", None);
+    let ada = home.enroll("ada").await;
+    let bea = home.enroll("bea").await;
+    let bea_id = home.id("bea");
+    home.only_sees("bea", &[&cellar]);
+    let lantern = home.called(&ada, "The Lantern Road").await;
+    let (loans, notes) = (format!("books/{lantern}/loans"), format!("books/{lantern}/notes"));
+    let lent = home.lends(&ada, &lantern, &bea_id).await;
+    assert_eq!(lent.status, 201, "{}", lent.body);
+    let edition = home.prepares(&bea, &lantern).await.body["editionId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let file = format!("editions/{edition}/content-link");
+    let asked = home.house.call("POST", &file, &bea, json!({})).await;
+    assert_eq!(asked.body["code"], "download_denied", "{}", asked.body);
+    let own = home.house.call("POST", &file, &ada, json!({})).await;
+    assert!(own.status < 300, "the lender keeps their file: {}", own.body);
+
+    let quote: String = home
+        .house
+        .db
+        .query_row(
+            "SELECT substr(text,1,8) FROM reading_resource WHERE edition_id=?",
+            [&edition],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let note = json!({
+        "id": "0f7c2f1e-4a55-4f0e-9d8a-1c2b3d4e5f60", "body": "Lit by whom?", "quote": quote,
+        "href": "one.xhtml", "start": 0, "end": 8, "chapter": 1,
+    });
+    let written = home.house.call("POST", &notes, &bea, note).await;
+    assert_eq!(written.status, 201, "{}", written.body);
+
+    let seen = home.house.call("GET", &loans, &ada, Value::Null).await.body;
+    let told: BTreeSet<&str> = seen["lent"][0]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(told, BTreeSet::from(["borrower", "dueAt", "id"]), "{seen}");
+    assert_eq!(seen["lent"][0]["borrower"], "bea");
+    let theirs = home.house.call("GET", &notes, &ada, Value::Null).await.body;
+    assert_eq!(theirs["notes"], json!([]));
+
+    let loan = format!("loans/{}", seen["lent"][0]["id"].as_str().unwrap());
+    assert_eq!(home.house.call("DELETE", &loan, &ada, Value::Null).await.status, 204);
+    let told = home.house.call("GET", "me/inbox", &bea, Value::Null).await.body;
+    assert!(told.to_string().contains("ada asked for"), "{told}");
+    assert_eq!(home.prepares(&bea, &lantern).await.status, 404);
+
+    let kept = |of: &Value| of["notes"][0]["body"].clone();
+    let again = home.lends(&ada, &lantern, &bea_id).await;
+    assert_eq!(again.status, 201, "{}", again.body);
+    let borrowed = home.house.call("GET", &notes, &bea, Value::Null).await.body;
+    assert_eq!(kept(&borrowed), "Lit by whom?", "{borrowed}");
+    home.change("UPDATE book_loan SET due_at=1", []);
+    home.change("DELETE FROM reader_permission WHERE principal_id=?", [&bea_id]);
+    let owned = home.house.call("GET", &notes, &bea, Value::Null).await.body;
+    assert_eq!(kept(&owned), "Lit by whom?", "the book is their own now: {owned}");
+}
+
+#[tokio::test]
+async fn a_loan_holds_through_another_library_when_the_lender_loses_the_first() {
+    let home = Shelves::new();
+    let attic = home.library("Attic", "The Lantern Road", None);
+    let loft = home.library("Loft", "The Lantern Road", None);
+    let cellar = home.library("Cellar", "The Iron Gate", None);
+    let ada = home.enroll("ada").await;
+    let bea = home.enroll("bea").await;
+    home.only_sees("bea", &[&cellar]);
+    let lantern = home.called(&ada, "The Lantern Road").await;
+    home.change(
+        "UPDATE library_copy SET work_id=? WHERE id IN (SELECT copy_id FROM catalog_book WHERE title='The Lantern Road')",
+        [&lantern],
+    );
+    home.change(
+        "UPDATE catalog_book SET book_id=? WHERE title='The Lantern Road'",
+        [&lantern],
+    );
+    let lent = home.lends(&ada, &lantern, &home.id("bea")).await;
+    assert_eq!(lent.status, 201, "{}", lent.body);
+    for library in [&attic, &loft] {
+        home.only_sees("ada", &[library]);
+        let opened = home.prepares(&bea, &lantern).await;
+        assert_eq!(opened.status, 200, "{}", opened.body);
+    }
+    home.only_sees("ada", &[&cellar]);
+    assert_eq!(home.prepares(&bea, &lantern).await.status, 404);
 }
