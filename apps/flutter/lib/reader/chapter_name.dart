@@ -2,14 +2,18 @@ import '../domain/book_outline.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
-({int? number, String name}) _chapter(
+({int? number, int? counted, String name}) _chapter(
   ReadingSession r, [
   (int section, int offset)? place,
 ]) {
   final (here, offset) = place ?? (r.section, r.offset);
   if (r.printed?.at(here, offset) case final printed?
       when printed.title.isNotEmpty) {
-    return (number: printed.number, name: printed.title);
+    return (
+      number: printed.number,
+      counted: printed.number,
+      name: printed.title,
+    );
   }
   final chapters = r.edition.chapters;
   final rows = outlineOf(r.contents, chapters);
@@ -22,19 +26,21 @@ import 'reading_session.dart';
   final name = at < 0 ? (said is String ? said.trim() : '') : rows[at].title;
   final printed = at < 0 ? null : numberSaidBy(rows[at]);
   final counted = facts?['chapter'] as int?;
-  final number = printed ?? (r.printed == null ? counted : null);
-  return (number: number, name: name);
+  final filed = printed ?? (r.printed == null ? counted : null);
+  return (number: saidNumber(filed, name), counted: filed, name: name);
 }
 
 int? chapterNumber(ReadingSession r, [(int section, int offset)? place]) =>
-    _chapter(r, place).number;
+    _chapter(r, place).counted;
+
+int? chapterSaid(ReadingSession r) => _chapter(r).number;
 
 String? chapterShort(
   ReaderStrings words,
   ReadingSession r, [
   (int section, int offset)? place,
 ]) {
-  final (:number, :name) = _chapter(r, place);
+  final (:number, :name, counted: _) = _chapter(r, place);
   return shortChapter(words, number, name);
 }
 
@@ -48,7 +54,7 @@ String? shortChapter(ReaderStrings words, int? number, String? title) {
 
 bool countsDown(ReadingSession r) {
   if (r.edition.chapters.length == 1) return true;
-  final (:number, :name) = _chapter(r);
+  final (:number, :name, counted: _) = _chapter(r);
   return number != null || name.isNotEmpty;
 }
 
@@ -57,7 +63,7 @@ String? chapterLine(
   ReadingSession r, [
   (int section, int offset)? place,
 ]) {
-  final (:number, :name) = _chapter(r, place);
+  final (:number, :name, counted: _) = _chapter(r, place);
   return namedChapter(words, number, name);
 }
 

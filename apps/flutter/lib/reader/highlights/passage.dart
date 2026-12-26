@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
+import '../../domain/book_outline.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/hold_menu.dart';
@@ -67,7 +68,10 @@ class _Passage extends State<Passage> {
               row['bookTitle'],
               ?namedChapter(
                 context.words,
-                row['chapter'] as int?,
+                saidNumber(
+                  row['chapter'] as int?,
+                  row['chapterTitle'] as String?,
+                ),
                 row['chapterTitle'] as String?,
               ),
               date,

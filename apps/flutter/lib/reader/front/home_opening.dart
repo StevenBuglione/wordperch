@@ -55,7 +55,7 @@ class HomeOpening extends StatelessWidget {
     String? Function(int? chapter, String? title)? named,
   }) {
     final words = context.words;
-    final chapter = saved == null ? book.chapter : saved.chapter;
+    final chapter = saved == null ? book.chapterSaid : saved.chapterSaid;
     final percent = saved?.percent ?? book.percent;
     if (percent <= 0 && saved == null) {
       return [?book.author, ?readingLength(context, book)];

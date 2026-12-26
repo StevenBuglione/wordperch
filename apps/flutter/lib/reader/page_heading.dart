@@ -38,7 +38,7 @@ class PageHeading extends StatelessWidget {
           context,
         )?.settings.chrome.enabled('playerArt', fallback: false) ??
         false;
-    final chapter = chapterNumber(r);
+    final chapter = chapterSaid(r);
     if (!quiet) {
       return Row(
         children: [

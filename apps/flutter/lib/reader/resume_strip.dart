@@ -85,7 +85,7 @@ class ResumeStrip extends ShelfPlayer {
       ReadingWay.focus => w.settingsFocus,
       ReadingWay.listen => w.settingsListen,
     };
-    final chapter = namedChapter(w, spot.chapter, spot.chapterTitle);
+    final chapter = namedChapter(w, spot.chapterSaid, spot.chapterTitle);
     final pace = [
       if (spot.wpm case final speed?)
         w.readerWpm(speed)

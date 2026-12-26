@@ -22,12 +22,11 @@ import 'nearing.dart';
 import 'poster.dart';
 
 List<BookPart> partsOf(Details details) {
-  final outline = outlineOf(details.contents, [
-    for (final one in details.sections) one['href'] as String,
-  ]);
+  final files = [for (final one in details.sections) one['href'] as String];
+  final outline = outlineOf(details.contents, files);
   return switch (details.printed) {
     null => bookParts(outline, [
-      for (final one in details.chapters) details.sections.indexOf(one),
+      for (final one in details.chapters) files.indexOf(one['href'] as String),
     ]),
     final printed => bookParts(printed.ordered(outline), [
       for (final at in printed.all.indexed) at.$1,
