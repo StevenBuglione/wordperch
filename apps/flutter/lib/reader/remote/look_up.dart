@@ -10,6 +10,7 @@ import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../intelligence/connect_here.dart';
 import '../tv/pause/people.dart';
 import '../word_help.dart';
 import 'card.dart';
@@ -70,6 +71,8 @@ class _WordState extends State<_Word> {
     super.dispose();
   }
 
+  bool get _asksForAccount => _help.failure == null && _help.needsAccount;
+
   Future<void> _highlight() async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -121,7 +124,14 @@ class _WordState extends State<_Word> {
           WordRecipient(_help.defines),
           Semantics(
             liveRegion: true,
-            child: _help.waiting && meaning == null
+            child: meaning == null && !_help.waiting && _asksForAccount
+                ? NeedsAccount(
+                    widget.desk.session,
+                    _help.undefined(w),
+                    connected: _help.again,
+                    size: 17,
+                  )
+                : _help.waiting && meaning == null
                 ? const Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: SizedBox.square(

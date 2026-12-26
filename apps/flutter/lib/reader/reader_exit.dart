@@ -9,7 +9,6 @@ import 'admin/decision.dart';
 import 'components.dart';
 import 'couch/account.dart';
 import 'i18n/language.dart';
-import 'intelligence/departure.dart';
 import 'library_session.dart';
 
 Future<bool> _agreed(
@@ -67,10 +66,6 @@ Future<void> signOutReader(
   if (!agreed || !context.mounted) {
     return;
   }
-  if (!await reviewOnExit(context, session, Departure.signOut) ||
-      !context.mounted) {
-    return;
-  }
   try {
     await session.alerts.forget();
     await session.api.signOut(everywhere: everywhere);
@@ -90,10 +85,6 @@ Future<void> changeReaderServer(
 ) async {
   if (session.reader.finishAccount &&
           !await _agreed(context, everywhere: false, unfinished: true) ||
-      !context.mounted) {
-    return;
-  }
-  if (!await reviewOnExit(context, session, Departure.server) ||
       !context.mounted) {
     return;
   }

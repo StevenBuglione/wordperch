@@ -322,7 +322,6 @@ final _ties = <String, dynamic>{
           'shape': 'web',
           'blanks': <String>[],
           'lit': <String>[],
-          'told': '',
         },
       },
     },

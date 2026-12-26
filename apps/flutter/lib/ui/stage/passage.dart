@@ -228,9 +228,14 @@ double balanced(double wide, double Function(double wide) tall) {
   return most;
 }
 
-double fitted(double wanted, double room, double Function(double) tall) {
+double fitted(
+  double wanted,
+  double room,
+  double Function(double) tall, {
+  double least = 18,
+}) {
   var size = wanted;
-  while (size > 18 && tall(size) > room) {
+  while (size > least && tall(size) > room) {
     size -= math.max(1, size * .06);
   }
   return size;

@@ -949,7 +949,6 @@ const unopened = <String, String>{
   'AccessibilityPage': _wide,
   'ConnectedAccounts': _wide,
   'CustomPluginsPage': _wide,
-  'DeviceAccountRow': _device,
   'HomeSettings': _wide,
   'PerchAddressHelp':
       'Shown before a server is chosen. perch_server_test.dart opens it',

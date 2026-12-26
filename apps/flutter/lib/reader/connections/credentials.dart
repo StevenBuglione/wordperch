@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/vault.dart';
@@ -7,6 +9,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../linked_libraries.dart';
+import '../server/settings_list.dart';
 import '../session_host.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
@@ -100,8 +103,10 @@ class VaultRow extends StatelessWidget {
     this.reload, {
     this.list,
     this.manage = true,
+    this.leading,
     super.key,
   });
+  final Widget? leading;
   final LibrarySession session;
   final VaultEntry entry;
   final VaultList? list;
@@ -117,27 +122,37 @@ class VaultRow extends StatelessWidget {
     final used = entry.lastUsed;
     final status =
         '${entry.status} · ${used == null ? 'Not used yet' : 'Last used ${ago(used)}'}';
+    final detail = entry.kavita
+        ? status
+        : '$status · Not offered by your server';
+    final open = readOnly ? null : () => unawaited(_open(context));
+    if (leading case final tile?) {
+      return SettingsLine(
+        entry.title,
+        detail: detail,
+        leading: tile,
+        open: open,
+      );
+    }
     return SettingsItem(
       entry.title,
-      detail: entry.kavita ? status : '$status · Not offered by your server',
+      detail: detail,
       disclose: !readOnly,
-      onTap: readOnly
-          ? null
-          : () async {
-              if (await openPreference<bool>(
-                    context,
-                    _Detail(
-                      session,
-                      ReaderVault(session.api, session.reader.id),
-                      entry,
-                      list,
-                    ),
-                  ) ==
-                  true) {
-                reload();
-              }
-            },
+      onTap: open,
     );
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final changed = await openPreference<bool>(
+      context,
+      _Detail(
+        session,
+        ReaderVault(session.api, session.reader.id),
+        entry,
+        list,
+      ),
+    );
+    if (changed == true) reload();
   }
 }
 

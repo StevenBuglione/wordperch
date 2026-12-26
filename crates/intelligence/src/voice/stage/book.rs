@@ -168,6 +168,10 @@ impl Book {
             .collect()
     }
 
+    pub(super) fn left(&self) -> f64 {
+        self.pages.left(self.ahead.size)
+    }
+
     pub(super) fn slices(&self, name: &str) -> Vec<Slice> {
         let mut slices = self.pages.of(&self.scope, &self.index, |hit| hit == name);
         slices.retain(|slice| slice.chapter > 0);

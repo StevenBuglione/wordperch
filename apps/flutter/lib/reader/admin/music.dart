@@ -4,6 +4,7 @@ import '../../data/api/calls.g.dart';
 import '../../data/music_shelf.dart' show AdminMusic, AdminMusicSource;
 import '../../domain/owner_place.dart';
 import '../i18n/language.dart';
+import '../settings/pane.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'plugin_folders.dart';
@@ -65,29 +66,44 @@ class _OwnerMusicState extends State<OwnerMusic> {
       final only = music.sources.length == 1;
       return FutureBuilder<People>(
         future: people,
-        builder: (context, found) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final source in music.sources) ...[
-              if (source.folders case final folders?)
-                PluginFolderGroup(
-                  source.id,
-                  folders,
-                  page,
-                  title: only ? null : source.name_,
-                ),
-              if (source.folders?.folders.isEmpty != true)
-                if (found.data case final people?)
-                  _who(
-                    source,
-                    only ? w.musicWho : w.musicWhoUses(source.name_),
-                    people,
+        builder: (context, found) {
+          final parts = [
+            for (final source in music.sources)
+              (
+                folders: switch (source.folders) {
+                  final folders? => PluginFolderGroup(
+                    source.id,
+                    folders,
                     page,
+                    title: only ? null : source.name_,
                   ),
+                  null => null,
+                },
+                who: switch (found.data) {
+                  final people? when source.folders?.folders.isEmpty != true =>
+                    _who(
+                      source,
+                      only ? w.musicWho : w.musicWhoUses(source.name_),
+                      people,
+                      page,
+                    ),
+                  _ => null,
+                },
+              ),
+          ];
+          final notice = found.hasError
+              ? Notice(humanError(found.error!))
+              : null;
+          return PaneFlow(
+            [
+              for (final part in parts) ...[?part.folders, ?part.who],
+              ?notice,
             ],
-            if (found.hasError) Notice(humanError(found.error!)),
-          ],
-        ),
+            head: [?notice],
+            first: [for (final part in parts) ?part.folders],
+            second: [for (final part in parts) ?part.who],
+          );
+        },
       );
     },
   );

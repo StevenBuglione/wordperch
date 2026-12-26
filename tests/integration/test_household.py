@@ -1676,7 +1676,7 @@ print({str(store)!r})
                 self.h["update"]()
         self.assertEqual(200, self.h["active_build"]())
 
-    def test_phone_rejects_simulator_debug_and_account_preview_binaries(self):
+    def test_phone_rejects_simulator_and_debug_binaries(self):
         helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
         verify = helper["verify_reader_binary"]
         info = dict(CFBundleSupportedPlatforms=["iPhoneOS"], CFBundleExecutable="WordPerch")
@@ -1692,11 +1692,6 @@ print({str(store)!r})
         with self.assertRaisesRegex(RuntimeError, "debug reader"):
             verify(app, info)
         debug.unlink()
-        marker = b"com.wordperch.app.personal.chatgpt.preview.v1"
-        self.assertIn(marker, (ROOT / "apps/flutter/ios/Accounts/PlanDevice.swift").read_bytes())
-        binary.write_bytes(b"prefix" + marker + b"suffix")
-        with self.assertRaisesRegex(RuntimeError, "account preview"):
-            verify(app, info)
         binary.write_bytes(b"")
         with self.assertRaisesRegex(RuntimeError, "Empty"):
             verify(app, info)

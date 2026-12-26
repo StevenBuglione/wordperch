@@ -63,7 +63,7 @@ class ReleaseTests(unittest.TestCase):
 set -eu
 echo "$(basename "$0") $*" >> "$TRACE"
 if [ "$(basename "$0")" = xcodebuild ]; then
-    test -f Accounts/PlanDevice.swift
+    test -f Runner/AppDelegate.swift
     test -e ../lib/native_main.dart
     test -f ../shaders/glass.frag
     test ! -e ../assets/river-gate.jpg
@@ -78,15 +78,14 @@ fi
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / name, root / name)
             for name in ("lib/native_main.dart", "pubspec.yaml", "pubspec.lock", "assets/river-gate.jpg",
-                         "ios/Flutter/Debug.xcconfig", "ios/Flutter/Release.xcconfig", "ios/Accounts/PlanDevice.swift",
-                         "shaders/glass.frag", "ios/release.jks",
-                         "ios/Pods/local-secret"):
+                         "ios/Flutter/Debug.xcconfig", "ios/Flutter/Release.xcconfig", "ios/Runner/AppDelegate.swift",
+                         "shaders/glass.frag", "ios/release.jks", "ios/Pods/local-secret"):
                 file = root / "apps/flutter" / name
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.touch()
             trace = root / "trace"
             env = dict(os.environ, TRACE=str(trace), PATH=str(fake) + os.pathsep + os.environ["PATH"],
-                       WORDPERCH_OFFLINE_BUILD="1", WORDPERCH_ACCOUNT_PREVIEW="1")
+                       WORDPERCH_OFFLINE_BUILD="1")
             for arg in ("--unsigned", "FIXTURE123"):
                 trace.write_text("")
                 result = subprocess.run(["bash", root / "tools/release/flutter-archive", "201", folder, arg],
@@ -100,7 +99,6 @@ fi
                 self.assertEqual(pod, "pod install --deployment")
                 self.assertIn("WORDPERCH_APP_NAME=WordPerch", archive)
                 self.assertNotIn("allowProvisioning", archive)
-                self.assertNotIn("WORDPERCH_ACCOUNT_PREVIEW", trace.read_text())
                 self.assertEqual("CODE_SIGNING_ALLOWED=NO" in archive, arg == "--unsigned")
                 self.assertEqual("DEVELOPMENT_TEAM=FIXTURE123" in archive, arg == "FIXTURE123")
                 self.assertFalse(list((root / "apps/flutter/build").glob("host.*")))

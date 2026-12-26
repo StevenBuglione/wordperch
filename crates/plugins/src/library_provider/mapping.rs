@@ -51,3 +51,7 @@ pub(super) fn book(b: library_types::BookListing) -> BookListing {
         tags: b.tags,
     }
 }
+
+pub(super) fn size(value: u32) -> i32 {
+    i32::try_from(value).unwrap_or(i32::MAX)
+}

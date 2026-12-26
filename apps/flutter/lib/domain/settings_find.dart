@@ -1,6 +1,6 @@
 import 'plain_letters.dart';
 
-String searchable(String words) => plainLetters(words.trim().toLowerCase());
+String searchable(String words) => plainLetters(words.trim());
 
 List<String> _parts(String words) => searchable(words)
     .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
