@@ -301,4 +301,5 @@ async fn clear_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Re
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
