@@ -63,7 +63,6 @@ class ModelReceipt {
     'chatgpt' || 'openai' => 'ChatGPT',
     'openrouter' => 'OpenRouter',
     'antigravity' => 'Antigravity',
-    'ollama' => 'Ollama',
     null || '' => switch (destination) {
       'openai' => 'ChatGPT plan',
       'local' => 'On this server',

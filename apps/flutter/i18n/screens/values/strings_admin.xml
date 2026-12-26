@@ -278,8 +278,6 @@
     <!-- %1$s is the server's reason code, in words. -->
     <string name="admin_job_stopped_reason">Stopped: %1$s</string>
     <string name="admin_local_not_ready">Your server's AI model isn't ready.</string>
-    <string name="admin_local_unreachable">Ollama isn't answering on your server. Start it, then refresh.</string>
-    <string name="admin_local_model_missing">Ollama is running, but it doesn't have the pinned model.</string>
     <!-- %1$s is why a job stopped, starting in lower case. -->
     <string name="admin_local_not_ready_reason">Your server's AI model isn't ready: %1$s</string>
     <string name="admin_job_waiting">Waiting</string>

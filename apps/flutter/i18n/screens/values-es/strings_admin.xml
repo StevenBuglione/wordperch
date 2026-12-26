@@ -253,8 +253,6 @@
     <string name="admin_job_download_denied">Kavita no permite que este lector lo descargue</string>
     <string name="admin_job_stopped_reason">Detenida: %1$s</string>
     <string name="admin_local_not_ready">El modelo de IA de tu servidor no está listo.</string>
-    <string name="admin_local_unreachable">Ollama no responde en tu servidor. Inícialo y luego actualiza.</string>
-    <string name="admin_local_model_missing">Ollama está en marcha, pero no tiene el modelo fijado.</string>
     <string name="admin_local_not_ready_reason">El modelo de IA de tu servidor no está listo: %1$s</string>
     <string name="admin_job_waiting">En espera</string>
     <string name="admin_job_starting">Iniciando</string>
