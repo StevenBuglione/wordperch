@@ -15,7 +15,17 @@ struct Fence<'a> {
     carried: HashMap<Place, Option<Spot>>,
 }
 
-impl Fence<'_> {
+impl<'a> Fence<'a> {
+    fn new(db: &'a Connection, reader: &'a str) -> Self {
+        Self {
+            db,
+            reader,
+            private: HashMap::new(),
+            here: HashMap::new(),
+            carried: HashMap::new(),
+        }
+    }
+
     fn private<P: Ports<Sqlite>>(&mut self, book: &str) -> Result<bool> {
         if let Some(known) = self.private.get(book) {
             return Ok(*known);
@@ -95,14 +105,12 @@ impl Fence<'_> {
     }
 }
 
+pub(crate) fn reaches<P: Ports<Sqlite>>(db: &Connection, reader: &str, place: &Place) -> Result<bool> {
+    Fence::new(db, reader).reached::<P>(place)
+}
+
 pub(crate) fn readable<P: Ports<Sqlite>>(db: &Connection, reader: &str, id: &str) -> Result<NotePage> {
-    let mut fence = Fence {
-        db,
-        reader,
-        private: HashMap::new(),
-        here: HashMap::new(),
-        carried: HashMap::new(),
-    };
+    let mut fence = Fence::new(db, reader);
     let page = live_page(db, reader, id)?;
     if let Some(book) = &page.book
         && fence.private::<P>(book)?

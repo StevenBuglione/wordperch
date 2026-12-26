@@ -22,6 +22,12 @@ static LEADING: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r"^(?:([IVXLCDM]+)\s*(?:[.:—–-]+(?:\s|$)|$)|(\p{Nd}{1,3})(?:[.:—–-]*\s|[.:—–-]*$))").ok()
 });
 
+static PART: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    let labels =
+        "part|book|volume|vol|act|section|teil|buch|band|deel|boek|partie|livre|tome|parte|libro|часть|том|книга";
+    Regex::new(&format!(r"(?i)^(?:the\s+\p{{L}}+\s+)?(?:{labels})\b")).ok()
+});
+
 fn roman(text: &str) -> Option<i32> {
     let worth = |c: char| match c.to_ascii_uppercase() {
         'I' => Some(1),
@@ -92,6 +98,10 @@ pub(super) fn printed(title: &str) -> Option<Title> {
     })
 }
 
+pub(super) fn part(title: &str) -> bool {
+    PART.as_ref().is_some_and(|part| part.is_match(title.trim()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,6 +139,23 @@ mod tests {
             "Part One",
         ] {
             assert_eq!(printed(title), None, "{title}");
+        }
+    }
+
+    #[test]
+    fn a_heading_over_chapters_is_a_part() {
+        for title in [
+            "Part One",
+            "BOOK TWO: 1805",
+            "Volume III",
+            "Teil 2",
+            "The Second Book",
+            "Vol. I",
+        ] {
+            assert!(part(title), "{title}");
+        }
+        for title in ["The Tern", "Parting", "Bookends", "The Book of Tides"] {
+            assert!(!part(title), "{title}");
         }
     }
 }

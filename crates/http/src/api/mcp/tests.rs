@@ -51,7 +51,7 @@ fn chapters() -> [(&'static str, String); 3] {
             "two",
             chapter(
                 "2. The Ferry",
-                "Gate #: today Jory Vale rang the ferry bell # times.",
+                "Gate #: they met Jory Vale. Jory Vale laughed. Jory Vale rang the ferry bell # times.",
                 60,
             ),
         ),
@@ -92,6 +92,12 @@ fn seed(db: &rusqlite::Connection, base: &str, key: &[u8]) {
         db.execute(
             "INSERT INTO reading_block VALUES('e1',?1,?1,?2,0,?3,'x')",
             rusqlite::params![href, at(spine), at(text.len())],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, starts, listed, words)
+             VALUES('e1',?1,0,?3,?2,1,1,0)",
+            rusqlite::params![href, at(spine) + 1, at(text.len())],
         )
         .unwrap();
     }
@@ -581,6 +587,7 @@ async fn a_chat_without_a_book_sees_the_library_and_only_its_own_messages() {
 
 mod acting;
 mod opening;
+mod printed;
 mod private_books;
 mod recorded;
 mod shelves;

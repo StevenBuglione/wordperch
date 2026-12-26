@@ -2,14 +2,14 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use super::super::names::NameIndex;
+use super::super::book_names::BookNames;
 use super::super::pattern::{Case, P, Regex, digit, lit, plus};
 use super::super::random::{Random, hash_code};
-use super::super::scope::Scope;
+use super::super::scope::{Note, Scope};
 use super::super::text::{contains, lower, string, u};
 use super::AskNote;
 use super::plan::{QuizItem, plan_quiz, plan_reading};
-use super::terms::{ask_subjects, chapters_label};
+use super::terms::ask_subjects;
 use wordperch_core::utf16;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -81,7 +81,7 @@ pub fn name_stats(scope: &Scope) -> Vec<NameStat> {
     if scope.up_to.is_none() {
         return Vec::new();
     }
-    let book = NameIndex::new(&scope.passages);
+    let book = BookNames::new(scope);
     let mut order: Vec<&str> = Vec::new();
     let mut chapters: HashMap<&str, Vec<i32>> = HashMap::new();
     for h in &book.hits {
@@ -96,7 +96,7 @@ pub fn name_stats(scope: &Scope) -> Vec<NameStat> {
     }
     let mut out: Vec<NameStat> = order
         .into_iter()
-        .filter_map(|name| Some((name, chapters.get(name).filter(|list| list.len() >= 3)?)))
+        .filter_map(|name| Some((name, chapters.get(name)?)))
         .map(|(name, list)| {
             let mut per: Vec<(i32, i32)> = Vec::new();
             for &c in list {
@@ -150,7 +150,7 @@ pub fn built_parts(question: &str, scope: &Scope) -> Vec<AskPart> {
     let q = lower(&u(question));
     let has = |words: &[&str]| words.iter().any(|w| contains(&q, &u(w)));
     let (only_pattern, top_pattern) = refinements();
-    let only = number_in(only_pattern, &q).filter(|n| (1..=up_to).contains(n));
+    let only = number_in(only_pattern, &q).filter(|n| scope.numbered && (1..=up_to).contains(n));
     let top = number_in(top_pattern, &q).map(|n| n.clamp(1, 40));
     let only_kind = if has(&["only people", "just people"]) {
         Some("person")
@@ -159,7 +159,11 @@ pub fn built_parts(question: &str, scope: &Scope) -> Vec<AskPart> {
     } else {
         None
     };
-    let mut so = only.map_or_else(|| format!("Up to Chapter {up_to}"), |c| format!("Chapter {c} only"));
+    let mut so = match (only, scope.reached()) {
+        (Some(only), _) => format!("Chapter {only} only"),
+        (None, Some(reached)) => format!("Up to Chapter {reached}"),
+        (None, None) => "So far".to_owned(),
+    };
     if let Some(top) = top {
         so = format!("{so}, top {top}");
     }
@@ -181,7 +185,7 @@ pub fn built_parts(question: &str, scope: &Scope) -> Vec<AskPart> {
     let row = |s: &&NameStat| {
         vec![
             s.name.clone(),
-            format!("Chapter {}", s.first_chapter),
+            scope.says(s.first_chapter).unwrap_or_default(),
             s.total.to_string(),
         ]
     };
@@ -205,14 +209,14 @@ pub fn built_parts(question: &str, scope: &Scope) -> Vec<AskPart> {
         });
     }
     if has(&["glossary", "terms", "names", "who and where"]) && (!stats.is_empty() || only.is_some()) {
-        let tabs = glossary(&people, &places, only_kind, take(40));
+        let tabs = glossary(ask, &people, &places, only_kind);
         parts.push(AskPart {
             tabs,
             ..AskPart::new("glossary", "glossary", "Glossary", caption(!stats.is_empty()))
         });
     }
     chart(ask, &mut parts);
-    if has(&["chapter by chapter", "timeline", "slider", "each chapter", "recap"]) {
+    if has(&["chapter by chapter", "timeline", "slider", "each chapter", "recap"]) && scope.numbered {
         parts.push(chapters_part(ask));
     }
     if has(&["my notes", "my highlights", "highlights", "notes"]) {
@@ -275,14 +279,17 @@ fn chapters_part(ask: Asking<'_>) -> AskPart {
     }
 }
 
-fn glossary(people: &[&NameStat], places: &[&NameStat], only_kind: Option<&str>, take: usize) -> Vec<AskTab> {
+fn glossary(ask: Asking<'_>, people: &[&NameStat], places: &[&NameStat], only_kind: Option<&str>) -> Vec<AskTab> {
     let entries = |list: &[&NameStat]| -> Vec<AskEntry> {
         list.iter()
-            .take(take)
+            .take(ask.take(40))
             .map(|s| AskEntry {
                 term: s.name.clone(),
-                detail: format!("First in Chapter {}. Mentioned {}.", s.first_chapter, times(s.total)),
-                chapter: Some(s.first_chapter),
+                detail: match ask.scope.says(s.first_chapter) {
+                    Some(first) => format!("First in {first}. Mentioned {}.", times(s.total)),
+                    None => format!("Mentioned {}.", times(s.total)),
+                },
+                chapter: Some(s.first_chapter).filter(|&first| ask.scope.prints(first)),
             })
             .collect()
     };
@@ -304,7 +311,8 @@ fn glossary(people: &[&NameStat], places: &[&NameStat], only_kind: Option<&str>,
 
 fn notes_part(scope: &Scope, so: &str) -> AskPart {
     let mut notes: Vec<_> = scope.notes.iter().collect();
-    notes.sort_by_key(|n| (n.chapter.unwrap_or(0), n.start));
+    let at = |note: &Note| scope.passages.iter().position(|passage| passage.href == note.href);
+    notes.sort_by_key(|note| (at(note), note.start));
     let notes: Vec<AskNote> = notes
         .into_iter()
         .take(20)
@@ -351,7 +359,7 @@ fn chart(ask: Asking<'_>, parts: &mut Vec<AskPart>) {
             .iter()
             .find(|n| same(&n.name, s) || n.name.split(' ').any(|w| same(w, s)))
     });
-    if let Some(named) = named {
+    if let Some(named) = named.filter(|_| ask.scope.numbered) {
         let bars = (1..=up_to)
             .map(|c| AskBar {
                 label: format!("Ch {c}"),
@@ -389,12 +397,12 @@ fn chart(ask: Asking<'_>, parts: &mut Vec<AskPart>) {
 }
 
 fn chapter_entry(stats: &[NameStat], ch: i32) -> AskEntry {
-    let met: Vec<&str> = stats
-        .iter()
+    let people = || stats.iter().filter(|s| s.kind == "person");
+    let met: Vec<&str> = people()
         .filter(|s| s.first_chapter == ch)
         .map(|s| s.name.as_str())
         .collect();
-    let mut here: Vec<&NameStat> = stats.iter().filter(|s| s.in_chapter(ch).unwrap_or(0) > 0).collect();
+    let mut here: Vec<&NameStat> = people().filter(|s| s.in_chapter(ch).unwrap_or(0) > 0).collect();
     here.sort_by_key(|s| std::cmp::Reverse(s.in_chapter(ch)));
     let busiest: Vec<&str> = here
         .iter()
@@ -438,7 +446,7 @@ fn quiz(ask: Asking<'_>, parts: &mut Vec<AskPart>) {
         return;
     }
     if let Some(planned) = plan_quiz(scope, &plan) {
-        let title = format!("A quiz on {}", chapters_label(&planned.chapters));
+        let title = format!("A quiz on {}", planned.about());
         parts.push(AskPart {
             quiz: planned.questions,
             ..AskPart::new(
@@ -450,7 +458,8 @@ fn quiz(ask: Asking<'_>, parts: &mut Vec<AskPart>) {
         });
         return;
     }
-    let pool: Vec<&NameStat> = stats.iter().filter(|s| s.total >= 3).take(12).collect();
+    let placed = |s: &&NameStat| s.total >= 3 && scope.prints(s.first_chapter);
+    let pool: Vec<&NameStat> = stats.iter().filter(placed).take(12).collect();
     let mut items: Vec<QuizItem> = Vec::new();
     for (i, s) in pool.iter().take(4).enumerate() {
         let right = format!("Chapter {}", s.first_chapter);

@@ -30,6 +30,7 @@ mod catalog;
 mod catalog_sync;
 mod catch_up;
 mod chapter_names;
+mod chapter_question;
 mod compress;
 mod copies;
 mod cover_checks;

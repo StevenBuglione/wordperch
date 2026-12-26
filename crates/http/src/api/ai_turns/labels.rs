@@ -16,8 +16,13 @@ fn short(event: &ToolEvent, name: &str) -> Option<String> {
     Some(format!("{}…", utf16::take(text, LONGEST_WORDS - 1)))
 }
 
+fn number(event: &ToolEvent, name: &str) -> Option<String> {
+    let above = |number: &String| number.parse::<i64>().is_ok_and(|number| number > 0);
+    given(event, name).filter(|number| event.numbered && above(number))
+}
+
 fn chapters(event: &ToolEvent) -> String {
-    match (given(event, "from"), given(event, "to")) {
+    match (number(event, "from"), number(event, "to")) {
         (Some(from), Some(to)) if from == to => format!("chapter {from}"),
         (Some(from), Some(to)) => format!("chapters {from} to {to}"),
         (Some(from), None) => format!("the book from chapter {from}"),
@@ -33,7 +38,7 @@ pub(super) fn label<S: Services>(event: &ToolEvent) -> String {
     match event.tool.as_str() {
         "list_chapters" => either("Looking at the chapters", "Looked at the chapters"),
         READS => {
-            let chapter = short(event, "chapter").map_or_else(|| "a chapter".to_owned(), |n| format!("chapter {n}"));
+            let chapter = number(event, "chapter").map_or_else(|| "a chapter".to_owned(), |n| format!("chapter {n}"));
             about("Reading", "Read", &chapter)
         }
         "search_book" => {
@@ -86,6 +91,7 @@ mod tests {
             call_id: "call-1".into(),
             tool: tool.into(),
             args: args.collect(),
+            numbered: true,
             state,
             summary: None,
             count: None,

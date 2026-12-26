@@ -53,11 +53,34 @@ Three kinds of name are left out because they say nothing: a name without a lett
 | Bookmarks and highlights | `chapterTitle` beside `chapter` |
 | Recaps | The `title` of `recap-scopes`. Without a name it is still taken from the chapter's heading, as before. |
 
-All of these fields are optional, so an older app ignores them. These still use the number only: highlight exports, automations, voice answers, notebook notes, and what WordPerch Intelligence is told about a book's sections. Names of chapters the reader hasn't reached can give the story away, so they aren't sent to a model.
+All of these fields are optional, so an older app ignores them. These use the [printed number](#printed-numbers) only: highlight exports, automations, voice answers, notebook notes, and what WordPerch Intelligence is told about a book's sections. Names of chapters the reader hasn't reached can give the story away, so they aren't sent to a model.
+
+## Printed numbers
+
+A chapter's number is the one the book prints ([#385](https://github.com/StevenBuglione/wordperch/issues/385)). Counting files was wrong where one file holds several chapters: Chapter 23 of *Pride and Prejudice* was "chapter 6". [Which chapter](../intelligence/test-me.md#which-chapter) has the rule for reading numbers from a table of contents. `tests/fixtures/printed-chapters.json` has its cases, which the app's tests read too.
+
+`reading_chapter` keeps the result for each edition, as stretches of text in the book's order:
+
+| Column | Meaning |
+| --- | --- |
+| `href`, `utf16_offset`, `ends` | Where the stretch is. Every file has one at 0, and together they cover the book. |
+| `number` | The printed number. NULL for a preface, a part's own page, and a book whose numbers can't be trusted. |
+| `title` | The heading as the table of contents writes it. |
+| `starts` | 1 where a heading begins, 0 where a chapter goes on from the file before. |
+| `listed` | 1 for what a list of chapters shows. Covers, parts and licences are 0. |
+| `words` | The file's words times the stretch's share of its text. |
+
+- The rows are written when a book's table of contents is first read. In the background the server does the same for books with a note or a reading place: one book at a time, after nobody has read or listened for five minutes. `reading_chapter_look` says which books were looked at, so it goes on after a restart and tries a missing file once, until the book is opened again.
+- Raise `RULE` in `rules/numbers.rs` when the rule changes, and every book is looked at again. Nothing here is a reader's, so the rows can always be made again.
+- Until then there are no rows, and no number is shown. No number is better than a wrong one.
+
+Notes, highlights, bookmarks and notebook sources keep the number they were stored with, but it is never shown. Their number is looked up by their place whenever they are listed, exported or given to a model, and a number that an app sends back is ignored. Something without a place has no number.
+
+In what WordPerch Intelligence reads, a part without a number has a key of its own: 0 before chapter 1, and -3 after chapter 3. The key only tells parts apart in the tools. It is never sent to an app as a chapter. In a book without any printed numbers the files are counted, and the tools tell the model never to say those numbers.
 
 ## Books prepared earlier
 
-Names are read from the kept original, not stored with the text, so an earlier book gains them without being prepared again. Nothing in the database changes: not the text, the reader's places or the coverage. There is no migration.
+Names are read from the kept original, not stored with the text, so an earlier book gains them without being prepared again. The text, the reader's places and the coverage don't change. The database only gains the [printed numbers](#printed-numbers).
 
 The result is kept as `staging/pages/<digest>/contents-1.json`, and stays when the original is evicted. Raise `VERSION` in `contents.rs` when the rules change, and every book is read again.
 

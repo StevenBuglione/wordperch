@@ -94,6 +94,10 @@ This returns to the version before the last update. You can go back one version.
 
 Some updates change how the database is stored, and the older version can't read that. WordPerch then puts back the backup from just before the update. What you read or wrote since isn't lost: it is saved in a file, and the command says how many things it holds and how to add them back. That file covers reading places, bookmarks, highlights, notes, ratings and study cards. Everything else, such as chats, stays in a full copy in the same folder. You stay signed in.
 
+## Bring a server you installed another way
+
+A server that runs from its own folder under `tools/release/household` can move here with its readers, books and paired devices. See [Move the server to WordPerch's own manager](household/README.md#move-the-server-to-wordperchs-own-manager).
+
 ## Uninstall
 
 ```sh

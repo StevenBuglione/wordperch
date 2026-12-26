@@ -30,6 +30,7 @@ const readingSymbols = [
   WpSymbol.forward,
   WpSymbol.back15,
   WpSymbol.ahead15,
+  WpSymbol.ahead30,
   WpSymbol.sentenceBack,
   WpSymbol.sentenceAhead,
   WpSymbol.speed,

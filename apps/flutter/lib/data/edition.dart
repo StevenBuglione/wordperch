@@ -199,11 +199,16 @@ class Editions {
     return result.toString();
   }
 
-  Future<Uint8List> illustration(String edition, String path) async =>
+  Future<Uint8List> illustration(
+    String edition,
+    String path, {
+    int? width,
+  }) async =>
+      await saved?.picture(path) ??
       (await api.call(
         Operation.readerBookImage,
         path: {'edition': edition},
-        query: {'path': path},
+        query: {'path': path, 'width': ?width?.toString()},
       )).bytes;
 
   Future<List<Json>> markup(String edition, String href) async {

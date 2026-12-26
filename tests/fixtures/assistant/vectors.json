@@ -145,6 +145,13 @@
       "chapter": null,
       "entries": [
        {
+        "name": "Duncan",
+        "kind": "person",
+        "mentions": 27,
+        "total": 27,
+        "firstChapter": 1
+       },
+       {
         "name": "Mara",
         "kind": "person",
         "mentions": 14,
@@ -163,27 +170,6 @@
         "kind": "place",
         "mentions": 12,
         "total": 12,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho's",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
         "firstChapter": 1
        }
       ],
@@ -201,6 +187,13 @@
       "chapter": 1,
       "entries": [
        {
+        "name": "Duncan",
+        "kind": "person",
+        "mentions": 27,
+        "total": 27,
+        "firstChapter": 1
+       },
+       {
         "name": "Mara",
         "kind": "person",
         "mentions": 14,
@@ -220,27 +213,6 @@
         "mentions": 12,
         "total": 12,
         "firstChapter": 1
-       },
-       {
-        "name": "Duncan",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho's",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
        }
       ],
       "behind": false
@@ -257,6 +229,13 @@
       "chapter": 1,
       "entries": [
        {
+        "name": "Duncan",
+        "kind": "person",
+        "mentions": 27,
+        "total": 27,
+        "firstChapter": 1
+       },
+       {
         "name": "Port Vale",
         "kind": "place",
         "mentions": 12,
@@ -268,27 +247,6 @@
         "kind": "person",
         "mentions": 10,
         "total": 14,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho's",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
         "firstChapter": 1
        },
        {
@@ -350,6 +308,17 @@
      "moments": [
       {
        "kind": "first",
+       "title": "First time we meet Duncan",
+       "quote": "Duncan Idaho met Duncan Idaho's sister.",
+       "href": "c2.xhtml",
+       "start": 99,
+       "end": 138,
+       "names": [
+        "Duncan"
+       ]
+      },
+      {
+       "kind": "first",
        "title": "First time we meet Mara",
        "quote": "Mara left the old iron key with Jory by the river.",
        "href": "c1.xhtml",
@@ -360,29 +329,14 @@
        ]
       },
       {
-       "kind": "first",
-       "title": "First time we meet Jory",
+       "kind": "together",
+       "title": "Mara and Jory",
        "quote": "Mara left the old iron key with Jory by the river.",
        "href": "c1.xhtml",
        "start": 1253,
        "end": 1303,
        "names": [
-        "Jory"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Port Vale and Mara and Duncan Idaho, together",
-       "quote": "They walked to Port Vale.",
-       "href": "c2.xhtml",
-       "start": 12,
-       "end": 37,
-       "names": [
-        "Port Vale",
         "Mara",
-        "Duncan Idaho",
-        "Duncan Idaho's",
-        "Duncan",
         "Jory"
        ]
       },
@@ -397,12 +351,9 @@
       }
      ],
      "met": [
+      "Duncan",
       "Mara",
-      "Jory",
-      "Port Vale",
-      "Duncan Idaho",
-      "Duncan Idaho's",
-      "Duncan"
+      "Jory"
      ],
      "notes": 1
     },
@@ -430,30 +381,11 @@
      "title": "Contents"
     },
     "people": [
-     "Mara",
-     "Jory",
      "Duncan",
-     "Duncan Idaho",
-     "Duncan Idaho's"
+     "Mara",
+     "Jory"
     ]
-   },
-   "sentences": [
-    {
-     "passage": 0,
-     "at": 0,
-     "sentence": "Contents"
-    },
-    {
-     "passage": 1,
-     "at": 3,
-     "sentence": "One"
-    },
-    {
-     "passage": 2,
-     "at": 3,
-     "sentence": "Two"
-    }
-   ]
+   }
   },
   {
    "sections": [
@@ -600,6 +532,13 @@
       "chapter": null,
       "entries": [
        {
+        "name": "Duncan",
+        "kind": "person",
+        "mentions": 6,
+        "total": 6,
+        "firstChapter": 1
+       },
+       {
         "name": "Mara",
         "kind": "person",
         "mentions": 6,
@@ -635,6 +574,13 @@
       "chapter": 1,
       "entries": [
        {
+        "name": "Duncan",
+        "kind": "person",
+        "mentions": 6,
+        "total": 6,
+        "firstChapter": 1
+       },
+       {
         "name": "Mara",
         "kind": "person",
         "mentions": 6,
@@ -669,6 +615,13 @@
       "scope": "page",
       "chapter": 1,
       "entries": [
+       {
+        "name": "Duncan",
+        "kind": "person",
+        "mentions": 6,
+        "total": 6,
+        "firstChapter": 1
+       },
        {
         "name": "Port Vale",
         "kind": "place",
@@ -753,28 +706,24 @@
       },
       {
        "kind": "first",
-       "title": "First time we meet Jory",
+       "title": "First time we meet Duncan",
+       "quote": "Duncan Idaho met Duncan Idaho's sister.",
+       "href": "c2.xhtml",
+       "start": 99,
+       "end": 138,
+       "names": [
+        "Duncan"
+       ]
+      },
+      {
+       "kind": "together",
+       "title": "Mara and Jory",
        "quote": "Mara left the old iron key with Jory by the river.",
        "href": "c1.xhtml",
        "start": 1253,
        "end": 1303,
        "names": [
-        "Jory"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Port Vale and Mara and Duncan Idaho, together",
-       "quote": "They walked to Port Vale.",
-       "href": "c2.xhtml",
-       "start": 12,
-       "end": 37,
-       "names": [
-        "Port Vale",
         "Mara",
-        "Duncan Idaho",
-        "Duncan Idaho's",
-        "Duncan",
         "Jory"
        ]
       },
@@ -790,11 +739,8 @@
      ],
      "met": [
       "Mara",
-      "Jory",
-      "Port Vale",
-      "Duncan Idaho",
-      "Duncan Idaho's",
-      "Duncan"
+      "Duncan",
+      "Jory"
      ],
      "notes": 1
     },
@@ -822,20 +768,11 @@
      "title": "Contents"
     },
     "people": [
-     "Mara",
-     "Jory",
      "Duncan",
-     "Duncan Idaho",
-     "Duncan Idaho's"
+     "Mara",
+     "Jory"
     ]
-   },
-   "sentences": [
-    {
-     "passage": 3,
-     "at": 5,
-     "sentence": "Chapter 1: The Quay"
-    }
-   ]
+   }
   },
   {
    "sections": [
@@ -998,8 +935,7 @@
     },
     "since": null,
     "people": []
-   },
-   "sentences": []
+   }
   },
   {
    "sections": [
@@ -1138,8 +1074,7 @@
     "current": null,
     "since": null,
     "people": []
-   },
-   "sentences": []
+   }
   },
   {
    "sections": [
@@ -1311,8 +1246,7 @@
     "current": null,
     "since": null,
     "people": []
-   },
-   "sentences": []
+   }
   },
   {
    "sections": [
@@ -1565,20 +1499,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
         "mentions": 3,
@@ -1626,20 +1546,6 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
         "mentions": 3,
@@ -1660,20 +1566,6 @@
       "scope": "page",
       "chapter": null,
       "entries": [
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "Van",
         "kind": "place",
@@ -1702,53 +1594,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Ada Lovelace",
-       "quote": "ÿ Ada Lovelace!",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 15,
-       "names": [
-        "Ada Lovelace"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Anne",
-       "quote": "Anne-Marie visited alright from to O’neil Élodie",
-       "href": "s0.xhtml",
-       "start": 16,
-       "end": 64,
-       "names": [
-        "Anne"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Duncan and Anne and Marie, together",
-       "quote": "Duncan!",
-       "href": "s0.xhtml",
-       "start": 591,
-       "end": 598,
-       "names": [
-        "Duncan",
-        "Anne",
-        "Marie",
-        "Ada Lovelace"
-       ]
-      }
-     ],
-     "met": [
-      "Ada Lovelace",
-      "Anne",
-      "Van",
-      "Marie",
-      "Ann Lee",
-      "Berg",
-      "Duncan"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -1774,36 +1621,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Ada Lovelace",
-     "Anne",
-     "Berg",
-     "Duncan",
-     "Marie"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 0,
-     "at": 76,
-     "sentence": "in kim MaR"
-    },
-    {
-     "passage": 7,
-     "at": 19,
-     "sentence": "Mara Mara-Jo Lovelace!"
-    },
-    {
-     "passage": 7,
-     "at": 131,
-     "sentence": "port…ÿk"
-    },
-    {
-     "passage": 6,
-     "at": 212,
-     "sentence": "Ölaf Élodie lantern Tobias Finch ÿ"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -2117,71 +1936,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 6,
-        "total": 6,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Kim İstanbul",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Marie",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Old Tobias Finch",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -2215,71 +1971,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 6,
-        "total": 6,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Kim İstanbul",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Marie",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Old Tobias Finch",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -2313,49 +2006,7 @@
         "firstChapter": 1
        },
        {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 1,
-        "total": 6,
-        "firstChapter": 1
-       },
-       {
-        "name": "Kim İstanbul",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
         "kind": "place",
         "mentions": 1,
         "total": 3,
@@ -2376,45 +2027,10 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 6,
-        "total": 6,
-        "firstChapter": 1
-       },
-       {
         "name": "Élodie",
         "kind": "place",
         "mentions": 6,
         "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Marie",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
         "firstChapter": 1
        },
        {
@@ -2429,34 +2045,6 @@
         "kind": "place",
         "mentions": 3,
         "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Kim İstanbul",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 1,
-        "total": 5,
         "firstChapter": 1
        }
       ],
@@ -2481,71 +2069,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 6,
-        "total": 6,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Kim İstanbul",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Marie",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Old Tobias Finch",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -2578,57 +2103,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Élodie",
-       "quote": "Anne-Marie alright…key the“Isle of Skye \" river vale in Élodie left Van der Berg: at of Σοφία: of ǅemal from to‘port O’Neil jory ?",
-       "href": "s1.xhtml",
-       "start": 10,
-       "end": 140,
-       "names": [
-        "Élodie"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Jean",
-       "quote": "Mara-Jo x_y May lantern'mara 𝐀lex  Jean de la Fontaine Anne-Marie Élodie",
-       "href": "s1.xhtml",
-       "start": 320,
-       "end": 393,
-       "names": [
-        "Jean"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Anne and Marie and Élodie, together",
-       "quote": "Anne-Marie alright…key the“Isle of Skye \" river vale in Élodie left Van der Berg: at of Σοφία: of ǅemal from to‘port O’Neil jory ?",
-       "href": "s1.xhtml",
-       "start": 10,
-       "end": 140,
-       "names": [
-        "Anne",
-        "Marie",
-        "Élodie",
-        "Van",
-        "Berg",
-        "Σοφία",
-        "Zoë"
-       ]
-      }
-     ],
-     "met": [
-      "Élodie",
-      "Jean",
-      "Ada Lovelace",
-      "Kim İstanbul",
-      "Anne",
-      "Marie",
-      "Duncan Idaho",
-      "Fontaine"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -2654,39 +2130,8 @@
      "to": 1,
      "title": "Rain\nin“é́ Ada Lovelace said'Still Ada Lovelace…May said Ad"
     },
-    "people": [
-     "Jean",
-     "Ada Lovelace",
-     "Anne",
-     "Duncan Idaho",
-     "Fontaine",
-     "Kim İstanbul",
-     "Marie",
-     "Berg"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 7,
-     "at": 135,
-     "sentence": "jory visited” in Old Tobias Finch to” Jory\tAnne-Marie Van der"
-    },
-    {
-     "passage": 1,
-     "at": 71,
-     "sentence": "theory \" to Kim İstanbul MaRa When quietly"
-    },
-    {
-     "passage": 5,
-     "at": 51,
-     "sentence": "quietly Mara-Jo Tobias Finch” ÿ He  skye left"
-    },
-    {
-     "passage": 5,
-     "at": 57,
-     "sentence": "quietly Mara-Jo Tobias Finch” ÿ He  skye left"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -2993,34 +2438,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Élodie",
         "kind": "place",
         "mentions": 4,
@@ -3028,29 +2445,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Mara",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -3070,34 +2466,6 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Élodie",
         "kind": "place",
         "mentions": 4,
@@ -3105,29 +2473,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Mara",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -3160,41 +2507,6 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Mara",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
         "mentions": 2,
@@ -3205,20 +2517,6 @@
         "name": "Élodie",
         "kind": "place",
         "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan",
-        "kind": "person",
-        "mentions": 1,
         "total": 4,
         "firstChapter": 1
        }
@@ -3237,34 +2535,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Élodie",
         "kind": "place",
         "mentions": 4,
@@ -3272,29 +2542,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Mara",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -3322,45 +2571,6 @@
      "chapter": 1,
      "moments": [
       {
-       "kind": "first",
-       "title": "First time we meet Duncan",
-       "quote": "Duncan key \" Still in Skye Monday theory well-known reached !",
-       "href": "s0.xhtml",
-       "start": 15,
-       "end": 76,
-       "names": [
-        "Duncan"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Berg",
-       "quote": "jory“near key to Van der Berg don't Zoë é́ kim— ÿ reached .",
-       "href": "s0.xhtml",
-       "start": 132,
-       "end": 191,
-       "names": [
-        "Berg"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "𝐀lex and Jean and Fontaine, together",
-       "quote": "𝐀lex key skye .",
-       "href": "s1.xhtml",
-       "start": 488,
-       "end": 504,
-       "names": [
-        "𝐀lex",
-        "Jean",
-        "Fontaine",
-        "Zoë",
-        "Van",
-        "Berg",
-        "Ölaf"
-       ]
-      },
-      {
        "kind": "note",
        "title": "You wrote: Short note 3",
        "quote": "ay theory well-known re",
@@ -3379,16 +2589,7 @@
        "names": []
       }
      ],
-     "met": [
-      "Duncan",
-      "Berg",
-      "Zoë",
-      "Élodie",
-      "Ada Lovelace",
-      "Mara",
-      "Van",
-      "𝐀lex"
-     ],
+     "met": [],
      "notes": 2
     },
     {
@@ -3414,39 +2615,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Ada Lovelace",
-     "Berg",
-     "Duncan",
-     "Zoë",
-     "Jean",
-     "Mara",
-     "𝐀lex",
-     "Anne"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 3,
-     "at": 188,
-     "sentence": "He in Anne-Marie Élodie of A‘naïve \" ÿ don't"
-    },
-    {
-     "passage": 0,
-     "at": 121,
-     "sentence": "Mara-Jo: to Zoë Monday‘O’Neil Vale Mara Isle"
-    },
-    {
-     "passage": 4,
-     "at": 99,
-     "sentence": "naïve…Old Tobias Finch Port Vale’ vale at jory Ölaf The Old Tobias Finch"
-    },
-    {
-     "passage": 1,
-     "at": 79,
-     "sentence": "in Old Tobias F"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -3667,8 +2837,7 @@
     "current": null,
     "since": null,
     "people": []
-   },
-   "sentences": []
+   }
   },
   {
    "sections": [
@@ -3850,14 +3019,7 @@
      "title": "MIXa road"
     },
     "people": []
-   },
-   "sentences": [
-    {
-     "passage": 1,
-     "at": 14,
-     "sentence": "walked \"Duncan"
-    }
-   ]
+   }
   },
   {
    "sections": [
@@ -4147,45 +3309,10 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 6,
-        "total": 6,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
         "mentions": 6,
         "total": 6,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Port Vale",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
         "firstChapter": 1
        }
       ],
@@ -4203,45 +3330,10 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 6,
-        "total": 6,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
         "mentions": 6,
         "total": 6,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Port Vale",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
         "firstChapter": 1
        }
       ],
@@ -4259,45 +3351,10 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 6,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 5,
-        "total": 6,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 4,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
-        "mentions": 4,
+        "mentions": 5,
         "total": 6,
-        "firstChapter": 1
-       },
-       {
-        "name": "Port Vale",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
         "firstChapter": 1
        }
       ],
@@ -4315,24 +3372,10 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 1,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
         "mentions": 1,
         "total": 6,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
         "firstChapter": 1
        }
       ],
@@ -4350,45 +3393,10 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 6,
-        "total": 6,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
         "mentions": 6,
         "total": 6,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Port Vale",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
         "firstChapter": 1
        }
       ],
@@ -4414,44 +3422,6 @@
      "chapter": 1,
      "moments": [
       {
-       "kind": "first",
-       "title": "First time we meet Jean",
-       "quote": "of well-known” from, Ann Lee said well-known Monday \" God Chapter reached Port Vale jory İstanbul\tto, Jean de la Fontaine \" Vale th",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 131,
-       "names": [
-        "Jean"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Fontaine",
-       "quote": "of well-known” from, Ann Lee said well-known Monday \" God Chapter reached Port Vale jory İstanbul\tto, Jean de la Fontaine \" Vale th",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 131,
-       "names": [
-        "Fontaine"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Van and Berg and Σοφία, together",
-       "quote": "ra O’Neil— to Van der Berg in in",
-       "href": "s0.xhtml",
-       "start": 433,
-       "end": 465,
-       "names": [
-        "Van",
-        "Berg",
-        "Σοφία",
-        "Port Vale",
-        "Jean",
-        "Fontaine"
-       ]
-      },
-      {
        "kind": "note",
        "title": "You wrote: A thought about the 😀 lantern A thought about the 😀 lantern A thought about th",
        "quote": "'t to Vale— jory mara Σοφία” Σοφία \" June well-knownin Van",
@@ -4461,16 +3431,7 @@
        "names": []
       }
      ],
-     "met": [
-      "Jean",
-      "Fontaine",
-      "Van",
-      "Berg",
-      "Port Vale",
-      "Σοφία",
-      "Ann Lee",
-      "Anne"
-     ],
+     "met": [],
      "notes": 1
     },
     {
@@ -4496,39 +3457,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Jean",
-     "Fontaine",
-     "Berg",
-     "Port Vale",
-     "Σοφία",
-     "Ann Lee",
-     "Anne",
-     "O’neil"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 5,
-     "at": 32,
-     "sentence": "ra O’Neil— to Van der Berg in in"
-    },
-    {
-     "passage": 2,
-     "at": 71,
-     "sentence": "theory jory near 𝐀lex jory th"
-    },
-    {
-     "passage": 2,
-     "at": 71,
-     "sentence": "theory jory near 𝐀lex jory th"
-    },
-    {
-     "passage": 4,
-     "at": 31,
-     "sentence": "May"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -4746,57 +3676,8 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Marie",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -4816,57 +3697,8 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Marie",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -4897,15 +3729,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Lovelace",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -4920,57 +3744,8 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Marie",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Van",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -4996,56 +3771,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Duncan Idaho",
-       "quote": "to Duncan quietly‘lantern ǅemal\tΣοφία Ann Lee key Ölaf‘.",
-       "href": "s0.xhtml",
-       "start": 77,
-       "end": 133,
-       "names": [
-        "Duncan Idaho"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Van",
-       "quote": "ÿ ÿ to Mara Old Tobias Finch well-knownx_y Van der Berg Ann Lee’ .",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 67,
-       "names": [
-        "Van"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Van and Berg and İstanbul, together",
-       "quote": "June reached to Van der Berg .",
-       "href": "s0.xhtml",
-       "start": 720,
-       "end": 750,
-       "names": [
-        "Van",
-        "Berg",
-        "İstanbul",
-        "Anne",
-        "Marie",
-        "Old Tobias Finch"
-       ]
-      }
-     ],
-     "met": [
-      "Duncan Idaho",
-      "Van",
-      "Isle of Skye",
-      "Lovelace",
-      "İstanbul",
-      "Old Tobias Finch",
-      "Anne",
-      "Marie"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -5071,39 +3798,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Duncan Idaho",
-     "Anne",
-     "Isle of Skye",
-     "Lovelace",
-     "Marie",
-     "Old Tobias Finch",
-     "İstanbul",
-     "Berg"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 6,
-     "at": 86,
-     "sentence": "Isle of Skye𝐀lex key in Vale from…𝐀lex \" to Jean de la Fontaine” 42 said“jory\twalked’ visited ."
-    },
-    {
-     "passage": 1,
-     "at": 64,
-     "sentence": ""
-    },
-    {
-     "passage": 0,
-     "at": 67,
-     "sentence": ""
-    },
-    {
-     "passage": 1,
-     "at": 33,
-     "sentence": "to Duncan quietly‘lantern ǅemal\tΣοφία Ann Lee key Ölaf‘."
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -5310,42 +4006,6 @@
      "chapter": 1,
      "moments": [
       {
-       "kind": "first",
-       "title": "First time we meet Van",
-       "quote": "quietly of Van der Berg port‘jory key theory .",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 46,
-       "names": [
-        "Van"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Berg",
-       "quote": "quietly of Van der Berg port‘jory key theory .",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 46,
-       "names": [
-        "Berg"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Jean and Fontaine and Van, together",
-       "quote": "Ölaf Élodie river— jory theory Jean de la Fontaine port Tobias Finch alright Duncan .",
-       "href": "s0.xhtml",
-       "start": 120,
-       "end": 205,
-       "names": [
-        "Jean",
-        "Fontaine",
-        "Van",
-        "Berg"
-       ]
-      },
-      {
        "kind": "note",
        "title": "You wrote: Short note 8",
        "quote": "Ann Lee lan",
@@ -5355,15 +4015,7 @@
        "names": []
       }
      ],
-     "met": [
-      "Van",
-      "Berg",
-      "O’neil",
-      "Ann Lee",
-      "Jean",
-      "Fontaine",
-      "𝐀lex"
-     ],
+     "met": [],
      "notes": 1
     },
     {
@@ -5389,21 +4041,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Berg",
-     "Fontaine",
-     "Jean",
-     "O’neil",
-     "Van"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 2,
-     "at": 139,
-     "sentence": "visited kim"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -5585,19 +4224,7 @@
      "title": "Tobias Finch'near \"to Ölaf Port Vale ?"
     },
     "people": []
-   },
-   "sentences": [
-    {
-     "passage": 1,
-     "at": 13,
-     "sentence": "Vale é́"
-    },
-    {
-     "passage": 1,
-     "at": 13,
-     "sentence": "Vale é́"
-    }
-   ]
+   }
   },
   {
    "sections": [
@@ -5922,34 +4549,6 @@
         "firstChapter": 1
        },
        {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "𝐀lex",
         "kind": "place",
         "mentions": 3,
@@ -5978,37 +4577,9 @@
         "firstChapter": 1
        },
        {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 4,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "𝐀lex",
         "kind": "place",
         "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 1,
         "total": 3,
         "firstChapter": 1
        }
@@ -6025,36 +4596,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": 2,
-      "entries": [
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 1,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -6067,36 +4609,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": 2,
-      "entries": [
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 1,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -6115,34 +4628,6 @@
         "kind": "place",
         "mentions": 7,
         "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        },
        {
@@ -6175,43 +4660,6 @@
      "chapter": 1,
      "moments": [
       {
-       "kind": "first",
-       "title": "First time we meet Duncan Idaho",
-       "quote": "walked O’neil near Duncan port Isle of Skye A He 42 visited \".",
-       "href": "s0.xhtml",
-       "start": 69,
-       "end": 131,
-       "names": [
-        "Duncan Idaho"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Isle of Skye",
-       "quote": "walked O’neil near Duncan port Isle of Skye A He 42 visited \".",
-       "href": "s0.xhtml",
-       "start": 69,
-       "end": 131,
-       "names": [
-        "Isle of Skye"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Jo and Anne and Duncan Idaho, together",
-       "quote": "O’neil Lovelace well-known  Mara-Jo— Anne-Marie Still ÿ at alright .",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 68,
-       "names": [
-        "Jo",
-        "Anne",
-        "Duncan Idaho",
-        "Isle of Skye",
-        "Van"
-       ]
-      },
-      {
        "kind": "note",
        "title": "You wrote: Short note 7",
        "quote": "l-known mara",
@@ -6230,53 +4678,13 @@
        "names": []
       }
      ],
-     "met": [
-      "Duncan Idaho",
-      "Isle of Skye",
-      "Jo",
-      "İstanbul",
-      "𝐀lex",
-      "Fontaine",
-      "Anne",
-      "Van"
-     ],
+     "met": [],
      "notes": 2
     },
     {
      "chapter": 2,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Zoë",
-       "quote": "naïve \"The visited 42 \" Zoë ÿ'Jean de la Fontaine naïve left.",
-       "href": "s1.xhtml",
-       "start": 126,
-       "end": 187,
-       "names": [
-        "Zoë"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Isle of Skye and Old Tobias Finch and Jean, together",
-       "quote": "y Isle of Skye‘in Old Tobias Finch quietly Jean de la Fontaine !",
-       "href": "s1.xhtml",
-       "start": 61,
-       "end": 125,
-       "names": [
-        "Isle of Skye",
-        "Old Tobias Finch",
-        "Jean",
-        "Fontaine",
-        "Zoë",
-        "İstanbul",
-        "Jo"
-       ]
-      }
-     ],
-     "met": [
-      "Zoë"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -6303,39 +4711,8 @@
      "to": 2,
      "title": "12\n\nquietly June kim kim ÿ ?"
     },
-    "people": [
-     "Isle of Skye",
-     "Jo",
-     "İstanbul",
-     "Fontaine",
-     "Anne",
-     "Berg",
-     "Jean",
-     "Lovelace"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 4,
-     "at": 100,
-     "sentence": "ell-known mara 42 the visited” Mara’ in Duncan \" vale kim visited Duncan Idaho \" O’neil Next“in 𝐀lex'Duncan  Old Tobias Finch in Duncan“said!"
-    },
-    {
-     "passage": 5,
-     "at": 29,
-     "sentence": "t don't“lantern visited God D"
-    },
-    {
-     "passage": 1,
-     "at": 156,
-     "sentence": "Jory vale Isle of Skye to: jory walked—"
-    },
-    {
-     "passage": 6,
-     "at": 70,
-     "sentence": "Kim The l"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -6575,27 +4952,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "İstanbul",
         "kind": "place",
         "mentions": 3,
@@ -6656,27 +5012,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "İstanbul",
         "kind": "place",
         "mentions": 3,
@@ -6704,53 +5039,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Duncan Idaho",
-       "quote": "When of at Jean de la Fontaine skye 42“\" x_y Duncan 42 Ann Lee\tskye at said, said to Lovelace Lovelace quietly theory Next vale\tnear from",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 137,
-       "names": [
-        "Duncan Idaho"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Old Tobias Finch",
-       "quote": "Mara at \"Old Tobias Finch left",
-       "href": "s0.xhtml",
-       "start": 139,
-       "end": 169,
-       "names": [
-        "Old Tobias Finch"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Duncan Idaho and Ann Lee and Old Tobias Finch, together",
-       "quote": "When of at Jean de la Fontaine skye 42“\" x_y Duncan 42 Ann Lee\tskye at said, said to Lovelace Lovelace quietly theory Next vale\tnear from",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 137,
-       "names": [
-        "Duncan Idaho",
-        "Ann Lee",
-        "Old Tobias Finch",
-        "İstanbul"
-       ]
-      }
-     ],
-     "met": [
-      "Duncan Idaho",
-      "Old Tobias Finch",
-      "İstanbul",
-      "Tobias Finch",
-      "Ann Lee",
-      "Ölaf",
-      "Port Vale"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -6776,36 +5066,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Duncan Idaho",
-     "Old Tobias Finch",
-     "Tobias Finch",
-     "Ann Lee",
-     "Ölaf"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 1,
-     "at": 168,
-     "sentence": "mara\t\" skye ǅemal to İstanbul p"
-    },
-    {
-     "passage": 0,
-     "at": 191,
-     "sentence": "naïve from İstanbul sk"
-    },
-    {
-     "passage": 7,
-     "at": 76,
-     "sentence": "bul Mara the Ann Lee 𝐀lex, 42 ǅemal key Tobias Finch to Mara \" kim near lef"
-    },
-    {
-     "passage": 1,
-     "at": 168,
-     "sentence": "mara\t\" skye ǅemal to İstanbul p"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -6980,17 +5242,6 @@
      "chapter": 1,
      "moments": [
       {
-       "kind": "first",
-       "title": "First time we meet Lovelace",
-       "quote": " Σοφία Lovelace in Duncan river” theory  The The O’Neil visited to’ O’Neil\tin Élodie the\tMara June Old Tobias Finch in Lovelace \" theory ǅemal— ÿ .",
-       "href": "s0.xhtml",
-       "start": 79,
-       "end": 226,
-       "names": [
-        "Lovelace"
-       ]
-      },
-      {
        "kind": "note",
        "title": "You highlighted this",
        "quote": "n river” theory  The The O’Neil visited to’ O’Neil\tin Élodi",
@@ -7000,9 +5251,7 @@
        "names": []
       }
      ],
-     "met": [
-      "Lovelace"
-     ],
+     "met": [],
      "notes": 1
     },
     {
@@ -7028,22 +5277,8 @@
      "to": 1,
      "title": "The Crossing"
     },
-    "people": [
-     "Lovelace"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 2,
-     "at": 187,
-     "sentence": "skye to vale alright in Anne-Marie Van der Berg reached‘O’neil at in x_y Skye ."
-    },
-    {
-     "passage": 1,
-     "at": 51,
-     "sentence": "skye to Duncan Idaho key Vale é́ in Port Vale naïve"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -7271,22 +5506,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Élodie",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -7312,15 +5532,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -7346,22 +5558,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Élodie",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -7382,54 +5579,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Ada Lovelace",
-       "quote": "Ada Lovelace\tjory, at",
-       "href": "s0.xhtml",
-       "start": 106,
-       "end": 127,
-       "names": [
-        "Ada Lovelace"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Élodie",
-       "quote": "Kim to Élodie key the 𝐀lex naïve at!",
-       "href": "s0.xhtml",
-       "start": 158,
-       "end": 195,
-       "names": [
-        "Élodie"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Ölaf and Anne and Ada Lovelace, together",
-       "quote": "Monday Ölaf mara When, Anne-Marie.",
-       "href": "s0.xhtml",
-       "start": 234,
-       "end": 268,
-       "names": [
-        "Ölaf",
-        "Anne",
-        "Ada Lovelace",
-        "Van"
-       ]
-      }
-     ],
-     "met": [
-      "Ada Lovelace",
-      "Élodie",
-      "Port Vale",
-      "Jean",
-      "Van",
-      "Σοφία",
-      "Ölaf",
-      "Anne"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -7455,39 +5606,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Ada Lovelace",
-     "Élodie",
-     "Ann Lee",
-     "Anne",
-     "Duncan Idaho",
-     "Jean",
-     "Jo",
-     "O’neil"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 6,
-     "at": 89,
-     "sentence": "Next theory“Skye of Mara-Jo: in İstanbul vale Jean de la Fontaine \" key é́ vale"
-    },
-    {
-     "passage": 7,
-     "at": 56,
-     "sentence": ""
-    },
-    {
-     "passage": 7,
-     "at": 47,
-     "sentence": "don't said \" Élodie İstanbul\talright mara Jory alright ."
-    },
-    {
-     "passage": 7,
-     "at": 56,
-     "sentence": ""
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -7777,19 +5897,7 @@
     },
     "since": null,
     "people": []
-   },
-   "sentences": [
-    {
-     "passage": 0,
-     "at": 94,
-     "sentence": "said to Old Tobias Finch Duncan lantern said Duncan Vale"
-    },
-    {
-     "passage": 0,
-     "at": 94,
-     "sentence": "said to Old Tobias Finch Duncan lantern said Duncan Vale"
-    }
-   ]
+   }
   },
   {
    "sections": [
@@ -8088,34 +6196,6 @@
         "firstChapter": 1
        },
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Élodie",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Old Tobias Finch",
         "kind": "place",
         "mentions": 3,
@@ -8132,13 +6212,6 @@
        {
         "name": "Tobias Finch",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ölaf",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -8179,20 +6252,6 @@
         "firstChapter": 1
        },
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 5,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Old Tobias Finch",
         "kind": "place",
         "mentions": 3,
@@ -8209,13 +6268,6 @@
        {
         "name": "Tobias Finch",
         "kind": "place",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ölaf",
-        "kind": "person",
         "mentions": 1,
         "total": 3,
         "firstChapter": 1
@@ -8275,34 +6327,6 @@
         "firstChapter": 1
        },
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Élodie",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Old Tobias Finch",
         "kind": "place",
         "mentions": 3,
@@ -8319,13 +6343,6 @@
        {
         "name": "Tobias Finch",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ölaf",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -8367,52 +6384,6 @@
      "chapter": 1,
      "moments": [
       {
-       "kind": "first",
-       "title": "First time we meet Duncan Idaho",
-       "quote": "skye Next‘x_y theory Duncan!",
-       "href": "s0.xhtml",
-       "start": 255,
-       "end": 283,
-       "names": [
-        "Duncan Idaho"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Ada Lovelace",
-       "quote": "kim from to port 42 Still to Ada Lovelace visited Ada Lovelace .",
-       "href": "s0.xhtml",
-       "start": 585,
-       "end": 649,
-       "names": [
-        "Ada Lovelace"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "İstanbul and Isle of Skye and Élodie, together",
-       "quote": "at at İstanbul in Isle of Skye“Élodie in Van der BergJune mara Jory theory Ölaf !",
-       "href": "s0.xhtml",
-       "start": 172,
-       "end": 254,
-       "names": [
-        "İstanbul",
-        "Isle of Skye",
-        "Élodie",
-        "Van",
-        "Ölaf",
-        "Duncan Idaho",
-        "Anne",
-        "Marie",
-        "Jo",
-        "Tobias Finch",
-        "𝐀lex",
-        "Zoë",
-        "Jean",
-        "Fontaine"
-       ]
-      },
-      {
        "kind": "note",
        "title": "You wrote: A thought about the 😀 lantern A thought about the 😀 lantern A thought about th",
        "quote": "Jory the",
@@ -8422,52 +6393,13 @@
        "names": []
       }
      ],
-     "met": [
-      "Duncan Idaho",
-      "Ada Lovelace",
-      "Élodie",
-      "Isle of Skye",
-      "Tobias Finch",
-      "İstanbul",
-      "Ölaf",
-      "𝐀lex"
-     ],
+     "met": [],
      "notes": 1
     },
     {
      "chapter": 2,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Old Tobias Finch",
-       "quote": "Isle of Skye walked Skye Vale…in Port Vale ǅemal said mara Ölaf \" mara reached in İstanbul port of Ada Lovelace in Ada Lovelace Mara  Old Tobias Finch .",
-       "href": "s1.xhtml",
-       "start": 90,
-       "end": 242,
-       "names": [
-        "Old Tobias Finch"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Isle of Skye and Port Vale and Ölaf, together",
-       "quote": "Isle of Skye walked Skye Vale…in Port Vale ǅemal said mara Ölaf \" mara reached in İstanbul port of Ada Lovelace in Ada Lovelace Mara  Old Tobias Finch .",
-       "href": "s1.xhtml",
-       "start": 90,
-       "end": 242,
-       "names": [
-        "Isle of Skye",
-        "Port Vale",
-        "Ölaf",
-        "İstanbul",
-        "Ada Lovelace",
-        "Old Tobias Finch"
-       ]
-      }
-     ],
-     "met": [
-      "Old Tobias Finch"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -8494,39 +6426,8 @@
      "to": 2,
      "title": ""
     },
-    "people": [
-     "Duncan Idaho",
-     "Isle of Skye",
-     "Élodie",
-     "Fontaine",
-     "Ölaf",
-     "Anne",
-     "Jean",
-     "Jo"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 1,
-     "at": 66,
-     "sentence": "Old Tobias Finch Tobias Finch  MaRa‘to Tobias Finch to İstanbul mara Élodie ?"
-    },
-    {
-     "passage": 2,
-     "at": 17,
-     "sentence": ""
-    },
-    {
-     "passage": 4,
-     "at": 115,
-     "sentence": "Anne-Marie \" The kim Mara-Jo ÿ Tobias Finch…vale at‘in 𝐀lex\tZoë ."
-    },
-    {
-     "passage": 0,
-     "at": 8,
-     "sentence": "Part One"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -8706,46 +6607,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet O’neil",
-       "quote": "theory O’Neil in O’neil theory theory Kim…to Anne-Marie Mara-Jo Ada Lovelace Σοφία river .",
-       "href": "s0.xhtml",
-       "start": 84,
-       "end": 174,
-       "names": [
-        "O’neil"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Kim",
-       "quote": "theory O’Neil in O’neil theory theory Kim…to Anne-Marie Mara-Jo Ada Lovelace Σοφία river .",
-       "href": "s0.xhtml",
-       "start": 84,
-       "end": 174,
-       "names": [
-        "Kim"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "O’neil and Kim",
-       "quote": "theory O’Neil in O’neil theory theory Kim…to Anne-Marie Mara-Jo Ada Lovelace Σοφία river .",
-       "href": "s0.xhtml",
-       "start": 84,
-       "end": 174,
-       "names": [
-        "O’neil",
-        "Kim"
-       ]
-      }
-     ],
-     "met": [
-      "O’neil",
-      "Kim"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -8771,17 +6634,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Kim"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 0,
-     "at": 83,
-     "sentence": ""
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -8927,27 +6781,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Jean",
         "kind": "place",
         "mentions": 3,
@@ -8975,27 +6808,6 @@
       "scope": "chapter",
       "chapter": 1,
       "entries": [
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "Jean",
         "kind": "place",
@@ -9038,20 +6850,6 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Tobias Finch",
         "kind": "place",
         "mentions": 3,
@@ -9062,13 +6860,6 @@
         "name": "Jean",
         "kind": "place",
         "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 1,
         "total": 3,
         "firstChapter": 1
        }
@@ -9086,27 +6877,6 @@
       "scope": "page",
       "chapter": null,
       "entries": [
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Anne",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "Jean",
         "kind": "place",
@@ -9142,55 +6912,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Fontaine",
-       "quote": "key in Anne-Marie river jory‘O’neil'the left to Jean de la Fontaine?",
-       "href": "s1.xhtml",
-       "start": 40,
-       "end": 108,
-       "names": [
-        "Fontaine"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Anne",
-       "quote": "key in Anne-Marie river jory‘O’neil'the left to Jean de la Fontaine?",
-       "href": "s1.xhtml",
-       "start": 40,
-       "end": 108,
-       "names": [
-        "Anne"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Anne and Marie and Jean, together",
-       "quote": "key in Anne-Marie river jory‘O’neil'the left to Jean de la Fontaine?",
-       "href": "s1.xhtml",
-       "start": 40,
-       "end": 108,
-       "names": [
-        "Anne",
-        "Marie",
-        "Jean",
-        "Fontaine",
-        "Σοφία"
-       ]
-      }
-     ],
-     "met": [
-      "Fontaine",
-      "Anne",
-      "Jean",
-      "Ada Lovelace",
-      "Tobias Finch",
-      "Marie",
-      "Σοφία",
-      "Zoë"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -9212,38 +6935,8 @@
      "title": null
     },
     "since": null,
-    "people": [
-     "Fontaine",
-     "Ada Lovelace",
-     "Anne",
-     "Jo",
-     "Marie",
-     "Ölaf",
-     "Σοφία"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 3,
-     "at": 62,
-     "sentence": ""
-    },
-    {
-     "passage": 3,
-     "at": 62,
-     "sentence": ""
-    },
-    {
-     "passage": 2,
-     "at": 30,
-     "sentence": "key in Anne-Marie river jory‘O’neil'the left to Jean de la Fontaine?"
-    },
-    {
-     "passage": 2,
-     "at": 128,
-     "sentence": "in Σοφία walked Anne-Marie İstanbul Anne-Marie?"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -9459,34 +7152,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Old Tobias Finch",
         "kind": "place",
         "mentions": 3,
@@ -9508,34 +7173,6 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Old Tobias Finch",
         "kind": "place",
         "mentions": 3,
@@ -9556,34 +7193,6 @@
       "scope": "page",
       "chapter": 1,
       "entries": [
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "Old Tobias Finch",
         "kind": "place",
@@ -9619,34 +7228,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Old Tobias Finch",
         "kind": "place",
         "mentions": 3,
@@ -9674,54 +7255,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Berg",
-       "quote": "reached İstanbul He Van der Berg to“O’Neil river İstanbul Jean de la Fontaine é́ alright ?",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 90,
-       "names": [
-        "Berg"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Jo",
-       "quote": "Van der Berg kim Kim near in Mara-Jo, Port Vale Anne-Marie Port Vale Duncan Idaho theory.",
-       "href": "s0.xhtml",
-       "start": 250,
-       "end": 339,
-       "names": [
-        "Jo"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Jo and Jean and Fontaine, together",
-       "quote": "42 Ölaf Mara-Jo river MaRa of .",
-       "href": "s0.xhtml",
-       "start": 417,
-       "end": 448,
-       "names": [
-        "Jo",
-        "Jean",
-        "Fontaine",
-        "Marie"
-       ]
-      }
-     ],
-     "met": [
-      "Berg",
-      "Jo",
-      "Ada Lovelace",
-      "Old Tobias Finch",
-      "Isle of Skye",
-      "Fontaine",
-      "Jean",
-      "Marie"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -9747,38 +7282,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Ada Lovelace",
-     "Berg",
-     "Isle of Skye",
-     "Jo",
-     "Fontaine",
-     "Jean",
-     "Marie"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 5,
-     "at": 129,
-     "sentence": "visited\tvisited J"
-    },
-    {
-     "passage": 1,
-     "at": 37,
-     "sentence": "Duncan Th"
-    },
-    {
-     "passage": 0,
-     "at": 181,
-     "sentence": "MaRa \"Jean"
-    },
-    {
-     "passage": 2,
-     "at": 157,
-     "sentence": "O’neil Lovelace kim theory to r"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -9936,8 +7441,7 @@
      "title": null
     },
     "people": []
-   },
-   "sentences": []
+   }
   },
   {
    "sections": [
@@ -10294,20 +7798,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
         "name": "Isle of Skye",
         "kind": "place",
         "mentions": 5,
@@ -10315,43 +7805,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Ann Lee",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -10378,59 +7833,10 @@
       "chapter": 2,
       "entries": [
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 3,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 3,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
         "name": "Isle of Skye",
         "kind": "place",
         "mentions": 2,
         "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Lovelace",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
         "firstChapter": 1
        }
       ],
@@ -10448,45 +7854,10 @@
       "chapter": 2,
       "entries": [
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 2,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 2,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Isle of Skye",
         "kind": "place",
         "mentions": 1,
         "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
         "firstChapter": 1
        }
       ],
@@ -10517,20 +7888,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
         "name": "Isle of Skye",
         "kind": "place",
         "mentions": 5,
@@ -10538,43 +7895,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Ann Lee",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -10607,103 +7929,14 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Duncan Idaho",
-       "quote": "in Anne-Marie‘Monday: skye— Van der Berg left A MaRa Duncan Idaho \"𝐀lex .",
-       "href": "s0.xhtml",
-       "start": 46,
-       "end": 120,
-       "names": [
-        "Duncan Idaho"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Jo",
-       "quote": "God skye God reached Mara-Jo",
-       "href": "s0.xhtml",
-       "start": 613,
-       "end": 641,
-       "names": [
-        "Jo"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Duncan Idaho and 𝐀lex and Jean, together",
-       "quote": "ncan Idaho ǅemal 𝐀lex…alright’ !",
-       "href": "s0.xhtml",
-       "start": 718,
-       "end": 751,
-       "names": [
-        "Duncan Idaho",
-        "𝐀lex",
-        "Jean",
-        "Fontaine",
-        "Jo",
-        "Isle of Skye",
-        "Zoë"
-       ]
-      }
-     ],
-     "met": [
-      "Duncan Idaho",
-      "Jo",
-      "Isle of Skye",
-      "Jean",
-      "Van",
-      "𝐀lex",
-      "Lovelace",
-      "Berg"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
      "chapter": 2,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet İstanbul",
-       "quote": "don't to İstanbul theory\tDunca",
-       "href": "s1.xhtml",
-       "start": 384,
-       "end": 414,
-       "names": [
-        "İstanbul"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Σοφία",
-       "quote": "x_y June Mara God 42 Σοφία ?",
-       "href": "s1.xhtml",
-       "start": 467,
-       "end": 495,
-       "names": [
-        "Σοφία"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Isle of Skye and 𝐀lex and Duncan Idaho, together",
-       "quote": "in Isle of Skye don't— of said 𝐀lex: mara to Duncan !",
-       "href": "s1.xhtml",
-       "start": 306,
-       "end": 360,
-       "names": [
-        "Isle of Skye",
-        "𝐀lex",
-        "Duncan Idaho",
-        "İstanbul"
-       ]
-      }
-     ],
-     "met": [
-      "İstanbul",
-      "Σοφία"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -10730,39 +7963,8 @@
      "to": 2,
      "title": null
     },
-    "people": [
-     "Duncan Idaho",
-     "Jo",
-     "Jean",
-     "Lovelace",
-     "Van",
-     "𝐀lex",
-     "Berg",
-     "Fontaine"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 7,
-     "at": 208,
-     "sentence": ""
-    },
-    {
-     "passage": 3,
-     "at": 95,
-     "sentence": "naïve The He Is"
-    },
-    {
-     "passage": 1,
-     "at": 142,
-     "sentence": "May kim theory'in MaRa” near’ in at \" O’Neil 42 x_y O’neil Tobias F"
-    },
-    {
-     "passage": 7,
-     "at": 163,
-     "sentence": "Still Vale skye in Isle of Skye don't Mara-Jo  ."
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -10915,46 +8117,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Mara",
-       "quote": "to Mara-Jo’ Kim x_y in O’neil Élodie to Ölaf jory‘Kim  to Mara-Jo in Zoë visited ǅemal kim lantern to 𝐀lex İstanbul’ Van der Berg‘left in Mara-Jo 42 near .",
-       "href": "s0.xhtml",
-       "start": 11,
-       "end": 167,
-       "names": [
-        "Mara"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Jo",
-       "quote": "to Mara-Jo’ Kim x_y in O’neil Élodie to Ölaf jory‘Kim  to Mara-Jo in Zoë visited ǅemal kim lantern to 𝐀lex İstanbul’ Van der Berg‘left in Mara-Jo 42 near .",
-       "href": "s0.xhtml",
-       "start": 11,
-       "end": 167,
-       "names": [
-        "Jo"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Mara and Jo",
-       "quote": "to Mara-Jo’ Kim x_y in O’neil Élodie to Ölaf jory‘Kim  to Mara-Jo in Zoë visited ǅemal kim lantern to 𝐀lex İstanbul’ Van der Berg‘left in Mara-Jo 42 near .",
-       "href": "s0.xhtml",
-       "start": 11,
-       "end": 167,
-       "names": [
-        "Mara",
-        "Jo"
-       ]
-      }
-     ],
-     "met": [
-      "Mara",
-      "Jo"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -10980,22 +8144,8 @@
      "to": 1,
      "title": "Seven"
     },
-    "people": [
-     "Jo"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 0,
-     "at": 9,
-     "sentence": "7 - Seven"
-    },
-    {
-     "passage": 1,
-     "at": 26,
-     "sentence": "to Mara-Jo’ Kim x_y in O’neil Élodie to Ölaf jory‘Kim  to Mara-Jo in Zoë visited ǅemal kim lantern to 𝐀lex İstanbul’ Van der Berg‘left in Mara-Jo 42 near ."
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -11188,24 +8338,7 @@
      "title": null
     },
     "people": []
-   },
-   "sentences": [
-    {
-     "passage": 0,
-     "at": 72,
-     "sentence": "vale Port Vale kim \" ÿ Ölaf Zoë mara reached“\" in Old Tobias Finch A kim"
-    },
-    {
-     "passage": 1,
-     "at": 81,
-     "sentence": "ǅemal’ Ann Lee in Skye naïve O’neil Σοφία\tnaïve Jory'theory visited to Mara…Still"
-    },
-    {
-     "passage": 1,
-     "at": 47,
-     "sentence": "ǅemal’ Ann Lee in Skye naïve O’neil Σοφία\tnaïve Jory'theory visited to Mara…Still"
-    }
-   ]
+   }
   },
   {
    "sections": [
@@ -11348,22 +8481,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Fontaine",
-       "quote": "ǅemal é́ to Jean de la Fontaine to Port Vale Jean de la Fontaine !",
-       "href": "s0.xhtml",
-       "start": 9,
-       "end": 75,
-       "names": [
-        "Fontaine"
-       ]
-      }
-     ],
-     "met": [
-      "Fontaine"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -11389,32 +8508,8 @@
      "to": 1,
      "title": "Roman"
     },
-    "people": [
-     "Fontaine"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 1,
-     "at": 193,
-     "sentence": ""
-    },
-    {
-     "passage": 1,
-     "at": 193,
-     "sentence": ""
-    },
-    {
-     "passage": 3,
-     "at": 43,
-     "sentence": " skye Ölaf near \" Tobias Finch from \"alrig"
-    },
-    {
-     "passage": 1,
-     "at": 162,
-     "sentence": "theory mara walked“river quietly The Isle of Skye well-known walked x_y Mara-Jo ."
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -11653,14 +8748,7 @@
      "title": "MaRa key well-known Ada"
     },
     "people": []
-   },
-   "sentences": [
-    {
-     "passage": 0,
-     "at": 23,
-     "sentence": "MaRa key well-known Ada"
-    }
-   ]
+   }
   },
   {
    "sections": [
@@ -11838,15 +8926,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Kim",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11859,15 +8939,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Kim",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11893,15 +8965,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Kim",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11914,15 +8978,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Kim",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11943,50 +8999,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Kim",
-       "quote": "Mara-Jo‘river Kim O’Neil to Isle of Skye Van der Be",
-       "href": "s0.xhtml",
-       "start": 60,
-       "end": 111,
-       "names": [
-        "Kim"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Mara",
-       "quote": "Mara-Jo‘river Kim O’Neil to Isle of Skye Van der Be",
-       "href": "s0.xhtml",
-       "start": 60,
-       "end": 111,
-       "names": [
-        "Mara"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Skye and Kim and Mara, together",
-       "quote": "g Skye ǅemal alright Tobias Finch .",
-       "href": "s0.xhtml",
-       "start": 112,
-       "end": 147,
-       "names": [
-        "Skye",
-        "Kim",
-        "Mara",
-        "Ann Lee"
-       ]
-      }
-     ],
-     "met": [
-      "Kim",
-      "Mara",
-      "Skye",
-      "Ann Lee"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -12012,14 +9026,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Kim",
-     "Ann Lee",
-     "Mara",
-     "Skye"
-    ]
-   },
-   "sentences": []
+    "people": []
+   }
   },
   {
    "sections": [
@@ -12177,13 +9185,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Port Vale",
         "kind": "place",
         "mentions": 3,
@@ -12204,13 +9205,6 @@
       "scope": "chapter",
       "chapter": 1,
       "entries": [
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
        {
         "name": "Port Vale",
         "kind": "place",
@@ -12246,13 +9240,6 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Port Vale",
         "kind": "place",
         "mentions": 1,
@@ -12273,13 +9260,6 @@
       "scope": "page",
       "chapter": null,
       "entries": [
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
        {
         "name": "Port Vale",
         "kind": "place",
@@ -12308,49 +9288,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Old Tobias Finch",
-       "quote": "walked kim‘to Isle of Skyereached Zoë visited Old Tobias Finch !",
-       "href": "s0.xhtml",
-       "start": 76,
-       "end": 141,
-       "names": [
-        "Old Tobias Finch"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Port Vale",
-       "quote": "Anne-Marie walked to Port Vale lantern the June Isle of Skye ÿ naïve !",
-       "href": "s0.xhtml",
-       "start": 142,
-       "end": 212,
-       "names": [
-        "Port Vale"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Old Tobias Finch and Port Vale and Skye",
-       "quote": "Old Tobias Finch 42 God ǅemal in Old Tobias Finch !",
-       "href": "s1.xhtml",
-       "start": 46,
-       "end": 97,
-       "names": [
-        "Old Tobias Finch",
-        "Port Vale",
-        "Skye"
-       ]
-      }
-     ],
-     "met": [
-      "Old Tobias Finch",
-      "Port Vale",
-      "Van",
-      "Skye"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -12376,34 +9315,8 @@
      "to": 1,
      "title": "maravisited jory Kim river God 𝐀lex. ?"
     },
-    "people": [
-     "Old Tobias Finch",
-     "Skye",
-     "Van"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 1,
-     "at": 34,
-     "sentence": ""
-    },
-    {
-     "passage": 3,
-     "at": 12,
-     "sentence": ""
-    },
-    {
-     "passage": 7,
-     "at": 49,
-     "sentence": ""
-    },
-    {
-     "passage": 2,
-     "at": 56,
-     "sentence": "walked kim‘to Isle of Skyereached Zoë visited Old Tobias Finch !"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -12658,22 +9571,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -12686,22 +9584,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -12727,22 +9610,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -12755,22 +9623,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -12791,50 +9644,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Tobias Finch",
-       "quote": "Tobias Finch'O’neil key",
-       "href": "s0.xhtml",
-       "start": 111,
-       "end": 134,
-       "names": [
-        "Tobias Finch"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Van",
-       "quote": "Van der Berg Chapter\tto Van der Berg O’Neil .",
-       "href": "s0.xhtml",
-       "start": 449,
-       "end": 494,
-       "names": [
-        "Van"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "İstanbul and Fontaine and Tobias Finch",
-       "quote": "near to İstanbul \"Jean de la Fontaine in İstanbul\tthe \" in Jory Duncan Idaho'İstanbul jory alright O’Neil ?",
-       "href": "s0.xhtml",
-       "start": 3,
-       "end": 110,
-       "names": [
-        "İstanbul",
-        "Fontaine",
-        "Tobias Finch"
-       ]
-      }
-     ],
-     "met": [
-      "Tobias Finch",
-      "Van",
-      "İstanbul",
-      "Fontaine",
-      "Berg"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -12856,35 +9667,8 @@
      "title": null
     },
     "since": null,
-    "people": [
-     "Tobias Finch",
-     "Van",
-     "Berg",
-     "Fontaine"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 4,
-     "at": 151,
-     "sentence": "reached Th"
-    },
-    {
-     "passage": 4,
-     "at": 150,
-     "sentence": "reached Th"
-    },
-    {
-     "passage": 2,
-     "at": 96,
-     "sentence": "in Old"
-    },
-    {
-     "passage": 4,
-     "at": 85,
-     "sentence": "Mara kim naïve é́ A O’Neil Monday ǅemal in Isle of Skye ."
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -13088,46 +9872,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet 𝐀lex",
-       "quote": "𝐀lex reached !",
-       "href": "s0.xhtml",
-       "start": 65,
-       "end": 80,
-       "names": [
-        "𝐀lex"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Mara",
-       "quote": "Zoë“Jean de la Fontaine O’neil— theory Skye in Mara-Jo the Van der B",
-       "href": "s0.xhtml",
-       "start": 81,
-       "end": 149,
-       "names": [
-        "Mara"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "𝐀lex and Mara",
-       "quote": "𝐀lex reached !",
-       "href": "s0.xhtml",
-       "start": 65,
-       "end": 80,
-       "names": [
-        "𝐀lex",
-        "Mara"
-       ]
-      }
-     ],
-     "met": [
-      "𝐀lex",
-      "Mara"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -13149,18 +9895,8 @@
      "title": "Roman\n\nwell-known 42 theo"
     },
     "since": null,
-    "people": [
-     "Mara",
-     "𝐀lex"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 3,
-     "at": 60,
-     "sentence": "well-known Monday…Ann Lee ÿ Mara-Jo."
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -13458,64 +10194,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Ada Lovelace",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Marie",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Élodie",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -13549,66 +10229,10 @@
         "firstChapter": 1
        },
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Marie",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Zoë",
         "kind": "place",
         "mentions": 3,
         "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Élodie",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
         "firstChapter": 1
        }
       ],
@@ -13644,48 +10268,6 @@
         "mentions": 2,
         "total": 5,
         "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
        }
       ],
       "behind": false
@@ -13716,64 +10298,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Duncan Idaho",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Ada Lovelace",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Marie",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Élodie",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -13799,74 +10325,13 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Anne",
-       "quote": "well-known Anne-Marie When .",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 28,
-       "names": [
-        "Anne"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Zoë",
-       "quote": "to Zoë reached well-known?",
-       "href": "s0.xhtml",
-       "start": 557,
-       "end": 584,
-       "names": [
-        "Zoë"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Anne and Marie and Ada Lovelace, together",
-       "quote": "Anne-Marie to Ada Lovelace .",
-       "href": "s0.xhtml",
-       "start": 468,
-       "end": 496,
-       "names": [
-        "Anne",
-        "Marie",
-        "Ada Lovelace",
-        "Van",
-        "Berg"
-       ]
-      }
-     ],
-     "met": [
-      "Anne",
-      "Zoë",
-      "Van",
-      "O’neil",
-      "Duncan Idaho",
-      "Ada Lovelace",
-      "Jo",
-      "Berg"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
      "chapter": 2,
-     "moments": [
-      {
-       "kind": "together",
-       "title": "Jo and Zoë and Van",
-       "quote": "lantern near alright Mara-Jo vale Zoë kim",
-       "href": "s1.xhtml",
-       "start": 33,
-       "end": 74,
-       "names": [
-        "Jo",
-        "Zoë",
-        "Van"
-       ]
-      }
-     ],
+     "moments": [],
      "met": [],
      "notes": 0
     },
@@ -13894,39 +10359,8 @@
      "to": 2,
      "title": null
     },
-    "people": [
-     "Duncan Idaho",
-     "O’neil",
-     "Van",
-     "Berg",
-     "Isle of Skye",
-     "Jo",
-     "Marie",
-     "Élodie"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 6,
-     "at": 56,
-     "sentence": ""
-    },
-    {
-     "passage": 5,
-     "at": 57,
-     "sentence": "Van der Berg port"
-    },
-    {
-     "passage": 4,
-     "at": 14,
-     "sentence": " Old Tobias Finch in Jory at in river ǅemal in Mara-Jo to Jean de la Fontaine Élodie 42“to ."
-    },
-    {
-     "passage": 1,
-     "at": 31,
-     "sentence": ""
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -14100,8 +10534,7 @@
     "current": null,
     "since": null,
     "people": []
-   },
-   "sentences": []
+   }
   },
   {
    "sections": [
@@ -14255,22 +10688,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -14283,22 +10701,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -14337,22 +10740,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -14373,50 +10761,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Lovelace",
-       "quote": "Skye  Isle of Skye alright‘Lovelace in Tobias Finch vale said skye God \" God from!",
-       "href": "s0.xhtml",
-       "start": 74,
-       "end": 156,
-       "names": [
-        "Lovelace"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Isle of Skye",
-       "quote": "Skye  Isle of Skye alright‘Lovelace in Tobias Finch vale said skye God \" God from!",
-       "href": "s0.xhtml",
-       "start": 74,
-       "end": 156,
-       "names": [
-        "Isle of Skye"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Isle of Skye and Lovelace and Tobias Finch",
-       "quote": "Skye  Isle of Skye alright‘Lovelace in Tobias Finch vale said skye God \" God from!",
-       "href": "s0.xhtml",
-       "start": 74,
-       "end": 156,
-       "names": [
-        "Isle of Skye",
-        "Lovelace",
-        "Tobias Finch"
-       ]
-      }
-     ],
-     "met": [
-      "Lovelace",
-      "Isle of Skye",
-      "Tobias Finch",
-      "Jo",
-      "Jean"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -14442,36 +10788,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Lovelace",
-     "Isle of Skye",
-     "Jean",
-     "Jo",
-     "Tobias Finch"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 7,
-     "at": 73,
-     "sentence": "jory’ Duncan Idaho alright river vale Anne-Marie kim May Jory…."
-    },
-    {
-     "passage": 7,
-     "at": 209,
-     "sentence": ""
-    },
-    {
-     "passage": 3,
-     "at": 166,
-     "sentence": ""
-    },
-    {
-     "passage": 3,
-     "at": 33,
-     "sentence": "Skye  Isle of Skye alright‘Lovelace in Tobias Finch vale said skye God \" God from!"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -14702,34 +11020,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Berg",
-       "quote": "e Van der Berg !",
-       "href": "s0.xhtml",
-       "start": 84,
-       "end": 100,
-       "names": [
-        "Berg"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet O’neil",
-       "quote": "from Monday é́ to from  42 O’neil to Élodie İstanbul .",
-       "href": "s1.xhtml",
-       "start": 133,
-       "end": 187,
-       "names": [
-        "O’neil"
-       ]
-      }
-     ],
-     "met": [
-      "Berg",
-      "O’neil"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -14751,28 +11043,8 @@
      "title": null
     },
     "since": null,
-    "people": [
-     "Berg",
-     "O’neil"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 0,
-     "at": 63,
-     "sentence": "theory Tobias Finch 𝐀lex port ǅemal visited Ada Lovelace in Ada Lovela"
-    },
-    {
-     "passage": 3,
-     "at": 97,
-     "sentence": "alright Tobias Finch Isle of Skye"
-    },
-    {
-     "passage": 2,
-     "at": 22,
-     "sentence": ""
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -14995,8 +11267,7 @@
      "title": null
     },
     "people": []
-   },
-   "sentences": []
+   }
   },
   {
    "sections": [
@@ -15204,69 +11475,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "İstanbul",
         "kind": "place",
         "mentions": 3,
@@ -15287,69 +11495,6 @@
       "scope": "chapter",
       "chapter": 1,
       "entries": [
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 5,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
-        "mentions": 2,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "İstanbul",
         "kind": "place",
@@ -15372,66 +11517,10 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "İstanbul",
         "kind": "place",
         "mentions": 1,
         "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
-        "mentions": 1,
-        "total": 5,
         "firstChapter": 1
        }
       ],
@@ -15448,48 +11537,6 @@
       "scope": "page",
       "chapter": 2,
       "entries": [
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
-        "mentions": 3,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
        {
         "name": "İstanbul",
         "kind": "place",
@@ -15511,69 +11558,6 @@
       "scope": "page",
       "chapter": null,
       "entries": [
-       {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 9,
-        "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Berg",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "İstanbul",
         "kind": "place",
@@ -15602,108 +11586,14 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Ada Lovelace",
-       "quote": "in İstanbul quietly 42  at ǅemal to Ada Lovelace quietly, well-known Ada Lovelace from .",
-       "href": "s0.xhtml",
-       "start": 3,
-       "end": 91,
-       "names": [
-        "Ada Lovelace"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Σοφία",
-       "quote": "quietly well-known left Σοφία” theory” Zoë.",
-       "href": "s0.xhtml",
-       "start": 179,
-       "end": 222,
-       "names": [
-        "Σοφία"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Jo and Tobias Finch and Van, together",
-       "quote": "well-known O’Neil visited to O’Neil Mara-Jo to Tobias Finch mara He 42 !",
-       "href": "s0.xhtml",
-       "start": 226,
-       "end": 298,
-       "names": [
-        "Jo",
-        "Tobias Finch",
-        "Van",
-        "Old Tobias Finch",
-        "Jean",
-        "Fontaine",
-        "Ada Lovelace",
-        "Ölaf"
-       ]
-      }
-     ],
-     "met": [
-      "Ada Lovelace",
-      "Σοφία",
-      "Tobias Finch",
-      "Zoë",
-      "İstanbul",
-      "Van",
-      "Berg",
-      "Old Tobias Finch"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
      "chapter": 2,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Duncan",
-       "quote": "don't  Duncan— MaRa walked Duncan Idaho“walked the  A kim .",
-       "href": "s1.xhtml",
-       "start": 62,
-       "end": 121,
-       "names": [
-        "Duncan"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Port Vale",
-       "quote": "Port Vale, skye O’Neil in don't visited",
-       "href": "s1.xhtml",
-       "start": 408,
-       "end": 447,
-       "names": [
-        "Port Vale"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Port Vale and Ada Lovelace and Anne, together",
-       "quote": "Port Vale reached— quietly vale .",
-       "href": "s1.xhtml",
-       "start": 520,
-       "end": 553,
-       "names": [
-        "Port Vale",
-        "Ada Lovelace",
-        "Anne",
-        "Marie",
-        "Old Tobias Finch",
-        "Zoë"
-       ]
-      }
-     ],
-     "met": [
-      "Duncan",
-      "Port Vale",
-      "Anne",
-      "Marie"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -15730,39 +11620,8 @@
      "to": 2,
      "title": null
     },
-    "people": [
-     "Ada Lovelace",
-     "Σοφία",
-     "Tobias Finch",
-     "Zoë",
-     "Ann Lee",
-     "Berg",
-     "Jean",
-     "Old Tobias Finch"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 2,
-     "at": 45,
-     "sentence": ""
-    },
-    {
-     "passage": 1,
-     "at": 46,
-     "sentence": "in İstanbul quietly 42  at ǅemal to Ada Lovelace quietly, well-known Ada Lovelace from ."
-    },
-    {
-     "passage": 6,
-     "at": 139,
-     "sentence": ""
-    },
-    {
-     "passage": 5,
-     "at": 174,
-     "sentence": ""
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -15930,45 +11789,10 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Lovelace",
         "kind": "place",
         "mentions": 4,
         "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        },
        {
@@ -15993,45 +11817,10 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Lovelace",
         "kind": "place",
         "mentions": 4,
         "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        },
        {
@@ -16082,45 +11871,10 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Lovelace",
         "kind": "place",
         "mentions": 4,
         "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        },
        {
@@ -16151,55 +11905,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Zoë",
-       "quote": "jory from reached…Zoë…at .",
-       "href": "s0.xhtml",
-       "start": 37,
-       "end": 63,
-       "names": [
-        "Zoë"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Isle of Skye",
-       "quote": "God key don't quietly June don't ÿ 42…to Isle of Skye  Zoë“in Ann Lee .",
-       "href": "s0.xhtml",
-       "start": 64,
-       "end": 135,
-       "names": [
-        "Isle of Skye"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Jo and Zoë and Isle of Skye, together",
-       "quote": "don't Élodie in Mara-Jo walked of….",
-       "href": "s0.xhtml",
-       "start": 0,
-       "end": 35,
-       "names": [
-        "Jo",
-        "Zoë",
-        "Isle of Skye",
-        "Ann Lee",
-        "Jean"
-       ]
-      }
-     ],
-     "met": [
-      "Zoë",
-      "Isle of Skye",
-      "Ann Lee",
-      "Lovelace",
-      "O’neil",
-      "Jean",
-      "Tobias Finch",
-      "Jo"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -16221,39 +11928,8 @@
      "title": null
     },
     "since": null,
-    "people": [
-     "Ann Lee",
-     "Isle of Skye",
-     "O’neil",
-     "Zoë",
-     "Jean",
-     "Jo",
-     "Kim",
-     "Ölaf"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 2,
-     "at": 212,
-     "sentence": "ÿ from Tobias Finch"
-    },
-    {
-     "passage": 2,
-     "at": 156,
-     "sentence": "Isle of Skye to Vale to Duncan O’Neil'Port Vale O’neil ?"
-    },
-    {
-     "passage": 5,
-     "at": 157,
-     "sentence": "at Still Anne-Marie i"
-    },
-    {
-     "passage": 4,
-     "at": 102,
-     "sentence": "to O’neil port well-know"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -16381,15 +12057,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Ölaf",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -16402,15 +12070,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Ölaf",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -16423,15 +12083,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Ölaf",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -16457,15 +12109,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Ölaf",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -16486,47 +12130,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Ölaf",
-       "quote": "to Vale to of ÿ Skye to O’Neil Ölaf ?",
-       "href": "s2.xhtml",
-       "start": 85,
-       "end": 122,
-       "names": [
-        "Ölaf"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Van",
-       "quote": "é́…Mara: skye quietly: ÿ 𝐀lex Port Vale \" in Van der Berg Old Tobias Finch to Kim Port Vale in Σοφία 42 Still ÿ river— When theory .",
-       "href": "s1.xhtml",
-       "start": 50,
-       "end": 183,
-       "names": [
-        "Van"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Van and Ölaf",
-       "quote": "When Van der Berg at Duncan Idaho.",
-       "href": "s2.xhtml",
-       "start": 178,
-       "end": 212,
-       "names": [
-        "Van",
-        "Ölaf"
-       ]
-      }
-     ],
-     "met": [
-      "Ölaf",
-      "Van",
-      "Élodie"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -16552,34 +12157,8 @@
      "to": 1,
      "title": "The Crossing"
     },
-    "people": [
-     "Ölaf",
-     "Van",
-     "Élodie"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 2,
-     "at": 27,
-     "sentence": ""
-    },
-    {
-     "passage": 0,
-     "at": 24,
-     "sentence": "Chapter 12: The Crossing"
-    },
-    {
-     "passage": 0,
-     "at": 24,
-     "sentence": "Chapter 12: The Crossing"
-    },
-    {
-     "passage": 3,
-     "at": 10,
-     "sentence": "North"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -16848,8 +12427,7 @@
     "current": null,
     "since": null,
     "people": []
-   },
-   "sentences": []
+   }
   },
   {
    "sections": [
@@ -17071,31 +12649,10 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Zoë",
         "kind": "place",
         "mentions": 4,
         "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Port Vale",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        }
       ],
@@ -17113,31 +12670,10 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Zoë",
         "kind": "place",
         "mentions": 4,
         "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Port Vale",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        }
       ],
@@ -17168,27 +12704,6 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Port Vale",
-        "kind": "person",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Zoë",
         "kind": "place",
         "mentions": 2,
@@ -17210,31 +12725,10 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Zoë",
         "kind": "place",
         "mentions": 4,
         "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Port Vale",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        }
       ],
@@ -17258,54 +12752,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Jo",
-       "quote": "said İstanbul 42 Mara-Jo.",
-       "href": "s0.xhtml",
-       "start": 26,
-       "end": 51,
-       "names": [
-        "Jo"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Zoë",
-       "quote": "in Zoë at don't",
-       "href": "s0.xhtml",
-       "start": 160,
-       "end": 175,
-       "names": [
-        "Zoë"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Jo and Zoë and Jean, together",
-       "quote": "He in” river Mara-Jo God Ada Lovelace of \" Mara-Jo MaRa said key” alright!",
-       "href": "s1.xhtml",
-       "start": 190,
-       "end": 264,
-       "names": [
-        "Jo",
-        "Zoë",
-        "Jean",
-        "Fontaine"
-       ]
-      }
-     ],
-     "met": [
-      "Jo",
-      "Zoë",
-      "Port Vale",
-      "Ann Lee",
-      "Berg",
-      "Anne",
-      "Marie",
-      "Jean"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -17331,39 +12779,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Jo",
-     "Ann Lee",
-     "Port Vale",
-     "Berg",
-     "Fontaine",
-     "Jean",
-     "Marie",
-     "Élodie"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 1,
-     "at": 197,
-     "sentence": ""
-    },
-    {
-     "passage": 7,
-     "at": 87,
-     "sentence": "God'in theory jor"
-    },
-    {
-     "passage": 7,
-     "at": 87,
-     "sentence": "God'in theory jor"
-    },
-    {
-     "passage": 6,
-     "at": 85,
-     "sentence": "skye İstanbul Jean de la Fontaine Lovelace ÿ God"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -17562,8 +12979,7 @@
      "title": null
     },
     "people": []
-   },
-   "sentences": []
+   }
   },
   {
    "sections": [
@@ -17637,13 +13053,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Jean",
         "kind": "place",
         "mentions": 3,
@@ -17664,13 +13073,6 @@
       "scope": "chapter",
       "chapter": 1,
       "entries": [
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "Jean",
         "kind": "place",
@@ -17706,13 +13108,6 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Jean",
         "kind": "place",
         "mentions": 3,
@@ -17733,13 +13128,6 @@
       "scope": "page",
       "chapter": null,
       "entries": [
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "Jean",
         "kind": "place",
@@ -17768,46 +13156,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Jean",
-       "quote": "to Jean de la Fontaine“Vale vale He \" May Skye\tnear \"Mara-Jo, to Jean de la Fontaine said naïve Jean de la Fontaine well-known Isle of Skye !",
-       "href": "s0.xhtml",
-       "start": 29,
-       "end": 170,
-       "names": [
-        "Jean"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Fontaine",
-       "quote": "to Jean de la Fontaine“Vale vale He \" May Skye\tnear \"Mara-Jo, to Jean de la Fontaine said naïve Jean de la Fontaine well-known Isle of Skye !",
-       "href": "s0.xhtml",
-       "start": 29,
-       "end": 170,
-       "names": [
-        "Fontaine"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Jean and Fontaine",
-       "quote": "to Jean de la Fontaine“Vale vale He \" May Skye\tnear \"Mara-Jo, to Jean de la Fontaine said naïve Jean de la Fontaine well-known Isle of Skye !",
-       "href": "s0.xhtml",
-       "start": 29,
-       "end": 170,
-       "names": [
-        "Jean",
-        "Fontaine"
-       ]
-      }
-     ],
-     "met": [
-      "Jean",
-      "Fontaine"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -17833,11 +13183,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Fontaine"
-    ]
-   },
-   "sentences": []
+    "people": []
+   }
   },
   {
    "sections": [
@@ -18075,13 +13422,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Σοφία",
         "kind": "place",
         "mentions": 3,
@@ -18102,13 +13442,6 @@
       "scope": "chapter",
       "chapter": 1,
       "entries": [
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "Σοφία",
         "kind": "place",
@@ -18142,15 +13475,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -18164,13 +13489,6 @@
       "scope": "page",
       "chapter": null,
       "entries": [
-       {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "Σοφία",
         "kind": "place",
@@ -18199,52 +13517,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Tobias Finch",
-       "quote": "from Tobias Finch said don't to Σοφία Kim: visited in !",
-       "href": "s0.xhtml",
-       "start": 26,
-       "end": 81,
-       "names": [
-        "Tobias Finch"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Σοφία",
-       "quote": "10 Monday near'Jean de la Fontaine é́ A key, left İstanbul to Σοφία— mara Mara !",
-       "href": "s1.xhtml",
-       "start": 0,
-       "end": 81,
-       "names": [
-        "Σοφία"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Idaho and Tobias Finch and Old Tobias Finch, together",
-       "quote": "Idaho jory  at He .",
-       "href": "s2.xhtml",
-       "start": 299,
-       "end": 318,
-       "names": [
-        "Idaho",
-        "Tobias Finch",
-        "Old Tobias Finch",
-        "Σοφία"
-       ]
-      }
-     ],
-     "met": [
-      "Tobias Finch",
-      "Σοφία",
-      "Fontaine",
-      "Idaho",
-      "Jo",
-      "Old Tobias Finch"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -18270,36 +13544,8 @@
      "to": 1,
      "title": null
     },
-    "people": [
-     "Tobias Finch",
-     "Fontaine",
-     "Idaho",
-     "Jo",
-     "Old Tobias Finch"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 2,
-     "at": 142,
-     "sentence": "in O’Neil theory jory said O’neil Zoë to MaRa Ann Lee to Dun"
-    },
-    {
-     "passage": 5,
-     "at": 81,
-     "sentence": "vale: river to Kim in Mara the Zoë reached from to Mara-Jo O’Neil\t."
-    },
-    {
-     "passage": 6,
-     "at": 11,
-     "sentence": "mara MaRa the !"
-    },
-    {
-     "passage": 7,
-     "at": 17,
-     "sentence": "Idaho jory  at He ."
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -18475,50 +13721,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Duncan Idaho",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -18545,37 +13749,9 @@
         "firstChapter": 1
        },
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Duncan Idaho",
         "kind": "place",
         "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 1,
         "total": 3,
         "firstChapter": 1
        }
@@ -18601,38 +13777,10 @@
         "firstChapter": 1
        },
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Duncan Idaho",
         "kind": "place",
         "mentions": 1,
         "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 1,
-        "total": 4,
         "firstChapter": 1
        }
       ],
@@ -18657,37 +13805,9 @@
         "firstChapter": 1
        },
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 3,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Duncan Idaho",
         "kind": "place",
         "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 1,
         "total": 3,
         "firstChapter": 1
        }
@@ -18713,50 +13833,8 @@
         "firstChapter": 1
        },
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "O’neil",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Duncan Idaho",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Fontaine",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -18784,47 +13862,6 @@
      "chapter": 1,
      "moments": [
       {
-       "kind": "first",
-       "title": "First time we meet Élodie",
-       "quote": "Kim reached 42 Élodie naïve river theory mara of in Ölaf to ?",
-       "href": "s0.xhtml",
-       "start": 919,
-       "end": 980,
-       "names": [
-        "Élodie"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet O’neil",
-       "quote": "Vale at jory Lovelace Chapter walked kim Ann Lee  \" to Ann Lee in Duncan Idaho quietly İstanbul in Port Vale…O’neil!",
-       "href": "s0.xhtml",
-       "start": 62,
-       "end": 178,
-       "names": [
-        "O’neil"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Ann Lee and Duncan Idaho and İstanbul, together",
-       "quote": "Vale at jory Lovelace Chapter walked kim Ann Lee  \" to Ann Lee in Duncan Idaho quietly İstanbul in Port Vale…O’neil!",
-       "href": "s0.xhtml",
-       "start": 62,
-       "end": 178,
-       "names": [
-        "Ann Lee",
-        "Duncan Idaho",
-        "İstanbul",
-        "O’neil",
-        "Tobias Finch",
-        "Old Tobias Finch",
-        "Ada Lovelace",
-        "Jean",
-        "Fontaine"
-       ]
-      },
-      {
        "kind": "note",
        "title": "You highlighted this",
        "quote": "t, to İstanbul alright said theory left lantern",
@@ -18834,56 +13871,13 @@
        "names": []
       }
      ],
-     "met": [
-      "Élodie",
-      "O’neil",
-      "Ada Lovelace",
-      "Duncan Idaho",
-      "İstanbul",
-      "Jean",
-      "Fontaine",
-      "Σοφία"
-     ],
+     "met": [],
      "notes": 1
     },
     {
      "chapter": 2,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Zoë",
-       "quote": "left port Zoë don't don't left’ to Mara-Jo.",
-       "href": "s1.xhtml",
-       "start": 256,
-       "end": 299,
-       "names": [
-        "Zoë"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Élodie and O’neil and Jean, together",
-       "quote": "to Élodie O’Neil‘visited Élodie…42 Kim Monday \"O’neil said x_y” 42 theory near Élodie alright .",
-       "href": "s1.xhtml",
-       "start": 0,
-       "end": 95,
-       "names": [
-        "Élodie",
-        "O’neil",
-        "Jean",
-        "Fontaine",
-        "Duncan Idaho",
-        "Ada Lovelace",
-        "Tobias Finch",
-        "Zoë",
-        "Jo",
-        "Berg"
-       ]
-      }
-     ],
-     "met": [
-      "Zoë"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -18910,39 +13904,8 @@
      "to": 2,
      "title": null
     },
-    "people": [
-     "Ada Lovelace",
-     "O’neil",
-     "Fontaine",
-     "Jean",
-     "İstanbul",
-     "Σοφία",
-     "Ann Lee",
-     "Berg"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 1,
-     "at": 31,
-     "sentence": ""
-    },
-    {
-     "passage": 6,
-     "at": 55,
-     "sentence": ""
-    },
-    {
-     "passage": 3,
-     "at": 42,
-     "sentence": "walked skye at\tquietly Mara-Jo theory Ann Lee Old Tobias Finch 𝐀lex from to Σοφία theory port ÿ ǅemal \" to Duncan Mara İstanbul Vale İstanbul: don't at ÿ quietly Vale ?"
-    },
-    {
-     "passage": 2,
-     "at": 32,
-     "sentence": "Old Tobias Finch to Van der Berg"
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -19110,13 +14073,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Zoë",
         "kind": "place",
         "mentions": 4,
@@ -19126,13 +14082,6 @@
        {
         "name": "Ada Lovelace",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -19179,13 +14128,6 @@
         "firstChapter": 1
        },
        {
-        "name": "Isle of Skye",
-        "kind": "person",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Jean",
         "kind": "place",
         "mentions": 1,
@@ -19207,22 +14149,8 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Ada Lovelace",
         "kind": "place",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
         "mentions": 2,
         "total": 3,
         "firstChapter": 1
@@ -19256,13 +14184,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ann Lee",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Zoë",
         "kind": "place",
         "mentions": 4,
@@ -19272,13 +14193,6 @@
        {
         "name": "Ada Lovelace",
         "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Isle of Skye",
-        "kind": "person",
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
@@ -19311,56 +14225,8 @@
     },
     {
      "chapter": 1,
-     "moments": [
-      {
-       "kind": "first",
-       "title": "First time we meet Zoë",
-       "quote": "Zoë to Vale Tobias Finch key  A naïve Mara !",
-       "href": "s0.xhtml",
-       "start": 26,
-       "end": 70,
-       "names": [
-        "Zoë"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Ann Lee",
-       "quote": "Ann Lee  don't İstanbul’ A in Old Tobias Finch, Skye ÿin Zoë port in Élodie Ann Lee.",
-       "href": "s1.xhtml",
-       "start": 240,
-       "end": 325,
-       "names": [
-        "Ann Lee"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Ann Lee and Old Tobias Finch and Zoë, together",
-       "quote": "Ann Lee  don't İstanbul’ A in Old Tobias Finch, Skye ÿin Zoë port in Élodie Ann Lee.",
-       "href": "s1.xhtml",
-       "start": 240,
-       "end": 325,
-       "names": [
-        "Ann Lee",
-        "Old Tobias Finch",
-        "Zoë",
-        "Tobias Finch",
-        "Ada Lovelace",
-        "Van"
-       ]
-      }
-     ],
-     "met": [
-      "Zoë",
-      "Ann Lee",
-      "Isle of Skye",
-      "Jean",
-      "Ada Lovelace",
-      "Fontaine",
-      "Van",
-      "Old Tobias Finch"
-     ],
+     "moments": [],
+     "met": [],
      "notes": 0
     },
     {
@@ -19386,36 +14252,8 @@
      "to": 1,
      "title": "Part One the 42 mara at ?"
     },
-    "people": [
-     "Ann Lee",
-     "Isle of Skye",
-     "Fontaine",
-     "Tobias Finch",
-     "Van"
-    ]
-   },
-   "sentences": [
-    {
-     "passage": 6,
-     "at": 158,
-     "sentence": "O’Neil in Ölaf‘well-known reached don't ÿ"
-    },
-    {
-     "passage": 1,
-     "at": 162,
-     "sentence": ""
-    },
-    {
-     "passage": 2,
-     "at": 60,
-     "sentence": "in Duncan well-known in Van der Berg x_y'visited Skye ?"
-    },
-    {
-     "passage": 2,
-     "at": 106,
-     "sentence": ""
-    }
-   ]
+    "people": []
+   }
   },
   {
    "sections": [
@@ -19613,14 +14451,7 @@
      "title": "…\n\nWhen 𝐀lex Skye"
     },
     "people": []
-   },
-   "sentences": [
-    {
-     "passage": 0,
-     "at": 19,
-     "sentence": "When 𝐀lex Skye"
-    }
-   ]
+   }
   },
   {
    "sections": [
@@ -19799,13 +14630,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
         "name": "Ann Lee",
         "kind": "place",
         "mentions": 5,
@@ -19813,21 +14637,7 @@
         "firstChapter": 1
        },
        {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "of Skye",
+        "name": "O’Neil",
         "kind": "person",
         "mentions": 3,
         "total": 3,
@@ -19887,13 +14697,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ada Lovelace",
-        "kind": "person",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
         "name": "Ann Lee",
         "kind": "place",
         "mentions": 5,
@@ -19901,21 +14704,7 @@
         "firstChapter": 1
        },
        {
-        "name": "Tobias Finch",
-        "kind": "person",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jo",
-        "kind": "person",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "of Skye",
+        "name": "O’Neil",
         "kind": "person",
         "mentions": 3,
         "total": 3,
@@ -19945,53 +14734,18 @@
      "moments": [
       {
        "kind": "first",
-       "title": "First time we meet Ada Lovelace",
+       "title": "First time we meet O’Neil",
        "quote": "at near O’Neil Ada Lovelace to Mara the Vale visited é́",
        "href": "s0.xhtml",
        "start": 43,
        "end": 98,
        "names": [
-        "Ada Lovelace"
-       ]
-      },
-      {
-       "kind": "first",
-       "title": "First time we meet Ann Lee",
-       "quote": "from well-known river quietly Ann Lee  visited naïve alright.",
-       "href": "s1.xhtml",
-       "start": 190,
-       "end": 251,
-       "names": [
-        "Ann Lee"
-       ]
-      },
-      {
-       "kind": "together",
-       "title": "Ann Lee and Jo and Anne, together",
-       "quote": "of Ann Lee near Élodie Vale to Mara A alright Zoë \" quietly mara quietly Mara-Jo in Anne-Marie Zoë \" kim quietly Ada Lovelace from river well-known left‘Ölaf !",
-       "href": "s2.xhtml",
-       "start": 222,
-       "end": 381,
-       "names": [
-        "Ann Lee",
-        "Jo",
-        "Anne",
-        "Ada Lovelace",
-        "Tobias Finch",
-        "of Skye",
-        "Van"
+        "O’Neil"
        ]
       }
      ],
      "met": [
-      "Ada Lovelace",
-      "Ann Lee",
-      "Tobias Finch",
-      "of Skye",
-      "Jo",
-      "Van",
-      "Fontaine",
-      "Anne"
+      "O’Neil"
      ],
      "notes": 0
     },
@@ -20019,36 +14773,9 @@
      "title": null
     },
     "people": [
-     "Ada Lovelace",
-     "Tobias Finch",
-     "Jo",
-     "of Skye",
-     "Fontaine",
-     "Σοφία"
+     "O’Neil"
     ]
-   },
-   "sentences": [
-    {
-     "passage": 4,
-     "at": 43,
-     "sentence": "quietly Skye 𝐀lex\t."
-    },
-    {
-     "passage": 6,
-     "at": 51,
-     "sentence": ""
-    },
-    {
-     "passage": 6,
-     "at": 51,
-     "sentence": ""
-    },
-    {
-     "passage": 4,
-     "at": 57,
-     "sentence": ""
-    }
-   ]
+   }
   },
   {
    "sections": [
@@ -20240,8 +14967,7 @@
     "current": null,
     "since": null,
     "people": []
-   },
-   "sentences": []
+   }
   },
   {
    "sections": [
@@ -20495,19 +15221,7 @@
      "title": null
     },
     "people": []
-   },
-   "sentences": [
-    {
-     "passage": 0,
-     "at": 73,
-     "sentence": "ÖlafVan der Berg Jory Ann Lee \" June When theory well-known Σοφία, p"
-    },
-    {
-     "passage": 1,
-     "at": 63,
-     "sentence": "walked Zoë Monday Port Vale in in Duncan I"
-    }
-   ]
+   }
   }
  ],
  "queries": [

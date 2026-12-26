@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/reader_slider.dart';
-import 'listen_controller.dart';
+import 'listening/heard_book.dart';
 
 class ListeningTimeline extends StatefulWidget {
   const ListeningTimeline(
@@ -13,7 +13,7 @@ class ListeningTimeline extends StatefulWidget {
     required this.portrait,
   });
 
-  final ListenController player;
+  final HeardBook player;
   final double height;
   final bool portrait;
 
@@ -42,10 +42,8 @@ class _Timeline extends State<ListeningTimeline> {
   Widget build(BuildContext context) {
     final p = widget.player;
     final ink = Tones.of(context).ink;
-    final total = p.track.words.length;
-    final at = preview == null
-        ? p.track.word(p.r.offset)
-        : (total * preview!).floor();
+    final time = p.timeAt(preview);
+    if (time == null) return const SizedBox.shrink();
     final clock = type(
       onPhone(context, 13, widget.portrait ? 14.5 : 13),
       weight: FontWeight.w600,
@@ -77,8 +75,8 @@ class _Timeline extends State<ListeningTimeline> {
               height: widget.height,
               child: ReaderSlider(
                 label: 'Chapter position',
-                value: preview ?? p.position,
-                semanticFormatterCallback: p.seekLabel,
+                value: time.share,
+                semanticFormatterCallback: p.timeLabel,
                 onChangeStart: widget.portrait
                     ? (v) => setState(() => preview = v)
                     : null,
@@ -94,8 +92,8 @@ class _Timeline extends State<ListeningTimeline> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(p.track.clock(at, p.rate), style: clock),
-            Text('−${p.track.clock(total - at, p.rate)}', style: clock),
+            Text(p.clock(time.gone), style: clock),
+            Text('−${p.clock(time.left)}', style: clock),
           ],
         ),
       ],

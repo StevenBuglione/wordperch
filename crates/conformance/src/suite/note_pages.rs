@@ -125,7 +125,10 @@ fn written(cx: &Context<'_>) -> anyhow::Result<()> {
         .map(|b| b.at("text"))
         .collect();
     ensure!(texts.contains(&&json!("A kind no app knows.")), "{page}");
-    ensure!(*page.at("page").at("chapter") == 1, "{page}");
+    ensure!(
+        *page.at("page").at("chapter") == Value::Null,
+        "a source without a place gave {page}"
+    );
     let markdown = c.get(cx.reader(), &format!("{PAGES}/{TIDE}/markdown"))?.expect(200)?;
     ensure!(
         markdown

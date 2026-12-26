@@ -2,10 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/reader/book_actions.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/front/couch/add_to.dart';
+import 'package:wordperch_playground/ui/glass_menu.dart';
 
 import 'support/couch.dart';
 import 'support/front_library.dart';
@@ -102,6 +104,32 @@ void main() {
       expect(sent.single, endsWith('{"finished":true}'));
       expect(find.byType(BookActions), findsNothing);
       expect(couch.focused, startsWith('Tide '));
+    });
+  });
+
+  testWidgets('the lit row keeps its round ends inside the menu', (
+    tester,
+  ) async {
+    await _held(tester, (couch, sent) async {
+      for (var step = 0; step < 4; step++) {
+        final glass = tester.getRect(find.byType(GlassMenuReveal));
+        final lit = tester.getRect(find.byKey(const ValueKey('focus-fill')));
+        final inset = glass.width * CouchMenuShape.inset / 560;
+        expect(lit.left - glass.left, closeTo(inset, .5));
+        expect(glass.right - lit.right, closeTo(inset, .5));
+        final fill = tester.widget<DecoratedBox>(
+          find.descendant(
+            of: find.byKey(const ValueKey('focus-fill')),
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+        expect(
+          (fill.decoration as BoxDecoration).borderRadius,
+          BorderRadius.circular(CouchMenuShape.row),
+        );
+        await couch.press(Remote.arrowDown);
+        await couch.settle();
+      }
     });
   });
 

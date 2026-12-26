@@ -497,6 +497,7 @@ async fn store<S: Services>(
 
 pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
     pages::spawn(api);
+    contents::start(api);
     let api = Arc::clone(api);
     tokio::spawn(async move {
         loop {

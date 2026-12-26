@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde_json::{Value, json};
 use wordperch_contract::types::{NotePageChangeOrigin, NoteScrap, NoteSource};
 use wordperch_core::utf16;
-use wordperch_notebook_api::{Edits, KeptNote, Place, Tidying, Whole};
+use wordperch_notebook_api::{Edits, KeptNote, Place, Tidying, Whole, Wonders};
 
 use super::answer::{self, Answer, Changed, Meets, Moment, Said, Thing, Tie, Wondered};
 use super::{BOOK, PAGES, PART};
@@ -90,8 +90,10 @@ pub(super) fn judged(whole: &Whole, answer: &Value) -> Judged<Option<Tidying>> {
     for said in &answer.made {
         judge.made(said)?;
     }
-    let names = judge.things(&answer.things)?;
-    judge.ties(&answer.ties, &names)?;
+    if placed(whole) {
+        let names = judge.things(&answer.things)?;
+        judge.ties(&answer.ties, &names)?;
+    }
     for asked in &answer.wondered {
         judge.wondered(asked)?;
     }
@@ -102,6 +104,12 @@ pub(super) fn judged(whole: &Whole, answer: &Value) -> Judged<Option<Tidying>> {
         judge.meets(meets)?;
     }
     Ok(judge.finish(&answer))
+}
+
+pub(super) fn placed(whole: &Whole) -> bool {
+    let scraps = whole.scraps.iter().map(|scrap| scrap.chapter);
+    let mut chapters = scraps.chain(whole.notes.iter().map(|note| note.chapter));
+    chapters.any(|chapter| chapter.is_some())
 }
 
 fn target(whole: &Whole, steps: &mut Steps) -> Judged<(Target, Option<String>)> {
@@ -387,6 +395,7 @@ impl<'a> Judge<'a> {
             asked: false,
             clashes: Vec::new(),
             dropped: Vec::new(),
+            wonders: Wonders::default(),
         })
     }
 }

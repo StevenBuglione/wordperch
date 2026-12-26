@@ -194,6 +194,16 @@ Return to the version before the last update.
 
 - `--dry-run`: Say what would happen, without doing it.
 
+### `wordperch takeover`
+
+Take the place of a household server from before this manager, or go back to it.
+
+- `--from <FOLDER>`: The old server's folder, such as ~/wordperch-stable.
+- `--file <BUNDLE>`: The WordPerch bundle, a .tar file on this computer.
+- `--unsigned`: Accept a bundle nobody signed, such as one you built yourself.
+- `--go-back`: Return to the old server.
+- `--dry-run`: Say what would happen, without doing it.
+
 ### `wordperch updates`
 
 Show or choose where new versions come from.

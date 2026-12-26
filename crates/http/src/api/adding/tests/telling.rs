@@ -149,3 +149,17 @@ async fn looking_at_a_book_prepares_and_records_nothing() {
     home.opens(&home.bea, &key).await;
     assert!(home.changed_since(&before).contains(&"reading_edition".to_owned()));
 }
+
+#[tokio::test]
+async fn a_book_asks_its_library_once_who_may_read_it() {
+    let (home, kavita) = Home::of_two_readers().await;
+    let key = home.book_named(&home.bea, "The Iron Key").await;
+    let path = format!("books/{key}");
+    home.get(&home.bea, &path).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let before = kavita.asked();
+    let told = home.get(&home.bea, &path).await;
+    assert_eq!(told["title"], "The Iron Key");
+    let (who, libraries, series) = (1, 1, 1);
+    assert_eq!(kavita.asked() - before, who + libraries + series);
+}

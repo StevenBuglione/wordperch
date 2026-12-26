@@ -1,3 +1,4 @@
+mod counts;
 mod lists;
 mod people;
 
@@ -22,6 +23,7 @@ struct Holdings {
     series: Mutex<Vec<Series>>,
     download_wait: AtomicU64,
     covers_sent: AtomicU64,
+    asked: AtomicU64,
 }
 
 #[derive(Debug)]
@@ -45,6 +47,7 @@ impl FakeKavita {
             series: Mutex::new(data::series()),
             download_wait: AtomicU64::new(0),
             covers_sent: AtomicU64::new(0),
+            asked: AtomicU64::new(0),
         });
         let (flag, shared) = (Arc::clone(&stopped), Arc::clone(&holdings));
         std::thread::spawn(move || accept(&listener, &flag, &shared));
@@ -57,16 +60,6 @@ impl FakeKavita {
 
     pub fn rearrange(&self, change: impl FnOnce(&mut Vec<Series>)) {
         change(&mut lock(&self.holdings.series));
-    }
-
-    #[must_use]
-    pub fn covers_sent(&self) -> u64 {
-        self.holdings.covers_sent.load(Ordering::SeqCst)
-    }
-
-    pub fn delay_downloads(&self, wait: Duration) {
-        let millis = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
-        self.holdings.download_wait.store(millis, Ordering::SeqCst);
     }
 
     #[must_use]
@@ -126,6 +119,7 @@ fn serve(stream: TcpStream, holdings: &Holdings) {
     let Ok(clone) = stream.try_clone() else { return };
     let mut reader = BufReader::new(clone);
     let Some(request) = read(&mut reader) else { return };
+    holdings.asked.fetch_add(1, Ordering::SeqCst);
     if request.route == "Download/chapter" {
         std::thread::sleep(Duration::from_millis(holdings.download_wait.load(Ordering::SeqCst)));
     }

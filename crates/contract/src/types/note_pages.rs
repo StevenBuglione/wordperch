@@ -157,7 +157,7 @@ pub struct NoteSource {
     #[wire(
         optional,
         minimum = 0,
-        description = "The chapter's number, counted from the start of the book."
+        description = "The number the book prints for this chapter. Left out where it prints none."
     )]
     pub chapter: Option<i64>,
 }

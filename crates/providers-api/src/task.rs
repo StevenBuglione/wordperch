@@ -63,6 +63,7 @@ pub struct Written {
     pub instructions: String,
     pub prompt: String,
     pub schema: Value,
+    pub extras: &'static [&'static str],
     pub budget: i64,
 }
 

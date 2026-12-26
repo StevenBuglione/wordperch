@@ -6,6 +6,7 @@ import '../../data/api.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/hold_menu.dart';
+import '../chapter_name.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../notes/hold.dart';
@@ -64,7 +65,11 @@ class _Passage extends State<Passage> {
           text(
             [
               row['bookTitle'],
-              if (row['chapter'] != null) 'Chapter ${row['chapter']}',
+              ?namedChapter(
+                context.words,
+                row['chapter'] as int?,
+                row['chapterTitle'] as String?,
+              ),
               date,
             ].join('  ·  '),
             tv ? 22 : 14,

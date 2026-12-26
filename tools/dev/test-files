@@ -34,6 +34,9 @@ NAMED = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.(py|go|dart)|[^/]+\.test\.
                    r"|^tests/integration/")
 BUILT = {".git", ".dart_tool", "build", "node_modules", "target", "__pycache__", ".gradle", "Pods"}
 LIMIT = 900
+DART = "apps/flutter/test/"
+# tools/dev/flutter-review runs every *_test.dart in that folder, then once more the files whose tag it finds as this text.
+TAG = "@Tags(['impeller'])"
 
 
 def files(root):
@@ -49,6 +52,18 @@ def files(root):
     return sorted(found)
 
 
+def left_out(name, text):
+    """Why `flutter test` passes over a Dart file in its folder without a word, if it does."""
+    if not name.endswith("_test.dart"):
+        if re.search(r"^(Future<void> |void )?main\(", text, re.MULTILINE):
+            return "has tests, but flutter test runs only files named *_test.dart"
+    elif re.search(r"^@TestOn\((?!'vm'\))", text, re.MULTILINE):
+        return "is only for a browser or another system, which no run of flutter test here is"
+    elif re.search(r"""['"]impeller['"]""", text) and TAG not in text:
+        return f"has the impeller tag, but tools/dev/flutter-review looks for {TAG}"
+    return None
+
+
 def matches(name, pattern):
     return name.startswith(pattern[:-2]) if pattern.endswith("/**") else fnmatchcase(name, pattern)
 
@@ -56,7 +71,10 @@ def matches(name, pattern):
 class Tests:
     def __init__(self, root):
         self.table = tomllib.loads((root / TABLE).read_text())
-        self.all = [name for name in files(root) if NAMED.search(name)]
+        every = files(root)
+        self.all = [name for name in every if NAMED.search(name)]
+        self.dart = {name: why for name in every if name.startswith(DART) and name.endswith(".dart")
+                     and (why := left_out(name, (root / name).read_text()))}
         listed = [*self.groups("elsewhere", "by"), *self.groups("helper", "why"), *self.groups("by_hand", "why")]
         self.reasons = [(pattern, reason) for reason, patterns in listed for pattern in patterns]
         self.named = [*self.table.get("clone", []), *self.table.get("server", []),
@@ -73,7 +91,9 @@ class Tests:
                 for kind, pattern in kinds.items()}
 
     def listed(self, name):
-        return [reason for pattern, reason in self.reasons if matches(name, pattern)]
+        """What runs a file. Its own name in the table counts before a pattern that takes in its whole folder."""
+        named = [reason for pattern, reason in self.reasons if pattern == name]
+        return named or [reason for pattern, reason in self.reasons if matches(name, pattern)]
 
     def problems(self):
         ours = {name for names in self.found().values() for name in names}
@@ -83,6 +103,9 @@ class Tests:
                 yield f"{name} is a test file that nothing runs. Name it test_*.py to have it run, or say in {TABLE} why not."
             if len(reasons) > 1:
                 yield f"{name} is in {TABLE} {len(reasons)} times."
+        for name, why in self.dart.items():
+            if name not in {pattern for pattern, _ in self.reasons}:
+                yield f"{name} {why}, so nothing runs it. Change that, or say in {TABLE} who runs it."
         for pattern, reason in self.reasons:
             if not reason.strip():
                 yield f"{pattern} has no reason in {TABLE}."

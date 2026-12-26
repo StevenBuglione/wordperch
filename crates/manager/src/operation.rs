@@ -44,6 +44,8 @@ pub(crate) struct Operation {
     pub(crate) finished_at: Option<i64>,
     #[serde(default)]
     pub(crate) asked: Option<Asked>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) old: Option<crate::takeover::Old>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,6 +83,7 @@ impl Operation {
             problem: None,
             finished_at: None,
             asked: None,
+            old: None,
         })
     }
 
@@ -102,6 +105,8 @@ impl Operation {
             Kind::Rollback => "a rollback",
             Kind::Install => "an install",
             Kind::Setup => "setup",
+            Kind::Takeover => "a takeover",
+            Kind::GiveBack => "going back to the server from before",
         }
     }
 }

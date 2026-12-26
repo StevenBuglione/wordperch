@@ -168,6 +168,7 @@ class PosterFrame extends StatelessWidget {
           by: 1.1,
           tilt: .6,
           shine: false,
+          solid: true,
           child: ClipRRect(
             borderRadius: radius,
             child: ColoredBox(
@@ -198,33 +199,44 @@ class _Said extends StatelessWidget {
   final String line;
   final double width;
 
+  static const _shade = [
+    Color(0xeb000000),
+    Color(0xb8000000),
+    Color(0x00000000),
+  ];
+
   @override
-  Widget build(BuildContext context) => AnimatedOpacity(
-    opacity: Standing.of(context) ? 1 : 0,
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: Standing.of(context) ? 1 : 0),
     duration: motion(context, CouchLook.change.inMilliseconds),
-    child: Align(
-      alignment: Alignment.bottomCenter,
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.fromLTRB(12, 64, 12, width * .07),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [Color(0xeb000000), Color(0xb8000000), Color(0x00000000)],
-            stops: [.1, .5, 1],
+    builder: (context, shown, _) => shown == 0
+        ? const SizedBox.shrink()
+        : Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(12, 64, 12, width * .07),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    for (final color in _shade)
+                      color.withValues(alpha: color.a * shown),
+                  ],
+                  stops: const [.1, .5, 1],
+                ),
+              ),
+              child: text(
+                line,
+                width > 230 ? 22 : 20,
+                weight: FontWeight.w600,
+                tracking: -.2,
+                color: Colors.white.withValues(alpha: shown),
+                align: TextAlign.center,
+                lines: 1,
+              ),
+            ),
           ),
-        ),
-        child: text(
-          line,
-          width > 230 ? 22 : 20,
-          weight: FontWeight.w600,
-          tracking: -.2,
-          color: Colors.white,
-          align: TextAlign.center,
-          lines: 1,
-        ),
-      ),
-    ),
   );
 }

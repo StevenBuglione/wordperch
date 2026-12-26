@@ -9,6 +9,7 @@ clone = [
   "tests/integration/test_frozen_clients.py", # reads the whole history
   "tests/integration/test_git_hooks.py",      # needs Lefthook
   "tests/integration/test_household.py",      # six of its rehearsals need user namespaces, which the builders refuse
+  "tests/integration/test_managed.py",        # reads bundles, whose zstd needs Python 3.14 like the household's
   "tests/integration/test_remote_sync.py",    # tools/dev/remote asks Git which files to send
   "tools/dev/test_remote.py",                 # loads tools/dev/remote, which needs the clone
 ]
@@ -82,6 +83,9 @@ files = [
   "tests/integration/server_requests.py",
   "tests/integration/server_secure.py",
   "tests/integration/server_setup.py",
+  "tests/integration/server_takeover.nix",
+  "tests/integration/server_takeover_home.py",
+  "tests/integration/server_takeover_parts.py",
   "tests/integration/servers.py",
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",
@@ -209,6 +213,10 @@ why = "downloads and runs publishing tools and a registry"
 files = ["tests/integration/agent_recipes.py", "tests/integration/plugin_registry.py", "tests/integration/plugin_private.py"]
 
 [[by_hand]]
+why = "needs Flutter and a browser on one machine: flutter test --platform chrome test/browser"
+files = ["apps/flutter/test/browser/two_readers_test.dart"]
+
+[[by_hand]]
 why = "reads the archived Playground, which no build ships"
 files = ["apps/flutter/tool/playground_semantics_test.dart"]
 
@@ -218,4 +226,8 @@ files = ["tests/integration/preview_checks.py"]
 
 [[by_hand]]
 why = "needs QEMU, two built bundles and the cloud images of Debian, Ubuntu and Fedora"
-files = ["tests/integration/server_agent.py", "tests/integration/server_manager.py"]
+files = [
+  "tests/integration/server_agent.py",
+  "tests/integration/server_manager.py",
+  "tests/integration/server_takeover.py",
+]

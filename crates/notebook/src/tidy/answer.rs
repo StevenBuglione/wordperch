@@ -94,6 +94,10 @@ pub(super) struct Answer {
     pub(super) ask: Option<Ask>,
     #[serde(default)]
     pub(super) clashes: Vec<Clash>,
+    #[serde(default)]
+    pub(super) chapter_question: Option<Value>,
+    #[serde(default)]
+    pub(super) settled: Option<Value>,
 }
 
 pub(super) fn read(answer: &Value) -> Option<Answer> {

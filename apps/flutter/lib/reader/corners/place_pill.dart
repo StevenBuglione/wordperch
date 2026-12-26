@@ -9,6 +9,7 @@ import '../../domain/read_share.dart';
 import '../../domain/reading_pace.dart';
 import '../../kit.dart';
 import '../chapter_name.dart';
+import '../chapter_reading.dart';
 import '../grown_from.dart';
 import '../held_bar.dart';
 import '../held_book.dart';
@@ -81,15 +82,14 @@ class _PlacePillState extends State<PlacePill> {
   };
 
   int? get _minutes => switch (widget.way) {
-    ReadingWay.focus => math.max(
-      1,
-      (r.playback.timeLeft().inSeconds / 60).round(),
-    ),
+    ReadingWay.focus => math.max(1, (r.focusLeft().inSeconds / 60).round()),
     ReadingWay.listen => math.max(1, widget.player!.chapterMinutes.round()),
-    ReadingWay.page => _pace.remaining(r.sections, r.href, r.offset).chapter,
+    ReadingWay.page =>
+      _pace.remaining(r.sections, r.href, r.offset, r.printed).chapter,
   };
 
   String? _left(ReaderStrings words) {
+    if (!countsDown(r)) return null;
     if (_listens) return words.readerMinutesLeftInChapter(_minutes);
     if (widget.way == ReadingWay.focus) {
       return words.readerHoldMinutesLeft(_minutes);
@@ -108,7 +108,7 @@ class _PlacePillState extends State<PlacePill> {
 
   List<List<String>> _lines(ReaderStrings words) {
     final minutes = _minutes;
-    final time = _pace.remaining(r.sections, r.href, r.offset);
+    final time = _pace.remaining(r.sections, r.href, r.offset, r.printed);
     final rest = switch (time) {
       (:final chapter?, :final book?) => (minutes ?? chapter) + book - chapter,
       _ => null,
@@ -124,7 +124,8 @@ class _PlacePillState extends State<PlacePill> {
         r.journal.placeIsEstimate && !r.changed
             ? words.libraryAboutPercentRead(share)
             : words.libraryPercentRead(share),
-        if (minutes != null && !last) words.readerMinutesLeftInChapter(minutes),
+        if (minutes != null && !last && countsDown(r))
+          words.readerMinutesLeftInChapter(minutes),
       ],
       if (rest != null) [_bookLeft(words, rest)],
     ];
@@ -177,7 +178,9 @@ class _PlacePillState extends State<PlacePill> {
         return const SizedBox.shrink();
       }
       final words = context.words, left = _left(words);
-      final row = _listens ? _one(context, left!) : _two(context, left);
+      final row = _listens
+          ? _one(context, left ?? widget.book.title)
+          : _two(context, left);
       if (widget.look == null) {
         return _button(context, words, left, null, row);
       }

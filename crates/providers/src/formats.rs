@@ -31,6 +31,7 @@ pub struct RouterFormat {
     pub instruction: String,
     pub ask: Option<String>,
     pub schema: Option<Value>,
+    extras: &'static [&'static str],
     whole: bool,
     parse: Parse,
 }
@@ -135,8 +136,9 @@ impl RouterFormat {
             return None;
         };
         let properties = schema["properties"].as_object()?;
-        let same = fields.len() == properties.len() && fields.keys().all(|k| properties.contains_key(k));
-        if !same {
+        let needed = |name: &&String| !self.extras.contains(&name.as_str());
+        let complete = properties.keys().filter(needed).all(|name| fields.contains_key(name));
+        if !complete || !fields.keys().all(|name| properties.contains_key(name)) {
             return None;
         }
         (self.parse)(&fields)
@@ -267,6 +269,7 @@ fn single(
         instruction: instruction.to_owned(),
         ask: None,
         schema: Some(object_of(&[(first, string()), (quote, string())])),
+        extras: &[],
         whole: false,
         parse: Box::new(move |fields| {
             let t = text(fields, first, TEXT)?;
@@ -283,6 +286,7 @@ fn form(written: &Written) -> RouterFormat {
         instruction: written.instructions.clone(),
         ask: Some(written.prompt.clone()),
         schema: Some(written.schema.clone()),
+        extras: written.extras,
         whole: true,
         parse: Box::new(|fields| Some(Draft::Data(Value::Object(fields.clone())))),
     }
@@ -315,6 +319,7 @@ fn answer(request: &TaskRequest, n: usize) -> RouterFormat {
             ("citations", many(&citation(n))),
             ("followUps", many(&string())),
         ])),
+        extras: &[],
         whole: false,
         parse: Box::new(move |fields| {
             let title = text(fields, "title", LINE).filter(|t| !t.is_empty())?;
@@ -351,6 +356,7 @@ fn entity(subject: &str, n: usize) -> RouterFormat {
             ("facts", many(&string())),
             ("citations", many(&citation(n))),
         ])),
+        extras: &[],
         whole: false,
         parse: Box::new(move |fields| {
             let name = text(fields, "name", LINE).filter(|t| *t == wanted)?;
@@ -396,6 +402,7 @@ fn word(request: &TaskRequest, word: &str) -> RouterFormat {
             ("translation", string()),
             ("sentence", string()),
         ])),
+        extras: &[],
         whole: false,
         parse: Box::new(move |fields| {
             let definition = text(fields, "definition", TEXT).filter(|t| !t.is_empty())?;
@@ -482,6 +489,7 @@ fn study_set(spec: &StudySpec, n: usize) -> Option<RouterFormat> {
         ),
         ask: None,
         schema: Some(object_of(&[("items", many(&item))])),
+        extras: &[],
         whole: false,
         parse: Box::new(move |fields| study_items(fields, n, limit, explain, quiz, allowed)),
     })

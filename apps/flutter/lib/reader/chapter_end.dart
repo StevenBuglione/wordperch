@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../domain/test_me.dart';
 import '../domain/wire_values.dart';
 import '../kit.dart';
+import 'chapter_reading.dart';
 import 'components.dart';
 import 'debrief.dart';
 import 'display_options.dart';
@@ -13,6 +14,7 @@ import 'finished_book.dart';
 import 'i18n/language.dart';
 import 'kept_place.dart';
 import 'library_session.dart';
+import 'past_chapter.dart';
 import 'reading_session.dart';
 import 'test_me/open.dart';
 
@@ -173,6 +175,7 @@ class _ChapterEnd extends State<ChapterEnd> {
     final r = widget.reader;
     if (widget.closing) return _theEnd(context);
     final href = r.edition.chapters[r.section], number = r.chapter(href);
+    final ended = r.chapterEnded;
     final done = r.completed.contains(href),
         last = r.section + 1 == r.edition.chapters.length;
     final label = number == null
@@ -189,9 +192,9 @@ class _ChapterEnd extends State<ChapterEnd> {
           Semantics(
             header: true,
             child: text(
-              number == null
+              ended == null
                   ? context.words.readerChapterEndOfSection
-                  : 'End of Chapter $number',
+                  : 'End of Chapter $ended',
               20,
               color: ink,
               book: true,
@@ -223,17 +226,13 @@ class _ChapterEnd extends State<ChapterEnd> {
                   finish,
                   primary: true,
                 ),
-                if (number != null && widget.session.reader.canAsk)
+                if (r.pastFile case final past?
+                    when widget.session.reader.canAsk)
                   action(
                     context.words.readerChapterLookBack,
                     null,
-                    () => lookBack(
-                      context,
-                      widget.session,
-                      widget.book,
-                      r,
-                      number,
-                    ),
+                    () =>
+                        lookBack(context, widget.session, widget.book, r, past),
                     tint: ink,
                   ),
                 if (test case final round? when number != null)
@@ -269,35 +268,38 @@ Future<ReviewEnd?> showReview(
   BuildContext context,
   LibrarySession session,
   CatalogBook book,
-  int number,
+  PastChapter chapter,
 ) => showPage<ReviewEnd>(
   context,
   Builder(
     builder: (c) => Debrief(
       session,
       book,
-      number,
+      chapter,
       (href, offset) => Navigator.pop(c, (passage: (href, offset))),
       keep: () => Navigator.pop(c, (passage: null)),
     ),
   ),
-  location: ReaderLocation(['debrief', book.id, '$number'], 'Chapter $number'),
+  location: chapter.location(book.id, context.words),
 );
 
-Future<bool> hasReview(LibrarySession session, CatalogBook book, int number) =>
-    session.browse
-        .debrief(book.id, number)
-        .then((found) => items(found, 'moments').isNotEmpty)
-        .onError<Object>((_, _) => false);
+Future<bool> hasReview(
+  LibrarySession session,
+  CatalogBook book,
+  PastChapter chapter,
+) => session.browse
+    .debrief(book.id, chapter.filed, chapter.at)
+    .then((found) => items(found, 'moments').isNotEmpty)
+    .onError<Object>((_, _) => false);
 
 Future<void> lookBack(
   BuildContext context,
   LibrarySession session,
   CatalogBook book,
   ReadingSession r,
-  int number,
+  PastChapter chapter,
 ) async {
-  final end = await showReview(context, session, book, number);
+  final end = await showReview(context, session, book, chapter);
   final target = end?.passage;
   if (!context.mounted || target == null) return;
   await readAt(context, r, target);

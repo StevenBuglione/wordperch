@@ -68,10 +68,6 @@ fn shortened(lines: &[String]) -> String {
     told
 }
 
-fn chapter(number: i32) -> String {
-    format!("Chapter {number}")
-}
-
 fn fields(value: Value) -> Map<String, Value> {
     match value {
         Value::Object(fields) => fields,
@@ -155,7 +151,10 @@ impl Artist<'_> {
             let known = self.book.known_name(name).ok_or_else(|| {
                 unmet(
                     "past_the_readers_place",
-                    format!("“{}” isn't a name in what the reader has read.", utf16::take(name, 40)),
+                    format!(
+                        "“{}” isn't among the people and places listed so far.",
+                        utf16::take(name, 40)
+                    ),
                 )
             })?;
             names.push(known);
@@ -360,13 +359,13 @@ pub(super) fn passage(book: &Book, found: Excerpt, echo: Option<&Excerpt>, lit: 
     let lit = Some(utf16::trim(lit))
         .filter(|lit| found.mark.contains(lit))
         .unwrap_or_default();
-    let mut plain = format!("From {}: “{}”", chapter(found.chapter).to_lowercase(), found.mark);
+    let said = |one: &Excerpt| {
+        let chapter = one.numbered.then(|| book.called(one.chapter).to_lowercase());
+        format!("{}: “{}”", chapter.as_deref().unwrap_or("the book"), one.mark)
+    };
+    let mut plain = format!("From {}", said(&found));
     if let Some(echo) = echo {
-        plain = format!(
-            "{plain} And from {}: “{}”",
-            chapter(echo.chapter).to_lowercase(),
-            echo.mark
-        );
+        plain = format!("{plain} And from {}", said(echo));
     }
     Picture {
         kind: Kind::Passage,
@@ -375,7 +374,7 @@ pub(super) fn passage(book: &Book, found: Excerpt, echo: Option<&Excerpt>, lit: 
         data: fields(
             json!({"heading": utf16::take(&book.heading(found.chapter), LONGEST_NAME), "text": book.page(&found),
             "quote": found.mark, "lifted": true, "lit": lit, "echo": mark(echo),
-            "echoFrom": echo.map_or_else(String::new, |echo| chapter(echo.chapter))}),
+            "echoFrom": echo.map_or_else(String::new, |echo| book.called(echo.chapter))}),
         ),
         quoted: Some(found),
     }
@@ -407,7 +406,9 @@ pub(super) fn edge(book: &Book, names: &[String], moments: &[Excerpt], title: &s
         let slices = book.slices(name);
         let mut seen: Vec<i32> = slices.iter().map(|slice| slice.chapter).collect();
         seen.dedup();
-        told.push(format!("{name} is named in {}.", numbers(&seen)));
+        if book.numbered() && !seen.is_empty() {
+            told.push(format!("{name} is named in {}.", numbers(&seen)));
+        }
         let known = book.times(name) >= LEAST_MENTIONS;
         let on: Vec<Value> = slices
             .iter()
@@ -418,10 +419,11 @@ pub(super) fn edge(book: &Book, names: &[String], moments: &[Excerpt], title: &s
     }
     let marked: Vec<Value> = moments
         .iter()
+        .filter(|one| one.chapter > 0)
         .zip(1..)
         .map(|(one, number)| {
-            let who: Vec<&String> = names.iter().filter(|name| one.mark.contains(name.as_str())).collect();
-            told.push(format!("{}: “{}”", chapter(one.chapter), one.mark));
+            let who: Vec<&String> = names.iter().filter(|name| book.names_in(one, name)).collect();
+            told.push(format!("{}: “{}”", book.called(one.chapter), one.mark));
             json!({"id": format!("moment-{number}"), "who": who, "chapter": one.chapter, "at": book.at(one),
                 "quote": one.mark})
         })

@@ -3,11 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../data/catalog.dart';
-import 'listen_controller.dart';
+import 'listening/heard_book.dart';
 
 class NowPlaying {
-  NowPlaying(this.player, this.book, this.chapter, this.cover) {
+  NowPlaying(this.player, this.chapter, this.cover) {
     _owner = this;
     channel.setMethodCallHandler(_command);
     player.addListener(_update);
@@ -20,12 +19,10 @@ class NowPlaying {
   static NowPlaying? _owner;
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-  static const _wordsASecond = 170 / 60;
   static const _saveEvery = Duration(seconds: 30);
 
-  final ListenController player;
-  final CatalogBook book;
-  final String Function(int section) chapter;
+  final HeardBook player;
+  final String Function() chapter;
   final Future<Uint8List?> Function() cover;
   final _saved = Stopwatch()..start();
   Uint8List? _artwork;
@@ -54,13 +51,7 @@ class NowPlaying {
       case 'resume':
         if (_interrupted) _resume();
       case 'skip':
-        final words = player.track.words.length;
-        if (words == 0) return;
-        final seconds = (call.arguments as num).toDouble();
-        player.seek(
-          (player.position + seconds * _wordsASecond * player.rate / words)
-              .clamp(0, 1),
-        );
+        player.jump((call.arguments as num).toDouble());
       case 'seek':
         player.seek((call.arguments as num).toDouble().clamp(0, 1));
     }
@@ -68,13 +59,13 @@ class NowPlaying {
 
   void _resume() {
     _interrupted = false;
-    player.r.music?.carryOn();
+    player.music?.carryOn();
     if (!player.canPause) player.toggle();
   }
 
   void _pause() {
     _interrupted = false;
-    player.r.music?.rest();
+    player.music?.rest();
     player.pause();
     unawaited(_save());
   }
@@ -82,39 +73,37 @@ class NowPlaying {
   Future<void> _save() async {
     _saved.reset();
     try {
-      await player.r.save();
+      await player.save();
     } on Object catch (_) {}
   }
 
   void _update() {
-    final r = player.r;
-    final track = player.track;
     final playing = player.canPause;
     if (!playing && !_visible) return;
-    final next = (
-      r.section,
-      track.sentence(r.offset),
-      playing,
-      player.rate,
-      _artwork,
-    );
+    final next = (player.moment, playing, player.rate, _artwork);
     if (next == _shown) return;
     final sendCover = _shown == null;
     _shown = next;
     _visible = true;
     shown.value = true;
     if (playing && _saved.elapsed > _saveEvery) unawaited(_save());
+    final time = player.timeAt();
     _send('show', {
-      'title': chapter(r.section),
-      'book': book.title,
-      'author': book.author,
+      'title': chapter(),
+      'book': player.title,
+      'author': player.author,
       'playing': player.playing,
-      'elapsed': track.word(r.offset) / _wordsASecond,
-      'duration': track.words.length / _wordsASecond,
+      if (time != null) ...{
+        'elapsed': _seconds(time.gone),
+        'duration': _seconds(time.whole),
+      },
       'rate': player.rate,
       if (sendCover) 'artwork': ?_artwork,
     });
   }
+
+  static double _seconds(Duration time) =>
+      time.inMicroseconds / Duration.microsecondsPerSecond;
 
   void _send(String method, [Object? arguments]) => unawaited(
     channel.invokeMethod<void>(method, arguments).catchError((Object _) {}),

@@ -8,6 +8,7 @@ use wordperch_store::{CachedReads as _, Connection, Result, Sqlite};
 
 use crate::check::INVALID;
 use crate::model::{Block, Page, author_of, blocks, clip, live_page, written};
+use crate::printed::OF_PAGE;
 use crate::way;
 
 const LISTED: usize = 60;
@@ -15,8 +16,7 @@ const PREVIEW: usize = 200;
 const LINKED: i64 = 100;
 const WORDS: usize = 8;
 const ASKED: usize = 100;
-const CARD: &str = "p.id, p.title, p.kind, p.book_id, p.chapter, p.layout, p.author, p.revision, p.created_at, \
-    p.updated_at";
+const CARD: &str = "p.id, p.title, p.kind, p.book_id, p.layout, p.author, p.revision, p.created_at, p.updated_at";
 
 fn card_row(r: &Row<'_>) -> rusqlite::Result<NotePageCard> {
     Ok(NotePageCard {
@@ -24,14 +24,14 @@ fn card_row(r: &Row<'_>) -> rusqlite::Result<NotePageCard> {
         title: r.get(1)?,
         kind: r.get(2)?,
         book: r.get(3)?,
-        chapter: r.get(4)?,
-        layout: r.get(5)?,
-        author: author_of(&r.get::<_, String>(6)?),
-        revision: r.get(7)?,
+        chapter: r.get(9)?,
+        layout: r.get(4)?,
+        author: author_of(&r.get::<_, String>(5)?),
+        revision: r.get(6)?,
         preview: String::new(),
         found: None,
-        created_at: r.get(8)?,
-        updated_at: r.get(9)?,
+        created_at: r.get(7)?,
+        updated_at: r.get(8)?,
     })
 }
 
@@ -245,7 +245,7 @@ pub(crate) fn listed(db: &Connection, reader: &str, only: &Only<'_>, most: usize
     let (at, id) = after(only.before)?;
     let mut statement = if only.books.is_some() {
         db.prepare_cached(&format!(
-            "SELECT {CARD} FROM notebook_page p WHERE p.principal_id=:reader AND p.deleted_at IS NULL
+            "SELECT {CARD}, {OF_PAGE} FROM notebook_page p WHERE p.principal_id=:reader AND p.deleted_at IS NULL
                 AND p.book_id IN (SELECT value FROM json_each(:books))
                 AND (:kind IS NULL OR p.kind=:kind)
                 AND (:rows IS NULL OR p.row IN (SELECT value FROM json_each(:rows)))
@@ -253,7 +253,7 @@ pub(crate) fn listed(db: &Connection, reader: &str, only: &Only<'_>, most: usize
         ))?
     } else {
         db.prepare_cached(&format!(
-            "SELECT {CARD} FROM notebook_page p WHERE p.principal_id=:reader AND p.deleted_at IS NULL
+            "SELECT {CARD}, {OF_PAGE} FROM notebook_page p WHERE p.principal_id=:reader AND p.deleted_at IS NULL
                 AND :books IS NULL AND (:kind IS NULL OR p.kind=:kind)
                 AND (:rows IS NULL OR p.row IN (SELECT value FROM json_each(:rows)))
                 AND (p.updated_at, p.id)<(:at, :id) ORDER BY p.updated_at DESC, p.id DESC LIMIT :most"

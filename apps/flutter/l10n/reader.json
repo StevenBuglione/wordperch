@@ -6407,6 +6407,10 @@
     "en": "Tap to start. Swipe to go back.",
     "es": "Toca para empezar. Desliza para volver atrás."
   },
+  "readerPicture": {
+    "en": "Picture",
+    "es": "Imagen"
+  },
   "readerPagePlace": {
     "en": "%1$d of %2$d",
     "es": "%1$d de %2$d"
@@ -7535,6 +7539,10 @@
     "en": "Back 15 seconds",
     "es": "15 segundos atrás"
   },
+  "listenAheadSeconds": {
+    "en": "Forward 30 seconds",
+    "es": "30 segundos adelante"
+  },
   "remoteOnSeconds": {
     "en": "On 15 seconds",
     "es": "15 segundos adelante"
@@ -8431,6 +8439,42 @@
     "en": "Pause",
     "es": "Pausar"
   },
+  "tvPauseInfo": {
+    "en": "Info",
+    "es": "Información"
+  },
+  "tvPauseInChapter": {
+    "en": "In This Chapter",
+    "es": "En este capítulo"
+  },
+  "tvPauseListenHere": {
+    "en": "Listen from here",
+    "es": "Escuchar desde aquí"
+  },
+  "tvPauseMusic": {
+    "en": "Music",
+    "es": "Música"
+  },
+  "tvPauseTimeLeft": {
+    "en": "−%1$s",
+    "es": "−%1$s"
+  },
+  "tvPauseKeyOk": {
+    "en": "OK",
+    "es": "OK"
+  },
+  "tvPauseKeyBack": {
+    "en": "Back",
+    "es": "Atrás"
+  },
+  "tvPauseReadHere": {
+    "en": "Read from here",
+    "es": "Leer desde aquí"
+  },
+  "tvPauseGoBack": {
+    "en": "Return to where you paused",
+    "es": "Volver a donde pausaste"
+  },
   "couchConnectToAsk": {
     "en": "To ask about your books here, connect an AI account on your phone.",
     "es": "Para preguntar por tus libros aquí, conecta una cuenta de IA en tu teléfono."
@@ -8442,5 +8486,29 @@
   "couchMarkedMany": {
     "en": "%1$d highlights",
     "es": "%1$d subrayados"
+  },
+  "tvPauseFocusHere": {
+    "en": "Focus from here",
+    "es": "Focus desde aquí"
+  },
+  "tvPauseFromStart": {
+    "en": "From the start of the chapter",
+    "es": "Desde el principio del capítulo"
+  },
+  "tvPauseBookPage": {
+    "en": "Book page",
+    "es": "Página del libro"
+  },
+  "tvPauseReadPage": {
+    "en": "Read as a page",
+    "es": "Leer como página"
+  },
+  "tvPauseRest": {
+    "en": "Everything else",
+    "es": "Todo lo demás"
+  },
+  "tvPauseEarlier": {
+    "en": "Earlier",
+    "es": "Antes"
   }
 }

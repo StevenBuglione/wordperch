@@ -184,6 +184,16 @@ prepared::trait Prepared< D : Db >::fn has_pages (db : & D :: Conn , edition : &
 prepared::trait Prepared< D : Db >::fn keep_pages (db : & D :: Conn , edition : & str , starts : & [(String , usize)]) -> Result < () , D :: Failure >
 prepared::trait Prepared< D : Db >::fn prepared_from (db : & D :: Conn , book : & str , digest : & str) -> Result < Option < (String , String) > , D :: Failure >
 prepared::trait Prepared< D : Db >::fn store (db : & D :: Conn , id : & str , book : & str , digest : & str , version : & str , contents : & Contents < '_ > ,) -> Result < String , D :: Failure >
+printed::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Begins { pub href : String , pub offset : i32 , pub number : Option < i32 > , }
+printed::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stretch { pub href : String , pub offset : i32 , pub ends : i32 , pub number : Option < i32 > , pub title : Option < String > , pub starts : bool , pub listed : bool , pub words : i64 , }
+printed::fn chapters_leave_files (chapters : & [Stretch]) -> bool
+printed::trait Printed< D : Db >
+printed::trait Printed< D : Db >::fn chapter_at (db : & D :: Conn , edition : & str , href : & str , offset : i32) -> Result < Option < i32 > , D :: Failure >
+printed::trait Printed< D : Db >::fn chapters (db : & D :: Conn , edition : & str) -> Result < Vec < Begins > , D :: Failure >
+printed::trait Printed< D : Db >::fn keep (db : & D :: Conn , edition : & str , rule : i64 , chapters : Option < & [Stretch] >) -> Result < () , D :: Failure >
+printed::trait Printed< D : Db >::fn looked (db : & D :: Conn , edition : & str , rule : i64) -> Result < Option < bool > , D :: Failure >
+printed::trait Printed< D : Db >::fn stretches (db : & D :: Conn , editions : & [String]) -> Result < HashMap < String , Vec < Stretch > > , D :: Failure >
+printed::trait Printed< D : Db >::fn wanted_without (db : & D :: Conn , rule : i64) -> Result < Option < String > , D :: Failure >
 remote::# [derive (Debug , Default , Clone , PartialEq , Eq)] pub struct Report { pub mode : String , pub book_id : Option < String > , pub edition_id : Option < String > , pub title : Option < String > , pub chapter : Option < String > , pub href : Option < String > , pub offset : Option < i32 > , pub playing : Option < bool > , }
 remote::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Now { pub device_id : String , pub device : String , pub live : bool , pub mode : Option < String > , pub book_id : Option < String > , pub title : Option < String > , pub chapter : Option < String > , pub href : Option < String > , pub offset : Option < i32 > , pub playing : Option < bool > , pub passage : Option < String > , pub passage_start : Option < i32 > , pub passage_end : Option < i32 > , pub updated_at : Option < i64 > , }
 remote::# [derive (Debug , Serialize)] pub struct Request { pub id : String , pub action : String , }

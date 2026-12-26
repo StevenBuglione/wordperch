@@ -27,6 +27,12 @@ import time
 from urllib.request import ProxyHandler, build_opener
 import zlib
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import managed
+except ModuleNotFoundError:
+    managed = None  # The copy in the install's own folder, which only makes the nightly backup before the switch.
+
 HOME = Path(os.environ.get("WORDPERCH_HOME", Path.home() / "wordperch-stable")).resolve()
 LIVE = HOME / "data"
 BUILDS = HOME / "releases"
@@ -882,7 +888,8 @@ def is_flutter_web(web):
             or (index.is_file() and b"wordperch-flutter-reader" in index.read_bytes()))
 
 
-def browser_files(web=CURRENT / "web"):
+def browser_files(web=None):
+    web = web or CURRENT / "web"
     if is_flutter_web(web):
         # Only load the verifier next to the trusted release tooling. The
         # candidate contains static files, never code to execute on this host.
@@ -1586,10 +1593,12 @@ def start_archive(number, commit):
                                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
 
 
-def iphone(number, *, install=False, status_only=False):
+def iphone(number, *, commit=None, install=False, status_only=False):
+    """[commit] comes from the manager once it runs the server, which has then checked the build itself."""
     require(not (status_only and install), "Status cannot install an update")
-    info = json.loads((release(number) / "release.json").read_text())
-    commit = info["commit"]
+    ours = commit is None
+    if ours:
+        commit = json.loads((release(number) / "release.json").read_text())["commit"]
     require(re.fullmatch("[0-9a-f]{40}", commit), "Expected a release commit")
     try:
         version = output("git", "show", commit + ":VERSION")
@@ -1617,7 +1626,7 @@ def iphone(number, *, install=False, status_only=False):
     if status_only:
         require(remote("status"), "Could not verify the installed iPhone build")
         return
-    if install:
+    if install and ours:
         require(CURRENT.resolve() == release(number), "Active server changed. Check the current build.")
     if not remote("check"):
         # A previous install may have completed even if the connection dropped
@@ -1747,7 +1756,7 @@ def maintenance_only(previous, commit):
     changed = output("git", "diff", "--name-only", "--no-renames", previous, commit, "--").splitlines()
     return all(path.startswith(("docs/", "tests/integration/", "apps/ios/WordPerchUITests/")) or path in {
         "AGENTS.md", "README.md", "deploy/household/README.md",
-        "tools/release/household", "tools/release/ios-device.py", "tools/release/ios-archive",
+        "tools/release/household", "tools/release/managed.py", "tools/release/ios-device.py", "tools/release/ios-archive",
     } for path in changed)
 
 
@@ -1759,8 +1768,19 @@ def batch_scope(server_only, dry_run):
     return "preview" if dry_run else "server" if server_only else "household"
 
 
+def running():
+    """The build the server runs and the commit it was made from: what the iPhone and the TV have to get."""
+    if taken():
+        found = managed.Managed(globals()).release()
+        return {"build": found["build"], "commit": found["commit"]}
+    build = CURRENT.resolve(strict=True)
+    return {"build": int(build.name), "commit": json.loads((build / "release.json").read_text())["commit"]}
+
+
 def status(check_iphone, expected=None):
     with maintenance("status"):
+        if taken():
+            return managed.Managed(globals()).status(check_iphone, expected)
         # A standalone web patch can also be checked with plain status.
         number = int(CURRENT.resolve(strict=True).name)
         if check_iphone or expected is not None:
@@ -1844,13 +1864,13 @@ def background_update(server_only, dry_run, *, wait=False):
     print("Run the follow command above to verify completion.")
 
 
-def update(server_only=False, progress=None, *, dry_run=False):
-    """One immutable build per main commit. Retrying after an interruption reuses verified outputs."""
-    def report(message):
-        print(message, flush=True)
-        if progress:
-            progress(message)
+def taken():
+    """Whether WordPerch's own manager runs this household's server now."""
+    return managed is not None and managed.taken(HOME)
 
+
+def main_commit(report, server_only):
+    """The commit to release: this checkout's, which has to be main as it is now."""
     report("Checking the revision on main")
     require(not output("git", "status", "--porcelain", "--untracked-files=no"), "Commit tracked changes first")
     run("git", "fetch", "origin", "main")
@@ -1860,6 +1880,25 @@ def update(server_only=False, progress=None, *, dry_run=False):
     require(commit == output("git", "rev-parse", "origin/main"), "Update from the tested origin/main commit")
     if not server_only:
         iphone_config()
+    return commit
+
+
+def still_on_main(commit):
+    # Pushes during a long batch are expected (tools/release/household-detached). Promote the tested
+    # commit as long as main still contains it; a rewritten main stops the batch.
+    run("git", "fetch", "origin", "main")
+    require(output("git", "merge-base", commit, "origin/main") == commit,
+            "Main no longer contains the tested commit. Rerun update.")
+
+
+def update(server_only=False, progress=None, *, dry_run=False):
+    """One immutable build per main commit. Retrying after an interruption reuses verified outputs."""
+    def report(message):
+        print(message, flush=True)
+        if progress:
+            progress(message)
+
+    commit = main_commit(report, server_only)
     current = active_build()
     numbers = sorted(int(path.name) for path in BUILDS.iterdir() if path.name.isdecimal())
     latest = max([current, *numbers])
@@ -1913,11 +1952,7 @@ def update(server_only=False, progress=None, *, dry_run=False):
                 # Let the early job finish first: iphone() would treat its half-sent source as interrupted.
                 early.wait()
             iphone(number)
-        run("git", "fetch", "origin", "main")
-        # Pushes during a long batch are expected (tools/release/household-detached). Promote the tested
-        # commit as long as main still contains it; a rewritten main stops the batch.
-        require(output("git", "merge-base", commit, "origin/main") == commit,
-                "Main no longer contains the tested commit. Rerun update.")
+        still_on_main(commit)
         report(f"Rehearsing and promoting server and web build {number}")
         promote(number)
     else:
@@ -1978,6 +2013,9 @@ def add_to_release(number, source, name):
 
 
 def push_tv():
+    if taken():
+        number, apk = managed.Managed(globals()).tv_package()
+        return send_to_tv(number, apk)
     number = int(CURRENT.resolve(strict=True).name)
     # The TV follows the server: only a ready server running the selected build may send it that build. A failed
     # update leaves the TV where it is, never ahead of a server that didn't start or was restored.
@@ -1997,6 +2035,10 @@ def push_tv():
                 env=dict(os.environ, WORDPERCH_BUILD_NUMBER=str(number)))
             signed = sign_tv_package(src, number)
             add_to_release(number, signed, apk.name)
+    send_to_tv(number, apk)
+
+
+def send_to_tv(number, apk):
     sdk = HOME / "android-sdk/libexec/android-sdk"
     tools = sdk / "build-tools/36.0.0"
     serial = (HOME / "tv-address").read_text().strip()
@@ -2039,13 +2081,15 @@ def maintenance(action):
             except BlockingIOError:
                 lock.seek(0)
                 phase = lock.read(128).decode("ascii", "ignore")
-                selected = CURRENT.resolve().name
+                # The manager names its folders <version>-<build>-<archive>, this tool <build>.
+                current = managed.root() / "current" if taken() else CURRENT
+                selected = re.search(r"(?:^|-)([0-9]+)(?=-|$)", current.resolve().name)
                 print("Maintenance in progress. Readiness has not been checked.")
                 if phase and phase.isprintable():
                     elapsed = max(0, int(time.time() - os.fstat(lock.fileno()).st_mtime))
                     print(f"{phase} ({elapsed // 60}m {elapsed % 60}s)")
-                if selected.isdecimal():
-                    print("Selected server build", selected)
+                if selected:
+                    print("Selected server build", selected[1])
                 raise SystemExit(os.EX_TEMPFAIL)
             yield None
             return
@@ -2078,6 +2122,7 @@ def main():
     cmd.add_parser("follow", help="Wait for a specific background batch and verify its targets without deploying").add_argument("batch")
     check = cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
     check.add_argument("--iphone", action="store_true", help="Also compare the installed iPhone version without updating")
+    cmd.add_parser("release", help="Print the build the server runs and its commit as JSON, for scripts")
     web = cmd.add_parser("patch-web", help="Switch only the verified browser files on the current server")
     web.add_argument("--rollback", action="store_true", help="Use the original browser files for this build")
     cmd.add_parser("push-iphone", help="Resume only the paired iPhone update from the active server build")
@@ -2095,6 +2140,10 @@ def main():
         ai.add_argument("--openrouter-" + key)
     ai.add_argument("--openrouter-ceiling-usd", help="The most one request may cost, in US dollars: more than 0 and at "
                                                      "most 1, such as 0.01")
+    switch = cmd.add_parser("takeover", help="Hand this server to WordPerch's own manager, or take it back")
+    switch.add_argument("--dry-run", action="store_true", help="Build the bundle and show what would happen")
+    switch.add_argument("--bundle", type=Path, help="Use this bundle instead of building one from main")
+    switch.add_argument("--go-back", action="store_true", help="Return to this server as it was")
     recovery = cmd.add_parser("restore")
     recovery.add_argument("snapshot")
     recovery.add_argument("--damaged", action="store_true",
@@ -2102,7 +2151,10 @@ def main():
     arg = parser.parse_args()
     require(HOME.is_dir() and HOME.stat().st_uid == os.getuid() and HOME.stat().st_mode & 0o077 == 0,
             "Use a private, owner-only WordPerch home")
-    if arg.action in ("update", "follow", "push-iphone", "patch-web") or (arg.action == "status" and arg.iphone):
+    under_manager = taken()
+    if under_manager and (why := managed.refusal(arg.action)):
+        raise HouseholdError(why)
+    if arg.action in ("update", "follow", "push-iphone", "patch-web", "takeover") or (arg.action == "status" and arg.iphone):
         os.chdir(Path(__file__).resolve().parents[2])
     if arg.action == "follow":
         return follow(arg.batch)
@@ -2112,14 +2164,28 @@ def main():
             arg.codex_archive, opencode_archive=arg.opencode_archive)
     if arg.action == "status":
         return status(arg.iphone)
+    if arg.action == "release":
+        print(json.dumps(running()))
+        return
     if arg.action == "update" and (arg.background or arg.wait):
         # Only the worker acquires the maintenance lock.
         background_update(arg.server_only, arg.dry_run, wait=arg.wait)
         return
     for folder in (SNAPS, BUILDS):
         folder.mkdir(exist_ok=True)
+    if arg.action == "takeover":
+        bundle = arg.bundle and arg.bundle.resolve(strict=True)
+        if not bundle and not arg.go_back:
+            with maintenance(arg.action) as progress:
+                bundle = managed.prepare_takeover(globals(), lambda message: (print(message, flush=True), progress(message)))
+        # The manager takes the maintenance lock itself, so that no update or backup runs beside the switch.
+        return managed.take_over(globals(), bundle=bundle, dry_run=arg.dry_run, go_back=arg.go_back)
     with maintenance(arg.action) as progress:
-        if arg.action == "update":
+        if arg.action == "update" and under_manager:
+            number = managed.Managed(globals()).update(arg.server_only, progress, dry_run=arg.dry_run)
+        elif arg.action == "push-iphone" and under_manager:
+            managed.Managed(globals()).push_iphone()
+        elif arg.action == "update":
             number = update(arg.server_only, progress, dry_run=arg.dry_run)
         elif arg.action == "patch-web":
             patch_web(arg.rollback, progress)

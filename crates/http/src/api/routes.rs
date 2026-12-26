@@ -4,9 +4,10 @@ use super::access::Manner;
 use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, adding, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts,
-    annotations, ask, assistant, automations, backups, books, catalog, catch_up, copies, covers, detail, diagnostics,
-    glance, home, jobs, library_setup, limit, marketplace, mcp, metadata, music, note_pages, opds, owner, plugins,
-    push, readers, reading, reading_apps, screen, signed_in, speech, study, study_ops, test_me, updates, voice,
+    annotations, ask, assistant, automations, backups, books, catalog, catch_up, chapter_question, copies, covers,
+    detail, diagnostics, glance, home, jobs, library_setup, limit, marketplace, mcp, metadata, music, note_pages, opds,
+    owner, plugins, push, readers, reading, reading_apps, screen, signed_in, speech, study, study_ops, test_me,
+    updates, voice,
 };
 use crate::Services;
 
@@ -129,6 +130,7 @@ pub(super) enum Assisted {
     StudyOps(study_ops::Route),
     CatchUp(catch_up::Route),
     TestMe(test_me::Route),
+    ChapterQuestion(chapter_question::Route),
 }
 
 impl Route {
@@ -153,7 +155,8 @@ impl Route {
                 | Assisted::Voice(_)
                 | Assisted::AiSettings(_)
                 | Assisted::CatchUp(_)
-                | Assisted::TestMe(_),
+                | Assisted::TestMe(_)
+                | Assisted::ChapterQuestion(_),
             ) => false,
         }
     }

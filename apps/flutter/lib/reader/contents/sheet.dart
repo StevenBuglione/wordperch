@@ -17,6 +17,7 @@ import '../../ui/wp_glyph.dart';
 import '../chapter_end.dart';
 import '../highlights/passage.dart' show withoutTags;
 import '../i18n/language.dart';
+import '../past_chapter.dart';
 import '../place_store.dart';
 import '../plugins/views.dart';
 import '../reading_session.dart';
@@ -35,8 +36,8 @@ typedef ContentsActs = ({
 });
 
 typedef ContentsReview = ({
-  Future<bool> Function(int chapter) found,
-  Future<ReviewEnd?> Function(BuildContext context, int chapter) open,
+  Future<bool> Function(PastChapter chapter) found,
+  Future<ReviewEnd?> Function(BuildContext context, PastChapter chapter) open,
 });
 
 typedef ContentsPlace = (int section, int offset, ReadingWay? way);
@@ -81,7 +82,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
   final _here = GlobalKey();
   final _undo = UndoDelete();
   final _leaving = <String>{};
-  final _reviews = <int, Future<bool>>{};
+  final _reviews = <PastChapter, Future<bool>>{};
   final _scrolls = {
     for (final tab in ContentsTab.values) tab: ScrollController(),
   };
@@ -348,19 +349,28 @@ class _ContentsSheetState extends State<ContentsSheet> {
 
   ChapterReview? _review(List<OutlineEntry> rows, int i) {
     final review = widget.acts.review, section = rows[i].section;
-    final href = r.edition.chapters[section], number = r.chapter(href);
-    if (review == null || number == null || !r.completed.contains(href)) {
+    final offset = rows[i].offset, past = r.pastAt(section, offset);
+    if (review == null ||
+        past == null ||
+        !r.chapters.finishedAt(section, offset)) {
       return null;
     }
-    if (i > 0 && rows[i - 1].section == section) return null;
+    if (i > 0) {
+      final (section: before, offset: above, title: _, depth: _) = rows[i - 1];
+      if (r.printed == null
+          ? before == section
+          : r.printed!.at(before, above) == r.printed!.at(section, offset)) {
+        return null;
+      }
+    }
     return (
-      found: () => _reviews[number] ??= review.found(number),
-      open: () => unawaited(_lookBack(review, number)),
+      found: () => _reviews[past] ??= review.found(past),
+      open: () => unawaited(_lookBack(review, past)),
     );
   }
 
-  Future<void> _lookBack(ContentsReview review, int number) async {
-    final end = await review.open(context, number);
+  Future<void> _lookBack(ContentsReview review, PastChapter past) async {
+    final end = await review.open(context, past);
     if (end == null || !mounted) return;
     final place = end.passage;
     if (place == null) {
@@ -394,7 +404,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
           review: _review(rows, i),
           current: i == here,
           depth: row.depth,
-          done: r.completed.contains(r.edition.chapters[row.section]),
+          done: r.chapters.finishedAt(row.section, row.offset),
           key: i == here ? _here : null,
         );
       }, plain: {here, here - 1, rows.length - 1});

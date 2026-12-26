@@ -210,7 +210,7 @@ pub fn near<C: crate::Config>(
     let Some(at) = places::reached::<C>(db, edition, &place, &scope.passages)? else {
         return Ok(None);
     };
-    let chapters = places::chapters::<C>(db, edition)?;
+    let chapters = assistant::chapters::<C>(db, edition)?;
     Ok(Some(Near { at, chapters }))
 }
 

@@ -87,8 +87,14 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
     ),
     ("the schema history the walk itself reads", &["flyway_schema_history"]),
     (
-        "text and page starts taken from the original book, made again from it",
-        &["reading_resource", "reading_block", "reading_page"],
+        "text, page starts and chapter numbers taken from the original book, made again from it",
+        &[
+            "reading_resource",
+            "reading_block",
+            "reading_page",
+            "reading_chapter",
+            "reading_chapter_look",
+        ],
     ),
     (
         "the notes search index, built from the notes",

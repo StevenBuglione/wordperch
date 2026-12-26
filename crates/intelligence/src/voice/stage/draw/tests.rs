@@ -1,4 +1,4 @@
-use super::super::book::tests::book;
+use super::super::book::tests::{book, with};
 use super::*;
 
 fn drawn(asked: Value) -> Result<Picture, &'static str> {
@@ -64,7 +64,7 @@ fn the_books_edge_shows_where_names_are_and_claims_nothing_else() {
     let found = found.unwrap_or_else(|reason| unreachable!("{reason}"));
     assert_eq!(found.source, Source::Known);
     assert_eq!(found.data["people"][1]["id"], "Mara");
-    assert_eq!(found.data["people"][0]["on"].as_array().map(Vec::len), Some(4));
+    assert_eq!(found.data["people"][0]["on"].as_array().map(Vec::len), Some(6));
     assert_eq!(found.data["chapters"].as_array().map(Vec::len), Some(3));
     assert_eq!(found.data["open"], "moment-1");
     assert_eq!(found.data["moments"][0]["who"], json!(["Mara"]));
@@ -77,6 +77,16 @@ fn the_books_edge_shows_where_names_are_and_claims_nothing_else() {
         drawn(json!({"kind": "edge", "names": ["Corin"]})),
         Err("past_the_readers_place")
     );
+}
+
+#[test]
+fn a_moment_says_who_is_in_it_however_the_book_writes_them() {
+    let party = "Mr. Darcy bowed. They saw Mr. Darcy again. Darcy went to the window.";
+    let book = with(&[party]);
+    let moments: Vec<Excerpt> = book.find(&words("went to the window")).into_iter().collect();
+    let found = edge(&book, &["Mr. Darcy".to_owned()], &moments, "", None);
+    assert_eq!(found.data["moments"][0]["who"], json!(["Mr. Darcy"]));
+    assert_eq!(found.data["moments"][0]["quote"], "Darcy went to the window.");
 }
 
 #[test]

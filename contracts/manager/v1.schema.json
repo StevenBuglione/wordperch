@@ -145,6 +145,13 @@
             }
           ]
         },
+        "tookOver": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The folder of the server from before the manager, while this one has its place."
+        },
         "operation": {
           "anyOf": [
             {
@@ -264,7 +271,9 @@
         "install",
         "update",
         "rollback",
-        "setup"
+        "setup",
+        "takeover",
+        "giveBack"
       ]
     },
     "Step": {
@@ -272,12 +281,14 @@
       "enum": [
         "check",
         "unpack",
+        "copy",
         "rehearse",
         "stop",
         "backup",
         "switch",
         "start",
         "ready",
+        "compare",
         "keep",
         "undo",
         "goBack",
@@ -362,6 +373,12 @@
         "request_refused",
         "source_refused",
         "update_failed",
+        "programs_dont_start",
+        "old_server_refused",
+        "old_server_not_ready",
+        "takeover_undone",
+        "nothing_taken_over",
+        "give_back_undone",
         "setting_refused",
         "change_unfinished",
         "program_damaged",
@@ -1172,6 +1189,8 @@
         "updated",
         "alreadyCurrent",
         "wentBack",
+        "tookOver",
+        "gaveBack",
         "started",
         "alreadyRunning",
         "stopped",

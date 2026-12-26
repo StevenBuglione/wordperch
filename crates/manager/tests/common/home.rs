@@ -231,7 +231,7 @@ impl Home {
 
     pub(crate) fn stops_starting_alone(&self) {
         let mut state = self.computer.inner();
-        state.enabled = false;
+        state.enabled.clear();
         state.lingering = false;
     }
 
@@ -240,17 +240,17 @@ impl Home {
     }
 
     pub(crate) fn is_enabled(&self) -> bool {
-        self.computer.inner().enabled
+        self.computer.inner().enabled.contains(SERVICE)
     }
 
     pub(crate) fn power_returns(&self) {
         let enabled = {
             let mut state = self.computer.inner();
             state.units.clear();
-            state.enabled
+            state.enabled.clone()
         };
-        if enabled {
-            self.computer.start(SERVICE).unwrap();
+        for unit in enabled {
+            self.computer.start(&unit).unwrap();
         }
     }
 

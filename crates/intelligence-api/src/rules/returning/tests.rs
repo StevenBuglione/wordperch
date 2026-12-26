@@ -1,3 +1,5 @@
+mod long;
+
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
@@ -8,6 +10,7 @@ use super::*;
 use crate::rules::ahead::{Ahead, Met};
 use crate::rules::numbers::tests::by_openings;
 use crate::rules::scope::ask_scope;
+use crate::rules::text::int;
 
 const FILLER: &str = "The rain went on over the roofs and nobody in the street looked up at the sky. ";
 const TOLD: [[&str; 3]; 4] = [
@@ -404,31 +407,14 @@ fn the_last_lines_of_a_very_long_sentence_begin_at_a_word() {
 }
 
 #[test]
-fn a_very_long_book_stays_within_its_length() {
-    let sections: Vec<(String, String)> = (1..=300)
-        .map(|chapter| {
-            let line = format!("Mara walked to house {chapter}. {}", FILLER.repeat(12));
-            (
-                format!("c{chapter}"),
-                format!("Chapter {chapter}: Part {chapter}\n{line}\n{line}\n{line}"),
-            )
-        })
-        .collect();
-    let whole = ask_scope(&sections, &HashMap::new(), Some(("c300", i32::MAX)), &[]).unwrap();
-    let given = material(&whole, &Numbers::default(), "Long").unwrap();
-    let sent: usize = given.passages.iter().map(|one| one.text.len()).sum();
-    assert!((20_000..=28_000).contains(&sent), "{sent}");
-    assert!(given.passages.iter().any(|one| one.chapter == 270));
-}
-
-#[test]
-fn a_chapters_people_are_listed_without_a_title_that_may_be_someone_elses() {
-    let text = "Mr. Darcy bowed. Mr. Darcy\u{2019}s friend smiled. Miss Darcy sat by Elizabeth. Then Miss Darcy sang.";
+fn a_chapters_people_are_told_apart_by_the_name_the_book_gives_them() {
+    let text = "Mr. Darcy bowed. Mr. Darcy\u{2019}s friend smiled. Darcy left. Mr. Darcy slept. Miss Darcy sat by Elizabeth. \
+        Then Miss Darcy sang. Miss Darcy smiled. Natural Selection acts. Natural Selection waits.";
     let sections = [("c1".to_owned(), format!("{text} {FILLER}"))];
     let limit = ask_scope(&sections, &HashMap::new(), Some(("c1", i32::MAX)), &[]).unwrap();
     let prompt = material(&limit, &Numbers::default(), "Long").unwrap().prompt;
     let people = prompt.lines().find(|line| line.starts_with("- ")).unwrap();
-    assert!(people.contains("In it: Darcy") && !people.contains("Miss"), "{people}");
+    assert_eq!(people, "- In it: Mr. Darcy, Miss Darcy.");
 }
 
 fn asking(limit: &Scope) -> Value {

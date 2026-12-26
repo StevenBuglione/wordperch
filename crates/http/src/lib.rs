@@ -245,6 +245,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type ReadingMarks: wordperch_reading_api::marks::MarksCalls<wordperch_store::Sqlite>;
     type ReadingPosition: wordperch_reading_api::position::Position<wordperch_store::Sqlite>;
     type ReadingPrepared: wordperch_reading_api::prepared::Prepared<wordperch_store::Sqlite>;
+    type ReadingPrinted: wordperch_reading_api::printed::Printed<wordperch_store::Sqlite>;
     type ReadingRemote: wordperch_reading_api::remote::Remote<wordperch_store::Sqlite>;
     type ReadingRestore: wordperch_reading_api::restore::Restore<wordperch_store::Sqlite>;
     type ReadingShared: wordperch_reading_api::shared::Shared<wordperch_store::Sqlite>;
@@ -335,6 +336,7 @@ impl<S: Services> wordperch_intelligence_api::config::Config<wordperch_store::Sq
     type Account = S::ReadingAccount;
     type Evidence = S::ReadingEvidence;
     type Position = S::ReadingPosition;
+    type Printed = S::ReadingPrinted;
 }
 
 #[cfg(test)]
@@ -433,6 +435,7 @@ impl Services for Tested {
     type ReadingMarks = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingPosition = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingPrepared = wordperch_reading::Reading<wordperch_library::Library>;
+    type ReadingPrinted = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingRemote = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingRestore = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingShared = wordperch_reading::Reading<wordperch_library::Library>;

@@ -776,6 +776,8 @@ health
                 (method:POST) *
             recap-scopes
               (method:GET) *
+            chapter-people
+              (method:GET) *
             catch-up
               (method:GET) *
               (method:POST) *
@@ -1109,6 +1111,8 @@ health
               (method:POST) *
           recap-scopes
             (method:GET) *
+          chapter-people
+            (method:GET) *
           catch-up
             (method:GET) *
             (method:POST) *
@@ -1116,6 +1120,12 @@ health
             (method:GET) *
             words
               (method:POST) *
+          question
+            {question}
+              shown
+                (method:POST) *
+              (method:POST) *
+            (method:GET) *
           next-issue
             (method:GET) *
           notes

@@ -34,6 +34,7 @@ pub(super) async fn judged<S: Services>(
             instructions: judging.instructions.clone(),
             prompt: judging.prompt.clone(),
             schema: judging.schema.clone(),
+            extras: &[],
             budget: BUDGET,
         },
         passages: judging
@@ -45,7 +46,7 @@ pub(super) async fn judged<S: Services>(
     };
     let answer = filled(api, owned, &place, asking, form).await?;
     let (owned, choice, limit) = (owned.clone(), asking.choice.clone(), seen.limit.clone());
-    let named = chapters.limit.clone();
+    let chapters = chapters.clone();
     api.db(move |store| {
         store.read(|db| {
             S::AiModels::recheck(db, &owned.reader, Some(&owned.book), Some(&choice))?;
@@ -53,7 +54,7 @@ pub(super) async fn judged<S: Services>(
                 return Err(Error::Failure(CHANGED));
             }
             let ahead = S::AiReturning::later(db, &owned.edition, &limit)?;
-            test_me::judged(&named, &ahead, &judging, &said, &answer).ok_or(Error::Failure(UNUSABLE))
+            test_me::judged(&chapters, &ahead, &judging, &said, &answer).ok_or(Error::Failure(UNUSABLE))
         })
     })
     .await

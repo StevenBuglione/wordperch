@@ -64,7 +64,7 @@ pub(in crate::api) struct CinemaBook {
     words_left: Option<i32>,
     words: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    chapter_words_left: Option<i32>,
+    pub(super) chapter_words_left: Option<i32>,
     loan: Option<Borrowed>,
     note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -172,6 +172,16 @@ pub(in crate::api) struct BookSeries {
     books: Vec<ShelfBook>,
 }
 
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub(super) struct PrintedStart {
+    pub(super) title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) number: Option<i32>,
+    pub(super) href: String,
+    pub(super) offset: i32,
+    pub(super) listed: bool,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(in crate::api) struct BookDetail {
@@ -180,6 +190,8 @@ pub(in crate::api) struct BookDetail {
     pub(in crate::api) sections: Vec<SectionInfo>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) contents: Vec<Entry>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) printed_chapters: Vec<PrintedStart>,
     enrichments: Vec<EnrichmentItem>,
     notes: Vec<CinemaNote>,
     pub(in crate::api) about: Option<About>,
@@ -194,25 +206,20 @@ pub(super) struct Facts {
     pub(super) shelf: Vec<ShelfBook>,
 }
 
-pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, view: View, id: &str) -> Result<Option<Book>, Stop> {
+async fn listed<S: Services>(api: &Arc<Api<S>>, view: View, id: &str) -> Result<Option<Book>, Stop> {
     let b = id.to_owned();
     Ok(api
-        .db(move |store| {
-            store.read(|db| {
-                Ok(S::LibraryCatalogQuery::view_books(
-                    &view,
-                    db,
-                    &Query {
-                        only: Some(vec![b]),
-                        limit: 1,
-                        ..Query::default()
-                    },
-                )?
-                .rows
-                .pop())
-            })
-        })
+        .db(move |store| store.read(|db| listed_in::<S>(db, &view, &b)))
         .await?)
+}
+
+pub(super) fn listed_in<S: Services>(db: &Connection, view: &View, id: &str) -> wordperch_store::Result<Option<Book>> {
+    let only = Query {
+        only: Some(vec![id.to_owned()]),
+        limit: 1,
+        ..Query::default()
+    };
+    Ok(S::LibraryCatalogQuery::view_books(view, db, &only)?.rows.pop())
 }
 
 pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<Option<Facts>, Stop> {
@@ -516,6 +523,7 @@ fn load_book_detail<S: Services>(
         can_read,
         sections: Vec::new(),
         contents: Vec::new(),
+        printed_chapters: Vec::new(),
         enrichments: Vec::new(),
         notes: own.iter().map(|n| note_card(n, &book.title)).collect(),
         about: None,

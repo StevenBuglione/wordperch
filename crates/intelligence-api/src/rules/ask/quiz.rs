@@ -2,12 +2,14 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::super::names::NameIndex;
+use super::super::book_names::{BookNames, Hit};
 use super::super::pattern::{Case, P, Regex, plus, spaces};
 use super::super::scope::{Passage, Scope};
 use super::super::text::{index_of, int, lower, string, take, trim_end, u};
 use super::cites;
 use super::terms::{letter_or_number, terms_of};
+
+const NAMES: usize = 5;
 
 mod challenge;
 
@@ -184,17 +186,15 @@ pub(crate) fn named(person: &str) -> Regex {
 
 pub fn study_sources(scope: &Scope, request: &SourceRequest) -> Vec<StudySource> {
     let Some(up_to) = scope.up_to else { return Vec::new() };
-    if request.chapter.is_some_and(|c| !(1..=up_to).contains(&c)) {
+    let known = |c: i32| (1..=up_to).contains(&c) || scope.passages.iter().any(|p| p.chapter == c);
+    if request.chapter.is_some_and(|c| !known(c)) || request.from.is_some_and(|c| !(1..=up_to).contains(&c)) {
         return Vec::new();
     }
-    let from = request.from.unwrap_or(1);
-    if !(1..=up_to).contains(&from) {
-        return Vec::new();
-    }
+    let onward = |p: &Passage| request.from.is_none_or(|from| p.chapter.abs() >= from);
     let passages: Vec<Passage> = scope
         .passages
         .iter()
-        .filter(|p| (from..=up_to).contains(&p.chapter) && request.chapter.is_none_or(|c| p.chapter == c))
+        .filter(|p| onward(p) && request.chapter.is_none_or(|c| p.chapter == c))
         .cloned()
         .collect();
     let mut notes: HashMap<&str, Vec<(i32, i32)>> = HashMap::new();
@@ -248,11 +248,16 @@ pub fn study_sources(scope: &Scope, request: &SourceRequest) -> Vec<StudySource>
         indices.sort_unstable();
         indices.into_iter().filter_map(|i| pool.get(i).cloned()).collect()
     });
-    sources_of(&chosen, anchor.is_some(), &notes)
+    sources_of(scope, &chosen, anchor.is_some(), &notes)
 }
 
-fn sources_of(chosen: &[Passage], anchored: bool, notes: &HashMap<&str, Vec<(i32, i32)>>) -> Vec<StudySource> {
-    let index = NameIndex::new(chosen);
+fn sources_of(
+    scope: &Scope,
+    chosen: &[Passage],
+    anchored: bool,
+    notes: &HashMap<&str, Vec<(i32, i32)>>,
+) -> Vec<StudySource> {
+    let book = BookNames::new(scope);
     let mut out: Vec<StudySource> = Vec::new();
     for (i, p) in chosen.iter().enumerate() {
         let whole = anchored && i == chosen.len() - 1;
@@ -270,22 +275,23 @@ fn sources_of(chosen: &[Passage], anchored: bool, notes: &HashMap<&str, Vec<(i32
             }
             q
         };
+        let end = p.end.min(p.start + int(quote.len()));
+        let within = |hit: &&Hit| {
+            let passage = scope.passages.get(hit.passage).filter(|passage| passage.href == p.href);
+            passage.is_some_and(|passage| (p.start..end).contains(&(passage.start + int(hit.at))))
+        };
         let mut names: Vec<String> = Vec::new();
-        for h in index.hits.iter().filter(|h| h.passage == i) {
-            if !names.contains(&h.name) {
-                names.push(h.name.clone());
+        for hit in book.people().filter(within) {
+            if !names.contains(&hit.name) && index_of(&quote, &u(&hit.name)).is_some() {
+                names.push(hit.name.clone());
             }
         }
-        let names = names
-            .into_iter()
-            .filter(|n| index_of(&quote, &u(n)).is_some())
-            .take(5)
-            .collect();
+        names.truncate(NAMES);
         let source = StudySource {
-            chapter: p.chapter,
+            chapter: p.chapter.max(0),
             href: p.href.clone(),
             start: p.start,
-            end: p.end.min(p.start + int(quote.len())),
+            end,
             quote: string(&quote),
             names,
             highlighted: marked(notes, p),

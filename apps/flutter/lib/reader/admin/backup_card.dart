@@ -118,7 +118,10 @@ class BackupActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     return SettingsGroup(
-      footer: found.nightly ? w.backupsNightlyNote : w.backupsNoNightlyNote,
+      footer: [
+        found.nightly ? w.backupsNightlyNote : w.backupsNoNightlyNote,
+        if (!found.keyCopied) w.backupsKeyNote,
+      ].join(' '),
       [
         if (failure case final failure?)
           SettingsLine(

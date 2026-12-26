@@ -29,6 +29,8 @@ pub struct Preferences {
     pub chat_favorites: Vec<ModelChoice>,
     #[serde(default)]
     pub keep_notes: Option<bool>,
+    #[serde(default)]
+    pub ask_about_chapters: Option<bool>,
 }
 
 impl Default for Preferences {
@@ -44,6 +46,7 @@ impl Default for Preferences {
             open_router_free_accepted_at: None,
             chat_favorites: Vec::new(),
             keep_notes: None,
+            ask_about_chapters: None,
         }
     }
 }
@@ -51,6 +54,10 @@ impl Default for Preferences {
 impl Preferences {
     pub fn keeps_notes(&self) -> bool {
         self.keep_notes != Some(false)
+    }
+
+    pub fn asks_about_chapters(&self) -> bool {
+        self.ask_about_chapters == Some(true)
     }
 
     pub fn encode(&self) -> String {
@@ -85,6 +92,9 @@ impl Preferences {
         if !self.keeps_notes() {
             out.insert("keepNotes".into(), Value::Bool(false));
         }
+        if let Some(chosen) = self.ask_about_chapters {
+            out.insert("askAboutChapters".into(), Value::Bool(chosen));
+        }
         Value::Object(out).to_string()
     }
 }
@@ -105,4 +115,5 @@ pub struct Stored {
 
 pub trait PreferencesCalls<D: Db, I: Hosts<D>> {
     fn read(db: &D::Conn, reader: &str) -> Result<Stored, D::Failure>;
+    fn stop_asking_about_chapters(db: &D::Conn, reader: &str) -> Result<(), D::Failure>;
 }

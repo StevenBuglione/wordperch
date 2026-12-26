@@ -168,12 +168,13 @@ pub(super) async fn state<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Re
         .clone()
         .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?;
     book_known(api, &reader, &device, state.book_id.as_deref()).await?;
+    count(state.section)?;
     let report = Report {
         mode: state.mode.clone(),
         book_id: state.book_id.clone(),
         edition_id: state.edition_id.clone(),
         title: state.title.clone(),
-        chapter: count(state.section)?.map(|section| format!("Chapter {}", section.saturating_add(1))),
+        chapter: state.chapter.clone(),
         href: state.href.clone(),
         offset: count(state.offset)?,
         playing: state.playing,

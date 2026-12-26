@@ -42,7 +42,7 @@ The limit is the earlier of two places: the saved place, and what the reader is 
 Numbered passages from before the limit, and nothing else:
 
 - the last 4,000 characters or so, in whole paragraphs;
-- how each earlier chapter begins and ends, newest first, up to 24,000 characters;
+- how each earlier chapter begins and ends, by the book's own chapters and not its files. Together that is at most 24,000 characters. Up to 300 from a beginning and 600 from an ending, and in a book with many chapters less from each: all are shortened alike, and the three nearest the reader's place last. Only beyond about 200 chapters are the oldest left out. Then the instructions say so, so the model doesn't write as if it knew them;
 - up to eight of the reader's highlights. Not their notes.
 
 It also gets the names of the chapters read so far, and who is in each. The test `the_ai_gets_nothing_after_the_place_from_anywhere_in_the_book` stops at every place in a small book and looks for anything later.

@@ -67,7 +67,12 @@ class HeldBook {
         final ready? => _chapterLeft(
           words,
           ready.look.pace
-              .remaining(ready.sections, ready.href, ready.offset)
+              .remaining(
+                ready.sections,
+                ready.href,
+                ready.offset,
+                ready.printed,
+              )
               .chapter,
         ),
         null => switch (pace.minutes(
@@ -91,7 +96,9 @@ class HeldBook {
         (words) => _line(
           words,
           chapterLine(words, item.player.r),
-          _chapterLeft(words, item.player.minutesLeft),
+          countsDown(item.player.r)
+              ? _chapterLeft(words, item.player.minutesLeft)
+              : null,
         ),
         moves: _moves(session),
         changes: item.player,

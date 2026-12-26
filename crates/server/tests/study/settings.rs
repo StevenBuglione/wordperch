@@ -146,6 +146,38 @@ fn notes_are_kept_until_the_reader_says_no_and_an_older_app_does_not_undo_it() {
 }
 
 #[test]
+fn chapter_questions_wait_until_they_are_chosen_and_the_server_can_stop_them() {
+    use wordperch_intelligence_api::preferences::PreferencesCalls as _;
+    let (_dir, store) = store();
+    let asks = |tx: &Connection| -> Result<Value, Error> {
+        let state = settings::state::<Domains>(tx, "ann", false, None, &[], 50)?;
+        Ok(at(&state, "/settings/askAboutChapters").clone())
+    };
+    store
+        .write(|tx| {
+            assert_eq!(
+                asks(tx)?,
+                Value::Null,
+                "nobody chose yet, so an app has nothing to send back"
+            );
+            settings::update(tx, "ann", &change(0, &json!({"keepNotes": true})), &[], 50)?;
+            assert_eq!(asks(tx)?, Value::Null, "saving something else chooses nothing");
+            settings::update(tx, "ann", &change(1, &json!({"askAboutChapters": true})), &[], 50)?;
+            assert_eq!(asks(tx)?, true);
+            settings::update(tx, "ann", &change(2, &json!({"keepNotes": true})), &[], 50)?;
+            assert_eq!(asks(tx)?, true, "an app that doesn't know the choice leaves it alone");
+            wordperch_intelligence::Intelligence::stop_asking_about_chapters(tx, "ann")?;
+            assert_eq!(asks(tx)?, false);
+            settings::update(tx, "ann", &change(4, &json!({"keepNotes": true})), &[], 50)?;
+            assert_eq!(asks(tx)?, false, "an app that doesn't know the choice leaves it alone");
+            settings::update(tx, "ann", &change(5, &json!({"askAboutChapters": true})), &[], 50)?;
+            assert_eq!(asks(tx)?, true);
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
 fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
     let (_dir, store) = store();
     let none: &[ModelOption] = &[];

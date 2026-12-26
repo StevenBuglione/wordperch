@@ -9,6 +9,7 @@ use super::text::string;
 
 mod ask;
 mod check;
+mod earlier;
 mod material;
 mod plain;
 
@@ -183,7 +184,8 @@ pub fn until(scope: &Scope, reached: Option<usize>, (href, offset): (&str, i32))
         .cloned()
         .collect();
     Scope {
-        up_to: passages.last().map(|passage| passage.chapter),
+        up_to: passages.last().map(|passage| passage.chapter.abs()),
+        numbered: scope.numbered,
         passages,
         notes,
     }
@@ -195,5 +197,4 @@ fn read(passages: &[Passage], note: &Note) -> bool {
 }
 
 #[cfg(test)]
-#[path = "returning/tests.rs"]
 mod tests;

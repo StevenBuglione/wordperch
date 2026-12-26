@@ -1,6 +1,7 @@
 import '../../data/catalog.dart';
 import '../../data/voice_receipts.dart';
 import '../../domain/text_anchor.dart';
+import '../chapter_name.dart';
 import '../live/talk.dart';
 import '../place_store.dart';
 import '../reading_session.dart';
@@ -16,7 +17,7 @@ class OpenBook {
   final Places places;
   final void Function(VoiceDeeds? deeds) talked;
 
-  int? get chapter => reader.chapter(reader.href);
+  int? get chapter => chapterNumber(reader);
 
   ReadRange? _chosen(PagePassage? passage) {
     if (passage == null || passage.href != reader.href) return null;

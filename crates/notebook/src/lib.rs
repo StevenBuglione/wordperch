@@ -10,6 +10,8 @@ mod markdown;
 mod model;
 mod order;
 mod plan;
+mod printed;
+mod quiet;
 mod read;
 mod record;
 mod tidy;
@@ -24,8 +26,8 @@ use wordperch_contract::types::{
     NotebookWay,
 };
 use wordperch_notebook_api::{
-    Applied, Asking, Edits, Eyes, Goal, Keeper, Markdown, Outcome, Packet, Ports, Restored, Reworked, RuleWish, Search,
-    Tidied, Tidying, Trying, Whole, Writing,
+    Applied, Asking, Edits, Eyes, Goal, Keeper, Markdown, Offered, Outcome, Packet, Ports, Restored, Reworked,
+    RuleWish, Search, Tidied, Tidying, Trying, Whole, Writing,
 };
 use wordperch_store::{Connection, Result, Sqlite};
 
@@ -132,6 +134,45 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
         now: i64,
     ) -> Result<Tidied> {
         tidy::tidy::<P>(db, reader, packet, tidying, now)
+    }
+
+    #[inline]
+    fn chapter_question<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Option<Offered>> {
+        quiet::offered::<P>(db, reader, book)
+    }
+
+    #[inline]
+    fn answer_chapter_question<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        book: &str,
+        question: &str,
+        choice: Option<u8>,
+        now: i64,
+    ) -> Result<()> {
+        quiet::answered::<P>(db, reader, (book, question), choice, now)
+    }
+
+    #[inline]
+    fn chapter_question_shown<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        book: &str,
+        question: &str,
+        operation: &str,
+        now: i64,
+    ) -> Result<()> {
+        quiet::shown::<P>(db, reader, (book, question), operation, now)
+    }
+
+    #[inline]
+    fn chapter_questions_passed_over(db: &Connection, reader: &str) -> Result<bool> {
+        quiet::passed_over(db, reader)
+    }
+
+    #[inline]
+    fn start_counting_chapter_questions_again(db: &Connection, reader: &str) -> Result<()> {
+        quiet::count_again(db, reader)
     }
 
     #[inline]

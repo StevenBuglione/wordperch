@@ -15,10 +15,8 @@ import 'i18n/language.dart';
 import 'reading_time.dart';
 
 extension BookSummary on Details {
-  List<Json> get chapters =>
-      sections.where((s) => s['chapter'] != null).toList();
   int? get count => switch (book.chapters) {
-    final known? when known > 0 => known,
+    final known? when known > 0 && printed == null => known,
     _ => chapters.isEmpty ? null : chapters.length,
   };
   int get annotations => math.max(
@@ -163,7 +161,7 @@ class BookProgress extends StatelessWidget {
     final book = detail.book;
     final d = displayOf(context);
     final w = context.words;
-    final time = book.chapter == null
+    final time = (book.chapter ?? book.chapterTitle) == null
         ? null
         : StyleScope.pace(context).minutes(book.wordsLeft, book.minutesLeft);
     final label = [

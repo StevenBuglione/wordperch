@@ -4,10 +4,10 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, ErrorCode, OptionalExtension as _, Transaction, params_from_iter};
 
 use super::status::Effects;
-use super::{Foreseen, foreseen, narrowed, withdrawn};
+use super::{Access, Foreseen, closed, foreseen, narrowed, withdrawn};
 use crate::snapshot::{ADDED_TODAY, KEPT_TODAY};
 
-pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<Effects> {
+pub(super) fn today(current: &Path, staged: &Path, access: Access) -> rusqlite::Result<Effects> {
     let from = Connection::open(current)?;
     let mut to = Connection::open(staged)?;
     to.pragma_update(None, "foreign_keys", true)?;
@@ -31,10 +31,13 @@ pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<Effects> 
     if let Some(permissions) = permissions {
         narrowed::keep(&tx, permissions)?;
     }
+    if access == Access::AsToday {
+        closed::keep(&from, &tx)?;
+    }
     tx.commit()?;
     Ok(Effects {
         access_kept,
-        passwords,
+        passwords: passwords.map(|names| if access == Access::AsToday { Vec::new() } else { names }),
         passkeys,
     })
 }

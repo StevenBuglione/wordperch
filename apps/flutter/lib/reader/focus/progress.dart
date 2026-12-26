@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/read_share.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../chapter_reading.dart';
 import '../i18n/language.dart';
 import '../listen_controller.dart';
 import '../page_room.dart';
@@ -55,8 +56,11 @@ class _ProgressPopoverState extends State<ProgressPopover> {
     final r = widget.r, tv = widget.tv, w = context.words;
     final small = !tv && MediaQuery.sizeOf(context).height < 510;
     final time = r.remaining;
-    final left = widget.player?.minutesLeft ?? time.chapter;
-    final chapter = readPercent(widget.player?.position ?? r.fraction);
+    final left = switch (widget.player?.minutesLeft) {
+      final minutes? => minutes < 1 ? 1 : minutes,
+      null => time.chapter,
+    };
+    final chapter = readPercent(widget.player?.position ?? r.chapterShare);
     final share = r.bookFraction;
     String duration(int m) => spelledTime(w, m);
     final lines = [

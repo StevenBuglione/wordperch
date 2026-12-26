@@ -3417,7 +3417,13 @@
         "operationId": "readerBookImage",
         "parameters": [
           {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "path", "in": "query", "required": true, "schema": {"type": "string"}}
+          {"name": "path", "in": "query", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "width",
+            "in": "query",
+            "description": "One of the widths a page is drawn at. The picture is made to fit it and twice as much height, never enlarged. Without it, the picture is as the book holds it.",
+            "schema": {"type": "integer", "enum": [480, 720, 1080, 1440, 2160]}
+          }
         ],
         "responses": {
           "200": {
@@ -6332,6 +6338,33 @@
         }
       }
     },
+    "/api/v2/display/books/{id}/chapter-people": {
+      "get": {
+        "operationId": "displayChapterPeople",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "href", "in": "query", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "at",
+            "in": "query",
+            "required": true,
+            "description": "The place in the text of href. Nothing after it is told.",
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Who has appeared in this chapter up to the place, with one sentence of the book each. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterPeople"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books/{id}/xray": {
       "get": {
         "operationId": "displayXray",
@@ -6915,7 +6948,14 @@
         "summary": "A chapter's debrief for the reader shown on this TV, up to their confirmed reading.",
         "parameters": [
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}}
+          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}},
+          {
+            "name": "href",
+            "in": "query",
+            "description": "With at, a place inside the chapter. A book whose files hold several chapters is then told by its printed chapter.",
+            "schema": {"type": "string"}
+          },
+          {"name": "at", "in": "query", "description": "The place in the text of href.", "schema": {"type": "integer"}}
         ],
         "responses": {
           "200": {
@@ -7023,7 +7063,13 @@
         "description": "The TV's copy of a picture from the book, with the TV's own sign-in.",
         "parameters": [
           {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "path", "in": "query", "required": true, "schema": {"type": "string"}}
+          {"name": "path", "in": "query", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "width",
+            "in": "query",
+            "description": "One of the widths a page is drawn at. The picture is made to fit it and twice as much height, never enlarged. Without it, the picture is as the book holds it.",
+            "schema": {"type": "integer", "enum": [480, 720, 1080, 1440, 2160]}
+          }
         ],
         "responses": {
           "200": {
@@ -8477,6 +8523,34 @@
         }
       }
     },
+    "/api/v2/books/{id}/chapter-people": {
+      "get": {
+        "operationId": "readerChapterPeople",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "href", "in": "query", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "at",
+            "in": "query",
+            "required": true,
+            "description": "The place in the text of href. Nothing after it is told.",
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Who has appeared in this chapter up to the place, with one sentence of the book each. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterPeople"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayChapterPeople"
+      }
+    },
     "/api/v2/books/{id}/xray": {
       "get": {
         "operationId": "readerXray",
@@ -8576,7 +8650,14 @@
         "operationId": "getBooksIdDebrief",
         "parameters": [
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}}
+          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}},
+          {
+            "name": "href",
+            "in": "query",
+            "description": "With at, a place inside the chapter. A book whose files hold several chapters is then told by its printed chapter.",
+            "schema": {"type": "string"}
+          },
+          {"name": "at", "in": "query", "description": "The place in the text of href.", "schema": {"type": "integer"}}
         ],
         "responses": {
           "200": {
@@ -8698,6 +8779,73 @@
             "description": "One or two TestJudged lines. The first comes at once. When its state is making, a second one follows with what the answer covered and left out, or with failed.",
             "content": {"application/x-ndjson": {"schema": {"$ref": "#/components/schemas/TestJudged"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/question": {
+      "get": {
+        "operationId": "readerChapterQuestion",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "One quiet question about a finished chapter, or what became of an earlier one, or neither. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterQuestions"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/question/{question}": {
+      "post": {
+        "operationId": "readerAnswerChapterQuestion",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "question", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterQuestionAnswer"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/question/{question}/shown": {
+      "post": {
+        "operationId": "readerSawChapterQuestion",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "question", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterQuestionShown"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
           "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
@@ -15683,7 +15831,7 @@
           },
           "chapter": {
             "type": ["integer", "null"],
-            "description": "The chapter's number, counted from the start of the book."
+            "description": "The number the book prints for this chapter. Left out where it prints none."
           },
           "href": {"type": "string"},
           "start": {"type": "integer"},
@@ -16796,6 +16944,11 @@
             "items": {"$ref": "#/components/schemas/ContentsEntry"},
             "description": "The book's own table of contents, in its order. Absent when the book has none with usable names."
           },
+          "printedChapters": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/PrintedStart"},
+            "description": "Where each chapter the book prints begins, in order. When two listed ones begin in one file, count these and not the sections. Absent when they aren't known yet."
+          },
           "enrichments": {"type": "array", "items": {"$ref": "#/components/schemas/BookEnrichment"}},
           "notes": {"type": "array", "items": {"$ref": "#/components/schemas/HomeNote"}},
           "about": {"oneOf": [{"$ref": "#/components/schemas/BookAbout"}, {"type": "null"}]},
@@ -17240,6 +17393,100 @@
         "type": "object",
         "required": ["href", "music"],
         "properties": {"href": {"type": "string"}, "music": {"$ref": "#/components/schemas/MusicChoice"}}
+      },
+      "ChapterPeople": {
+        "type": "object",
+        "required": ["state", "people"],
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "known: people can be shown. nobody: nobody can be shown at this place. unsure: the names in what was read so far aren't reliable enough to show.",
+            "enum": ["known", "nobody", "unsure"]
+          },
+          "people": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ChapterPerson"},
+            "description": "In the order they come into the chapter, eight at most. Empty unless the state is known."
+          }
+        }
+      },
+      "ChapterPerson": {
+        "type": "object",
+        "required": ["name", "quote", "href", "start", "end", "here"],
+        "properties": {
+          "name": {"type": "string"},
+          "quote": {
+            "type": "string",
+            "description": "One whole sentence of the book, 110 characters at most, always from before the place."
+          },
+          "href": {"type": "string"},
+          "start": {"type": "integer"},
+          "end": {"type": "integer"},
+          "here": {
+            "type": "boolean",
+            "description": "Whether the sentence is from this chapter. Otherwise it is from an earlier one."
+          }
+        }
+      },
+      "ChapterQuestion": {
+        "type": "object",
+        "required": ["id", "chapter", "text", "choices"],
+        "properties": {
+          "id": {"type": "string"},
+          "chapter": {"type": "integer", "minimum": 1},
+          "text": {"type": "string"},
+          "choices": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Always two. Neither is right or wrong."
+          }
+        }
+      },
+      "ChapterQuestionAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "type": ["integer", "null"],
+            "description": "Which of the two choices. Null takes the answer back.",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "ChapterQuestionBack": {
+        "type": "object",
+        "required": ["id", "chapter", "thought", "text", "quote"],
+        "properties": {
+          "id": {"type": "string"},
+          "chapter": {"type": "integer", "description": "The chapter the question was about.", "minimum": 1},
+          "thought": {
+            "type": "string",
+            "description": "What the reader thought then, to follow \"After chapter 16\", such as: you believed Wickham."
+          },
+          "text": {"type": "string", "description": "What the book says since."},
+          "quote": {"$ref": "#/components/schemas/StudySource", "description": "The passage that says it."}
+        }
+      },
+      "ChapterQuestionShown": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId"],
+        "properties": {"operationId": {"type": "string", "description": "The same ID counts once.", "format": "uuid"}}
+      },
+      "ChapterQuestions": {
+        "type": "object",
+        "description": "At most one of the two. Ask for it when the book is opened, not while reading, and never show it beside the catch-up.",
+        "properties": {
+          "ask": {
+            "$ref": "#/components/schemas/ChapterQuestion",
+            "description": "A new question about a finished chapter. It is offered until it was shown once."
+          },
+          "back": {
+            "$ref": "#/components/schemas/ChapterQuestionBack",
+            "description": "What became of a question the reader answered. It is offered until it was shown once."
+          }
+        }
       },
       "Checkpoint": {
         "type": "object",
@@ -18417,7 +18664,10 @@
           "id": {"type": "string"},
           "bookId": {"type": "string"},
           "bookTitle": {"type": "string"},
-          "chapter": {"type": ["integer", "null"], "description": "The chapter's number in reading order."},
+          "chapter": {
+            "type": ["integer", "null"],
+            "description": "The number the book prints for this chapter. Left out where it prints none."
+          },
           "chapterTitle": {
             "type": "string",
             "description": "The name of the place's chapter in the book's own table of contents: the last entry at or before it.",
@@ -18847,6 +19097,10 @@
             "type": "boolean",
             "description": "Turn what the reader marks, writes and asks into notes once they stop reading (#330). A save without it keeps the reader's choice.",
             "default": true
+          },
+          "askAboutChapters": {
+            "type": "boolean",
+            "description": "Now and then a quiet question about a finished chapter (#385). Off unless it is true, and absent until it was chosen. It turns itself off after three in a row without an answer. A save without it keeps the reader's choice."
           }
         }
       },
@@ -20206,7 +20460,10 @@
           "kind": {"type": "string", "description": "highlight, note or question."},
           "quote": {"type": "string", "description": "The words of the book; empty for a question."},
           "text": {"type": "string", "description": "What the reader wrote or asked; empty for a highlight."},
-          "chapter": {"type": "integer", "description": "The chapter's number, counted from the start of the book."},
+          "chapter": {
+            "type": "integer",
+            "description": "The number the book prints for this chapter. Left out where it prints none."
+          },
           "href": {"type": "string"},
           "start": {"type": "integer"},
           "end": {"type": "integer"},
@@ -20258,7 +20515,7 @@
           "end": {"type": "integer", "minimum": 0},
           "chapter": {
             "type": "integer",
-            "description": "The chapter's number, counted from the start of the book.",
+            "description": "The number the book prints for this chapter. Left out where it prints none.",
             "minimum": 0
           }
         }
@@ -21179,6 +21436,28 @@
           "confirmation": {
             "type": ["string", "null"],
             "description": "Only for a comparison the reader pays for. The run carries it back once they confirmed its cost; without it nothing is sent (#67)."
+          }
+        }
+      },
+      "PrintedStart": {
+        "type": "object",
+        "required": ["title", "href", "offset", "listed"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 200},
+          "number": {
+            "type": "integer",
+            "description": "The number the book prints. Absent where it prints none, or none that can be trusted.",
+            "minimum": 1
+          },
+          "href": {"type": "string", "description": "The section the chapter begins in."},
+          "offset": {
+            "type": "integer",
+            "description": "Where the chapter begins in the section's text, in UTF-16 units.",
+            "minimum": 0
+          },
+          "listed": {
+            "type": "boolean",
+            "description": "Whether a list of chapters shows it. A cover or a part's own page isn't shown."
           }
         }
       },
@@ -23785,7 +24064,12 @@
         "properties": {
           "id": {"type": "string"},
           "text": {"type": "string"},
-          "chapter": {"type": "integer", "description": "Only for order: the chapter it is from.", "minimum": 1}
+          "chapter": {"type": "integer", "description": "Only for order: the chapter it is from.", "minimum": 1},
+          "name": {
+            "type": "integer",
+            "description": "Only for order, with names: the position in it of the chapter it is from.",
+            "minimum": 0
+          }
         }
       },
       "TestJudge": {
@@ -23826,6 +24110,17 @@
         "description": "order: put the choices in the order the book tells them. voice: who says the lit words. place: which chapter the lit words are from. words: answer in your own words.",
         "enum": ["order", "voice", "place", "words"]
       },
+      "TestName": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": {"type": "string"},
+          "part": {
+            "type": "string",
+            "description": "The heading above it, such as Book Two, when the book has several."
+          }
+        }
+      },
       "TestQuestion": {
         "type": "object",
         "required": ["id", "kind", "choices", "answer", "from"],
@@ -23840,7 +24135,7 @@
           "answer": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "The ids of the right choices: all of them in the right order for order, one for voice. For place the right chapter is in from."
+            "description": "The ids of the right choices: all of them in the right order for order, one for voice. For place the right chapter is in from, or in name."
           },
           "from": {"$ref": "#/components/schemas/StudySource", "description": "The passage that shows the answer."},
           "lit": {
@@ -23850,8 +24145,13 @@
           "prompt": {"type": "string", "description": "Only for words: the question written with the catch-up."},
           "chapter": {
             "type": "integer",
-            "description": "Only for words without a prompt: the chapter to tell about.",
+            "description": "Only for words without a prompt, when chapters are numbered: the chapter to tell about.",
             "minimum": 1
+          },
+          "name": {
+            "type": "integer",
+            "description": "Only with names: the position in it, from 0, of the chapter from is in. It is the right answer for place, and the chapter to tell about for words without a prompt.",
+            "minimum": 0
           },
           "judged": {"type": "boolean", "description": "Only for words: an answer can be sent and is judged."}
         }
@@ -23868,6 +24168,11 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/TestChapter"},
             "description": "Every numbered chapter up to the reader's place."
+          },
+          "names": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TestName"},
+            "description": "Only when the book prints no usable chapter numbers, and chapters is empty: every chapter up to the reader's place by name, in order. Two can have the same name."
           },
           "questions": {
             "type": "array",

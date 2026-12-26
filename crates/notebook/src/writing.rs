@@ -155,7 +155,7 @@ impl Guard {
             href: Some(found.href),
             start: Some(found.start),
             end: Some(found.end),
-            chapter: Some(found.chapter),
+            chapter: found.chapter,
         }];
         Ok(words)
     }

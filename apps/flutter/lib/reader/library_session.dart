@@ -66,6 +66,9 @@ class LibrarySession extends ChangeNotifier {
   }
 
   void Function()? cancelReconnect;
+  double _screenPixels() =>
+      PlatformDispatcher.instance.views.firstOrNull?.physicalSize.width ?? 0;
+
   Future<void> _connect(QueueStore store) async {
     if (api.isDisplay) {
       await rememberOwner(store, null);
@@ -76,6 +79,7 @@ class LibrarySession extends ChangeNotifier {
       if (await downloads!.books.connect() && !_disposed) {
         await downloads?.sendPlaces();
       }
+      if (!_disposed) downloads?.watchPictures(_screenPixels);
     } on Object catch (_) {}
   }
 
@@ -437,7 +441,9 @@ class LibrarySession extends ChangeNotifier {
 
   Future<MemoryImage?> _load(String id) async {
     try {
-      final bytes = await (api.isDisplay
+      final bytes = await (offline
+          ? downloads?.books.cover(id) ?? Future<Uint8List?>.value()
+          : api.isDisplay
           ? _coverLine.ask(() => catalog.cover(id))
           : catalog.cover(id));
       if (_covers.containsKey(id)) _coverWeights[id] = bytes?.length ?? 0;

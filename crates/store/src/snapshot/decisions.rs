@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 199] = [
+const AS_IN_THE_BACKUP: [&str; 203] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -144,6 +144,8 @@ const AS_IN_THE_BACKUP: [&str; 199] = [
     "notebook_page_search_data",
     "notebook_page_search_docsize",
     "notebook_page_search_idx",
+    "notebook_question",
+    "notebook_question_settled",
     "notebook_rule",
     "notebook_rule_clash",
     "notebook_source",
@@ -202,6 +204,8 @@ const AS_IN_THE_BACKUP: [&str; 199] = [
     "reader_vault_key",
     "reading_app_download",
     "reading_block",
+    "reading_chapter",
+    "reading_chapter_look",
     "reading_checkpoint",
     "reading_checkpoint_receipt",
     "reading_edition",

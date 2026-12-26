@@ -1660,12 +1660,12 @@
          "explain": "From Chapter 5: Three ships appeared twice under different names."
         },
         {
-         "question": "Which word belongs here?\n“Wren copied the ledger by candlelight while _____ slept in the chair.”",
+         "question": "Which word belongs here?\n“_____ copied the ledger by candlelight while Tobin slept in the chair.”",
          "choices": [
           "appeared",
           "twice",
           "ships",
-          "Tobin"
+          "Wren"
          ],
          "answer": 3,
          "explain": "From Chapter 5: Wren copied the ledger by candlelight while Tobin slept in the chair."
@@ -1860,11 +1860,11 @@
          "explain": "From Chapter 16: It proved the lighthouse sale had been forged, and the room fell silent."
         },
         {
-         "question": "Which word belongs here?\n“Wren carried the _____ to the guild hall and read the first one aloud.”",
+         "question": "Which word belongs here?\n“_____ carried the letters to the guild hall and read the first one aloud.”",
          "choices": [
           "sale",
           "fell",
-          "letters",
+          "Wren",
           "silent"
          ],
          "answer": 2,
@@ -4515,16 +4515,6 @@
          "Wren",
          "Chapter 1",
          "12"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 6",
-         "4"
         ]
        ],
        "tabs": [],
@@ -4678,16 +4668,6 @@
          "Wren",
          "Chapter 1",
          "12"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 6",
-         "4"
         ]
        ],
        "tabs": [],
@@ -5511,16 +5491,6 @@
          "Wren",
          "Chapter 1",
          "12"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 6",
-         "4"
         ]
        ],
        "tabs": [],
@@ -5543,16 +5513,6 @@
            "term": "Wren",
            "detail": "First in Chapter 1. Mentioned 12 times.",
            "chapter": 1
-          },
-          {
-           "term": "Tobin",
-           "detail": "First in Chapter 2. Mentioned 6 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Imre",
-           "detail": "First in Chapter 6. Mentioned 4 times.",
-           "chapter": 6
           }
          ]
         }
@@ -5697,77 +5657,17 @@
      "passages": [],
      "parts": [
       {
-       "id": "chart-Tobin",
+       "id": "chart",
        "kind": "chart",
-       "title": "Tobin, chapter by chapter",
+       "title": "Most mentioned so far",
        "caption": "Up to Chapter 16",
        "columns": [],
        "rows": [],
        "tabs": [],
        "bars": [
         {
-         "label": "Ch 1",
-         "value": 0
-        },
-        {
-         "label": "Ch 2",
-         "value": 1
-        },
-        {
-         "label": "Ch 3",
-         "value": 1
-        },
-        {
-         "label": "Ch 4",
-         "value": 0
-        },
-        {
-         "label": "Ch 5",
-         "value": 1
-        },
-        {
-         "label": "Ch 6",
-         "value": 0
-        },
-        {
-         "label": "Ch 7",
-         "value": 0
-        },
-        {
-         "label": "Ch 8",
-         "value": 0
-        },
-        {
-         "label": "Ch 9",
-         "value": 1
-        },
-        {
-         "label": "Ch 10",
-         "value": 1
-        },
-        {
-         "label": "Ch 11",
-         "value": 1
-        },
-        {
-         "label": "Ch 12",
-         "value": 0
-        },
-        {
-         "label": "Ch 13",
-         "value": 0
-        },
-        {
-         "label": "Ch 14",
-         "value": 0
-        },
-        {
-         "label": "Ch 15",
-         "value": 0
-        },
-        {
-         "label": "Ch 16",
-         "value": 0
+         "label": "Wren",
+         "value": 12
         }
        ],
        "notes": [],
@@ -5926,16 +5826,6 @@
            "term": "Wren",
            "detail": "First in Chapter 1. Mentioned 12 times.",
            "chapter": 1
-          },
-          {
-           "term": "Tobin",
-           "detail": "First in Chapter 2. Mentioned 6 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Imre",
-           "detail": "First in Chapter 6. Mentioned 4 times.",
-           "chapter": 6
           }
          ]
         }
@@ -5956,14 +5846,6 @@
         {
          "label": "Wren",
          "value": 12
-        },
-        {
-         "label": "Tobin",
-         "value": 6
-        },
-        {
-         "label": "Imre",
-         "value": 4
         }
        ],
        "notes": [],
@@ -6256,12 +6138,12 @@
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Tobin here. Wren appears again.",
+           "detail": "Wren appears again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 3
           },
           {
@@ -6271,12 +6153,12 @@
           },
           {
            "term": "Chapter 5",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 5
           },
           {
            "term": "Chapter 6",
-           "detail": "You first met Imre here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 6
           },
           {
@@ -6291,32 +6173,32 @@
           },
           {
            "term": "Chapter 9",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 9
           },
           {
            "term": "Chapter 10",
-           "detail": "Tobin appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 10
           },
           {
            "term": "Chapter 11",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 11
           },
           {
            "term": "Chapter 12",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 12
           },
           {
            "term": "Chapter 13",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 13
           },
           {
            "term": "Chapter 14",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 14
           },
           {
@@ -6492,12 +6374,12 @@
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Tobin here. Wren appears again.",
+           "detail": "Wren appears again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 3
           },
           {
@@ -6507,12 +6389,12 @@
           },
           {
            "term": "Chapter 5",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 5
           },
           {
            "term": "Chapter 6",
-           "detail": "You first met Imre here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 6
           },
           {
@@ -6527,32 +6409,32 @@
           },
           {
            "term": "Chapter 9",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 9
           },
           {
            "term": "Chapter 10",
-           "detail": "Tobin appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 10
           },
           {
            "term": "Chapter 11",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 11
           },
           {
            "term": "Chapter 12",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 12
           },
           {
            "term": "Chapter 13",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 13
           },
           {
            "term": "Chapter 14",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 14
           },
           {
@@ -7133,11 +7015,6 @@
          "Wren",
          "Chapter 1",
          "1"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
-         "1"
         ]
        ],
        "tabs": [],
@@ -7419,11 +7296,6 @@
         [
          "Wren",
          "Chapter 1",
-         "1"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
          "1"
         ]
        ],
@@ -8467,14 +8339,6 @@
         {
          "label": "Wren",
          "value": 12
-        },
-        {
-         "label": "Tobin",
-         "value": 6
-        },
-        {
-         "label": "Imre",
-         "value": 4
         }
        ],
        "notes": [],
@@ -10152,12 +10016,12 @@
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Tobin here. Wren appears again.",
+           "detail": "Wren appears again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 3
           },
           {
@@ -10167,12 +10031,12 @@
           },
           {
            "term": "Chapter 5",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 5
           },
           {
            "term": "Chapter 6",
-           "detail": "You first met Imre here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 6
           },
           {
@@ -10187,32 +10051,32 @@
           },
           {
            "term": "Chapter 9",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 9
           },
           {
            "term": "Chapter 10",
-           "detail": "Tobin appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 10
           },
           {
            "term": "Chapter 11",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 11
           },
           {
            "term": "Chapter 12",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 12
           },
           {
            "term": "Chapter 13",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 13
           },
           {
            "term": "Chapter 14",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 14
           },
           {
@@ -10635,16 +10499,6 @@
          "Wren",
          "Chapter 1",
          "12"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 6",
-         "4"
         ]
        ],
        "tabs": [],
@@ -10672,26 +10526,6 @@
          ],
          "answer": 1,
          "explain": "Wren first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Tobin first appear?",
-         "choices": [
-          "Chapter 16",
-          "Chapter 5",
-          "Chapter 2"
-         ],
-         "answer": 2,
-         "explain": "Tobin first appears in Chapter 2."
-        },
-        {
-         "question": "Where does Imre first appear?",
-         "choices": [
-          "Chapter 6",
-          "Chapter 12",
-          "Chapter 14"
-         ],
-         "answer": 0,
-         "explain": "Imre first appears in Chapter 6."
         }
        ]
       }
@@ -10962,14 +10796,6 @@
         {
          "label": "Wren",
          "value": 12
-        },
-        {
-         "label": "Tobin",
-         "value": 6
-        },
-        {
-         "label": "Imre",
-         "value": 4
         }
        ],
        "notes": [],
@@ -11131,16 +10957,6 @@
          "Wren",
          "Chapter 1",
          "12"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 6",
-         "4"
         ]
        ],
        "tabs": [],
@@ -11166,12 +10982,12 @@
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Tobin here. Wren appears again.",
+           "detail": "Wren appears again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 3
           },
           {
@@ -11181,12 +10997,12 @@
           },
           {
            "term": "Chapter 5",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 5
           },
           {
            "term": "Chapter 6",
-           "detail": "You first met Imre here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 6
           },
           {
@@ -11201,32 +11017,32 @@
           },
           {
            "term": "Chapter 9",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 9
           },
           {
            "term": "Chapter 10",
-           "detail": "Tobin appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 10
           },
           {
            "term": "Chapter 11",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 11
           },
           {
            "term": "Chapter 12",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 12
           },
           {
            "term": "Chapter 13",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 13
           },
           {
            "term": "Chapter 14",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 14
           },
           {
@@ -11699,14 +11515,6 @@
         {
          "label": "Wren",
          "value": 12
-        },
-        {
-         "label": "Tobin",
-         "value": 6
-        },
-        {
-         "label": "Imre",
-         "value": 4
         }
        ],
        "notes": [],
@@ -12213,26 +12021,6 @@
          ],
          "answer": 1,
          "explain": "Wren first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Tobin first appear?",
-         "choices": [
-          "Chapter 16",
-          "Chapter 5",
-          "Chapter 2"
-         ],
-         "answer": 2,
-         "explain": "Tobin first appears in Chapter 2."
-        },
-        {
-         "question": "Where does Imre first appear?",
-         "choices": [
-          "Chapter 6",
-          "Chapter 12",
-          "Chapter 14"
-         ],
-         "answer": 0,
-         "explain": "Imre first appears in Chapter 6."
         }
        ]
       }
@@ -12538,12 +12326,12 @@
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Tobin here. Wren appears again.",
+           "detail": "Wren appears again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 3
           },
           {
@@ -12553,12 +12341,12 @@
           },
           {
            "term": "Chapter 5",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 5
           },
           {
            "term": "Chapter 6",
-           "detail": "You first met Imre here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 6
           },
           {
@@ -12573,32 +12361,32 @@
           },
           {
            "term": "Chapter 9",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 9
           },
           {
            "term": "Chapter 10",
-           "detail": "Tobin appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 10
           },
           {
            "term": "Chapter 11",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 11
           },
           {
            "term": "Chapter 12",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 12
           },
           {
            "term": "Chapter 13",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 13
           },
           {
            "term": "Chapter 14",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 14
           },
           {
@@ -13012,16 +12800,6 @@
          "Wren",
          "Chapter 1",
          "12"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 6",
-         "4"
         ]
        ],
        "tabs": [],
@@ -13447,16 +13225,6 @@
          "Wren",
          "Chapter 1",
          "12"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 6",
-         "4"
         ]
        ],
        "tabs": [],
@@ -14269,12 +14037,12 @@
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Tobin here. Wren appears again.",
+           "detail": "Wren appears again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 3
           },
           {
@@ -14284,12 +14052,12 @@
           },
           {
            "term": "Chapter 5",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 5
           },
           {
            "term": "Chapter 6",
-           "detail": "You first met Imre here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 6
           },
           {
@@ -14304,32 +14072,32 @@
           },
           {
            "term": "Chapter 9",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 9
           },
           {
            "term": "Chapter 10",
-           "detail": "Tobin appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 10
           },
           {
            "term": "Chapter 11",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 11
           },
           {
            "term": "Chapter 12",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 12
           },
           {
            "term": "Chapter 13",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 13
           },
           {
            "term": "Chapter 14",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 14
           },
           {
@@ -14501,26 +14269,6 @@
          ],
          "answer": 1,
          "explain": "Wren first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Tobin first appear?",
-         "choices": [
-          "Chapter 16",
-          "Chapter 5",
-          "Chapter 2"
-         ],
-         "answer": 2,
-         "explain": "Tobin first appears in Chapter 2."
-        },
-        {
-         "question": "Where does Imre first appear?",
-         "choices": [
-          "Chapter 6",
-          "Chapter 12",
-          "Chapter 14"
-         ],
-         "answer": 0,
-         "explain": "Imre first appears in Chapter 6."
         }
        ]
       }
@@ -15254,16 +15002,6 @@
          "Wren",
          "Chapter 1",
          "12"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 6",
-         "4"
         ]
        ],
        "tabs": [],
@@ -15416,16 +15154,6 @@
            "term": "Wren",
            "detail": "First in Chapter 1. Mentioned 12 times.",
            "chapter": 1
-          },
-          {
-           "term": "Tobin",
-           "detail": "First in Chapter 2. Mentioned 6 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Imre",
-           "detail": "First in Chapter 6. Mentioned 4 times.",
-           "chapter": 6
           }
          ]
         }
@@ -15585,12 +15313,12 @@
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Tobin here. Wren appears again.",
+           "detail": "Wren appears again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 3
           },
           {
@@ -15600,12 +15328,12 @@
           },
           {
            "term": "Chapter 5",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 5
           },
           {
            "term": "Chapter 6",
-           "detail": "You first met Imre here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 6
           },
           {
@@ -15620,32 +15348,32 @@
           },
           {
            "term": "Chapter 9",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 9
           },
           {
            "term": "Chapter 10",
-           "detail": "Tobin appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 10
           },
           {
            "term": "Chapter 11",
-           "detail": "Wren, Tobin appear again.",
+           "detail": "Wren appears again.",
            "chapter": 11
           },
           {
            "term": "Chapter 12",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 12
           },
           {
            "term": "Chapter 13",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 13
           },
           {
            "term": "Chapter 14",
-           "detail": "Wren, Imre appear again.",
+           "detail": "Wren appears again.",
            "chapter": 14
           },
           {
@@ -15831,16 +15559,6 @@
            "term": "Wren",
            "detail": "First in Chapter 1. Mentioned 12 times.",
            "chapter": 1
-          },
-          {
-           "term": "Tobin",
-           "detail": "First in Chapter 2. Mentioned 6 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Imre",
-           "detail": "First in Chapter 6. Mentioned 4 times.",
-           "chapter": 6
           }
          ]
         }
@@ -16403,16 +16121,6 @@
            "term": "Wren",
            "detail": "First in Chapter 1. Mentioned 12 times.",
            "chapter": 1
-          },
-          {
-           "term": "Tobin",
-           "detail": "First in Chapter 2. Mentioned 6 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Imre",
-           "detail": "First in Chapter 6. Mentioned 4 times.",
-           "chapter": 6
           }
          ]
         }
@@ -16573,16 +16281,6 @@
          "Wren",
          "Chapter 1",
          "12"
-        ],
-        [
-         "Tobin",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 6",
-         "4"
         ]
        ],
        "tabs": [],
@@ -24112,33 +23810,21 @@
        1,
        1
       ],
-      "connections": [
-       {
-        "name": "Tobin",
-        "together": 3
-       }
-      ],
+      "connections": [],
       "moments": [
        {
-        "chapter": 1,
-        "quote": "The ferry left Calder Point in fog, carrying Wren and her uncle's sealed letters.",
-        "href": "c1.xhtml",
+        "chapter": 5,
+        "quote": "Wren copied the ledger by candlelight while Tobin slept in the chair.",
+        "href": "c5.xhtml",
         "start": 0,
-        "end": 81
+        "end": 69
        },
        {
-        "chapter": 3,
-        "quote": "Wren did not believe him, and said so.",
-        "href": "c3.xhtml",
-        "start": 85,
-        "end": 123
-       },
-       {
-        "chapter": 9,
-        "quote": "Wren confronted Tobin on the sea wall in the rain.",
-        "href": "c9.xhtml",
+        "chapter": 7,
+        "quote": "Wren bribed a clerk with her uncle's silver pen.",
+        "href": "c7.xhtml",
         "start": 0,
-        "end": 50
+        "end": 48
        },
        {
         "chapter": 13,
@@ -24146,6 +23832,13 @@
         "href": "c13.xhtml",
         "start": 0,
         "end": 47
+       },
+       {
+        "chapter": 14,
+        "quote": "Wren followed him as far as the ropewalk and lost him.",
+        "href": "c14.xhtml",
+        "start": 76,
+        "end": 130
        },
        {
         "chapter": 16,
@@ -24165,69 +23858,11 @@
       "name": "Tobin",
       "kind": "person",
       "upTo": 16,
-      "total": 6,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       1,
-       1,
-       0,
-       1,
-       0,
-       0,
-       0,
-       1,
-       1,
-       1,
-       0,
-       0,
-       0,
-       0,
-       0
-      ],
-      "connections": [
-       {
-        "name": "Wren",
-        "together": 3
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "Her uncle's friend Tobin was waiting on the quay with a lantern.",
-        "href": "c2.xhtml",
-        "start": 74,
-        "end": 138
-       },
-       {
-        "chapter": 3,
-        "quote": "Tobin admitted that the letters had been stolen last night from the harbour office.",
-        "href": "c3.xhtml",
-        "start": 0,
-        "end": 83
-       },
-       {
-        "chapter": 5,
-        "quote": "Wren copied the ledger by candlelight while Tobin slept in the chair.",
-        "href": "c5.xhtml",
-        "start": 0,
-        "end": 69
-       },
-       {
-        "chapter": 9,
-        "quote": "Wren confronted Tobin on the sea wall in the rain.",
-        "href": "c9.xhtml",
-        "start": 0,
-        "end": 50
-       },
-       {
-        "chapter": 11,
-        "quote": "Wren and Tobin waited out the night in the lamp room.",
-        "href": "c11.xhtml",
-        "start": 90,
-        "end": 143
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -24238,57 +23873,11 @@
       "name": "Imre",
       "kind": "person",
       "upTo": 16,
-      "total": 4,
-      "firstChapter": 6,
-      "chapters": [
-       0,
-       0,
-       0,
-       0,
-       0,
-       1,
-       0,
-       0,
-       0,
-       0,
-       0,
-       1,
-       1,
-       1,
-       0,
-       0
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
       "connections": [],
-      "moments": [
-       {
-        "chapter": 6,
-        "quote": "The harbourmaster, a careful woman named Imre, refused to open the archive.",
-        "href": "c6.xhtml",
-        "start": 0,
-        "end": 75
-       },
-       {
-        "chapter": 12,
-        "quote": "Imre accused Wren in front of the whole quay.",
-        "href": "c12.xhtml",
-        "start": 69,
-        "end": 114
-       },
-       {
-        "chapter": 13,
-        "quote": "From there she watched Imre meet a stranger in a grey coat.",
-        "href": "c13.xhtml",
-        "start": 49,
-        "end": 108
-       },
-       {
-        "chapter": 14,
-        "quote": "The stranger in the grey coat paid Imre with coins from across the strait.",
-        "href": "c14.xhtml",
-        "start": 0,
-        "end": 74
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -25475,10 +25064,10 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“Duncan _____ found his own name in the minutes. He had voted to sell the lighthouse to save the town.”",
+         "question": "Which word belongs here?\n“Duncan Idaho found his own name in the _____. He had voted to sell the lighthouse to save the town.”",
          "choices": [
           "back",
-          "Idaho",
+          "minutes",
           "tide",
           "rang"
          ],
@@ -25704,11 +25293,11 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“They sailed to _____ at dawn. In _____ the guild kept its archive, and Mara Quell wanted to read it.”",
+         "question": "Which word belongs here?\n“They sailed to Skye at dawn. In Skye the guild kept its archive, and _____ Quell wanted to read it.”",
          "choices": [
           "lighthouse",
           "once",
-          "Skye",
+          "Mara",
           "walked"
          ],
          "answer": 2,
@@ -25724,14 +25313,13 @@
          "explain": "From Chapter 3: This passage comes from Chapter 3."
         },
         {
-         "question": "Which word belongs here?\n““Stay close,” said Mara. _____ kept the lantern lit at Port Vale until morning, because Mara asked him to.”",
+         "question": "Who says this?\n“Stay close,”",
          "choices": [
-          "come",
-          "back",
+          "Mara",
           "Jory",
-          "name"
+          "Duncan Idaho"
          ],
-         "answer": 2,
+         "answer": 0,
          "explain": "From Chapter 1: “Stay close,” said Mara. Jory kept the lantern lit at Port Vale until morning, because Mara asked him to."
         }
        ]
@@ -27795,14 +27383,9 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "10"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
         ],
         [
          "Jory",
@@ -27810,9 +27393,9 @@
          "7"
         ],
         [
-         "Brun",
-         "Chapter 2",
-         "3"
+         "Duncan Idaho",
+         "Chapter 1",
+         "6"
         ]
        ],
        "tabs": [],
@@ -27963,19 +27546,19 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "10"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
         ],
         [
          "Jory",
          "Chapter 1",
          "7"
+        ],
+        [
+         "Duncan Idaho",
+         "Chapter 1",
+         "6"
         ]
        ],
        "tabs": [],
@@ -28641,14 +28224,9 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "10"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
         ],
         [
          "Jory",
@@ -28656,9 +28234,9 @@
          "7"
         ],
         [
-         "Brun",
-         "Chapter 2",
-         "3"
+         "Duncan Idaho",
+         "Chapter 1",
+         "6"
         ]
        ],
        "tabs": [],
@@ -28678,13 +28256,8 @@
          "name": "People",
          "entries": [
           {
-           "term": "Mara Quell",
+           "term": "Mara",
            "detail": "First in Chapter 1. Mentioned 10 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Duncan Idaho",
-           "detail": "First in Chapter 1. Mentioned 7 times.",
            "chapter": 1
           },
           {
@@ -28693,9 +28266,9 @@
            "chapter": 1
           },
           {
-           "term": "Brun",
-           "detail": "First in Chapter 2. Mentioned 3 times.",
-           "chapter": 2
+           "term": "Duncan Idaho",
+           "detail": "First in Chapter 1. Mentioned 6 times.",
+           "chapter": 1
           }
          ]
         }
@@ -28849,16 +28422,16 @@
        "tabs": [],
        "bars": [
         {
-         "label": "Mara Quell",
+         "label": "Mara",
          "value": 10
-        },
-        {
-         "label": "Duncan Idaho",
-         "value": 7
         },
         {
          "label": "Jory",
          "value": 7
+        },
+        {
+         "label": "Duncan Idaho",
+         "value": 6
         },
         {
          "label": "Skye",
@@ -28867,10 +28440,6 @@
         {
          "label": "Port Vale",
          "value": 5
-        },
-        {
-         "label": "Brun",
-         "value": 3
         }
        ],
        "notes": [],
@@ -29020,13 +28589,8 @@
          "name": "People",
          "entries": [
           {
-           "term": "Mara Quell",
+           "term": "Mara",
            "detail": "First in Chapter 1. Mentioned 10 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Duncan Idaho",
-           "detail": "First in Chapter 1. Mentioned 7 times.",
            "chapter": 1
           },
           {
@@ -29035,9 +28599,9 @@
            "chapter": 1
           },
           {
-           "term": "Brun",
-           "detail": "First in Chapter 2. Mentioned 3 times.",
-           "chapter": 2
+           "term": "Duncan Idaho",
+           "detail": "First in Chapter 1. Mentioned 6 times.",
+           "chapter": 1
           }
          ]
         },
@@ -29071,16 +28635,16 @@
        "tabs": [],
        "bars": [
         {
-         "label": "Mara Quell",
+         "label": "Mara",
          "value": 10
-        },
-        {
-         "label": "Duncan Idaho",
-         "value": 7
         },
         {
          "label": "Jory",
          "value": 7
+        },
+        {
+         "label": "Duncan Idaho",
+         "value": 6
         },
         {
          "label": "Skye",
@@ -29232,17 +28796,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Mara Quell, Duncan Idaho, Jory, Skye, Port Vale here.",
+           "detail": "You first met Mara, Jory, Duncan Idaho here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Brun here. Mara Quell, Duncan Idaho, Skye appear again.",
+           "detail": "Mara, Duncan Idaho, Jory appear again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Mara Quell, Jory, Duncan Idaho appear again.",
+           "detail": "Mara, Jory, Duncan Idaho appear again.",
            "chapter": 3
           }
          ]
@@ -29401,17 +28965,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Mara Quell, Duncan Idaho, Jory, Skye, Port Vale here.",
+           "detail": "You first met Mara, Jory, Duncan Idaho here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Brun here. Mara Quell, Duncan Idaho, Skye appear again.",
+           "detail": "Mara, Duncan Idaho, Jory appear again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Mara Quell, Jory, Duncan Idaho appear again.",
+           "detail": "Mara, Jory, Duncan Idaho appear again.",
            "chapter": 3
           }
          ]
@@ -29905,23 +29469,18 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "4"
         ],
         [
          "Duncan Idaho",
          "Chapter 1",
-         "4"
+         "3"
         ],
         [
          "Jory",
          "Chapter 1",
-         "2"
-        ],
-        [
-         "Brun",
-         "Chapter 2",
          "2"
         ]
        ],
@@ -30224,7 +29783,7 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "2"
         ],
@@ -30236,11 +29795,6 @@
         [
          "Duncan Idaho",
          "Chapter 1",
-         "1"
-        ],
-        [
-         "Brun",
-         "Chapter 2",
          "1"
         ]
        ],
@@ -34152,10 +33706,10 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“Duncan _____ found his own name in the minutes. He had voted to sell the lighthouse to save the town.”",
+         "question": "Which word belongs here?\n“Duncan Idaho found his own name in the _____. He had voted to sell the lighthouse to save the town.”",
          "choices": [
           "back",
-          "Idaho",
+          "minutes",
           "tide",
           "rang"
          ],
@@ -34363,14 +33917,9 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "10"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
         ],
         [
          "Jory",
@@ -34378,9 +33927,9 @@
          "7"
         ],
         [
-         "Brun",
-         "Chapter 2",
-         "3"
+         "Duncan Idaho",
+         "Chapter 1",
+         "6"
         ]
        ],
        "tabs": [],
@@ -34855,17 +34404,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Mara Quell, Duncan Idaho, Jory, Skye, Port Vale here.",
+           "detail": "You first met Mara, Jory, Duncan Idaho here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Brun here. Mara Quell, Duncan Idaho, Skye appear again.",
+           "detail": "Mara, Duncan Idaho, Jory appear again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Mara Quell, Jory, Duncan Idaho appear again.",
+           "detail": "Mara, Jory, Duncan Idaho appear again.",
            "chapter": 3
           }
          ]
@@ -34905,34 +34454,34 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Where does Mara Quell first appear?",
+         "question": "Where does Mara first appear?",
          "choices": [
           "Chapter 1",
           "Chapter 2",
           "Chapter 3"
          ],
          "answer": 0,
-         "explain": "Mara Quell first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Duncan Idaho first appear?",
-         "choices": [
-          "Chapter 3",
-          "Chapter 1",
-          "Chapter 2"
-         ],
-         "answer": 1,
-         "explain": "Duncan Idaho first appears in Chapter 1."
+         "explain": "Mara first appears in Chapter 1."
         },
         {
          "question": "Where does Jory first appear?",
          "choices": [
-          "Chapter 3",
           "Chapter 2",
+          "Chapter 1",
+          "Chapter 3"
+         ],
+         "answer": 1,
+         "explain": "Jory first appears in Chapter 1."
+        },
+        {
+         "question": "Where does Duncan Idaho first appear?",
+         "choices": [
+          "Chapter 2",
+          "Chapter 3",
           "Chapter 1"
          ],
          "answer": 2,
-         "explain": "Jory first appears in Chapter 1."
+         "explain": "Duncan Idaho first appears in Chapter 1."
         },
         {
          "question": "Where does Skye first appear?",
@@ -35677,14 +35226,9 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "10"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
         ],
         [
          "Jory",
@@ -35692,9 +35236,9 @@
          "7"
         ],
         [
-         "Brun",
-         "Chapter 2",
-         "3"
+         "Duncan Idaho",
+         "Chapter 1",
+         "6"
         ]
        ],
        "tabs": [],
@@ -35714,13 +35258,8 @@
          "name": "People",
          "entries": [
           {
-           "term": "Mara Quell",
+           "term": "Mara",
            "detail": "First in Chapter 1. Mentioned 10 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Duncan Idaho",
-           "detail": "First in Chapter 1. Mentioned 7 times.",
            "chapter": 1
           },
           {
@@ -35729,9 +35268,9 @@
            "chapter": 1
           },
           {
-           "term": "Brun",
-           "detail": "First in Chapter 2. Mentioned 3 times.",
-           "chapter": 2
+           "term": "Duncan Idaho",
+           "detail": "First in Chapter 1. Mentioned 6 times.",
+           "chapter": 1
           }
          ]
         },
@@ -36843,17 +36382,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Mara Quell, Duncan Idaho, Jory, Skye, Port Vale here.",
+           "detail": "You first met Mara, Jory, Duncan Idaho here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Brun here. Mara Quell, Duncan Idaho, Skye appear again.",
+           "detail": "Mara, Duncan Idaho, Jory appear again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Mara Quell, Jory, Duncan Idaho appear again.",
+           "detail": "Mara, Jory, Duncan Idaho appear again.",
            "chapter": 3
           }
          ]
@@ -37198,14 +36737,9 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "10"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
         ],
         [
          "Jory",
@@ -37213,9 +36747,9 @@
          "7"
         ],
         [
-         "Brun",
-         "Chapter 2",
-         "3"
+         "Duncan Idaho",
+         "Chapter 1",
+         "6"
         ]
        ],
        "tabs": [],
@@ -37236,17 +36770,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Mara Quell, Duncan Idaho, Jory, Skye, Port Vale here.",
+           "detail": "You first met Mara, Jory, Duncan Idaho here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Brun here. Mara Quell, Duncan Idaho, Skye appear again.",
+           "detail": "Mara, Duncan Idaho, Jory appear again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Mara Quell, Jory, Duncan Idaho appear again.",
+           "detail": "Mara, Jory, Duncan Idaho appear again.",
            "chapter": 3
           }
          ]
@@ -37581,14 +37115,9 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "10"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
         ],
         [
          "Jory",
@@ -37596,9 +37125,9 @@
          "7"
         ],
         [
-         "Brun",
-         "Chapter 2",
-         "3"
+         "Duncan Idaho",
+         "Chapter 1",
+         "6"
         ]
        ],
        "tabs": [],
@@ -38895,16 +38424,16 @@
        "tabs": [],
        "bars": [
         {
-         "label": "Mara Quell",
+         "label": "Mara",
          "value": 10
-        },
-        {
-         "label": "Duncan Idaho",
-         "value": 7
         },
         {
          "label": "Jory",
          "value": 7
+        },
+        {
+         "label": "Duncan Idaho",
+         "value": 6
         },
         {
          "label": "Skye",
@@ -38913,10 +38442,6 @@
         {
          "label": "Port Vale",
          "value": 5
-        },
-        {
-         "label": "Brun",
-         "value": 3
         }
        ],
        "notes": [],
@@ -39082,14 +38607,9 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "10"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
         ],
         [
          "Jory",
@@ -39097,9 +38617,9 @@
          "7"
         ],
         [
-         "Brun",
-         "Chapter 2",
-         "3"
+         "Duncan Idaho",
+         "Chapter 1",
+         "6"
         ]
        ],
        "tabs": [],
@@ -39426,17 +38946,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Mara Quell, Duncan Idaho, Jory, Skye, Port Vale here.",
+           "detail": "You first met Mara, Jory, Duncan Idaho here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Brun here. Mara Quell, Duncan Idaho, Skye appear again.",
+           "detail": "Mara, Duncan Idaho, Jory appear again.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Mara Quell, Jory, Duncan Idaho appear again.",
+           "detail": "Mara, Jory, Duncan Idaho appear again.",
            "chapter": 3
           }
          ]
@@ -40042,14 +39562,9 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "10"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
         ],
         [
          "Jory",
@@ -40057,9 +39572,9 @@
          "7"
         ],
         [
-         "Brun",
-         "Chapter 2",
-         "3"
+         "Duncan Idaho",
+         "Chapter 1",
+         "6"
         ]
        ],
        "tabs": [],
@@ -40320,16 +39835,16 @@
        "tabs": [],
        "bars": [
         {
-         "label": "Mara Quell",
+         "label": "Mara",
          "value": 10
-        },
-        {
-         "label": "Duncan Idaho",
-         "value": 7
         },
         {
          "label": "Jory",
          "value": 7
+        },
+        {
+         "label": "Duncan Idaho",
+         "value": 6
         },
         {
          "label": "Skye",
@@ -40338,10 +39853,6 @@
         {
          "label": "Port Vale",
          "value": 5
-        },
-        {
-         "label": "Brun",
-         "value": 3
         }
        ],
        "notes": [],
@@ -40665,13 +40176,8 @@
          "name": "People",
          "entries": [
           {
-           "term": "Mara Quell",
+           "term": "Mara",
            "detail": "First in Chapter 1. Mentioned 10 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Duncan Idaho",
-           "detail": "First in Chapter 1. Mentioned 7 times.",
            "chapter": 1
           },
           {
@@ -40680,9 +40186,9 @@
            "chapter": 1
           },
           {
-           "term": "Brun",
-           "detail": "First in Chapter 2. Mentioned 3 times.",
-           "chapter": 2
+           "term": "Duncan Idaho",
+           "detail": "First in Chapter 1. Mentioned 6 times.",
+           "chapter": 1
           }
          ]
         },
@@ -40847,14 +40353,9 @@
        ],
        "rows": [
         [
-         "Mara Quell",
+         "Mara",
          "Chapter 1",
          "10"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
         ],
         [
          "Jory",
@@ -40862,9 +40363,9 @@
          "7"
         ],
         [
-         "Brun",
-         "Chapter 2",
-         "3"
+         "Duncan Idaho",
+         "Chapter 1",
+         "6"
         ]
        ],
        "tabs": [],
@@ -48213,7 +47714,7 @@
     {
      "name": "Mara Quell",
      "person": {
-      "name": "Mara Quell",
+      "name": "Mara",
       "kind": "person",
       "upTo": 3,
       "total": 10,
@@ -48251,10 +47752,10 @@
        },
        {
         "chapter": 2,
-        "quote": "Mara Quell met Duncan Idaho at the quay.",
+        "quote": "Mara said Duncan had saved Jory once at Port Vale.",
         "href": "c2.xhtml",
-        "start": 0,
-        "end": 40
+        "start": 243,
+        "end": 293
        },
        {
         "chapter": 3,
@@ -48274,37 +47775,37 @@
       "name": "Duncan Idaho",
       "kind": "person",
       "upTo": 3,
-      "total": 7,
+      "total": 6,
       "firstChapter": 1,
       "chapters": [
        2,
-       4,
+       3,
        1
       ],
       "connections": [
        {
-        "name": "Skye",
+        "name": "Mara",
         "together": 2
        },
        {
-        "name": "Mara Quell",
+        "name": "Skye",
         "together": 2
        }
       ],
       "moments": [
        {
         "chapter": 1,
-        "quote": "Duncan Idaho arrived from Skye.",
+        "quote": "Duncan Idaho said he had come to protect the harbour from the guild.",
         "href": "c1.xhtml",
-        "start": 225,
-        "end": 256
+        "start": 257,
+        "end": 325
        },
        {
         "chapter": 2,
-        "quote": "Mara Quell met Duncan Idaho at the quay.",
+        "quote": "Duncan Idaho told her the ledger was stolen from Skye.",
         "href": "c2.xhtml",
-        "start": 0,
-        "end": 40
+        "start": 41,
+        "end": 95
        },
        {
         "chapter": 3,
@@ -48333,7 +47834,7 @@
       ],
       "connections": [
        {
-        "name": "Mara Quell",
+        "name": "Mara",
         "together": 5
        },
        {
@@ -48344,10 +47845,10 @@
       "moments": [
        {
         "chapter": 1,
-        "quote": "Mara Quell walked to Port Vale with Jory.",
+        "quote": "Jory kept the lantern lit at Port Vale until morning, because Mara asked him to.",
         "href": "c1.xhtml",
-        "start": 13,
-        "end": 54
+        "start": 143,
+        "end": 223
        },
        {
         "chapter": 2,
@@ -48358,10 +47859,10 @@
        },
        {
         "chapter": 3,
-        "quote": "Mara Quell read the minutes while Jory watched the door.",
+        "quote": "Jory said Mara would go back to Skye before the tide turned.",
         "href": "c3.xhtml",
-        "start": 40,
-        "end": 96
+        "start": 236,
+        "end": 296
        }
       ],
       "about": null,
@@ -48383,7 +47884,7 @@
       ],
       "connections": [
        {
-        "name": "Mara Quell",
+        "name": "Mara",
         "together": 3
        },
        {
@@ -48439,11 +47940,54 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 3,
-      "total": 0,
-      "firstChapter": null,
-      "chapters": [],
-      "connections": [],
-      "moments": [],
+      "total": 10,
+      "firstChapter": 1,
+      "chapters": [
+       4,
+       4,
+       2
+      ],
+      "connections": [
+       {
+        "name": "Jory",
+        "together": 5
+       },
+       {
+        "name": "Port Vale",
+        "together": 4
+       },
+       {
+        "name": "Skye",
+        "together": 3
+       },
+       {
+        "name": "Duncan Idaho",
+        "together": 2
+       }
+      ],
+      "moments": [
+       {
+        "chapter": 1,
+        "quote": "Mara Quell walked to Port Vale with Jory.",
+        "href": "c1.xhtml",
+        "start": 13,
+        "end": 54
+       },
+       {
+        "chapter": 2,
+        "quote": "Mara said Duncan had saved Jory once at Port Vale.",
+        "href": "c2.xhtml",
+        "start": 243,
+        "end": 293
+       },
+       {
+        "chapter": 3,
+        "quote": "Mara Quell read the minutes while Jory watched the door.",
+        "href": "c3.xhtml",
+        "start": 40,
+        "end": 96
+       }
+      ],
       "about": null,
       "offer": null
      }
@@ -51884,10 +51428,10 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in _____ \"voted the vote from Mara \" well-known Élodie Port Vale? town !”",
+         "question": "Which word belongs here?\n“Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in Imre \"voted the vote from Mara \" well-known Élodie Port _____? town !”",
          "choices": [
           "harbour",
-          "Imre",
+          "Vale",
           "ǅemal",
           "ledger"
          ],
@@ -51906,10 +51450,10 @@
          "explain": "From Chapter 6: chapters Tobias Finch harbour … ledger'letters Port Vale ǅemal well-known river, Imre Mara \""
         },
         {
-         "question": "Which word belongs here?\n“saved Élodie …! from. Zoë from first vote Anne-Marie because last don't Port Vale ._____ chapter don't sold O’Neil” harbour ledger ?Élodie ǅemal’ Élodie Duncan to to Ada Lovelace …”",
+         "question": "Which word belongs here?\n“saved Élodie …! from. Zoë from first vote Anne-Marie because last don't _____ Vale .Imre chapter don't sold O’Neil” harbour ledger ?Élodie ǅemal’ Élodie Duncan to to Ada Lovelace …”",
          "choices": [
           "voted",
-          "Imre",
+          "Port",
           "Tobias",
           "river"
          ],
@@ -52007,12 +51551,12 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“chapter” at Kim…the harbour at Ada Lovelace: letters’ _____ sold . _____ at Kim voted” vote !”",
+         "question": "Which word belongs here?\n“chapter” at Kim…the harbour at Ada Lovelace: letters’ Imre sold . Imre at Kim voted” _____ !”",
          "choices": [
           "river",
           "guild",
           "walked",
-          "Imre"
+          "vote"
          ],
          "answer": 3,
          "explain": "From Chapter 4: chapter” at Kim…the harbour at Ada Lovelace: letters’ Imre sold . Imre at Kim voted” vote !"
@@ -52027,12 +51571,12 @@
          "explain": "From Chapter 5: This passage comes from Chapter 5."
         },
         {
-         "question": "Which word belongs here?\n“Port Vale last…to, Port Vale“Skye walked \"in Duncan…voted Skye in harbour last Duncan Idaho at _____ at Skye lighthouse Blast”",
+         "question": "Which word belongs here?\n“Port _____ last…to, Port _____“Skye walked \"in Duncan…voted Skye in harbour last Duncan Idaho at Σοφία at Skye lighthouse Blast”",
          "choices": [
           "ǅemal",
           "Imre",
           "saved",
-          "Σοφία"
+          "Vale"
          ],
          "answer": 3,
          "explain": "From Chapter 5: Port Vale last…to, Port Vale“Skye walked \"in Duncan…voted Skye in harbour last Duncan Idaho at Σοφία at Skye lighthouse Blast"
@@ -52520,66 +52064,6 @@
        "rows": [],
        "tabs": [
         {
-         "name": "People",
-         "entries": [
-          {
-           "term": "Marie Jory",
-           "detail": "First in Chapter 1. Mentioned 18 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Anne",
-           "detail": "First in Chapter 2. Mentioned 13 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Duncan Idaho",
-           "detail": "First in Chapter 2. Mentioned 10 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Port Vale",
-           "detail": "First in Chapter 1. Mentioned 10 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Imre",
-           "detail": "First in Chapter 3. Mentioned 8 times.",
-           "chapter": 3
-          },
-          {
-           "term": "Skye",
-           "detail": "First in Chapter 1. Mentioned 8 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Élodie",
-           "detail": "First in Chapter 2. Mentioned 8 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Σοφία",
-           "detail": "First in Chapter 2. Mentioned 8 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Mara",
-           "detail": "First in Chapter 1. Mentioned 7 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Tobias Finch",
-           "detail": "First in Chapter 1. Mentioned 5 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Zoë",
-           "detail": "First in Chapter 2. Mentioned 3 times.",
-           "chapter": 2
-          }
-         ]
-        },
-        {
          "name": "Places",
          "entries": [
           {
@@ -52755,78 +52239,6 @@
      "passages": [],
      "parts": [
       {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 6",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Marie Jory",
-         "Chapter 1",
-         "18"
-        ],
-        [
-         "Anne",
-         "Chapter 2",
-         "13"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 2",
-         "10"
-        ],
-        [
-         "Port Vale",
-         "Chapter 1",
-         "10"
-        ],
-        [
-         "Imre",
-         "Chapter 3",
-         "8"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "8"
-        ],
-        [
-         "Élodie",
-         "Chapter 2",
-         "8"
-        ],
-        [
-         "Σοφία",
-         "Chapter 2",
-         "8"
-        ],
-        [
-         "Mara",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Zoë",
-         "Chapter 2",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      },
-      {
        "id": "notes",
        "kind": "notes",
        "title": "Your notes",
@@ -52924,32 +52336,32 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Marie Jory, Port Vale, Skye, Mara, Tobias Finch here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Anne, Ada Lovelace, Duncan Idaho, Kim, Élodie, Σοφία, Zoë here. Marie Jory appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "You first met Imre here. Marie Jory, Anne, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 3
           },
           {
            "term": "Chapter 4",
-           "detail": "Kim, Imre, Élodie appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 4
           },
           {
            "term": "Chapter 5",
-           "detail": "Port Vale, Skye, Σοφία appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 5
           },
           {
            "term": "Chapter 6",
-           "detail": "Mara, Ada Lovelace, Port Vale appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 6
           }
          ]
@@ -53037,37 +52449,21 @@
      ],
      "parts": [
       {
-       "id": "chart-Σοφία",
+       "id": "chart",
        "kind": "chart",
-       "title": "Σοφία, chapter by chapter",
+       "title": "Most mentioned so far",
        "caption": "Up to Chapter 6",
        "columns": [],
        "rows": [],
        "tabs": [],
        "bars": [
         {
-         "label": "Ch 1",
-         "value": 0
+         "label": "Ada Lovelace",
+         "value": 11
         },
         {
-         "label": "Ch 2",
-         "value": 4
-        },
-        {
-         "label": "Ch 3",
-         "value": 1
-        },
-        {
-         "label": "Ch 4",
-         "value": 0
-        },
-        {
-         "label": "Ch 5",
-         "value": 3
-        },
-        {
-         "label": "Ch 6",
-         "value": 0
+         "label": "Kim",
+         "value": 10
         }
        ],
        "notes": [],
@@ -53085,10 +52481,10 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in _____ \"voted the vote from Mara \" well-known Élodie Port Vale? town !”",
+         "question": "Which word belongs here?\n“Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in Imre \"voted the vote from Mara \" well-known Élodie Port _____? town !”",
          "choices": [
           "harbour",
-          "Imre",
+          "Vale",
           "ǅemal",
           "ledger"
          ],
@@ -53107,10 +52503,10 @@
          "explain": "From Chapter 6: chapters Tobias Finch harbour … ledger'letters Port Vale ǅemal well-known river, Imre Mara \""
         },
         {
-         "question": "Which word belongs here?\n“saved Élodie …! from. Zoë from first vote Anne-Marie because last don't Port Vale ._____ chapter don't sold O’Neil” harbour ledger ?Élodie ǅemal’ Élodie Duncan to to Ada Lovelace …”",
+         "question": "Which word belongs here?\n“saved Élodie …! from. Zoë from first vote Anne-Marie because last don't _____ Vale .Imre chapter don't sold O’Neil” harbour ledger ?Élodie ǅemal’ Élodie Duncan to to Ada Lovelace …”",
          "choices": [
           "voted",
-          "Imre",
+          "Port",
           "Tobias",
           "river"
          ],
@@ -53199,37 +52595,21 @@
      ],
      "parts": [
       {
-       "id": "chart-Élodie",
+       "id": "chart",
        "kind": "chart",
-       "title": "Élodie, chapter by chapter",
+       "title": "Most mentioned so far",
        "caption": "Up to Chapter 6",
        "columns": [],
        "rows": [],
        "tabs": [],
        "bars": [
         {
-         "label": "Ch 1",
-         "value": 0
+         "label": "Ada Lovelace",
+         "value": 11
         },
         {
-         "label": "Ch 2",
-         "value": 1
-        },
-        {
-         "label": "Ch 3",
-         "value": 3
-        },
-        {
-         "label": "Ch 4",
-         "value": 2
-        },
-        {
-         "label": "Ch 5",
-         "value": 0
-        },
-        {
-         "label": "Ch 6",
-         "value": 2
+         "label": "Kim",
+         "value": 10
         }
        ],
        "notes": [],
@@ -53248,32 +52628,32 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Marie Jory, Port Vale, Skye, Mara, Tobias Finch here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Anne, Ada Lovelace, Duncan Idaho, Kim, Élodie, Σοφία, Zoë here. Marie Jory appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "You first met Imre here. Marie Jory, Anne, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 3
           },
           {
            "term": "Chapter 4",
-           "detail": "Kim, Imre, Élodie appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 4
           },
           {
            "term": "Chapter 5",
-           "detail": "Port Vale, Skye, Σοφία appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 5
           },
           {
            "term": "Chapter 6",
-           "detail": "Mara, Ada Lovelace, Port Vale appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 6
           }
          ]
@@ -53480,32 +52860,32 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Marie Jory, Port Vale, Skye, Mara, Tobias Finch here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Anne, Ada Lovelace, Duncan Idaho, Kim, Élodie, Σοφία, Zoë here. Marie Jory appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "You first met Imre here. Marie Jory, Anne, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 3
           },
           {
            "term": "Chapter 4",
-           "detail": "Kim, Imre, Élodie appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 4
           },
           {
            "term": "Chapter 5",
-           "detail": "Port Vale, Skye, Σοφία appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 5
           },
           {
            "term": "Chapter 6",
-           "detail": "Mara, Ada Lovelace, Port Vale appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 6
           }
          ]
@@ -53696,10 +53076,10 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in _____ \"voted the vote from Mara \" well-known Élodie Port Vale? town !”",
+         "question": "Which word belongs here?\n“Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in Imre \"voted the vote from Mara \" well-known Élodie Port _____? town !”",
          "choices": [
           "harbour",
-          "Imre",
+          "Vale",
           "ǅemal",
           "ledger"
          ],
@@ -53718,10 +53098,10 @@
          "explain": "From Chapter 6: chapters Tobias Finch harbour … ledger'letters Port Vale ǅemal well-known river, Imre Mara \""
         },
         {
-         "question": "Which word belongs here?\n“saved Élodie …! from. Zoë from first vote Anne-Marie because last don't Port Vale ._____ chapter don't sold O’Neil” harbour ledger ?Élodie ǅemal’ Élodie Duncan to to Ada Lovelace …”",
+         "question": "Which word belongs here?\n“saved Élodie …! from. Zoë from first vote Anne-Marie because last don't _____ Vale .Imre chapter don't sold O’Neil” harbour ledger ?Élodie ǅemal’ Élodie Duncan to to Ada Lovelace …”",
          "choices": [
           "voted",
-          "Imre",
+          "Port",
           "Tobias",
           "river"
          ],
@@ -53798,36 +53178,12 @@
        "tabs": [],
        "bars": [
         {
-         "label": "Marie Jory",
-         "value": 18
-        },
-        {
-         "label": "Anne",
-         "value": 13
-        },
-        {
          "label": "Ada Lovelace",
          "value": 11
         },
         {
-         "label": "Duncan Idaho",
-         "value": 10
-        },
-        {
          "label": "Kim",
          "value": 10
-        },
-        {
-         "label": "Port Vale",
-         "value": 10
-        },
-        {
-         "label": "Imre",
-         "value": 8
-        },
-        {
-         "label": "Skye",
-         "value": 8
         }
        ],
        "notes": [],
@@ -53918,36 +53274,12 @@
        "tabs": [],
        "bars": [
         {
-         "label": "Marie Jory",
-         "value": 18
-        },
-        {
-         "label": "Anne",
-         "value": 13
-        },
-        {
          "label": "Ada Lovelace",
          "value": 11
         },
         {
-         "label": "Duncan Idaho",
-         "value": 10
-        },
-        {
          "label": "Kim",
          "value": 10
-        },
-        {
-         "label": "Port Vale",
-         "value": 10
-        },
-        {
-         "label": "Imre",
-         "value": 8
-        },
-        {
-         "label": "Skye",
-         "value": 8
         }
        ],
        "notes": [],
@@ -54116,80 +53448,7 @@
       "passages": []
      },
      "passages": [],
-     "parts": [
-      {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 6",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Marie Jory",
-         "Chapter 1",
-         "18"
-        ],
-        [
-         "Anne",
-         "Chapter 2",
-         "13"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 2",
-         "10"
-        ],
-        [
-         "Port Vale",
-         "Chapter 1",
-         "10"
-        ],
-        [
-         "Imre",
-         "Chapter 3",
-         "8"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "8"
-        ],
-        [
-         "Élodie",
-         "Chapter 2",
-         "8"
-        ],
-        [
-         "Σοφία",
-         "Chapter 2",
-         "8"
-        ],
-        [
-         "Mara",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Zoë",
-         "Chapter 2",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:29f43bf6c7efdddad6330c820c1ff9bb2aef4b5f6b535c1c5bb51bbec2c7c30a",
      "unwritten": "sha256:29f43bf6c7efdddad6330c820c1ff9bb2aef4b5f6b535c1c5bb51bbec2c7c30a",
      "brief": null,
@@ -54264,80 +53523,7 @@
       8,
       14
      ],
-     "parts": [
-      {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 6",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Marie Jory",
-         "Chapter 1",
-         "18"
-        ],
-        [
-         "Anne",
-         "Chapter 2",
-         "13"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 2",
-         "10"
-        ],
-        [
-         "Port Vale",
-         "Chapter 1",
-         "10"
-        ],
-        [
-         "Imre",
-         "Chapter 3",
-         "8"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "8"
-        ],
-        [
-         "Élodie",
-         "Chapter 2",
-         "8"
-        ],
-        [
-         "Σοφία",
-         "Chapter 2",
-         "8"
-        ],
-        [
-         "Mara",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Zoë",
-         "Chapter 2",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:76dc4fae8f1821c77c8c41c13a52f868a20d802e6e281e56ecfd3650b7f02207",
      "unwritten": "sha256:76dc4fae8f1821c77c8c41c13a52f868a20d802e6e281e56ecfd3650b7f02207",
      "brief": {
@@ -54508,37 +53694,21 @@
      ],
      "parts": [
       {
-       "id": "chart-Mara",
+       "id": "chart",
        "kind": "chart",
-       "title": "Mara, chapter by chapter",
+       "title": "Most mentioned so far",
        "caption": "Up to Chapter 6",
        "columns": [],
        "rows": [],
        "tabs": [],
        "bars": [
         {
-         "label": "Ch 1",
-         "value": 1
+         "label": "Ada Lovelace",
+         "value": 11
         },
         {
-         "label": "Ch 2",
-         "value": 1
-        },
-        {
-         "label": "Ch 3",
-         "value": 2
-        },
-        {
-         "label": "Ch 4",
-         "value": 0
-        },
-        {
-         "label": "Ch 5",
-         "value": 0
-        },
-        {
-         "label": "Ch 6",
-         "value": 3
+         "label": "Kim",
+         "value": 10
         }
        ],
        "notes": [],
@@ -57118,87 +56288,11 @@
       "name": "Marie Jory",
       "kind": "person",
       "upTo": 6,
-      "total": 18,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       4,
-       11,
-       0,
-       1,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Port Vale",
-        "together": 7
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 7
-       },
-       {
-        "name": "Anne",
-        "together": 7
-       },
-       {
-        "name": "Σοφία",
-        "together": 6
-       },
-       {
-        "name": "Skye",
-        "together": 5
-       },
-       {
-        "name": "Mara",
-        "together": 5
-       },
-       {
-        "name": "Élodie",
-        "together": 5
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 5
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Jory lantern in Mara'.",
-        "href": "c1.xhtml",
-        "start": 167,
-        "end": 189
-       },
-       {
-        "chapter": 2,
-        "quote": "Jory don't voting Σοφία chapters Kim .",
-        "href": "c2.xhtml",
-        "start": 70,
-        "end": 108
-       },
-       {
-        "chapter": 3,
-        "quote": "voting from Imre in Ada Lovelace: Jory",
-        "href": "c3.xhtml",
-        "start": 76,
-        "end": 114
-       },
-       {
-        "chapter": 5,
-        "quote": " voting walked Élodie Anne-Marie Jory said Tobias Finch Kim naïve",
-        "href": "c5.xhtml",
-        "start": 160,
-        "end": 225
-       },
-       {
-        "chapter": 6,
-        "quote": "Zoë from first vote Anne-Marie because last don't Port Vale .",
-        "href": "c6.xhtml",
-        "start": 259,
-        "end": 320
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -57209,73 +56303,11 @@
       "name": "Anne",
       "kind": "person",
       "upTo": 6,
-      "total": 13,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       3,
-       9,
-       0,
-       0,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Marie Jory",
-        "together": 7
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 5
-       },
-       {
-        "name": "Élodie",
-        "together": 5
-       },
-       {
-        "name": "Σοφία",
-        "together": 4
-       },
-       {
-        "name": "Port Vale",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Kim",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 3
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "because Anne-Marie Σοφία” Skye, because in Ada Lovelace in",
-        "href": "c2.xhtml",
-        "start": 109,
-        "end": 167
-       },
-       {
-        "chapter": 3,
-        "quote": "in Anne-Marie: Kim saved, Imre lighthouse 42 Skye ǅemal voted harbour .",
-        "href": "c3.xhtml",
-        "start": 118,
-        "end": 189
-       },
-       {
-        "chapter": 6,
-        "quote": "Zoë from first vote Anne-Marie because last don't Port Vale .",
-        "href": "c6.xhtml",
-        "start": 259,
-        "end": 320
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -57298,75 +56330,11 @@
       ],
       "connections": [
        {
-        "name": "Marie Jory",
-        "together": 7
-       },
-       {
-        "name": "Port Vale",
-        "together": 5
-       },
-       {
-        "name": "Élodie",
-        "together": 5
-       },
-       {
         "name": "Kim",
-        "together": 5
-       },
-       {
-        "name": "Anne",
-        "together": 5
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 5
-       },
-       {
-        "name": "Mara",
-        "together": 4
-       },
-       {
-        "name": "Σοφία",
         "together": 4
        }
       ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "Mara lantern ships saved“in Ada Lovelace— at Élodie !",
-        "href": "c2.xhtml",
-        "start": 16,
-        "end": 69
-       },
-       {
-        "chapter": 3,
-        "quote": "Port Vale naïve harbour sold Ada Lovelace naïve ?",
-        "href": "c3.xhtml",
-        "start": 27,
-        "end": 76
-       },
-       {
-        "chapter": 4,
-        "quote": "chapter” at Kim…the harbour at Ada Lovelace: letters’ Imre sold .",
-        "href": "c4.xhtml",
-        "start": 68,
-        "end": 133
-       },
-       {
-        "chapter": 5,
-        "quote": "the ǅemal Ada Lovelace in Σοφία.",
-        "href": "c5.xhtml",
-        "start": 126,
-        "end": 158
-       },
-       {
-        "chapter": 6,
-        "quote": "Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in Imre \"voted the vote from Mara \" well-known Élodie Port Vale?",
-        "href": "c6.xhtml",
-        "start": 0,
-        "end": 134
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -57377,80 +56345,11 @@
       "name": "Duncan Idaho",
       "kind": "person",
       "upTo": 6,
-      "total": 10,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       4,
-       3,
-       0,
-       2,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Marie Jory",
-        "together": 5
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 5
-       },
-       {
-        "name": "Σοφία",
-        "together": 4
-       },
-       {
-        "name": "Port Vale",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "Duncan 42“.",
-        "href": "c2.xhtml",
-        "start": 184,
-        "end": 195
-       },
-       {
-        "chapter": 3,
-        "quote": "because” \" Élodie ships…in Anne-Marie guild letters letters at Skye at Duncan voting Σοφία’ Tobias Finch said .",
-        "href": "c3.xhtml",
-        "start": 598,
-        "end": 709
-       },
-       {
-        "chapter": 5,
-        "quote": "Port Vale last…to, Port Vale“Skye walked \"in Duncan…voted Skye in harbour last Duncan Idaho at Σοφία at Skye lighthouse Blast",
-        "href": "c5.xhtml",
-        "start": 0,
-        "end": 125
-       },
-       {
-        "chapter": 6,
-        "quote": "Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in Imre \"voted the vote from Mara \" well-known Élodie Port Vale?",
-        "href": "c6.xhtml",
-        "start": 0,
-        "end": 134
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -57476,80 +56375,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 6,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       1,
-       2,
-       0,
-       0,
-       3
-      ],
-      "connections": [
-       {
-        "name": "Marie Jory",
-        "together": 5
-       },
-       {
-        "name": "Port Vale",
-        "together": 4
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 4
-       },
-       {
-        "name": "Kim",
-        "together": 4
-       },
-       {
-        "name": "Imre",
-        "together": 4
-       },
-       {
-        "name": "Skye",
-        "together": 3
-       },
-       {
-        "name": "Élodie",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 3
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Tobias Finch lighthouse— Mara.",
-        "href": "c1.xhtml",
-        "start": 124,
-        "end": 154
-       },
-       {
-        "chapter": 2,
-        "quote": "Mara lantern ships saved“in Ada Lovelace— at Élodie !",
-        "href": "c2.xhtml",
-        "start": 16,
-        "end": 69
-       },
-       {
-        "chapter": 3,
-        "quote": "Mara because visited Kim  ?",
-        "href": "c3.xhtml",
-        "start": 0,
-        "end": 27
-       },
-       {
-        "chapter": 6,
-        "quote": "Ada Lovelace— lantern \"Duncan: in Kim the at voting the” river \"Mara: in Imre \"voted the vote from Mara \" well-known Élodie Port Vale?",
-        "href": "c6.xhtml",
-        "start": 0,
-        "end": 134
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -58453,12 +57283,12 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“Duncan’ Kim: Anne-Marie said naïve sold’ chapter because Tobias Finch river vote \" ledger _____ at O’Neil visited?”",
+         "question": "Which word belongs here?\n“Duncan’ Kim: Anne-Marie said naïve sold’ chapter because _____ Finch river vote \" ledger Duncan at O’Neil visited?”",
          "choices": [
           "Imre",
           "voted",
           "Σοφία",
-          "Duncan"
+          "Tobias"
          ],
          "answer": 3,
          "explain": "From Chapter 2: Duncan’ Kim: Anne-Marie said naïve sold’ chapter because Tobias Finch river vote \" ledger Duncan at O’Neil visited?"
@@ -58997,12 +57827,12 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Mara, Zoë Zoë, Ada Lovelace Jory, Duncan Idaho, Kim, Tobias Finch, Ada Lovelace, Anne, Imre, Marie, Skye here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Port Vale here. Mara, Zoë Zoë, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           }
          ]
@@ -59024,40 +57854,13 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Where does Mara first appear?",
+         "question": "Where does Kim first appear?",
          "choices": [
           "Chapter 2",
           "Chapter 1"
          ],
          "answer": 1,
-         "explain": "Mara first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Zoë Zoë first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 1,
-         "explain": "Zoë Zoë first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Ada Lovelace Jory first appear?",
-         "choices": [
-          "Chapter 1",
-          "Chapter 2"
-         ],
-         "answer": 0,
-         "explain": "Ada Lovelace Jory first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Duncan Idaho first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 1,
-         "explain": "Duncan Idaho first appears in Chapter 1."
+         "explain": "Kim first appears in Chapter 1."
         }
        ]
       }
@@ -59677,80 +58480,7 @@
       "passages": []
      },
      "passages": [],
-     "parts": [
-      {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 2",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Mara",
-         "Chapter 1",
-         "9"
-        ],
-        [
-         "Zoë Zoë",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Ada Lovelace Jory",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Ada Lovelace",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Imre",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Port Vale",
-         "Chapter 2",
-         "3"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:26449583dca031c287c369e67a15a640364f7e2d21ac18d8b4a77890b5e36fcc",
      "unwritten": "sha256:26449583dca031c287c369e67a15a640364f7e2d21ac18d8b4a77890b5e36fcc",
      "brief": null,
@@ -59821,36 +58551,8 @@
        "tabs": [],
        "bars": [
         {
-         "label": "Mara",
-         "value": 9
-        },
-        {
-         "label": "Zoë Zoë",
-         "value": 7
-        },
-        {
-         "label": "Ada Lovelace Jory",
-         "value": 6
-        },
-        {
-         "label": "Duncan Idaho",
-         "value": 6
-        },
-        {
          "label": "Kim",
          "value": 5
-        },
-        {
-         "label": "Tobias Finch",
-         "value": 5
-        },
-        {
-         "label": "Ada Lovelace",
-         "value": 4
-        },
-        {
-         "label": "Anne",
-         "value": 4
         }
        ],
        "notes": [],
@@ -59869,12 +58571,12 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Mara, Zoë Zoë, Ada Lovelace Jory, Duncan Idaho, Kim, Tobias Finch, Ada Lovelace, Anne, Imre, Marie, Skye here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Port Vale here. Mara, Zoë Zoë, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           }
          ]
@@ -60336,66 +59038,6 @@
        "rows": [],
        "tabs": [
         {
-         "name": "People",
-         "entries": [
-          {
-           "term": "Mara",
-           "detail": "First in Chapter 1. Mentioned 9 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Zoë Zoë",
-           "detail": "First in Chapter 1. Mentioned 7 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Ada Lovelace Jory",
-           "detail": "First in Chapter 1. Mentioned 6 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Duncan Idaho",
-           "detail": "First in Chapter 1. Mentioned 6 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Tobias Finch",
-           "detail": "First in Chapter 1. Mentioned 5 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Ada Lovelace",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Anne",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Imre",
-           "detail": "First in Chapter 1. Mentioned 3 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Marie",
-           "detail": "First in Chapter 1. Mentioned 3 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Port Vale",
-           "detail": "First in Chapter 2. Mentioned 3 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Skye",
-           "detail": "First in Chapter 1. Mentioned 3 times.",
-           "chapter": 1
-          }
-         ]
-        },
-        {
          "name": "Places",
          "entries": [
           {
@@ -60483,78 +59125,6 @@
      ],
      "parts": [
       {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 2",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Mara",
-         "Chapter 1",
-         "9"
-        ],
-        [
-         "Zoë Zoë",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Ada Lovelace Jory",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Ada Lovelace",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Imre",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Port Vale",
-         "Chapter 2",
-         "3"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      },
-      {
        "id": "chapters",
        "kind": "chapters",
        "title": "Chapter by chapter",
@@ -60567,12 +59137,12 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Mara, Zoë Zoë, Ada Lovelace Jory, Duncan Idaho, Kim, Tobias Finch, Ada Lovelace, Anne, Imre, Marie, Skye here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Port Vale here. Mara, Zoë Zoë, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           }
          ]
@@ -62944,62 +61514,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 2,
-      "total": 9,
-      "firstChapter": 1,
-      "chapters": [
-       5,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace Jory",
-        "together": 3
-       },
-       {
-        "name": "Zoë Zoë",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Kim",
-        "together": 3
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Anne-Marie don't lantern: Jory at Tobias Finch \"\" Jory last” Mara well-known ",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 77
-       },
-       {
-        "chapter": 2,
-        "quote": "Skye Élodie don't'walked in Mara harbour Port Vale sold 42 .",
-        "href": "c2.xhtml",
-        "start": 212,
-        "end": 272
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -63010,62 +61529,11 @@
       "name": "Zoë Zoë",
       "kind": "person",
       "upTo": 2,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       3,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "at Zoë voted",
-        "href": "c1.xhtml",
-        "start": 221,
-        "end": 233
-       },
-       {
-        "chapter": 2,
-        "quote": "because Zoë Zoë?",
-        "href": "c2.xhtml",
-        "start": 18,
-        "end": 34
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -63076,50 +61544,11 @@
       "name": "Ada Lovelace Jory",
       "kind": "person",
       "upTo": 2,
-      "total": 6,
-      "firstChapter": 1,
-      "chapters": [
-       4,
-       2
-      ],
-      "connections": [
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Anne-Marie don't lantern: Jory at Tobias Finch \"\" Jory last” Mara well-known ",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 77
-       },
-       {
-        "chapter": 2,
-        "quote": "Σοφία Imre guild Ada Lovelace Jory— 42” ledger: Mara at Jory in Ada Lovelace at Kim … because walked ǅemal— saved from ?",
-        "href": "c2.xhtml",
-        "start": 688,
-        "end": 808
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -63130,42 +61559,11 @@
       "name": "Duncan Idaho",
       "kind": "person",
       "upTo": 2,
-      "total": 6,
-      "firstChapter": 1,
-      "chapters": [
-       4,
-       2
-      ],
-      "connections": [
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Mara",
-        "together": 2
-       },
-       {
-        "name": "Zoë Zoë",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "naïve Duncan Idaho at Tobias Finch ǅemal vote walked",
-        "href": "c1.xhtml",
-        "start": 140,
-        "end": 192
-       },
-       {
-        "chapter": 2,
-        "quote": "Mara’ in to— at Mara voting in in Zoë at Duncan Idaho at chapter Blast Zoë !",
-        "href": "c2.xhtml",
-        "start": 350,
-        "end": 426
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -63869,10 +62267,10 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“Ada Lovelace because, Jory Ada Lovelace lighthouse Anne-Marie at sold \"in _____ \"walked! ships town .Kim\nlast  river“Kim voting \"”",
+         "question": "Which word belongs here?\n“Ada Lovelace because, Jory Ada Lovelace lighthouse Anne-Marie at sold \"in Élodie \"walked! _____ town .Kim\nlast  river“Kim voting \"”",
          "choices": [
           "harbour",
-          "Élodie",
+          "ships",
           "letters",
           "lantern"
          ],
@@ -64001,9 +62399,9 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“42 visited! at _____ town lantern at Kim _____\n\" ǅemal Ada Lovelace to in O’Neil chapter ǅemal Port Vale \"”",
+         "question": "Which word belongs here?\n“42 _____! at Imre town lantern at Kim Imre\n\" ǅemal Ada Lovelace to in O’Neil chapter ǅemal Port Vale \"”",
          "choices": [
-          "Imre",
+          "visited",
           "ships",
           "Mara",
           "harbour"
@@ -64484,15 +62882,6 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Where does Tobias Finch first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 1,
-         "explain": "Tobias Finch first appears in Chapter 1."
-        },
-        {
          "question": "Where does Ada Lovelace first appear?",
          "choices": [
           "Chapter 2",
@@ -64502,15 +62891,6 @@
          "explain": "Ada Lovelace first appears in Chapter 1."
         },
         {
-         "question": "Where does Anne first appear?",
-         "choices": [
-          "Chapter 1",
-          "Chapter 2"
-         ],
-         "answer": 0,
-         "explain": "Anne first appears in Chapter 1."
-        },
-        {
          "question": "Where does Imre first appear?",
          "choices": [
           "Chapter 2",
@@ -64518,6 +62898,24 @@
          ],
          "answer": 1,
          "explain": "Imre first appears in Chapter 1."
+        },
+        {
+         "question": "Where does Zoë first appear?",
+         "choices": [
+          "Chapter 2",
+          "Chapter 1"
+         ],
+         "answer": 0,
+         "explain": "Zoë first appears in Chapter 2."
+        },
+        {
+         "question": "Where does Duncan Idaho first appear?",
+         "choices": [
+          "Chapter 2",
+          "Chapter 1"
+         ],
+         "answer": 1,
+         "explain": "Duncan Idaho first appears in Chapter 1."
         }
        ]
       }
@@ -64585,63 +62983,6 @@
      "passages": [],
      "parts": [
       {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 2",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Kim",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Mara",
-         "Chapter 2",
-         "4"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Σοφία",
-         "Chapter 2",
-         "4"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Élodie",
-         "Chapter 2",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      },
-      {
        "id": "chapters",
        "kind": "chapters",
        "title": "Chapter by chapter",
@@ -64654,12 +62995,12 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Tobias Finch, Ada Lovelace, Anne, Imre, Kim, Marie, Duncan Idaho, Skye here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Zoë, Mara, Σοφία, Port Vale, Élodie here. Tobias Finch, Ada Lovelace appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           }
          ]
@@ -64871,65 +63212,7 @@
       "passages": []
      },
      "passages": [],
-     "parts": [
-      {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 2",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Kim",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Mara",
-         "Chapter 2",
-         "4"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Σοφία",
-         "Chapter 2",
-         "4"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Élodie",
-         "Chapter 2",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:b6f6899f99c9bbbce7c9bd3304fde6716f01447ab361f36b61428f498266e757",
      "unwritten": "sha256:b6f6899f99c9bbbce7c9bd3304fde6716f01447ab361f36b61428f498266e757",
      "brief": null,
@@ -65271,12 +63554,12 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Tobias Finch, Ada Lovelace, Anne, Imre, Kim, Marie, Duncan Idaho, Skye here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Zoë, Mara, Σοφία, Port Vale, Élodie here. Tobias Finch, Ada Lovelace appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           }
          ]
@@ -65436,16 +63719,8 @@
        "tabs": [],
        "bars": [
         {
-         "label": "Tobias Finch",
-         "value": 7
-        },
-        {
          "label": "Ada Lovelace",
          "value": 6
-        },
-        {
-         "label": "Anne",
-         "value": 5
         },
         {
          "label": "Imre",
@@ -65456,16 +63731,12 @@
          "value": 5
         },
         {
-         "label": "Kim",
-         "value": 4
+         "label": "Duncan Idaho",
+         "value": 3
         },
         {
-         "label": "Mara",
-         "value": 4
-        },
-        {
-         "label": "Marie",
-         "value": 4
+         "label": "Port Vale",
+         "value": 3
         }
        ],
        "notes": [],
@@ -65883,16 +64154,8 @@
        "tabs": [],
        "bars": [
         {
-         "label": "Tobias Finch",
-         "value": 7
-        },
-        {
          "label": "Ada Lovelace",
          "value": 6
-        },
-        {
-         "label": "Anne",
-         "value": 5
         },
         {
          "label": "Imre",
@@ -65903,16 +64166,12 @@
          "value": 5
         },
         {
-         "label": "Kim",
-         "value": 4
+         "label": "Duncan Idaho",
+         "value": 3
         },
         {
-         "label": "Mara",
-         "value": 4
-        },
-        {
-         "label": "Marie",
-         "value": 4
+         "label": "Port Vale",
+         "value": 3
         }
        ],
        "notes": [],
@@ -68216,62 +66475,11 @@
       "name": "Tobias Finch",
       "kind": "person",
       "upTo": 2,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       5
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 4
-       },
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "vote ledger said at Tobias Finch letters ships river Anne-Marie Anne-Marie Mara said Skye at Duncan Idaho vote Imre don't Kim visited guild'O’Neil river: sav…",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 157
-       },
-       {
-        "chapter": 2,
-        "quote": "ships Tobias Finch O’Neil ledger Duncan Idaho Blast Duncan in Imre!",
-        "href": "c2.xhtml",
-        "start": 0,
-        "end": 67
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -68290,51 +66498,24 @@
       ],
       "connections": [
        {
-        "name": "Tobias Finch",
-        "together": 4
-       },
-       {
-        "name": "Anne",
-        "together": 4
+        "name": "Port Vale",
+        "together": 3
        },
        {
         "name": "Duncan Idaho",
-        "together": 3
+        "together": 2
        },
        {
         "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Kim",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Marie",
-        "together": 3
-       },
-       {
-        "name": "Skye",
         "together": 2
        }
       ],
       "moments": [
        {
-        "chapter": 1,
-        "quote": "said in Ada Lovelace, said!",
-        "href": "c1.xhtml",
-        "start": 234,
-        "end": 261
-       },
-       {
         "chapter": 2,
-        "quote": "the town … chapters harbour at O’Neil Imre ships Tobias Finch in Ada Lovelace…Duncan’ ledger Skye .",
+        "quote": "Anne-Marie! ledger Duncan Idaho ?the town … chapters harbour at O’Neil Imre ships Tobias Finch in Ada Lovelace…Duncan’ ledger Skye .",
         "href": "c2.xhtml",
-        "start": 129,
+        "start": 96,
         "end": 228
        }
       ],
@@ -68348,62 +66529,11 @@
       "name": "Anne",
       "kind": "person",
       "upTo": 2,
-      "total": 5,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       3
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 4
-       },
-       {
-        "name": "Marie",
-        "together": 4
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 3
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Kim",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Mara",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "vote ledger said at Tobias Finch letters ships river Anne-Marie Anne-Marie Mara said Skye at Duncan Idaho vote Imre don't Kim visited guild'O’Neil river: sav…",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 157
-       },
-       {
-        "chapter": 2,
-        "quote": "…’ Anne-Marie!",
-        "href": "c2.xhtml",
-        "start": 93,
-        "end": 107
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -68422,52 +66552,21 @@
       ],
       "connections": [
        {
-        "name": "Tobias Finch",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
         "name": "Duncan Idaho",
         "together": 2
        },
        {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Marie",
+        "name": "Ada Lovelace",
         "together": 2
        }
       ],
       "moments": [
        {
-        "chapter": 1,
-        "quote": "vote ledger said at Tobias Finch letters ships river Anne-Marie Anne-Marie Mara said Skye at Duncan Idaho vote Imre don't Kim visited guild'O’Neil river: sav…",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 157
-       },
-       {
         "chapter": 2,
-        "quote": "ships Tobias Finch O’Neil ledger Duncan Idaho Blast Duncan in Imre!",
+        "quote": "Anne-Marie! ledger Duncan Idaho ?the town … chapters harbour at O’Neil Imre ships Tobias Finch in Ada Lovelace…Duncan’ ledger Skye .",
         "href": "c2.xhtml",
-        "start": 0,
-        "end": 67
+        "start": 96,
+        "end": 228
        }
       ],
       "about": null,
@@ -68495,55 +66594,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 2,
-      "total": 4,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Tobias Finch",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Zoë",
-        "together": 2
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       },
-       {
-        "name": "Port Vale",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "from: ships Mara.",
-        "href": "c2.xhtml",
-        "start": 75,
-        "end": 92
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -69273,33 +67328,33 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“in Kim in Tobias Finch…naïve river? guild voting ledger Tobias Finch last at _____ ?at letters voted key'Zoë Anne-Marie !”",
+         "question": "Which word belongs here?\n“in Kim in Tobias Finch…naïve river? guild voting _____ Tobias Finch last at Élodie ?at letters voted key'Zoë Anne-Marie !”",
          "choices": [
           "Mara",
           "chapters",
-          "Élodie",
+          "ledger",
           "Imre"
          ],
          "answer": 2,
          "explain": "From Chapter 3: in Kim in Tobias Finch…naïve river? guild voting ledger Tobias Finch last at Élodie ?at letters voted key'Zoë Anne-Marie !"
         },
         {
-         "question": "Which word belongs here?\n“ledger in ledger sold! key river Tobias Finch  first  at _____ at Σοφία .”",
+         "question": "Which word belongs here?\n“_____ in _____ sold! key river Tobias Finch  first  at Duncan at Σοφία .”",
          "choices": [
           "Mara",
           "letters",
-          "Duncan",
+          "ledger",
           "Imre"
          ],
          "answer": 2,
          "explain": "From Chapter 3: ledger in ledger sold! key river Tobias Finch  first  at Duncan at Σοφία ."
         },
         {
-         "question": "Which word belongs here?\n“at _____ … ledger guild in Jory river in Imre at Kim \"Anne-Marie Ada Lovelace don't— chapters Duncan”",
+         "question": "Which word belongs here?\n“at Mara … ledger guild in Jory _____ in Imre at Kim \"Anne-Marie Ada Lovelace don't— chapters Duncan”",
          "choices": [
           "letters",
           "voting",
-          "Mara",
+          "river",
           "naïve"
          ],
          "answer": 2,
@@ -69396,12 +67451,12 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“letters Kim don't O’Neil _____ vote in Jory at Tobias Finch well-known saved Imre“.”",
+         "question": "Which word belongs here?\n“letters Kim don't O’Neil Σοφία vote in Jory at Tobias Finch well-known _____ Imre“.”",
          "choices": [
           "Vale",
           "last",
           "Skye",
-          "Σοφία"
+          "saved"
          ],
          "answer": 3,
          "explain": "From Chapter 1: letters Kim don't O’Neil Σοφία vote in Jory at Tobias Finch well-known saved Imre“."
@@ -69878,56 +67933,6 @@
        "rows": [],
        "tabs": [
         {
-         "name": "People",
-         "entries": [
-          {
-           "term": "Kim",
-           "detail": "First in Chapter 1. Mentioned 7 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Anne",
-           "detail": "First in Chapter 1. Mentioned 6 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Imre",
-           "detail": "First in Chapter 1. Mentioned 6 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Port Vale",
-           "detail": "First in Chapter 2. Mentioned 6 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Ada Lovelace",
-           "detail": "First in Chapter 2. Mentioned 5 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Skye",
-           "detail": "First in Chapter 1. Mentioned 5 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Jory",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Marie",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Tobias Finch",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          }
-         ]
-        },
-        {
          "name": "Places",
          "entries": [
           {
@@ -70034,30 +68039,6 @@
         {
          "label": "Σοφία",
          "value": 9
-        },
-        {
-         "label": "Kim",
-         "value": 7
-        },
-        {
-         "label": "Anne",
-         "value": 6
-        },
-        {
-         "label": "Imre",
-         "value": 6
-        },
-        {
-         "label": "Port Vale",
-         "value": 6
-        },
-        {
-         "label": "Ada Lovelace",
-         "value": 5
-        },
-        {
-         "label": "Skye",
-         "value": 5
         }
        ],
        "notes": [],
@@ -70522,68 +68503,6 @@
      "passages": [],
      "parts": [
       {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 3",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Kim",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Port Vale",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Ada Lovelace",
-         "Chapter 2",
-         "5"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Jory",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "4"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      },
-      {
        "id": "chapters",
        "kind": "chapters",
        "title": "Chapter by chapter",
@@ -70596,17 +68515,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Duncan Idaho, Σοφία, Kim, Anne, Imre, Skye, Jory, Marie, Tobias Finch here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Port Vale, Ada Lovelace here. Σοφία appears again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Tobias Finch, Duncan Idaho, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 3
           }
          ]
@@ -70700,70 +68619,7 @@
       "passages": []
      },
      "passages": [],
-     "parts": [
-      {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 3",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Kim",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Port Vale",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Ada Lovelace",
-         "Chapter 2",
-         "5"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Jory",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "4"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:53411cb6c148a05d2e77e9370ebbcd5fd6e85cd54e99c932f995e1c5d7e63f2e",
      "unwritten": "sha256:53411cb6c148a05d2e77e9370ebbcd5fd6e85cd54e99c932f995e1c5d7e63f2e",
      "brief": null,
@@ -70844,30 +68700,6 @@
         {
          "label": "Σοφία",
          "value": 9
-        },
-        {
-         "label": "Kim",
-         "value": 7
-        },
-        {
-         "label": "Anne",
-         "value": 6
-        },
-        {
-         "label": "Imre",
-         "value": 6
-        },
-        {
-         "label": "Port Vale",
-         "value": 6
-        },
-        {
-         "label": "Ada Lovelace",
-         "value": 5
-        },
-        {
-         "label": "Skye",
-         "value": 5
         }
        ],
        "notes": [],
@@ -70931,26 +68763,6 @@
          ],
          "answer": 1,
          "explain": "Σοφία first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Kim first appear?",
-         "choices": [
-          "Chapter 3",
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 2,
-         "explain": "Kim first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Anne first appear?",
-         "choices": [
-          "Chapter 3",
-          "Chapter 1",
-          "Chapter 2"
-         ],
-         "answer": 1,
-         "explain": "Anne first appears in Chapter 1."
         }
        ]
       }
@@ -71232,70 +69044,7 @@
       4,
       7
      ],
-     "parts": [
-      {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 3",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Kim",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Port Vale",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Ada Lovelace",
-         "Chapter 2",
-         "5"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Jory",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "4"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:37f94e7a4164db392a5e99133e205e951899f974a4521879768b434fd84beb3f",
      "unwritten": "sha256:37f94e7a4164db392a5e99133e205e951899f974a4521879768b434fd84beb3f",
      "brief": {
@@ -71439,68 +69188,6 @@
      "passages": [],
      "parts": [
       {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 3",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Kim",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Imre",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Port Vale",
-         "Chapter 2",
-         "6"
-        ],
-        [
-         "Ada Lovelace",
-         "Chapter 2",
-         "5"
-        ],
-        [
-         "Skye",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Jory",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "4"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      },
-      {
        "id": "notes",
        "kind": "notes",
        "title": "Your notes",
@@ -71618,26 +69305,6 @@
          ],
          "answer": 1,
          "explain": "Σοφία first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Kim first appear?",
-         "choices": [
-          "Chapter 3",
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 2,
-         "explain": "Kim first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Anne first appear?",
-         "choices": [
-          "Chapter 3",
-          "Chapter 1",
-          "Chapter 2"
-         ],
-         "answer": 1,
-         "explain": "Anne first appears in Chapter 1."
         }
        ]
       }
@@ -73733,61 +71400,11 @@
       ],
       "connections": [
        {
-        "name": "Imre",
-        "together": 4
-       },
-       {
         "name": "Σοφία",
-        "together": 3
-       },
-       {
-        "name": "Jory",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Port Vale",
         "together": 2
        }
       ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "… in Duncan in Duncan Idaho saved said voted?",
-        "href": "c1.xhtml",
-        "start": 125,
-        "end": 170
-       },
-       {
-        "chapter": 2,
-        "quote": "first in letters letters at Imre in Duncan Idaho !",
-        "href": "c2.xhtml",
-        "start": 168,
-        "end": 218
-       },
-       {
-        "chapter": 3,
-        "quote": "key river Tobias Finch  first  at Duncan at Σοφία .",
-        "href": "c3.xhtml",
-        "start": 146,
-        "end": 197
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -73807,59 +71424,17 @@
       ],
       "connections": [
        {
-        "name": "Skye",
-        "together": 3
-       },
-       {
         "name": "Duncan Idaho",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Port Vale",
         "together": 2
        }
       ],
       "moments": [
        {
-        "chapter": 1,
-        "quote": "Skye, Skye harbour … sold last at Duncan Idaho don't’ guild key Σοφία .",
-        "href": "c1.xhtml",
-        "start": 276,
-        "end": 347
-       },
-       {
         "chapter": 2,
-        "quote": "at Σοφία vote chapter Ada Lovelace said at Port Vale vote!",
+        "quote": "Σοφία at Σοφία: well-known Ada Lovelace voted  in Port Vale last visited walked Port Vale letters.",
         "href": "c2.xhtml",
-        "start": 0,
-        "end": 58
-       },
-       {
-        "chapter": 3,
-        "quote": "key river Tobias Finch  first  at Duncan at Σοφία .",
-        "href": "c3.xhtml",
-        "start": 146,
-        "end": 197
+        "start": 61,
+        "end": 159
        }
       ],
       "about": null,
@@ -73872,70 +71447,11 @@
       "name": "Kim",
       "kind": "person",
       "upTo": 3,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       4,
-       1,
-       2
-      ],
-      "connections": [
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Σοφία",
-        "together": 2
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "the in Skye because, … Anne-Marie in O’Neil to Kim in Mara 42 42?",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 65
-       },
-       {
-        "chapter": 2,
-        "quote": "town  first Kim voted Port Vale to in Ada Lovelace  to— vote ?",
-        "href": "c2.xhtml",
-        "start": 473,
-        "end": 535
-       },
-       {
-        "chapter": 3,
-        "quote": "in Kim in Tobias Finch…naïve river?",
-        "href": "c3.xhtml",
-        "start": 0,
-        "end": 35
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -73946,62 +71462,11 @@
       "name": "Anne",
       "kind": "person",
       "upTo": 3,
-      "total": 6,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       2,
-       2
-      ],
-      "connections": [
-       {
-        "name": "Marie",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Σοφία",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "the in Skye because, … Anne-Marie in O’Neil to Kim in Mara 42 42?",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 65
-       },
-       {
-        "chapter": 2,
-        "quote": "Skye’ at Anne-Marie Jory sold",
-        "href": "c2.xhtml",
-        "start": 219,
-        "end": 248
-       },
-       {
-        "chapter": 3,
-        "quote": "at letters voted key'Zoë Anne-Marie !",
-        "href": "c3.xhtml",
-        "start": 85,
-        "end": 122
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -74025,45 +71490,13 @@
      "name": "Mara",
      "person": {
       "name": "Mara",
-      "kind": "place",
+      "kind": "person",
       "upTo": 3,
-      "total": 2,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       0,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "the in Skye because, … Anne-Marie in O’Neil to Kim in Mara 42 42?",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 65
-       },
-       {
-        "chapter": 3,
-        "quote": "at Mara … ledger guild in Jory river in Imre at Kim \"Anne-Marie Ada Lovelace don't— chapters Duncan",
-        "href": "c3.xhtml",
-        "start": 198,
-        "end": 297
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -74795,11 +72228,11 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“… _____ Mara ǅemal Mara Σοφία in Kim 42’ _____ in Élodie'ships \" O’Neil letters town Ada Lovelace.”",
+         "question": "Which word belongs here?\n“… Duncan _____ ǅemal _____ Σοφία in Kim 42’ Duncan in Élodie'ships \" O’Neil letters town Ada Lovelace.”",
          "choices": [
           "river",
           "visited",
-          "Duncan",
+          "Mara",
           "harbour"
          ],
          "answer": 2,
@@ -74817,9 +72250,9 @@
          "explain": "From Chapter 3: … visited Zoë 42 ledger Zoë don't\nchapter Mara— river ."
         },
         {
-         "question": "Which word belongs here?\n“Blast in Ada Lovelace'Anne-Marie walked _____: Imre letters! town well-known Zoë ǅemal ?”",
+         "question": "Which word belongs here?\n“Blast in Ada Lovelace'Anne-Marie walked Skye: Imre letters! _____ well-known Zoë ǅemal ?”",
          "choices": [
-          "Skye",
+          "town",
           "river",
           "harbour",
           "Σοφία"
@@ -74950,11 +72383,11 @@
          "explain": "From Chapter 1: This passage comes from Chapter 1."
         },
         {
-         "question": "Which word belongs here?\n“Skye O’Neil Imre in Imre the ships \"key said in _____ to Ada Lovelace”",
+         "question": "Which word belongs here?\n“Skye O’Neil Imre in Imre the ships \"key _____ in Élodie to Ada Lovelace”",
          "choices": [
           "harbour",
           "guild",
-          "Élodie",
+          "said",
           "Vale"
          ],
          "answer": 2,
@@ -75487,44 +72920,14 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Where does Zoë first appear?",
+         "question": "Where does Kim first appear?",
          "choices": [
           "Chapter 1",
           "Chapter 2",
           "Chapter 3"
          ],
          "answer": 0,
-         "explain": "Zoë first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Ada Lovelace first appear?",
-         "choices": [
-          "Chapter 3",
-          "Chapter 1",
-          "Chapter 2"
-         ],
-         "answer": 1,
-         "explain": "Ada Lovelace first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Skye first appear?",
-         "choices": [
-          "Chapter 3",
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 2,
-         "explain": "Skye first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Anne first appear?",
-         "choices": [
-          "Chapter 3",
-          "Chapter 1",
-          "Chapter 2"
-         ],
-         "answer": 1,
-         "explain": "Anne first appears in Chapter 1."
+         "explain": "Kim first appears in Chapter 1."
         }
        ]
       }
@@ -75596,71 +72999,6 @@
        "rows": [],
        "tabs": [
         {
-         "name": "People",
-         "entries": [
-          {
-           "term": "Zoë",
-           "detail": "First in Chapter 1. Mentioned 7 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Ada Lovelace",
-           "detail": "First in Chapter 1. Mentioned 6 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Skye",
-           "detail": "First in Chapter 1. Mentioned 5 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Anne",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Duncan",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Imre",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Jory",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Marie",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Mara",
-           "detail": "First in Chapter 3. Mentioned 3 times.",
-           "chapter": 3
-          },
-          {
-           "term": "Tobias Finch",
-           "detail": "First in Chapter 1. Mentioned 3 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Élodie",
-           "detail": "First in Chapter 2. Mentioned 3 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Σοφία",
-           "detail": "First in Chapter 1. Mentioned 3 times.",
-           "chapter": 1
-          }
-         ]
-        },
-        {
          "name": "Places",
          "entries": [
           {
@@ -75684,34 +73022,6 @@
        "rows": [],
        "tabs": [],
        "bars": [
-        {
-         "label": "Zoë",
-         "value": 7
-        },
-        {
-         "label": "Ada Lovelace",
-         "value": 6
-        },
-        {
-         "label": "Skye",
-         "value": 5
-        },
-        {
-         "label": "Anne",
-         "value": 4
-        },
-        {
-         "label": "Duncan",
-         "value": 4
-        },
-        {
-         "label": "Imre",
-         "value": 4
-        },
-        {
-         "label": "Jory",
-         "value": 4
-        },
         {
          "label": "Kim",
          "value": 4
@@ -76172,11 +73482,11 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“… _____ Mara ǅemal Mara Σοφία in Kim 42’ _____ in Élodie'ships \" O’Neil letters town Ada Lovelace.”",
+         "question": "Which word belongs here?\n“… Duncan _____ ǅemal _____ Σοφία in Kim 42’ Duncan in Élodie'ships \" O’Neil letters town Ada Lovelace.”",
          "choices": [
           "river",
           "visited",
-          "Duncan",
+          "Mara",
           "harbour"
          ],
          "answer": 2,
@@ -76194,9 +73504,9 @@
          "explain": "From Chapter 3: … visited Zoë 42 ledger Zoë don't\nchapter Mara— river ."
         },
         {
-         "question": "Which word belongs here?\n“Blast in Ada Lovelace'Anne-Marie walked _____: Imre letters! town well-known Zoë ǅemal ?”",
+         "question": "Which word belongs here?\n“Blast in Ada Lovelace'Anne-Marie walked Skye: Imre letters! _____ well-known Zoë ǅemal ?”",
          "choices": [
-          "Skye",
+          "town",
           "river",
           "harbour",
           "Σοφία"
@@ -76487,17 +73797,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Zoë, Ada Lovelace, Skye, Anne, Duncan, Imre, Jory, Kim, Marie, Tobias Finch, Σοφία here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "You first met Élodie here. Anne, Imre appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "You first met Mara here. Zoë, Ada Lovelace, Skye appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 3
           }
          ]
@@ -77074,34 +74384,6 @@
        "rows": [],
        "tabs": [],
        "bars": [
-        {
-         "label": "Zoë",
-         "value": 7
-        },
-        {
-         "label": "Ada Lovelace",
-         "value": 6
-        },
-        {
-         "label": "Skye",
-         "value": 5
-        },
-        {
-         "label": "Anne",
-         "value": 4
-        },
-        {
-         "label": "Duncan",
-         "value": 4
-        },
-        {
-         "label": "Imre",
-         "value": 4
-        },
-        {
-         "label": "Jory",
-         "value": 4
-        },
         {
          "label": "Kim",
          "value": 4
@@ -79603,63 +76885,11 @@
       "name": "Zoë",
       "kind": "person",
       "upTo": 3,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       0,
-       5
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 4
-       },
-       {
-        "name": "Duncan",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "ledger lantern Zoë ǅemal Duncan .",
-        "href": "c1.xhtml",
-        "start": 172,
-        "end": 205
-       },
-       {
-        "chapter": 3,
-        "quote": "sold … … visited Zoë 42 ledger Zoë don't",
-        "href": "c3.xhtml",
-        "start": 127,
-        "end": 167
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -79670,66 +76900,11 @@
       "name": "Ada Lovelace",
       "kind": "person",
       "upTo": 3,
-      "total": 6,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       1,
-       3
-      ],
-      "connections": [
-       {
-        "name": "Zoë",
-        "together": 4
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Duncan",
-        "together": 3
-       },
-       {
-        "name": "Anne",
-        "together": 3
-       },
-       {
-        "name": "Marie",
-        "together": 3
-       },
-       {
-        "name": "Skye",
-        "together": 3
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "harbour Ada Lovelace in O’Neil from first ǅemal Élodie Imre said Imre saved?",
-        "href": "c1.xhtml",
-        "start": 80,
-        "end": 156
-       },
-       {
-        "chapter": 2,
-        "quote": "Skye O’Neil Imre in Imre the ships \"key said in Élodie to Ada Lovelace",
-        "href": "c2.xhtml",
-        "start": 120,
-        "end": 190
-       },
-       {
-        "chapter": 3,
-        "quote": "sold, O’Neil Jory in Ada Lovelace vote to Tobias Finch town chapter: in Port Vale .",
-        "href": "c3.xhtml",
-        "start": 44,
-        "end": 127
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -79740,62 +76915,11 @@
       "name": "Skye",
       "kind": "person",
       "upTo": 3,
-      "total": 5,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       1,
-       3
-      ],
-      "connections": [
-       {
-        "name": "Zoë",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Skye  letters…Duncan Duncan Idaho voting because visited from Kim .",
-        "href": "c1.xhtml",
-        "start": 348,
-        "end": 415
-       },
-       {
-        "chapter": 2,
-        "quote": "Skye O’Neil Imre in Imre the ships \"key said in Élodie to Ada Lovelace",
-        "href": "c2.xhtml",
-        "start": 120,
-        "end": 190
-       },
-       {
-        "chapter": 3,
-        "quote": "Mara at Skye!",
-        "href": "c3.xhtml",
-        "start": 8,
-        "end": 21
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -79806,62 +76930,11 @@
       "name": "Anne",
       "kind": "person",
       "upTo": 3,
-      "total": 4,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       2,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Duncan",
-        "together": 3
-       },
-       {
-        "name": "Marie",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Zoë",
-        "together": 2
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "well-known … at Anne-Marie: harbour…last?",
-        "href": "c1.xhtml",
-        "start": 206,
-        "end": 247
-       },
-       {
-        "chapter": 2,
-        "quote": "Duncan Ada Lovelace 42 \"to, Anne-Marie sold ?",
-        "href": "c2.xhtml",
-        "start": 0,
-        "end": 45
-       },
-       {
-        "chapter": 3,
-        "quote": "Zoë ships at Anne-Marie Jory.",
-        "href": "c3.xhtml",
-        "start": 292,
-        "end": 321
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -79887,23 +76960,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 3,
-      "total": 3,
-      "firstChapter": 3,
-      "chapters": [
-       0,
-       0,
-       3
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
       "connections": [],
-      "moments": [
-       {
-        "chapter": 3,
-        "quote": "Mara at Skye!",
-        "href": "c3.xhtml",
-        "start": 8,
-        "end": 21
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -80671,9 +77732,9 @@
          "explain": "From Chapter 3: walked key Duncan at ships“chapter  saved: . Imre well-known Blast because ledger saved“42."
         },
         {
-         "question": "Which word belongs here?\n“first. Port Vale O’Neil in _____ voted Zoë. Port Vale Kim chapters Port Vale .from Blast” at because at Jory at“the at Duncan because Duncan Idaho saved ?lantern O’Neil to.”",
+         "question": "Which word belongs here?\n“first. Port Vale O’Neil in Σοφία voted Zoë. Port Vale Kim chapters Port Vale .from Blast” at because at Jory at“the at _____ because _____ Idaho saved ?lantern O’Neil to.”",
          "choices": [
-          "Σοφία",
+          "Duncan",
           "walked",
           "ǅemal",
           "river"
@@ -80803,9 +77864,9 @@
          "explain": "From Chapter 3: This passage comes from Chapter 3."
         },
         {
-         "question": "Which word belongs here?\n“Ada Lovelace don't Duncan Idaho at _____ …” key well-known Zoë…Anne-Marie letters? well-known: .Duncan— Σοφία \"key because! \"”",
+         "question": "Which word belongs here?\n“Ada Lovelace don't Duncan Idaho at Skye …” key well-known Zoë…Anne-Marie letters? well-known: .Duncan— _____ \"key because! \"”",
          "choices": [
-          "Skye",
+          "Σοφία",
           "chapters",
           "last",
           "Finch"
@@ -81291,25 +78352,21 @@
      ],
      "parts": [
       {
-       "id": "chart-Duncan Idaho",
+       "id": "chart",
        "kind": "chart",
-       "title": "Duncan Idaho, chapter by chapter",
+       "title": "Most mentioned so far",
        "caption": "Up to Chapter 3",
        "columns": [],
        "rows": [],
        "tabs": [],
        "bars": [
         {
-         "label": "Ch 1",
-         "value": 0
-        },
-        {
-         "label": "Ch 2",
+         "label": "Jory",
          "value": 3
         },
         {
-         "label": "Ch 3",
-         "value": 4
+         "label": "Skye",
+         "value": 3
         }
        ],
        "notes": [],
@@ -81465,63 +78522,6 @@
      "passages": [],
      "parts": [
       {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 3",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Marie Blast",
-         "Chapter 1",
-         "9"
-        ],
-        [
-         "Duncan Idaho",
-         "Chapter 2",
-         "7"
-        ],
-        [
-         "Imre",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Ada Lovelace",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Port Vale",
-         "Chapter 2",
-         "4"
-        ],
-        [
-         "Σοφία",
-         "Chapter 2",
-         "4"
-        ],
-        [
-         "Anne",
-         "Chapter 2",
-         "3"
-        ],
-        [
-         "Kim",
-         "Chapter 2",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      },
-      {
        "id": "glossary",
        "kind": "glossary",
        "title": "Glossary",
@@ -81529,51 +78529,6 @@
        "columns": [],
        "rows": [],
        "tabs": [
-        {
-         "name": "People",
-         "entries": [
-          {
-           "term": "Marie Blast",
-           "detail": "First in Chapter 1. Mentioned 9 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Duncan Idaho",
-           "detail": "First in Chapter 2. Mentioned 7 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Imre",
-           "detail": "First in Chapter 1. Mentioned 5 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Ada Lovelace",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          },
-          {
-           "term": "Port Vale",
-           "detail": "First in Chapter 2. Mentioned 4 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Σοφία",
-           "detail": "First in Chapter 2. Mentioned 4 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Anne",
-           "detail": "First in Chapter 2. Mentioned 3 times.",
-           "chapter": 2
-          },
-          {
-           "term": "Kim",
-           "detail": "First in Chapter 2. Mentioned 3 times.",
-           "chapter": 2
-          }
-         ]
-        },
         {
          "name": "Places",
          "entries": [
@@ -81768,44 +78723,24 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Where does Marie Blast first appear?",
+         "question": "Where does Jory first appear?",
          "choices": [
+          "Chapter 2",
           "Chapter 1",
-          "Chapter 3",
-          "Chapter 2"
+          "Chapter 3"
          ],
          "answer": 0,
-         "explain": "Marie Blast first appears in Chapter 1."
+         "explain": "Jory first appears in Chapter 2."
         },
         {
-         "question": "Where does Duncan Idaho first appear?",
+         "question": "Where does Skye first appear?",
          "choices": [
-          "Chapter 3",
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 1,
-         "explain": "Duncan Idaho first appears in Chapter 2."
-        },
-        {
-         "question": "Where does Imre first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 3",
-          "Chapter 1"
-         ],
-         "answer": 2,
-         "explain": "Imre first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Ada Lovelace first appear?",
-         "choices": [
-          "Chapter 3",
           "Chapter 1",
-          "Chapter 2"
+          "Chapter 2",
+          "Chapter 3"
          ],
          "answer": 1,
-         "explain": "Ada Lovelace first appears in Chapter 1."
+         "explain": "Skye first appears in Chapter 2."
         }
        ]
       }
@@ -85085,70 +82020,11 @@
       "name": "Marie Blast",
       "kind": "person",
       "upTo": 3,
-      "total": 9,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       4,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Duncan Idaho",
-        "together": 5
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 3
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Σοφία",
-        "together": 2
-       },
-       {
-        "name": "Port Vale",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "the Mara Duncan Idaho ships at Σοφία Anne-Marie Blast because, lighthouse visited visited first \" ǅemal river ships harbour Jory Duncan Zoë \"town ships key i…",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 157
-       },
-       {
-        "chapter": 2,
-        "quote": "Ada Lovelace don't Duncan Idaho at Skye …” key well-known Zoë…Anne-Marie letters?",
-        "href": "c2.xhtml",
-        "start": 61,
-        "end": 142
-       },
-       {
-        "chapter": 3,
-        "quote": "from Blast” at because at Jory at“the at Duncan because Duncan Idaho saved ?",
-        "href": "c3.xhtml",
-        "start": 323,
-        "end": 399
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -85159,63 +82035,11 @@
       "name": "Duncan Idaho",
       "kind": "person",
       "upTo": 3,
-      "total": 7,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       3,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Marie Blast",
-        "together": 5
-       },
-       {
-        "name": "Jory",
-        "together": 2
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Anne",
-        "together": 2
-       },
-       {
-        "name": "Σοφία",
-        "together": 2
-       },
-       {
-        "name": "Port Vale",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "Ada Lovelace don't Duncan Idaho at Skye …” key well-known Zoë…Anne-Marie letters?",
-        "href": "c2.xhtml",
-        "start": 61,
-        "end": 142
-       },
-       {
-        "chapter": 3,
-        "quote": "from Blast” at because at Jory at“the at Duncan because Duncan Idaho saved ?",
-        "href": "c3.xhtml",
-        "start": 323,
-        "end": 399
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -85226,47 +82050,11 @@
       "name": "Imre",
       "kind": "person",
       "upTo": 3,
-      "total": 5,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       0,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Marie Blast",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "because ǅemal lantern lighthouse Ada Lovelace, Imre O’Neil Duncan Idaho Ada Lovelace key",
-        "href": "c1.xhtml",
-        "start": 176,
-        "end": 264
-       },
-       {
-        "chapter": 3,
-        "quote": "last last Élodie at Imre … guild  O’Neil vote 42 harbour Duncan Idaho Σοφία well-known in Skye?",
-        "href": "c3.xhtml",
-        "start": 0,
-        "end": 95
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -85277,54 +82065,11 @@
       "name": "Ada Lovelace",
       "kind": "person",
       "upTo": 3,
-      "total": 4,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       2,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Marie Blast",
-        "together": 3
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Skye",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "because ǅemal lantern lighthouse Ada Lovelace, Imre O’Neil Duncan Idaho Ada Lovelace key",
-        "href": "c1.xhtml",
-        "start": 176,
-        "end": 264
-       },
-       {
-        "chapter": 2,
-        "quote": "Ada Lovelace don't Duncan Idaho at Skye …” key well-known Zoë…Anne-Marie letters?",
-        "href": "c2.xhtml",
-        "start": 61,
-        "end": 142
-       },
-       {
-        "chapter": 3,
-        "quote": "Duncan the said don't Ada Lovelace to chapter in Ada Lovelace Anne-Marie!",
-        "href": "c3.xhtml",
-        "start": 907,
-        "end": 980
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -85350,30 +82095,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 3,
-      "total": 2,
-      "firstChapter": 2,
-      "chapters": [
-       0,
-       1,
-       1
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
       "connections": [],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "letters guild river visited— Tobias Finch saved the Élodie at Mara ledger  letters ",
-        "href": "c2.xhtml",
-        "start": 616,
-        "end": 699
-       },
-       {
-        "chapter": 3,
-        "quote": "… because Mara 42: the walked",
-        "href": "c3.xhtml",
-        "start": 583,
-        "end": 612
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -86097,11 +82823,11 @@
          "explain": "From Chapter 3: in Imre, from Mara because in Élodie ! chapters town don't to sold because in the town"
         },
         {
-         "question": "Which word belongs here?\n“voted key visited— river in _____ visited harbour at Port Vale Anne-Marie _____ naïve well-known ships ?”",
+         "question": "Which word belongs here?\n“voted key visited— river in Σοφία visited harbour at Port _____ Anne-Marie Σοφία naïve well-known ships ?”",
          "choices": [
           "Mara",
           "Élodie",
-          "Σοφία",
+          "Vale",
           "town"
          ],
          "answer": 2,
@@ -86199,11 +82925,11 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“in Anne-Marie at Duncan Idaho \" at O’Neil _____ the Tobias Finch _____ in'Élodie chapters voting” at Σοφία visited \" chapter Blast: from …”",
+         "question": "Which word belongs here?\n“in Anne-Marie at Duncan Idaho \" at O’Neil Mara the Tobias Finch Mara in'Élodie chapters voting” at Σοφία visited \" chapter _____: from …”",
          "choices": [
           "ledger",
           "Vale",
-          "Mara",
+          "Blast",
           "vote"
          ],
          "answer": 2,
@@ -86706,44 +83432,9 @@
        ],
        "rows": [
         [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Mara",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Kim",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Blast",
-         "Chapter 1",
-         "4"
-        ],
-        [
          "Élodie",
          "Chapter 1",
-         "4"
-        ],
-        [
-         "Σοφία",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Port Vale",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Zoë",
-         "Chapter 1",
-         "3"
+         "5"
         ]
        ],
        "tabs": [],
@@ -86927,17 +83618,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Duncan Idaho, Mara, Ada Lovelace, Kim, Blast, Élodie, Σοφία, Port Vale, Port Vale Anne, Zoë here.",
+           "detail": "You first met Élodie here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "Port Vale, Mara, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Mara, Élodie, Σοφία appear again.",
+           "detail": "Élodie appears again.",
            "chapter": 3
           }
          ]
@@ -87662,44 +84353,34 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Where does Duncan Idaho first appear?",
+         "question": "Where does Ada Lovelace first appear?",
          "choices": [
           "Chapter 1",
           "Chapter 3",
           "Chapter 2"
          ],
          "answer": 0,
-         "explain": "Duncan Idaho first appears in Chapter 1."
+         "explain": "Ada Lovelace first appears in Chapter 1."
         },
         {
-         "question": "Where does Mara first appear?",
+         "question": "Where does Élodie first appear?",
          "choices": [
           "Chapter 2",
           "Chapter 1",
           "Chapter 3"
          ],
          "answer": 1,
-         "explain": "Mara first appears in Chapter 1."
+         "explain": "Élodie first appears in Chapter 1."
         },
         {
-         "question": "Where does Ada Lovelace first appear?",
+         "question": "Where does Port Vale Anne first appear?",
          "choices": [
           "Chapter 2",
           "Chapter 3",
           "Chapter 1"
          ],
          "answer": 2,
-         "explain": "Ada Lovelace first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Kim first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 1",
-          "Chapter 3"
-         ],
-         "answer": 1,
-         "explain": "Kim first appears in Chapter 1."
+         "explain": "Port Vale Anne first appears in Chapter 1."
         }
        ]
       }
@@ -87847,25 +84528,25 @@
      ],
      "parts": [
       {
-       "id": "chart-Σοφία",
+       "id": "chart",
        "kind": "chart",
-       "title": "Σοφία, chapter by chapter",
+       "title": "Most mentioned so far",
        "caption": "Up to Chapter 3",
        "columns": [],
        "rows": [],
        "tabs": [],
        "bars": [
         {
-         "label": "Ch 1",
+         "label": "Ada Lovelace",
+         "value": 5
+        },
+        {
+         "label": "Élodie",
+         "value": 5
+        },
+        {
+         "label": "Port Vale Anne",
          "value": 3
-        },
-        {
-         "label": "Ch 2",
-         "value": 0
-        },
-        {
-         "label": "Ch 3",
-         "value": 1
         }
        ],
        "notes": [],
@@ -88031,44 +84712,9 @@
        ],
        "rows": [
         [
-         "Duncan Idaho",
-         "Chapter 1",
-         "7"
-        ],
-        [
-         "Mara",
-         "Chapter 1",
-         "6"
-        ],
-        [
-         "Kim",
-         "Chapter 1",
-         "5"
-        ],
-        [
-         "Blast",
-         "Chapter 1",
-         "4"
-        ],
-        [
          "Élodie",
          "Chapter 1",
-         "4"
-        ],
-        [
-         "Σοφία",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Port Vale",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Zoë",
-         "Chapter 1",
-         "3"
+         "5"
         ]
        ],
        "tabs": [],
@@ -88540,17 +85186,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Duncan Idaho, Mara, Ada Lovelace, Kim, Blast, Élodie, Σοφία, Port Vale, Port Vale Anne, Zoë here.",
+           "detail": "You first met Élodie here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "Port Vale, Mara, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Mara, Élodie, Σοφία appear again.",
+           "detail": "Élodie appears again.",
            "chapter": 3
           }
          ]
@@ -88710,17 +85356,17 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Duncan Idaho, Mara, Ada Lovelace, Kim, Blast, Élodie, Σοφία, Port Vale, Port Vale Anne, Zoë here.",
+           "detail": "You first met Élodie here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "Port Vale, Mara, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           },
           {
            "term": "Chapter 3",
-           "detail": "Mara, Élodie, Σοφία appear again.",
+           "detail": "Élodie appears again.",
            "chapter": 3
           }
          ]
@@ -91264,52 +87910,11 @@
       "name": "Duncan Idaho",
       "kind": "person",
       "upTo": 3,
-      "total": 7,
-      "firstChapter": 1,
-      "chapters": [
-       7,
-       0,
-       0
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Blast",
-        "together": 2
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       },
-       {
-        "name": "Port Vale Anne",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       },
-       {
-        "name": "Mara",
-        "together": 2
-       },
-       {
-        "name": "Σοφία",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "ǅemal“town Port Vale Anne-Marie lighthouse voted Tobias Finch said at Kim Élodie town O’Neil Kim Kim guild vote at Ada Lovelace ledger in Duncan Idaho \" Tobi…",
-        "href": "c1.xhtml",
-        "start": 97,
-        "end": 254
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -91320,62 +87925,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 3,
-      "total": 6,
-      "firstChapter": 1,
-      "chapters": [
-       4,
-       1,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Kim",
-        "together": 3
-       },
-       {
-        "name": "Zoë",
-        "together": 3
-       },
-       {
-        "name": "Blast",
-        "together": 2
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       },
-       {
-        "name": "Port Vale Anne",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "ǅemal“town Port Vale Anne-Marie lighthouse voted Tobias Finch said at Kim Élodie town O’Neil Kim Kim guild vote at Ada Lovelace ledger in Duncan Idaho \" Tobi…",
-        "href": "c1.xhtml",
-        "start": 97,
-        "end": 254
-       },
-       {
-        "chapter": 2,
-        "quote": "Zoë lighthouse chapters Port Vale Port Vale“well-known'don't at Mara at Kim .",
-        "href": "c2.xhtml",
-        "start": 212,
-        "end": 289
-       },
-       {
-        "chapter": 3,
-        "quote": "in Imre, from Mara because in Élodie !",
-        "href": "c3.xhtml",
-        "start": 106,
-        "end": 144
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -91393,33 +87947,8 @@
        0,
        0
       ],
-      "connections": [
-       {
-        "name": "Blast",
-        "together": 2
-       },
-       {
-        "name": "Élodie",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "ledger Ada Lovelace at naïve  Blast  saved, Élodie…in!",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 54
-       }
-      ],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -91430,55 +87959,11 @@
       "name": "Kim",
       "kind": "person",
       "upTo": 3,
-      "total": 5,
-      "firstChapter": 1,
-      "chapters": [
-       4,
-       1,
-       0
-      ],
-      "connections": [
-       {
-        "name": "Blast",
-        "together": 3
-       },
-       {
-        "name": "Mara",
-        "together": 3
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Port Vale Anne",
-        "together": 2
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Zoë",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "ǅemal“town Port Vale Anne-Marie lighthouse voted Tobias Finch said at Kim Élodie town O’Neil Kim Kim guild vote at Ada Lovelace ledger in Duncan Idaho \" Tobi…",
-        "href": "c1.xhtml",
-        "start": 97,
-        "end": 254
-       },
-       {
-        "chapter": 2,
-        "quote": "Zoë lighthouse chapters Port Vale Port Vale“well-known'don't at Mara at Kim .",
-        "href": "c2.xhtml",
-        "start": 212,
-        "end": 289
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -92202,9 +88687,9 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“from naïve, harbour Jory Mara— ships \" voting Kim'vote \"42— in visited last Ada Lovelace .town _____ because guild from …”",
+         "question": "Which word belongs here?\n“from naïve, harbour Jory Mara— ships \" voting Kim'vote \"42— in visited last Ada Lovelace .town Σοφία because _____ from …”",
          "choices": [
-          "Σοφία",
+          "guild",
           "Idaho",
           "Duncan",
           "Port"
@@ -92224,11 +88709,11 @@
          "explain": "From Chapter 2: voted ledger naïve Port Vale Anne-Marie town visited  Duncan Idaho voting in Jory Imre Kim guild— in Kim\nsaved Σοφία: Jory'Tobias Finch !"
         },
         {
-         "question": "Which word belongs here?\n“chapters? ledger in … Skye harbour at _____\n?visited— Mara Kim in _____ Jory guild sold  from !”",
+         "question": "Which word belongs here?\n“chapters? ledger in … Skye harbour at Duncan\n?visited— Mara Kim in Duncan Jory _____ sold  from !”",
          "choices": [
           "naïve",
           "Finch",
-          "Duncan",
+          "guild",
           "town"
          ],
          "answer": 2,
@@ -92324,11 +88809,11 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Which word belongs here?\n“from naïve, harbour Jory Mara— ships \" voting Kim'vote \"42— in visited last Ada Lovelace .town _____ because guild from …”",
+         "question": "Which word belongs here?\n“from naïve, _____ Jory Mara— ships \" voting Kim'vote \"42— in visited last Ada Lovelace .town Σοφία because guild from …”",
          "choices": [
           "river",
           "Élodie",
-          "Σοφία",
+          "harbour",
           "Skye"
          ],
          "answer": 2,
@@ -92344,11 +88829,11 @@
          "explain": "From Chapter 2: This passage comes from Chapter 2."
         },
         {
-         "question": "Which word belongs here?\n“.saved because: guild ledger harbour key Tobias Finch town lighthouse river Ada Lovelace visited ?Kim well-known at Anne-Marie Skye at _____ lantern \"Anne-Marie town first” Duncan Idaho Σοφία from guild“lantern Élodie last \"at vote in Mara Imre“!”",
+         "question": "Which word belongs here?\n“.saved because: guild ledger harbour key Tobias Finch town lighthouse river Ada Lovelace visited ?Kim well-known at Anne-Marie Skye at Jory lantern \"Anne-Marie town first” _____ Idaho Σοφία from guild“lantern Élodie last \"at vote in Mara Imre“!”",
          "choices": [
           "ships",
           "Port",
-          "Jory",
+          "Duncan",
           "Blast"
          ],
          "answer": 2,
@@ -92951,43 +89436,6 @@
      "passages": [],
      "parts": [
       {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 2",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Kim",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      },
-      {
        "id": "chapters",
        "kind": "chapters",
        "title": "Chapter by chapter",
@@ -93000,12 +89448,12 @@
          "entries": [
           {
            "term": "Chapter 1",
-           "detail": "You first met Ada Lovelace, Tobias Finch, Anne, Kim, Marie here.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 1
           },
           {
            "term": "Chapter 2",
-           "detail": "Ada Lovelace, Tobias Finch, Kim appear again.",
+           "detail": "No names found on the pages you’ve read here.",
            "chapter": 2
           }
          ]
@@ -93090,45 +89538,7 @@
       5,
       6
      ],
-     "parts": [
-      {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 2",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Kim",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:45b635f33b53aaffbfe64ade958818e8776e4ab8077f9dd80f0cce58c20775de",
      "unwritten": "sha256:45b635f33b53aaffbfe64ade958818e8776e4ab8077f9dd80f0cce58c20775de",
      "brief": {
@@ -93286,45 +89696,7 @@
       5,
       6
      ],
-     "parts": [
-      {
-       "id": "people",
-       "kind": "table",
-       "title": "People so far",
-       "caption": "Up to Chapter 2",
-       "columns": [
-        "Name",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Tobias Finch",
-         "Chapter 1",
-         "4"
-        ],
-        [
-         "Anne",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Kim",
-         "Chapter 1",
-         "3"
-        ],
-        [
-         "Marie",
-         "Chapter 1",
-         "3"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:0965bc952fa2892c09cf5c7d89880f6af914eed0561cec643a7f81cafcbb5ee9",
      "unwritten": "sha256:0965bc952fa2892c09cf5c7d89880f6af914eed0561cec643a7f81cafcbb5ee9",
      "brief": {
@@ -93490,22 +89862,6 @@
         {
          "label": "Ada Lovelace",
          "value": 6
-        },
-        {
-         "label": "Tobias Finch",
-         "value": 4
-        },
-        {
-         "label": "Anne",
-         "value": 3
-        },
-        {
-         "label": "Kim",
-         "value": 3
-        },
-        {
-         "label": "Marie",
-         "value": 3
         }
        ],
        "notes": [],
@@ -93530,33 +89886,6 @@
          ],
          "answer": 1,
          "explain": "Ada Lovelace first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Tobias Finch first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 1,
-         "explain": "Tobias Finch first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Anne first appear?",
-         "choices": [
-          "Chapter 1",
-          "Chapter 2"
-         ],
-         "answer": 0,
-         "explain": "Anne first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Kim first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 1,
-         "explain": "Kim first appears in Chapter 1."
         }
        ]
       }
@@ -96699,32 +93028,8 @@
        5,
        1
       ],
-      "connections": [
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Kim Blast voting Tobias Finch to, chapter— last in Ada Lovelace…said guild Σοφία Ada Lovelace guild \" sold?",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 107
-       },
-       {
-        "chapter": 2,
-        "quote": "from naïve, harbour Jory Mara— ships \" voting Kim'vote \"42— in visited last Ada Lovelace .",
-        "href": "c2.xhtml",
-        "start": 0,
-        "end": 90
-       }
-      ],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -96735,42 +93040,11 @@
       "name": "Tobias Finch",
       "kind": "person",
       "upTo": 2,
-      "total": 4,
-      "firstChapter": 1,
-      "chapters": [
-       3,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       },
-       {
-        "name": "Kim",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Kim Blast voting Tobias Finch to, chapter— last in Ada Lovelace…said guild Σοφία Ada Lovelace guild \" sold?",
-        "href": "c1.xhtml",
-        "start": 0,
-        "end": 107
-       },
-       {
-        "chapter": 2,
-        "quote": "saved Σοφία: Jory'Tobias Finch !",
-        "href": "c2.xhtml",
-        "start": 326,
-        "end": 358
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -96781,22 +93055,11 @@
       "name": "Anne",
       "kind": "person",
       "upTo": 2,
-      "total": 3,
-      "firstChapter": 1,
-      "chapters": [
-       3,
-       0
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
       "connections": [],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "river harbour letters Kim'because to chapters’ Anne-Marie?",
-        "href": "c1.xhtml",
-        "start": 351,
-        "end": 409
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -96807,42 +93070,11 @@
       "name": "Kim",
       "kind": "person",
       "upTo": 2,
-      "total": 3,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       },
-       {
-        "name": "Tobias Finch",
-        "together": 2
-       },
-       {
-        "name": "Marie",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "Kim don't in.",
-        "href": "c1.xhtml",
-        "start": 243,
-        "end": 256
-       },
-       {
-        "chapter": 2,
-        "quote": "voted ledger naïve Port Vale Anne-Marie town visited  Duncan Idaho voting in Jory Imre Kim guild— in Kim",
-        "href": "c2.xhtml",
-        "start": 221,
-        "end": 325
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -96868,22 +93100,11 @@
       "name": "Mara",
       "kind": "person",
       "upTo": 2,
-      "total": 1,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       0
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
       "connections": [],
-      "moments": [
-       {
-        "chapter": 1,
-        "quote": "at Port Vale  Mara  voted at Ada Lovelace \"in Élodie” first ?",
-        "href": "c1.xhtml",
-        "start": 706,
-        "end": 767
-       }
-      ],
+      "moments": [],
       "about": null,
       "offer": null
      }

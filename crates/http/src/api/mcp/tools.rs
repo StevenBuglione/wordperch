@@ -30,7 +30,8 @@ use super::super::account::Stop;
 use super::super::book::{in_edition, with_book_titled};
 use super::super::browse::{self, ShelfBook};
 use super::super::catalog::{Reader, for_agent};
-use super::super::detail::book_detail;
+use super::super::detail::{SectionInfo, book_detail};
+use super::super::prepare::contents::{self, Place};
 use crate::Services;
 use crate::api::access::private_to_ai;
 use marks::{bookmark, create_note};
@@ -231,23 +232,33 @@ async fn agent_book<S: Services>(
                     Some(e) => S::ReadingPosition::section_hrefs(db, e)?,
                     None => Vec::new(),
                 };
-                let state = S::LibraryCatalogStates::reading_states(db, &p)?.remove(&b);
+                let state = S::LibraryCatalogStates::reading_state(db, &p, &b)?;
                 open_to_ai::<S>(db, &p, &b)?;
                 Ok((reach, hrefs, state))
             })
         })
         .await?;
+    let read = |s: &SectionInfo| reach.as_ref().map_or(0, |r| r.prefix(&s.href));
+    let reached = |s: &SectionInfo| {
+        Some(Place {
+            edition: detail.book.edition_id.clone()?,
+            href: s.href.clone(),
+            offset: usize::try_from(read(s) - 1).unwrap_or(0),
+        })
+    };
+    let named = contents::named(api, detail.sections.iter().map(reached).collect()).await;
     let sections = detail
         .sections
         .iter()
-        .map(|s| AgentSection {
+        .zip(named)
+        .map(|(s, named)| AgentSection {
             section: hrefs
                 .iter()
                 .position(|h| *h == s.href)
                 .map_or(s.index, |i| i32::try_from(i).unwrap_or(i32::MAX)),
-            chapter: s.chapter,
+            chapter: if named.printed() { named.number } else { s.chapter },
             characters: s.length,
-            read: reach.as_ref().map_or(0, |r| r.prefix(&s.href)),
+            read: read(s),
         })
         .collect();
     let (about, series, book) = (detail.about, detail.series, detail.book);

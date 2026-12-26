@@ -71,7 +71,7 @@ class Notebook {
   Future<void> handOff(
     String book,
     String href,
-    int chapter,
+    int? chapter,
     int start,
     int end,
     String quote,

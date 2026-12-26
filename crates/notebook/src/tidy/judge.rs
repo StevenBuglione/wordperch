@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use serde_json::Value;
 use wordperch_contract::types::{NotePageChangeOrigin, NoteScrap, NoteSource};
 use wordperch_core::utf16;
-use wordperch_notebook_api::{Edits, KnownBlock, KnownPage, Packet, Passage, StorySoFar, Tidying};
+use wordperch_notebook_api::{Edits, KnownBlock, KnownPage, Packet, Passage, StorySoFar, Tidying, Wonders};
 
 use super::ahead::Ahead;
 use super::answer::{self, Answer, Kind, Note, number};
@@ -34,6 +34,7 @@ const NAMED: usize = 160;
 const NAMED_PAGE: usize = 110;
 
 mod questions;
+mod quiet;
 mod story;
 mod summary;
 mod their_way;
@@ -108,7 +109,7 @@ fn told_by_book_or_reader(packet: &Packet) -> impl Iterator<Item = &str> {
 }
 
 fn chapters(packet: &Packet) -> u64 {
-    let last = packet.reading.read.iter().map(|passage| passage.chapter).max();
+    let last = packet.reading.read.iter().filter_map(|passage| passage.chapter).max();
     last.and_then(|last| u64::try_from(last).ok()).unwrap_or(0)
 }
 
@@ -121,7 +122,7 @@ fn shown(page: &KnownPage) -> impl Iterator<Item = &str> {
 
 fn marked(scrap: &NoteScrap) -> Option<Passage> {
     Some(Passage {
-        chapter: scrap.chapter?,
+        chapter: scrap.chapter,
         href: scrap.href.clone()?,
         start: scrap.start?,
         end: scrap.end?,
@@ -196,7 +197,13 @@ pub(super) fn judged(packet: &Packet, answer: &Value) -> Judged<Option<Tidying>>
         Some(ask) => judge.ask(ask)?,
         None => false,
     };
-    judge.finish(&answer, answered.as_deref(), told, asked)
+    let (wonders, left) = judge.wonders(&answer);
+    let mut tidying = judge.finish(&answer, answered.as_deref(), told, asked)?;
+    if let Some(tidying) = &mut tidying {
+        tidying.wonders = wonders;
+        tidying.dropped.extend(left);
+    }
+    Ok(tidying)
 }
 
 impl Judge<'_> {
@@ -250,7 +257,7 @@ impl Judge<'_> {
             href: Some(found.href.clone()),
             start: Some(found.start),
             end: Some(found.end),
-            chapter: Some(found.chapter),
+            chapter: found.chapter,
         }
     }
 
@@ -575,6 +582,7 @@ impl Judge<'_> {
             about: answer.about.name().to_owned(),
             asked,
             dropped: self.dropped,
+            wonders: Wonders::default(),
         }))
     }
 }

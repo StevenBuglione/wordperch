@@ -40,6 +40,7 @@ import 'package:wordperch_playground/reader/notebook.dart';
 import 'package:wordperch_playground/reader/notes/passage_picker.dart';
 import 'package:wordperch_playground/reader/pairing.dart';
 import 'package:wordperch_playground/reader/passkey_settings.dart';
+import 'package:wordperch_playground/reader/past_chapter.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
 import 'package:wordperch_playground/reader/test_me/page.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
@@ -458,7 +459,9 @@ final phonePages = <PhonePage>[
   _link('Finished book', ['finished', 'test']),
   PhonePage(
     'Chapter recap',
-    (t) => t.show(Debrief(t.session, t.book, 1, (_, _) {})),
+    (t) => t.show(
+      Debrief(t.session, t.book, const PastChapter(1, number: 1), (_, _) {}),
+    ),
   ),
   PhonePage(
     'Test me',
