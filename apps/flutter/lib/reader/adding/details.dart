@@ -313,7 +313,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
         if (found.pages.isNotEmpty) ...[
           DetailGroup([
             for (final MapEntry(key: name, value: page) in found.pages.entries)
-              _ActionRow(
+              DetailAction(
                 Icons.open_in_new,
                 words.addingSeePage(name),
                 null,
@@ -365,14 +365,14 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
           (desk.queue.mayLookUp || lookup != null) &&
           item.closed == null &&
           !item.asks) ...[
-        _ActionRow(
+        DetailAction(
           Icons.search,
           words.addingLookAgain,
           looking ? words.addingFindRecordBusy : words.addingLookAgainNote,
           looking ? null : () => unawaited(_lookAgain(widget.arrival!)),
         ),
         if (lookup?.identity == BookIdentity.certain)
-          _ActionRow(
+          DetailAction(
             Icons.help_outline,
             words.addingWrongBook,
             words.addingWrongBookNote,
@@ -381,13 +381,13 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       ],
       if (desk != null && item != null && item.mayShare)
         item.everyone
-            ? _ActionRow(
+            ? DetailAction(
                 Icons.people_outline,
                 words.addingEveryoneSees,
                 words.addingMakePrivate,
                 () => desk.share(context, item, everyone: false),
               )
-            : _ActionRow(
+            : DetailAction(
                 Icons.lock_outline,
                 words.addingOnlyYouSee,
                 words.addingShare,
@@ -396,7 +396,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       if (found != null &&
           found.editable &&
           (changed.isNotEmpty || desk != null && found.found))
-        _ActionRow(
+        DetailAction(
           Icons.undo,
           _backTo(words, found),
           null,
@@ -584,8 +584,8 @@ class _AddRow extends StatelessWidget {
   }
 }
 
-class _ActionRow extends StatelessWidget {
-  const _ActionRow(this.icon, this.state, this.change, this.run);
+class DetailAction extends StatelessWidget {
+  const DetailAction(this.icon, this.state, this.change, this.run, {super.key});
   final IconData icon;
   final String state;
   final String? change;

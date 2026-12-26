@@ -34,6 +34,7 @@ import 'admin/server_updates.dart';
 import 'admin/settings.dart';
 import 'admin/slots.dart';
 import 'admin/trusted_devices.dart';
+import 'admin/video.dart';
 import 'i18n/language.dart';
 import 'market/custom_plugins_page.dart';
 import 'market/plugins_page.dart';
@@ -233,6 +234,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.automations => MetadataJobs(api),
       OwnerPlace.customPlugins => CustomPluginsBody(api),
       OwnerPlace.music => OwnerMusic(api, phone ? openPhone : move),
+      OwnerPlace.video => OwnerVideo(api, phone ? openPhone : move),
       OwnerPlace.address => SecureAddress(api),
       OwnerPlace.updates => ServerUpdates(api, phone ? openPhone : move),
     };

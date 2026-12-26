@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_title">Película o serie</string>
+    <string name="screen_link_one">Enlaza la que se hizo de este libro</string>
+    <string name="screen_link_more">Enlazar otra</string>
+    <string name="screen_about">Cuando su tráiler está en tu carpeta de vídeos, se ve en el inicio de tu TV.</string>
+    <string name="screen_film">Película</string>
+    <string name="screen_series">Serie</string>
+    <string name="screen_has_trailer">Tráiler listo</string>
+    <string name="screen_has_copy">En tu carpeta, sin tráiler</string>
+    <string name="screen_has_nothing">Aún sin tráiler</string>
+    <string name="screen_which">¿Qué película o serie?</string>
+    <string name="screen_title_hint">Título</string>
+    <string name="screen_year">Año</string>
+    <string name="screen_number">Número de IMDb, si lo sabes</string>
+    <string name="screen_number_note">El número empieza por tt. Distingue las películas que se llaman igual.</string>
+    <string name="screen_type_in">Escribirla</string>
+    <string name="screen_this_book">Este libro</string>
+    <string name="screen_whole_series">Todo %1$s</string>
+    <string name="screen_nothing">Tu carpeta de vídeos no tiene nada con ese título.</string>
+    <string name="screen_more">Hay más. Añade otra palabra.</string>
+    <string name="screen_change">Elegir otra</string>
+    <string name="screen_is_it_this">¿Es %1$s?</string>
+    <string name="screen_remove">Quitar enlace</string>
+    <string name="screen_remove_ask">¿Quitar el enlace a %1$s?</string>
+    <string name="screen_remove_note">Tus archivos de vídeo se quedan donde están.</string>
+    <string name="screen_reason">Enlazar una película con este libro</string>
+    <string name="screen_needs_title">Escribe el título.</string>
+    <string name="screen_wrong_year">Escribe el año con cuatro cifras.</string>
+    <string name="screen_wrong_number">Un número de IMDb es como tt0000001.</string>
+    <string name="screen_already">Esa ya está enlazada.</string>
+    <string name="screen_gone">Esa ya no está. Busca otra vez.</string>
+    <string name="screen_video">Películas y tráileres</string>
+    <string name="screen_video_note">Carpetas y quién puede verlas</string>
+    <string name="screen_no_plugin">Los tráileres llegan con los complementos. Añade uno para ver tus archivos.</string>
+    <string name="screen_who">Quién puede ver esto</string>
+    <string name="screen_who_of">Quién puede ver %1$s</string>
+</resources>

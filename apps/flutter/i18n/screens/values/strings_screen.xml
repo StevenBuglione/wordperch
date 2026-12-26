@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_title">Film or series</string>
+    <string name="screen_link_one">Link the one made from this book</string>
+    <string name="screen_link_more">Link another</string>
+    <string name="screen_about">When its trailer is in your video folder, it plays on your TV’s Home.</string>
+    <string name="screen_film">Film</string>
+    <string name="screen_series">Series</string>
+    <string name="screen_has_trailer">Trailer ready</string>
+    <string name="screen_has_copy">In your folder, without a trailer</string>
+    <string name="screen_has_nothing">No trailer yet</string>
+    <string name="screen_which">Which film or series?</string>
+    <string name="screen_title_hint">Title</string>
+    <string name="screen_year">Year</string>
+    <string name="screen_number">IMDb number, if you know it</string>
+    <string name="screen_number_note">The number starts with tt. It tells films with the same name apart.</string>
+    <string name="screen_type_in">Type it in</string>
+    <string name="screen_this_book">This book</string>
+    <string name="screen_whole_series">All of %1$s</string>
+    <string name="screen_nothing">Your video folder has nothing with that title.</string>
+    <string name="screen_more">There are more. Add another word.</string>
+    <string name="screen_change">Choose another</string>
+    <string name="screen_is_it_this">Is it %1$s?</string>
+    <string name="screen_remove">Remove link</string>
+    <string name="screen_remove_ask">Remove the link to %1$s?</string>
+    <string name="screen_remove_note">Your video files stay where they are.</string>
+    <string name="screen_reason">Link a film to this book</string>
+    <string name="screen_needs_title">Type its title.</string>
+    <string name="screen_wrong_year">Type the year as four numbers.</string>
+    <string name="screen_wrong_number">An IMDb number looks like tt0000001.</string>
+    <string name="screen_already">That one is already linked.</string>
+    <string name="screen_gone">That one is gone. Look again.</string>
+    <string name="screen_video">Films and trailers</string>
+    <string name="screen_video_note">Folders, and who can watch</string>
+    <string name="screen_no_plugin">Trailers come from plugins. Get one to play your own files.</string>
+    <string name="screen_who">Who can watch these</string>
+    <string name="screen_who_of">Who can watch %1$s</string>
+</resources>

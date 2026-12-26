@@ -153,6 +153,7 @@ final symbolNames = <IconData, WpSymbol>{
   Icons.phone_iphone: WpSymbol.phone,
   Icons.tablet_mac: WpSymbol.tablet,
   Icons.tv: WpSymbol.tv,
+  Icons.movie_outlined: WpSymbol.film,
   Icons.phonelink: WpSymbol.devices,
   Icons.devices: WpSymbol.devices,
   Icons.devices_outlined: WpSymbol.devices,

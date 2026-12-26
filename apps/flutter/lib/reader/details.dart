@@ -44,6 +44,7 @@ import 'plugins/views.dart';
 import 'portrait_dock.dart';
 import 'primary_bar.dart';
 import 'remote_screen.dart';
+import 'screen/row.dart';
 import 'search_groups.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
@@ -534,6 +535,11 @@ class _BookDetails extends State<BookDetails> {
             !session.api.isDisplay &&
             displayOf(source).mobile)
           BookMusicRow(session, v.book.id),
+        if (v.book.loan == null &&
+            !session.offline &&
+            !session.api.isDisplay &&
+            displayOf(source).mobile)
+          BookFilmRow(session, v.book),
         if (!session.api.isDisplay &&
             !session.offline &&
             v.book.loan == null &&
