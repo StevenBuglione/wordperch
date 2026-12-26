@@ -18,6 +18,7 @@ class CouchSideList extends StatefulWidget {
     required this.chosen,
     required this.choose,
     required this.into,
+    this.acts = const {},
     this.top = 0,
     this.bottom = 0,
     this.first = false,
@@ -27,6 +28,7 @@ class CouchSideList extends StatefulWidget {
   final Object chosen;
   final ValueChanged<Object> choose;
   final VoidCallback into;
+  final Map<Object, VoidCallback> acts;
   final double top, bottom;
   final bool first;
 
@@ -85,13 +87,23 @@ class CouchSideListState extends State<CouchSideList> {
 
   void _moved() {
     if (!_node.hasPrimaryFocus) _settle();
-    setState(() {});
+    setState(() {
+      final leaves =
+          !_node.hasPrimaryFocus && ModalRoute.isCurrentOf(context) != false;
+      if (leaves) _at = widget.chosen;
+    });
   }
 
   void _settle() {
     _rest?.cancel();
     _rest = null;
+    if (widget.acts.containsKey(_at)) return;
     if (_at != widget.chosen) widget.choose(_at);
+  }
+
+  void _press() {
+    final act = widget.acts[_at];
+    act == null ? _settle() : act();
   }
 
   void _go(int index) {
@@ -144,7 +156,7 @@ class CouchSideListState extends State<CouchSideList> {
     if (!CouchKeys.moves(event)) return KeyEventResult.ignored;
     final again = event is KeyRepeatEvent;
     if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
-      if (!again) _settle();
+      if (!again) _press();
       return KeyEventResult.handled;
     }
     if (CouchKeys.sideways(key)) {
@@ -177,7 +189,7 @@ class CouchSideListState extends State<CouchSideList> {
   void _tap(Object id) {
     _node.requestFocus();
     setState(() => _at = id);
-    _settle();
+    _press();
   }
 
   @override

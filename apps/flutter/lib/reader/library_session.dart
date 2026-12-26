@@ -224,6 +224,8 @@ class LibrarySession extends ChangeNotifier {
   final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook;
+  ValueChanged<String>? searchFor;
+  bool Function()? endFind;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
   void Function(RemoteNow tv)? takeHanded;
   void Function(HeardBook book)? playRecording;

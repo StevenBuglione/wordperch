@@ -60,7 +60,7 @@ void main() {
         (tester) => library(tester, window, textScale, (tour) async {
           await tour.tap('Unread');
           await tour.settle(20);
-          clear(tester, find.text('Not started').last);
+          clear(tester, find.text('Unread').last);
         }),
       );
 
