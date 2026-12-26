@@ -34,7 +34,7 @@ Json _moment(String title, String quote, int start) => {
   'href': 'chapter-1',
   'start': start,
   'end': start + quote.length,
-  'names': ['Elizabeth'],
+  'names': title.split(RegExp(', | and ')),
 };
 
 Future<void> _open(
@@ -207,9 +207,9 @@ void main() {
       expect(find.textContaining('Met in'), findsNothing);
       expect(find.text('Chapter 16'), findsOneWidget);
     });
-    await _open(tester, met: ['Elizabeth', 'Lydia'], (tour, _) async {
+    await _open(tester, met: ['Elizabeth', 'Mary'], (tour, _) async {
       expect(
-        find.text('Chapter 16  ·  Met in this chapter: Elizabeth, Lydia.'),
+        find.text('Chapter 16  ·  Met in this chapter: Elizabeth, Mary.'),
         findsOneWidget,
       );
     });
