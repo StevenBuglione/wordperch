@@ -1,14 +1,17 @@
 -- Watching films (#409). A film's place is this reader's own and has nothing to do with any reading place.
 
--- What a film is filed under, so that a shelf can be read in order a page at a time.
-ALTER TABLE screen_works ADD COLUMN filed TEXT NOT NULL DEFAULT '';
+-- What a film or series is filed under, so that a shelf can be read in order a page at a time. Seasons and episodes
+-- have none. The indexes ask only whether there is one: a condition such as kind = 'FILM' would make SQLite prepare
+-- every query that binds the column anew each time it is asked.
+ALTER TABLE screen_works ADD COLUMN filed TEXT;
 UPDATE screen_works SET filed = CASE
     WHEN name LIKE 'the %' THEN substr(name, 5)
     WHEN name LIKE 'an %' THEN substr(name, 4)
     WHEN name LIKE 'a %' THEN substr(name, 3)
-    ELSE name END;
-CREATE INDEX screen_works_filed ON screen_works(filed, id) WHERE kind IN ('FILM', 'SERIES');
-CREATE INDEX screen_works_added ON screen_works(added_at, id) WHERE kind IN ('FILM', 'SERIES');
+    ELSE name END
+WHERE kind IN ('FILM', 'SERIES');
+CREATE INDEX screen_works_filed ON screen_works(filed, id) WHERE filed IS NOT NULL;
+CREATE INDEX screen_works_added ON screen_works(added_at, id) WHERE filed IS NOT NULL;
 
 -- Until now only the files of trailers were kept. An empty revision differs from every other one, so each plugin is
 -- asked about everything it has once more.

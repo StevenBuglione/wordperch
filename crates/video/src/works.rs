@@ -112,6 +112,10 @@ pub(crate) fn remember_name(tx: &Transaction<'_>, work: &str) -> Result<()> {
     recognise(tx, work, &names)
 }
 
+fn filed(film: &Identity) -> Option<String> {
+    matches!(film.kind, Kind::Film | Kind::Series).then(|| filed_title(&film.title).key)
+}
+
 pub(crate) fn create(tx: &Transaction<'_>, film: &Identity, now: i64) -> Result<String> {
     let id = uuid()?;
     tx.execute(
@@ -121,7 +125,7 @@ pub(crate) fn create(tx: &Transaction<'_>, film: &Identity, now: i64) -> Result<
             film.kind.name(),
             film.title,
             name(&film.title),
-            filed_title(&film.title).key,
+            filed(film),
             film.year,
             now
         ],
@@ -133,13 +137,7 @@ pub(crate) fn create(tx: &Transaction<'_>, film: &Identity, now: i64) -> Result<
 pub(crate) fn rename(tx: &Transaction<'_>, work: &str, film: &Identity) -> Result<()> {
     tx.execute(
         "UPDATE screen_works SET title=?2, name=?3, filed=?4, year=?5 WHERE id=?1",
-        params![
-            work,
-            film.title,
-            name(&film.title),
-            filed_title(&film.title).key,
-            film.year
-        ],
+        params![work, film.title, name(&film.title), filed(film), film.year],
     )?;
     Ok(())
 }

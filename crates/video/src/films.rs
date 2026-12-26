@@ -203,7 +203,7 @@ fn by_title(db: &Connection, viewer: Viewer<'_>, page: &Page<'_>) -> Result<Vec<
     let after = page.after.and_then(|after| after.split_once(APART));
     let (filed, id) = after.unwrap_or_default();
     let mut query = db.prepare_cached(&format!(
-        "SELECT r.id, r.filed FROM screen_works r WHERE r.kind IN ('FILM', 'SERIES') AND (?6 IS NULL OR r.kind=?6)
+        "SELECT r.id, r.filed FROM screen_works r WHERE r.filed IS NOT NULL AND (?6 IS NULL OR r.kind=?6)
          AND (r.filed, r.id)>(?7, ?8) AND {MAY_WATCH} ORDER BY r.filed, r.id LIMIT ?9"
     ))?;
     let more = [
@@ -223,7 +223,7 @@ fn by_added(db: &Connection, viewer: Viewer<'_>, page: &Page<'_>) -> Result<Vec<
     let after = after.and_then(|(added, id)| Some((added.parse::<i64>().ok()?, id)));
     let (added, id) = after.unwrap_or((i64::MAX, ""));
     let mut query = db.prepare_cached(&format!(
-        "SELECT r.id, r.added_at FROM screen_works r WHERE r.kind IN ('FILM', 'SERIES') AND (?6 IS NULL OR r.kind=?6)
+        "SELECT r.id, r.added_at FROM screen_works r WHERE r.filed IS NOT NULL AND (?6 IS NULL OR r.kind=?6)
          AND (r.added_at, r.id)<(?7, ?8) AND {MAY_WATCH} ORDER BY r.added_at DESC, r.id DESC LIMIT ?9"
     ))?;
     let more: [Value; 4] = [
