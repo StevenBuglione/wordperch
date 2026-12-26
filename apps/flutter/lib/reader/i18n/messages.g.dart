@@ -2998,6 +2998,7 @@ class ReaderStrings {
   String get liveControls => _language == 'es' ? "Controles" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţŕöļš ŏñ⟧" : "Controls";
   String get liveFoldControls => _language == 'es' ? "Cerrar los controles" : kDebugMode && _language == 'en-XA' ? "⟦Çļöšé çöñţŕöļš ŏñé⟧" : "Close controls";
   String liveFrom(Object? v1) => _language == 'es' ? "De $v1, no del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ $v1, ñöţ ţĥé ƀööķ ŏñé ţŵ⟧" : "From $v1, not the book";
+  String get liveGoBack => _language == 'es' ? "Volver" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ƀåçķ ŏñ⟧" : "Go back";
   String get liveHeld => _language == 'es' ? "En pausa mientras escuchas" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšéđ ŵĥîļé ýöû ļîšţéñ ŏñé ţŵŏ⟧" : "Paused while you listen";
   String get liveHere => _language == 'es' ? "Estás aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé ĥéŕé ŏñé⟧" : "You’re here";
   String liveInChapter(Object? v1) => _language == 'es' ? "¿Qué pasa en el capítulo $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ĥåþþéñš îñ çĥåþţéŕ $v1? ŏñé ţŵŏ⟧" : "What happens in chapter $v1?";
