@@ -10,11 +10,10 @@ use wordperch_core::utf16;
 use wordperch_notebook_api::{PAGE_LINK, Place};
 use wordperch_store::{CachedReads as _, Error, Result};
 
-const PAGE: &str = concat!(
-    "p.id, p.book_id, p.kind, p.author, p.title, p.title_by, p.title_places, p.title_revision, p.title_change, p.layout, p.layout_by, p.layout_change, ",
-    printed_page!("k.page_id=p.id"),
-    ", p.revision, p.created_at, p.updated_at, p.deleted_at, p.state_change"
-);
+const PAGE: &str = "p.id, p.book_id, p.kind, p.author, p.title, p.title_by, p.title_places, p.title_revision, p.title_change, p.layout, p.layout_by, p.layout_change, (SELECT min((SELECT c.number FROM reading_chapter c WHERE c.edition_id=s.value->>'$.edition'
+                AND c.href=s.value->>'$.href' AND c.utf16_offset<=s.value->>'$.start'
+                ORDER BY c.utf16_offset DESC LIMIT 1))
+              FROM notebook_block k, json_each(k.sources) s WHERE k.page_id=p.id), p.revision, p.created_at, p.updated_at, p.deleted_at, p.state_change";
 const BLOCK: &str = "b.id, b.sort, b.kind, b.text, b.depth, b.fields, b.spans, b.sources, b.author, b.places, \
     b.revision, b.content_change, b.order_change";
 

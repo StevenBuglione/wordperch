@@ -10,21 +10,16 @@ use crate::model::Content;
 const CHAPTER: &str = "chapter";
 const ANSWERED: &str = "answered";
 
-macro_rules! printed_page {
-    ($blocks:literal) => {
-        concat!(
-            "(SELECT min((SELECT c.number FROM reading_chapter c WHERE c.edition_id=s.value->>'$.edition'
+pub(crate) const OF_PAGE: &str =
+    "(SELECT min((SELECT c.number FROM reading_chapter c WHERE c.edition_id=s.value->>'$.edition'
                 AND c.href=s.value->>'$.href' AND c.utf16_offset<=s.value->>'$.start'
                 ORDER BY c.utf16_offset DESC LIMIT 1))
-              FROM notebook_block k, json_each(k.sources) s WHERE ",
-            $blocks,
-            ")"
-        )
-    };
-}
-
-pub(crate) const OF_PAGE: &str = printed_page!("k.page_id=p.id");
-pub(crate) const OF_BLOCK: &str = printed_page!("k.page_id=b.page_id AND k.id=b.id");
+              FROM notebook_block k, json_each(k.sources) s WHERE k.page_id=p.id)";
+pub(crate) const OF_BLOCK: &str =
+    "(SELECT min((SELECT c.number FROM reading_chapter c WHERE c.edition_id=s.value->>'$.edition'
+                AND c.href=s.value->>'$.href' AND c.utf16_offset<=s.value->>'$.start'
+                ORDER BY c.utf16_offset DESC LIMIT 1))
+              FROM notebook_block k, json_each(k.sources) s WHERE k.page_id=b.page_id AND k.id=b.id)";
 
 fn at(db: &Connection, source: &NoteSource) -> Result<Option<i64>> {
     let (Some(edition), Some(href), Some(start)) = (&source.edition, &source.href, source.start) else {

@@ -321,11 +321,8 @@ fn notes<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     names: &mut Names<'_>,
     principal: &str,
 ) -> rusqlite::Result<Vec<Note>> {
-    let mut statement = db.prepare_cached(concat!(
-        "SELECT id, book_id, edition_id, href, start_offset, end_offset, quote, body, ",
-        printed!("reader_note", "start_offset"),
-        ", created_at, updated_at, author FROM reader_note WHERE principal_id=? ORDER BY book_id, href, start_offset"
-    ))?;
+    let mut statement = db.prepare_cached("SELECT id, book_id, edition_id, href, start_offset, end_offset, quote, body, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_note.edition_id AND c.href=reader_note.href
+                AND c.utf16_offset<=reader_note.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), created_at, updated_at, author FROM reader_note WHERE principal_id=? ORDER BY book_id, href, start_offset")?;
     let mut rows = statement.query([principal])?;
     let mut out = Vec::new();
     while let Some(r) = rows.next()? {
@@ -352,11 +349,8 @@ fn bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
     names: &mut Names<'_>,
     principal: &str,
 ) -> rusqlite::Result<Vec<Bookmark>> {
-    let mut statement = db.prepare_cached(concat!(
-        "SELECT book_id, edition_id, href, utf16_offset, excerpt, ",
-        printed!("reader_bookmark", "utf16_offset"),
-        ", created_at FROM reader_bookmark WHERE principal_id=? ORDER BY book_id, href, utf16_offset"
-    ))?;
+    let mut statement = db.prepare_cached("SELECT book_id, edition_id, href, utf16_offset, excerpt, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_bookmark.edition_id AND c.href=reader_bookmark.href
+                AND c.utf16_offset<=reader_bookmark.utf16_offset ORDER BY c.utf16_offset DESC LIMIT 1), created_at FROM reader_bookmark WHERE principal_id=? ORDER BY book_id, href, utf16_offset")?;
     let mut rows = statement.query([principal])?;
     let mut out = Vec::new();
     while let Some(r) = rows.next()? {

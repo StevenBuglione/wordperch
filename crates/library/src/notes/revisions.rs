@@ -130,12 +130,9 @@ impl Absorbed {
 pub fn revisions(db: &Connection, principal: &str, id: &str) -> Result<Revisions> {
     let (note, _) = one(db, principal, id)?.ok_or(Error::Failure("note_not_found"))?;
     let kept = db
-        .prepare_cached(concat!(
-            "SELECT revision, body, quote, ",
-            printed!("reader_note_revision", "start_offset"),
-            ", reason, created_at, absorbed FROM reader_note_revision
-             WHERE note_id=? AND principal_id=? ORDER BY revision DESC LIMIT 200"
-        ))?
+        .prepare_cached("SELECT revision, body, quote, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_note_revision.edition_id AND c.href=reader_note_revision.href
+                AND c.utf16_offset<=reader_note_revision.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), reason, created_at, absorbed FROM reader_note_revision
+             WHERE note_id=? AND principal_id=? ORDER BY revision DESC LIMIT 200")?
         .query_map([id, principal], |r| {
             let absorbed: Option<String> = r.get(6)?;
             Ok(Revision {
@@ -191,11 +188,8 @@ pub fn restore(db: &Connection, principal: &str, id: &str, revision: i32, expect
     }
     let target = db
         .query_row_cached(
-            concat!(
-                "SELECT edition_id, href, start_offset, end_offset, quote, body, ",
-                printed!("reader_note_revision", "start_offset"),
-                " FROM reader_note_revision WHERE note_id=? AND principal_id=? AND revision=?"
-            ),
+            "SELECT edition_id, href, start_offset, end_offset, quote, body, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_note_revision.edition_id AND c.href=reader_note_revision.href
+                AND c.utf16_offset<=reader_note_revision.start_offset ORDER BY c.utf16_offset DESC LIMIT 1) FROM reader_note_revision WHERE note_id=? AND principal_id=? AND revision=?",
             params![id, principal, revision],
             |r| {
                 Ok((
