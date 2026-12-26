@@ -9,6 +9,7 @@ import '../../data/remote.dart';
 import '../held_book.dart';
 import '../library_session.dart';
 import '../tv_link.dart' show wayNamed, wayWord;
+import 'card.dart';
 
 class RemoteDesk extends ChangeNotifier {
   RemoteDesk(this.session, this.id, {this.page = true}) {
@@ -98,7 +99,14 @@ class RemoteDesk extends ChangeNotifier {
     });
   }
 
-  bool occupied = false;
+  bool occupied = false, _answers = false;
+  bool get answers => _answers;
+  set answers(bool on) {
+    if (_answers == on || _closed) return;
+    _answers = on;
+    notifyListeners();
+  }
+
   bool _private = false;
   bool get private => _private;
   bool get shows => now?.can('show') ?? false;
@@ -149,6 +157,8 @@ class RemoteDesk extends ChangeNotifier {
 
   void pace(int next) =>
       unawaited(send('speed:$next', expect: {'speed': next}));
+
+  void card(TvCard card) => unawaited(send('card:${card.write()}'));
 
   void goTo(String href, int offset) => unawaited(send('place:$offset:$href'));
 

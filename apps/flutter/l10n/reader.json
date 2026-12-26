@@ -8171,6 +8171,54 @@
     "en": "Continue here",
     "es": "Continuar aquí"
   },
+  "remotePace": {
+    "en": "%1$s a minute",
+    "es": "%1$s por minuto"
+  },
+  "remoteLookUp": {
+    "en": "Look up a word",
+    "es": "Buscar una palabra"
+  },
+  "remoteOnlyHere": {
+    "en": "Only on this phone.",
+    "es": "Solo en este teléfono."
+  },
+  "remoteShowOnTv": {
+    "en": "Show on TV",
+    "es": "Mostrar en la TV"
+  },
+  "remoteShownOn": {
+    "en": "Shown on %1$s",
+    "es": "Se ve en %1$s"
+  },
+  "remoteHighlighted": {
+    "en": "Highlighted",
+    "es": "Resaltado"
+  },
+  "remoteNoDefinition": {
+    "en": "No definition for this word.",
+    "es": "No hay definición para esta palabra."
+  },
+  "remotePeopleSoFar": {
+    "en": "People so far",
+    "es": "Personas hasta ahora"
+  },
+  "remoteAllPeople": {
+    "en": "All people",
+    "es": "Todas"
+  },
+  "remoteUpToTheTv": {
+    "en": "Up to where the TV is",
+    "es": "Hasta donde va la TV"
+  },
+  "remoteSinceChapter": {
+    "en": "Since chapter %1$s · up to where the TV is",
+    "es": "Desde el capítulo %1$s · hasta donde va la TV"
+  },
+  "remoteLastSeen": {
+    "en": "Last seen",
+    "es": "Última vez"
+  },
   "withTvRemoteClose": {
     "en": "Close the remote",
     "es": "Cerrar el mando"

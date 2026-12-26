@@ -2,6 +2,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/book_outline.dart';
 
 void main() {
+  test('a chapter name goes without the number that was already said', () {
+    for (final (title, number, name) in [
+      ('7. Low Water', 7, 'Low Water'),
+      ('VII: Low Water', 7, 'Low Water'),
+      ('Chapter 7: Low Water', 7, 'Low Water'),
+      ('Capítulo 7. Marea baja', 7, 'Marea baja'),
+      ('Low Water', 7, 'Low Water'),
+      ('Chapter 7', 7, ''),
+      ('7', 7, ''),
+      ('7. Low Water', 9, '7. Low Water'),
+      ('1984 begins', 7, '1984 begins'),
+    ]) {
+      expect(nameWithoutNumber(title, number), name, reason: title);
+    }
+  });
+
   final rows = outlineOf(
     const [
       {'title': ' One ', 'depth': 0, 'href': 'a', 'offset': 0},

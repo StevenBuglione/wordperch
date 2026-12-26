@@ -453,7 +453,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
                         17,
                         weight: FontWeight.w500,
                         tracking: -.2,
-                        color: Tones.of(context).accent,
+                        color: Tones.of(context).ink,
                         lines: 1,
                       ),
                     ),
@@ -461,7 +461,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
                       WpGlyph(
                         Icons.chevron_right,
                         size: 18,
-                        color: Tones.of(context).accent,
+                        color: Tones.of(context).secondary,
                       ),
                   ],
                 ),

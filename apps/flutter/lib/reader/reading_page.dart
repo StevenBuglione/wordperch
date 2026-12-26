@@ -81,6 +81,7 @@ import 'tv/desk.dart';
 import 'tv/ends.dart';
 import 'tv/more.dart';
 import 'tv/print.dart';
+import 'tv/shown_card.dart';
 import 'tv/themes.dart';
 import 'tv/two_places.dart';
 import 'tv_controls.dart';
@@ -576,6 +577,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           voice: listener,
         );
         tvPlaces!.goOn = tv.play;
+        final cards = TvCards(context, r, tv.play);
+        tv.shows = (card) => unawaited(cards.show(card));
         _ends = TvEnds(
           context,
           widget.session,
