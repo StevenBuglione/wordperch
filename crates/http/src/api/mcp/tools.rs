@@ -231,7 +231,7 @@ async fn agent_book<S: Services>(
                     Some(e) => S::ReadingPosition::section_hrefs(db, e)?,
                     None => Vec::new(),
                 };
-                let state = S::LibraryCatalogStates::reading_states(db, &p)?.remove(&b);
+                let state = S::LibraryCatalogStates::reading_state(db, &p, &b)?;
                 open_to_ai::<S>(db, &p, &b)?;
                 Ok((reach, hrefs, state))
             })
