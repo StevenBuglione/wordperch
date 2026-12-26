@@ -48,14 +48,14 @@ impl<H: Host> Installer<H> {
         }
     }
 
-    fn check_person(&self) -> Result<(), Problem> {
+    pub(crate) fn check_person(&self) -> Result<(), Problem> {
         if self.host.is_root() {
             return Err(Problem::new(Code::RunningAsRoot, "WordPerch doesn't install for root."));
         }
         self.host.check_services()
     }
 
-    fn check_folder(&self) -> Result<(), Problem> {
+    pub(crate) fn check_folder(&self) -> Result<(), Problem> {
         let refused = |why: String| {
             Problem::new(
                 Code::FolderRefused,
@@ -183,6 +183,24 @@ impl<H: Host> Installer<H> {
     }
 
     fn set_up(&self, record: &mut Installation, release: &Release) -> Result<Vec<Note>, Problem> {
+        for folder in [self.place.data(), self.place.state()] {
+            private_folder(&folder).map_err(|error| failed("make the data folder", &error))?;
+        }
+        self.adopt_manager(record, release)?;
+        self.make_key(record, release)?;
+        self.point_to(release)?;
+        self.write_units()?;
+        self.host.enable(SERVICE)?;
+        let mut notes = self.finish_installing(record)?;
+        notes.push(note(
+            "To set it up, and to connect a phone:",
+            Some("wordperch setup"),
+            true,
+        ));
+        Ok(notes)
+    }
+
+    pub(crate) fn finish_installing(&self, record: &mut Installation) -> Result<Vec<Note>, Problem> {
         let mut notes = Vec::new();
         for folder in [
             self.place.data(),
@@ -195,14 +213,9 @@ impl<H: Host> Installer<H> {
         ] {
             private_folder(&folder).map_err(|error| failed("make the data folder", &error))?;
         }
-        self.adopt_manager(record, release)?;
-        self.make_key(record, release)?;
-        self.point_to(release)?;
         if let Some(problem) = self.add_command(record)? {
             notes.push(problem);
         }
-        self.write_units()?;
-        self.host.enable(SERVICE)?;
         if !self.host.starts_with_computer() && !self.host.start_with_computer() {
             notes.push(note(
                 "WordPerch starts when you sign in. To start it with the computer, an administrator has to allow it once.",
@@ -213,11 +226,6 @@ impl<H: Host> Installer<H> {
         record.complete = true;
         self.save(record)?;
         self.tell_all();
-        notes.push(note(
-            "To set it up, and to connect a phone:",
-            Some("wordperch setup"),
-            true,
-        ));
         Ok(notes)
     }
 
@@ -280,7 +288,7 @@ pub(crate) fn not_ready(why: &str) -> Problem {
     Problem::new(Code::ServerNotReady, format!("The server didn't become ready: {why}."))
 }
 
-fn private_root(root: &Path) -> io::Result<()> {
+pub(crate) fn private_root(root: &Path) -> io::Result<()> {
     if let Some(parent) = root.parent() {
         fs::create_dir_all(parent)?;
     }

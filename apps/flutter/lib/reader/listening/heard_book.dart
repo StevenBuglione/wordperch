@@ -1,0 +1,73 @@
+import 'package:flutter/foundation.dart';
+
+import '../../domain/narration.dart';
+import '../i18n/language.dart';
+import '../music/reading_music.dart';
+
+typedef HeardTime = ({
+  double share,
+  Duration gone,
+  Duration left,
+  Duration whole,
+});
+typedef HeardChapter = ({int number, String? name});
+typedef HeardElsewhere = ({String device, DateTime at});
+
+enum HeardMoves { sentences, seconds }
+
+enum HeardRefusal { protected, unreadable }
+
+mixin HeardBook implements Listenable {
+  String get title;
+  String? get author;
+  String? get readBy => null;
+  String? chapterIn(ReaderStrings words);
+
+  bool get playing;
+  bool get canPause;
+  bool get preparing;
+  String? get error;
+  HeardRefusal? get refusal => null;
+  int get leftOut => 0;
+
+  void toggle();
+  void pause();
+
+  HeardMoves get moves;
+  void skip(int sign);
+  void jump(double seconds);
+
+  Object get stretch;
+  Object get moment;
+  HeardTime? timeAt([double? share]);
+  void seek(double share);
+  Duration? get leftInBook => null;
+
+  List<HeardChapter> get chapters => const [];
+  int? get chapterHere => null;
+  Future<void> goToChapter(int index) async {}
+
+  double get rate;
+  List<double> get rates => listenRates;
+  void chooseRate(double next);
+
+  int get sleep;
+  List<int> get timers => listenTimers;
+  void setTimer(int choice);
+
+  HeardElsewhere? get elsewhere => null;
+  Future<void> goThere() async {}
+  void stayHere() {}
+  Future<bool> save();
+
+  ReadingMusic? get music;
+}
+
+extension HeardAloud on HeardBook {
+  String clock(Duration time) => spokenClock(time, rate);
+
+  String timeLabel(double share) => switch (timeAt(share)) {
+    final time? => '${clock(time.gone)} / ${clock(time.whole)}',
+    null => '',
+  };
+}

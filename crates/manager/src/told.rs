@@ -29,14 +29,14 @@ const fn progress(kind: Kind, step: Step) -> (Phase, u8) {
     match (kind, step) {
         (_, Step::Check) => (Phase::Preparing, 5),
         (_, Step::Unpack) => (Phase::Preparing, 15),
-        (_, Step::Rehearse) => (Phase::Trying, 35),
+        (_, Step::Copy | Step::Rehearse) => (Phase::Trying, 35),
         (Kind::Rollback, Step::Stop) => (Phase::Restarting, 20),
         (_, Step::Stop) => (Phase::BackingUp, 60),
         (_, Step::Backup) => (Phase::BackingUp, 65),
         (Kind::Rollback, Step::GoBack) => (Phase::Restarting, 45),
         (_, Step::Switch) => (Phase::Restarting, 75),
         (_, Step::Start) => (Phase::Restarting, 80),
-        (_, Step::Ready) => (Phase::Checking, 90),
+        (_, Step::Ready | Step::Compare) => (Phase::Checking, 90),
         (_, Step::Undo | Step::GoBack) => (Phase::Restarting, 95),
         (_, Step::Keep | Step::Address | Step::Books | Step::Person | Step::Done) => (Phase::Checking, 97),
     }
@@ -59,7 +59,7 @@ fn change(operation: &Operation) -> Option<Change> {
     let kind = match operation.kind {
         Kind::Update => Told::Update,
         Kind::Rollback => Told::Back,
-        Kind::Install | Kind::Setup => return None,
+        Kind::Install | Kind::Setup | Kind::Takeover | Kind::GiveBack => return None,
     };
     let problem = operation.problem.as_ref().filter(|_| operation.finished);
     let (phase, percent) = match problem {

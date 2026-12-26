@@ -19,6 +19,7 @@ impl<H: Host> Installer<H> {
             starts_with_computer: false,
             previous: None,
             went_back_from: None,
+            took_over: None,
             operation: None,
             notes: Vec::new(),
         };
@@ -61,6 +62,7 @@ impl<H: Host> Installer<H> {
         }
         status.previous = record.previous.map(|previous| previous.release);
         status.went_back_from = record.went_back_from;
+        status.took_over = record.took_over.map(|took| took.old.folder.display().to_string());
         status.release = Some(release);
         Ok(status)
     }
@@ -139,7 +141,6 @@ impl<H: Host> Installer<H> {
     }
 
     pub fn serving(&self) -> Result<Option<Run>, Problem> {
-        let record = self.installed()?;
         if self.unfinished()?.is_some() {
             let free = Lock::alone(&self.place.lock()).map_err(|error| failed("look at the running change", &error))?;
             if let Some(lock) = free {
@@ -148,6 +149,7 @@ impl<H: Host> Installer<H> {
                 return Ok(None);
             }
         }
+        let record = self.installed()?;
         let release = self.current(&record)?;
         self.tell_all();
         self.server(&record, &release, &[]).map(Some)

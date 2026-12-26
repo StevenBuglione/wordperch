@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
-use wordperch_store::replace::{applied, exchange, prepare_return};
+use wordperch_store::replace::{Access, applied, exchange, prepare_return};
 use wordperch_store::snapshot::{self, Sources};
 use wordperch_store::{DATABASE_FILE, Store, UPGRADE_COPY, migrations};
 
@@ -99,7 +99,14 @@ fn the_older_database_returns_and_the_newer_one_is_kept_whole() {
     assert_ne!(older, newer);
     install.db().execute_batch(BO).unwrap();
     fs::write(install.state().join(UPGRADE_COPY), "left over").unwrap();
-    prepare_return(&install.state(), &install.at("assets"), &backup, &install.at("ready")).unwrap();
+    prepare_return(
+        &install.state(),
+        &install.at("assets"),
+        &backup,
+        &install.at("ready"),
+        Access::AsBackedUp,
+    )
+    .unwrap();
     assert_eq!(version(&install.state()), newer, "preparing changes nothing");
     exchange(
         &install.state(),
@@ -132,7 +139,14 @@ fn a_damaged_backup_never_replaces_the_database() {
     let middle = bytes.len() / 2;
     bytes[middle] ^= 1;
     fs::write(&file, bytes).unwrap();
-    prepare_return(&install.state(), &install.at("assets"), &backup, &install.at("ready")).unwrap_err();
+    prepare_return(
+        &install.state(),
+        &install.at("assets"),
+        &backup,
+        &install.at("ready"),
+        Access::AsBackedUp,
+    )
+    .unwrap_err();
     assert!(!install.at("ready").exists());
     assert_eq!(version(&install.state()), newer);
 }
@@ -150,7 +164,14 @@ fn going_back_keeps_where_encrypted_copies_go() {
         .db()
         .execute_batch("UPDATE backup_storage SET number=9")
         .unwrap();
-    prepare_return(&install.state(), &install.at("assets"), &backup, &install.at("ready")).unwrap();
+    prepare_return(
+        &install.state(),
+        &install.at("assets"),
+        &backup,
+        &install.at("ready"),
+        Access::AsBackedUp,
+    )
+    .unwrap();
     let number = |file: PathBuf| -> Option<i64> {
         Connection::open(file)
             .unwrap()
@@ -173,7 +194,14 @@ fn a_database_in_use_is_never_exchanged() {
     let backup = install.back_up();
     install.upgrade();
     let newer = version(&install.state());
-    prepare_return(&install.state(), &install.at("assets"), &backup, &install.at("ready")).unwrap();
+    prepare_return(
+        &install.state(),
+        &install.at("assets"),
+        &backup,
+        &install.at("ready"),
+        Access::AsBackedUp,
+    )
+    .unwrap();
     let ready = install.at("ready").join(DATABASE_FILE);
     let server = install.db();
     server
@@ -191,7 +219,14 @@ fn a_damaged_database_still_gives_way_and_is_kept() {
     let install = Install::new();
     let older = version(&install.state());
     let backup = install.back_up();
-    prepare_return(&install.state(), &install.at("assets"), &backup, &install.at("ready")).unwrap();
+    prepare_return(
+        &install.state(),
+        &install.at("assets"),
+        &backup,
+        &install.at("ready"),
+        Access::AsBackedUp,
+    )
+    .unwrap();
     let ready = install.at("ready").join(DATABASE_FILE);
     fs::write(
         install.state().join(DATABASE_FILE),
@@ -205,4 +240,72 @@ fn a_damaged_database_still_gives_way_and_is_kept() {
             .unwrap()
             .starts_with("not a database")
     );
+}
+
+#[test]
+fn a_server_that_takes_its_data_back_keeps_every_door_that_was_closed_since() {
+    let install = Install::new();
+    let account = |reader: &str, password: &str| {
+        format!(
+            "INSERT INTO reader_account(principal_id,username,password_hash,recovery_verifier,changed_at,legacy_sign_in)
+             VALUES('{reader}','{reader}','{password}',randomblob(32),1,0);"
+        )
+    };
+    install
+        .db()
+        .execute_batch(&format!(
+            "{BO}
+             INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active)
+                 VALUES('cy', 'source', 3, 'Cy', x'03', 1);
+             {}{}{}
+             INSERT INTO account_invitation(verifier,username,expires_at) VALUES(randomblob(32),'dee',4102444800);
+             INSERT INTO reader_oidc_identity(issuer,subject,principal_id,role,linked_at) VALUES
+                 ('https://id.invalid','a','ada','administrator',1),('https://id.invalid','c','cy','reader',1);
+             INSERT INTO display_device(id,principal_id,name,verifier,expires_at)
+                 VALUES('tv','ada','TV',x'0B',4102444800);
+             INSERT INTO admin_account(principal_id,linked_at) VALUES('ada',1),('bo',1);",
+            account("ada", "then"),
+            account("bo", "same"),
+            account("cy", "gone"),
+        ))
+        .unwrap();
+    let backup = install.back_up();
+    install.upgrade();
+    install
+        .db()
+        .execute_batch(
+            "PRAGMA foreign_keys=ON;
+             UPDATE reader_account SET password_hash='now', recovery_verifier=x'0101010101010101010101010101010101010101010101010101010101010101' WHERE principal_id='ada';
+             UPDATE library_reader SET active=0 WHERE id='cy';
+             DELETE FROM reader_session; DELETE FROM display_device; DELETE FROM account_invitation;
+             DELETE FROM admin_account WHERE principal_id='bo';
+             UPDATE reader_oidc_identity SET role='reader' WHERE subject='a';
+             DELETE FROM reader_oidc_identity WHERE subject='c';",
+        )
+        .unwrap();
+    let ready = install.at("ready");
+    let effects = prepare_return(
+        &install.state(),
+        &install.at("assets"),
+        &backup,
+        &ready,
+        Access::AsToday,
+    )
+    .unwrap();
+    assert!(effects.access_kept);
+    assert_eq!(effects.passwords, Some(Vec::new()), "no password went back");
+    let db = Connection::open(ready.join(DATABASE_FILE)).unwrap();
+    let say = |asked: &str| -> String { db.query_row(asked, [], |row| row.get(0)).unwrap() };
+    let passwords =
+        "SELECT group_concat(principal_id||':'||password_hash) FROM (SELECT * FROM reader_account ORDER BY 1)";
+    assert!(say(passwords).starts_with("ada:now,bo:same"), "{}", say(passwords));
+    assert_eq!(say("SELECT group_concat(id) FROM library_reader WHERE active=0"), "cy");
+    assert_eq!(say("SELECT group_concat(principal_id) FROM admin_account"), "ada");
+    assert_eq!(
+        say("SELECT group_concat(subject||':'||role) FROM reader_oidc_identity"),
+        "a:reader"
+    );
+    for table in ["reader_session", "display_device", "account_invitation"] {
+        assert_eq!(say(&format!("SELECT count(*)||'' FROM {table}")), "0", "{table}");
+    }
 }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/drop_split.dart';
 import 'package:wordperch_playground/reader/book_labels.dart';
+import 'package:wordperch_playground/reader/chapter_name.dart';
 import 'package:wordperch_playground/reader/contents/sheet.dart';
 import 'package:wordperch_playground/reader/corners/gives_way.dart';
 import 'package:wordperch_playground/reader/corners/icons.dart';
@@ -76,6 +77,27 @@ void main() {
         lines[1],
         matches(r'^Chapter 1 · (Last page|(About )?\d+ pages? left)$'),
       );
+    });
+  });
+
+  testWidgets('A part without a name says only the book', (tester) async {
+    await _reading(tester, (tour) async {
+      final r = tester.widget<PlacePill>(_pill).r;
+      expect(countsDown(r), isTrue);
+      r
+        ..contents = []
+        ..sections = [
+          for (final part in r.sections)
+            {...part, 'title': '', 'chapter': null},
+        ]
+        ..refresh();
+      await tour.settle(10);
+      expect(countsDown(r), isFalse);
+      expect(_lines(tester), [tour.book.title]);
+      await _view(tour, 2);
+      expect(_lines(tester), [tour.book.title]);
+      await _view(tour, 1);
+      expect(_lines(tester), [tour.book.title]);
     });
   });
 

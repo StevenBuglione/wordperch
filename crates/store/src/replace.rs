@@ -1,4 +1,5 @@
 mod carry;
+mod closed;
 mod foreseen;
 mod narrowed;
 mod passwords;
@@ -102,6 +103,12 @@ impl std::fmt::Debug for Restoration<'_> {
             .field("assets", &self.assets)
             .finish_non_exhaustive()
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Access {
+    AsBackedUp,
+    AsToday,
 }
 
 enum Pending {
@@ -251,7 +258,7 @@ impl<'a> Restoration<'a> {
         snapshot::inspect(&staged)?;
         remove_if_present(&self.previous())?;
         self.fold_upgrade_copy()?;
-        let effects = carry::today(&current, &staged)?;
+        let effects = carry::today(&current, &staged, Access::AsBackedUp)?;
         self.record_effects(effects)?;
         (self.passed)(Step::SignInsKept);
         single_file(&staged)?;
@@ -342,6 +349,10 @@ impl<'a> Restoration<'a> {
             _ => Ok(()),
         }
     }
+}
+
+pub fn one_file(path: &Path) -> Result<(), RestoreError> {
+    single_file(path)
 }
 
 fn single_file(path: &Path) -> Result<(), RestoreError> {

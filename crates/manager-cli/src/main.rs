@@ -19,7 +19,7 @@ use wordperch_manager::bundle::{self, Contents, Database};
 use wordperch_manager::{Installer, Outside, Place, System, host};
 use wordperch_manager_api::{
     Answer, Answered, Bundle, Code, Exit, Install, Manager as _, Problem, Removal, SetupState, Source as Origin, Start,
-    Trust, schema,
+    Takeover, Trust, schema,
 };
 
 use crate::args::{Command, Line, Source, Work};
@@ -137,6 +137,14 @@ fn run(line: Line) -> Result<Said, Problem> {
         }
         Command::Update { source } => changed(manager()?.update(&asked(source), &teller)?),
         Command::Rollback { plan } => changed(manager()?.rollback(plan.dry_run, &teller)?),
+        Command::Takeover {
+            from: Some(folder),
+            file: Some(file),
+            unsigned,
+            plan,
+            ..
+        } => changed(manager()?.take_over(&takeover(&folder, file, unsigned, plan.dry_run)?, &teller)?),
+        Command::Takeover { plan, .. } => changed(manager()?.give_back(plan.dry_run, &teller)?),
         Command::Updates { from, by_hand } => {
             let chosen = origin(from, by_hand)?;
             Said::Answer(Box::new(Answered::Updates(manager()?.updates(chosen.as_ref())?)))
@@ -169,18 +177,27 @@ fn run(line: Line) -> Result<Said, Problem> {
             None => Said::Nothing,
         },
         Command::HoldAddress => return Err(not_started(&host::become_server(&manager()?.holding_address()?))),
-        Command::RenewServices => {
-            manager()?.renew_services()?;
-            Said::Nothing
-        }
-        Command::AnswerRequest => {
-            manager()?.answer_request()?;
-            Said::Nothing
-        }
-        Command::Resume => {
-            manager()?.resume()?;
-            Said::Nothing
-        }
+        Command::RenewServices => quietly(manager()?.renew_services())?,
+        Command::AnswerRequest => quietly(manager()?.answer_request())?,
+        Command::Resume => quietly(manager()?.resume())?,
+    })
+}
+
+fn quietly(done: Result<(), Problem>) -> Result<Said, Problem> {
+    done.map(|()| Said::Nothing)
+}
+
+fn takeover(folder: &Path, file: PathBuf, unsigned: bool, dry_run: bool) -> Result<Takeover, Problem> {
+    let folder = std::path::absolute(folder)
+        .map_err(|error| Problem::new(Code::BadArguments, format!("{}: {error}", folder.display())))?;
+    let source = Source {
+        file,
+        unsigned,
+        dry_run,
+    };
+    Ok(Takeover {
+        bundle: asked(source),
+        folder,
     })
 }
 
