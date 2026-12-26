@@ -2,9 +2,11 @@
 
 tools/release/household loads this and hands it its own functions. While the manager's record names this household,
 one `household update` still does everything: it builds a bundle from main, gives it to the manager, which tries it,
-backs up and switches, and then updates the iPhone. Without that record nothing here changes what the tool does.
+backs up and switches, and then updates the iPhone. `household prepare` makes the same bundle and iPhone app ahead of
+time and installs nothing. Without that record nothing here changes what the tool does.
 """
 from contextlib import contextmanager
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -107,23 +109,48 @@ class Managed:
                     if (found := re.search(r"-(\d+)-linux-", path.name))]
         return max([installed, *numbers]) + 1
 
+    @contextmanager
+    def making(self, waiting=None):
+        """One build at a time: every build here uses the same source folder and the next free number. [waiting] is
+        told before it waits for another one to finish. Without it, a second one is refused."""
+        with (self.home / ".making").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                self.require(waiting, "Another build for this household is running. Run this again when it has finished.")
+                waiting("Waiting for the build that is running, such as household prepare")
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
     def made_for(self, commit):
-        """The bundle an interrupted update already made from this commit."""
+        """The newest whole bundle made from exactly this commit, by `prepare` or by an update that was interrupted.
+        Its own manifest has to say so too."""
+        found = []
         for note in self.bundles.glob("*.commit"):
             bundle = note.with_suffix("")
-            if note.read_text().strip() == commit and bundle.is_file():
-                return int(re.search(r"-(\d+)-linux-", bundle.name)[1]), bundle
-        return None
+            number = int(re.search(r"-(\d+)-linux-", bundle.name)[1])
+            if note.read_text().strip() == commit and self.is_from(bundle, number, commit):
+                found.append((number, bundle))
+        return max(found, default=None)
 
-    def build(self, number, commit, report):
-        """One bundle from the clean source of [commit], after the checks a release always had."""
+    def is_from(self, bundle, number, commit):
+        try:
+            with tarfile.open(bundle) as archive:
+                manifest = json.load(archive.extractfile("manifest.json"))
+        except (OSError, KeyError, ValueError, tarfile.TarError):
+            return False
+        return (manifest.get("build"), manifest.get("commit")) == (number, commit)
+
+    def build(self, number, commit, report, *, ahead=False):
+        """One bundle from the clean source of [commit], after the checks a release always had. [ahead] leaves those
+        to the update that installs it, because the main gate may still be checking this commit."""
         tool = self.tool
         self.bundles.mkdir(mode=0o700, exist_ok=True)
         tested = tool["gate_passed"](commit)
-        report(f"Building bundle {number} at {commit[:12]} from origin/main")
+        report(f"Building bundle {number} at {commit[:12]}" + ("" if ahead else " from origin/main"))
         with tool["release_source"](commit) as src:
             tool["flutter_source"](src)
-            for check in tool["full_checks"](tested):
+            for check in [] if ahead else tool["full_checks"](tested):
                 tool["run"](*check, cwd=src)
             web = tool["build_flutter_web"](src, number)
             with tempfile.TemporaryDirectory(dir=self.bundles) as made:
@@ -136,17 +163,82 @@ class Managed:
             plugins.mkdir(exist_ok=True)
             for path in tool["PLUGINS"]:
                 shutil.copyfile(src / path, plugins / Path(path).name)
+        if ahead and not tested:
+            self.unchecked(final).touch()
         # Last, so that a note always means a whole bundle.
         Path(f"{final}.commit").write_text(commit)
         return final
 
-    def forget_old_bundles(self):
+    @staticmethod
+    def unchecked(bundle):
+        return Path(f"{bundle}.unchecked")
+
+    def check(self, bundle, commit, report):
+        """Runs the checks `prepare` left out, unless the main gate passed this commit since."""
+        mark = self.unchecked(bundle)
+        if not mark.exists():
+            return
+        if checks := self.tool["full_checks"](self.tool["gate_passed"](commit)):
+            report(f"Checking {commit[:12]}, which the main gate hasn't passed")
+            with self.tool["release_source"](commit) as src:
+                for check in checks:
+                    self.tool["run"](*check, cwd=src)
+        mark.unlink()
+
+    def forget_old_bundles(self, installed):
+        """Keeps the newest bundles, and always the one that runs now: the TV app is made beside it."""
         notes = sorted(self.bundles.glob("*.commit"), key=lambda path: path.stat().st_mtime, reverse=True)
         for note in notes[KEPT_BUNDLES:]:
-            number = re.search(r"-(\d+)-linux-", note.name)[1]
+            number = int(re.search(r"-(\d+)-linux-", note.name)[1])
+            if number == installed:
+                continue
             shutil.rmtree(self.bundles / f"plugins-{number}", ignore_errors=True)
-            note.with_suffix("").unlink(missing_ok=True)
+            bundle = note.with_suffix("")
             note.unlink()
+            for path in (bundle, self.unchecked(bundle)):
+                path.unlink(missing_ok=True)
+
+    def prepare(self, commit, server_only, report):
+        """Makes what an update to [commit] would install and leaves it for that update. The running server, the
+        phone and the TV stay as they are."""
+        tool = self.tool
+        release = self.release()
+        installed = release["build"]
+        if release["commit"] == commit or tool["maintenance_only"](release["commit"], commit):
+            report(f"Nothing to prepare. Build {installed} already runs what {commit[:12]} would install.")
+            return
+        if not server_only:
+            tool["iphone_config"]()
+        with self.making():
+            tool["lower_priority"]()
+            made = self.made_for(commit)
+            ready = made is not None and made[0] > installed
+            number = made[0] if ready else self.next_number(installed)
+            early = None
+            if ready:
+                report(f"Bundle {number} is already prepared")
+            else:
+                if not server_only:
+                    report(f"Starting the signed iPhone archive for build {number} on the Mac")
+                    early = tool["start_archive"](number, commit)
+                try:
+                    self.build(number, commit, report, ahead=True)
+                finally:
+                    if early:
+                        early.wait()
+            self.forget_old_bundles(installed)
+            if not server_only:
+                self.prepare_phone(number, commit, report)
+        report(f"Prepared build {number} at {commit[:12]}. Nothing was installed.")
+
+    def prepare_phone(self, number, commit, report):
+        report(f"Verifying the signed iPhone archive for build {number}")
+        try:
+            self.tool["iphone"](number, commit=commit)
+        except (RuntimeError, subprocess.SubprocessError):
+            raise self.tool["HouseholdError"](
+                f"The server bundle {number} is prepared, but its iPhone app isn't. Run this again once the Mac "
+                "answers, or let the update sign the app.") from None
 
     @contextmanager
     def ai_settings(self, server, number, report):
@@ -232,33 +324,19 @@ class Managed:
         if release["commit"] != commit and tool["maintenance_only"](release["commit"], commit):
             report("Runtime unchanged. Keeping the active release.")
             commit = release["commit"]
-        made = self.made_for(commit)
-        if release["commit"] == commit:
-            number, bundle = installed, None
-        elif made and made[0] > installed:
-            number, bundle = made
-        else:
-            number, bundle = self.next_number(installed), None
         if dry_run:
+            number, bundle = self.choose(release, commit)
             self.preview(number, installed, commit, bundle, server_only, report)
             return number
-        if number > installed:
-            early = None
-            if not server_only:
-                report(f"Starting the signed iPhone archive for build {number} on the Mac")
-                early = tool["start_archive"](number, commit)
-            bundle = bundle or self.build(number, commit, report)
-            if early:
-                early.wait()
-                tool["iphone"](number, commit=commit)
-            tool["still_on_main"](commit)
-            self.install(bundle, number, report)
-            self.install_plugins(number)
-            self.forget_old_bundles()
-        else:
-            with self.ai_settings((root() / "current").resolve(strict=True), number, report) as changed:
-                if changed:
-                    self.restart()
+        with self.making(report):
+            number, bundle = self.choose(release, commit)
+            if number > installed:
+                self.change(number, commit, bundle, server_only, report)
+                self.forget_old_bundles(number)
+            else:
+                with self.ai_settings((root() / "current").resolve(strict=True), number, report) as changed:
+                    if changed:
+                        self.restart()
         self.verify(number)
         report(f"Web and server ready on build {number}")
         if not server_only:
@@ -271,13 +349,41 @@ class Managed:
                 raise
         return number
 
+    def choose(self, release, commit):
+        """The build number for [commit], and its bundle if one was made from exactly that commit."""
+        if release["commit"] == commit:
+            return release["build"], None
+        made = self.made_for(commit)
+        if made and made[0] > release["build"]:
+            return made
+        return self.next_number(release["build"]), None
+
+    def change(self, number, commit, bundle, server_only, report):
+        tool = self.tool
+        early = None
+        if bundle:
+            report(f"Using the bundle {number} that was made from {commit[:12]}")
+            self.check(bundle, commit, report)
+        else:
+            if not server_only:
+                report(f"Starting the signed iPhone archive for build {number} on the Mac")
+                early = tool["start_archive"](number, commit)
+            bundle = self.build(number, commit, report)
+        if not server_only:
+            if early:
+                early.wait()
+            tool["iphone"](number, commit=commit)
+        tool["still_on_main"](commit)
+        self.install(bundle, number, report)
+        self.install_plugins(number)
+
     def preview(self, number, installed, commit, bundle, server_only, report):
         self.verify(installed)
         report(f"Dry run. Active server and browser build {installed} verified.")
         if number == installed:
             report(f"Would keep build {installed} at {commit[:12]} without a server restart.")
         else:
-            how = "reuse the bundle" if bundle else "build and test bundle"
+            how = "use the prepared bundle" if bundle else "build and test bundle"
             report(f"Would {how} {number} at {commit[:12]}.")
             report("Would let the manager try it on a copy, back up and switch, going back by itself if it isn't ready.")
         if not server_only:
@@ -298,7 +404,7 @@ class Managed:
         apk = self.bundles / f"plugins-{number}" / "wordperch.apk"
         if not apk.is_file():
             apk.parent.mkdir(exist_ok=True)
-            with self.tool["release_source"](commit) as src:
+            with self.making(print), self.tool["release_source"](commit) as src:
                 self.tool["run"]("tools/dev/flutter-native", "tv-household", cwd=src,
                                  env=dict(os.environ, WORDPERCH_BUILD_NUMBER=str(number)))
                 shutil.copyfile(self.tool["sign_tv_package"](src, number), apk)
@@ -310,10 +416,12 @@ def prepare_takeover(tool, progress):
     keeper = Managed(dict(tool))
     commit = tool["main_commit"](progress, True)
     active = tool["active_build"]()
-    made = keeper.made_for(commit)
-    if made and made[0] > active:
-        return made[1]
-    return keeper.build(keeper.next_number(active), commit, progress)
+    with keeper.making(progress):
+        made = keeper.made_for(commit)
+        if made and made[0] > active:
+            keeper.check(made[1], commit, progress)
+            return made[1]
+        return keeper.build(keeper.next_number(active), commit, progress)
 
 
 def take_over(tool, *, bundle=None, dry_run=False, go_back=False):
