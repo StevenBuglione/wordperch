@@ -9,6 +9,7 @@ import '../server/home_card.dart';
 import '../server/live_tile.dart';
 import '../server/moment.dart';
 import '../server/settings_list.dart';
+import '../settings/pane.dart';
 import 'parts.dart';
 
 Gift giftOf(MarketplaceItem item) => switch (item.category) {
@@ -20,7 +21,8 @@ Gift giftOf(MarketplaceItem item) => switch (item.category) {
 };
 
 class PluginCard extends StatelessWidget {
-  const PluginCard(this.installed, {super.key});
+  const PluginCard(this.installed, {this.updates, super.key});
+  final ({int count, VoidCallback open})? updates;
   final List<MarketplaceItem> installed;
 
   @override
@@ -36,6 +38,12 @@ class PluginCard extends StatelessWidget {
       picture: w.serverGiftsPicture,
       words: CardWords(
         w.serverPluginsCount(installed.length, '${installed.length}'),
+        note: switch (updates) {
+          final news? => w.widePluginUpdates(news.count),
+          null => null,
+        },
+        action: updates == null ? null : w.widePluginUpdatesSee,
+        act: updates?.open,
       ),
     );
   }
@@ -61,28 +69,49 @@ class PluginShelves extends StatelessWidget {
     final w = context.words;
     Widget line(MarketplaceItem item, {bool summary = true}) =>
         PluginLine(item, () => open(item), powers: powers, summary: summary);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (shelves.installed.isNotEmpty) PluginCard(shelves.installed),
-        if (updates case final updates?) _updates(w, updates),
-        if (shelves.missing.isNotEmpty)
-          SettingsGroup(title: w.marketMissing, [
-            for (final item in shelves.missing) line(item),
-          ]),
-        if (shelves.installed.isNotEmpty)
-          SettingsGroup(title: w.marketInstalledTitle, [
-            for (final item in shelves.installed) line(item, summary: false),
-          ])
-        else if (!powers.browse)
-          SettingsGroup(title: w.marketInstalledTitle, [
-            SettingsLine(w.marketNone),
-          ]),
-        for (final entry in shelves.categories.entries)
-          SettingsGroup(title: categoryName(w, entry.key), [
-            for (final item in entry.value) line(item),
-          ]),
-      ],
+    final count = switch (updates) {
+      final updates? => UpdateShelves(updates).count,
+      null => 0,
+    };
+    final paned = SettingsPane.holds(context);
+    final raised = paned && count > 0 && shelves.installed.isNotEmpty;
+    final card = [
+      if (shelves.installed.isNotEmpty)
+        PluginCard(
+          shelves.installed,
+          updates: raised ? (count: count, open: openUpdates) : null,
+        ),
+    ];
+    final fresh = [
+      if (updates case final updates? when !raised) _updates(w, updates),
+    ];
+    final here = [
+      if (!paned) ...fresh,
+      if (shelves.missing.isNotEmpty)
+        SettingsGroup(title: w.marketMissing, [
+          for (final item in shelves.missing) line(item),
+        ]),
+      if (shelves.installed.isNotEmpty)
+        SettingsGroup(title: w.marketInstalledTitle, [
+          for (final item in shelves.installed) line(item, summary: false),
+        ])
+      else if (!powers.browse)
+        SettingsGroup(title: w.marketInstalledTitle, [
+          SettingsLine(w.marketNone),
+        ]),
+      if (paned) ...fresh,
+    ];
+    final more = [
+      for (final entry in shelves.categories.entries)
+        SettingsGroup(title: categoryName(w, entry.key), [
+          for (final item in entry.value) line(item),
+        ]),
+    ];
+    return PaneFlow(
+      [...card, ...here, ...more],
+      head: card,
+      first: here,
+      second: more,
     );
   }
 

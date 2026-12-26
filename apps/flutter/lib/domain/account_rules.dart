@@ -23,11 +23,16 @@ const _plain = {
   'z': 'źżž',
 };
 
-String suggestedUsername(String name) {
-  var plain = name.trim().toLowerCase();
+String withoutAccents(String lowerCase) {
+  var plain = lowerCase;
   for (final MapEntry(key: letter, value: accented) in _plain.entries) {
     plain = plain.replaceAll(RegExp('[$accented]'), letter);
   }
+  return plain;
+}
+
+String suggestedUsername(String name) {
+  final plain = withoutAccents(name.trim().toLowerCase());
   final words = plain
       .replaceAll(RegExp(r"['’]"), '')
       .replaceAll(RegExp('[^a-z0-9._-]+'), '.')

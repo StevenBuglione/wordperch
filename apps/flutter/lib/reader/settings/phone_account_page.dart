@@ -2,13 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/reader_automations.dart';
-import '../../data/reader_grants.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/settings_map.dart';
 import '../../kit.dart';
-import '../connections/automations.dart';
-import '../connections/grants.dart';
+import '../account_advanced.dart';
 import '../finish_account.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -19,14 +16,19 @@ import '../primary_bar.dart';
 import '../provider_sign_in.dart';
 import '../reader_exit.dart';
 import '../session_host.dart';
+import '../wide/settings_account.dart';
 import 'choose_password.dart';
 import 'heading.dart';
+import 'pane.dart';
 import 'phone_data.dart';
 import 'phone_rows.dart';
 
-class PhoneAccountPage extends StatelessWidget {
+class PhoneAccountPage extends StatelessWidget implements BroadSettings {
   const PhoneAccountPage(this.session, {super.key});
   final LibrarySession session;
+
+  @override
+  bool get broad => true;
 
   void _leave(BuildContext context, {bool everywhere = false}) => unawaited(
     signOutReader(
@@ -48,6 +50,26 @@ class PhoneAccountPage extends StatelessWidget {
     final name = session.reader.name;
     final account = session.reader.wordPerchAccount;
     final online = !session.offline;
+    final kind = switch (session.reader.username) {
+      final username?
+          when username.toLowerCase() != name.trim().toLowerCase() =>
+        w.accountSignsInAs(username),
+      _? => w.accountKind,
+      null => w.clientReadingAccount,
+    };
+    void data() =>
+        unawaited(openPreference<void>(context, PhoneDataPage(session)));
+    void advanced() =>
+        unawaited(openPreference<void>(context, AccountAdvanced(session)));
+    if (SettingsPane.holds(context)) {
+      return WideAccount(session, kind, (
+        finish: () => unawaited(_finish(context)),
+        data: data,
+        advanced: advanced,
+        leave: () => _leave(context),
+        leaveEverywhere: () => _leave(context, everywhere: true),
+      ));
+    }
     final protection = [
       if (online && account)
         PhoneRow(
@@ -87,13 +109,7 @@ class PhoneAccountPage extends StatelessWidget {
               phone: PhoneText.title,
             ),
             text(
-              switch (session.reader.username) {
-                final username?
-                    when username.toLowerCase() != name.trim().toLowerCase() =>
-                  w.accountSignsInAs(username),
-                _? => w.accountKind,
-                null => w.clientReadingAccount,
-              },
+              kind,
               18,
               color: muted,
               align: TextAlign.center,
@@ -118,14 +134,8 @@ class PhoneAccountPage extends StatelessWidget {
       if (protection.isNotEmpty) PhoneGroup(protection),
       if (online)
         PhoneGroup([
-          PhoneRow(
-            w.settingsFeatureData,
-            onTap: () => openPreference<void>(context, PhoneDataPage(session)),
-          ),
-          PhoneRow(
-            w.phoneAdvanced,
-            onTap: () => openPreference<void>(context, _Advanced(session)),
-          ),
+          PhoneRow(w.settingsFeatureData, onTap: data),
+          PhoneRow(w.phoneAdvanced, onTap: advanced),
         ])
       else if (session.notes.queue case final queue?)
         PendingNotes(queue, name),
@@ -143,39 +153,6 @@ class PhoneAccountPage extends StatelessWidget {
               key: const ValueKey(PhoneSetting.signOutEverywhere),
             ),
         ]),
-    ]);
-  }
-}
-
-class _Advanced extends StatelessWidget {
-  const _Advanced(this.session);
-  final LibrarySession session;
-  @override
-  Widget build(BuildContext context) {
-    final w = context.words;
-    return PhoneSettingsPage(w.phoneAdvanced, [
-      PhoneGroup([
-        PhoneRow(
-          w.settingsAutomations,
-          key: const ValueKey(PhoneSetting.automations),
-          onTap: () => openPreference<void>(
-            context,
-            Automations(ReaderAutomations(session.api)),
-          ),
-        ),
-        PhoneRow(
-          w.settingsYourScripts,
-          key: const ValueKey(PhoneSetting.scripts),
-          onTap: () => openPreference<void>(
-            context,
-            GrantPage(
-              session.api,
-              ReaderGrant.script,
-              agents: session.reader.canAsk,
-            ),
-          ),
-        ),
-      ], footer: w.phoneAdvancedNote),
     ]);
   }
 }

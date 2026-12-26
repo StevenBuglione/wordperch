@@ -8,6 +8,7 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/fresh.dart';
 import '../settings/heading.dart';
+import '../settings/pane.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
 import 'agent_program_row.dart';
@@ -245,15 +246,25 @@ class _BackupsPageState extends State<BackupsPage>
       return [_summary(found), if (found.saved.isNotEmpty) _saved(found)];
     }
     final copying = found.storage?.on == true && found.storagePlugin == null;
-    return [
-      BackupCard(found, nights: _nights),
-      BackupActions(
-        found,
-        copying: copying,
-        failure: _failure,
-        again: _look,
-        backUp: _busy ? null : () => _backUp(copying: copying),
-      ),
+    final w = context.words;
+    final paned = SettingsPane.holds(context);
+    final backUp = _busy ? null : () => unawaited(_backUp(copying: copying));
+    final card = BackupCard(
+      found,
+      nights: _nights,
+      now: paned && found.running == null
+          ? (words: copying ? w.copiesNow : w.backupsNow, run: backUp)
+          : null,
+    );
+    final now = BackupActions(
+      found,
+      copying: copying,
+      failure: _failure,
+      again: _look,
+      told: !paned,
+      backUp: backUp,
+    );
+    final copies = [
       if (found.copies)
         BackupCopiesGroup(
           widget.api,
@@ -262,7 +273,22 @@ class _BackupsPageState extends State<BackupsPage>
           changed: _changed,
           restore: _bringBack,
         ),
-      if (found.saved.isNotEmpty) SavedBackups(found, _busy ? null : _open),
+    ];
+    final saved = [
+      if (found.saved.isNotEmpty)
+        SavedBackups(
+          found,
+          _busy ? null : _open,
+          note: paned ? BackupActions.keepingNote(w, found) : null,
+        ),
+    ];
+    return [
+      PaneFlow(
+        [card, now, ...copies, ...saved],
+        head: [card, now],
+        first: saved,
+        second: copies,
+      ),
     ];
   }
 
