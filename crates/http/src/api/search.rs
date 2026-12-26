@@ -134,7 +134,7 @@ fn catalog_results<S: Services>(
         connection,
         covers,
     } = who;
-    let (states, order) = S::LibraryCatalogStates::reading_states_ordered(db, principal)?;
+    let (states, order) = S::LibraryCatalogStates::reading_states_ordered(db, principal, view.limit())?;
     let matched = S::LibraryCatalogQuery::fts_query(&q, Some("series writers"));
     let mut series = series_groups::<S>(db, connection, view, &states, matched.as_deref())?;
     series.truncate(8);

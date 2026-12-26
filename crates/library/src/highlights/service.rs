@@ -1,5 +1,6 @@
 use wordperch_library_api::highlights::Older;
 use wordperch_library_api::home::date::Date;
+use wordperch_library_api::notebook::Within;
 
 use super::{Connection, ExportRequest, Filter, Page, Result};
 use wordperch_store::Sqlite;
@@ -16,8 +17,14 @@ impl wordperch_library_api::highlights::Highlights<Sqlite> for crate::Library {
     }
 
     #[inline]
-    fn page(db: &Connection, principal: &str, filter: &Filter, after: Option<&str>) -> Result<Page> {
-        super::page(db, principal, filter, after)
+    fn page(
+        db: &Connection,
+        principal: &str,
+        filter: &Filter,
+        after: Option<&str>,
+        within: Within<'_>,
+    ) -> Result<Page> {
+        super::page(db, principal, filter, after, within)
     }
 
     #[inline]
@@ -36,7 +43,13 @@ impl wordperch_library_api::highlights::Highlights<Sqlite> for crate::Library {
     }
 
     #[inline]
-    fn file(db: &Connection, principal: &str, request: &ExportRequest, now: i64) -> Result<(Vec<u8>, String)> {
-        super::file(db, principal, request, now)
+    fn file(
+        db: &Connection,
+        principal: &str,
+        request: &ExportRequest,
+        now: i64,
+        within: Within<'_>,
+    ) -> Result<(Vec<u8>, String)> {
+        super::file(db, principal, request, now, within)
     }
 }

@@ -185,6 +185,7 @@ async fn a_book_with_two_copies_is_told_by_the_preferred_one() {
             age: None,
             listed: None,
         }],
+        by_key: false,
     };
     let store = stocked.linked.house.server.store().unwrap();
     let asked = ["maple", "birch", "cedar", "unknown"];

@@ -178,7 +178,7 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, view.limit())?;
                 let query = Query {
                     text: Some(series.clone()),
                     except: Some(vec![b]),

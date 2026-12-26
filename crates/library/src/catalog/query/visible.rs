@@ -15,6 +15,18 @@ pub fn view_visible(this: &View) -> String {
     format!("({})", clauses.join(" OR "))
 }
 
+pub(crate) fn opened_by(within: Option<&View>) -> String {
+    within.map_or_else(
+        || "1".to_owned(),
+        |view| {
+            format!(
+                "EXISTS (SELECT 1 FROM catalog_series s WHERE s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series AND {})",
+                view_visible(view)
+            )
+        },
+    )
+}
+
 fn scope_visible(this: &Scope) -> String {
     let libraries = if this.sections.is_empty() {
         "0".to_owned()

@@ -30,6 +30,7 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::changes;
+use super::key_limit;
 use super::support::{cookie, error, failure, failure_after_private, is_json, library_failure, private_json};
 use crate::Services;
 use crate::api::access::Token;
@@ -407,8 +408,14 @@ async fn reading_stats<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: b
     let now_millis = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    let limit = key_limit::of_request(api, parts).await?;
     let stats = act(api, token, display, false, move |db, g, _| {
-        S::ReadingStats::stats(db, &g.id, &zone, now_millis)
+        let mut stats = S::ReadingStats::stats(db, &g.id, &zone, now_millis)?;
+        let books: Vec<String> = stats.books.iter().map(|book| book.book_id.clone()).collect();
+        if let Some(kept) = limit.among::<S>(db, &books)? {
+            stats.books.retain(|book| kept.contains(&book.book_id));
+        }
+        Ok(stats)
     })
     .await?;
     Ok(ok(&stats))

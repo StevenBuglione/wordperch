@@ -67,7 +67,7 @@ fn offline_page<S: Services>(db: &Connection, reader: &Reader, originals: &Path)
         reading: without(reading, featured.as_ref()),
         featured,
         books: list,
-        notes: S::LibraryNotebook::brief(db, &reader.grant.id, 24)?,
+        notes: S::LibraryNotebook::brief(db, &reader.grant.id, 24, None)?,
         presentation: None,
         up_next: Vec::new(),
         catch_up: Vec::new(),
@@ -112,5 +112,5 @@ fn offline_book<S: Services>(
     let mut book = Book::cinema(work, title, "", summaries.get(work), cover);
     book.author =
         S::LibraryCatalogQuery::book(db, &reader.connection, work)?.and_then(|b| b.author().map(str::to_owned));
-    super::progress::placed::<S>(db, &reader.grant.id, book, summaries.get(work))
+    super::progress::placed::<S>(db, &reader.grant.id, book, summaries.get(work), None)
 }

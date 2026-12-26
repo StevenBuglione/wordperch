@@ -16,11 +16,11 @@ use wordperch_library_api::catalog::states::LivePlace;
 use wordperch_reading_api::position;
 use wordperch_store::Error;
 
-use super::Api;
 use super::account::{Call, Private, Stop, early, finish, library, ok, token, trusted, untrusted};
 use super::book::{checked_edition, in_edition};
 use super::catalog::{Reader, reader};
 use super::support::{error, private, private_json};
+use super::{Api, key_limit};
 use crate::Services;
 
 mod offer;
@@ -198,12 +198,13 @@ async fn progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String
     let opened = checked_edition(api, &reader, &edition, true).await?;
     let connection = opened.connection;
     let asked = edition.clone();
+    let limit = key_limit::of_request(api, parts).await?;
     let opening = in_edition(api, &reader, move |db, user, _| {
         let live = opened.live.as_ref().map(|place| LivePlace {
             connection: &connection,
             place,
         });
-        S::ReadingPosition::opening(db, user, &asked, live)
+        S::ReadingPosition::opening(db, user, &asked, live, limit.view())
     })
     .await?;
     Ok(match opening {

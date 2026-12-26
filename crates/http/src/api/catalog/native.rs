@@ -140,7 +140,10 @@ pub(in crate::api) fn held<S: Services>(
         age: None,
         listed: None,
     };
-    let view = View { sources: vec![scope] };
+    let view = View {
+        sources: vec![scope],
+        by_key: false,
+    };
     Ok(S::LibraryCatalogQuery::view_visible_books(&view, db, books)?)
 }
 

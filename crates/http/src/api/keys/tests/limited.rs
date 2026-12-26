@@ -36,7 +36,7 @@ impl Shelves {
         offered
     }
 
-    fn beside_kavita() -> (Self, (FakeKavita, FakeKavita)) {
+    pub(super) fn beside_kavita() -> (Self, (FakeKavita, FakeKavita)) {
         Self::reaching(|house| {
             let north = connect(house);
             Arc::get_mut(&mut house.server).unwrap().config.identity.allow_http = true;
