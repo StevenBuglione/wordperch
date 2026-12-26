@@ -9,6 +9,7 @@ mod hostile;
 mod library;
 mod sunday;
 mod suspects;
+mod turned;
 
 use workspace_hack as _;
 

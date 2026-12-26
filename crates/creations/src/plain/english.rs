@@ -171,6 +171,9 @@ impl Tongue for English {
     }
 
     fn clock(&self, hour: u8, minute: u8) -> String {
+        if minute == 0 && hour.is_multiple_of(12) {
+            return if hour == 0 { "midnight" } else { "noon" }.to_owned();
+        }
         let half = if hour < 12 { "am" } else { "pm" };
         let hour = if hour.is_multiple_of(12) { 12 } else { hour % 12 };
         if minute == 0 {

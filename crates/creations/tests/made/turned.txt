@@ -1,0 +1,28 @@
+Every [Monday] at [noon] it picks [one] of your highlights, never the same one twice.
+Every [Tuesday] at [12:15 am] it picks [one] of your highlights, never the same one twice.
+Every [Wednesday] at [1 am] it picks [one] of your highlights, never the same one twice.
+Every [Thursday] at [1:05 pm] it picks [one] of your highlights, never the same one twice.
+Every [Saturday] at [9 am] it picks [one] of your highlights, never the same one twice.
+Every day at [7:30 am] it picks [one] of your notes, never the same one twice.
+Every day at [7:30 am] it picks [two] of your notes, never the same one twice.
+Every day at [7:30 am] it picks [14] of your highlights, never the same one twice.
+On its page, you see the books you finished in the last [day].
+On its page, you see the books you finished in the last [week].
+On its page, you see the books you finished in the last [month].
+On its page, you see the books you finished in the last [three months].
+On its page, you see the books you finished in the last [six months].
+On its page, you see the books you finished in the last [45 days].
+Cada [lunes] a [las 12:00] elige [uno] de tus resaltados, sin repetir.
+Cada [martes] a [las 0:15] elige [uno] de tus resaltados, sin repetir.
+Cada [miércoles] a [la 1:00] elige [uno] de tus resaltados, sin repetir.
+Cada [jueves] a [las 13:05] elige [uno] de tus resaltados, sin repetir.
+Cada [sábado] a [las 9:00] elige [uno] de tus resaltados, sin repetir.
+Cada día a [las 7:30] elige [una] de tus notas, sin repetir.
+Cada día a [las 7:30] elige [dos] de tus notas, sin repetir.
+Cada día a [las 7:30] elige [14] de tus resaltados, sin repetir.
+En su página ves los libros que has terminado en [el último día].
+En su página ves los libros que has terminado en [la última semana].
+En su página ves los libros que has terminado en [el último mes].
+En su página ves los libros que has terminado en [los últimos tres meses].
+En su página ves los libros que has terminado en [los últimos seis meses].
+En su página ves los libros que has terminado en [los últimos 45 días].

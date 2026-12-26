@@ -11,7 +11,7 @@ use crate::{FILES, made};
 
 const NOBODY: Option<&Stand> = None;
 
-fn told(sentence: &Sentence) -> String {
+pub(crate) fn told(sentence: &Sentence) -> String {
     sentence
         .iter()
         .map(|said| {
