@@ -1,0 +1,85 @@
+{
+  "shortened": [
+    "Mr",
+    "Mrs",
+    "Ms",
+    "Dr",
+    "St",
+    "Sr",
+    "Sra",
+    "Srta",
+    "Jr",
+    "vs",
+    "Prof",
+    "Rev",
+    "Hon",
+    "Messrs",
+    "Mme",
+    "Mlle",
+    "Col",
+    "Capt",
+    "Gen",
+    "Lt",
+    "Sgt",
+    "Maj",
+    "Esq",
+    "Dña",
+    "Ud",
+    "Uds",
+    "etc",
+    "viz"
+  ],
+  "initials": "ABCDEFGHJKLMNOPQRSTUVWXYZ",
+  "cases": [
+    {
+      "text": "Mr. Pell met Mrs. Orme at St. Anne’s. Dr. Vane and J. Marsh came later.",
+      "sentences": [
+        "Mr. Pell met Mrs. Orme at St. Anne’s.",
+        "Dr. Vane and J. Marsh came later."
+      ]
+    },
+    {
+      "text": "“Who is it?” asked Col. Reed. Nobody in the house knew.",
+      "sentences": [
+        "“Who is it?” asked Col. Reed.",
+        "Nobody in the house knew."
+      ]
+    },
+    {
+      "text": "The ferry waited for me and I. We left at once.",
+      "sentences": [
+        "The ferry waited for me and I.",
+        "We left at once."
+      ]
+    },
+    {
+      "text": "She paused by the gate… Then the lamp went out!",
+      "sentences": [
+        "She paused by the gate…",
+        "Then the lamp went out!"
+      ]
+    },
+    {
+      "text": "He called “Wait for me!” and ran down. (It was already late.) Nobody turned round.",
+      "sentences": [
+        "He called “Wait for me!” and ran down.",
+        "(It was already late.)",
+        "Nobody turned round."
+      ]
+    },
+    {
+      "text": "The Dña. Inés sailed at noon. La Sra. Orme esperaba.",
+      "sentences": [
+        "The Dña. Inés sailed at noon.",
+        "La Sra. Orme esperaba."
+      ]
+    },
+    {
+      "text": "They sold bread, fish, etc. and closed at seven. The harbor was quiet.",
+      "sentences": [
+        "They sold bread, fish, etc. and closed at seven.",
+        "The harbor was quiet."
+      ]
+    }
+  ]
+}

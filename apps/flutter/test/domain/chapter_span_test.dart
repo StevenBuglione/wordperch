@@ -25,18 +25,23 @@ void main() {
     }
   });
 
-  test('words of another file are counted by its share', () {
+  test('the length stays the same from either file', () {
     final printed = sharedBook.printed!;
-    final span = ChapterSpan.words(
+    ChapterSpan from(int section, int spoken) => ChapterSpan.words(
       printed,
       printed.all[1],
-      0,
-      1000,
-      word: (offset) => offset,
+      section,
+      spoken,
+      word: (offset) => offset * spoken ~/ 1000,
     );
-    expect(span.parts, [
-      (section: 0, first: 600, count: 400),
-      (section: 1, first: 0, count: 600),
-    ]);
+    final before = from(0, 900), after = from(1, 2400);
+    expect(before.total, 1000);
+    expect(after.total, 1000);
+    expect(before.done(0, 540), 0);
+    expect(before.done(0, 900), 400);
+    expect(after.done(1, 0), 400);
+    expect(after.done(1, 720), 1000);
+    expect(after.place(700), (section: 1, unit: 360));
+    expect(before.place(200), (section: 0, unit: 720));
   });
 }

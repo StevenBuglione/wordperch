@@ -104,7 +104,8 @@ class BookPanels {
   }
 
   PausePanel _info() {
-    final (:section, first: offset, count: _) = source.span.parts.first;
+    final (:section, first: offset, count: _, size: _) =
+        source.span.parts.first;
     return PausePanel(
       BookPanel.info,
       words.tvPauseInfo,

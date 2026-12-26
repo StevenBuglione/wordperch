@@ -9,6 +9,7 @@ import '../domain/scrub_line.dart';
 import '../kit.dart';
 import '../ui/faded_glass.dart';
 import '../ui/haptics.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
@@ -151,15 +152,6 @@ class _PageScrubberState extends State<PageScrubber>
     super.dispose();
   }
 
-  String _chapterTitle(ReaderStrings words, int section) {
-    final href = r.edition.chapters[section];
-    final facts = r.sections.where((s) => s['href'] == href).firstOrNull;
-    final title = (facts?['title'] as String?)?.trim() ?? '';
-    if (title.isNotEmpty) return title;
-    final number = r.chapter(href);
-    return number == null ? '' : words.libraryChapter(number);
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: r.numbered,
@@ -245,7 +237,9 @@ class _PageScrubberState extends State<PageScrubber>
     double width,
   ) {
     final words = context.words, tone = Tones.of(context);
-    final title = _chapterTitle(words, numbers.at(page).section);
+    final at = numbers.at(page);
+    final title =
+        chapterLine(words, r, (at.section, r.numbered.offsetAt(at))) ?? '';
     return AnimatedBuilder(
       animation: _grip,
       builder: (context, child) => Positioned(

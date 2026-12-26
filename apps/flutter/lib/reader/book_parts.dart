@@ -84,7 +84,25 @@ class BookParts {
     return rows;
   }
 
+  String _printed(ReaderStrings words, int number, Json? note) {
+    final file = sections.indexWhere((s) => s['href'] == note?['href']);
+    final place = file < 0
+        ? -1
+        : outlineAt(_outline, file, note?['start'] as int? ?? 0);
+    if (place >= 0 && numberSaidBy(_outline[place]) == number) {
+      return _outline[place].title;
+    }
+    final named = _outline.where((entry) => numberSaidBy(entry) == number);
+    return named.length == 1
+        ? named.single.title
+        : words.libraryChapter(number);
+  }
+
   String chapter(ReaderStrings words, int number, [Json? note]) {
+    if (chaptersShareFiles(_outline) &&
+        _outline.any((entry) => numberSaidBy(entry) != null)) {
+      return _printed(words, number, note);
+    }
     final at = sections.indexWhere((s) => s['chapter'] == number);
     if (at < 0) return words.libraryChapter(number);
     final section = sections[at];

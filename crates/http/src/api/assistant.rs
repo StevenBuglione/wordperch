@@ -13,10 +13,11 @@ use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::assistant::turns::{TurnRequest, TurnResponse};
 use wordperch_intelligence_api::rules::chapter_people::chapter_people;
-use wordperch_intelligence_api::rules::debrief;
+use wordperch_intelligence_api::rules::debrief::{self, Part};
 use wordperch_intelligence_api::rules::numbers::Numbers;
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::rules::xray;
+use wordperch_library_api::catalog::states::{CHAPTER_MIN_CHARS, States as _};
 
 use wordperch_store::{Error, now};
 
@@ -183,8 +184,39 @@ async fn debrief_route<S: Services>(
     if !(1..=2000).contains(&chapter) {
         return Err(refused("invalid_xray"));
     }
-    let (_, scope) = read_scope(api, token, display, &book).await?;
-    Ok(ok(&debrief::chapter_debrief(&scope, chapter)))
+    let place = param(parts, "href").zip(int_param(parts, "at"));
+    let (reader, scope) = read_scope(api, token, display, &book).await?;
+    if place.is_none() && !scope.numbered {
+        return Ok(ok(&debrief::chapter_debrief(&scope, chapter)));
+    }
+    let edition = super::books::edition(api, &reader, &book).await?;
+    let printed = match place {
+        Some((href, at)) => contents::chapter_around(api, &edition, &href, at).await,
+        None => None,
+    };
+    let (number, parts) = match printed {
+        Some((number, parts)) => (number.unwrap_or(chapter), parts),
+        None => (chapter, files_of(api, edition, chapter).await?),
+    };
+    Ok(ok(&debrief::printed_debrief(&scope, number, &parts)))
+}
+
+async fn files_of<S: Services>(api: &Arc<Api<S>>, edition: String, chapter: i32) -> Result<Vec<Part>, Stop> {
+    let sections = api
+        .db(move |store| store.read(|db| Ok::<_, Error>(S::LibraryCatalogStates::section_words(db, &edition)?)))
+        .await?;
+    let counted = sections.into_iter().scan(0, |count, section| {
+        *count += i32::from(section.length >= CHAPTER_MIN_CHARS);
+        Some(((*count).max(1), section))
+    });
+    let inside = counted.filter(|(number, _)| *number == chapter);
+    Ok(inside
+        .map(|(_, section)| Part {
+            href: section.href,
+            start: 0,
+            end: i32::MAX,
+        })
+        .collect())
 }
 
 async fn recap_route<S: Services>(
@@ -267,3 +299,7 @@ async fn clear_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Re
     .await?;
     Ok(no_content())
 }
+
+#[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
+mod tests;

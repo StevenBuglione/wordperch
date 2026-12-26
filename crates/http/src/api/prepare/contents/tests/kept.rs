@@ -1,14 +1,14 @@
 use wordperch_content::contents::PageMark;
 use wordperch_intelligence_api::rules::numbers::RULE;
 use wordperch_library_api::catalog::states::States as _;
-use wordperch_reading_api::printed::{Printed as _, Stretch, files_hold_several};
+use wordperch_reading_api::printed::{Printed as _, Stretch, chapters_leave_files};
 
 use super::super::numbers::next;
 use super::{Contents, Prepared, keep, of_edition};
 
 type Printed = <crate::Tested as crate::Services>::ReadingPrinted;
 
-fn numbered(book: &Prepared) -> (String, String) {
+pub(super) fn marked(book: &Prepared, at: &[(usize, usize)], titles: &[&str]) -> (String, String) {
     let mut select = book
         .db
         .prepare("SELECT href FROM reading_resource ORDER BY rowid")
@@ -21,19 +21,28 @@ fn numbered(book: &Prepared) -> (String, String) {
     let [first, second, ..] = hrefs.as_slice() else {
         panic!("the book has two sections")
     };
-    let places = [(first.clone(), 10), (first.clone(), 40), (second.clone(), 5)];
-    let title = |(at, title): (usize, &str)| PageMark {
-        title: title.to_owned(),
+    let files = [first, second];
+    let places: Vec<_> = at.iter().map(|&(file, at)| (files[file].clone(), at)).collect();
+    let title = |(at, title): (usize, &&str)| PageMark {
+        title: (*title).to_owned(),
         parent: None,
         page: Some(at),
     };
-    let marks = ["Chapter 7", "Chapter 8", "Chapter 9"].into_iter().enumerate();
+    let marks = titles.iter().enumerate();
     keep(
         &book.server,
         &book.digest,
         &Contents::paged(&places, marks.map(title).collect()),
     );
     (first.clone(), second.clone())
+}
+
+pub(super) fn numbered(book: &Prepared) -> (String, String) {
+    marked(
+        book,
+        &[(0, 10), (0, 40), (1, 5)],
+        &["Chapter 7", "Chapter 8", "Chapter 9"],
+    )
 }
 
 fn note(book: &Prepared, href: &str) {
@@ -113,7 +122,7 @@ async fn a_book_somebody_is_in_the_middle_of_is_read_without_a_note() {
     let kept = Printed::stretches(&book.db, &asked).unwrap();
     assert_eq!(kept.len(), 1);
     let rows = &kept[&book.edition];
-    assert!(files_hold_several(rows));
+    assert!(chapters_leave_files(rows));
     let begun: Vec<_> = rows.iter().filter(|row| row.starts).collect();
     let shown = |row: &&Stretch| (row.href.clone(), row.offset, row.number, row.title.clone());
     let title = |number: i32| Some(format!("Chapter {number}"));

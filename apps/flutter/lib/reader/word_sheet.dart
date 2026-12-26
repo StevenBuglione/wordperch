@@ -129,7 +129,7 @@ class _WordState extends State<_Word> {
         start: w.range.start,
         end: w.range.end,
         body: w.savedBody(result),
-        chapter: widget.reader.section + 1,
+        chapter: widget.reader.asked(),
         id: const Uuid().v4(),
       );
       if (mounted) done('saved');

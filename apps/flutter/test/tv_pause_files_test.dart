@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/chapter_reading.dart';
+import 'package:wordperch_playground/reader/debrief.dart';
+import 'package:wordperch_playground/reader/focus/turn_stage.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/past_chapter.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/reader/tv/pause/flight.dart';
 import 'package:wordperch_playground/reader/tv/pause/line.dart';
@@ -78,6 +81,19 @@ void main() {
       await body(sofa);
     }, replies: replies);
   });
+
+  void tellPrinted(ReadingSession r) {
+    r.chapters.told = [
+      for (final one in r.printed!.all)
+        {
+          'title': one.title,
+          'number': one.number,
+          'href': r.edition.chapters[one.from.section],
+          'offset': one.from.offset,
+          'listed': true,
+        },
+    ];
+  }
 
   PauseLine line(TvSofa sofa) => sofa.tester.widget(find.byType(PauseLine));
   PauseScene scene(TvSofa sofa) => sofa.tester
@@ -217,6 +233,37 @@ void main() {
   });
 
   for (final way in [ReadingWay.focus, ReadingWay.listen]) {
+    sofa('${way.name}: Look back opens the chapter that ended inside a file', (
+      sofa,
+    ) async {
+      final voice = Voice(sofa.tester), tv = sofa.controls, r = tv.r;
+      tellPrinted(r);
+      final to = r.printed!.all[2].to;
+      expect(to.section, 2);
+      await r.load(2, 0);
+      tv.setMode(way);
+      await sofa.tour.settle();
+      r.seek(r.text.substring(0, to.offset).trimRight().lastIndexOf(' ') + 1);
+      tv.play();
+      for (var i = 0; i < 60 && !r.turns.active; i++) {
+        await sofa.tester.pump(const Duration(milliseconds: 100));
+        if (way == ReadingWay.listen) await voice.done();
+      }
+      await sofa.tester.pump(const Duration(milliseconds: 500));
+      expect(r.turns.turn!.label ?? r.turns.turn!.title, 'Chapter 37');
+      r.seek(to.offset);
+      r.turns.acts!.leave(TurnChoice.review);
+      await sofa.tour.settle(20);
+      expect(
+        sofa.tester.widget<Debrief>(find.byType(Debrief)).chapter.number,
+        36,
+      );
+      r.turns.clear();
+      tv.pause();
+    });
+  }
+
+  for (final way in [ReadingWay.focus, ReadingWay.listen]) {
     sofa('${way.name}: a file that ends inside a chapter shows no card', (
       sofa,
     ) async {
@@ -246,6 +293,9 @@ void main() {
       expect(turn.canLookBack, isFalse);
       expect(find.text('Chapter 36'), findsOneWidget);
       r.turns.clear();
+      tellPrinted(r);
+      final past = r.pastHere!;
+      expect((past.number, past.at?.$1), (35, r.href));
       tv.pause();
     });
   }

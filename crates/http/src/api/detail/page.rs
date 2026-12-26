@@ -64,7 +64,7 @@ pub(in crate::api) struct CinemaBook {
     words_left: Option<i32>,
     words: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    chapter_words_left: Option<i32>,
+    pub(super) chapter_words_left: Option<i32>,
     loan: Option<Borrowed>,
     note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -172,6 +172,16 @@ pub(in crate::api) struct BookSeries {
     books: Vec<ShelfBook>,
 }
 
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub(super) struct PrintedStart {
+    pub(super) title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) number: Option<i32>,
+    pub(super) href: String,
+    pub(super) offset: i32,
+    pub(super) listed: bool,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(in crate::api) struct BookDetail {
@@ -180,6 +190,8 @@ pub(in crate::api) struct BookDetail {
     pub(in crate::api) sections: Vec<SectionInfo>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) contents: Vec<Entry>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) printed_chapters: Vec<PrintedStart>,
     enrichments: Vec<EnrichmentItem>,
     notes: Vec<CinemaNote>,
     pub(in crate::api) about: Option<About>,
@@ -511,6 +523,7 @@ fn load_book_detail<S: Services>(
         can_read,
         sections: Vec::new(),
         contents: Vec::new(),
+        printed_chapters: Vec::new(),
         enrichments: Vec::new(),
         notes: own.iter().map(|n| note_card(n, &book.title)).collect(),
         about: None,

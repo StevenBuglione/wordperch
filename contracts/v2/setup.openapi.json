@@ -6948,7 +6948,14 @@
         "summary": "A chapter's debrief for the reader shown on this TV, up to their confirmed reading.",
         "parameters": [
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}}
+          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}},
+          {
+            "name": "href",
+            "in": "query",
+            "description": "With at, a place inside the chapter. A book whose files hold several chapters is then told by its printed chapter.",
+            "schema": {"type": "string"}
+          },
+          {"name": "at", "in": "query", "description": "The place in the text of href.", "schema": {"type": "integer"}}
         ],
         "responses": {
           "200": {
@@ -8643,7 +8650,14 @@
         "operationId": "getBooksIdDebrief",
         "parameters": [
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}}
+          {"name": "chapter", "in": "query", "required": true, "schema": {"type": "integer"}},
+          {
+            "name": "href",
+            "in": "query",
+            "description": "With at, a place inside the chapter. A book whose files hold several chapters is then told by its printed chapter.",
+            "schema": {"type": "string"}
+          },
+          {"name": "at", "in": "query", "description": "The place in the text of href.", "schema": {"type": "integer"}}
         ],
         "responses": {
           "200": {
@@ -16550,6 +16564,11 @@
             "items": {"$ref": "#/components/schemas/ContentsEntry"},
             "description": "The book's own table of contents, in its order. Absent when the book has none with usable names."
           },
+          "printedChapters": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/PrintedStart"},
+            "description": "Where each chapter the book prints begins, in order. When two listed ones begin in one file, count these and not the sections. Absent when they aren't known yet."
+          },
           "enrichments": {"type": "array", "items": {"$ref": "#/components/schemas/BookEnrichment"}},
           "notes": {"type": "array", "items": {"$ref": "#/components/schemas/HomeNote"}},
           "about": {"oneOf": [{"$ref": "#/components/schemas/BookAbout"}, {"type": "null"}]},
@@ -20998,6 +21017,28 @@
           "confirmation": {
             "type": ["string", "null"],
             "description": "Only for a comparison the reader pays for. The run carries it back once they confirmed its cost; without it nothing is sent (#67)."
+          }
+        }
+      },
+      "PrintedStart": {
+        "type": "object",
+        "required": ["title", "href", "offset", "listed"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 200},
+          "number": {
+            "type": "integer",
+            "description": "The number the book prints. Absent where it prints none, or none that can be trusted.",
+            "minimum": 1
+          },
+          "href": {"type": "string", "description": "The section the chapter begins in."},
+          "offset": {
+            "type": "integer",
+            "description": "Where the chapter begins in the section's text, in UTF-16 units.",
+            "minimum": 0
+          },
+          "listed": {
+            "type": "boolean",
+            "description": "Whether a list of chapters shows it. A cover or a part's own page isn't shown."
           }
         }
       },
