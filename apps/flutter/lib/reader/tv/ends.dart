@@ -60,7 +60,7 @@ class TvEnds {
         stops ||
         way == ReadingWay.focus && r.stretch.finishedChapter() ||
         way != ReadingWay.listen && MediaQuery.accessibleNavigationOf(context);
-    final words = context.words;
+    final words = context.words, past = r.pastHere;
     final turn = last
         ? turnToEnd(words, session, r, book: book.title)
         : turnToNext(words, session, r, pace: _pace(way), waits: waits);
@@ -71,7 +71,7 @@ class TvEnds {
       TurnActs(
         advance: () => last ? Future.value(false) : _next(at, to, way, turn),
         begin: () => _begin(way),
-        leave: _leave,
+        leave: (choice) => _leave(choice, past),
       ),
     );
     unawaited(_findTest(at));
@@ -123,8 +123,8 @@ class TvEnds {
     }
   }
 
-  void _leave(TurnChoice choice) {
-    final past = r.pastHere, round = _round;
+  void _leave(TurnChoice choice, PastChapter? past) {
+    final round = _round;
     switch (choice) {
       case TurnChoice.close:
         stage.clear();
