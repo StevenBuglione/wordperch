@@ -44,7 +44,7 @@ class CouchServerStep extends StatelessWidget {
             step.content,
             if (step.problem case final problem?) ...[
               gap(18),
-              CouchProblem(problem),
+              CouchProblem(problem, calm: step.calm),
             ],
             gap(24),
             _buttons(context),
@@ -91,13 +91,18 @@ class CouchBrand extends StatelessWidget {
 }
 
 class CouchProblem extends StatelessWidget {
-  const CouchProblem(this.message, {super.key});
+  const CouchProblem(this.message, {this.calm = false, super.key});
+  final bool calm;
   final String message;
 
   @override
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
-    child: text(message, 27, color: Theme.of(context).colorScheme.error),
+    child: text(
+      message,
+      27,
+      color: calm ? Tones.of(context).ink : Theme.of(context).colorScheme.error,
+    ),
   );
 }
 

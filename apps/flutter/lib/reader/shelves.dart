@@ -18,6 +18,7 @@ import 'cover_stage.dart';
 import 'device_style.dart';
 import 'front/couch/home.dart';
 import 'front/couch/search.dart' show VisitPassage;
+import 'front/couch/unreached.dart';
 import 'front/home_page.dart';
 import 'home_hero.dart';
 import 'i18n/language.dart';
@@ -78,7 +79,9 @@ class DiscoveryView extends StatelessWidget {
       retry: session.refresh,
       waiting: HomeStatus(session),
       failure: (e) => Arrived(
-        child: e is ApiFailure && (e.libraryRejected || e.unavailable)
+        child: session.api.isDisplay && CouchFailure.silent(e)
+            ? Unreached(session.api, session.refresh)
+            : e is ApiFailure && (e.libraryRejected || e.unavailable)
             ? HomeStatus(session, failed: true, reconnect: e.libraryRejected)
             : Notice(humanError(e), retry: session.refresh),
       ),
