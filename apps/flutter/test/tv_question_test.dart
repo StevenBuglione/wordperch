@@ -171,7 +171,7 @@ void main() {
     });
   });
 
-  testWidgets('the first TV of a reader is in the list once it is there', (
+  testWidgets('a reader’s first TV is listed at once and can ask them', (
     tester,
   ) async {
     final hall = _Hall()..tvs = [];
@@ -193,6 +193,10 @@ void main() {
       hall.tvs = ['Hall TV'];
       await tour.settle(40);
       expect(find.text('Hall TV'), findsOneWidget);
+
+      hall.asks = true;
+      await hears(tour);
+      expect(find.byType(TvTurnPage), findsOneWidget);
     });
   });
 
