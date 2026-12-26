@@ -67,7 +67,7 @@ Use [Conventional Commits and the beta release workflow](releases.md). GitHub Ac
 | Scope | Command |
 | --- | --- |
 | Server, Flutter and unsigned Android build checks | `tools/dev/flutter-gate` |
-| Shared reading, format, OPDS, OpenUI, assistant and plugin vectors in the server's crates | `./tools/verify fixture-parity` |
+| Shared reading, format, OPDS, assistant and plugin vectors in the server's crates | `./tools/verify fixture-parity` |
 | Reader and UI | `tools/dev/flutter-review check` |
 | Browser bundle | `tools/dev/flutter-reader` |
 | Server, contract and Dart client | `tools/dev/rust-gate check` |
