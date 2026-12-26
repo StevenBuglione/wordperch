@@ -60,8 +60,8 @@
     {"type":"index","name":"flyway_schema_history_s_idx","tbl_name":"flyway_schema_history","sql":"CREATE INDEX \"flyway_schema_history_s_idx\" ON \"flyway_schema_history\" (\"success\")"},
     {"type":"index","name":"folder_digest","tbl_name":"folder_entry","sql":"CREATE INDEX folder_digest ON folder_entry(connection_id,digest)"},
     {"type":"index","name":"folder_live_path","tbl_name":"folder_entry","sql":"CREATE UNIQUE INDEX folder_live_path ON folder_entry(connection_id,path) WHERE missing_since IS NULL"},
+    {"type":"index","name":"library_copy_chapter","tbl_name":"library_copy","sql":"CREATE INDEX library_copy_chapter ON library_copy(upstream_chapter, connection_id)"},
     {"type":"index","name":"library_copy_edition_edition","tbl_name":"library_copy_edition","sql":"CREATE INDEX library_copy_edition_edition ON library_copy_edition(edition_id)"},
-    {"type":"index","name":"library_copy_native","tbl_name":"library_copy","sql":"CREATE INDEX library_copy_native ON library_copy(upstream_chapter) WHERE connection_id = 'native-folders'"},
     {"type":"index","name":"library_copy_work","tbl_name":"library_copy","sql":"CREATE INDEX library_copy_work ON library_copy(work_id)"},
     {"type":"index","name":"metadata_job_batch","tbl_name":"metadata_job","sql":"CREATE INDEX metadata_job_batch ON metadata_job (batch_id, created_at)"},
     {"type":"index","name":"metadata_job_queue","tbl_name":"metadata_job","sql":"CREATE INDEX metadata_job_queue ON metadata_job (state, created_at)"},
@@ -589,6 +589,7 @@
     {"version":"140","sha256":"2d42662615e82ea01acc7198cef53ef5e02038ec227ac3a7b4d06221437fa613"},
     {"version":"141","sha256":"f9bb6b46a589a108b96ea4e33102a880e3069b0e5e6b461c4f4c1ddb46617ee5"},
     {"version":"142","sha256":"e5e1f8d05ff41b6cde91b97373de99b5719e2e1f835c5e532660c3f1745c8d27"},
-    {"version":"143","sha256":"8d7ab7d004f519279f1e0715b7005bbdbdebfc29745f5038225d77b25d61614f"}
+    {"version":"143","sha256":"bfb20d3df5f0226bcae25cfbc13b38d2e7bca60cfdbc5f9dab86e9c6690665ad"},
+    {"version":"146","sha256":"320d390264f01ecfa70e93e1d37b2247545333ffc496080d3786a1f50f3530a4"}
   ]
 }
