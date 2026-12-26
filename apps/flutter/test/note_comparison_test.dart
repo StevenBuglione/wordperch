@@ -48,7 +48,7 @@ void main() {
     await body(tour);
   });
 
-  for (final appearance in const ['DARK', 'LIGHT']) {
+  for (final appearance in const ['DARK', 'CONTRAST', 'PAPER']) {
     testWidgets('one colour runs up behind the clock when $appearance', (
       tester,
     ) async {
@@ -62,6 +62,11 @@ void main() {
           }
         }
         expect(colour(const Offset(3, 500)), canvas);
+        expect(
+          canvas.computeLuminance() > .5,
+          appearance == 'PAPER',
+          reason: 'the page is not in $appearance',
+        );
       });
     });
   }
