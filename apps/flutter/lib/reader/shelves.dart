@@ -264,8 +264,9 @@ class BookShelf extends StatefulWidget {
     this.seeAll,
     this.seriesBook,
     this.doubleRow = false,
+    this.fromEdge = false,
   });
-  final bool upNext, flush, linkJackets, authorShelf;
+  final bool fromEdge, upNext, flush, linkJackets, authorShelf;
   final double? searchInset;
   final VoidCallback? seeAll;
   final String? seriesBook;
@@ -380,6 +381,7 @@ class _BookShelf extends State<BookShelf> {
           height,
           book.volumeNumber ?? '${i + 1}',
           selected: selected,
+          fromEdge: widget.fromEdge,
         );
         return Align(
           alignment: AlignmentDirectional.topStart,

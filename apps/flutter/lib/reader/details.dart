@@ -615,6 +615,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           widget.open,
           seeAll: session.offline ? null : showSeries(v),
           seriesBook: v.book.id,
+          fromEdge: true,
         ),
       Builder(
         builder: (context) => Column(
