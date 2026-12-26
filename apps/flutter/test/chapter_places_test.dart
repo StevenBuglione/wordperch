@@ -92,6 +92,23 @@ void main() {
       expect(parts.chapter(words, 1, {'href': 'a', 'start': 500}), 'The Bell');
       expect(parts.chapter(words, 1), 'Chapter 1');
       expect(parts.chapter(words, 9), 'Chapter 9');
+      final printed = BookParts(
+        const [
+          {'href': 'a', 'chapter': 1},
+          {'href': 'b', 'chapter': 2},
+        ],
+        const [
+          {'title': 'Chapter 7. The Bell', 'href': 'a', 'offset': 0},
+          {'title': 'Chapter 8. The Rope', 'href': 'a', 'offset': 400},
+          {'title': 'Chapter 9. The Tide', 'href': 'b', 'offset': 90},
+        ],
+      );
+      expect(
+        printed.chapter(words, 8, {'href': 'b', 'start': 40}),
+        'Chapter 8. The Rope',
+      );
+      expect(printed.chapter(words, 9), 'Chapter 9. The Tide');
+      expect(printed.chapter(words, 2), 'Chapter 2');
     });
   });
 
