@@ -295,6 +295,7 @@ mod tests {
             "wordperch-stump",
             "wikipedia",
             "wordperch-music-files",
+            "wordperch-video-files",
             "wordperch-kavita",
             "s3-storage",
             "wordperch-realtime",
