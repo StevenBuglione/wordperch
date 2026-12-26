@@ -168,3 +168,6 @@ async fn remove_font<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
     .await?;
     Ok(no_content())
 }
+
+#[cfg(test)]
+mod tests;
