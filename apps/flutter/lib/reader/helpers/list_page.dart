@@ -169,7 +169,7 @@ class HelperLine extends StatelessWidget {
                 quote: helper.quote,
               ),
               82,
-              radius: 16,
+              radius: UiCorner.card,
             ),
             Expanded(
               child: Column(

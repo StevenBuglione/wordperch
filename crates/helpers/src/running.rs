@@ -165,16 +165,19 @@ fn refused(db: &Connection, helper: &Helper, settle: &Settle<'_>, day: i64) -> R
     if helper.version != settle.version || helper.state != State::On {
         return Ok(Some(Refused::Changed));
     }
-    let sql = match settle.cause {
-        Cause::Time(due) => {
-            let sql = "SELECT EXISTS(SELECT 1 FROM helper_due WHERE helper_id=? AND rule=? AND nth=? AND next_at=?)";
-            let args = params![helper.id, due.rule, due.nth, due.at];
-            let same: bool = db.query_row_cached(sql, args, |row| row.get(0))?;
-            return Ok((!same).then_some(Refused::Changed));
-        }
-        Cause::Press { .. } => "SELECT count(*) FROM helper_run WHERE helper_id=? AND day=?",
-    };
-    let runs: i64 = db.query_row_cached(sql, params![helper.id, day], |row| row.get(0))?;
+    if let Cause::Time(due) = settle.cause {
+        let same: bool = db.query_row_cached(
+            "SELECT EXISTS(SELECT 1 FROM helper_due WHERE helper_id=? AND rule=? AND nth=? AND next_at=?)",
+            params![helper.id, due.rule, due.nth, due.at],
+            |row| row.get(0),
+        )?;
+        return Ok((!same).then_some(Refused::Changed));
+    }
+    let runs: i64 = db.query_row_cached(
+        "SELECT count(*) FROM helper_run WHERE helper_id=? AND day=?",
+        params![helper.id, day],
+        |row| row.get(0),
+    )?;
     Ok((runs >= limits::RUNS_A_DAY).then_some(Refused::Enough))
 }
 

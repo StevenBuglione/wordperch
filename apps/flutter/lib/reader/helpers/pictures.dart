@@ -134,7 +134,7 @@ class _Line extends StatelessWidget {
           const Spacer(),
           text(
             '“$words”',
-            words.length > 26 ? 19 : 26,
+            (words.length > 26 ? PhoneText.lead : PhoneText.title).size,
             book: true,
             optical: true,
             weight: FontWeight.w500,

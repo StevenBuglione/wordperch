@@ -22,14 +22,13 @@ fn read(row: &Row<'_>) -> rusqlite::Result<Older> {
 }
 
 pub fn newest(db: &Connection, principal: &str, most: usize) -> rusqlite::Result<Vec<Newest>> {
-    let most = i64::try_from(most).unwrap_or(i64::MAX);
-    db.prepare_cached(
+    db.prepare_cached(&format!(
         "SELECT n.book_id, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=n.edition_id AND c.href=n.href
                 AND c.utf16_offset<=n.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), n.quote, n.body, n.created_at
          FROM reader_note n WHERE n.principal_id=? AND n.author IS NULL AND TRIM(n.quote)<>''
-         ORDER BY n.created_at DESC, n.id LIMIT ?",
-    )?
-    .query_map(params![principal, most], |row| {
+         ORDER BY n.created_at DESC, n.id LIMIT {most}"
+    ))?
+    .query_map(params![principal], |row| {
         Ok(Newest {
             book: row.get(0)?,
             chapter: row.get(1)?,

@@ -308,7 +308,6 @@ class _Three extends StatelessWidget {
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 color: Tones.of(context).canvas.withValues(alpha: .5),
-                borderRadius: BorderRadius.circular(3),
               ),
               child: SeatedCover(session, coverOf(books[at]), 120, widest: 84),
             ),
