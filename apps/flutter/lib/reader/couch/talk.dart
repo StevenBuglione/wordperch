@@ -221,7 +221,9 @@ class CouchTalkState extends State<CouchTalk> {
     child: _talk(),
   );
 
-  String? get _problem => chat.error == aiNotOnThisTv ? null : chat.error;
+  String? get _problem => chat.error == aiNotOnThisTv && !chat.mayAsk(widget.session.lentAi)
+      ? null
+      : chat.error;
 
   Widget _talk() => ListenableBuilder(
     listenable: Listenable.merge([
@@ -309,8 +311,11 @@ class CouchTalkState extends State<CouchTalk> {
               padding: EdgeInsets.symmetric(
                 horizontal: chat.canAsk ? 0 : ReadStep.inset,
               ),
-              child: chat.canAsk && !widget.session.lendsAi
-                  ? CouchAiOff(focusNode: _ask)
+              child: chat.canAsk && !chat.mayAsk(widget.session.lentAi)
+                  ? CouchAiOff(
+                      byUse: widget.session.lentAi.any,
+                      focusNode: _ask,
+                    )
                   : chat.canAsk
                   ? CouchAsk(
                       ask,

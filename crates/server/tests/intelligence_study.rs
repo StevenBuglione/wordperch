@@ -205,7 +205,7 @@ impl Library<wordperch_store::Sqlite> for Open {
         Box::pin(async { Ok("The Lantern".to_owned()) })
     }
 
-    fn evidence(&self, _db: &Connection) -> Result<(), Error> {
+    fn evidence(&self, _db: &Connection, _route: &wordperch_intelligence_api::gate::Route) -> Result<(), Error> {
         Ok(())
     }
 }
@@ -221,6 +221,7 @@ fn call() -> Call {
                 charge: "allowance".into(),
                 paid: false,
                 free_terms: false,
+                by_use: false,
                 provider: TaskProvider {
                     id: "account:claude".into(),
                     label: "Claude".into(),

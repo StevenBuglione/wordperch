@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use wordperch_core::db::Db;
 use wordperch_core::utf16;
+use wordperch_providers_api::PAID_BY_USE;
 use wordperch_providers_api::catalog::on_plan;
 pub use wordperch_providers_api::catalog::{CHATGPT_CHOOSES, Model, ModelOption, account_of, shown};
 
@@ -88,6 +89,7 @@ pub struct ModelAccount {
     pub cost_line: String,
     pub privacy_line: String,
     pub free: bool,
+    pub by_use: bool,
     pub models: Vec<Model>,
 }
 
@@ -102,6 +104,7 @@ impl Wire for ModelAccount {
             .put("costLine", self.cost_line.as_str())
             .put("privacyLine", self.privacy_line.as_str())
             .def("free", self.free, !self.free)
+            .def("byUse", self.by_use, !self.by_use)
             .list("models", &self.models, mode)
             .done()
     }
@@ -253,6 +256,7 @@ pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed:
         }
         .into(),
         free: free_only,
+        by_use: option.billing == PAID_BY_USE,
         models,
     }
 }
@@ -295,6 +299,7 @@ pub fn account(option: &ModelOption) -> ModelAccount {
         cost_line: cost_line.to_owned(),
         privacy_line,
         free,
+        by_use: option.billing == PAID_BY_USE,
         models: vec![model],
     }
 }

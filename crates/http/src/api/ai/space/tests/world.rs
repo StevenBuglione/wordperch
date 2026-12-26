@@ -122,7 +122,8 @@ impl World {
             )
             .adding(entry("small", true, &script, Weak::clone(weak)))
             .adding(entry("large", true, &script, Weak::clone(weak)))
-            .adding(entry("strict", false, &script, Weak::clone(weak)));
+            .adding(entry("strict", false, &script, Weak::clone(weak)))
+            .adding(entry("paid", true, &script, Weak::clone(weak)));
             server.ai_accounts = Held::holding(accounts);
             server
         });
