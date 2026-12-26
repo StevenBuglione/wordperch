@@ -143,6 +143,7 @@ pub(super) fn conversation(request: &TaskRequest) -> RouterFormat {
         instruction: instruction(request),
         ask: Some(shown.join("\n\n")),
         schema: None,
+        extras: &[],
         whole: true,
         parse: Box::new(|_| None),
     }

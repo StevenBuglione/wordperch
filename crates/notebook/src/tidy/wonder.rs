@@ -6,6 +6,8 @@ use crate::model::clip;
 
 const LINE: usize = 240;
 
+pub(super) const EXTRAS: [&str; 2] = ["chapter_question", "settled"];
+
 const SETTLED: &str = "- settled: only for a thought under What they thought about earlier chapters that the passages \
 have settled since. question is its number such as w1. text is one plain sentence saying what the book says now. Never \
 say whether they were right or wrong. quote is the exact words that settle it, from a later chapter than the one they \

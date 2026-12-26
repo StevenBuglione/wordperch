@@ -174,7 +174,7 @@ async fn a_reader_who_turned_the_questions_off_is_neither_asked_nor_shown_one() 
     session.chooses(r#"{"askAboutChapters":false}"#);
     session.will(vec![Step::Fill(answer())]);
     session.passes(0).await;
-    assert!(!session.last_request().contains("chapter_question"));
+    assert!(!session.last_request().contains("- chapter_question: "));
     assert_eq!(session.titles().len(), 3, "the notes are written all the same");
     session.chooses("{}");
     assert_eq!(session.question(ANN).await, json!({}), "nothing was kept");
@@ -197,7 +197,7 @@ async fn three_in_a_row_without_an_answer_turn_the_questions_off_until_the_reade
     }
     session.will(vec![Step::Fill(answer())]);
     session.passes(0).await;
-    assert!(!session.last_request().contains("chapter_question"));
+    assert!(!session.last_request().contains("- chapter_question: "));
     assert_eq!(session.setting(), r#"{"askAboutChapters":false}"#);
     session.chooses("{}");
     session.reads_on();
@@ -206,7 +206,69 @@ async fn three_in_a_row_without_an_answer_turn_the_questions_off_until_the_reade
     session.will(vec![Step::Fill(asking)]);
     session.passes(3 * HOUR).await;
     assert_eq!(session.sent(), 2);
-    assert!(session.last_request().contains("chapter_question"));
+    assert!(session.last_request().contains("- chapter_question: "));
     assert_eq!(session.setting(), "{}", "the count began anew");
     assert_eq!(session.question(ANN).await["ask"]["chapter"], 2);
+}
+
+#[tokio::test]
+async fn a_question_left_out_or_unreadable_never_costs_the_notes() {
+    for given in [None, Some(Value::Null), Some(json!("Well?")), Some(json!([1]))] {
+        let session = Session::new();
+        let mut written = answer();
+        if let Some(given) = &given {
+            written["chapter_question"] = given.clone();
+        }
+        session.will(vec![Step::Fill(written)]);
+        session.passes(0).await;
+        assert!(
+            session.last_request().contains("- chapter_question: "),
+            "it was asked for"
+        );
+        assert_eq!(
+            session.titles(),
+            ["Mara", "The ferry bell", "The story so far"],
+            "{given:?}"
+        );
+        assert_eq!(session.question(ANN).await, json!({}), "{given:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_comeback_left_out_or_unreadable_never_costs_the_notes() {
+    for given in [None, Some(Value::Null), Some(json!("w1")), Some(json!([7]))] {
+        let session = Session::new();
+        session.will(vec![Step::Fill(asking())]);
+        session.passes(0).await;
+        let id = session.question(ANN).await["ask"]["id"].as_str().unwrap().to_owned();
+        session.shows(&id).await;
+        assert_eq!(session.posted(ANN, &format!("/{id}"), json!({"choice": 0})).await, 204);
+        session.reads_on();
+        let mut written = answer();
+        written["notes"] = json!([note("The lantern", "idea", "You felt for Mara.", "s1", &[])]);
+        if let Some(given) = &given {
+            written["settled"] = given.clone();
+        }
+        session.will(vec![Step::Fill(written)]);
+        session.passes(3 * HOUR).await;
+        assert!(session.last_request().contains("w1 (chapter 1)"), "it was asked for");
+        assert!(session.titles().contains(&"The lantern".to_owned()), "{given:?}");
+        assert_eq!(session.question(ANN).await, json!({}), "{given:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_good_question_does_not_save_bad_notes() {
+    for bad in [None, Some(Value::Null), Some(json!("Mara walks."))] {
+        let session = Session::new();
+        let mut written = asking();
+        match &bad {
+            Some(bad) => written["notes"] = bad.clone(),
+            None => drop(written.as_object_mut().unwrap().remove("notes")),
+        }
+        session.will(vec![Step::Fill(written)]);
+        session.passes(0).await;
+        assert_eq!(session.titles(), Vec::<String>::new(), "{bad:?}");
+        assert_eq!(session.question(ANN).await, json!({}), "{bad:?}");
+    }
 }
