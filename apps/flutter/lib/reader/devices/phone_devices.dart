@@ -15,8 +15,11 @@ import '../library_session.dart';
 import '../settings/fresh.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
+import '../settings/pane.dart';
 import '../settings/phone_disclosure.dart';
 import '../settings/phone_rows.dart';
+import '../wide/settings_devices.dart';
+import '../wide/settings_sheet.dart';
 import 'approval_prompt.dart';
 import 'connect_phone.dart';
 import 'connect_tv.dart';
@@ -95,7 +98,7 @@ class _PhoneDevices extends State<PhoneDevices> {
   }
 
   Future<void> connect([String? code]) async {
-    final connected = await openPreference<bool>(
+    final connected = await openSettingsForm<bool>(
       context,
       ConnectTvPage(widget.session.api, code: code),
     );
@@ -103,6 +106,10 @@ class _PhoneDevices extends State<PhoneDevices> {
     refresh();
     _awaitTv();
   }
+
+  void connectPhone() => unawaited(
+    openSettingsForm<void>(context, ConnectPhonePage(widget.session.api)),
+  );
 
   Future<void> open(SignedInDevice device) async {
     await openPreference<void>(context, PhoneDevice(widget.session, device));
@@ -207,6 +214,17 @@ class _PhoneDevices extends State<PhoneDevices> {
         devices,
         (all) {
           final found = DeviceGroups(all.devices, DateTime.now());
+          if (SettingsPane.holds(context)) {
+            return WideDevices(found, (
+              open: (device) => unawaited(open(device)),
+              connectPhone: connectPhone,
+              connectTv: () => unawaited(connect()),
+              leaveUnused: (unused) => unawaited(signOutUnused(unused)),
+              leaveOthers: () => unawaited(
+                signOutOthers(withPassword: all.passwordToSignOutOthers),
+              ),
+            ), busy: busy);
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -215,15 +233,7 @@ class _PhoneDevices extends State<PhoneDevices> {
               PhoneGroup(
                 [
                   for (final device in found.handhelds) row(device),
-                  adding(
-                    w.devicesConnectPhone,
-                    () => unawaited(
-                      openPreference<void>(
-                        context,
-                        ConnectPhonePage(widget.session.api),
-                      ),
-                    ),
-                  ),
+                  adding(w.devicesConnectPhone, connectPhone),
                 ],
                 title: w.devicesHandhelds,
                 indent: 60,

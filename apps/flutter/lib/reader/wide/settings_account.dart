@@ -2,12 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/access.dart';
 import '../../data/api.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/settings_map.dart';
 import '../../kit.dart';
-import '../../ui/reader_sheet.dart';
 import '../../ui/wp_symbol.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -20,8 +18,8 @@ import '../server/settings_list.dart';
 import '../settings/choose_password.dart';
 import '../settings/heading.dart';
 import '../settings/pane.dart';
-import '../settings/route.dart';
 import 'settings_pill.dart';
+import 'settings_sheet.dart';
 
 typedef AccountSteps = ({
   VoidCallback finish,
@@ -36,20 +34,6 @@ class WideAccount extends StatelessWidget {
   final LibrarySession session;
   final String kind;
   final AccountSteps steps;
-
-  static const _formWidth = 480.0, _formHeight = 640.0;
-
-  Future<void> _password(BuildContext context, Access access, String name) =>
-      showReaderSheet<void>(
-        context: context,
-        rounded: true,
-        backgroundColor: preferenceBackground(context, sheet: true),
-        constraints: const BoxConstraints(
-          maxWidth: _formWidth,
-          maxHeight: _formHeight,
-        ),
-        builder: (_) => ChoosePasswordPage(access, name),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +50,13 @@ class WideAccount extends StatelessWidget {
           detail: w.wideAccountPasswordNote,
           leading: const LiveTile(ServerPlace.signIn),
           () => unawaited(
-            _password(context, session.access, reader.username ?? reader.name),
+            openSettingsForm<void>(
+              context,
+              ChoosePasswordPage(
+                session.access,
+                reader.username ?? reader.name,
+              ),
+            ),
           ),
         ),
       if (account && WordPerchAccounts(session.api).passkeys)

@@ -9254,5 +9254,57 @@
   "wideAdminOffer": {
     "en": "Open without a code next time",
     "es": "Abrir sin código la próxima vez"
+  },
+  "wideAiAllAccounts": {
+    "en": "All AI accounts",
+    "es": "Todas las cuentas de IA"
+  },
+  "wideVoiceChoose": {
+    "en": "Choose a voice",
+    "es": "Elegir una voz"
+  },
+  "wideModelPicked": {
+    "en": "%1$s, picked for you",
+    "es": "%1$s, elegido para ti"
+  },
+  "wideNewsBook": {
+    "en": "The Harbour Lamps is in your library",
+    "es": "Las lámparas del puerto está en tu biblioteca"
+  },
+  "wideNewsGuide": {
+    "en": "The guide to The Harbour Lamps is ready",
+    "es": "La guía de Las lámparas del puerto está lista"
+  },
+  "wideNewsReply": {
+    "en": "I added the book you asked for",
+    "es": "He añadido el libro que pediste"
+  },
+  "wideNewsReminder": {
+    "en": "Time for a few pages?",
+    "es": "¿Lees unas páginas?"
+  },
+  "wideLibrariesNote": {
+    "en": "Where your books come from",
+    "es": "De dónde vienen tus libros"
+  },
+  "wideKavitaNote": {
+    "en": "Sign in to see your Kavita books here",
+    "es": "Entra para ver aquí tus libros de Kavita"
+  },
+  "wideAppsNote": {
+    "en": "Read your books in another app",
+    "es": "Lee tus libros en otra aplicación"
+  },
+  "widePluginsNote": {
+    "en": "What plugins may see of yours",
+    "es": "Qué pueden ver de ti los complementos"
+  },
+  "wideSavedSize": {
+    "en": "%1$s on this device",
+    "es": "%1$s en este dispositivo"
+  },
+  "wideSavedNone": {
+    "en": "None on this device yet",
+    "es": "Ninguno en este dispositivo todavía"
   }
 }
