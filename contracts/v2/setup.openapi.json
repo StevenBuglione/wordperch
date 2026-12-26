@@ -12314,7 +12314,7 @@
       ],
       "get": {
         "operationId": "getMeBookMusic",
-        "description": "The music this reader chose for a book and its chapters.",
+        "description": "The music this reader chose for a book and its chapters. An audiobook's own ID names the recording, which has its own choices.",
         "parameters": [
           {
             "name": "edition",
@@ -17492,7 +17492,13 @@
       "ChapterMusic": {
         "type": "object",
         "required": ["href", "music"],
-        "properties": {"href": {"type": "string"}, "music": {"$ref": "#/components/schemas/MusicChoice"}}
+        "properties": {
+          "href": {
+            "type": "string",
+            "description": "A chapter of the edition, or heard:0, heard:1 and so on in an audiobook"
+          },
+          "music": {"$ref": "#/components/schemas/MusicChoice"}
+        }
       },
       "ChapterPeople": {
         "type": "object",

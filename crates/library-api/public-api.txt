@@ -603,6 +603,7 @@ tidy::trait Tidy< D : Db >
 tidy::trait Tidy< D : Db >::fn decide (db : & D :: Conn , suggestion : & Suggestion , decision : Decision , now : i64) -> Result < () , D :: Failure >
 tidy::trait Tidy< D : Db >::fn look (db : & D :: Conn , active : & str , recorded : & [Recorded]) -> Result < Tidied , D :: Failure >
 tidy::trait Tidy< D : Db >::fn namesakes (db : & D :: Conn , active : & str , recorded : & [Recorded]) -> Result < Vec < Namesakes > , D :: Failure >
+tidy::trait Tidy< D : Db >::fn shown_to (db : & D :: Conn , library : & Place , readers : Vec < String >) -> Result < Option < Vec < String > > , D :: Failure >
 tidy::trait Tidy< D : Db >::fn undo (db : & D :: Conn , step : & str) -> Result < bool , D :: Failure >
 works::# [derive (Debug , Clone , Serialize)] pub struct MatchBook { pub work : String , pub title : String , pub library : String , pub writers : Vec < String > , # [serde (skip_serializing_if = "std::ops::Not::not")] pub recording : bool , }
 works::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct AutoLink { pub work : String , pub copy : String , pub title : String , pub library : String , pub joined : String , pub link : String , pub linked_at : i64 , }

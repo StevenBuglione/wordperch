@@ -136,7 +136,7 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "what an admin decided about names that are there twice",
         since: super::TIDIED_UP,
-        sql: Sql::Same("SELECT * FROM tidy_step ORDER BY id"),
+        sql: Sql::Same("SELECT id,about,outcome,name,names,at FROM tidy_step ORDER BY id"),
     },
     Fact {
         name: "the names that are shown as another",

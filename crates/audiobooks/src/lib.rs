@@ -11,7 +11,9 @@ mod shelf;
 use std::path::PathBuf;
 
 use rusqlite::{Connection, Transaction};
-use wordperch_audiobooks_api::{Asked, Audiobook, Listed, NewMusic, NewPlace, Page, Report, Saved, Stored, StoredPart, Told};
+use wordperch_audiobooks_api::{
+    Asked, Audiobook, Listed, NewMusic, NewPlace, Page, Report, Saved, Stored, StoredPart, Told,
+};
 use wordperch_folders_api::audio::Audio;
 use wordperch_folders_api::{Job, Shelved};
 use wordperch_reading_api::music::Chosen;

@@ -1,6 +1,7 @@
 # [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub struct Report { pub found : usize , pub read : usize , pub remaining : usize , pub changed : bool , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Guard < 'a > { Revision { expected : i32 , operation : & 'a str } , Shown { expected : Option < i32 > } , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum State { Ready , Protected , Unreadable , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct NewMusic < 'a > { pub choice : Option < Option < & 'a Choice > > , pub chapters : Option < & 'a [String] > , pub on : Option < bool > , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct NewPlace < 'a > { pub version : & 'a str , pub part : u32 , pub at_ms : i64 , pub device : Option < & 'a str > , pub guard : Guard < 'a > , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Page { pub offset : u32 , pub limit : u32 , }
 # [derive (Debug , Clone , Copy)] pub struct Asked < 'a > { pub reader : & 'a str , pub libraries : & 'a [String] , }
@@ -13,16 +14,18 @@
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Stored { pub connection : String , pub path : String , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct StoredPart { pub file : Stored , pub stamp : String , pub format : String , }
 contract::fn a_fresh_database_has_no_audiobooks < D : Db , T : Audiobooks < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
-contract::fn an_unknown_audiobook_keeps_no_place < D : Db , T : Audiobooks < D > > (tx : & D :: Tx < '_ >) -> Result < () , String > where D :: Failure : Debug ,
+contract::fn an_unknown_audiobook_keeps_nothing < D : Db , T : Audiobooks < D > > (tx : & D :: Tx < '_ >) -> Result < () , String > where D :: Failure : Debug ,
 impl State::const fn word (self) -> & 'static str
 impl State::fn of (word : & str) -> Option < Self >
 macro audiobooks_contract
 pub type Told = Option < Vec < Option < Recording > > > ;
 trait Audiobooks< D : Db >
 trait Audiobooks< D : Db >::fn audiobook (db : & D :: Conn , asked : Asked < '_ > , id : & str) -> Result < Option < Audiobook > , D :: Failure >
+trait Audiobooks< D : Db >::fn choose_music (tx : & D :: Tx < '_ > , asked : Asked < '_ > , id : & str , new : NewMusic < '_ > , now : i64 ,) -> Result < Option < Chosen > , D :: Failure >
 trait Audiobooks< D : Db >::fn cover (db : & D :: Conn , asked : Asked < '_ > , id : & str) -> Result < Option < Stored > , D :: Failure >
 trait Audiobooks< D : Db >::fn is_one (db : & D :: Conn , id : & str) -> Result < bool , D :: Error >
 trait Audiobooks< D : Db >::fn list (db : & D :: Conn , asked : Asked < '_ > , page : Page) -> Result < (Vec < Listed > , u32) , D :: Failure >
+trait Audiobooks< D : Db >::fn music (db : & D :: Conn , asked : Asked < '_ > , id : & str) -> Result < Option < Chosen > , D :: Failure >
 trait Audiobooks< D : Db >::fn part (db : & D :: Conn , asked : Asked < '_ > , id : & str , part : u32) -> Result < Option < StoredPart > , D :: Failure >
 trait Audiobooks< D : Db >::fn save (tx : & D :: Tx < '_ > , asked : Asked < '_ > , id : & str , place : NewPlace < '_ > , now : i64) -> Result < Saved , D :: Failure >
 trait Audiobooks< D : Db >::fn scan < F : Audio < D > > (store : & D :: Store , job : Job < '_ > , read : impl Fn (Vec < PathBuf >) -> Told , budget : usize , now : i64 ,) -> Result < Report , D :: Failure >

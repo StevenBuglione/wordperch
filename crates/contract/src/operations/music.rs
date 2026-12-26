@@ -426,7 +426,9 @@ pub(super) const PATHS: &[PathItem] = &[
                 method: Method::Get,
                 id: "getMeBookMusic",
                 summary: None,
-                description: Some("The music this reader chose for a book and its chapters. An audiobook's own ID names the recording, which has its own choices."),
+                description: Some(
+                    "The music this reader chose for a book and its chapters. An audiobook's own ID names the recording, which has its own choices.",
+                ),
                 needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[EDITION],
                 body: None,
