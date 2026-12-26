@@ -87,7 +87,7 @@ An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-book
 
 ## One author or series that is there twice
 
-`GET /api/v2/admin/tidy` lists authors and series that look like one but are listed as two or more, with the reason for each. Nothing is joined until an admin says so. The request needs administration to be open.
+`GET /api/v2/admin/tidy` lists authors and series that look like one but are listed as two or more, with the reason for each. Except for the case below, nothing is joined until an admin says so. The request needs administration to be open.
 
 - `POST /api/v2/admin/tidy/join` joins what one or several suggestions name. If the library changed since the list was read, nothing is joined and the answer is `suggestion_changed`.
 - `POST /api/v2/admin/tidy/suggestions/{id}/apart` keeps the sides apart, so they are never suggested again.
@@ -98,6 +98,23 @@ An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-book
 - Someone who can't see the library of the name that stays keeps the name they know.
 - Private books are never part of a suggestion, but a join also counts for them on their owner's pages.
 - Two people a source knows as different are never suggested. A source that knows both as one person is a reason to join them.
+
+### An author a folder library also has
+
+If a [folder library](folder-library.md) names an author who is already there, the two become one by themselves after a scan or a sync. All of this has to be true:
+
+- Exactly two authors have the same letters, whatever their case, spaces, dots and accents. With three or more, the question stays in Tidy up.
+- At least one of them is in a folder library.
+- Every library in which either has a book is open to the same readers. A library with a reader limit, or one that a member can't see, keeps the two apart.
+- Neither is known only from someone's private book.
+
+For a connected library, "open to the same readers" is what it showed each reader at their last sync, kept in `catalog_sync.libraries`. After an upgrade nothing is joined until everyone has synced once.
+
+Such a join is listed in Tidy up like any other (`tidy_step.itself`). Taking it back keeps the two apart for good, also at the next scan.
+
+### A text and a recording of one book
+
+Tidy up also asks "Same book?" about works that look alike, with both covers, from `GET /api/v2/admin/works/matches`. See [audiobooks](audiobooks.md#among-the-books).
 
 ## Backups
 

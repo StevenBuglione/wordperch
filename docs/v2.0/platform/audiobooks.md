@@ -1,8 +1,19 @@
 # Audiobooks
 
-The server finds the audiobooks in a [folder library](folder-library.md), lists them for the readers who may open that library, sends their files to a phone, a browser or a paired TV, and keeps each reader's place. This is part of [#127](https://github.com/StevenBuglione/wordperch/issues/127). The app's player is [described below](#the-player). No screen opens it yet.
+The server finds the audiobooks in a [folder library](folder-library.md), lists them for the readers who may open that library, sends their files to a phone, a browser or a paired TV, and keeps each reader's place. This is part of [#127](https://github.com/StevenBuglione/wordperch/issues/127). The app's player is [described below](#the-player).
 
-An audiobook and an ebook of the same work are two separate entries, even in one folder. Nothing here pairs them, compares their chapters or chooses a narrator. The tables allow several recordings of one audiobook, so that can be decided later without moving anything.
+## Among the books
+
+An audiobook is a book. It stands in the library, search, collections and on the pages of its author and series, and it is on Home while the reader is in it. Its square cover is shown whole. Small covers in lists have a headphones sign. Large ones don't, because the play button, "Read by" and the time say it already. **Listening** shows only books that can be heard. The numbers of a recording are its own: "2 h 10 min left" is counted from the reader's place in it.
+
+A book has a `recording` in the API when the reader may open one. `alone` says that there is no text of it. Opening such a book shows its page with **Listen**, the length, the narrator and the chapters. With both, opening the book goes to the text and Listen plays the recording.
+
+The server puts a recording and a text together only by an ISBN that both name, or when an admin says so. It never guesses from a title. An admin meets the question in two places:
+
+- **Tidy up** asks "Same book?" and shows both covers side by side. The answer can be taken back there.
+- The menu on the recording's own page has **Add to the book I have…**.
+
+Several recordings of one audiobook have a place in the tables, but nobody can choose between them yet.
 
 ## Which files
 
@@ -63,11 +74,15 @@ If another device is more than 30 seconds further on, the player says which devi
 
 If the server answers `audiobook_changed`, the player loads the file list again. If the file being played is still in the same position, it goes on without a break. If it moved, it is loaded again at the same second. If it is gone, the player goes to the server's place.
 
-On Android the book is shown in the notification area while it plays, on an iPhone on the lock screen. The page has to ask for that with `showOutside`.
+On Android the book is shown in the notification area while it plays, on an iPhone on the lock screen. `playBook` asks for that with `showOutside` when it opens the book.
 
-Choosing music for an audiobook isn't possible yet, because the music choices belong to an open ebook.
+After going to another device's place, `goBack` returns to the place the reader left and saves it.
 
 ## Music under an audiobook
+
+The music button and its choices are the ones in Listen. `ReadingMusic` plays under a `ScoredBook`, which is either a text being read or a recording. Music gets quieter while the voice speaks. One notification answers for both: pausing there quiets the music, and playing brings back what was on.
+
+What a reader chooses for a recording belongs to the recording and not to the text of the same book. The [music routes](background-music.md) take the audiobook's ID in place of the book's, and its chapters are named `heard:0`, `heard:1` and so on. The choices are kept in `audiobook_music` and `audiobook_music_on`. If a changed file leaves a recording with fewer chapters, a choice for a chapter it no longer has is ignored.
 
 `python3 tests/integration/flutter_two_sounds.py` plays a generated book and generated music at once in the reader's own audio player and checks that both advance and that stopping one leaves the other playing. It also starts a second file partway in at triple speed. On 25 December 2026 it passed in Chromium 156, WebKit 27.2 on Linux, the Android phone and TV emulators, and the iPhone simulator. It has not run on a real iPhone or a real TV. WebKit on Linux needs GStreamer's base and good plugins on `GST_PLUGIN_SYSTEM_PATH_1_0`.
 
@@ -75,6 +90,6 @@ Choosing music for an audiobook isn't possible yet, because the music choices be
 
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
-- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recording_test.dart` in `apps/flutter`.
+- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart` in `apps/flutter`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
 - The test files are generated tones: see [the fixtures](../../../tests/fixtures/README.md).

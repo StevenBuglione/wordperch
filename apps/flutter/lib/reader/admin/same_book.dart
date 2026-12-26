@@ -115,10 +115,14 @@ class _Side extends StatelessWidget {
         children: [
           MatchCover(api, book, slot),
           const SizedBox(height: 9),
-          line(book.title, 16, tones.ink, head: true),
+          line(book.title, PhoneText.body.size, tones.ink, head: true),
           if (book.writers case final writers? when writers.isNotEmpty)
-            line(writers.join(', '), 14, tones.secondary),
-          line(_kind(context.words, book), 14, tones.secondary),
+            line(writers.join(', '), PhoneText.second.size, tones.secondary),
+          line(
+            _kind(context.words, book),
+            PhoneText.second.size,
+            tones.secondary,
+          ),
         ],
       ),
     );

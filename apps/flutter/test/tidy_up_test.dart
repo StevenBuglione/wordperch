@@ -216,14 +216,6 @@ void main() {
   testWidgets('a book and a recording of it are asked about and undone', (
     tester,
   ) async {
-    Json side(String id, {bool recording = false}) => {
-      'work': id,
-      'title': 'The Salt Road',
-      'library': recording ? 'Audiobooks' : 'Books',
-      'writers': ['Mae Linden'],
-      if (recording) 'recording': true,
-    };
-    final a = side('t'), b = side('r', recording: true);
     final asked = <String>[];
     var decision = '';
     http.Response? answer(http.BaseRequest request) {
@@ -242,16 +234,10 @@ void main() {
       }
       return _Server._said({
         'suggestions': [
-          if (decision.isEmpty)
-            {
-              'a': a,
-              'b': b,
-              'reason': 'title_and_author',
-              'sameLibrary': false,
-            },
+          if (decision.isEmpty) saltRoads,
           {
-            'a': side('x'),
-            'b': side('y'),
+            'a': matchSide('x'),
+            'b': matchSide('y'),
             'reason': 'title',
             'sameLibrary': true,
           },
@@ -259,7 +245,12 @@ void main() {
         'links': <Object>[],
         'decisions': [
           if (decision.isNotEmpty)
-            {'a': a, 'b': b, 'decision': decision, 'decidedAt': 1700000000},
+            {
+              'a': saltRoads['a'],
+              'b': saltRoads['b'],
+              'decision': decision,
+              'decidedAt': 1700000000,
+            },
         ],
       }, 200);
     }

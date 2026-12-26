@@ -208,6 +208,7 @@ void main() {
       expect(find.bySemanticsLabel('Listening, 1 book'), findsOne);
       await tour.tap('Listening');
       final grid = find.byType(CoverGrid);
+      expect(find.bySemanticsLabel('Tide 1, Audiobook'), findsOne);
       expect(
         find.descendant(of: grid, matching: find.byType(HeardMark)),
         findsOne,

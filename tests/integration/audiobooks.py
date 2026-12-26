@@ -1,4 +1,4 @@
-"""An audiobook in a folder library against a real server and its content helper: found, listed, streamed to a reader and
+"""An audiobook in a folder library against a real server and its content helper: found, shelved, listed, streamed to a reader and
 a paired TV, and one place between them (#127). The sound is generated tones.
 
     python3 tests/integration/audiobooks.py            # the server alone
@@ -65,6 +65,11 @@ def check(wp, invite, owner, state):
     assert single["audiobook"]["authors"] == ["A. Writer"] and single["audiobook"]["narrator"] == "N. Reader"
     assert [chapter["title"] for chapter in double["chapters"]] == names * 2, double
 
+    shelf, _ = wp.request("books?status=listening", session=alex)
+    among = {book["recording"]["id"]: book for book in shelf["books"]}
+    assert set(among) == {book["id"] for book in listed["audiobooks"]}, shelf
+    assert all(book["recording"]["alone"] for book in among.values()) and shelf["counts"]["listening"] == 3, shelf
+
     tv = Tv(wp, alex, "Living room", None, None)
     here = "me/audiobooks/" + single["audiobook"]["id"]
     cover, _ = wp.request(here + "/cover?size=320", session=alex, binary=True)
@@ -89,13 +94,21 @@ def check(wp, invite, owner, state):
     late, _ = wp.request(here + "/place", method="PUT", session=alex, body=place, extra_headers=headers, status=412)
     assert late["code"] == "checkpoint_changed" and late["current"] == moved["place"], late
 
+    ongoing = wp.request("home", session=alex)[0]
+    assert ongoing["featured"]["recording"]["id"] == single["audiobook"]["id"], ongoing
+    own = "me/books/" + single["audiobook"]["id"] + "/music"
+    quiet = {"on": True, "set": "none", "edition": single["audiobook"]["id"], "chapters": ["heard:1"]}
+    kept, _ = wp.request(own, method="PUT", session=alex, body=quiet)
+    assert kept["on"] and [one["href"] for one in kept["chapters"]] == ["heard:1"], kept
+    assert wp.request("display/" + own, session=tv.session)[0] == kept
+
     (home / "The Tide Book.m4b").rename(home / "Renamed.m4b")
     wp.request(folder + "/scan", session=owner, body={})
     again, _ = wp.request(here, session=alex)
     assert again["audiobook"]["place"]["atMs"] == 9600, again
     if "--player" in sys.argv[1:]:
         play(wp, double["audiobook"]["id"], profile["id"], alex, tv.session)
-    print("Audiobooks: found, listed, streamed and kept in place across a phone and a TV")
+    print("Audiobooks: found, shelved, listed, streamed and kept in place across a phone and a TV")
 
 
 if __name__ == "__main__":
