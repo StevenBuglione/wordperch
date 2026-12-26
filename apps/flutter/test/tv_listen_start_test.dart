@@ -5,6 +5,7 @@ import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/listen_tv.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
+import 'package:wordperch_playground/reader/tv/playing.dart';
 
 import 'support/phone_tour.dart';
 import 'support/tv_line.dart';
@@ -122,6 +123,24 @@ void main() {
     await say('play');
     reads(sofa);
   });
+
+  for (final (way, spoken) in [('listen', true), ('focus', false)]) {
+    asked('$way from the phone brings back the book in the corner', (
+      sofa,
+      say,
+    ) async {
+      await sofa.open();
+      sofa.controls.startListening();
+      await sofa.tour.settle();
+      await home(sofa);
+      expect(find.byType(TvPlaying), findsOneWidget);
+      await say('open:test:$way');
+      expect(find.byType(ReadingPage), findsOneWidget);
+      expect(find.byType(TvPlaying), findsNothing);
+      expect(sofa.controls.way.name, way);
+      expect(sofa.controls.playing, spoken);
+    });
+  }
 
   asked('Listen from the phone speaks in a book that lies open', (
     sofa,

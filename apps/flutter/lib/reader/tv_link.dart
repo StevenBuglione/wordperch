@@ -452,7 +452,9 @@ class TvLink {
 
   Future<void> _open(String id, ReadingWay? way) async {
     final here = controls.value;
-    if (here == null || here.now.book != id) return open(id, way);
+    if (here == null || here.now.book != id || current == null) {
+      return open(id, way);
+    }
     await _catchUp(here.r);
     if (way != null) here.turnTo(way);
   }
