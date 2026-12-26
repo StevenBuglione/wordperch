@@ -345,6 +345,8 @@ file from any byte without holding it in the plugin's memory. There is no comman
   the TV's panel.
 - `tests/integration/flutter_music.py` runs the app's own code against a real server: it gets the plugin and
   adds a folder as the owner, picks an album, plays it and compares every byte with the file, then loses access.
+- `tests/integration/flutter_music_browser.py` moves the song's place and the volume in Chromium and WebKit the way a
+  screen reader does, listens to the browser's own player, and reads the volume again after a reload. It is run by hand.
 - `tests/integration/music_files_upgrade.py` moves an installation from the last server with built-in music to this one,
   with both real servers. It is run by hand.
 - `tests/integration/flutter_music_apple.py` plays generated tones in an iPhone simulator, from the same server through a
