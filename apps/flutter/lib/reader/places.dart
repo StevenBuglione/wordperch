@@ -7,6 +7,7 @@ import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'chapter_name.dart';
 import 'components.dart';
+import 'contents/chapter_rows.dart';
 import 'contents/sheet.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
@@ -178,30 +179,28 @@ class _ContentsState extends State<_Contents> {
             ),
           ),
         if (!saved)
-          for (var i = 0; i < chapters.length; i++)
+          for (final row in chapterListings(context.words, r))
             PanelRow(
               ListTile(
-                title: Text('Chapter ${i + 1}'),
-                subtitle: switch (r.look.pace.section(
-                  r.sections.where((s) => s['href'] == chapters[i]).firstOrNull,
-                )) {
+                title: Text(row.title),
+                subtitle: switch (row.minutes) {
                   final int n => Text('$n min'),
                   null => null,
                 },
-                selected: i == r.section,
-                autofocus: displayOf(context).couch && i == r.section,
-                trailing: r.completed.contains(chapters[i])
+                selected: row.current,
+                autofocus: displayOf(context).couch && row.current,
+                trailing: row.done
                     ? WpGlyph(
                         Icons.check_circle_outline,
                         semanticLabel: context.words.libraryBookCompleted,
                       )
-                    : i == r.section
+                    : row.current
                     ? WpGlyph(
                         Icons.check,
                         semanticLabel: context.words.clientCurrentChapter,
                       )
                     : null,
-                onTap: () => Navigator.pop(context, (i, 0)),
+                onTap: () => Navigator.pop(context, (row.section, row.offset)),
               ),
             )
         else

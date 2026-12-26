@@ -8,6 +8,7 @@ import '../ui/reader_segments.dart';
 import '../ui/reader_sheet.dart';
 import '../ui/wp_glyph.dart';
 import 'chapter_name.dart';
+import 'contents/chapter_rows.dart';
 import 'i18n/language.dart';
 import 'page_toned.dart';
 import 'place_store.dart';
@@ -85,15 +86,21 @@ class _ReadingIndexState extends State<ReadingIndex> {
     restore(scroll, extent);
   }
 
+  int get _here => math.max(
+    0,
+    chapterListings(
+      context.words,
+      widget.reader,
+    ).indexWhere((row) => row.current),
+  );
+
   void restore(ScrollController scroll, double extent) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !scroll.hasClients) return;
       final pos = scroll.position;
       final target = saved
           ? markOffset ?? 0.0
-          : chapterOffset ??
-                (widget.reader.section + .5) * extent -
-                    pos.viewportDimension / 2;
+          : chapterOffset ?? (_here + .5) * extent - pos.viewportDimension / 2;
       scroll.jumpTo(target.clamp(0.0, pos.maxScrollExtent));
     });
   }
@@ -108,12 +115,10 @@ class _ReadingIndexState extends State<ReadingIndex> {
     final rowHeight = math.max(54.0, scale * 1.35 + 24);
     final d = displayOf(context);
     final short = d.h < 540;
-    final tall = short || scale > 22 || r.edition.chapters.length > 6;
+    final count = r.printed?.all.length ?? r.edition.chapters.length;
+    final tall = short || scale > 22 || count > 6;
     final natural =
-        (180 +
-            rowHeight * r.edition.chapters.length +
-            MediaQuery.paddingOf(context).bottom) /
-        d.h;
+        (180 + rowHeight * count + MediaQuery.paddingOf(context).bottom) / d.h;
     final portrait = d.portraitTablet && !short;
     final start = portrait
         ? natural.clamp(.32, .89)
@@ -285,25 +290,22 @@ class _Chapters extends StatelessWidget {
       size: 18,
       color: tones.secondary,
     );
-    final chapters = reader.edition.chapters;
-    final lookup = {
-      for (final section in reader.sections) section['href']: section,
-    };
+    final rows = chapterListings(w, reader);
+    final here = rows.indexWhere((row) => row.current);
     return SliverFixedExtentList.builder(
       itemExtent: extent,
-      itemCount: chapters.length,
+      itemCount: rows.length,
       itemBuilder: (context, i) {
-        final href = chapters[i];
-        final section = lookup[href];
-        final raw = section?['title'];
-        final title = raw is String && raw.trim().isNotEmpty
-            ? raw.trim()
-            : w.libraryChapter(i + 1);
-        final minutes = reader.listening
-            ? null
-            : reader.look.pace.section(section);
-        final current = i == reader.section;
-        final complete = reader.completed.contains(href);
+        final row = rows[i];
+        final (
+          :title,
+          :current,
+          done: complete,
+          section: _,
+          offset: _,
+          minutes: _,
+        ) = row;
+        final minutes = reader.listening ? null : row.minutes;
         final time = minutes == null ? '' : w.libraryMinutesShort(minutes);
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -316,7 +318,7 @@ class _Chapters extends StatelessWidget {
                 if (complete) w.libraryBookCompleted,
                 if (time.isNotEmpty) time,
               ].join(', '),
-              () => select((i, 0)),
+              () => select((row.section, row.offset)),
               Container(
                 decoration: current
                     ? pane(
@@ -327,10 +329,7 @@ class _Chapters extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    border:
-                        i == chapters.length - 1 ||
-                            current ||
-                            i + 1 == reader.section
+                    border: i == rows.length - 1 || current || i + 1 == here
                         ? null
                         : Border(
                             bottom: BorderSide(
