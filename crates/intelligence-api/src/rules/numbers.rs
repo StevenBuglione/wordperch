@@ -196,6 +196,14 @@ fn piece(passage: &Passage, from: usize, to: usize) -> Option<Passage> {
 }
 
 pub(super) fn in_paragraphs(limit: &Scope) -> Scope {
+    in_pieces(limit, SPACE)
+}
+
+pub(super) fn in_stored_parts(limit: &Scope) -> Scope {
+    in_pieces(limit, LINE)
+}
+
+fn in_pieces(limit: &Scope, between: u16) -> Scope {
     let mut whole: Vec<Passage> = Vec::new();
     for passage in &limit.passages {
         let gap = |last: &Passage| {
@@ -204,7 +212,7 @@ pub(super) fn in_paragraphs(limit: &Scope) -> Scope {
         };
         let last = whole.last_mut().filter(|last| last.href == passage.href);
         if let Some((last, gap)) = last.and_then(|last| gap(last).map(|gap| (last, gap))) {
-            let filled = if gap == 1 { SPACE } else { LINE };
+            let filled = if gap == 1 { between } else { LINE };
             last.text.extend(std::iter::repeat_n(filled, gap));
             last.text.extend(&passage.text);
         } else {

@@ -423,7 +423,7 @@ pub(super) fn edge(book: &Book, names: &[String], moments: &[Excerpt], title: &s
         .iter()
         .zip(1..)
         .map(|(one, number)| {
-            let who: Vec<&String> = names.iter().filter(|name| one.mark.contains(name.as_str())).collect();
+            let who: Vec<&String> = names.iter().filter(|name| book.names_in(one, name)).collect();
             told.push(format!("{}: “{}”", chapter(one.chapter), one.mark));
             json!({"id": format!("moment-{number}"), "who": who, "chapter": one.chapter, "at": book.at(one),
                 "quote": one.mark})
