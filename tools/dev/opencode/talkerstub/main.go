@@ -382,6 +382,9 @@ func main() {
 		fmt.Println(version)
 		return
 	}
+	if code, done := asProgram(os.Args[1:]); done {
+		os.Exit(code)
+	}
 	t := &talker{mode: os.Getenv("TALKER_MODE"), transcript: os.Getenv("TALKER_TRANSCRIPT")}
 	if t.told = os.Getenv("TALKER_TOLD"); t.told == "" {
 		t.told = t.transcript

@@ -281,7 +281,7 @@ class WorkspaceFrame extends StatelessWidget {
             top: -68,
             bottom: tv ? -68 : -50,
             child: IgnorePointer(
-              child: _WorkspaceLight(session, selected, homeScroll),
+              child: WorkspaceLight(session, selected, homeScroll),
             ),
           ),
           Row(
@@ -335,8 +335,8 @@ class WorkspaceFrame extends StatelessWidget {
   }
 }
 
-class _WorkspaceLight extends StatelessWidget {
-  const _WorkspaceLight(this.session, this.selected, this.scroll);
+class WorkspaceLight extends StatelessWidget {
+  const WorkspaceLight(this.session, this.selected, this.scroll, {super.key});
   final LibrarySession session;
   final Destination selected;
   final ScrollController scroll;

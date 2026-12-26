@@ -188,7 +188,7 @@ class HomeOpening extends StatelessWidget {
                               session,
                               book.id,
                               child: tv == null
-                                  ? _Ways(session, book, run, listen)
+                                  ? OpeningWays(session, book, run, listen)
                                   : TakeOver(session, tv),
                             ),
                         ],
@@ -205,8 +205,14 @@ class HomeOpening extends StatelessWidget {
   }
 }
 
-class _Ways extends StatelessWidget {
-  const _Ways(this.session, this.book, this.read, this.listen);
+class OpeningWays extends StatelessWidget {
+  const OpeningWays(
+    this.session,
+    this.book,
+    this.read,
+    this.listen, {
+    super.key,
+  });
   final LibrarySession session;
   final CatalogBook book;
   final BookAction read;

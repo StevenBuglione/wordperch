@@ -93,6 +93,8 @@ files = [
   "tests/integration/server_takeover.nix",
   "tests/integration/server_takeover_home.py",
   "tests/integration/server_takeover_parts.py",
+  "tests/integration/server_takeover_programs.py",
+  "tests/integration/server_takeover_releases.py",
   "tests/integration/servers.py",
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",

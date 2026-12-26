@@ -10,6 +10,7 @@ import 'i18n/language.dart';
 import 'note_history.dart';
 import 'settings/heading.dart';
 import 'settings/item.dart';
+import 'settings/pane.dart';
 import 'settings/phone_rows.dart';
 
 String sizeLabel(int bytes) {
@@ -182,7 +183,7 @@ class _SavedSettings extends State<SavedSettings> {
       return Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
+          constraints: BoxConstraints(maxWidth: settingsColumn(context, 680)),
           child: ListView(
             padding: flowInsets(context, const EdgeInsets.all(18)),
             children: [

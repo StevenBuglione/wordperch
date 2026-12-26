@@ -21,6 +21,8 @@ import 'library_session.dart';
 import 'listening/heard_mark.dart';
 import 'page_glow.dart';
 
+export '../domain/cover_shape.dart' show CoverCut;
+
 Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) =>
     linkedCover(context, cover.book.id, cover, key: key);
 
@@ -64,30 +66,8 @@ class PlainCover extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (displayOf(context).mobile || televisionOf(context)) {
-      return _BoundCover(title, author, width, cloth);
-    }
-    final longest = title
-        .split(' ')
-        .fold<int>(1, (n, word) => word.length > n ? word.length : n);
-    final size = (width * 1.6 / longest).clamp(0.0, width * .16);
-    return Container(
-      padding: EdgeInsets.all(width * .10),
-      alignment: Alignment.bottomLeft,
-      color: Tones.of(context) == Tones.paper
-          ? const Color(0xffe5e1db)
-          : const Color(0xff2c2c2e),
-      child: text(
-        title,
-        size,
-        book: true,
-        lines: 5,
-        height: 1.15,
-        color: muted,
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      _BoundCover(title, author, width, cloth);
 }
 
 class _BoundCover extends StatelessWidget {
@@ -267,8 +247,6 @@ class _ClothLight extends StatelessWidget {
   }
 }
 
-enum CoverCut { framed, whole, seated, standing }
-
 class BookCover extends StatelessWidget {
   const BookCover(
     this.session,
@@ -296,7 +274,7 @@ class BookCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final portrait = d.mobile && !d.short;
-    if (cut != CoverCut.standing && (!portrait || cut == CoverCut.framed)) {
+    if (cut != CoverCut.own && (!portrait || cut == CoverCut.framed)) {
       return CoverSlot(
         session,
         CoverRef.of(book),
@@ -314,12 +292,12 @@ class BookCover extends StatelessWidget {
       );
     }
     return ValueListenableBuilder(
-      valueListenable: CoverFaces.of(session).watch(CoverRef.of(book)),
+      valueListenable: cut == CoverCut.own
+          ? CoverFaces.of(session).watchShape(CoverRef.of(book))
+          : CoverFaces.of(session).watch(CoverRef.of(book)),
       builder: (context, face, _) => _bound(
         context,
-        cut == CoverCut.seated
-            ? CoverShape.seated(face?.shape, height, most: _most)
-            : CoverShape.whole(face?.shape, height, most: _most),
+        CoverShape.cut(cut, face?.shape, height, most: _most),
         portrait: true,
         face: face,
       ),
@@ -577,7 +555,8 @@ class BookLight extends StatelessWidget {
                   builder: (_, b) {
                     final mobile = displayOf(context).mobile;
                     final portrait =
-                        b.maxHeight > b.maxWidth &&
+                        (b.maxHeight > b.maxWidth ||
+                            displayOf(context).roomy) &&
                         (Tones.of(context) == Tones.phoneDark ||
                             (immersive &&
                                 mobile &&

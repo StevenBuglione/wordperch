@@ -24,12 +24,18 @@ class ReadingLane extends StatelessWidget {
     this.books, {
     required this.start,
     required this.open,
+    this.memory = 'tv-reading',
+    this.first = false,
+    this.why,
     super.key,
   });
   final LibrarySession session;
   final String title;
   final List<CatalogBook> books;
   final BookAction start, open;
+  final Object memory;
+  final bool first;
+  final List<String>? why;
 
   static const card = Size(320, 228);
 
@@ -45,14 +51,19 @@ class ReadingLane extends StatelessWidget {
       children: [
         CouchHeading(title, under: 14),
         CouchShelf(
-          memory: 'tv-reading',
+          memory: memory,
+          first: first,
           count: books.length,
           width: widthIn(context),
           height: card.height,
-          name: (i) => [books[i].title, ?books[i].author].join(', '),
+          name: (i) =>
+              [books[i].title, ?(why?[i] ?? books[i].author)].join(', '),
           open: (i) => start(books[i]),
           hold: (cell, i) => showHoldMenu(cell, session, books[i], open),
-          cell: (context, i) => HoldHint(child: ReadingCard(session, books[i])),
+          cell: (context, i) => HoldHint(
+            session,
+            child: ReadingCard(session, books[i], why: why?[i]),
+          ),
         ),
       ],
     ),
@@ -60,7 +71,8 @@ class ReadingLane extends StatelessWidget {
 }
 
 class ReadingCard extends StatelessWidget {
-  const ReadingCard(this.session, this.book, {super.key});
+  const ReadingCard(this.session, this.book, {this.why, super.key});
+  final String? why;
   final LibrarySession session;
   final CatalogBook book;
 
@@ -76,6 +88,8 @@ class ReadingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = CoverRef.of(book);
+    final size = MediaQuery.textScalerOf(context).scale(24);
+    final large = size > 28, told = why != null;
     return PosterFrame(
       width: ReadingLane.widthIn(context),
       height: ReadingLane.card.height,
@@ -121,19 +135,33 @@ class ReadingCard extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 9,
+                    spacing: told ? 5 : 9,
                     children: [
+                      if (why case final line?)
+                        text(
+                          line,
+                          20,
+                          weight: FontWeight.w600,
+                          tracking: -.2,
+                          color: Tones.of(context).ink.withValues(alpha: .74),
+                          lines: large ? 1 : 2,
+                        ),
                       text(
                         coverTitle(book.title),
                         24,
                         weight: FontWeight.w600,
                         tracking: -.3,
                         height: 1.15,
-                        lines: MediaQuery.textScalerOf(context).scale(24) > 28
+                        lines: told && size > 38
+                            ? 1
+                            : large || told
                             ? 2
                             : 3,
                       ),
-                      _here(context),
+                      if (why == null)
+                        _here(context)
+                      else if (Standing.of(context))
+                        const HereLine(null),
                     ],
                   ),
                 ),

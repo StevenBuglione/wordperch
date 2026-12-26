@@ -26,7 +26,7 @@ const TV_WAITS: u64 = 15;
 const PHONE_WAITS: u64 = 25;
 const STATE_BYTES: usize = 16_384;
 const LAPSES: i64 = 21;
-const TAKES: [&str; 2] = ["showing", "handoff"];
+const TAKES: [&str; 3] = ["showing", "handoff", "card"];
 const HANDED: [&str; 6] = ["note", "draft", "chat", "list", "source", "problem"];
 const AIMED: [&str; 3] = ["note", "draft", "chat"];
 

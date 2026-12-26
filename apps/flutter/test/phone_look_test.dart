@@ -180,10 +180,10 @@ void main() {
     expect(phoneMotion(1500), 1500);
   });
 
-  testWidgets('A tablet keeps its own lengths', (tester) async {
+  testWidgets('A tablet moves like a phone', (tester) async {
     for (final (size, length) in [
       (const Size(402, 874), 260),
-      (const Size(1180, 820), 245),
+      (const Size(1180, 820), 260),
     ]) {
       late Duration found;
       await tester.pumpWidget(

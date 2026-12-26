@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -25,7 +26,9 @@ class ShelfTiles extends StatelessWidget {
       'unread': words.libraryUnreadShort,
       'finished': words.libraryFilterFinished,
       'listening': words.libraryFilterListening,
-      'saved': words.libraryOnThisPhone,
+      'saved': displayOf(context).roomy
+          ? words.wideLibraryOnThisPhone
+          : words.libraryOnThisPhone,
     };
     return TilePairs([
       for (final MapEntry(:key, :value) in names.entries)

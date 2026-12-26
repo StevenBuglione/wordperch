@@ -173,6 +173,7 @@ Widget bookCell(
   CoverWords says,
   Size cover,
 ) => HoldHint(
+  session,
   child: Poster(
     session,
     CoverRef.of(book),

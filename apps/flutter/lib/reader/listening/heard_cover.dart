@@ -35,7 +35,7 @@ class HeardCover extends StatelessWidget {
             jacket,
             room.height,
             lifted: true,
-            cut: CoverCut.standing,
+            cut: CoverCut.own,
             most: room.width / room.height,
           ),
   );

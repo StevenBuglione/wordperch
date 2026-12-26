@@ -33,7 +33,7 @@ class TvTurnPage extends StatelessWidget {
           top: 0,
           bottom: 0,
           width: TvSide.words,
-          child: TvTurn(r),
+          child: TvTurn(r, key: ObjectKey(r.turns.turn)),
         ),
         TvSide(session, book, r),
       ],

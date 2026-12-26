@@ -34,7 +34,11 @@ Future<bool> _agreed(
     return await ownerDecision(
           context,
           everywhere ? w.phoneSignOutEverywhereAsk : w.phoneSignOutAsk,
-          everywhere ? w.phoneSignOutEverywhereNote : w.phoneSignOutNote,
+          everywhere
+              ? w.phoneSignOutEverywhereNote
+              : displayOf(context).roomy
+              ? w.widePhoneSignOutNote
+              : w.phoneSignOutNote,
           w.settingsSignOut,
           destructive: true,
         ) ??

@@ -11,6 +11,7 @@ import '../library_session.dart';
 import '../market/ai_to_add.dart';
 import '../panel_row.dart';
 import '../settings/heading.dart';
+import '../settings/pane.dart';
 import '../settings/phone_rows.dart';
 import 'account_detail.dart';
 import 'device_accounts.dart';
@@ -261,7 +262,9 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
       (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: tv ? 1220 : 720),
+          constraints: BoxConstraints(
+            maxWidth: tv ? 1220 : settingsColumn(context, 720),
+          ),
           child: body(context),
         ),
       ),

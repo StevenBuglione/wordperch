@@ -53,6 +53,8 @@ class PhoneOwnerStyle extends StatelessWidget {
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
+            backgroundColor: colors.ink,
+            foregroundColor: colors.canvas,
             textStyle: label,
             minimumSize: const Size(44, 46),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),

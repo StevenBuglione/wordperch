@@ -41,7 +41,13 @@ class _StepAsideState extends State<StepAside>
     animationBehavior: AnimationBehavior.preserve,
     value: _wanted ? 1 : 0,
   );
-  late Listenable _asks = _listen();
+  late Listenable _asks;
+
+  @override
+  void initState() {
+    super.initState();
+    _asks = _listen();
+  }
 
   bool get _wanted => !widget.aside.now;
 

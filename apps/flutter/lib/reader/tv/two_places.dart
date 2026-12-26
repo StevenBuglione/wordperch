@@ -3,62 +3,37 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/progress.dart';
+import '../../domain/book_outline.dart';
+import '../../domain/device_groups.dart';
 import '../../kit.dart';
 import '../../ui/couch/button.dart';
-import '../../ui/couch/glass.dart';
-import '../../ui/symbol_view.dart';
+import '../../ui/wp_glyph.dart';
 import '../chapter_name.dart';
+import '../devices/words.dart';
 import '../facts.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 import '../returning/words.dart';
-
-Future<bool?> showTwoPlaces(
-  BuildContext context,
-  TwoPlaces card, {
-  required bool dims,
-}) => showGeneralDialog<bool>(
-  context: context,
-  barrierColor: Color(dims ? 0x66000000 : 0x00000000),
-  transitionDuration: motion(context, 300),
-  pageBuilder: (context, _, _) => ToneScope(
-    Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
-    child: card,
-  ),
-  transitionBuilder: (context, animation, _, child) => FadeTransition(
-    opacity: animation,
-    child: SlideTransition(
-      position: Tween(
-        begin: const Offset(0, -.03),
-        end: Offset.zero,
-      ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(animation),
-      child: child,
-    ),
-  ),
-);
+import 'corner_card.dart';
 
 Future<bool?> askWhichOfTwo(
   BuildContext context,
   ReadingSession r,
   Checkpoint there,
-) async {
+) {
   final words = context.words;
-  r.openOver.asking.value = true;
-  try {
-    return await showTwoPlaces(
-      context,
-      dims: !r.focus && !r.listening,
-      TwoPlaces(
-        placeTitle(words, r, there),
-        placeDetail(words, r, there, now: DateTime.now()),
-        ahead: r.ahead(there),
-        changes: Listenable.merge([r, r.speaking]),
-        goesOn: () => r.playing || r.speaking.value,
-      ),
-    );
-  } finally {
-    r.openOver.asking.value = false;
-  }
+  return showCornerCard<bool>(
+    context,
+    r,
+    TwoPlaces(
+      placeTitle(words, r, there),
+      placeDetail(words, r, there, now: DateTime.now()),
+      device: there.device,
+      ahead: r.ahead(there),
+      changes: Listenable.merge([r, r.speaking]),
+      goesOn: () => r.playing || r.speaking.value,
+    ),
+  );
 }
 
 String placeTitle(ReaderStrings words, ReadingSession r, Checkpoint there) {
@@ -80,7 +55,11 @@ List<String> placeDetail(
   required DateTime now,
 }) {
   final place = (r.edition.chapters.indexOf(there.href), there.offset);
-  final name = place.$1 < 0 ? '' : chapterTitleOf(r, place);
+  final number = place.$1 < 0 ? null : chapterNumber(r, place);
+  final title = place.$1 < 0 ? '' : chapterTitleOf(r, place);
+  final name = number != null && number != chapterNumber(r)
+      ? nameWithoutNumber(title, number)
+      : title;
   final age = switch (there.at) {
     final at? => placeAge(
       words,
@@ -88,7 +67,11 @@ List<String> placeDetail(
     ),
     null => null,
   };
-  return [if (name.isNotEmpty) name, ?age];
+  return [
+    if (name.isNotEmpty) name,
+    if (age != null)
+      name.isEmpty ? age : '${age[0].toLowerCase()}${age.substring(1)}',
+  ];
 }
 
 String placeAge(ReaderStrings words, Duration away) => switch (away) {
@@ -102,6 +85,7 @@ class TwoPlaces extends StatefulWidget {
   const TwoPlaces(
     this.title,
     this.detail, {
+    required this.device,
     required this.ahead,
     required this.changes,
     required this.goesOn,
@@ -109,12 +93,12 @@ class TwoPlaces extends StatefulWidget {
   });
   final String title;
   final List<String> detail;
+  final String? device;
   final bool ahead;
   final Listenable changes;
   final bool Function() goesOn;
 
   static const patience = Duration(seconds: 20);
-  static const width = 544.0;
 
   @override
   State<TwoPlaces> createState() => _TwoPlacesState();
@@ -164,26 +148,10 @@ class _TwoPlacesState extends State<TwoPlaces> {
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _answer(false);
       },
-      child: Align(
-        alignment: Alignment.topRight,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 48, right: 56),
-          child: SizedBox(
-            width: TwoPlaces.width,
-            child: CouchGlass(
-              radius: 44,
-              child: Material(
-                type: MaterialType.transparency,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(30, 28, 30, 30),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [_said, gap(26), _choices(words)],
-                  ),
-                ),
-              ),
-            ),
-          ),
+      child: CornerCard(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [_said, gap(26), _choices(words)],
         ),
       ),
     );
@@ -200,9 +168,11 @@ class _TwoPlacesState extends State<TwoPlaces> {
               shape: BoxShape.circle,
               color: white.withValues(alpha: .14),
             ),
-            child: const SizedBox.square(
+            child: SizedBox.square(
               dimension: 68,
-              child: Center(child: SymbolView(WpSymbol.phone, size: 38)),
+              child: Center(
+                child: WpGlyph(deviceIcon(kindSaidBy(widget.device)), size: 38),
+              ),
             ),
           ),
           Expanded(

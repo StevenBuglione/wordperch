@@ -433,7 +433,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
                   display.readerChrome && question != null && _bar
                       ? PhoneQuestionBar(about, restore, close)
                       : null,
-                  passage: _passage,
+                  passage: _passage ?? PhoneQuestionSlot.lit(context),
                   child: widget.child,
                 ),
               ),

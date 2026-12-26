@@ -10,8 +10,10 @@ import '../domain/test_me.dart';
 import '../kit.dart';
 import 'asking_page.dart';
 import 'components.dart';
+import 'front/couch/look.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'looking_back/couch.dart';
 import 'past_chapter.dart';
 import 'study/book_intro.dart';
 import 'study/phone_page.dart';
@@ -222,160 +224,203 @@ class _Debrief extends State<Debrief> {
     );
   }
 
+  Widget _couch(BuildContext context) => CouchPage(
+    widget.session,
+    widget.book,
+    Pending(
+      result,
+      (data) {
+        final asks = widget.session.reader.canAsk, round = this.round;
+        String key(Json item) => '${item['href']}#${item['start']}';
+        return CouchLookBack(
+          widget.session,
+          widget.book,
+          chapter: _name(),
+          moments: items(data, 'moments'),
+          met: (data['met'] as List? ?? const []).cast<String>(),
+          acts: (
+            kept: (item) => saved.contains(key(item)),
+            save: (item) => unawaited(save(item, key(item))),
+            read: (item) =>
+                widget.read(item['href'] as String, item['start'] as int),
+            ask: asks ? (item) => ask(question(item)) : null,
+            recap: asks ? () => ask('Recap ${_name()}') : null,
+            test: round == null ? null : () => unawaited(_test(round)),
+            onward: _keep,
+          ),
+        );
+      },
+      retry: () => setState(() {
+        result = fetch();
+      }),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), tv = d.couch;
     final phone = d.mobile && !d.short;
+    if (tv) return _couch(context);
     return studyPage(
       context,
       widget.session,
       widget.book,
       _name(),
       Builder(
-        builder: (context) => Pending(result, (data) {
-          final moments = items(data, 'moments'),
-              met = (data['met'] as List?) ?? [];
-          final footer = Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 12,
-            runSpacing: 10,
-            children: [
-              if (widget.session.reader.canAsk)
-                action(
-                  context.words.libraryHomeRecap,
-                  null,
-                  () => ask('Recap ${_name()}'),
-                  tv: tv,
-                ),
-              if (round case final round?)
-                action(
-                  context.words.testMe,
-                  null,
-                  () => unawaited(_test(round)),
-                  tv: tv,
-                ),
-              action(
-                context.words.studyKeepReading,
-                null,
-                _keep,
-                tv: tv,
-                primary: true,
-                first: tv,
-              ),
-            ],
-          );
-          if (d.sidePanels) {
-            return LayoutBuilder(
-              builder: (context, bounds) => SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: (bounds.maxHeight - 40).clamp(
-                      0,
-                      double.infinity,
-                    ),
+        builder: (context) => Pending(
+          result,
+          (data) {
+            final moments = items(data, 'moments'),
+                met = (data['met'] as List?) ?? [];
+            final footer = Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                if (widget.session.reader.canAsk)
+                  action(
+                    context.words.libraryHomeRecap,
+                    null,
+                    () => ask('Recap ${_name()}'),
+                    tv: tv,
                   ),
-                  child: StudySpread(
-                    StudyBookIntro(widget.session, widget.book, action: footer),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        text(
-                          context.words.studyChapterComplete,
-                          27,
-                          bold: true,
-                          tracking: -.8,
-                          phone: PhoneText.title,
-                        ),
-                        if (met.isNotEmpty) ...[
-                          gap(8),
+                if (round case final round?)
+                  action(
+                    context.words.testMe,
+                    null,
+                    () => unawaited(_test(round)),
+                    tv: tv,
+                  ),
+                action(
+                  context.words.studyKeepReading,
+                  null,
+                  _keep,
+                  tv: tv,
+                  primary: true,
+                  first: tv,
+                ),
+              ],
+            );
+            if (d.sidePanels) {
+              return LayoutBuilder(
+                builder: (context, bounds) => SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (bounds.maxHeight - 40).clamp(
+                        0,
+                        double.infinity,
+                      ),
+                    ),
+                    child: StudySpread(
+                      StudyBookIntro(
+                        widget.session,
+                        widget.book,
+                        action: footer,
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                           text(
-                            context.words.studyDebriefMet(met.join(', ')),
-                            17,
-                            color: muted,
+                            context.words.studyChapterComplete,
+                            27,
+                            bold: true,
+                            tracking: -.8,
+                            phone: PhoneText.title,
                           ),
+                          if (met.isNotEmpty) ...[
+                            gap(8),
+                            text(
+                              context.words.studyDebriefMet(met.join(', ')),
+                              17,
+                              color: muted,
+                            ),
+                          ],
+                          gap(18),
+                          for (final item in moments) moment(item, false),
                         ],
-                        gap(18),
-                        for (final item in moments) moment(item, false),
-                      ],
+                      ),
                     ),
                   ),
+                ),
+              );
+            }
+            return Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: tv ? 1210 : 840),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        padding: flowInsets(
+                          context,
+                          EdgeInsets.symmetric(
+                            horizontal: onPhone(context, UiEdge.page, 18),
+                            vertical: d.short ? 8 : 18,
+                          ),
+                        ),
+                        children: [
+                          if (phone)
+                            StudyBookIntro(
+                              widget.session,
+                              widget.book,
+                              caption: met.isEmpty ? null : met.join('  ·  '),
+                            )
+                          else
+                            text(
+                              widget.book.title,
+                              tv ? 34 : 22,
+                              label: true,
+                              lines: 2,
+                              phone: PhoneText.lead,
+                            ),
+                          gap(d.short ? 6 : 18),
+                          if (!phone && met.isNotEmpty) ...[
+                            Text(
+                              context.words.studyDebriefMet(met.join(', ')),
+                              style: TextStyle(
+                                fontSize: tv ? 24 : onPhone(context, 17, 16),
+                              ),
+                            ),
+                            gap(d.short ? 8 : 14),
+                          ],
+                          if (moments.isEmpty) ...[
+                            text(
+                              context.words.studyChapterComplete,
+                              tv ? 40 : 24,
+                              label: true,
+                              phone: PhoneText.heading,
+                            ),
+                            gap(20),
+                          ],
+                          for (final item in moments) moment(item, tv),
+                          if (d.mobile) gap(10),
+                          if (tv || d.mobile) footer,
+                        ],
+                      ),
+                    ),
+                    if (!tv && !d.mobile)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height * .37,
+                        ),
+                        child: SingleChildScrollView(
+                          primary: false,
+                          padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
+                          child: footer,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             );
-          }
-          return Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: tv ? 1210 : 840),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: ListView(
-                      padding: flowInsets(
-                        context,
-                        EdgeInsets.symmetric(
-                          horizontal: onPhone(context, UiEdge.page, 18),
-                          vertical: d.short ? 8 : 18,
-                        ),
-                      ),
-                      children: [
-                        if (phone)
-                          StudyBookIntro(
-                            widget.session,
-                            widget.book,
-                            caption: met.isEmpty ? null : met.join('  ·  '),
-                          )
-                        else
-                          text(
-                            widget.book.title,
-                            tv ? 34 : 22,
-                            label: true,
-                            lines: 2,
-                            phone: PhoneText.lead,
-                          ),
-                        gap(d.short ? 6 : 18),
-                        if (!phone && met.isNotEmpty) ...[
-                          Text(
-                            context.words.studyDebriefMet(met.join(', ')),
-                            style: TextStyle(
-                              fontSize: tv ? 24 : onPhone(context, 17, 16),
-                            ),
-                          ),
-                          gap(d.short ? 8 : 14),
-                        ],
-                        if (moments.isEmpty) ...[
-                          text(
-                            context.words.studyChapterComplete,
-                            tv ? 40 : 24,
-                            label: true,
-                            phone: PhoneText.heading,
-                          ),
-                          gap(20),
-                        ],
-                        for (final item in moments) moment(item, tv),
-                        if (d.mobile) gap(10),
-                        if (tv || d.mobile) footer,
-                      ],
-                    ),
-                  ),
-                  if (!tv && !d.mobile)
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * .37,
-                      ),
-                      child: SingleChildScrollView(
-                        primary: false,
-                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
-                        child: footer,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          );
-        }, retry: () => setState(() => result = fetch())),
+          },
+          retry: () => setState(() {
+            result = fetch();
+          }),
+        ),
       ),
     );
   }

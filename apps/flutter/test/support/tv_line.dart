@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
 
 class TvLine {
-  TvLine({this.takes = const ['showing', 'handoff']});
+  TvLine({this.takes = const ['showing', 'handoff', 'card']});
   final List<String>? takes;
 
   static const thread = '0a1b2c3d-0000-4000-8000-0000000000aa';

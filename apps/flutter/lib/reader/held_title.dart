@@ -43,7 +43,7 @@ class HeldTitle extends StatelessWidget {
                   facts.session,
                   book,
                   HeldCardSize.cover,
-                  cut: CoverCut.whole,
+                  cut: CoverCut.own,
                 ),
                 Expanded(child: _words(context, lines)),
                 WpGlyph(

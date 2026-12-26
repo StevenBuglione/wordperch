@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../ui/adaptive.dart';
 import '../i18n/language.dart';
+import '../tv/corner_card.dart';
 import '../tv/two_places.dart';
 import '../two_places.dart';
 import 'heard_book.dart';
@@ -38,12 +39,13 @@ Future<bool?> _onTv(
   HeardElsewhere there,
 ) {
   final words = context.words;
-  return showTwoPlaces(
+  return openCornerCard<bool>(
     context,
     dims: false,
     TwoPlaces(
       book.furtherOn(words, there),
       book.furtherDetail(words, there, now: DateTime.now()),
+      device: there.device,
       ahead: true,
       changes: book,
       goesOn: () => book.playing,

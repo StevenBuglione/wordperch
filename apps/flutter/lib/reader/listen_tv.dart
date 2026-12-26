@@ -62,7 +62,9 @@ class TvListen extends StatelessWidget {
         width: TvSide.words,
         child: AnimatedSwitcher(
           duration: motion(context, 420),
-          child: player.r.turns.active ? TvTurn(player.r) : _words(context),
+          child: player.r.turns.active
+              ? TvTurn(player.r, key: ObjectKey(player.r.turns.turn))
+              : _words(context),
         ),
       ),
       TvSide(session, book, player.r),

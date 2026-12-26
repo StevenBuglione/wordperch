@@ -142,13 +142,13 @@ void main() {
     expect(rooms, hasLength(1));
   });
 
-  testWidgets('a tablet keeps the frame it had', (tester) async {
+  testWidgets('a tablet shows the whole cover too', (tester) async {
     final art = await tester.runAsync(() => _picture(600, 600));
     await show(
       tester,
       BookCover(_Session(art!), _book, 88),
       const Size(1194, 834),
     );
-    expect(images(tester).single.size.aspectRatio, closeTo(.675, .001));
+    expect(images(tester).single.size.aspectRatio, closeTo(1, .001));
   });
 }

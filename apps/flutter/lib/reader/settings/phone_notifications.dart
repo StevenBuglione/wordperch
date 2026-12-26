@@ -29,7 +29,14 @@ class PhoneNotificationsPage extends StatelessWidget {
                   !session.alerts.enabled &&
                   !await session.alerts.enable(true) &&
                   context.mounted) {
-                toast(context, w.settingsAlertsBlocked(w.settingsThisPhone));
+                toast(
+                  context,
+                  w.settingsAlertsBlocked(
+                    displayOf(context).roomy
+                        ? w.wideSettingsThisPhone
+                        : w.settingsThisPhone,
+                  ),
+                );
               }
               await session.alerts.changed(changed);
               return changed;
