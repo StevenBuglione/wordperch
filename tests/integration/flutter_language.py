@@ -2,7 +2,9 @@
 import re
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server, settings
-from wording import WORDS
+from wording import WORDS, Words
+
+SPANISH = Words("es")
 
 
 def verify(engine, width, height):
@@ -25,29 +27,30 @@ def verify(engine, width, height):
             for label in (WORDS.clientCloseBook, WORDS.commonBack):
                 click(page, label)
             settings(page)
-            choose("^Theme & text")
-            choose("^Language")
+            choose("^" + WORDS.phoneThemeText)
+            choose("^" + WORDS.languageTitle)
             select("Español", "es")
-            expect(page.get_by_role("heading", name="Tema y texto")).to_be_visible()
+            expect(page.get_by_role("heading", name=SPANISH.phoneThemeText)).to_be_visible()
             assert page.evaluate("localStorage.getItem('wordperch.ui.language')") == "es"
-            click(page, "Atrás")
-            click(page, "Cerrar")
-            click(page, "Inicio")
-            expect(button(page, "Inicio")).to_be_visible()
-            expect(button(page, "Cuaderno")).to_be_visible()
-            click(page, "Biblioteca")
+            if width < 600:
+                click(page, SPANISH.commonBack)
+                click(page, SPANISH.commonClose)
+            click(page, SPANISH.appTabHome)
+            expect(button(page, SPANISH.appTabHome)).to_be_visible()
+            expect(button(page, SPANISH.appTabNotes)).to_be_visible()
+            click(page, SPANISH.appTabLibrary)
             expect(button(page, "The Lantern")).to_be_visible()
             page.evaluate("localStorage.removeItem('wordperch.ui.language')")
             page.reload()
             accessible(page)
-            expect(button(page, "Biblioteca")).to_be_visible()
+            expect(button(page, SPANISH.appTabLibrary)).to_be_visible()
             expect(button(page, "The Lantern")).to_be_visible()
             assert page.url.endswith("#/library")
-            click(page, "Inicio")
-            click(page, "Cuenta")
-            choose("^Tema y texto")
-            choose("^Idioma")
-            select("Idioma del dispositivo", "device")
+            click(page, SPANISH.appTabHome)
+            click(page, SPANISH.settingsAccount)
+            choose("^" + SPANISH.phoneThemeText)
+            choose("^" + SPANISH.languageTitle)
+            select(SPANISH.languageDevice, "device")
             expect(page.get_by_role("heading", name=WORDS.phoneThemeText)).to_be_visible()
             assert page.evaluate("localStorage.getItem('wordperch.ui.language')") is None
             assert not errors, errors
