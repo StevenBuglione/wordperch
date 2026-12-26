@@ -4,7 +4,6 @@ import 'collection_chrome.dart';
 import 'components.dart';
 import 'library_grid.dart';
 import 'library_session.dart';
-import 'navigation.dart';
 import 'shelves.dart';
 
 const libraryShelves = {
