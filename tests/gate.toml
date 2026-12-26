@@ -56,6 +56,10 @@ by = "tools/dev/rust-gate large-run"
 files = ["tests/integration/large_library.py"]
 
 [[elsewhere]]
+by = "tools/dev/rust-gate large-time"
+files = ["tests/integration/helpers_large.py"]
+
+[[elsewhere]]
 by = "tools/dev/rust-gate conformance-run"
 files = ["tests/integration/conformance.py"]
 
