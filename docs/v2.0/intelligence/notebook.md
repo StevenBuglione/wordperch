@@ -55,6 +55,7 @@ The existing highlights and notes, `reader_note`, stay as they are and remain th
 | `notebook_way` | The layout a reader chose for their pages. No row means the default. |
 | `notebook_rule`, `notebook_rule_clash` | [The reader's own rules](#keeping-notes-your-own-way), one sentence each, for one book or all, and which newer rule sets one aside |
 | `notebook_trial` | The one page a rule or a layout is being tried on, and its new lines. It goes when the reader decides. |
+| `notebook_question`, `notebook_question_settled` | [The quiet question](#a-quiet-question-about-a-chapter) about a finished chapter, its two answers, what the reader chose and what the book says since. The book's passages are kept as places, never as text. |
 
 `notebook_page_search` and `notebook_block_search` are indexes that triggers keep up to date. They match any three letters or more in a row, as chat search does.
 
@@ -150,6 +151,7 @@ Notes that were dropped, or refused because the plan was used up, are asked for 
 | Open questions | 6 |
 | The story so far | 1,800 characters |
 | The reader's own rules that apply to this book | 240 characters each. With none, nothing about rules is sent. |
+| Quiet questions the reader answered and the book hasn't settled | 3, with what they chose |
 
 It uses the reader's default account, or the first connected one if they chose none. It goes through the same gate as a question they ask: the same limits, privacy checks and receipt. It shows in Activity as "Tidy notes on" and the book's title, and can be stopped there. The model gets no tools, and a tool it asks for anyway is refused. Its answer may be 6,000 tokens at most and take five minutes.
 
@@ -247,6 +249,21 @@ ChatGPT's program may make more calls inside one start than it shows. Its tokens
 
 Every new line was read against the book. None was invented and none came from later chapters. Three sessions are a small sample, and one novel. ChatGPT rewrote the reader's own questions, answered one by its scrap and cut a passage inside its quotation marks, and Claude retold two questions. The server now puts all of these right. The recorded answers are kept in `tests/fixtures/notebook-tidy/recorded`, and `replaying.rs` files them again from an empty notebook. What is still weak: neither program linked the two pairs of pages the fixtures ask for.
 
+## A quiet question about a chapter
+
+Part of [#385](https://github.com/StevenBuglione/wordperch/issues/385). When the notes are written, the same answer may hold one question about a chapter the reader has finished, such as whether they believe somebody. It has two short answers and neither is right. It costs no request of its own.
+
+- **When one is asked for.** The latest finished chapter with a printed number, if at least 1,500 characters of it were read, two passages of it are in the request (one, when the chapter is stored as one) and it hasn't been asked about before. A book whose chapters have no numbers gets no question.
+- **What the reader gets.** `GET …/question` offers it at the next sitting, until the app says it was shown. The app never shows it beside the catch-up page. A newer question replaces one that was never shown.
+- **What comes back.** A question the reader answered goes along with later notes, at most three at a time. If a later chapter settles it, one line and the passage come back once, before any new question. It begins with what the reader thought, for the answer they have now. One they took back doesn't come back.
+- **What is checked.** The quote has to be in that chapter, or in a later one for a line that comes back, and before the reader's place. Names from further on, quotations that aren't in the book and numbers it doesn't give are refused, as in the notes. Two answers that say the same are refused too. A part that fails is left out alone, and the notes stand.
+- **When it stops.** Notes turned off, a private book or no notes means no question. Three questions in a row that were shown and not answered turn `askAboutChapters` off, when the next notes are due. Turning it on again starts a new count.
+- **When it goes.** With the book's tidied notes, when the book is made private or forgotten, and with the reader. An export and a backup hold it.
+
+The chapter is looked up by the passage's place each time, so a number that was read again is right at once. The code is in [`quiet.rs`](../../../crates/notebook/src/quiet.rs), [`tidy/wonder.rs`](../../../crates/notebook/src/tidy/wonder.rs) and [`tidy/judge/quiet.rs`](../../../crates/notebook/src/tidy/judge/quiet.rs).
+
+Whether the notes get worse when their request asks for more isn't known yet. Only a comparison with real requests shows it.
+
 ## A finished book on one page
 
 [#331](https://github.com/StevenBuglione/wordperch/issues/331) puts what a reader kept from a finished book on one page: what they made of it, who and what mattered, what they wondered, where they changed their mind and where it meets another book they have read. It follows the reader's **Keep my notes for me**, like tidying.
@@ -315,6 +332,9 @@ Forgetting a book deletes its rules and its trial. Rules and the layout are in t
 | `POST /api/v2/me/notebook/way/rules`, `PUT` and `DELETE …/rules/{rule}` | Adds, changes and removes a rule |
 | `POST`, `DELETE /api/v2/me/notebook/way/trial` | Tries a rule or a layout on one page and returns the task, or drops the trial |
 | `POST /api/v2/me/notebook/way/trial/keep` | Keeps the trial and returns the change, to undo it |
+| `GET /api/v2/books/{id}/question` | A quiet question as `ask`, or what became of an answered one as `back`, or neither. Never asks an AI. |
+| `POST /api/v2/books/{id}/question/{question}` | Keeps the reader's choice, 0 or 1. `null` takes it back. |
+| `POST /api/v2/books/{id}/question/{question}/shown` | Says that it was on screen. The same `operationId` counts once. |
 
 - **Order and nesting.** Blocks come in the order they are read. `depth` says how far one is nested under the blocks before it.
 - **Kinds** are the names the app's editor uses: `paragraph`, `heading`, `list`, `ordered`, `checklist`, `callout`, `divider`, `passage`, `link`, `character`, `table`, `research` and `prompt`, plus `picture`. A `prompt` is an open question until its `answer` field is filled in.

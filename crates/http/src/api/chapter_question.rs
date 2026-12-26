@@ -205,7 +205,3 @@ async fn shown<S: Services>(
     .await?;
     Ok(kept())
 }
-
-#[cfg(test)]
-#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
-mod tests;

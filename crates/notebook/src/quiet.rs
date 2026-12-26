@@ -23,10 +23,10 @@ fn finished(reading: &Reading, sent: &[Excerpt]) -> Option<i64> {
     let here = reading.read.last()?.chapter;
     let mut chapters = reading.read.iter().rev().filter_map(|passage| passage.chapter);
     let chapter = chapters.find(|chapter| Some(*chapter) != here)?;
-    let own = reading.read.iter().filter(|passage| passage.chapter == Some(chapter));
-    let read: usize = own.map(|passage| utf16::utf16_len(&passage.text)).sum();
+    let own = || reading.read.iter().filter(|passage| passage.chapter == Some(chapter));
+    let read: usize = own().map(|passage| utf16::utf16_len(&passage.text)).sum();
     let shown = sent.iter().filter(|sent| sent.chapter == Some(chapter)).count();
-    (read >= ENOUGH_READ && shown >= ENOUGH_SENT).then_some(chapter)
+    (read >= ENOUGH_READ && shown >= ENOUGH_SENT.min(own().count())).then_some(chapter)
 }
 
 fn printed(db: &Connection, place: &Place, source: &Passed) -> Result<Option<i64>> {
