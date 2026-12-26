@@ -144,7 +144,6 @@ async fn a_later_chapter_brings_the_answer_back_once() {
     session.reads_on();
     let mut later = answer();
     later["notes"] = json!([note("The lantern", "idea", "You felt for Mara.", "s1", &[])]);
-    later["chapter_question"] = json!({"text": "", "choices": [], "quote": ""});
     later["settled"] = json!([{"question": "w1", "text": "Corvane has the lantern now.",
         "quote": "Mara lost the lantern to Corvane."}]);
     session.will(vec![Step::Fill(later)]);
