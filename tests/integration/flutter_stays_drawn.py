@@ -14,6 +14,7 @@ import sys
 
 from browser import sync_playwright
 from flutter_reader import accessible, button, note_errors, reading_server
+from wording import WORDS
 
 PHONE = dict(width=402, height=874)
 WATCHED = 15
@@ -85,20 +86,20 @@ def verify(engine, root):
             seen.failed.append(f"Home was one flat colour for {flat} of its first {WATCHED} seconds in {engine.name}")
 
         accessible(page)
-        button(page, "Library").click()
+        button(page, WORDS.libraryLibrary).click()
         page.wait_for_timeout(1500)
         seen.drawn("Library")
         button(page, "The Lantern").click()
         page.wait_for_timeout(1500)
         seen.drawn("The book's page")
         for opening in range(1, MENUS + 1):
-            button(page, "Book actions").click()
+            button(page, WORDS.clientBookActions).click()
             page.wait_for_timeout(1300)
-            row = page.get_by_role("button", name="Mark as finished", exact=True).first
+            row = page.get_by_role("button", name=WORDS.libraryMenuMarkFinished, exact=True).first
             seen.drawn(f"The menu's words, opening {opening}", row.bounding_box(), WORDS)
             page.keyboard.press("Escape")
             page.wait_for_timeout(800)
-        button(page, "Start").or_(page.get_by_role("button", name=re.compile("^(Resume|Start reading)"))).first.click()
+        button(page, WORDS.libraryStart).or_(page.get_by_role("button", name=re.compile("^(Resume|Start reading)"))).first.click()
         page.wait_for_timeout(2500)
         seen.drawn("A page of the book")
         before = page.screenshot(scale="css")

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/dev"))
 import sealed_tests  # noqa: E402  Keep credentials and personal services outside the fixture.
 from flutter_reader import accessible, button, click, expect, sign_in, sync_playwright  # noqa: E402
+from wording import WORDS
 
 
 @contextmanager
@@ -60,7 +61,7 @@ def open_sample(browser, origin, reader):
     assert page.locator('meta[name=wordperch-flutter-reader]').count() == 1
     accessible(page)
     sign_in(page, **reader)
-    click(page, "Start reading")
+    click(page, WORDS.libraryStart)
     return page
 
 
@@ -68,23 +69,23 @@ def verify():
     with sample() as (origin, reader), sync_playwright() as pw:
         with pw.chromium.launch() as browser:
             page = open_sample(browser, origin, reader)
-            click(page, "Start reading")
-            expect(button(page, "Reading mode")).to_be_visible(timeout=20000)
+            click(page, WORDS.libraryStart)
+            expect(button(page, WORDS.clientReadingMode)).to_be_visible(timeout=20000)
             page.keyboard.press("PageDown")
             page.wait_for_timeout(600)
-            click(page, "Add bookmark")
-            expect(button(page, "Remove bookmark")).to_be_visible()
-            click(page, "Close book")
-            expect(button(page, "Continue reading")).to_be_visible(timeout=12000)
+            click(page, WORDS.clientAddBookmark)
+            expect(button(page, WORDS.readerRemoveBookmark)).to_be_visible()
+            click(page, WORDS.clientCloseBook)
+            expect(button(page, WORDS.libraryContinueReading)).to_be_visible(timeout=12000)
         with pw.webkit.launch() as browser:
             page = open_sample(browser, origin, reader)
-            click(page, "Continue reading")
+            click(page, WORDS.libraryContinueReading)
             # The book's title shows only once it loads (its series' first), and Home's first heading may be "Since
             # you last read": the bookmark set in Chromium is what shows the same book reopened.
             expect(page.get_by_role("button", name=re.compile(", About the book$")).first).to_be_visible(timeout=20000)
-            expect(button(page, "Remove bookmark")).to_be_visible()
-            click(page, "Remove bookmark")
-            expect(button(page, "Add bookmark")).to_be_visible()
+            expect(button(page, WORDS.readerRemoveBookmark)).to_be_visible()
+            click(page, WORDS.readerRemoveBookmark)
+            expect(button(page, WORDS.clientAddBookmark)).to_be_visible()
     print("Stock Kavita, Chromium page turn and bookmark, WebKit resume and removal passed.")
 
 

@@ -5,6 +5,7 @@ from urllib.parse import urljoin
 
 from browser import sync_playwright
 from flutter_reader import accessible, button, signed_out, reading_server
+from wording import WORDS
 
 SOURCE = Path(__file__).resolve().parents[2] / "design/brand/web"
 ICONS = {
@@ -19,7 +20,7 @@ def verify(engine, base, *, setup=False):
         page.goto(base + ("#/setup" if setup else "#/notebook"))
         accessible(page)
         if setup:
-            page.get_by_role("heading", name="Set up your server", exact=True).wait_for(timeout=20000)
+            page.get_by_role("heading", name=WORDS.setupClaimTitle, exact=True).wait_for(timeout=20000)
         else:
             signed_out(page)
         href = page.locator("link[rel=manifest]").evaluate("node => node.href")

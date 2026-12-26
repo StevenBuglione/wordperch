@@ -2,12 +2,13 @@
 from browser import expect, sync_playwright
 
 from flutter_reader import button, click, open_reader, reading_modes, reading_server
+from wording import WORDS
 
 
 def leave(page):
     """Close the player. Minimizing keeps the book in the small player below the page."""
-    click(page, "More")
-    click(page, "Close book")
+    click(page, WORDS.readerChromeMore)
+    click(page, WORDS.clientCloseBook)
 
 
 def verify(browser, width, height):
@@ -36,30 +37,30 @@ def verify(browser, width, height):
             }""")
             # Listen on Details is temporary. Opening and leaving the paused
             # player must preserve the book's chosen reading mode.
-            click(page, "Close book")
-            click(page, "Listen")
-            expect(button(page, "Play")).to_be_visible()
+            click(page, WORDS.clientCloseBook)
+            click(page, WORDS.settingsListen)
+            expect(button(page, WORDS.readerChromePlay)).to_be_visible()
             assert page.evaluate("events") == []
             leave(page)
-            click(page, "Start" if width < 900 else "Start reading")
-            expect(button(page, "Reading mode")).to_be_visible()
+            click(page, WORDS.libraryStart)
+            expect(button(page, WORDS.clientReadingMode)).to_be_visible()
             reading_modes(page)
-            click(page, "Listen")
-            expect(button(page, "Play")).to_be_visible()
+            click(page, WORDS.settingsListen)
+            expect(button(page, WORDS.readerChromePlay)).to_be_visible()
             assert page.evaluate("events") == []
-            click(page, "Play")
-            click(page, "Pause")
+            click(page, WORDS.readerChromePlay)
+            click(page, WORDS.readerPlaybackPause)
             spoken, stopped = page.evaluate("events")
             assert spoken.startswith("The lantern") and stopped == "cancel"
             page.evaluate("late({charIndex: 12, charLength: 2})")
             leave(page)
             # Four characters rounds to zero percent. The full label follows
             # the saved mode, the compact version only indicates progress.
-            label = "Start" if width < 900 else "Start listening"
+            label = "Start"
             expect(button(page, label)).to_be_visible()
-            expect(button(page, "Listen")).to_have_count(0)
+            expect(button(page, WORDS.settingsListen)).to_have_count(0)
             click(page, label)
-            expect(button(page, "Play")).to_be_visible()
+            expect(button(page, WORDS.readerChromePlay)).to_be_visible()
             assert page.evaluate("events") == [spoken, stopped]
             _, reader = wp.sign_in()
             copy, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)

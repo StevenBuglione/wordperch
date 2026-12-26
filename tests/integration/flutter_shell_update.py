@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 
 from flutter_reader import accessible, button, note_errors, reading_server, sync_playwright
 from servers import packaged_server
+from wording import WORDS
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -87,7 +88,7 @@ def verify(browser):
                 downloads.clear()
                 page.goto(wp.origin + "/reader/")
                 accessible(page)
-                button(page, "Start reading").wait_for(state="visible", timeout=20000)
+                button(page, WORDS.libraryStart).wait_for(state="visible", timeout=20000)
                 assert page.evaluate("Boolean(window.alternateRelease)") == changed, label
                 deadline = time.monotonic() + 25
                 while not page.evaluate("""async () => {

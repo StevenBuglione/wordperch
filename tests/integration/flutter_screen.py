@@ -1,6 +1,7 @@
 """Watch the browser's own screen wake lock while a book opens, hides, returns and closes."""
 from browser import sync_playwright
 from flutter_reader import click, open_reader, reading_server
+from wording import WORDS
 
 WATCH = """(() => {
     window.screenLocks = [];
@@ -45,7 +46,7 @@ def verify(engine):
         held(page, 0)
         page.evaluate(SHOW, "visible")
         held(page, 1)
-        click(page, "Close book")
+        click(page, WORDS.clientCloseBook)
         held(page, 0)
         page.mouse.click(200, 300)
         page.wait_for_timeout(500)

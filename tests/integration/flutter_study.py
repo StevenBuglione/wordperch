@@ -3,6 +3,7 @@ import re
 from urllib.parse import urlsplit
 from browser import expect, sync_playwright
 from flutter_reader import button, choose_tab, click, focus_field, older_notes, open_reader, reading_server
+from wording import WORDS
 
 
 def verify(engine, width, height):
@@ -17,15 +18,14 @@ def verify(engine, width, height):
 
         page.on("request", record)
         try:
-            click(page, "Close book")
-            click(page, "Back")
-            click(page, "Notebook")
-            if width < 845:
-                older_notes(page)
+            click(page, WORDS.clientCloseBook)
+            click(page, WORDS.commonBack)
+            click(page, WORDS.appTabNotes)
+            older_notes(page)
             click(page, "Chapter 1 The Lantern")
-            click(page, "Edit note")
+            click(page, WORDS.notesEditNote)
             # The browser's hidden autofill inputs keep the same names, outside the semantics tree.
-            field = page.locator("flt-semantics-host").get_by_role("textbox", name="Answer")
+            field = page.locator("flt-semantics-host").get_by_role("textbox", name=WORDS.talkAnswer)
             focus_field(page, field)
             page.keyboard.press("ControlOrMeta+Home")
             page.keyboard.type("Draft. ")
@@ -38,40 +38,40 @@ def verify(engine, width, height):
                 page.wait_for_timeout(500)
                 focus_field(page, field)
                 expect(field).to_have_value(draft)
-            click(page, "Close")
-            click(page, "Keep writing")
+            click(page, WORDS.commonClose)
+            click(page, WORDS.settingsKeepWriting)
             focus_field(page, field)
             expect(field).to_have_value(draft)
-            click(page, "Close")
-            click(page, "Discard")
+            click(page, WORDS.commonClose)
+            click(page, WORDS.commonDiscard)
             expect(field).to_have_count(0)
-            choose_tab(page, "Practice")
-            click(page, "Reveal answer")
+            choose_tab(page, WORDS.notesTabPractice)
+            click(page, WORDS.notesRevealAnswer)
             expect(page.locator("flt-semantics-host").get_by_text(saved, exact=True)).to_be_visible()
-            click(page, "Try again")
+            click(page, WORDS.commonTryAgain)
             assert not posts, posts
-            choose_tab(page, "Explain")
-            expect(page.get_by_role("checkbox", name="Earlier passages", exact=True)).to_be_visible()
-            expect(button(page, "About this answer")).to_have_count(0)
+            choose_tab(page, WORDS.aiFeatureExplain)
+            expect(page.get_by_role("checkbox", name=WORDS.clientEarlierPassages, exact=True)).to_be_visible()
+            expect(button(page, WORDS.studyAboutAnswer)).to_have_count(0)
             assert [op for op, _ in posts] == ["prepare", "run"]
             assert set(posts[0][1]) == {"mode", "noteId", "operationId"}
             assert set(posts[1][1]) == {"operationId", "preparationId"}
-            page.get_by_role("checkbox", name="Earlier passages", exact=True).click()
-            click(page, "Read passage")
-            expect(button(page, "Close book")).to_be_visible()
-            click(page, "Close book")
-            expect(page.get_by_role("checkbox", name="Earlier passages", exact=True)).to_be_visible()
+            page.get_by_role("checkbox", name=WORDS.clientEarlierPassages, exact=True).click()
+            click(page, WORDS.studyReadPassage)
+            expect(button(page, WORDS.clientCloseBook)).to_be_visible()
+            click(page, WORDS.clientCloseBook)
+            expect(page.get_by_role("checkbox", name=WORDS.clientEarlierPassages, exact=True)).to_be_visible()
             assert [op for op, _ in posts] == ["prepare", "run", "restore"]
             assert posts[2][1] == posts[1][1]
-            expect(page.get_by_role("checkbox", name="Earlier passages", exact=True)).to_be_checked()
+            expect(page.get_by_role("checkbox", name=WORDS.clientEarlierPassages, exact=True)).to_be_checked()
             assert "Draft" not in str(posts)
             # The abandoned draft changed nothing, on the note or in a new edit.
-            choose_tab(page, "Note")
-            click(page, "Edit note")
+            choose_tab(page, WORDS.notesKindNote)
+            click(page, WORDS.notesEditNote)
             focus_field(page, field)
             expect(field).to_have_value(saved)
-            click(page, "Close")
-            expect(button(page, "Edit note")).to_be_visible()
+            click(page, WORDS.commonClose)
+            expect(button(page, WORDS.notesEditNote)).to_be_visible()
             assert not errors, errors
             print(engine.name, "practice, source-only explanation, citation return, kept draft and discarded draft passed", flush=True)
         except Exception:

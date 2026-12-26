@@ -8,15 +8,16 @@ from browser import expect, sync_playwright
 from flutter_contract import reading_server
 from flutter_home import SIZES
 from flutter_reader import accessible, click, open_reader
+from wording import WORDS
 
 
 def grade(page):
-    click(page, "Close book")
-    click(page, "Back")
-    click(page, "Notebook")
-    click(page, "Notebook tools")
-    click(page, "Review cards")
-    click(page, "Show answer")
+    click(page, WORDS.clientCloseBook)
+    click(page, WORDS.commonBack)
+    click(page, WORDS.appTabNotes)
+    click(page, WORDS.clientNotebookTools)
+    click(page, WORDS.clientReviewCards)
+    click(page, WORDS.clientShowAnswer)
     attempts = []
 
     def observe(request):
@@ -69,16 +70,16 @@ def kept(page, pattern):
 def compare_edits(page, wp, book):
     _, other = wp.sign_in()
     click(page, "Chapter 1 The Lantern")
-    click(page, "Edit note")
-    field = page.get_by_role("textbox", name="Answer")
+    click(page, WORDS.notesEditNote)
+    field = page.get_by_role("textbox", name=WORDS.talkAnswer)
     field.click()
     expect(field).to_have_value(re.compile("Jory promised"))
     page.keyboard.press("Control+Home")
     page.keyboard.type("On this device. ")
     expect(field).to_have_value(re.compile("On this device"))
     page.context.set_offline(True)
-    click(page, "Save")
-    expect(page.locator("flt-semantics-host").get_by_text("Waiting to sync", exact=True)).to_be_visible()
+    click(page, WORDS.commonSave)
+    expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesWaitingToSync, exact=True)).to_be_visible()
     expect(page.locator("flt-semantics-host").get_by_text("1 note waiting to sync", exact=True)).to_be_visible()
     # The selected edit must stay visible as the list and detail panes
     # collapse into a single phone view and return to a split workspace.
@@ -86,8 +87,8 @@ def compare_edits(page, wp, book):
     for width, height in SIZES.values():
         page.set_viewport_size({"width": width, "height": height})
         split = width >= 845 and height >= 525
-        expect(page.get_by_role("button", name="Back to notes", exact=True)).to_have_count(0 if split else 1)
-        expect(page.locator("flt-semantics-host").get_by_text("Waiting to sync", exact=True)).to_be_in_viewport()
+        expect(page.get_by_role("button", name=WORDS.notesBackToList, exact=True)).to_have_count(0 if split else 1)
+        expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesWaitingToSync, exact=True)).to_be_in_viewport()
         expect(page.get_by_text(re.compile("On this device")).last).to_be_in_viewport()
     page.set_viewport_size(initial)
     prefix = "wordperch.notes.waiting."
@@ -110,12 +111,12 @@ def compare_edits(page, wp, book):
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key))[0].conflict", arg=key)
     click(page, "Chapter 1 The Lantern")
     # Flutter also reads the sentence aloud from a live region outside the page's own elements.
-    expect(page.locator("flt-semantics-host").get_by_text("Changed elsewhere. Edit to compare", exact=True)).to_be_visible()
-    click(page, "Edit note")
+    expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesChangedElsewhere, exact=True)).to_be_visible()
+    click(page, WORDS.notesEditNote)
     expect(page.get_by_text("From the other device.").last).to_be_visible()
     expect(page.get_by_text(re.compile("On this device")).last).to_be_visible()
     with kept(page, "**" + path) as saves:
-        click(page, "Keep mine")
+        click(page, WORDS.notesCompareKeepMine)
         page.wait_for_function("key => localStorage.getItem(key) === null", arg=key)
     sent, status, body = saves[-1]
     assert status == 200 and sent["expectedRevision"] == updated["revision"], saves

@@ -3,6 +3,7 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server, sign_out
+from wording import WORDS
 
 DEVICE = """() => {
   const log = window.alertLog = { asked: 0, subscriptions: 0, removed: 0 };
@@ -81,13 +82,13 @@ def verify(engine, width, height):
             page.wait_for_timeout(450)
             assert [c[0] for c in calls] == ["PUT", "POST"]
             if page.viewport_size["width"] < 600:
-                click(page, "Back")
-                click(page, "Close")
+                click(page, WORDS.commonBack)
+                click(page, WORDS.commonClose)
             else:
-                click(page, "Home")
-            click(page, "Account")
+                click(page, WORDS.appTabHome)
+            click(page, WORDS.settingsAccount)
             sign_out(page)
-            expect(button(page, "Sign in")).to_be_visible()
+            expect(button(page, WORDS.optionsAccountSignIn)).to_be_visible()
             assert [c[0] for c in calls] == ["PUT", "POST", "DELETE"]
             assert page.evaluate("alertLog.removed") == 1
             assert not page.evaluate("localStorage.getItem('wordperch.push.registered')")

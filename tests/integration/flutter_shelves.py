@@ -2,19 +2,16 @@
 from browser import expect, sync_playwright
 
 from flutter_reader import button, click, focus_field, open_reader, reading_server
+from wording import WORDS
 
 
 def exercise(page, name):
-    click(page, "Close book")
-    click(page, "Back")
-    click(page, "Library")
-    if page.viewport_size["width"] < 500:
-        click(page, "Sort and view")
-        click(page, "Collections")
-    else:
-        click(page, "More filters")
-        page.get_by_role("checkbox", name="Shelves", exact=True).click()
-    click(page, "New smart shelf")
+    click(page, WORDS.clientCloseBook)
+    click(page, WORDS.commonBack)
+    click(page, WORDS.libraryLibrary)
+    click(page, WORDS.librarySortMenu)
+    click(page, WORDS.libraryCollections)
+    click(page, WORDS.libraryShelfNewSmart)
 
     def enter(field, text):
         target = page.get_by_role("textbox", name=field, exact=True).first
@@ -24,22 +21,22 @@ def exercise(page, name):
         expect(target).to_have_value(name + text if text == " edited" else text)
 
     enter("Name", name)
-    page.get_by_role("switch", name="Show on Home").click()
-    click(page, "Save")
+    page.get_by_role("switch", name=WORDS.libraryMenuShowHome).click()
+    click(page, WORDS.commonSave)
     expect(button(page, "The Lantern")).to_be_visible()
-    click(page, "Edit")
+    click(page, WORDS.libraryHomeEdit)
     enter("Name", " edited")
     enter("Longest", "4")
-    click(page, "Save")
+    click(page, WORDS.commonSave)
     expect(page.get_by_role("heading", name=name + " edited", exact=True)).to_be_visible()
-    click(page, "Edit")
+    click(page, WORDS.libraryHomeEdit)
     page.get_by_role("textbox", name="Longest").first.click()
     expect(page.get_by_role("textbox", name="Longest").first).to_have_value("4")
-    click(page, "Back")
-    expect(button(page, "Delete")).to_be_visible()
-    click(page, "Delete")
-    click(page, "Delete")
-    expect(button(page, "New smart shelf")).to_be_visible()
+    click(page, WORDS.commonBack)
+    expect(button(page, WORDS.settingsDelete)).to_be_visible()
+    click(page, WORDS.settingsDelete)
+    click(page, WORDS.settingsDelete)
+    expect(button(page, WORDS.libraryShelfNewSmart)).to_be_visible()
 
 
 def verify():

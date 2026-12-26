@@ -6,6 +6,7 @@ from uuid import uuid4
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, click, focus_field, open_reader, reading_server
+from wording import WORDS
 
 
 def verify(engine, width, height):
@@ -27,11 +28,8 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            if width < 600:
-                row("^Account").click()
-                row("^Advanced").click()
-            else:
-                row("Library and server").click()
+            row("^Account").click()
+            row("^Advanced").click()
             row("Automations").click()
             row("Markdown folder").click()
             field = page.get_by_role("textbox", name=re.compile("Folder"))
@@ -41,7 +39,7 @@ def verify(engine, width, height):
             focus_field(page, field)
             page.keyboard.type("Stories")
             with page.expect_response(lambda r: r.request.method == "POST" and r.url == path) as add:
-                click(page, "Add automation")
+                click(page, WORDS.settingsAddAutomation)
             assert add.value.status == 201, add.value.status
             automation = add.value.json()["automation"]
             assert automation["folder"] == "Stories"
@@ -70,10 +68,10 @@ def verify(engine, width, height):
             assert recent.value.json()["deliveries"][0]["state"] == "delivered"
             expect(page.get_by_text(re.compile("Wrote .*md")).first).to_be_attached()
             row("Delete automation").click()
-            click(page, "Cancel")
+            click(page, WORDS.commonCancel)
             row("Delete automation").click()
             with page.expect_response(lambda r: r.request.method == "DELETE" and r.url == target) as removed:
-                click(page, "Delete")
+                click(page, WORDS.settingsDelete)
             assert removed.value.status == 204
             expect(row("Delete automation")).to_have_count(0)
             assert not errors, errors

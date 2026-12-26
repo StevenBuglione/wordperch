@@ -13,6 +13,7 @@ from flutter_folder_library import reader
 from flutter_independent_accounts import standalone
 from flutter_reader import accessible, button, click, focus_field
 from unified_library import account, add, upstream
+from wording import WORDS
 
 
 def submit(page, path, key, status):
@@ -24,7 +25,7 @@ def submit(page, path, key, status):
     with page.expect_response(
         lambda r: r.request.method == "PUT" and r.url.endswith("/" + path)
     ) as response:
-        click(page, "Connect")
+        click(page, WORDS.optionsAiConnectButton)
     assert response.value.status == status
     assert key not in response.value.text()
     assert key not in page.url
@@ -43,20 +44,20 @@ def check(browser, wp, invitation, owner, server):
     page.context.add_cookies([{"url": wp.origin, "name": name, "value": value, "httpOnly": True}])
     page.goto(wp.origin + "/reader/")
     accessible(page)
-    button(page, "Connect a library").wait_for()
+    button(page, WORDS.accessLibraryConnect).wait_for()
     expect(button(page, "Connect your Kavita account")).to_have_count(0)
-    expect(button(page, "Administration")).to_have_count(0)
-    click(page, "Connect a library")
+    expect(button(page, WORDS.clientAdministration)).to_have_count(0)
+    click(page, WORDS.accessLibraryConnect)
     click(page, "Connect library")
     submit(page, path, "synthetic-invalid", 401)
     expect(page.get_by_text("The library declined this key.", exact=False).first).to_be_visible(timeout=10000)
     submit(page, path, "synthetic-reader", 200)
-    click(page, "Start reading")
-    button(page, "Library").wait_for()
+    click(page, WORDS.libraryStart)
+    button(page, WORDS.libraryLibrary).wait_for()
     server.keys.remove("synthetic-reader")
     page.reload()
     accessible(page)
-    recovery = button(page, "Reconnect your library").or_(button(page, "Your libraries"))
+    recovery = button(page, WORDS.libraryReconnect).or_(button(page, WORDS.settingsYourLibraries))
     recovery.first.wait_for()
     assert wp.request("me", session=session)[0]["id"] == initial
     assert wp.request("me/libraries", session=session)[0]["libraries"][0]["state"] == "needs_relink"

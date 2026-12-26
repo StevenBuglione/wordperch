@@ -13,6 +13,7 @@ import shutil
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, older_notes, reading_modes, reading_server
+from wording import WORDS
 
 SIZES = {
     "phone": (402, 874), "small": (360, 800), "landscape": (874, 402),
@@ -39,32 +40,32 @@ def inspect_corners(page, folder, preset, width, height):
         expect(place(page)).to_be_in_viewport()
         expect(button(page, "Reading mode Page")).to_be_in_viewport()
 
-    expect(button(page, "More")).to_be_in_viewport(timeout=15000)
+    expect(button(page, WORDS.readerChromeMore)).to_be_in_viewport(timeout=15000)
     resting()
     page.screenshot(path=folder / f"{preset}.png")
     page.touchscreen.tap(width / 2, height * .4)
     page.wait_for_timeout(350)
     resting()
-    expect(button(page, "Focus")).to_have_count(0)
+    expect(button(page, WORDS.readerChromeModeFocus)).to_have_count(0)
     reading_modes(page)
-    left = button(page, "Reading mode").bounding_box()
+    left = button(page, WORDS.clientReadingMode).bounding_box()
     above = left["y"]
-    for name in ("Listen", "Focus"):
+    for name in (WORDS.settingsListen, WORDS.readerChromeModeFocus):
         control = button(page, name)
         expect(control).to_be_in_viewport()
         box = control.bounding_box()
         assert abs(box["x"] - left["x"]) < 2 and box["y"] + box["height"] <= above, (preset, name, box)
         above = box["y"]
     page.screenshot(path=folder / f"{preset}-controls.png")
-    button(page, "Reading mode").click()
-    expect(button(page, "Focus")).to_have_count(0)
-    button(page, "More").click()
-    for name in ("Ask", "X-Ray", "Contents", "Find in book"):
+    button(page, WORDS.clientReadingMode).click()
+    expect(button(page, WORDS.readerChromeModeFocus)).to_have_count(0)
+    button(page, WORDS.readerChromeMore).click()
+    for name in (WORDS.appTabAsk, WORDS.settingsXray, WORDS.readerContents, WORDS.clientFindInBook):
         expect(button(page, name)).to_be_in_viewport()
     page.wait_for_timeout(350)
     page.screenshot(path=folder / f"{preset}-more.png")
     page.keyboard.press("Escape")
-    expect(button(page, "Contents")).to_have_count(0)
+    expect(button(page, WORDS.readerContents)).to_have_count(0)
     resting()
 
 
@@ -75,22 +76,22 @@ def inspect_controls(page, folder, preset, width, height, phone):
     resting = "Display" if phone else "Contents"
     if phone:
         # Turned from upright, it arrives with the controls still showing.
-        expect(button(page, "More")).to_be_in_viewport(timeout=15000)
+        expect(button(page, WORDS.readerChromeMore)).to_be_in_viewport(timeout=15000)
         page.touchscreen.tap(width / 2, height * .4)
     expect(button(page, resting)).to_be_in_viewport(timeout=15000)
-    expect(button(page, "More")).to_have_count(0)
+    expect(button(page, WORDS.readerChromeMore)).to_have_count(0)
     page.screenshot(path=folder / f"{preset}.png")
     pointer = page.touchscreen.tap if phone else page.mouse.click
     pointer(width / 2, height * .4)
-    expect(button(page, "More")).to_be_in_viewport()
+    expect(button(page, WORDS.readerChromeMore)).to_be_in_viewport()
     if phone:
-        expect(button(page, "X-Ray")).to_have_count(0)
+        expect(button(page, WORDS.settingsXray)).to_have_count(0)
     else:
-        expect(button(page, "X-Ray")).to_be_in_viewport()
-    expect(page.get_by_role("button", name="Focus", exact=True)).to_have_count(0)
+        expect(button(page, WORDS.settingsXray)).to_be_in_viewport()
+    expect(page.get_by_role("button", name=WORDS.readerChromeModeFocus, exact=True)).to_have_count(0)
     reading_modes(page)
     positions = []
-    for name in ("Focus", "Listen", "Page"):
+    for name in (WORDS.readerChromeModeFocus, WORDS.settingsListen, WORDS.readerChromeModePage):
         control = page.get_by_role("button", name=name, exact=True)
         expect(control).to_be_in_viewport()
         box = control.bounding_box()
@@ -98,15 +99,15 @@ def inspect_controls(page, folder, preset, width, height, phone):
         positions.append(box["x"] + box["width"] / 2)
     assert positions[0] < positions[1] < positions[2], positions
     assert abs(positions[1] - width / 2) < 4, positions
-    for label in ("Contents", "Ask"):
+    for label in (WORDS.readerContents, WORDS.appTabAsk):
         action = button(page, label)
         expect(action).to_be_in_viewport()
         assert action.bounding_box()["y"] > height / 2, label
     page.wait_for_timeout(350)
     page.screenshot(path=folder / f"{preset}-controls.png")
-    button(page, "Page").click()
-    expect(button(page, "Focus")).to_have_count(0)
-    expect(button(page, "More")).to_have_count(0)
+    button(page, WORDS.readerChromeModePage).click()
+    expect(button(page, WORDS.readerChromeModeFocus)).to_have_count(0)
+    expect(button(page, WORDS.readerChromeMore)).to_have_count(0)
     expect(button(page, resting)).to_be_in_viewport()
 
 
@@ -118,35 +119,35 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
         pointer(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
 
     if enter:
-        expect(place(page) if phone and width < height else button(page, "Contents")).to_be_in_viewport(timeout=15000)
+        expect(place(page) if phone and width < height else button(page, WORDS.readerContents)).to_be_in_viewport(timeout=15000)
         page.wait_for_timeout(650)
         pointer(width / 2, height * .4)
         reading_modes(page)
-        mode = page.get_by_role("button", name="Focus", exact=True)
+        mode = page.get_by_role("button", name=WORDS.readerChromeModeFocus, exact=True)
         expect(mode).to_be_in_viewport()
         page.wait_for_timeout(350)
         tap(mode)
-    expect(button(page, "Play")).to_be_in_viewport()
+    expect(button(page, WORDS.readerChromePlay)).to_be_in_viewport()
     page.wait_for_timeout(650)
-    box = button(page, "Play").bounding_box()
+    box = button(page, WORDS.readerChromePlay).bounding_box()
     assert abs(box["x"] + box["width"] / 2 - width / 2) < 3, (preset, box)
     if phone and width < height:
-        for name in ("Close book", "Add bookmark", "Reading mode Focus", "Playback speed, 350 wpm", "More"):
+        for name in (WORDS.clientCloseBook, WORDS.clientAddBookmark, "Reading mode Focus", "Playback speed, 350 wpm", WORDS.readerChromeMore):
             expect(button(page, name)).to_be_in_viewport()
         expect(place(page)).to_be_in_viewport()
     else:
-        for name in ("More", "Back a sentence", "Ahead a sentence", "Contents"):
+        for name in (WORDS.readerChromeMore, WORDS.readerChromeBackSentence, WORDS.readerChromeAheadSentence, WORDS.readerContents):
             expect(button(page, name)).to_be_in_viewport()
-        for name in ("Playback speed", "Reading position"):
+        for name in (WORDS.readerGesturesPlaybackSpeed, WORDS.readerGesturesReadingPosition):
             expect(page.get_by_role("slider", name=name)).to_be_in_viewport()
     page.screenshot(path=folder / f"{preset}.png")
     if play:
-        tap(button(page, "Play"))
-        expect(button(page, "More")).to_have_count(0)
+        tap(button(page, WORDS.readerChromePlay))
+        expect(button(page, WORDS.readerChromeMore)).to_have_count(0)
         page.wait_for_timeout(220)
         page.screenshot(path=folder / f"{preset}-playing.png")
         pointer(width / 2, height * .4)
-        expect(button(page, "Play")).to_be_in_viewport()
+        expect(button(page, WORDS.readerChromePlay)).to_be_in_viewport()
 
 
 def inspect(browser, folder, *, phone, details, library, reader, search, notebook, focus):
@@ -179,24 +180,24 @@ def inspect(browser, folder, *, phone, details, library, reader, search, noteboo
                 if notebook and phone:
                     older_notes(page)
             if notebook:
-                expect(button(page, "New note")).to_be_in_viewport(timeout=15000)
+                expect(button(page, WORDS.notesNewNote)).to_be_in_viewport(timeout=15000)
                 expect(button(page, "Chapter 1 The Lantern")).to_be_in_viewport()
-                expect(button(page, "Edit note")).to_have_count(0)
+                expect(button(page, WORDS.notesEditNote)).to_have_count(0)
                 if not phone and width >= 845 and height >= 525:
                     # There is room for an open note beside the list.
                     click(page, "Chapter 1 The Lantern")
-                    expect(button(page, "Edit note")).to_be_in_viewport()
+                    expect(button(page, WORDS.notesEditNote)).to_be_in_viewport()
                     expect(button(page, "Chapter 1 The Lantern")).to_be_in_viewport()
                 page.wait_for_timeout(600)
                 assert not errors, errors
                 page.screenshot(path=folder / f"{preset}.png")
-                if button(page, "Edit note").count():
-                    click(page, "Recent Notes")
+                if button(page, WORDS.notesEditNote).count():
+                    click(page, WORDS.notesRecentTitle)
                 print(preset, "notebook passed", flush=True)
                 continue
             if search:
                 expect(button(page, "The Lantern")).to_be_in_viewport(timeout=15000)
-                top = page.get_by_role("button", name=re.compile(", best match$")).first if phone and width < height else page.get_by_role("heading", name="Top result", exact=True)
+                top = page.get_by_role("button", name=re.compile(", best match$")).first if phone and width < height else page.get_by_role("heading", name=WORDS.librarySearchTopResult, exact=True)
                 expect(top).to_be_attached()
                 page.wait_for_timeout(550)
                 assert not errors, errors
@@ -210,22 +211,22 @@ def inspect(browser, folder, *, phone, details, library, reader, search, noteboo
                 print(preset, "Focus passed", flush=True)
                 continue
             if reader:
-                expect(place(page) if phone and width < height else button(page, "Contents")).to_be_visible(timeout=15000)
+                expect(place(page) if phone and width < height else button(page, WORDS.readerContents)).to_be_visible(timeout=15000)
                 page.wait_for_timeout(850)
                 inspect_controls(page, folder, preset, width, height, phone)
                 assert not errors, errors
                 print(preset, "reader and controls passed", flush=True)
                 continue
             short = details and width < 900
-            start = button(page, "The Lantern" if library else "Start" if short else "Start reading")
+            start = button(page, "The Lantern" if library else WORDS.libraryStart if short else WORDS.libraryStart)
             expect(start).to_be_visible(timeout=15000)
             page.wait_for_timeout(800)
             expect(start).to_be_in_viewport()
             if library:
-                expect(button(page, "Search")).to_be_in_viewport()
+                expect(button(page, WORDS.appTabSearch)).to_be_in_viewport()
             elif details:
-                expect(button(page, "Listen")).to_be_in_viewport()
-                expect(page.get_by_role("button", name="Details", exact=True)).to_be_attached()
+                expect(button(page, WORDS.settingsListen)).to_be_in_viewport()
+                expect(page.get_by_role("button", name=WORDS.libraryDetails, exact=True)).to_be_attached()
             elif not phone or width > height:
                 expect(button(page, "1 card due")).to_be_attached()
             assert not errors, errors

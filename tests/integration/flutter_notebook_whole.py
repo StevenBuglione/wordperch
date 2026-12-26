@@ -9,6 +9,7 @@ from uuid import uuid4
 from browser import expect, sync_playwright
 from flutter_notes_tab import until
 from flutter_reader import button, click, open_reader, reading_server
+from wording import WORDS
 
 
 def lines(book, words, notes):
@@ -105,15 +106,15 @@ def verify(browser, screens=None, only=None):
                 notes = [scrap for scrap in journal()["scraps"] if scrap.get("href")]
                 assert notes, "The sample book has no highlights"
                 assert "canMakeOnePage" not in journal(), "An unfinished book was offered a page"
-                click(page, "Close book")
-                click(page, "Book actions")
-                click(page, "Mark as finished")
-                click(page, "Back to Home")
+                click(page, WORDS.clientCloseBook)
+                click(page, WORDS.clientBookActions)
+                click(page, WORDS.libraryMenuMarkFinished)
+                click(page, WORDS.libraryFinishedBackHome)
                 assert until(lambda: journal().get("canMakeOnePage"), "A finished book wasn't offered a page")
-                click(page, "Notebook")
+                click(page, WORDS.appTabNotes)
                 page.get_by_role("button", name=re.compile("^The Lantern, journal")).first.click()
                 page.get_by_role("button", name=re.compile("^Put this book on one page")).first.wait_for()
-                expect(page.get_by_text("The rest stays closed until you get there")).to_have_count(0)
+                expect(page.get_by_text(WORDS.pagesClosed)).to_have_count(0)
                 shot("1-journal-offer")
 
                 made = wp.request("me/notebook/pages", session=reader, status=201, body=dict(
@@ -123,7 +124,7 @@ def verify(browser, screens=None, only=None):
                 opened.wait_for()
                 shot("2-journal")
                 opened.click()
-                page.get_by_role("heading", name="What you made of it").first.wait_for()
+                page.get_by_role("heading", name=WORDS.notebookLookMade).first.wait_for()
                 shot("3-page")
                 page.mouse.move(200, 500)
                 for step in ("4-map", "5-questions", "6-end"):
@@ -132,7 +133,7 @@ def verify(browser, screens=None, only=None):
                 page.mouse.wheel(0, -4000)
                 page.wait_for_timeout(600)
 
-                click(page, "Edit")
+                click(page, WORDS.libraryHomeEdit)
                 page.wait_for_timeout(900)
                 page.get_by_text(words["made"][0]).first.click()
                 page.wait_for_timeout(500)
@@ -147,8 +148,8 @@ def verify(browser, screens=None, only=None):
 
                 line = until(kept, "The edit never reached the server")
                 assert line["fields"]["part"] == "made" and line["sources"], line
-                click(page, "Done")
-                click(page, "Back")
+                click(page, WORDS.commonDone)
+                click(page, WORDS.commonBack)
                 changed = page.get_by_role("button", name=re.compile(r"Mine now\."))
                 changed.first.wait_for()
                 shot("8-edited")
@@ -158,14 +159,14 @@ def verify(browser, screens=None, only=None):
                     page.mouse.wheel(0, 4000)
                     page.wait_for_timeout(800)
                     page.get_by_role("button", name=re.compile("leaving would be a choice")).first.click()
-                    page.get_by_role("heading", name="Where this comes from").first.wait_for()
+                    page.get_by_role("heading", name=WORDS.pagesWholeSources).first.wait_for()
                     shot("9-sources")
                     page.keyboard.press("Escape")
                     page.wait_for_timeout(600)
                     page.mouse.wheel(0, -4000)
                     page.wait_for_timeout(800)
                 changed.first.click()
-                expect(button(page, "Close book")).to_be_visible()
+                expect(button(page, WORDS.clientCloseBook)).to_be_visible()
                 shot("a-passage")
                 assert not errors, errors
                 print(f"{name}: offer, page, edit, sources and passage passed", flush=True)

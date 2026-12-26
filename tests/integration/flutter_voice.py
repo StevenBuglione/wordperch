@@ -9,6 +9,7 @@ import wave
 
 from browser import expect, sync_playwright
 from flutter_reader import button, click, focus_field, open_reader, reading_server
+from wording import WORDS
 
 # Override capture before opening the reader. This is a deterministic device
 # at 48 kHz that hears only what device.say() gives it. A user gesture still has to open it.
@@ -73,9 +74,9 @@ def verify(engine, width, height):
 
         page = open_reader(browser, wp.origin, width, height, errors, service_workers="block")
         try:
-            click(page, "Reading mode")
-            expect(button(page, "Talk")).to_have_count(0)
-            click(page, "Close book")
+            click(page, WORDS.clientReadingMode)
+            expect(button(page, WORDS.readerTalk)).to_have_count(0)
+            click(page, WORDS.clientCloseBook)
             changes = []
 
             def agents(route):
@@ -92,15 +93,15 @@ def verify(engine, width, height):
             page.route("**/api/v2/me/voice/actions/*", receipts)
             page.route_web_socket("**/api/v2/me/voice/live", wire)
             page.evaluate(SYNTHETIC)
-            click(page, "Start" if width < 900 else "Start reading")
-            click(page, "Reading mode")
-            expect(button(page, "Talk")).to_be_visible()
+            click(page, WORDS.libraryStart)
+            click(page, WORDS.clientReadingMode)
+            expect(button(page, WORDS.readerTalk)).to_be_visible()
             assert not wires
-            click(page, "Talk")
+            click(page, WORDS.readerTalk)
             expect(page.get_by_text("Your voice and this passage go to voice.home:8000.").last).to_be_visible()
             assert not wires and not page.evaluate("device.starts")
-            click(page, "Allow and talk")
-            expect(button(page, "Speak")).to_be_visible()
+            click(page, WORDS.voiceAllow)
+            expect(button(page, WORDS.studyVoiceSpeak)).to_be_visible()
             assert not page.evaluate("device.starts") and not pcm
             assert changes == [dict(allowed=True, destination="voice.home:8000", saves=True, chosen=True)], changes
             expect(page.get_by_text("Your voice and this passage go to voice.home:8000.").last).to_be_visible()
@@ -110,8 +111,8 @@ def verify(engine, width, height):
             assert commands[0]["href"]
             say = lambda **frame: wires[-1].send(json.dumps(frame))
             word = bytes([255, 63, 0, 192])
-            click(page, "Speak")
-            expect(button(page, "Mute")).to_be_visible()
+            click(page, WORDS.studyVoiceSpeak)
+            expect(button(page, WORDS.composerMute)).to_be_visible()
             assert commands[-1] == dict(type="listen")
             asked = page.evaluate("device.asked")
             assert asked["echoCancellation"] and asked["noiseSuppression"] and asked["autoGainControl"], asked
@@ -128,7 +129,7 @@ def verify(engine, width, height):
             say(type="speaking", answer=1)
             wires[-1].send(bytes(24 * 2 * 8000))
             say(type="answer", answer=1, text="To see the river from the old bridge.", final=True)
-            expect(button(page, "Stop")).to_be_visible()
+            expect(button(page, WORDS.settingsStop)).to_be_visible()
             page.evaluate("device.say()")
             assert len(pcm) == 3, "the reader is heard while the answer plays"
             page.wait_for_timeout(2500)
@@ -145,68 +146,68 @@ def verify(engine, width, height):
             shown = page.locator("body").aria_snapshot()
             assert "To see" in shown and "old bridge" not in shown, shown[-900:]
 
-            click(page, "Mute")
-            expect(button(page, "Unmute")).to_be_visible()
+            click(page, WORDS.composerMute)
+            expect(button(page, WORDS.composerUnmute)).to_be_visible()
             page.evaluate("device.say()")
             assert commands[-1] == dict(type="mute", why="reader") and len(pcm) == 3 and page.evaluate("device.stops") == 1
-            click(page, "Text only")
+            click(page, WORDS.studyVoiceTextOnly)
             field = page.get_by_role("textbox").last
             focus_field(page, field)
             page.keyboard.type("Who?")
-            click(page, "Send")
+            click(page, WORDS.composerSend)
             assert commands[-2:] == [dict(type="replies", mode="text"), dict(type="text", text="Who?")]
             wires[-1].send(bytes(480))
-            click(page, "Stop")
+            click(page, WORDS.settingsStop)
             assert commands[-1] == dict(type="cancel")
             say(type="speaking", answer=3)
             wires[-1].send(bytes(480))
             say(type="answer", text="Too late.", final=True, answer=3)
             say(type="stopped", answer=3)
-            click(page, "Spoken answers")
+            click(page, WORDS.studyVoiceSpoken)
             focus_field(page, field)
             page.keyboard.type("And now?")
-            click(page, "Send")
+            click(page, WORDS.composerSend)
             say(type="speaking", answer=3)
             wires[-1].send(bytes(480))
             wires[-1].send('{"type":"outcome","id":"k1","action":"bookmark","state":"saved","undo":true}')
-            expect(page.get_by_text("Bookmark added.").last).to_be_visible()
-            click(page, "Undo")
-            expect(page.get_by_text("Bookmark removed.").last).to_be_visible()
+            expect(page.get_by_text(WORDS.voiceBookmarked).last).to_be_visible()
+            click(page, WORDS.voiceUndo)
+            expect(page.get_by_text(WORDS.voiceBookmarkUndone).last).to_be_visible()
             assert undone == [("DELETE", "k1")]
             here = dict(href=commands[0]["href"], offset=0)
             wires[-1].send(json.dumps(dict(type="question", id="n1", action="note", place=here, words="Mara lied",
                                            quote="A synthetic line.")))
-            expect(page.get_by_text("Save this note?").last).to_be_visible()
+            expect(page.get_by_text(WORDS.voiceNoteAsk).last).to_be_visible()
             assert not any(command["type"] == "confirm" for command in commands)
-            click(page, "Save")
+            click(page, WORDS.commonSave)
             assert commands[-1] == dict(type="confirm", id="n1", yes=True)
             assert "Note saved." not in page.locator("body").aria_snapshot()
             wires[-1].send('{"type":"outcome","id":"n1","action":"note","state":"saved","undo":true}')
-            expect(page.get_by_text("Note saved.").last).to_be_visible()
+            expect(page.get_by_text(WORDS.voiceNoteSaved).last).to_be_visible()
             wires[-1].send(json.dumps(dict(type="action", id="m1", action="back", place=here)))
             page.wait_for_timeout(500)
             assert commands[-1] == dict(type="performed", id="m1", done=True, playing=False, **here), commands[-1]
             assert "Back to where you were" not in page.locator("body").aria_snapshot()
             wires[-1].send(json.dumps(dict(type="outcome", id="m1", action="back", state="done", undo=True, playing=False,
                                            place=here)))
-            expect(button(page, "Back to where you were")).to_be_visible()
+            expect(button(page, WORDS.voiceBackHere)).to_be_visible()
             assert page.evaluate("device.played") == 3
             assert "Too late." not in page.locator("body").aria_snapshot()
-            click(page, "Text only")
+            click(page, WORDS.studyVoiceTextOnly)
             wires[-1].send('{"type":"dropped","code":"voice_dropped","reason":"The voice stopped. Tap Reconnect to try again."}')
-            expect(button(page, "Reconnect")).to_be_visible()
+            expect(button(page, WORDS.studyVoiceReconnect)).to_be_visible()
             assert page.evaluate("device.played") == 4 and len(wires) == 1, "a dropped call is heard once"
-            click(page, "Reconnect")
-            expect(button(page, "Speak")).to_be_visible()
+            click(page, WORDS.studyVoiceReconnect)
+            expect(button(page, WORDS.studyVoiceSpeak)).to_be_visible()
             assert len(wires) == 2 and commands[-1]["replies"] == "text"
             page.evaluate("device.defer = true")
-            click(page, "Speak")
-            click(page, "End conversation")
+            click(page, WORDS.studyVoiceSpeak)
+            click(page, WORDS.studyVoiceEnd)
             page.evaluate("device.allow()")
             page.wait_for_function("device.stops === 2")
             page.evaluate("device.say()")
             assert commands[-1] == dict(type="end") and len(pcm) == 3
-            expect(button(page, "Reading mode")).to_be_visible()
+            expect(button(page, WORDS.clientReadingMode)).to_be_visible()
             assert not errors, errors
             print(engine.name, "Talk gate, agreement, one start for several turns, talking over an answer, late audio, mute, bookmark, note, "
                   "move and Undo, PCM, transcript, text, reconnect and late permission passed", flush=True)
@@ -266,19 +267,19 @@ def capture(browser):
             socket.on_message(receive)
 
         page = open_reader(browser, wp.origin, 834, 1194, errors, service_workers="block")
-        click(page, "Close book")
+        click(page, WORDS.clientCloseBook)
         agents = {"chosen": "server", "agents": [dict(AGENT, allowed=True)]}
         page.route("**/api/v2/me/voice/agents", lambda route: route.fulfill(json=agents))
         page.route_web_socket("**/api/v2/me/voice/live", wire)
         page.evaluate(WATCH)
-        click(page, "Start")
-        click(page, "Reading mode")
-        click(page, "Talk")
-        expect(button(page, "Speak")).to_be_visible()
+        click(page, WORDS.libraryStart)
+        click(page, WORDS.clientReadingMode)
+        click(page, WORDS.readerTalk)
+        expect(button(page, WORDS.studyVoiceSpeak)).to_be_visible()
         page.wait_for_timeout(1000)
         assert not pcm and not page.evaluate("seen.tracks.length"), "nothing is captured before Speak"
 
-        click(page, "Speak")
+        click(page, WORDS.studyVoiceSpeak)
         page.wait_for_timeout(2000)
         settings = page.evaluate("seen.tracks[0].getSettings()")
         assert settings["echoCancellation"] and settings["noiseSuppression"] and settings["autoGainControl"], settings
@@ -307,7 +308,7 @@ def capture(browser):
             page.wait_for_timeout(700)
             assert len(pcm) == before, f"nothing is captured after {name}"
             if name == "Mute":
-                click(page, "Unmute")
+                click(page, WORDS.composerUnmute)
                 page.wait_for_timeout(700)
                 assert len(pcm) > before, "Unmute listens again"
         assert not errors, errors

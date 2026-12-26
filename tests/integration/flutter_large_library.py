@@ -25,6 +25,7 @@ from browser import expect, sync_playwright
 from flutter_motion import BEGIN, END, report
 from flutter_reader import accessible, button, find_all_books
 from large_library import BOOKS, ROOT, installed
+from wording import WORDS
 
 SIZE = (402, 874)
 # What a reader waits for the next page after reaching the end of the covers.
@@ -119,14 +120,14 @@ def journey(browser, origin, cookie, depth, shots):
     begun = monotonic()
     page.goto(origin + "/reader/#/")
     accessible(page)
-    expect(button(page, "Library")).to_be_visible()
+    expect(button(page, WORDS.libraryLibrary)).to_be_visible()
     found["home_ms"] = round((monotonic() - begun) * 1000)
     page.wait_for_timeout(1500)
     shot(page, "home")
     page.goto(origin + "/reader/#/library")
     page.reload()
     accessible(page)
-    expect(button(page, "Sort and view")).to_be_visible(timeout=15000)
+    expect(button(page, WORDS.librarySortMenu)).to_be_visible(timeout=15000)
     heading, turns = find_all_books(page)
     books = tap(page, heading)
     page.wait_for_timeout(800)
@@ -206,7 +207,7 @@ def journey(browser, origin, cookie, depth, shots):
     assert [c for c in after] == before, ("Reading", before, after)
     found["memory_back"] = memory(browser, page)
 
-    tap(page, button(page, "Search"))
+    tap(page, button(page, WORDS.appTabSearch))
     field = page.get_by_role("textbox").first
     expect(field).to_be_visible()
     field.click()

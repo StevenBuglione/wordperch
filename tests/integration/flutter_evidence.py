@@ -12,6 +12,7 @@ from browser import expect, sync_playwright
 import intelligence_demo as demo
 from flutter_reader import accessible, button, choose_tab, click
 from study_fixture import EVIDENCE, SILENT_SPEECH
+from wording import WORDS
 
 MEANING = "The promise matters to Jory."
 
@@ -61,18 +62,10 @@ def unconnected(browser, wp, book, reader):
     for width, height in ((1194, 834), (402, 874)):
         page, operations, errors = open_page(browser, wp, reader, f"ask/{book}/Recap", width, height)
         need = page.get_by_text(demo.NEEDS_ACCOUNT)
-        if width > 600:
-            # A link can supply a draft, never authorization to send it.
-            button(page, "Send").wait_for()
-            expect(need).to_have_count(0)
-            click(page, "Send")
-            expect(need).to_be_visible()
-            expect(button(page, "Connect an account")).to_be_visible()
-        else:
-            expect(need).to_be_visible()
-            click(page, "Connect an AI account")
-            expect(page.get_by_role("heading", name="Connect an AI account")).to_be_visible()
-            expect(need).to_be_visible()
+        expect(need).to_be_visible()
+        click(page, WORDS.composerConnect)
+        expect(page.get_by_role("heading", name=WORDS.composerConnect)).to_be_visible()
+        expect(need).to_be_visible()
         assert not operations and not errors, (operations, errors)
         page.context.close()
 
@@ -92,12 +85,12 @@ def exercise(browser, wp, book, reader, chapter, *, local_voice=True):
     with closing(page.context):
         click(page, "Chapter 1 The Lantern")
         assert not operations
-        choose_tab(page, "Explain")
-        button(page, "Listen to explanation").wait_for()
+        choose_tab(page, WORDS.aiFeatureExplain)
+        button(page, WORDS.studyListenExplanation).wait_for()
         assert operations == ["prepare", "run"] and not page.evaluate("spoken.length")
-        click(page, "Listen to explanation")
+        click(page, WORDS.studyListenExplanation)
         if not local_voice:
-            button(page, "Retry explanation").wait_for()
+            button(page, WORDS.studyRetryExplanation).wait_for()
             assert not page.evaluate("spoken.length") and not errors
             return
         page.wait_for_function("spoken.length === 1")
@@ -105,7 +98,7 @@ def exercise(browser, wp, book, reader, chapter, *, local_voice=True):
         assert text == MEANING, text
         offset = text.index(" ") + 1
         page.evaluate("i => spoken[0].onboundary({name: 'word', charIndex: i})", offset)
-        click(page, "Pause explanation")
+        click(page, WORDS.studyPauseExplanation)
 
         def choose(label):
             page.get_by_role("checkbox", name=label, exact=True).or_(button(page, label)).click()
@@ -121,8 +114,8 @@ def exercise(browser, wp, book, reader, chapter, *, local_voice=True):
             tree = page.locator("body").aria_snapshot()
             assert marker in tree and excerpt in tree, (marker, tree[-1400:])
             assert page.evaluate("spoken.length") == 1
-            button(page, "Resume explanation").wait_for()
-            box = button(page, "Read passage").bounding_box()
+            button(page, WORDS.studyResumeExplanation).wait_for()
+            box = button(page, WORDS.studyReadPassage).bounding_box()
             assert box and box["height"] >= 44 and box["y"] >= -1, box
             assert box["y"] + box["height"] <= page.viewport_size["height"] + 1, box
 
@@ -130,15 +123,15 @@ def exercise(browser, wp, book, reader, chapter, *, local_voice=True):
             if key:
                 page.keyboard.press(key)
             else:
-                button(page, "Read passage").tap()
+                button(page, WORDS.studyReadPassage).tap()
             page.wait_for_url(f"{wp.origin}/reader/#/reader/{book}")
-            button(page, "Reading mode").wait_for()
+            button(page, WORDS.clientReadingMode).wait_for()
             page.go_back()
-            button(page, "Resume explanation").wait_for()
+            button(page, WORDS.studyResumeExplanation).wait_for()
             page.wait_for_timeout(450)
 
         choose("Timeline")
-        click(page, "Later passage")
+        click(page, WORDS.studyLaterPassage)
         check("Moment 2 of 3", EVIDENCE[1])
         for key in (None, "Enter", "Space"):
             follow(key)
@@ -153,17 +146,17 @@ def exercise(browser, wp, book, reader, chapter, *, local_voice=True):
             page.set_viewport_size(dict(width=width, height=height))
             page.wait_for_timeout(500)
             check("Passage 1 of 2", EVIDENCE[1])
-        click(page, "Later passage")
+        click(page, WORDS.studyLaterPassage)
         page.set_viewport_size(dict(width=402, height=874))
         page.wait_for_timeout(500)
         check("Passage 2 of 2", demo.STORY)
         follow()
         check("Passage 2 of 2", demo.STORY)
-        click(page, "Resume explanation")
+        click(page, WORDS.studyResumeExplanation)
         page.wait_for_function("spoken.length === 2")
         assert page.evaluate("spoken[1].text") == text[offset:]
         assert page.evaluate("spoken.every(u => u.voice.voiceURI === 'device')")
-        click(page, "Pause explanation")
+        click(page, WORDS.studyPauseExplanation)
         assert operations == ["prepare", "run"] + ["restore"] * 4, operations
         assert not errors, errors
 

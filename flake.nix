@@ -633,6 +633,13 @@
           WORDPERCH_PDFIUM_LIBRARY = pdfiumLibrary pkgs;
           TZDIR = zoneinfo pkgs;
         };
+        # The checks that open the web reader in Chromium and WebKit (tools/dev/test-files run --pages).
+        browsers = pkgs.mkShell {
+          packages = [ (pkgs.python3.withPackages (python: [ python.playwright ])) ];
+          WORDPERCH_BROWSERS = "yes";
+          CHROME_BIN = pkgs.lib.getExe pkgs.chromium;
+          WEBKIT_BIN = "${pkgs.playwright-driver.passthru.components.webkit}/pw_run.sh";
+        };
         # The gate: stable LLVM, exactly what ships.
         ci = pkgs.mkShell {
           packages = [ (gateToolchain pkgs) (coverageTool pkgs) ] ++ commonTools pkgs;

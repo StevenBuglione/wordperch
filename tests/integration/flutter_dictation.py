@@ -3,6 +3,7 @@ import json
 from urllib.parse import quote
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
+from wording import WORDS
 
 
 SAID = "Who are the characters so far?"
@@ -94,7 +95,7 @@ def verify(engine, width, height, name):
                 page.evaluate("window.behavior = 'wait'")
                 click(page, mic)
                 expect(button(page, done)).to_be_visible()
-                click(page, "Cancel")
+                click(page, WORDS.commonCancel)
                 expect(button(page, mic)).to_be_visible()
                 page.evaluate("window.promptUnderTest.finish()")
                 holds("")
@@ -113,7 +114,7 @@ def verify(engine, width, height, name):
 
         def send():
             asked = len(questions)
-            click(page, "Send")
+            click(page, WORDS.composerSend)
             page.wait_for_timeout(500)
             assert len(questions) == asked + 1 and questions[-1]["text"] == SAID, questions
 
@@ -128,33 +129,25 @@ def verify(engine, width, height, name):
             assert len(questions) == asked
 
         try:
-            click(page, "Close book")
-            if phone:
-                for route in ("ask", "ask/" + quote(book, safe="")):
-                    visit(route)
-                    speak("Dictate", done="Done")
-                    send()
-                visit("ask")
-                expect(button(page, "Dictate")).to_be_visible()
-                leave("Dictate", "All chats")
-                visit("")
-                click(page, "The Lantern")
-                click(page, "Start")
-                click(page, "Reading mode")
-                click(page, "Ask")
-                holds(SAID)
-                click(page, "New chat")
+            click(page, WORDS.clientCloseBook)
+            for route in ("ask", "ask/" + quote(book, safe="")):
+                visit(route)
                 speak("Dictate", done="Done")
-                page.keyboard.press("Control+a")
-                page.keyboard.press("Backspace")
-                leave("Dictate", "Back")
-            else:
-                visit("ask/" + quote(book, safe=""))
-                speak("Speak a question")
                 send()
-                visit("ask/" + quote(book, safe=""))
-                expect(button(page, "Speak a question")).to_be_visible()
-                leave("Speak a question", "Back")
+            visit("ask")
+            expect(button(page, WORDS.composerDictate)).to_be_visible()
+            leave("Dictate", "All chats")
+            visit("")
+            click(page, "The Lantern")
+            click(page, WORDS.libraryStart)
+            click(page, WORDS.clientReadingMode)
+            click(page, WORDS.appTabAsk)
+            holds(SAID)
+            click(page, WORDS.aiNewChat)
+            speak("Dictate", done="Done")
+            page.keyboard.press("Control+a")
+            page.keyboard.press("Backspace")
+            leave("Dictate", "Back")
             assert not errors, errors
             print(engine.name, "explicit dictation, denial, one result, cancellation passed", flush=True)
         except Exception:

@@ -4,6 +4,7 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_reader import button, click, hold_word, open_reader, reading_server
+from wording import WORDS
 
 
 def verify(browser, width, height):
@@ -14,16 +15,16 @@ def verify(browser, width, height):
             if width == 402:
                 # Select the second word on the first line of the phone fixture.
                 hold_word(page, 85, 78)
-                click(page, "Look up")
+                click(page, WORDS.clientLookUp)
                 expect(page.get_by_text("A lamp in a protective case.").last).to_be_visible()
-                click(page, "Save word")
-                expect(button(page, "Close word")).to_have_count(0)
-            click(page, "Reading mode")
-            click(page, "X-Ray")
+                click(page, WORDS.readerWordSave)
+                expect(button(page, WORDS.clientCloseWord)).to_have_count(0)
+            click(page, WORDS.clientReadingMode)
+            click(page, WORDS.settingsXray)
             person = page.get_by_role("button", name=re.compile("^Mara, 4 times in this chapter"))
             person.click()
-            expect(button(page, "Mentions")).to_be_visible()
-            click(page, "Save")
+            expect(button(page, WORDS.readerXrayMentionsShort)).to_be_visible()
+            click(page, WORDS.commonSave)
             expect(page.get_by_text("Saved Mara to Notebook", exact=True).last).to_be_visible()
             _, reader = wp.sign_in()
             notes = wp.request(f"books/{book}/notes", session=reader)[0]["notes"]
@@ -32,14 +33,14 @@ def verify(browser, width, height):
                 assert [(n["quote"], n["start"], n["end"]) for n in words] == [("lantern", 4, 11)]
             saved = [n for n in notes if n["body"] == "Mara #xray"]
             assert len(saved) == 1 and saved[0]["quote"].startswith("Mara left the old iron key")
-            click(page, "Mentions")
+            click(page, WORDS.readerXrayMentionsShort)
             expect(page.get_by_text("4 matches", exact=True).last).to_be_visible()
             page.get_by_role("button", name=re.compile("^(Chapter 1 )?Mara left")).click()
-            expect(button(page, "Close search")).to_have_count(0)
+            expect(button(page, WORDS.clientCloseSearch)).to_have_count(0)
             page.wait_for_timeout(1000)
-            click(page, "Close book")
+            click(page, WORDS.clientCloseBook)
             resume = page.get_by_role("button", name=re.compile("^Resume( The Lantern|$)")).first
-            expect(resume if width < 900 else button(page, "Continue reading")).to_be_visible()
+            expect(resume).to_be_visible()
             copy, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)
             progress, _ = wp.request(f"editions/{copy['editionId']}/progress", session=reader)
             assert progress["offset"] == saved[0]["start"] and progress["href"] == saved[0]["href"]

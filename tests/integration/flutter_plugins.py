@@ -15,6 +15,7 @@ from browser import expect, sync_playwright
 
 from kavita_contract import OPEN
 from flutter_reader import administration, accessible, button, click, open_reader, reading_server, scroll_to
+from wording import WORDS
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPONENT = ROOT / "plugins/fixtures/probe/probe.wasm"
@@ -50,17 +51,13 @@ def upload(browser, wp, owner, width, height, errors):
         page.goto(wp.origin + "/reader/")
         accessible(page)
         administration(page)
-        if width < 600:
-            click(page, "Advanced")
-            click(page, "Custom plugins")
-        else:
-            click(page, "Plugins")
-            scroll_to(page, page.get_by_role("button", name=re.compile("^Custom plugins")).first).click()
-        expect(button(page, "Install plugin")).to_be_visible()
+        click(page, WORDS.phoneAdvanced)
+        click(page, WORDS.marketCustom)
+        expect(button(page, WORDS.clientInstallPlugin)).to_be_visible()
 
         def send(name, data):
             with page.expect_file_chooser() as picker:
-                button(page, "Install plugin").click()
+                button(page, WORDS.clientInstallPlugin).click()
             with page.expect_response(lambda r: r.url.endswith("/api/v2/admin/plugins")
                                       and r.request.method == "POST") as sent:
                 picker.value.set_files(dict(name=name, mimeType="application/octet-stream", buffer=data))
@@ -85,14 +82,13 @@ def upload(browser, wp, owner, width, height, errors):
         assert (status, body.get("code")) == (422, "invalid_plugin"), (status, body)
         toast(JAVA)
         assert installed() == {**shipped, "fixture.probe": "AWAITING_APPROVAL"}, installed()
-        if width < 600:
-            click(page, "Back")
-            click(page, "Back")
-            click(page, "Plugins")
-            page.get_by_role("button", name=re.compile("^Probe")).first.click()
-            click(page, "Allow")
-            expect(button(page, "Turn off")).to_be_visible()
-            assert installed() == {**shipped, "fixture.probe": "ACTIVE"}, installed()
+        click(page, WORDS.commonBack)
+        click(page, WORDS.commonBack)
+        click(page, WORDS.settingsPlugins)
+        page.get_by_role("button", name=re.compile("^Probe")).first.click()
+        click(page, WORDS.marketAllow)
+        expect(button(page, WORDS.addressOff)).to_be_visible()
+        assert installed() == {**shipped, "fixture.probe": "ACTIVE"}, installed()
         wp.request("admin/plugins/fixture.probe", method="DELETE", session=owner, status=204)
     except Exception:
         print(page.locator("body").aria_snapshot()[-850:], flush=True)
@@ -118,7 +114,7 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            row("Library & downloads" if width < 600 else "Library and server").click()
+            row("Library & downloads").click()
             expect(row("Counter")).to_be_visible()
             expect(page.get_by_text("For the owner", exact=False)).to_have_count(0)
             expect(row("Plain address")).to_have_count(0)
@@ -126,9 +122,8 @@ def verify(engine, width, height):
             expect(button(page, "Add one")).to_be_visible()
 
         try:
-            if width < 600:
-                click(page, "Reading mode")
-            click(page, "Contents")
+            click(page, WORDS.clientReadingMode)
+            click(page, WORDS.readerContents)
             row("Where").click()
             expect(page.get_by_text("title=withheld", exact=False).first).to_be_attached()
             expect(page.get_by_text(f"book={book} href=a.xhtml", exact=False).first).to_be_attached()

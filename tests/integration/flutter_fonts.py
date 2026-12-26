@@ -5,6 +5,7 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
+from wording import WORDS
 
 FONT = Path(__file__).resolve().parents[2] / "apps/flutter/assets/inter.ttf"
 
@@ -20,12 +21,12 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings/fonts")
             accessible(page)
-            expect(button(page, "Add font")).to_be_visible()
+            expect(button(page, WORDS.clientAddFont)).to_be_visible()
 
         try:
             settings()
             with page.expect_file_chooser() as chosen:
-                click(page, "Add font")
+                click(page, WORDS.clientAddFont)
             with page.expect_response(lambda r: r.request.method == "POST" and "/fonts" in r.url) as upload:
                 chosen.value.set_files(str(FONT))
             assert upload.value.ok, upload.value.status
@@ -36,23 +37,20 @@ def verify(engine, width, height):
             page.get_by_role("button", name=re.compile("Read in ")).first.click()
             key = "wordperch.reader.font"
             page.wait_for_function("k => localStorage.getItem(k)?.includes('|font-')", arg=key)
-            field = page.get_by_role("textbox", name="Typeface name")
+            field = page.get_by_role("textbox", name=WORDS.settingsTypefaceName)
             focus_field(page, field)
             page.keyboard.press("Control+a")
             page.keyboard.type("Lantern Type")
             expect(field).to_have_value("Lantern Type")
-            click(page, "Rename")
+            click(page, WORDS.aiChatsRename)
             expect(page.get_by_role("heading", name="Lantern Type")).to_be_visible()
             settings()
             page.get_by_role("button", name=re.compile("^Lantern Type")).first.click()
-            expect(page.get_by_text("Your reading typeface", exact=False).first).to_be_attached()
-            if width < 600:
-                page.get_by_role("group", name=re.compile("^" + re.escape(face["style"]))).get_by_role("button", name="Remove", exact=True).click()
-                page.wait_for_timeout(350)
-            else:
-                click(page, "Remove " + face["style"])
-            click(page, "Remove")
-            expect(button(page, "Add font")).to_be_visible()
+            expect(page.get_by_text(WORDS.settingsYourTypeface, exact=False).first).to_be_attached()
+            page.get_by_role("group", name=re.compile("^" + re.escape(face["style"]))).get_by_role("button", name=WORDS.commonRemove, exact=True).click()
+            page.wait_for_timeout(350)
+            click(page, WORDS.commonRemove)
+            expect(button(page, WORDS.clientAddFont)).to_be_visible()
             assert not errors, errors
             print(engine.name, "font upload, preview, selection, rename and removal passed", flush=True)
         except Exception:
