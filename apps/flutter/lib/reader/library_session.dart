@@ -17,6 +17,7 @@ import '../data/catalog.dart';
 import '../data/catch_ups.dart';
 import '../data/conversations.dart';
 import '../data/cover_line.dart';
+import '../data/cover_size.dart';
 import '../data/discovery.dart';
 import '../data/kept_answers.dart';
 import '../data/music_shelf.dart';
@@ -47,6 +48,7 @@ import '../data/waiting_places.dart';
 import 'changes_elsewhere.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
+import 'held_covers.dart';
 import 'listening/heard_book.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
@@ -203,8 +205,6 @@ class LibrarySession extends ChangeNotifier {
   late QuietQuestions? quietQuestions = offline || api.isDisplay
       ? null
       : ServerQuietQuestions(api, reader.id);
-  final _covers = <String, Future<MemoryImage?>>{};
-  final _coverWeights = <String, int>{};
   late final _coverLine = CoverLine<Uint8List?>();
   late final _tvCovers = TvCovers(
     catalog,
@@ -263,7 +263,7 @@ class LibrarySession extends ChangeNotifier {
     };
     final books = await Future.wait([
       for (final book in shelf.values)
-        cover(book.id).then<ShelvedBook>(
+        cover(book.id, CoverSize.full).then<ShelvedBook>(
           (art) => (
             id: book.id,
             title: book.title,
@@ -457,66 +457,40 @@ class LibrarySession extends ChangeNotifier {
     return _ways[id] = request;
   }
 
-  final _visibleCovers = <String, ResizeImage>{};
-  ResizeImage? lastCover(String id) => _visibleCovers[id];
+  late final _covers = HeldCovers(
+    _fetchCover,
+    sizes: !offline && !api.isDisplay,
+    most: api.isDisplay ? 600 : 120,
+    heaviest: api.isDisplay ? _coversOnTv : null,
+  );
+  ResizeImage? lastCover(String id) => _covers.last(id);
 
-  final _lent = <String, Future<Uint8List?> Function()>{};
-  void lendCover(String id, Future<Uint8List?> Function() read) =>
+  final _lent = <String, Future<Uint8List?> Function(CoverSize)>{};
+  void lendCover(String id, Future<Uint8List?> Function(CoverSize) read) =>
       _lent[id] = read;
 
   void rememberCover(String id, ResizeImage image) {
-    if (_disposed || !_covers.containsKey(id)) return;
-    final prior = _visibleCovers[id];
-    if (prior == null || (prior.width ?? 0) < (image.width ?? 0)) {
-      _visibleCovers[id] = image;
-    }
+    if (!_disposed) _covers.remember(id, image);
   }
 
   void showCover(String id, MemoryImage? image) {
     if (_disposed) return;
-    final _ = _visibleCovers.remove(id);
-    _covers[id] = Future.value(image);
-    if (image != null) {
-      _visibleCovers[id] = ResizeImage(
-        image,
-        width: 480,
-        policy: ResizeImagePolicy.fit,
-      );
-    }
+    _covers.replace(id, image);
     refresh();
   }
 
-  Future<MemoryImage?> cover(String id) {
-    final found = _covers.remove(id);
-    while (_coversFull) {
-      final oldest = _covers.keys.first;
-      final _ = _visibleCovers.remove(oldest);
-      final _ = _covers.remove(oldest);
-      final _ = _coverWeights.remove(oldest);
-    }
-    return _covers[id] = found ?? _load(id);
-  }
+  Future<MemoryImage?> cover(String id, int pixels) =>
+      _covers.cover(id, pixels);
 
-  bool get _coversFull => api.isDisplay
-      ? _covers.length >= 600 ||
-            _coverWeights.values.fold(0, (all, one) => all + one) > _coversOnTv
-      : _covers.length >= 120;
-
-  Future<MemoryImage?> _load(String id) async {
-    try {
-      final lent = _lent[id];
-      final bytes = await (lent != null
-          ? lent()
-          : offline
-          ? downloads?.books.cover(id) ?? Future<Uint8List?>.value()
-          : api.isDisplay
-          ? _coverLine.ask(() => _tvCovers.cover(id))
-          : catalog.cover(id));
-      if (_covers.containsKey(id)) _coverWeights[id] = bytes?.length ?? 0;
-      return bytes == null || bytes.isEmpty ? null : MemoryImage(bytes);
-    } on ApiFailure {
-      return null;
+  Future<SizedCover> _fetchCover(String id, CoverSize size) async {
+    if (_lent[id] case final lent?) {
+      return (bytes: await lent(size), size: size);
     }
+    if (!offline && !api.isDisplay) return catalog.coverAt(id, size);
+    final bytes = await (offline
+        ? downloads?.books.cover(id) ?? Future<Uint8List?>.value()
+        : _coverLine.ask(() => _tvCovers.cover(id)));
+    return (bytes: bytes, size: CoverSize.whole);
   }
 
   void refresh() {
@@ -553,7 +527,6 @@ class LibrarySession extends ChangeNotifier {
     notes.queue?.dispose();
     if (api.isDisplay) _tvCovers.close();
     _covers.clear();
-    _visibleCovers.clear();
     super.dispose();
   }
 }

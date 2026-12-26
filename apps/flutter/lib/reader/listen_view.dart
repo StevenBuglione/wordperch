@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
+import '../data/cover_size.dart';
 import '../kit.dart';
 import 'artwork.dart';
 import 'chapter_name.dart';
@@ -103,7 +104,8 @@ class _ListenView extends State<ListenView>
       () => NowPlaying(
         player,
         () => player.chapterIn(words) ?? words.readerOpeningPages,
-        () async => (await widget.session.cover(widget.book.id))?.bytes,
+        () async =>
+            (await widget.session.cover(widget.book.id, CoverSize.full))?.bytes,
       ),
     );
   }

@@ -46,8 +46,9 @@ class Sounding extends ChangeNotifier {
 
   bool get _playing => switch (_player) {
     null => false,
-    ListenController(:final r) => r.speaking.value,
-    final recorded => recorded.playing,
+    ListenController(:final r) =>
+      r.speaking.value || (r.music?.playing ?? false),
+    final recorded => recorded.playing || (recorded.music?.playing ?? false),
   };
 
   void _docked() {
@@ -56,10 +57,7 @@ class Sounding extends ChangeNotifier {
   }
 
   void _look() {
-    final now =
-        (_calling?.value ?? false) ||
-        _playing ||
-        (_player?.music?.playing ?? false);
+    final now = (_calling?.value ?? false) || _playing;
     if (now == _on) return;
     _on = now;
     notifyListeners();

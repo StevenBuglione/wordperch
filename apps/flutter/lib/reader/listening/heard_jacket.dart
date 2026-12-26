@@ -6,7 +6,7 @@ const _pixels = 1080;
 
 CatalogBook heardJacket(LibrarySession session, HeardBook book) {
   final id = 'heard:${book.id}';
-  session.lendCover(id, () => book.cover(_pixels));
+  session.lendCover(id, (size) => book.cover(size.width ?? _pixels));
   return CatalogBook.fromJson({
     'id': id,
     'title': book.title,

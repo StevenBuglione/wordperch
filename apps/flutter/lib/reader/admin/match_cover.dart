@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../data/cover_size.dart';
 import '../../data/same_books.dart';
 import '../artwork.dart';
 import '../listening/heard_mark.dart';
@@ -29,7 +30,10 @@ class _MatchCoverState extends State<MatchCover> {
 
   Future<MemoryImage?> _load() async {
     try {
-      final bytes = await Catalog(widget.api).cover(widget.book.work);
+      final wide = widget.room.width * MediaQuery.devicePixelRatioOf(context);
+      final (:bytes, size: _) = await Catalog(
+        widget.api,
+      ).coverAt(widget.book.work, CoverSize.atLeast(wide.ceil()));
       return bytes == null || bytes.isEmpty ? null : MemoryImage(bytes);
     } on Object {
       return null;

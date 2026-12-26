@@ -20,7 +20,7 @@ class _Session extends Fake implements LibrarySession {
   final MemoryImage picture;
 
   @override
-  Future<MemoryImage?> cover(String id) async => picture;
+  Future<MemoryImage?> cover(String id, int pixels) async => picture;
   @override
   ResizeImage? lastCover(String id) => null;
   @override

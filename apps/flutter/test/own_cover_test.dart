@@ -191,7 +191,7 @@ void main() {
       expect(server.own, page.picker.bytes);
       expect(find.byType(CoverChoice), findsNothing);
       expect(find.text('Chosen by you'), findsOneWidget);
-      final now = await page.session.cover('3');
+      final now = await page.session.cover('3', 240);
       expect(now!.bytes, page.picker.bytes);
     });
   });
@@ -226,7 +226,7 @@ void main() {
       await page.press('Use this cover');
       expect(server.said, ['DELETE']);
       expect(find.text('From Kavita'), findsOneWidget);
-      final now = await page.session.cover('3');
+      final now = await page.session.cover('3', 240);
       expect(now!.bytes, server.earlier);
     });
   });
