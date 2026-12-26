@@ -151,6 +151,11 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
       }
     }
 
+    void jump(int by) {
+      if (!_held.takes(event, _step)) return;
+      _desk.stepping ? _desk.across(by * _held.reach) : book.skip(by);
+    }
+
     switch (event.logicalKey) {
       case LogicalKeyboardKey.arrowLeft:
         across(-1);
@@ -171,6 +176,16 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
         if (down) open && !_desk.onLine ? _desk.press() : _toggle();
       case LogicalKeyboardKey.mediaPlayPause:
         if (down) _toggle();
+      case LogicalKeyboardKey.mediaPlay:
+        if (down && !book.canPause) _toggle();
+      case LogicalKeyboardKey.mediaPause || LogicalKeyboardKey.mediaStop:
+        if (down && book.canPause) _toggle();
+      case LogicalKeyboardKey.mediaRewind ||
+          LogicalKeyboardKey.mediaTrackPrevious:
+        jump(-1);
+      case LogicalKeyboardKey.mediaFastForward ||
+          LogicalKeyboardKey.mediaTrackNext:
+        jump(1);
       case LogicalKeyboardKey.escape:
         if (down) _back();
       default:

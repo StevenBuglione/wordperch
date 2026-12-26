@@ -25,6 +25,15 @@ void main() {
       session.playRecording!(book);
       await sofa.tour.settle(20);
       expect(find.byType(HeardPage), findsOneWidget);
+      await sofa.press(LogicalKeyboardKey.mediaPlay);
+      expect(book.playing, isTrue);
+      await sofa.press(LogicalKeyboardKey.mediaPause);
+      expect(book.playing, isFalse);
+      await sofa.press(LogicalKeyboardKey.mediaPlay);
+      await sofa.press(LogicalKeyboardKey.mediaFastForward);
+      await sofa.press(LogicalKeyboardKey.mediaRewind);
+      expect(book.asked, [1, -1]);
+      book.asked.clear();
       await sofa.press(LogicalKeyboardKey.escape);
       await sofa.tour.settle(20);
       expect(find.byType(HeardPage), findsNothing);
