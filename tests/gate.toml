@@ -146,7 +146,6 @@ files = [
   "tests/integration/flutter_notebook.py",
   "tests/integration/flutter_notebook_whole.py",
   "tests/integration/flutter_notes_tab.py",
-  "tests/integration/flutter_owner.py",
   "tests/integration/flutter_pages.py",
   "tests/integration/flutter_pair.py",
   "tests/integration/flutter_pane.py",
@@ -176,6 +175,15 @@ files = [
   "tests/integration/queue_visibility.py",
   "tests/integration/study_home.py",
   "tests/integration/typing_handover.py",
+]
+
+# The gate has a browser only where its clone is, and keeps it for three short checks. These two take many minutes, so
+# they would hold up every commit. Run both after a change to Settings or Your server, and before a release.
+[[by_hand]]
+why = "clicks through every page of Settings and Your server in a real browser, which takes too long for each commit"
+files = [
+  "tests/integration/flutter_owner.py",
+  "tests/integration/flutter_settings_wide.py",
 ]
 
 [[by_hand]]
