@@ -242,6 +242,33 @@ fn a_line_without_a_real_passage_is_dropped() {
 }
 
 #[test]
+fn a_line_with_a_web_or_mail_address_is_dropped_even_when_the_book_has_it() {
+    let book = book();
+    let limit = limit(&book);
+    let good = answer(&limit);
+    let kept = |text: &str| {
+        let mut said = good.clone();
+        said["path"][0]["text"] = json!(text);
+        book.judged(&limit, &said).unwrap().path.len() == 2
+    };
+    for address in [
+        "Mr. Collins is at collins.example",
+        "Go to www.collins.example, she said",
+        "See https://collins.example/a",
+        "Write to collins@hunsford.example",
+        "Write to collins@hunsford",
+    ] {
+        assert!(!kept(address), "{address}");
+    }
+    for plain in [
+        "Mr. Collins asks... and she refuses",
+        "Elizabeth said no. Mr. Collins asks",
+    ] {
+        assert!(kept(plain), "{plain}");
+    }
+}
+
+#[test]
 fn an_invented_number_name_or_quote_and_a_long_line_are_dropped() {
     let book = book();
     let limit = limit(&book);
