@@ -1,4 +1,5 @@
 use super::*;
+use crate::rules::text::string;
 
 fn passage(chapter: i32, href: &str, start: i32, end: i32, text: &str) -> Passage {
     Passage {

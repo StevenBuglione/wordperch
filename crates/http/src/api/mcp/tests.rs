@@ -51,7 +51,7 @@ fn chapters() -> [(&'static str, String); 3] {
             "two",
             chapter(
                 "2. The Ferry",
-                "Gate #: today Jory Vale rang the ferry bell # times.",
+                "Gate #: they met Jory Vale. Jory Vale laughed. Jory Vale rang the ferry bell # times.",
                 60,
             ),
         ),

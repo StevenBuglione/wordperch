@@ -151,7 +151,10 @@ impl Artist<'_> {
             let known = self.book.known_name(name).ok_or_else(|| {
                 unmet(
                     "past_the_readers_place",
-                    format!("“{}” isn't a name in what the reader has read.", utf16::take(name, 40)),
+                    format!(
+                        "“{}” isn't among the people and places listed so far.",
+                        utf16::take(name, 40)
+                    ),
                 )
             })?;
             names.push(known);
@@ -419,7 +422,7 @@ pub(super) fn edge(book: &Book, names: &[String], moments: &[Excerpt], title: &s
         .filter(|one| one.chapter > 0)
         .zip(1..)
         .map(|(one, number)| {
-            let who: Vec<&String> = names.iter().filter(|name| one.mark.contains(name.as_str())).collect();
+            let who: Vec<&String> = names.iter().filter(|name| book.names_in(one, name)).collect();
             told.push(format!("{}: “{}”", book.called(one.chapter), one.mark));
             json!({"id": format!("moment-{number}"), "who": who, "chapter": one.chapter, "at": book.at(one),
                 "quote": one.mark})

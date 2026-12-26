@@ -1,11 +1,24 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
 import '../api.dart';
 import '../api/models.g.dart' as wire;
 import '../catalog.dart';
 import '../progress.dart';
 import 'book_files.dart';
+
+String pictureFile(String book, String path) {
+  final digest = sha256.convert(utf8.encode(path)).toString();
+  return 'page-$book-i${digest.substring(0, 24)}';
+}
+
+Set<String> picturePaths(Iterable<Json> marks) => {
+  for (final mark in marks)
+    if (mark['kind'] == 'figure')
+      if (mark['image'] case final String path when path.isNotEmpty) path,
+};
 
 class SavedEntry {
   SavedEntry(this.data);
@@ -15,7 +28,16 @@ class SavedEntry {
   bool get automatic => data['automatic'] == true;
   bool get waiting => data['placeUnsent'] == true;
   int get pages => data['pages'] as int? ?? 0;
-  int get bytes => data['bytes'] as int;
+  bool get listsPictures => data['listsPictures'] == true;
+  Map<String, int?> get pictures =>
+      (data['pictures'] as Json?)?.cast<String, int?>() ?? const {};
+  Iterable<String> get missing =>
+      pictures.entries.where((e) => e.value == null).map((e) => e.key);
+  bool get lacksPictures =>
+      pages == 0 && (!listsPictures || missing.isNotEmpty);
+  int get bytes =>
+      (data['bytes'] as int) +
+      pictures.values.fold(0, (sum, size) => sum + (size ?? 0));
   int get date => data['savedAt'] as int;
   CatalogBook get book =>
       CatalogBook.fromJson({...data, 'id': id, 'library': ''});
@@ -42,6 +64,14 @@ class SavedCopy {
       if (encoded != null && encoded.isNotEmpty) return base64Decode(encoded);
     } on Object catch (_) {}
     throw const ApiFailure(0, 'not_saved');
+  }
+
+  Future<Uint8List?> picture(String path) async {
+    try {
+      final encoded = await files.read(pictureFile(id, path));
+      if (encoded != null && encoded.isNotEmpty) return base64Decode(encoded);
+    } on Object catch (_) {}
+    return null;
   }
 
   int? expectedRevision(Checkpoint? remote) {

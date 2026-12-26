@@ -339,11 +339,11 @@ fn word_before(lead: &[u16]) -> Option<String> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Hit {
-    pub name: String,
-    pub passage: usize,
-    pub at: usize,
-    pub before: Option<String>,
+pub(super) struct Hit {
+    pub(super) name: String,
+    pub(super) passage: usize,
+    pub(super) at: usize,
+    pub(super) before: Option<String>,
 }
 
 struct Run {
@@ -378,13 +378,13 @@ impl Run {
 }
 
 #[derive(Debug, Clone)]
-pub struct NameIndex {
-    pub hits: Vec<Hit>,
+pub(super) struct NameIndex {
+    pub(super) hits: Vec<Hit>,
     places: HashSet<String>,
 }
 
 impl NameIndex {
-    pub fn new(passages: &[Passage]) -> Self {
+    pub(super) fn new(passages: &[Passage]) -> Self {
         let mut lower_seen = HashSet::new();
         let mut runs = Vec::new();
         for (pi, p) in passages.iter().enumerate() {
@@ -432,7 +432,7 @@ impl NameIndex {
         raw
     }
 
-    pub fn kind(&self, name: &str) -> &'static str {
+    pub(super) fn kind(&self, name: &str) -> &'static str {
         if self.places.contains(name) { "place" } else { "person" }
     }
 }

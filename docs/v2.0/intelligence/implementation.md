@@ -123,6 +123,20 @@ Long-press a word on a page to open **Define**. The shared client sends the word
 
 Opening a person or place in **X-Ray** shows mentions without a model call. **Describe** appears only for a granted server model and a recognized name. The offer includes the model name. **Stop** dismisses the pending response. The server may already be working, so stopping cannot promise zero usage. A reader or paired display must open a fresh entry after the session, edition, grant or reading boundary changes. Older clients still receive the mentions. A new client on an older server has no offer. See the [task checks](qualification.md#reading-task-boundaries).
 
+## Who is in the book
+
+The server has one list of the people in a book, made without AI from the text up to the reader's place (`rules/chapter_people/cast.rs`). X-Ray, the pause view, recap, the chapter debrief, the quiz, chat, the brief for a voice, "welcome back" and the live pictures all read it, most of them through `rules/book_names.rs`. A wrong name is worse than a missing one, so whoever needs a name the list leaves out does without it.
+
+- Someone is a person once they speak or do something. A title such as "Mr." needs that once, "St." and a name alone twice.
+- Somebody named ten times or more is a person without that when the book gives them a person's title, as with "Mrs. Long", or twice writes them the way a source is cited, with initials, as with "Sir C. Lyell".
+- Whoever is certain at one place in the book stays certain at every later place, unless they turn out to be someone already listed. Nothing after the reader's place is used, and the list never says that somebody is missing from it.
+- The name shown is the one the book uses, with its title. "Bingley" alone is Mr. Bingley where the book calls a man that. Where it could be either of two people, it is nobody.
+- Places come from capitalised names that aren't people (`rules/names.rs`).
+
+Names sent to a model are limited by length as well as number: 74 letters for each chapter of "welcome back", 54 for each chapter of the recap tool, and 22 names in the brief. The brief has no list while every word read so far is already in it.
+
+Known limits: a woman who marries can be listed under both names, as Charlotte and Mrs. Collins are, and somebody the author mentions rarely and never lets act is left out.
+
 ## Asking about your place
 
 A question that points at the reader's place is resolved to chapters before anything is searched. The forms are "the last chapter", "the chapter I just read", "the previous chapter", "this chapter", "the last three chapters", "chapter 12", "chapters 4 to 6" and "so far". The current chapter may be only part read, so "the last chapter" means it and the chapter before. Only those chapters are searched. A question with nothing more specific to look for gets an even spread of their passages, and the model is told which chapters they come from. A chapter number past the reader's place is never looked at; Ask says it's still ahead. Other words match whole, so "last" never finds "Blast". Words like "last", "first" or "read" count only beside a real match. The planner's tests hold the cases.

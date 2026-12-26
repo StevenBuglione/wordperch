@@ -17,8 +17,8 @@ fn book() -> Vec<(String, String)> {
         section(
             1,
             "The Stair",
-            "Wren Hale climbed the stair and Odile Marsh waved from the boat. Wren Hale waved back at Odile Marsh.",
-            "Odile Marsh rowed off, and Wren Hale never asked Odile Marsh where to.",
+            "Wren Hale climbed the stair. Odile Marsh laughed from the boat. Wren Hale waved back at Odile Marsh.",
+            "Odile Marsh left, and Wren Hale never asked Odile Marsh where to.",
         ),
         section(
             2,
@@ -67,7 +67,7 @@ fn it_holds_the_place_the_last_sitting_and_the_words_up_to_the_page() {
     );
     assert!(told.contains("### chapter 1, The Stair"), "{told}");
     assert!(
-        told.contains("Odile Marsh waved from the boat"),
+        told.contains("Odile Marsh laughed from the boat"),
         "how it starts:\n{told}"
     );
     assert!(
@@ -103,7 +103,7 @@ fn only_the_chapters_of_the_last_sitting_are_told_again() {
 
 #[test]
 fn a_page_past_a_skipped_part_is_said_to_be_past_it() {
-    let scope = read_to(1, "Odile Marsh rowed off");
+    let scope = read_to(1, "Odile Marsh left");
     let skipped = Since { from: None, past: true };
     let told = told(&scope, skipped);
     assert!(told.contains("some pages before it weren't read"), "{told}");

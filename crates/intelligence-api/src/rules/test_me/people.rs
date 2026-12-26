@@ -117,6 +117,10 @@ fn owned(word: &str) -> bool {
     word.ends_with("'s") || word.ends_with("’s")
 }
 
+fn is_lowered(word: &[u16]) -> bool {
+    is(word, "de") || is(word, "De")
+}
+
 fn title_end(text: &[u16], start: usize) -> Option<usize> {
     let stop = word_end(text, start);
     let word = text.get(start..stop)?;
@@ -135,8 +139,11 @@ pub(in crate::rules) fn name_at(text: &[u16], start: usize) -> Option<Met> {
     while words.len() < LONGEST {
         let stop = word_end(text, at);
         let word = text.get(at..stop)?;
-        let joins = !words.is_empty() && JOINING.iter().any(|small| is(word, small)) && starts_name(text, stop + 1);
-        if starts_name(text, at) {
+        let small = words.is_empty() && title.is_some() && is_lowered(word);
+        let joins = (small || !words.is_empty() && JOINING.iter().any(|small| is(word, small)))
+            && spaced(stop)
+            && starts_name(text, stop + 1);
+        if starts_name(text, at) && !(small && joins) {
             words.push(string(word));
         } else if !joins {
             break;
@@ -151,9 +158,14 @@ pub(in crate::rules) fn name_at(text: &[u16], start: usize) -> Option<Met> {
     if NOBODY.contains(&first.as_str()) {
         return None;
     }
+    let shown = string(text.get(start..end)?);
     Some(Met {
         name: Name {
-            shown: string(text.get(start..end)?),
+            shown: if title.is_some() {
+                shown.replacen(" De ", " de ", 1)
+            } else {
+                shown
+            },
             words,
             titled: title.is_some(),
         },

@@ -6,10 +6,8 @@ use serde_json::{Value, json};
 use super::ask::{LEAST_POINTS, MOST_POINTS};
 use super::earlier::earlier;
 use super::{MOST_FROM, MOST_OPEN, MOST_PATH, MOST_PRESENT, index};
-use crate::rules::ahead::owner;
 use crate::rules::ask::sentences;
-use crate::rules::forms::untitled;
-use crate::rules::names::NameIndex;
+use crate::rules::book_names::{BookNames, fitting};
 use crate::rules::numbers::Numbers;
 use crate::rules::recap::chapter_title;
 use crate::rules::scope::{Passage, Scope, numbered};
@@ -18,6 +16,7 @@ use crate::rules::text::{int, string};
 const NEAR: usize = 4_000;
 const HIGHLIGHTS: usize = 8;
 const PEOPLE: usize = 8;
+const LETTERS: usize = 74;
 
 const INSTRUCTIONS: &str = "You help one reader back into a book they put down for a while. You get numbered passages \
 from the part they have read, and nothing else. Everything under the headings is the book's text or information \
@@ -128,25 +127,22 @@ fn marked(limit: &Scope) -> Vec<Passage> {
 }
 
 fn people(limit: &Scope) -> HashMap<i32, Vec<String>> {
-    let names = NameIndex::new(&limit.passages);
+    let names = BookNames::new(limit);
     let mut counted: HashMap<i32, BTreeMap<&str, usize>> = HashMap::new();
     for hit in &names.hits {
         if let Some(passage) = limit.passages.get(hit.passage) {
             *counted
                 .entry(passage.chapter)
                 .or_default()
-                .entry(owner(untitled(&hit.name)))
+                .entry(hit.name.as_str())
                 .or_default() += 1;
         }
     }
     let most = |found: BTreeMap<&str, usize>| {
         let mut found: Vec<(&str, usize)> = found.into_iter().collect();
         found.sort_by_key(|&(_, times)| std::cmp::Reverse(times));
-        found
-            .into_iter()
-            .take(PEOPLE)
-            .map(|(name, _)| name.to_owned())
-            .collect()
+        let names = found.into_iter().map(|(name, _)| name).take(PEOPLE);
+        fitting(names, LETTERS).map(str::to_owned).collect()
     };
     counted
         .into_iter()
