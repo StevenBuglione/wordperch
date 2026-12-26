@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/focus_reach.dart';
 import '../../ui/top_middle.dart';
 import '../dock_scroll.dart';
 import '../library_session.dart';
@@ -128,9 +129,14 @@ class WideFrame extends StatelessWidget {
                             start: start,
                             top: above + first + drop,
                           ).resolve(Directionality.of(context)),
-                          child: TopMiddle(
-                            open || drop > 0 ? 0 : tabs.bar,
-                            child: child,
+                          child: FocusReach(
+                            above: _bar + 16,
+                            below:
+                                below + foot + (held == null ? 8 : _bar + 22),
+                            child: TopMiddle(
+                              open || drop > 0 ? 0 : tabs.bar,
+                              child: child,
+                            ),
                           ),
                         ),
                       ),
@@ -171,7 +177,7 @@ class WideFrame extends StatelessWidget {
                         PositionedDirectional(
                           start: start + edge,
                           top: first + _drop + drop,
-                          child: _turn(1, tool),
+                          child: _turn(open ? 2.5 : 1, tool),
                         ),
                       if (trailing case final tool?)
                         PositionedDirectional(

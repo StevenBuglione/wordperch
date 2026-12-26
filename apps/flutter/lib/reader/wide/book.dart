@@ -129,7 +129,7 @@ class WideBook extends StatelessWidget {
                     slivers: [
                       SliverCrossAxisExpanded(
                         flex: 11,
-                        sliver: chapters(detail),
+                        sliver: FocusTraversalGroup(child: chapters(detail)),
                       ),
                       const SliverConstrainedCrossAxis(
                         maxExtent: 28,
@@ -140,12 +140,14 @@ class WideBook extends StatelessWidget {
                         sliver: SliverPadding(
                           padding: const EdgeInsets.only(top: 8),
                           sliver: SliverToBoxAdapter(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: 34,
-                              children: [
-                                for (final part in more) Measured(part),
-                              ],
+                            child: FocusTraversalGroup(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 34,
+                                children: [
+                                  for (final part in more) Measured(part),
+                                ],
+                              ),
                             ),
                           ),
                         ),

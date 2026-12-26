@@ -9,6 +9,7 @@ import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
 import '../../ui/heard_focus.dart';
 import '../../ui/hint_ink.dart';
+import '../../ui/row_ring.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'desk.dart';
@@ -376,29 +377,32 @@ class _PlainRow extends StatelessWidget {
     onTap: run,
 
     child: HeardFocus(
-      child: InkWell(
-        onTap: run,
-        splashColor: Colors.transparent,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 46),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            child: Row(
-              children: [
-                SizedBox(width: 20, child: Center(child: leading)),
-                gap(12),
-                Expanded(
-                  child: text(
-                    title,
-                    17,
-                    tracking: -.2,
-                    color: accent
-                        ? Tones.of(context).accent
-                        : Tones.of(context).ink,
+      child: RowRing(
+        (focused) => InkWell(
+          onFocusChange: focused,
+          onTap: run,
+          splashColor: Colors.transparent,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 46),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Row(
+                children: [
+                  SizedBox(width: 20, child: Center(child: leading)),
+                  gap(12),
+                  Expanded(
+                    child: text(
+                      title,
+                      17,
+                      tracking: -.2,
+                      color: accent
+                          ? Tones.of(context).accent
+                          : Tones.of(context).ink,
+                    ),
                   ),
-                ),
-                if (trailing case final trailing?) ...[gap(10), trailing],
-              ],
+                  if (trailing case final trailing?) ...[gap(10), trailing],
+                ],
+              ),
             ),
           ),
         ),
@@ -486,11 +490,14 @@ class _ModelRow extends StatelessWidget {
           onTap: run,
 
           child: HeardFocus(
-            child: InkWell(
-              onTap: run,
-              splashColor: Colors.transparent,
-              highlightColor: tone.ink.withValues(alpha: .08),
-              child: row,
+            child: RowRing(
+              (focused) => InkWell(
+                onFocusChange: focused,
+                onTap: run,
+                splashColor: Colors.transparent,
+                highlightColor: tone.ink.withValues(alpha: .08),
+                child: row,
+              ),
             ),
           ),
         ),

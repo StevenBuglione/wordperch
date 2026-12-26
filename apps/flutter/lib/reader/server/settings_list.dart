@@ -4,6 +4,7 @@ import '../../kit.dart';
 import '../../ui/heard_focus.dart';
 import '../../ui/hold_menu.dart';
 import '../../ui/menu_source.dart';
+import '../../ui/row_ring.dart';
 import '../../ui/wp_glyph.dart';
 import '../settings/phone_rows.dart' show CountBadge;
 import '../settings/phone_switch.dart';
@@ -141,38 +142,41 @@ class SettingsLine extends StatelessWidget {
       button: open != null,
       child: HoldMenu(
         open: menu ? open : null,
-        child: InkWell(
-          onTap: open,
-          splashFactory: NoSplash.splashFactory,
-          highlightColor: tones.ink.withValues(alpha: .1),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: ListMeasure.row),
-            child: Padding(
-              padding: const EdgeInsets.only(
-                left: ListMeasure.start,
-                right: ListMeasure.end,
-              ),
-              child: Row(
-                children: [
-                  if (leading case final mark?) ...[
-                    mark,
-                    const SizedBox(width: ListMeasure.beside),
-                  ] else
-                    const SizedBox(width: 2),
-                  Expanded(child: _words(tones)),
-                  if (badge > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: CountBadge(badge),
-                    ),
-                  if (trailing case final last?) ...[
-                    const SizedBox(width: 10),
-                    last,
-                  ] else if (open != null && !action && !menu) ...[
-                    const SizedBox(width: 11),
-                    const ListArrow(),
+        child: RowRing(
+          (focused) => InkWell(
+            onFocusChange: focused,
+            onTap: open,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: tones.ink.withValues(alpha: .1),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: ListMeasure.row),
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  left: ListMeasure.start,
+                  right: ListMeasure.end,
+                ),
+                child: Row(
+                  children: [
+                    if (leading case final mark?) ...[
+                      mark,
+                      const SizedBox(width: ListMeasure.beside),
+                    ] else
+                      const SizedBox(width: 2),
+                    Expanded(child: _words(tones)),
+                    if (badge > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: CountBadge(badge),
+                      ),
+                    if (trailing case final last?) ...[
+                      const SizedBox(width: 10),
+                      last,
+                    ] else if (open != null && !action && !menu) ...[
+                      const SizedBox(width: 11),
+                      const ListArrow(),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

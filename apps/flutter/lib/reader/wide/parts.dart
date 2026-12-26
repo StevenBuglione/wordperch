@@ -129,7 +129,7 @@ class Abreast extends StatelessWidget {
           for (final (i, child) in children.indexed)
             Expanded(
               flex: i < shares.length ? shares[i] : 1,
-              child: Measured(child),
+              child: FocusTraversalGroup(child: Measured(child)),
             ),
         ],
       );

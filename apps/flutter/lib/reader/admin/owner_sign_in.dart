@@ -8,6 +8,7 @@ import '../../data/access.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/heard_focus.dart';
+import '../../ui/row_ring.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -226,41 +227,44 @@ class _Command extends StatelessWidget {
 
       onTap: () => copy(context),
       child: HeardFocus(
-        child: InkWell(
-          onTap: () => copy(context),
-          splashFactory: NoSplash.splashFactory,
-          highlightColor: tone.ink.withValues(alpha: .1),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(20, 11, 18, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      text(
-                        place,
-                        PhoneType.detail,
-                        color: muted,
-                        tracking: -.1,
-                      ),
-                      gap(3),
-                      Text(
-                        command,
-                        style: TextStyle(
-                          fontFamily: 'Menlo',
-                          fontFamilyFallback: const ['monospace'],
-                          fontSize: 15,
-                          height: 1.35,
-                          color: tone.ink,
+        child: RowRing(
+          (focused) => InkWell(
+            onFocusChange: focused,
+            onTap: () => copy(context),
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: tone.ink.withValues(alpha: .1),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 11, 18, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        text(
+                          place,
+                          PhoneType.detail,
+                          color: muted,
+                          tracking: -.1,
                         ),
-                      ),
-                    ],
+                        gap(3),
+                        Text(
+                          command,
+                          style: TextStyle(
+                            fontFamily: 'Menlo',
+                            fontFamilyFallback: const ['monospace'],
+                            fontSize: 15,
+                            height: 1.35,
+                            color: tone.ink,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                WpGlyph(Icons.content_copy, size: 21, color: tone.accent),
-              ],
+                  const SizedBox(width: 14),
+                  WpGlyph(Icons.content_copy, size: 21, color: tone.accent),
+                ],
+              ),
             ),
           ),
         ),
