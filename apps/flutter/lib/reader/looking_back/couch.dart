@@ -194,7 +194,7 @@ class _CouchLookBackState extends State<CouchLookBack> {
                   ? CouchButton(words.libraryFilterSaved, Icons.check, () {})
                   : CouchButton(
                       words.commonSave,
-                      Icons.edit_note,
+                      null,
                       () => acts.save(moment),
                     ),
             if (acts.ask case final ask?)
