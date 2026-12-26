@@ -108,6 +108,7 @@ enum WpSymbol {
   phone(drawPhone),
   tablet(drawTablet),
   tv(drawTv),
+  tvOff(drawTvOff),
   devices(drawDevices),
   remote(drawRemote),
   heart(drawHeart),
