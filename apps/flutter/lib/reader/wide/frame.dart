@@ -158,7 +158,11 @@ class WideFrame extends StatelessWidget {
                           bottom: _rest(floor, WideRoom.inset, 0) - below,
                           child: _turn(
                             2,
-                            WideMenu(nav, name: session.reader.name),
+                            WideMenu(
+                              nav,
+                              name: session.reader.name,
+                              unread: session.attention,
+                            ),
                           ),
                         )
                       else
