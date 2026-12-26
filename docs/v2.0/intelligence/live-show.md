@@ -25,7 +25,7 @@ The voice answers small talk itself. Anything about the book, any picture and an
 1. **At once, without AI.** WordPerch matches names in the spoken words with what the reader has read, and shows a passage or where a name appears. It never says what kind of name it is or how two names are related.
 2. **Then the agent's own picture.** `show`, `change`, `point` and `ask` are MCP tools on WordPerch's server, so any agent that speaks MCP can use them. The picture grows out of the first one.
 
-3. **What the agent is doing.** An app that asks for it gets [the agent's thinking and steps](../platform/voice-agents.md#the-work-behind-an-answer) while it works. No screen shows them yet.
+3. **What the agent is doing.** An app that asks for it gets [the agent's thinking and steps](../platform/voice-agents.md#the-work-behind-an-answer) while it works. The live screen shows them until the answer starts.
 
 When a picture shows depends on who made it:
 
