@@ -7062,6 +7062,7 @@ final class BookCatchUp {
     this.place,
     required this.state,
     required this.plain,
+    this.lastLinesTitle,
     this.told,
   });
 
@@ -7072,6 +7073,7 @@ final class BookCatchUp {
     place: switch (json['place']) { null => null, final v => CatchUpPlace.fromJson(v as Json) },
     state: switch (json['state']) { final v? => CatchUpState.fromJson(v), _ => throw const FormatException('state') },
     plain: switch (json['plain']) { final v? => CatchUpPlain.fromJson(v as Json), _ => throw const FormatException('plain') },
+    lastLinesTitle: switch (json['lastLinesTitle']) { null => null, final v => v as String },
     told: switch (json['told']) { null => null, final v => CatchUpTold.fromJson(v as Json) },
   );
 
@@ -7081,6 +7083,7 @@ final class BookCatchUp {
   final CatchUpPlace? place;
   final CatchUpState state;
   final CatchUpPlain plain;
+  final String? lastLinesTitle;
   final CatchUpTold? told;
 
   Json toJson() => {
@@ -7090,6 +7093,7 @@ final class BookCatchUp {
     if (place != null) 'place': place!.toJson(),
     'state': state.toJson(),
     'plain': plain.toJson(),
+    if (lastLinesTitle != null) 'lastLinesTitle': lastLinesTitle!,
     if (told != null) 'told': told!.toJson(),
   };
 }
@@ -14773,6 +14777,26 @@ final class NoteBlock {
   };
 }
 
+final class NoteBlockChapter {
+  const NoteBlockChapter({
+    required this.block,
+    required this.title,
+  });
+
+  factory NoteBlockChapter.fromJson(Json json) => NoteBlockChapter(
+    block: switch (json['block']) { final v? => v as String, _ => throw const FormatException('block') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+  );
+
+  final String block;
+  final String title;
+
+  Json toJson() => {
+    'block': block,
+    'title': title,
+  };
+}
+
 final class NoteBlockInput {
   const NoteBlockInput({
     this.id,
@@ -15004,6 +15028,7 @@ final class NotePage {
     required this.links,
     required this.linkedFrom,
     this.shownAs,
+    this.chapterTitles,
   });
 
   factory NotePage.fromJson(Json json) => NotePage(
@@ -15012,6 +15037,7 @@ final class NotePage {
     links: switch (json['links']) { final v? => [for (final e in v as List) NotePageLink.fromJson(e as Json)], _ => throw const FormatException('links') },
     linkedFrom: switch (json['linkedFrom']) { final v? => [for (final e in v as List) NotePageLink.fromJson(e as Json)], _ => throw const FormatException('linkedFrom') },
     shownAs: switch (json['shownAs']) { null => null, final v => v as String },
+    chapterTitles: switch (json['chapterTitles']) { null => null, final v => [for (final e in v as List) NoteBlockChapter.fromJson(e as Json)] },
   );
 
   final NotePageCard page;
@@ -15019,6 +15045,7 @@ final class NotePage {
   final List<NotePageLink> links;
   final List<NotePageLink> linkedFrom;
   final String? shownAs;
+  final List<NoteBlockChapter>? chapterTitles;
 
   Json toJson() => {
     'page': page.toJson(),
@@ -15026,6 +15053,7 @@ final class NotePage {
     'links': [for (final e in links) e.toJson()],
     'linkedFrom': [for (final e in linkedFrom) e.toJson()],
     if (shownAs != null) 'shownAs': shownAs!,
+    if (chapterTitles != null) 'chapterTitles': [for (final e in chapterTitles!) e.toJson()],
   };
 }
 
@@ -15036,6 +15064,7 @@ final class NotePageCard {
     required this.kind,
     this.book,
     this.chapter,
+    this.chapterTitle,
     required this.layout,
     required this.author,
     required this.revision,
@@ -15051,6 +15080,7 @@ final class NotePageCard {
     kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
     book: switch (json['book']) { null => null, final v => v as String },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     layout: switch (json['layout']) { final v? => v as String, _ => throw const FormatException('layout') },
     author: switch (json['author']) { final v? => NoteAuthor.fromJson(v), _ => throw const FormatException('author') },
     revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
@@ -15065,6 +15095,7 @@ final class NotePageCard {
   final String kind;
   final String? book;
   final int? chapter;
+  final String? chapterTitle;
   final String layout;
   final NoteAuthor author;
   final int revision;
@@ -15079,6 +15110,7 @@ final class NotePageCard {
     'kind': kind,
     if (book != null) 'book': book!,
     if (chapter != null) 'chapter': chapter!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     'layout': layout,
     'author': author.toJson(),
     'revision': revision,
@@ -15477,6 +15509,7 @@ final class NoteQuestion {
     required this.block,
     required this.text,
     this.chapter,
+    this.chapterTitle,
   });
 
   factory NoteQuestion.fromJson(Json json) => NoteQuestion(
@@ -15485,6 +15518,7 @@ final class NoteQuestion {
     block: switch (json['block']) { final v? => v as String, _ => throw const FormatException('block') },
     text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
   );
 
   final String page;
@@ -15492,6 +15526,7 @@ final class NoteQuestion {
   final String block;
   final String text;
   final int? chapter;
+  final String? chapterTitle;
 
   Json toJson() => {
     'page': page,
@@ -15499,6 +15534,7 @@ final class NoteQuestion {
     'block': block,
     'text': text,
     if (chapter != null) 'chapter': chapter!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
   };
 }
 
@@ -15705,6 +15741,7 @@ final class NoteScrap {
     required this.quote,
     required this.text,
     this.chapter,
+    this.chapterTitle,
     this.href,
     this.start,
     this.end,
@@ -15718,6 +15755,7 @@ final class NoteScrap {
     quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
     text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     href: switch (json['href']) { null => null, final v => v as String },
     start: switch (json['start']) { null => null, final v => (v as num).toInt() },
     end: switch (json['end']) { null => null, final v => (v as num).toInt() },
@@ -15730,6 +15768,7 @@ final class NoteScrap {
   final String quote;
   final String text;
   final int? chapter;
+  final String? chapterTitle;
   final String? href;
   final int? start;
   final int? end;
@@ -15742,6 +15781,7 @@ final class NoteScrap {
     'quote': quote,
     'text': text,
     if (chapter != null) 'chapter': chapter!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     if (href != null) 'href': href!,
     if (start != null) 'start': start!,
     if (end != null) 'end': end!,

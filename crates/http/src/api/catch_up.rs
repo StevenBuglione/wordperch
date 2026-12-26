@@ -73,11 +73,13 @@ struct Page {
     state: Written,
     plain: Plain,
     #[serde(skip_serializing_if = "Option::is_none")]
+    last_lines_title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     told: Option<Told<Cited>>,
 }
 
 impl Page {
-    fn new(visits: Visits, seen: &Seen) -> Self {
+    fn new(visits: Visits, seen: &Seen, contents: Option<&Contents>) -> Self {
         let again = visits.finished || seen.whole;
         let place = seen.stopped.as_ref().map(|stopped| Place {
             href: stopped.place.href.clone(),
@@ -85,6 +87,7 @@ impl Page {
             chapter: stopped.chapter,
         });
         let told = seen.told.clone().filter(|_| !again);
+        let plain = if again { Plain::default() } else { seen.plain.clone() };
         Self {
             last_read_at: visits.last,
             minutes_read: visits.minutes,
@@ -95,7 +98,8 @@ impl Page {
                 None if seen.asks && !again => Written::Unasked,
                 None => Written::None,
             },
-            plain: if again { Plain::default() } else { seen.plain.clone() },
+            last_lines_title: contents.and_then(|contents| title_of(contents, plain.last_lines.as_ref()?)),
+            plain,
             told,
         }
     }
@@ -113,6 +117,11 @@ impl Page {
     fn state(&self, state: Written) -> Self {
         Self { state, ..self.clone() }
     }
+}
+
+fn title_of(contents: &Contents, lines: &Cited) -> Option<String> {
+    let start = usize::try_from(lines.spot.start).ok()?;
+    Some(contents.at(&lines.spot.href, start)?.title.clone())
 }
 
 struct Look {
@@ -171,7 +180,7 @@ async fn look<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> wordp
     };
     let seen = seen.numbered(&Numbers::of(contents.as_deref()));
     Ok(Look {
-        page: Page::new(visits, &seen),
+        page: Page::new(visits, &seen, contents.as_deref()),
         seen,
         owned,
         contents,

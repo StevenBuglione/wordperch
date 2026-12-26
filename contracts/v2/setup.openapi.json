@@ -17603,6 +17603,10 @@
             "$ref": "#/components/schemas/CatchUpPlain",
             "description": "From the book and the reader's own notes, without AI."
           },
+          "lastLinesTitle": {
+            "type": "string",
+            "description": "The name of the chapter plain.lastLines is in, from the book's own table of contents. A chapter without a number has one too."
+          },
           "told": {
             "$ref": "#/components/schemas/CatchUpTold",
             "description": "Written by AI and checked against what the reader has read. Only with state ready."
@@ -20819,6 +20823,11 @@
           "revision": {"type": "integer", "description": "The page's revision when it last changed."}
         }
       },
+      "NoteBlockChapter": {
+        "type": "object",
+        "required": ["block", "title"],
+        "properties": {"block": {"type": "string"}, "title": {"type": "string"}}
+      },
       "NoteBlockInput": {
         "type": "object",
         "additionalProperties": false,
@@ -20947,6 +20956,11 @@
           "shownAs": {
             "type": "string",
             "description": "The layout the reader chose for every page, when this one has none of its own: questions or cards. Absent for plain."
+          },
+          "chapterTitles": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteBlockChapter"},
+            "description": "The names of the chapters the blocks were made from, in the book's own table of contents. A block whose chapter has none is left out."
           }
         }
       },
@@ -20965,6 +20979,10 @@
           "chapter": {
             "type": "integer",
             "description": "The earliest chapter its blocks were made from, numbered as in NoteScrap. Absent when no block has one."
+          },
+          "chapterTitle": {
+            "type": "string",
+            "description": "That chapter's name in the book's own table of contents. A page made only from chapters without a number has the name of the first one that has any."
           },
           "layout": {
             "type": "string",
@@ -21199,7 +21217,8 @@
           "chapter": {
             "type": "integer",
             "description": "The earliest chapter the question was made from, otherwise its page's. Absent when neither has one."
-          }
+          },
+          "chapterTitle": {"type": "string", "description": "That chapter's name, as in NotePageCard."}
         }
       },
       "NoteRemoveBlock": {
@@ -21292,6 +21311,10 @@
           "chapter": {
             "type": "integer",
             "description": "The number the book prints for this chapter. Left out where it prints none."
+          },
+          "chapterTitle": {
+            "type": "string",
+            "description": "The chapter's name in the book's own table of contents, with or without a number."
           },
           "href": {"type": "string"},
           "start": {"type": "integer"},
