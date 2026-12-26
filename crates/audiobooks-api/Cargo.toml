@@ -20,4 +20,5 @@ contract = []
 wordperch-content = { path = "../content" }
 wordperch-core = { path = "../core" }
 wordperch-folders-api = { path = "../folders-api" }
+wordperch-reading-api = { path = "../reading-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

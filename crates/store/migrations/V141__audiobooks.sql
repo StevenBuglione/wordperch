@@ -98,6 +98,30 @@ CREATE TABLE audiobook_place_receipt (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX audiobook_place_receipt_age ON audiobook_place_receipt(recording_id, principal_id, revision);
 
+-- What a reader chose to hear under a recording, apart from what they chose for the same book's text. Chapter -1 is the
+-- whole recording. The rest is as in reader_music.
+CREATE TABLE audiobook_music (
+    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,
+    recording_id TEXT NOT NULL REFERENCES audiobook_recording(id) ON DELETE CASCADE,
+    chapter INTEGER NOT NULL CHECK (chapter >= -1),
+    kind TEXT NOT NULL CHECK (kind IN ('album', 'playlist', 'track', 'none')),
+    source TEXT NOT NULL,
+    item TEXT NOT NULL,
+    title TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (principal_id, recording_id, chapter),
+    CHECK ((kind = 'none') = (source = '')),
+    CHECK ((source = '') = (item = ''))
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE audiobook_music_on (
+    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,
+    recording_id TEXT NOT NULL REFERENCES audiobook_recording(id) ON DELETE CASCADE,
+    switched_on INTEGER NOT NULL CHECK (switched_on IN (0, 1)),
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (principal_id, recording_id)
+) STRICT, WITHOUT ROWID;
+
 -- The few recordings among all the copies, and a folder's copy by its own ID.
 ALTER TABLE catalog_book ADD COLUMN recorded INTEGER NOT NULL DEFAULT 0 CHECK (recorded IN (0, 1));
 CREATE INDEX catalog_book_recording ON catalog_book(book_id) WHERE recorded = 1;

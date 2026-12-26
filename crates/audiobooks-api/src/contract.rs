@@ -2,7 +2,7 @@ use std::fmt::Debug;
 
 use wordperch_core::db::Db;
 
-use crate::{Asked, Audiobooks, Guard, NewPlace, Page, Saved};
+use crate::{Asked, Audiobooks, Guard, NewMusic, NewPlace, Page, Saved};
 
 const NOBODY: Asked<'_> = Asked {
     reader: "someone",
@@ -22,10 +22,11 @@ where
     assert!(held("one", T::audiobook(db, NOBODY, "unknown"))?.is_none());
     assert!(held("part", T::part(db, NOBODY, "unknown", 0))?.is_none());
     assert!(held("cover", T::cover(db, NOBODY, "unknown"))?.is_none());
+    assert!(held("music", T::music(db, NOBODY, "unknown"))?.is_none());
     Ok(())
 }
 
-pub fn an_unknown_audiobook_keeps_no_place<D: Db, T: Audiobooks<D>>(tx: &D::Tx<'_>) -> Result<(), String>
+pub fn an_unknown_audiobook_keeps_nothing<D: Db, T: Audiobooks<D>>(tx: &D::Tx<'_>) -> Result<(), String>
 where
     D::Failure: Debug,
 {
@@ -46,6 +47,12 @@ where
         };
         assert_eq!(held("save", T::save(tx, NOBODY, "unknown", place, 1))?, Saved::NotFound);
     }
+    let on = NewMusic {
+        choice: None,
+        chapters: None,
+        on: Some(true),
+    };
+    assert!(held("music", T::choose_music(tx, NOBODY, "unknown", on, 1))?.is_none());
     Ok(())
 }
 
@@ -59,10 +66,10 @@ macro_rules! audiobooks_contract {
         }
 
         #[test]
-        fn an_unknown_audiobook_keeps_no_place() {
+        fn an_unknown_audiobook_keeps_nothing() {
             let mut db = $fresh;
             let tx = db.transaction().unwrap();
-            $crate::contract::an_unknown_audiobook_keeps_no_place::<$db, $audiobooks>(&tx).unwrap();
+            $crate::contract::an_unknown_audiobook_keeps_nothing::<$db, $audiobooks>(&tx).unwrap();
         }
     };
 }

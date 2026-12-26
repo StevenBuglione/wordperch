@@ -107,7 +107,7 @@ impl Default for State {
     }
 }
 
-fn no_audiobook() -> Stop {
+pub(super) fn no_audiobook() -> Stop {
     Stop::Reply(error(axum::http::StatusCode::NOT_FOUND, "audiobook_not_found"))
 }
 
@@ -125,7 +125,7 @@ fn number(parts: &Parts, name: &str, usual: u32, range: std::ops::RangeInclusive
         .ok_or_else(|| Stop::Reply(error(axum::http::StatusCode::BAD_REQUEST, "invalid_audiobook_request")))
 }
 
-fn libraries<S: Services>(db: &Connection, reader: &Reader) -> Kept<Vec<String>> {
+pub(super) fn libraries<S: Services>(db: &Connection, reader: &Reader) -> Kept<Vec<String>> {
     if !S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now())? {
         return Err(Error::Failure("sign_in_required"));
     }
@@ -138,7 +138,7 @@ fn libraries<S: Services>(db: &Connection, reader: &Reader) -> Kept<Vec<String>>
         .collect())
 }
 
-async fn asking<S: Services, T: Send + 'static>(
+pub(super) async fn asking<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     ask: impl FnOnce(&Connection, Asked<'_>) -> Kept<T> + Send + 'static,

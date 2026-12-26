@@ -9,6 +9,7 @@ use wordperch_content::audiobook::Recording;
 use wordperch_core::db::Db;
 use wordperch_folders_api::audio::Audio;
 use wordperch_folders_api::{Job, Shelved};
+use wordperch_reading_api::music::{Choice, Chosen};
 
 pub type Told = Option<Vec<Option<Recording>>>;
 
@@ -137,6 +138,17 @@ pub struct NewPlace<'a> {
     pub guard: Guard<'a>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::option_option,
+    reason = "taking a choice back differs from leaving it alone"
+)]
+pub struct NewMusic<'a> {
+    pub choice: Option<Option<&'a Choice>>,
+    pub chapters: Option<&'a [String]>,
+    pub on: Option<bool>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Saved {
     Saved(Place),
@@ -161,5 +173,13 @@ pub trait Audiobooks<D: Db> {
     fn audiobook(db: &D::Conn, asked: Asked<'_>, id: &str) -> Result<Option<Audiobook>, D::Failure>;
     fn part(db: &D::Conn, asked: Asked<'_>, id: &str, part: u32) -> Result<Option<StoredPart>, D::Failure>;
     fn cover(db: &D::Conn, asked: Asked<'_>, id: &str) -> Result<Option<Stored>, D::Failure>;
+    fn music(db: &D::Conn, asked: Asked<'_>, id: &str) -> Result<Option<Chosen>, D::Failure>;
+    fn choose_music(
+        tx: &D::Tx<'_>,
+        asked: Asked<'_>,
+        id: &str,
+        new: NewMusic<'_>,
+        now: i64,
+    ) -> Result<Option<Chosen>, D::Failure>;
     fn save(tx: &D::Tx<'_>, asked: Asked<'_>, id: &str, place: NewPlace<'_>, now: i64) -> Result<Saved, D::Failure>;
 }

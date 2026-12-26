@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::http::request::Parts;
 use axum::response::Response;
+use wordperch_audiobooks_api::{Asked, Audiobooks as _, NewMusic};
 use wordperch_contract::types::{
     BookMusic, BookMusicChange, BookMusicSet, ChapterMusic, MusicChapterChange, MusicChoice, MusicChoiceKind,
     MusicFollowed,
@@ -15,6 +16,7 @@ use super::{Found, everyone, one, refused};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, ok, trusted, untrusted};
+use crate::api::audiobooks::{asking, libraries, no_audiobook};
 use crate::api::book::{checked_edition, in_edition, with_book};
 use crate::api::catalog::Reader;
 use crate::api::reading::{param, signed_in};
@@ -39,16 +41,34 @@ fn shown(choice: Choice, sources: &[Found]) -> MusicChoice {
     }
 }
 
-async fn answer<S: Services>(
+async fn recorded<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<bool, Stop> {
+    let id = id.to_owned();
+    Ok(api
+        .db(move |store| store.read(|db| Ok(S::Audiobooks::is_one(db, &id)?)))
+        .await?)
+}
+
+async fn kept<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: String,
     edition: Option<String>,
-) -> Result<Response, Stop> {
-    let chosen = in_edition(api, reader, move |db, user, _| {
+) -> Result<Chosen, Stop> {
+    if recorded(api, &book).await? {
+        let found = asking(api, reader, move |db, asked| S::Audiobooks::music(db, asked, &book)).await?;
+        return found.ok_or_else(no_audiobook);
+    }
+    in_edition(api, reader, move |db, user, _| {
         S::ReadingMusic::chosen(db, user, &book, edition.as_deref())
     })
-    .await?;
+    .await
+}
+
+async fn answer<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    chosen: Chosen,
+) -> Result<Response, Stop> {
     let sources = everyone(api, &reader.grant.id).await?;
     let chapters = chosen.chapters.into_iter().map(|(href, choice)| ChapterMusic {
         href,
@@ -68,7 +88,8 @@ pub(super) async fn chosen<S: Services>(
     book: String,
 ) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
-    answer(api, &reader, book, param(parts, "edition")).await
+    let chosen = kept(api, &reader, book, param(parts, "edition")).await?;
+    answer(api, &reader, chosen).await
 }
 
 async fn picked<S: Services>(
@@ -101,6 +122,37 @@ async fn picked<S: Services>(
     }
 }
 
+async fn under_a_recording<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    id: String,
+    change: BookMusicChange,
+) -> Result<Chosen, Stop> {
+    let open = asking(api, reader, {
+        let id = id.clone();
+        move |db, asked| S::Audiobooks::music(db, asked, &id)
+    });
+    open.await?.ok_or_else(no_audiobook)?;
+    let picked = picked(api, &reader.grant.id, &change).await?;
+    let reader = reader.clone();
+    let chosen = api.db(move |store| {
+        store.write(|tx| {
+            let libraries = libraries::<S>(tx, &reader)?;
+            let asked = Asked {
+                reader: &reader.grant.id,
+                libraries: &libraries,
+            };
+            let new = NewMusic {
+                choice: picked.as_ref().map(Option::as_ref),
+                chapters: change.chapters.as_deref(),
+                on: change.on,
+            };
+            S::Audiobooks::choose_music(tx, asked, &id, new, now())
+        })
+    });
+    chosen.await?.ok_or_else(no_audiobook)
+}
+
 pub(super) async fn set<S: Services>(
     api: &Arc<Api<S>>,
     call: &mut Call,
@@ -114,6 +166,10 @@ pub(super) async fn set<S: Services>(
     let reader = signed_in(api, &call.parts, display, true).await?;
     if change.chapters.is_some() && (change.edition.is_none() || change.set.is_none()) {
         return Err(invalid());
+    }
+    if recorded(api, &book).await? {
+        let chosen = under_a_recording(api, &reader, book, change).await?;
+        return answer(api, &reader, chosen).await;
     }
     with_book(api, &reader, &book).await?;
     let picked = picked(api, &reader.grant.id, &change).await?;
@@ -132,7 +188,8 @@ pub(super) async fn set<S: Services>(
         Ok(())
     })
     .await?;
-    answer(api, &reader, book, edition).await
+    let chosen = kept(api, &reader, book, edition).await?;
+    answer(api, &reader, chosen).await
 }
 
 fn wanted(choice: Option<&Choice>) -> Option<&Choice> {
@@ -192,12 +249,10 @@ pub(super) async fn follow<S: Services>(
     }
     let change: MusicChapterChange = call.json(16_384, "invalid_music_request").await?;
     let reader = signed_in(api, &call.parts, display, true).await?;
-    checked_edition(api, &reader, &change.edition, false).await?;
-    let edition = change.edition;
-    let chosen = in_edition(api, &reader, move |db, user, _| {
-        S::ReadingMusic::chosen(db, user, &book, Some(&edition))
-    })
-    .await?;
+    if !recorded(api, &book).await? {
+        checked_edition(api, &reader, &change.edition, false).await?;
+    }
+    let chosen = kept(api, &reader, book, Some(change.edition)).await?;
     let chosen = if chosen.on { chosen } else { Chosen::default() };
     let (before, after) = (chosen.at(&change.from), chosen.at(&change.to));
     let changed = !same(before, after);
