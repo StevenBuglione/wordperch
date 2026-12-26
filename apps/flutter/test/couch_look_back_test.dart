@@ -43,6 +43,7 @@ Future<void> _open(
   double textScale = 1,
   String language = 'en',
   List<(String, String, int)> moments = _three,
+  List<String> met = const [],
 }) => PhoneTour.run(
   tester,
   screen: const Size(1920, 1080),
@@ -51,7 +52,7 @@ Future<void> _open(
   replies: {
     'display/books/test/test-me': novelRound,
     'display/books/test/debrief': {
-      'met': <String>[],
+      'met': met,
       'moments': [
         for (final (title, quote, at) in moments) _moment(title, quote, at),
       ],
@@ -198,4 +199,19 @@ void main() {
       }
     }),
   );
+
+  testWidgets('Who was met is said only where the heading doesn’t say it', (
+    tester,
+  ) async {
+    await _open(tester, met: ['Elizabeth'], (tour, _) async {
+      expect(find.textContaining('Met in'), findsNothing);
+      expect(find.text('Chapter 16'), findsOneWidget);
+    });
+    await _open(tester, met: ['Elizabeth', 'Lydia'], (tour, _) async {
+      expect(
+        find.text('Chapter 16  ·  Met in this chapter: Elizabeth, Lydia.'),
+        findsOneWidget,
+      );
+    });
+  });
 }
