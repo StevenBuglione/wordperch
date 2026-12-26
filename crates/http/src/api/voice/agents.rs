@@ -432,12 +432,12 @@ mod tests {
         };
         assert_eq!(listed.helped().collect::<Vec<_>>(), ["helped"]);
         let mut shown = listed.shown(&[]);
-        listed.answered(&mut shown, Some("ChatGPT"));
+        listed.answered(&mut shown, Some("Lantern"));
         let named = |shown: &VoiceAgents| {
             let names = shown.agents.iter().map(|agent| agent.answered_by.clone());
             names.collect::<Vec<_>>()
         };
-        assert_eq!(named(&shown), [None, Some("ChatGPT".to_owned())]);
+        assert_eq!(named(&shown), [None, Some("Lantern".to_owned())]);
         listed.answered(&mut shown, None);
         assert_eq!(named(&shown), [None, None], "no account answers");
     }
