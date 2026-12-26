@@ -1,10 +1,9 @@
 import 'package:uuid/uuid.dart';
 
-import '../domain/reading_models.dart';
 import '../domain/text_anchor.dart';
 import 'api.dart';
-import 'api/calls.g.dart';
 import 'api/models.g.dart' show WordLocation, WordRequest;
+import 'reading_models.dart';
 
 const wordLanguages = [
   'es',
@@ -53,8 +52,6 @@ class PickedWord {
   }
 }
 
-typedef WordAccount = ({ReadingModel? model, bool private});
-
 class WordLookup {
   WordLookup(
     this.api,
@@ -67,16 +64,8 @@ class WordLookup {
   final Api api;
   final String reader, book, edition, href;
   final PickedWord word;
-  Future<WordAccount> account() async {
-    final state = await ApiCalls(
-      api,
-    ).readerIntelligence(book: book, reader: reader);
-    final private = state.bookPrivate ?? false;
-    return (
-      private: private,
-      model: private ? null : ModelSettings.from(state).answering('word'),
-    );
-  }
+  Future<TaskAccount> account() =>
+      ReadingModels(api, reader).answering('word', book);
 
   Future<Json> onServer([String? language]) => _fetch('source', language);
 

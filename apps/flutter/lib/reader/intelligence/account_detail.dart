@@ -191,7 +191,7 @@ class _AccountDetailState extends State<AccountDetail> {
                     onTap: busy ? null : () => change(a, remove: true),
                   ),
               ],
-              if (a.canStart && !a.key)
+              if (a.canStart && (tv ? !a.linked : !a.key))
                 PanelRow(
                   ListTile(
                     title: Text(context.words.optionsAiScanTitle),
