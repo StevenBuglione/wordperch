@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +17,7 @@ import '../collection_page.dart';
 import '../collections/shelf_index.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../library_grid.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
 import '../library_shelf_page.dart';
@@ -31,6 +31,7 @@ import '../search_groups.dart';
 import '../shelves.dart';
 import '../wide/library.dart';
 import '../wide/parts.dart';
+import '../wide/room.dart';
 import 'book_shelf.dart';
 import 'empty_shelf.dart';
 import 'library_sections.dart';
@@ -200,19 +201,17 @@ class _FrontLibraryState extends State<FrontLibrary>
       for (final (i, book) in shelf.newest.indexed)
         ShelfRow(widget.session, book, open, last: i == shelf.newest.length - 1)
     else
-      WideRow(
-        Builder(
-          builder: (context) => ShelfGrid(
-            widget.session,
-            shelf.newest,
-            open,
-            named: shelf.isSmall,
-            across: displayOf(context).abreast
-                ? WideLibrary.across(pageRoom(context))
-                : shelf.isSmall
-                ? 2
-                : 3,
-          ),
+      Builder(
+        builder: (context) => ShelfGrid(
+          widget.session,
+          shelf.newest,
+          open,
+          named: shelf.isSmall,
+          across: displayOf(context).abreast
+              ? WideLibrary.across(context, pageRoom(context))
+              : shelf.isSmall
+              ? 2
+              : 3,
         ),
       ),
   ];
@@ -248,13 +247,6 @@ class _FrontLibraryState extends State<FrontLibrary>
     }
     if (shelf.away case final problem?) return _away(shelf, problem);
     final count = grouped(context, shelf.total);
-    if (displayOf(context).abreast && !shelf.isSmall) {
-      return [
-        ..._above,
-        if (shelf.arriving case final late?) LateLine(late),
-        _wide(shelf, count),
-      ];
-    }
     return [
       ..._above,
       if (shelf.arriving case final late?) LateLine(late),
@@ -316,65 +308,74 @@ class _FrontLibraryState extends State<FrontLibrary>
     ];
   }
 
-  Widget _wide(LibraryShelf shelf, String count) {
+  Widget _wide(LibraryShelf shelf) {
     final words = context.words;
-    return WideLibrary(
-      tiles: shelf.partial
-          ? const LibraryWaiting()
-          : ShelfTiles(widget.session, shelf.tiles, _browse),
-      series: shelf.series.isEmpty
-          ? null
-          : SeriesPiles(
-              widget.session,
-              shelf.series,
-              _group,
-              () => _all(GroupType.series),
-            ),
-      names: [
-        if (shelf.collections.isNotEmpty)
-          _Collections(widget.session, widget.open, shelf, _browse),
-        if (shelf.authors.isNotEmpty) _authors(shelf),
-      ],
-      books: (across) => Column(
-        children: [
-          FrontHeading(
-            words.libraryAllBooksCount(shelf.total, count),
-            open: () => _browse('all'),
+    return LibraryGrid.framed(
+      widget.session,
+      widget.open,
+      read: widget.read,
+      seed: shelf.first,
+      key: const ValueKey('framed library'),
+      frame: (grid) => WideLibrary(
+        widget.session,
+        grid,
+        widget.open,
+        above: widget.above,
+        note: _noted(shelf),
+        listed: listed,
+        toolRoom: widget.add == null ? 44 : 92,
+        tools: _tools(
+          context,
+          add: widget.add,
+          sort: _Arrange(
+            grid.sort,
+            (choice) => switch (choice) {
+              'covers' || 'list' => _arrange(choice),
+              _ => grid.turn(sort: choice),
+            },
+            listed: listed,
+            collections: false,
           ),
-          if (listed)
-            ..._books(shelf, widget.open)
-          else
-            ShelfGrid(
-              widget.session,
-              shelf.newest
-                  .take(math.max(1, shelf.newest.length ~/ across) * across)
-                  .toList(),
-              widget.open,
-              across: across,
+        )!,
+        doors: [
+          if (!menuOpen(context)) ...[
+            if (shelf.series.isNotEmpty)
+              (
+                name: words.librarySeries,
+                icon: Icons.auto_awesome_motion_outlined,
+                open: () => _all(GroupType.series),
+              ),
+            if (shelf.authors.isNotEmpty)
+              (
+                name: words.libraryAuthors,
+                icon: Icons.history_edu_outlined,
+                open: () => _all(GroupType.author),
+              ),
+          ],
+          (
+            name: words.libraryCollections,
+            icon: Icons.collections_bookmark_outlined,
+            open: () => _browse(
+              shelf.collections.isNotEmpty &&
+                      shelf.collections.every((row) => row.list)
+                  ? 'lists'
+                  : 'shelves',
             ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _authors(LibraryShelf shelf) => Column(
-    children: [
-      FrontHeading(
-        context.words.libraryAuthors,
-        open: () => _all(GroupType.author),
-      ),
-      for (final (i, one) in shelf.authors.indexed)
-        NameRow(
-          widget.session,
-          one.name,
-          one.count,
-          one.covers,
-          () => _group(one),
-          written: true,
-          last: i == shelf.authors.length - 1,
-        ),
-    ],
-  );
+  Widget? _noted(LibraryShelf shelf) => switch (shelf) {
+    LibraryShelf(:final syncing?) => text(
+      context.words.librarySyncing(syncing['done'] ?? 0, syncing['total'] ?? 0),
+      PhoneText.note.size,
+      color: quiet(context),
+    ),
+    LibraryShelf(:final arriving?) => LateLine(arriving),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -393,7 +394,9 @@ class _FrontLibraryState extends State<FrontLibrary>
       ],
       null => [
         gap(10),
-        if (displayOf(context).abreast)
+        if (WideLibrary.fits(context))
+          const WideLibraryWaiting()
+        else if (displayOf(context).abreast)
           const WideRow(LibraryWaiting())
         else
           const LibraryWaiting(),
@@ -414,7 +417,13 @@ class _FrontLibraryState extends State<FrontLibrary>
       arriving: widget.session.offline ? null : _arriving,
       shown: found?.total,
       look: _look,
-      child: _page(body, found, whole: whole),
+      child:
+          whole &&
+              !found.isSmall &&
+              found.first != null &&
+              WideLibrary.fits(context)
+          ? _wide(found)
+          : _page(body, found, whole: whole),
     );
   }
 
@@ -437,13 +446,19 @@ class _FrontLibraryState extends State<FrontLibrary>
           _find,
           widget.open,
           key: const PageStorageKey('front-library'),
-          hint: found == null || found.total == 0 || displayOf(context).roomy
+          hint: (found?.total ?? 0) == 0
               ? null
               : context.words.librarySearchYourLibrary,
           clip: Clip.none,
           top: SizedBox(height: status),
           bottom: SizedBox(height: PhoneChrome.clearanceOf(context) + 24),
-          slivers: [SliverList.list(children: body)],
+          slivers: [
+            SliverList.list(
+              children: (found?.total ?? 0) == 0
+                  ? body
+                  : [for (final part in body) WideRow(part)],
+            ),
+          ],
         ),
       ),
     );
@@ -495,7 +510,10 @@ class _LibraryTop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => displayOf(context).abreast
-      ? WideTitle(context.words.libraryLibrary, tools: [?_tools(context)])
+      ? WideTitle(
+          context.words.libraryLibrary,
+          tools: [?_tools(context, sort: sort, add: add)],
+        )
       : Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 18, 3),
           child: TopRow(
@@ -503,29 +521,28 @@ class _LibraryTop extends StatelessWidget {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 10,
-              children: [?_tools(context), ?PhoneChrome.accountOf(context)],
+              children: [
+                ?_tools(context, sort: sort, add: add),
+                ?PhoneChrome.accountOf(context),
+              ],
             ),
           ),
         );
-
-  Widget? _tools(BuildContext context) => sort == null && add == null
-      ? null
-      : GlassSurface(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (add case final run?)
-                circle(
-                  context.words.libraryAddBooks,
-                  Icons.add,
-                  run,
-                  flat: true,
-                ),
-              ?sort,
-            ],
-          ),
-        );
 }
+
+Widget? _tools(BuildContext context, {Widget? sort, VoidCallback? add}) =>
+    sort == null && add == null
+    ? null
+    : GlassSurface(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (add case final run?)
+              circle(context.words.libraryAddBooks, Icons.add, run, flat: true),
+            ?sort,
+          ],
+        ),
+      );
 
 class _Arrange extends StatelessWidget {
   const _Arrange(

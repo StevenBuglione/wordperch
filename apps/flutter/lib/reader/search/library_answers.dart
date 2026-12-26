@@ -16,6 +16,8 @@ import '../front/search_group_books.dart' show MoreFound;
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
+import '../wide/parts.dart';
+import '../wide/room.dart';
 import 'library_find.dart';
 
 class LibraryAnswers extends StatelessWidget {
@@ -48,7 +50,7 @@ class LibraryAnswers extends StatelessWidget {
     ),
   );
 
-  static Widget _box(Widget child) => SliverToBoxAdapter(child: child);
+  static Widget _box(Widget child) => SliverToBoxAdapter(child: WideRow(child));
 
   List<Widget> _answers(BuildContext context, LibraryFound found) {
     final words = context.words;
@@ -190,6 +192,16 @@ class _NamesState extends State<_Names> {
     list: one.list,
   );
 
+  Widget _abreast(BuildContext context, List<Widget> rows) {
+    final across = MediaQuery.sizeOf(context).width >= WideRoom.columns ? 3 : 2;
+    return Wrap(
+      children: [
+        for (final row in rows)
+          FractionallySizedBox(widthFactor: 1 / across, child: row),
+      ],
+    );
+  }
+
   Iterable<T> _some<T>(List<T> all) =>
       _all || all.length <= _few + 1 ? all : all.take(_few);
 
@@ -211,7 +223,7 @@ class _NamesState extends State<_Names> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ...rows,
+          if (displayOf(context).roomy) _abreast(context, rows) else ...rows,
           if (rows.length < whole)
             MoreFound(
               context.words.studyShowAll(whole),
