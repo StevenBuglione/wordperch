@@ -202,9 +202,9 @@ That first line comes before the model answers anything, so this is the time to 
 | --- | --- | --- |
 | Until the answer's container is made | 0.7 s, of which 0.4 s is the sign-in check in a container of its own | 0.5 s, for the sign-in's volume |
 | Making and starting that container | 0.2 s | 0.4 s |
-| First question of a chat, all steps | 3.6 and 4.0 s | 1.5 and 2.4 s |
+| First question of the chat, all steps | 3.6 and 4.0 s, right after the server started | 1.5 and 2.4 s |
 
-The first question also starts the bridge to WordPerch's tools. Claude's program starts twice for each answer, once only to check the sign-in. A higher priority for the server's own processes changed the median from 1.3 to 1.2 seconds for Claude and from 1.3 to 1.5 for ChatGPT, which is no clear gain.
+The first question also starts the bridge to WordPerch's tools. For Claude, 2.3 and 2.5 seconds passed before that bridge existed. What took them wasn't measured. Claude's program starts twice for each answer, once only to check the sign-in. A higher priority for the server's own processes changed the median from 1.3 to 1.2 seconds for Claude and from 1.3 to 1.5 for ChatGPT, which is no clear gain.
 
 ## Using Explain, Recap and Quiz
 
