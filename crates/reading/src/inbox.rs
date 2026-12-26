@@ -450,7 +450,7 @@ pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(
         .collect::<rusqlite::Result<_>>()?;
     let chapter = |href: &str, offset: i32| {
         let printed = crate::printed::reached(db, &edition, (href, offset))?;
-        Ok::<_, wordperch_store::Error>(printed.or_else(|| up_to(&sections, href)).unwrap_or(0))
+        Ok::<_, Error>(printed.or_else(|| up_to(&sections, href)).unwrap_or(0))
     };
     let read = reach
         .place()
