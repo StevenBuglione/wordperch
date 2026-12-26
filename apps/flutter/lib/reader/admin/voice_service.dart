@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/models.g.dart';
 import '../../domain/marketplace.dart' show PluginNeedFacts;
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import '../market/part.dart';
 import '../settings/phone_choice.dart';
@@ -182,7 +183,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
           children: [
             panel([
               if (connected) ...[
-                SelectableText(service.address),
+                ReadableText(service.address),
                 if (service.model.isNotEmpty)
                   Text('${w.adminSpeechModel} · ${service.model}'),
                 if (service.voices.isNotEmpty)

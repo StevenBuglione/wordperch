@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import '../market/plugins_page.dart';
 import '../settings/heading.dart';
@@ -194,7 +195,7 @@ class _OpenModels extends StatelessWidget {
       ),
       const Text(freeTrade),
       gap(14),
-      SelectableText('Free model · ${model ?? w.settingsNotSet}'),
+      ReadableText('Free model · ${model ?? w.settingsNotSet}'),
       if (fixed)
         Text(w.adminOpencodeFixed)
       else

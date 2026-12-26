@@ -10,6 +10,7 @@ import '../data/wordperch_accounts.dart';
 import '../domain/account_rules.dart';
 import '../domain/code_commands.dart';
 import '../kit.dart';
+import '../ui/readable_text.dart';
 import '../ui/scan_code.dart';
 import '../ui/wp_glyph.dart';
 import 'account_enrollment.dart';
@@ -450,7 +451,7 @@ class _StepState extends State<_Step> {
               ),
             ),
             gap(12),
-            SelectableText(link),
+            ReadableText(link),
             gap(22),
           ],
           field(context.words.settingsUsername),
