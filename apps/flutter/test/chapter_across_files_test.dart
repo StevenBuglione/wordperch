@@ -198,6 +198,27 @@ void main() {
     });
   });
 
+  testWidgets('Focus reads on where the chapter goes on in the next file', (
+    tester,
+  ) async {
+    await _open(tester, (tour, r) async {
+      await _shareFiles(r);
+      expect(r.chapterGoesOn, isTrue);
+      r.mode(true);
+      await tour.settle(20);
+      r.seek(r.text.length - 20);
+      r.start();
+      for (var i = 0; i < 200 && r.section == 0; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(r.section, 1);
+      expect(r.turns.active, isFalse);
+      r.pause();
+      r.contents = [];
+      expect(r.chapterGoesOn, isFalse);
+    });
+  });
+
   testWidgets('In a book of files the timer stops with the file', (
     tester,
   ) async {

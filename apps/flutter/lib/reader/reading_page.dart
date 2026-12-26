@@ -20,6 +20,8 @@ import 'awake.dart';
 import 'book_search.dart';
 import 'carried_place.dart';
 import 'chapter_end.dart';
+import 'chapter_name.dart';
+import 'chapter_reading.dart';
 import 'chat/parked_question.dart';
 import 'chat/reader_pane.dart';
 import 'climb.dart';
@@ -680,7 +682,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ModalRoute.of(context)?.isCurrent == true;
     if (!current() || busy) return;
     if (_ends?.reached() ?? false) return;
-    final number = r.chapter(r.href);
+    final number = r.chapterGoesOn ? null : r.chapter(r.href);
     if (number != null && mobilePace) {
       turnChapter(r, number, current);
       return;
@@ -691,7 +693,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         barrierColor: base.withValues(alpha: .94),
         transitionDuration: motion(context, 150),
         pageBuilder: (c, _, _) => FocusNext(
-          number,
+          chapterNumber(r) ?? number,
           review: !widget.session.offline && widget.session.reader.canAsk,
         ),
       );

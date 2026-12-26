@@ -104,7 +104,7 @@ class _JournalPageState extends State<JournalPage> {
     final spot = shelf.session.readingSpot.value;
     if (spot != null && spot.book.id == id) return spot.chapter;
     if (book == null || book.percent >= 100) return null;
-    return book.percent > 0 ? book.chapter : null;
+    return book.percent > 0 ? book.shownChapter : null;
   }
 
   Future<void> _more(String before) async {

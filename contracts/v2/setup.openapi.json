@@ -16808,6 +16808,18 @@
           "notes": {"type": "integer"}
         }
       },
+      "ChapterHere": {
+        "type": "object",
+        "required": ["of"],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "description": "The number the book prints. Left out where the place has none, such as a prologue.",
+            "minimum": 1
+          },
+          "of": {"type": "integer", "description": "How many chapters the book prints.", "minimum": 1}
+        }
+      },
       "ChapterMarkup": {
         "type": "object",
         "required": ["href", "marks"],
@@ -18150,6 +18162,10 @@
             "type": "integer",
             "description": "Words left from the reader's place to the end of the chapter they are in.",
             "minimum": 0
+          },
+          "chapterHere": {
+            "$ref": "#/components/schemas/ChapterHere",
+            "description": "Only when the chapters the book prints begin inside its files, so chapter and chapters count something else. Show this instead; chapterTitle names the same place."
           },
           "rating": {
             "type": "string",

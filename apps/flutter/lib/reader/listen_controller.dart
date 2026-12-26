@@ -16,6 +16,7 @@ import '../speech/native_audio.dart'
 import '../speech/native_speaker.dart'
     if (dart.library.js_interop) '../speech/web_speaker.dart';
 import '../speech/speaker.dart';
+import 'chapter_reading.dart';
 import 'chat/parked_question.dart';
 import 'components.dart';
 import 'now_playing.dart';
@@ -501,7 +502,7 @@ class ListenController extends ChangeNotifier implements Speaks {
       playing = false;
       highlight = null;
       r.spoken(r.text.length);
-      if (_goesOn) return unawaited(advance(within: within));
+      if (r.chapterGoesOn) return unawaited(advance(within: within));
       final stops = sleep == -1;
       if (atEnd?.call(stops: stops) ?? false) {
         if (stops) setTimer(0);
@@ -538,12 +539,6 @@ class ListenController extends ChangeNotifier implements Speaks {
   }
 
   BookPoint? _chapterAt(int offset) => r.printed?.at(r.section, offset)?.from;
-
-  bool get _goesOn {
-    final printed = r.printed, next = r.section + 1;
-    if (printed == null || next >= r.edition.chapters.length) return false;
-    return printed.at(next, 0)?.from.section != next;
-  }
 
   void _rest() {
     _still();

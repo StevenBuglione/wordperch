@@ -25,11 +25,22 @@ import 'reading_session.dart';
 int? chapterNumber(ReadingSession r, [(int section, int offset)? place]) =>
     _chapter(r, place).number;
 
-String? chapterShort(ReaderStrings words, ReadingSession r) =>
-    switch (_chapter(r)) {
-      (:final int number, name: _) => words.libraryChapter(number),
-      (number: null, :final name) => name.isEmpty ? null : name,
-    };
+String? chapterShort(
+  ReaderStrings words,
+  ReadingSession r, [
+  (int section, int offset)? place,
+]) {
+  final (:number, :name) = _chapter(r, place);
+  return shortChapter(words, number, name);
+}
+
+String? shortChapter(ReaderStrings words, int? number, String? title) {
+  final name = title?.trim() ?? '';
+  return switch (chapterHeading(name)?.number ?? number) {
+    final said? => words.libraryChapter(said),
+    null => name.isEmpty ? null : name,
+  };
+}
 
 String? chapterLine(
   ReaderStrings words,

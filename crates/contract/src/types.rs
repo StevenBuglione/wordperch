@@ -135,7 +135,7 @@ pub use highlights::{
     HighlightPage,
 };
 pub use home::{
-    CatchUp, CatchUpKind, Home, HomeBook, HomeHighlight, HomeNote, HomeNoteKind, HomeReturning, HomeShelf,
+    CatchUp, CatchUpKind, ChapterHere, Home, HomeBook, HomeHighlight, HomeNote, HomeNoteKind, HomeReturning, HomeShelf,
     HomeShelfAccent, HomeShelfId, Passage,
 };
 pub use loans::BorrowedLoan;

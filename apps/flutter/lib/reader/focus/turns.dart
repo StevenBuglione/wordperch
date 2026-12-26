@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../domain/focus_turn.dart';
 import '../../domain/reading_pace.dart';
+import '../chapter_name.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_session.dart';
@@ -22,8 +23,14 @@ FocusTurn turnToNext(
 }) {
   final at = r.section, next = r.edition.chapters[at + 1];
   final facts = r.sections.where((s) => s['href'] == next).firstOrNull;
-  final chapter = facts?['chapter'] as int?;
-  final named = (facts?['title'] as String?)?.trim() ?? '';
+  final printed = r.printed, begun = printed?.at(at + 1, 0);
+  final chapter = switch (begun) {
+    null => facts?['chapter'] as int?,
+    _ => chapterNumber(r, (at + 1, 0)),
+  };
+  final named = begun == null
+      ? (facts?['title'] as String?)?.trim() ?? ''
+      : chapterTitleOf(r, (at + 1, 0));
   final count = chapter == null ? null : words.libraryChapter(chapter);
   final title = named.isEmpty ? count ?? words.readerChapterNext : named;
   return FocusTurn(
@@ -31,7 +38,14 @@ FocusTurn turnToNext(
     lengths: _lengths(r),
     title: title,
     label: title == count ? null : count,
-    minutes: ReadingPace(pace).section(facts),
+    minutes: switch (begun) {
+      final begun? => switch (printed!.between(begun.from, begun.to)) {
+        (:final words, :final minutes, letters: _) => ReadingPace(
+          pace,
+        ).minutes(words, minutes),
+      },
+      null => ReadingPace(pace).section(facts),
+    },
     waits: waits,
     canLookBack: r.chapter(r.href) != null && _looksBack(session),
   );

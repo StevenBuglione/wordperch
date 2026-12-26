@@ -279,14 +279,14 @@ class _PositionLabel extends StatelessWidget {
       context,
     ).minutes(book.wordsLeft, book.minutesLeft);
     final time = minutes == null ? null : bookTimeLeft(words, minutes);
-    final position = book.chapter != null
+    final chapter = book.shownChapter;
+    final position = chapter != null
         ? time == null
-              ? words.libraryChapter(book.chapter)
-              : words.libraryChapterAndTime(book.chapter, time)
+              ? words.libraryChapter(chapter)
+              : words.libraryChapterAndTime(chapter, time)
         : book.percent > 0
         ? words.readSoFar(book)
         : null;
-    final chapter = book.chapter;
     final progress = book.percent;
     final caption = d.progressCaption(context, [
       if (chapter != null && progress > 0) ...[

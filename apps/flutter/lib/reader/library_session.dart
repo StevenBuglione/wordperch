@@ -313,7 +313,7 @@ class LibrarySession extends ChangeNotifier {
                 ReadingSpot spot([ReadyChapter? ready]) => ReadingSpot(
                   book,
                   s.way,
-                  book.chapter,
+                  book.shownChapter,
                   book.percent,
                   wpm: s.way == ReadingWay.focus ? s.phoneSpeed : null,
                   chapterTitle: book.chapterTitle,

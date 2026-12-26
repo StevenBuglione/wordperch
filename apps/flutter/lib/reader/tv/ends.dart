@@ -6,6 +6,7 @@ import '../../data/catalog.dart';
 import '../../data/reading_settings.dart' show ReadingWay;
 import '../../domain/test_me.dart';
 import '../chapter_end.dart';
+import '../chapter_reading.dart';
 import '../finished_book.dart';
 import '../focus/turn_stage.dart';
 import '../focus/turns.dart';
@@ -42,6 +43,7 @@ class TvEnds {
   bool reached({bool stops = false}) {
     if (!context.mounted || r.original) return false;
     if (stage.active) return true;
+    if (r.chapterGoesOn) return false;
     final at = r.section, way = tv.way;
     final last = at + 1 >= r.edition.chapters.length;
     if (!last && !stops && r.chapter(r.href) == null) return false;

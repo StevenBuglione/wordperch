@@ -152,6 +152,12 @@ pub struct HomeBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0)]
     pub chapter_words_left: Option<i64>,
+    #[wire(
+        description = "Only when the chapters the book prints begin inside its files, so chapter and chapters count something else. Show this instead; chapterTitle names the same place."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub chapter_here: Option<ChapterHere>,
     #[wire(description = "The signed-in reader's own rating.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -190,6 +196,17 @@ pub struct HomeBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub returning: Option<HomeReturning>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct ChapterHere {
+    #[wire(description = "The number the book prints. Left out where the place has none, such as a prologue.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 1)]
+    pub number: Option<i64>,
+    #[wire(minimum = 1, description = "How many chapters the book prints.")]
+    pub of: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

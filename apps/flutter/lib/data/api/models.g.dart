@@ -7727,6 +7727,26 @@ final class ChapterDebrief {
   };
 }
 
+final class ChapterHere {
+  const ChapterHere({
+    this.number,
+    required this.of,
+  });
+
+  factory ChapterHere.fromJson(Json json) => ChapterHere(
+    number: switch (json['number']) { null => null, final v => (v as num).toInt() },
+    of: switch (json['of']) { final v? => (v as num).toInt(), _ => throw const FormatException('of') },
+  );
+
+  final int? number;
+  final int of;
+
+  Json toJson() => {
+    if (number != null) 'number': number!,
+    'of': of,
+  };
+}
+
 final class ChapterMarkup {
   const ChapterMarkup({
     required this.href,
@@ -11087,6 +11107,7 @@ final class HomeBook {
     this.loan,
     this.note,
     this.chapterWordsLeft,
+    this.chapterHere,
     this.rating,
     this.finishedAt,
     this.authors,
@@ -11116,6 +11137,7 @@ final class HomeBook {
     loan: switch (json['loan']) { null => null, final v => BorrowedLoan.fromJson(v as Json) },
     note: switch (json['note']) { null => null, final v => v as String },
     chapterWordsLeft: switch (json['chapterWordsLeft']) { null => null, final v => (v as num).toInt() },
+    chapterHere: switch (json['chapterHere']) { null => null, final v => ChapterHere.fromJson(v as Json) },
     rating: switch (json['rating']) { null => null, final v => HomeBookRating.fromJson(v) },
     finishedAt: switch (json['finishedAt']) { null => null, final v => (v as num).toInt() },
     authors: switch (json['authors']) { null => null, final v => [for (final e in v as List) BookAuthor.fromJson(e as Json)] },
@@ -11144,6 +11166,7 @@ final class HomeBook {
   final BorrowedLoan? loan;
   final String? note;
   final int? chapterWordsLeft;
+  final ChapterHere? chapterHere;
   final HomeBookRating? rating;
   final int? finishedAt;
   final List<BookAuthor>? authors;
@@ -11172,6 +11195,7 @@ final class HomeBook {
     if (loan != null) 'loan': loan!.toJson(),
     if (note != null) 'note': note!,
     if (chapterWordsLeft != null) 'chapterWordsLeft': chapterWordsLeft!,
+    if (chapterHere != null) 'chapterHere': chapterHere!.toJson(),
     if (rating != null) 'rating': rating!.toJson(),
     if (finishedAt != null) 'finishedAt': finishedAt!,
     if (authors != null) 'authors': [for (final e in authors!) e.toJson()],

@@ -7,6 +7,7 @@ import '../ui/adaptive.dart';
 import '../ui/reader_segments.dart';
 import '../ui/reader_sheet.dart';
 import '../ui/wp_glyph.dart';
+import 'chapter_name.dart';
 import 'i18n/language.dart';
 import 'page_toned.dart';
 import 'place_store.dart';
@@ -240,7 +241,8 @@ class _ReadingIndexState extends State<ReadingIndex> {
                                 align: TextAlign.center,
                               ),
                               text(
-                                words.libraryChapter(r.section + 1),
+                                chapterLine(words, r) ??
+                                    words.readerOpeningPages,
                                 14,
                                 color: tones.secondary,
                                 lines: 1,
@@ -441,7 +443,10 @@ class _Bookmarks extends StatelessWidget {
             vertical: 8,
           ),
           title: text(
-            i < 0 ? w.clientEarlierEdition : w.libraryChapter(i + 1),
+            i < 0
+                ? w.clientEarlierEdition
+                : chapterLine(w, reader, (i, mark.offset)) ??
+                      w.readerOpeningPages,
             14,
             color: tones.secondary,
             phone: PhoneText.second,

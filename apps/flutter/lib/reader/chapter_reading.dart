@@ -13,6 +13,12 @@ extension ChapterReading on ReadingSession {
     text.length,
   );
 
+  bool get chapterGoesOn {
+    final next = section + 1;
+    if (printed == null || next >= edition.chapters.length) return false;
+    return printed!.at(next, 0)?.from.section != next;
+  }
+
   double get chapterShare => _span.share(section, _place);
 
   SpanPlace placeAt(double share) {

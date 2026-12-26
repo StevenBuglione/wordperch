@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/reading_settings.dart' show ReadingWay;
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'contents/sheet.dart';
 import 'display_options.dart';
@@ -230,7 +231,8 @@ class _ContentsState extends State<_Contents> {
                       title: Text(
                         i < 0
                             ? context.words.clientEarlierEdition
-                            : 'Chapter ${i + 1}',
+                            : chapterLine(context.words, r, (i, mark.offset)) ??
+                                  context.words.readerOpeningPages,
                       ),
                       subtitle: Text(
                         mark.excerpt,

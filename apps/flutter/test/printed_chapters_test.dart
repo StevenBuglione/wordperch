@@ -1,5 +1,5 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/book_sections.dart';
 import 'package:wordperch_playground/reader/chapter_reading.dart';
 import 'package:wordperch_playground/reader/front/couch/chapter_place.dart';
 import 'package:wordperch_playground/reader/front/couch/chapters.dart';
+import 'package:wordperch_playground/reader/front/home_opening.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_spot.dart';
 
@@ -144,6 +145,43 @@ void main() {
       (title: 'Part One', first: 0, last: 1),
       (title: 'Part Two', first: 2, last: 3),
     ]);
+  });
+
+  testWidgets('Home says the printed chapter and its minutes', (tester) async {
+    CatalogBook book({Map<String, dynamic>? here, String? title}) =>
+        CatalogBook.fromJson({
+          'id': 'tern',
+          'title': 'The Tern',
+          'library': 'Home',
+          'chapter': 7,
+          'chapters': 17,
+          'chapterTitle': title,
+          'chapterWordsLeft': 2000,
+          'progressPercent': 35,
+          'chapterHere': ?here,
+        });
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (found) {
+            context = found;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    String said(CatalogBook book) =>
+        HomeOpening.standing(context, book, null).first;
+    expect(said(book()), 'Chapter 7');
+    expect(said(book(title: 'The Tern')), 'Chapter 7');
+    expect(
+      said(book(here: {'number': 24, 'of': 61}, title: 'CHAPTER XXIV.')),
+      'Chapter 24',
+    );
+    expect(said(book(here: {'of': 12}, title: 'The Tern')), 'The Tern');
+    final (:number, :of) = book(here: {'number': 24, 'of': 61}).printed!;
+    expect((number, of), (24, 61));
   });
 
   testWidgets('Page and Focus count to the next heading', (tester) async {

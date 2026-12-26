@@ -337,8 +337,9 @@ class RoomPageState extends State<RoomPage> {
     if (book == null || book.id != here) return placed;
     if (book.percent <= 0) return placed = null;
     final spot = rooms.desk.session.readingSpot.value;
-    final chapter =
-        rooms.desk.chapter ?? (spot?.book.id == here ? spot?.chapter : null);
+    final chapter = spot?.book.id == here
+        ? spot?.chapter
+        : book.shownChapter ?? rooms.desk.chapter;
     final w = context.words;
     return placed = [
       if (chapter != null) w.aiBookChapter(chapter),
