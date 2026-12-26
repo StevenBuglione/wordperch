@@ -436,6 +436,19 @@ class _BookActions extends State<BookActions> {
                   ],
                   body: widget.session.reader.canAsk && manage ? privacy : null,
                 ),
+                if (widget.book.original case final original? when manage)
+                  GlassMenuItem(
+                    () => change(
+                      () => widget.session.browse.useOriginalCover(
+                        widget.book.id,
+                        !original,
+                      ),
+                    ),
+                    original
+                        ? w.addingCoverBackToDrawn
+                        : w.libraryMenuOriginalCover,
+                    Icons.image_outlined,
+                  ),
                 if (manage)
                   GlassMenuItem(
                     () => details(added),

@@ -236,6 +236,7 @@
     <string name="library_menu_back_in_continue">De vuelta en Seguir leyendo.</string>
     <string name="library_menu_show_home">Mostrar en Inicio</string>
     <string name="library_menu_hide_home">Ocultar de Inicio</string>
+    <string name="library_menu_original_cover">Usar la portada original</string>
     <string name="library_menu_back_on_home">De vuelta en Inicio.</string>
     <string name="library_menu_hidden_home">Oculto de Inicio. Sigue en tu biblioteca.</string>
     <string name="library_menu_borrowed_from">Prestado por %1$s</string>

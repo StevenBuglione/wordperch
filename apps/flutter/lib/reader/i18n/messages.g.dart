@@ -2646,6 +2646,7 @@ class ReaderStrings {
   String get libraryMenuNewList => _language == 'es' ? "Nueva lista" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ ļîšţ ŏñ⟧" : "New list";
   String get libraryMenuNoLists => _language == 'es' ? "Aún no tienes listas. Ponle nombre a una para crearla." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ĥåʋé ñö ļîšţš ýéţ. Ñåɱé öñé ţö šţåŕţ îţ. ŏñé ţŵŏ ţĥŕéé⟧" : "You have no lists yet. Name one to start it.";
   String get libraryMenuNoOne => _language == 'es' ? "No hay nadie más en tu hogar a quien prestarlo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéŕé'š ñö öñé éļšé îñ ýöûŕ ĥöûšéĥöļđ ţö ļéñđ îţ ţö. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "There's no one else in your household to lend it to.";
+  String get libraryMenuOriginalCover => _language == 'es' ? "Usar la portada original" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé öŕîĝîñåļ çöʋéŕ ŏñé ţŵŏ⟧" : "Use the original cover";
   String libraryMenuReadOn(Object? v1) => _language == 'es' ? "Leer en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ öñ $v1 ŏñ⟧" : "Read on $v1";
   String get libraryMenuRemoveDevice => _language == 'es' ? "Quitar de este dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ƒŕöɱ ţĥîš đéʋîçé ŏñé ţŵŏ⟧" : "Remove from this device";
   String get libraryMenuRemoveUpNext => _language == 'es' ? "Quitar de A continuación" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ƒŕöɱ Ûþ ñéхţ ŏñé ţŵ⟧" : "Remove from Up next";
