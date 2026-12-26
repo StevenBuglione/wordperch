@@ -36,6 +36,9 @@ fn a_screens_answers_differ_only_in_the_servers_start() {
     let shown = |body: &Value| chosen_by_id("/api/v2/display/commands?wait=1", body).into_owned();
     assert_eq!(shown(&told("f4ca4942", "5-1")), shown(&told("316c1cb9", "5-1")));
     assert_ne!(shown(&told("f4ca4942", "5-1")), shown(&told("316c1cb9", "6-1")));
+    let news = |start: &str, count: &str| json!({"changed": format!("{start}-{count}")});
+    assert_eq!(shown(&news("aa11938c", "2-1")), shown(&news("577be2e0", "2-1")));
+    assert_ne!(shown(&news("aa11938c", "2-1")), shown(&news("577be2e0", "3-1")));
 }
 
 #[test]
