@@ -1,3 +1,5 @@
+import '../domain/book_outline.dart';
+import '../domain/printed_chapters.dart';
 import '../domain/returning.dart';
 import '../domain/wire_values.dart' show items;
 import 'api.dart';
@@ -124,4 +126,70 @@ class Details {
   final bool canRead, shared;
   final List<Json> sections, notes, contents, enrichments;
   final Json about, series;
+
+  late final printed = PrintedChapters.of(
+    contents: contents,
+    sections: sections,
+    files: [for (final one in sections) one['href'] as String],
+  );
+
+  late final List<Json> chapters = switch (printed) {
+    null => [
+      for (final one in sections)
+        if (one['chapter'] != null) one,
+    ],
+    final printed => [
+      for (final chapter in printed.all) _row(printed, chapter),
+    ],
+  };
+
+  late final int current = switch (printed) {
+    null => chapters.indexWhere((one) => one['chapter'] == book.chapter),
+    _ when book.chapter == null || book.percent <= 0 => -1,
+    final printed => switch (printed.named(
+      book.chapterTitle ?? '',
+      sections.indexWhere((one) => one['chapter'] == book.chapter),
+    )) {
+      final at when at >= 0 => at,
+      _ => printed.all.indexWhere((one) => one.holds(_reached(printed))),
+    },
+  };
+
+  double get currentShare => switch (printed) {
+    final printed? when current >= 0 => printed.shareRead(
+      printed.all[current],
+      _reached(printed),
+    ),
+    _ => 0,
+  };
+
+  BookPoint _reached(PrintedChapters printed) =>
+      printed.pointAt(book.percent / 100);
+
+  Json _row(PrintedChapters printed, PrintedChapter chapter) {
+    final amount = printed.between(chapter.from, chapter.to);
+    final heading = chapterHeading(chapter.title);
+    return {
+      'href': printed.placeOf(chapter),
+      'chapter': chapter.number,
+      'title': heading?.name ?? chapter.title,
+      'length': amount.letters,
+      'words': amount.words,
+      'minutes': amount.minutes,
+      'completed': printed.finished(chapter),
+      'notes': notes.where((note) => _notedIn(printed, chapter, note)).length,
+    };
+  }
+
+  static bool _notedIn(
+    PrintedChapters printed,
+    PrintedChapter chapter,
+    Json note,
+  ) => switch ((note['href'] as String? ?? '').split('#')) {
+    [final href, final at] when int.tryParse(at) != null => identical(
+      printed.holding(href, int.parse(at)),
+      chapter,
+    ),
+    _ => false,
+  };
 }

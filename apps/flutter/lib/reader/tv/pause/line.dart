@@ -57,11 +57,31 @@ class PauseLine extends StatelessWidget {
                     ),
                   ),
                 ),
-                _under(context, now * box.maxWidth, box.maxWidth, stepping),
                 Positioned(
+                  left: 0,
                   right: 0,
                   top: 40,
-                  child: text(left, 26, weight: FontWeight.w600),
+                  bottom: 0,
+                  child: CustomMultiChildLayout(
+                    delegate: _Times(now),
+                    children: [
+                      LayoutId(
+                        id: _Time.left,
+                        child: text(left, 26, weight: FontWeight.w600),
+                      ),
+                      LayoutId(
+                        id: _Time.gone,
+                        child: text(
+                          gone,
+                          26,
+                          weight: FontWeight.w600,
+                          lines: 1,
+                        ),
+                      ),
+                      if (!stepping)
+                        LayoutId(id: _Time.paused, child: const _Paused()),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -70,33 +90,44 @@ class PauseLine extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _under(BuildContext context, double x, double width, bool stepping) {
-    const half = 70.0;
-    return Positioned(
-      left: x.clamp(half, width - half) - half,
-      top: 40,
-      width: 2 * half,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Align(
-            alignment: Alignment(((x - half) / half).clamp(-1, 0), 0),
-            child: text(gone, 26, weight: FontWeight.w600, lines: 1),
-          ),
-          if (!stepping)
-            Positioned(
-              left:
-                  (x < half ? half + 14 : 2 * half - 24) +
-                  MediaQuery.textScalerOf(context).scale(26) -
-                  26,
-              top: 1,
-              child: const _Paused(),
-            ),
-        ],
-      ),
-    );
+enum _Time { gone, paused, left }
+
+class _Times extends MultiChildLayoutDelegate {
+  _Times(this.at);
+  final double at;
+
+  static const _gap = 12.0, _apart = 28.0;
+
+  @override
+  void performLayout(Size size) {
+    final room = BoxConstraints.loose(Size(size.width, double.infinity));
+    final left = layoutChild(_Time.left, room);
+    final gone = layoutChild(_Time.gone, room);
+    final paused = hasChild(_Time.paused)
+        ? layoutChild(_Time.paused, room)
+        : null;
+    final sign = gone.width == 0 ? 0.0 : _gap;
+    final wide = gone.width + (paused == null ? 0 : sign + paused.width);
+    final end = size.width - (left.width == 0 ? 0 : left.width + _apart);
+    final most = end > wide ? end - wide : 0.0;
+    final start = (at * size.width - gone.width / 2).clamp(0.0, most);
+    positionChild(_Time.left, Offset(size.width - left.width, 0));
+    positionChild(_Time.gone, Offset(start, 0));
+    if (paused != null) {
+      positionChild(
+        _Time.paused,
+        Offset(
+          start + gone.width + sign,
+          gone.width == 0 ? 1 : (gone.height - paused.height) / 2,
+        ),
+      );
+    }
   }
+
+  @override
+  bool shouldRelayout(_Times old) => old.at != at;
 }
 
 class _Paused extends StatelessWidget {

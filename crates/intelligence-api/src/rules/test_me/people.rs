@@ -66,6 +66,25 @@ impl Name {
     pub(in crate::rules) fn owns(&self) -> bool {
         self.words.last().is_some_and(|word| owned(word))
     }
+
+    pub(in crate::rules) fn not_owning(mut self) -> Self {
+        if let Some(last) = self.words.last_mut().filter(|word| owned(word)) {
+            let plain = bare(last).to_owned();
+            self.shown.truncate(self.shown.len() - (last.len() - plain.len()));
+            *last = plain;
+        }
+        self
+    }
+
+    pub(in crate::rules) fn first(&self) -> Option<Self> {
+        let word = self.words.first()?;
+        let end = self.shown.find(word.as_str())? + word.len();
+        Some(Self {
+            shown: self.shown.get(..end)?.to_owned(),
+            words: vec![word.clone()],
+            titled: self.titled,
+        })
+    }
 }
 
 #[derive(Debug, Clone)]

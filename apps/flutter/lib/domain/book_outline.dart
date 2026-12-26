@@ -36,47 +36,10 @@ int outlineAt(List<OutlineEntry> entries, int section, int offset) {
   return found;
 }
 
-typedef ChapterSpan = ({int start, int end, bool begins, bool ends});
-
-ChapterSpan chapterSpan(
-  List<OutlineEntry> entries,
-  int section,
-  int offset,
-  int length,
-) {
-  final at = outlineAt(entries, section, offset);
-  final from = at < 0 ? null : entries[at];
-  OutlineEntry? next;
-  for (final entry in entries) {
-    if (!_after(entry, section, offset)) continue;
-    if (next == null || _after(next, entry.section, entry.offset)) next = entry;
-  }
-  final begins = from == null ? section == 0 : from.section == section;
-  final inside = next?.section == section;
-  return (
-    start: from != null && begins ? from.offset.clamp(0, length) : 0,
-    end: inside ? next!.offset.clamp(0, length) : length,
-    begins: begins,
-    ends:
-        inside ||
-        next == null ||
-        next.section == section + 1 && next.offset == 0,
-  );
-}
-
 int _numberIn(RegExpMatch found, int digits) => switch (found[digits]) {
   final said? => int.tryParse(said) ?? 0,
   null => _roman(found[digits + 1]!),
 };
-
-int? itsNumber(String name) {
-  final said = name.trim();
-  if (_bare.firstMatch(said) ?? _led.firstMatch(said) case final found?) {
-    return _numberIn(found, 1);
-  }
-  final found = _trailed.firstMatch(said);
-  return found == null ? null : _numberIn(found, 2);
-}
 
 bool _after(OutlineEntry entry, int section, int offset) =>
     entry.section > section ||
@@ -193,10 +156,11 @@ final _division = RegExp(
   caseSensitive: false,
 );
 
+bool namesAChapter(OutlineEntry entry) =>
+    (entry.depth == 0 || chapterHeading(entry.title) != null) &&
+    !_division.hasMatch(entry.title);
+
 bool chaptersShareFiles(List<OutlineEntry> entries) {
   final seen = <int>{};
-  return entries
-      .where((entry) => entry.depth == 0 || chapterHeading(entry.title) != null)
-      .where((entry) => !_division.hasMatch(entry.title))
-      .any((entry) => !seen.add(entry.section));
+  return entries.where(namesAChapter).any((entry) => !seen.add(entry.section));
 }

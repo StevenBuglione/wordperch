@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../data/api.dart' show ApiFailure;
 import '../data/server_speech.dart';
 import '../domain/aloud_time.dart';
+import '../domain/chapter_span.dart';
 import '../domain/narration.dart';
 import '../domain/server_voice.dart';
 import '../domain/text_anchor.dart';
@@ -14,6 +15,7 @@ import '../speech/native_audio.dart'
 import '../speech/native_speaker.dart'
     if (dart.library.js_interop) '../speech/web_speaker.dart';
 import '../speech/speaker.dart';
+import 'chapter_reading.dart';
 import 'chat/parked_question.dart';
 import 'components.dart';
 import 'now_playing.dart';
@@ -152,19 +154,28 @@ class ListenController extends ChangeNotifier implements Speaks {
       serverVoice == null ||
       serverFailure != null ||
       (_passages?.exact ?? false);
-  double get position => track.fraction(r.offset);
+  ChapterSpan get span => ChapterSpan.words(
+    r.printed,
+    r.printed?.at(r.section, r.offset),
+    r.section,
+    track.words.length,
+    word: track.word,
+  );
+  int get wordsHeard => span.done(r.section, track.word(r.offset));
+  double get position => span.share(r.section, track.word(r.offset));
 
   double get seekStep {
-    final total = track.words.length;
+    final total = span.total;
     return total == 0 ? 1 : (170 * rate / (6 * total)).clamp(1 / total, 1.0);
   }
 
   static const wordsAMinute = AloudTime.wordsAMinute;
-  double get chapterMinutes =>
-      (track.words.length - track.word(r.offset)) / (wordsAMinute * rate);
+  double get chapterMinutes => _wordsLeft / (wordsAMinute * rate);
+  int get _wordsLeft => span.total - wordsHeard;
+
   int get minutesLeft => chapterMinutes.floor();
   String seekLabel(double f) {
-    final total = track.words.length;
+    final total = span.total;
     return '${track.clock((total * f).floor(), rate)} / ${track.clock(total, rate)}';
   }
 
@@ -274,7 +285,34 @@ class ListenController extends ChangeNotifier implements Speaks {
     _go(track.words[next.clamp(0, total - 1)].start);
   }
 
-  void seek(double fraction) => _go(track.target(fraction));
+  void seek(double fraction) {
+    final span = this.span, total = span.total;
+    if (total == 0) return _go(0);
+    final to = span.place((fraction * total).floor().clamp(0, total - 1));
+    if (to.section == r.section) {
+      _go(track.words[to.unit.clamp(0, track.words.length - 1)].start);
+    } else {
+      unawaited(_goTo(to));
+    }
+  }
+
+  Future<void> _goTo(SpanPlace to) async {
+    final resume = playing;
+    pause();
+    final turn = _turn;
+    try {
+      await r.load(to.section, 0);
+      if (!current(turn) || r.section != to.section) return;
+      final words = track.words;
+      _go(words.isEmpty ? 0 : words[to.unit.clamp(0, words.length - 1)].start);
+      if (resume) await _play();
+    } on Object catch (e) {
+      if (!current(turn)) return;
+      error = humanError(e);
+      _notify();
+    }
+  }
+
   void _go(int offset) {
     final resume = playing, heard = _heard;
     pause();
@@ -418,8 +456,19 @@ class ListenController extends ChangeNotifier implements Speaks {
     try {
       final href = r.href, source = r.text;
       var reported = r.offset;
-      for (int i = track.sentence(r.offset); i < track.sentences.length; i++) {
+      final first = track.sentence(r.offset);
+      for (int i = first; i < track.sentences.length; i++) {
         final range = track.sentences[i];
+        if (i > first && _chapterBeginsAt(i)) {
+          final stops = sleep == -1;
+          if ((atEnd?.call(stops: stops) ?? false) || stops) {
+            _still();
+            playing = false;
+            highlight = null;
+            if (stops) setTimer(0);
+            return _notify();
+          }
+        }
         final base = r.offset.clamp(range.start, range.end);
         final phrase = source.substring(base, range.end);
         if (phrase.isEmpty) continue;
@@ -460,8 +509,10 @@ class ListenController extends ChangeNotifier implements Speaks {
       playing = false;
       highlight = null;
       r.spoken(r.text.length);
-      final stops = sleep == -1;
-      if (atEnd?.call(stops: stops) ?? false) {
+      final goesOn = r.chapterGoesOn, stops = sleep == -1 && !goesOn;
+      if (goesOn) {
+        unawaited(advance(waits: false));
+      } else if (atEnd?.call(stops: stops) ?? false) {
         if (stops) setTimer(0);
       } else if (r.section + 1 >= r.edition.chapters.length) {
         ended = true;
@@ -495,17 +546,24 @@ class ListenController extends ChangeNotifier implements Speaks {
     if (current(turn)) _notify();
   }
 
+  bool _chapterBeginsAt(int sentence) {
+    final printed = r.printed, sentences = track.sentences;
+    return printed?.at(r.section, sentences[sentence].start) !=
+        printed?.at(r.section, sentences[sentence - 1].start);
+  }
+
   Future<void> _complete() async {
     try {
       await r.complete('listen', automatic: true);
     } on Object catch (_) {}
   }
 
-  Future<void> advance() async {
+  Future<void> advance({bool waits = true}) async {
     pause();
     final turn = _turn;
     try {
-      await _complete();
+      final completed = _complete();
+      if (waits) await completed;
       if (!current(turn)) return;
       await r.load(r.section + 1, 0);
       if (_closed) return;

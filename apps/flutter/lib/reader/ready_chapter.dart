@@ -3,6 +3,7 @@ import '../data/catalog.dart';
 import '../data/edition.dart';
 import '../data/offline/downloads.dart';
 import '../data/reading_settings.dart';
+import '../domain/printed_chapters.dart';
 import '../domain/text_anchor.dart';
 import 'chapter_style.dart';
 import 'page_layout.dart';
@@ -16,6 +17,7 @@ class ReadyChapter {
     required this.source,
     required this.look,
     required this.sections,
+    this.printed,
     this.markup,
     this.family,
     PageLayoutCache? pages,
@@ -28,6 +30,7 @@ class ReadyChapter {
   final Edition edition;
   final ReadingSettings look;
   final List<Json> sections;
+  final PrintedChapters? printed;
   final ChapterStyle? markup;
   final String? family;
 
@@ -77,6 +80,7 @@ class ReadyChapter {
         return null;
       }
       final details = copy.data['detail'] as Json?;
+      final sections = (details?['sections'] as List? ?? []).cast<Json>();
       return ReadyChapter(
         bookId: book.id,
         edition: edition,
@@ -84,7 +88,12 @@ class ReadyChapter {
         offset: place.offset,
         source: source,
         look: look,
-        sections: (details?['sections'] as List? ?? []).cast<Json>(),
+        sections: sections,
+        printed: PrintedChapters.of(
+          contents: (details?['contents'] as List? ?? []).cast<Json>(),
+          sections: sections,
+          files: edition.chapters,
+        ),
         markup: ChapterStyle(source, copy.marks(place.href), href: place.href),
       );
     } on Object {

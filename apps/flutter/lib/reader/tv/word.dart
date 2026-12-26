@@ -80,14 +80,13 @@ class TvWord extends StatelessWidget {
 
   Widget _foot(BuildContext context, Color ink) {
     final words = context.words;
-    final span = _source.chapter(words, _source.place);
-    final left = _source.between(r.offset, span.end).inSeconds / 60;
+    final left = _source.left(_source.here)?.inSeconds;
     return TvFoot(
-      share: _source.share(span, r.offset),
+      share: _source.share(_source.here),
       lead: chapterLine(words, r),
-      left: span.ends
-          ? words.readerHoldMinutesLeft(left.round().clamp(1, 9999))
-          : '',
+      left: left == null
+          ? ''
+          : words.readerHoldMinutesLeft((left / 60).round().clamp(1, 9999)),
       right: words.settingsWordsAMinute(r.wpm),
       ink: ink,
       strength: .62,

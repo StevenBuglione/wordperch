@@ -72,16 +72,15 @@ class TvListen extends StatelessWidget {
 
   Widget _foot(BuildContext context) {
     final words = context.words;
-    final span = _source.chapter(words, _source.place), at = player.r.offset;
-    final time = _source.between(at, span.end);
-    final minutes = math.max(1, (time.inSeconds / 60).round());
+    final left = _source.left(_source.here);
+    final minutes = math.max(1, ((left?.inSeconds ?? 0) / 60).round());
     final ends = DateTime.now().add(Duration(minutes: minutes));
     return TvFoot(
-      share: _source.share(span, at),
-      left: span.ends ? words.readerMinutesLeftInChapter(minutes) : '',
+      share: _source.share(_source.here),
+      left: left == null ? '' : words.readerMinutesLeftInChapter(minutes),
       right: player.preparing
           ? words.tvListenGettingReady
-          : player.canPause && !span.ends
+          : player.canPause && left == null
           ? null
           : player.canPause
           ? words.tvListenEndsAt(

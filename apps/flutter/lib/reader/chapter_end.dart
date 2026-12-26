@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../domain/test_me.dart';
 import '../domain/wire_values.dart';
 import '../kit.dart';
+import 'chapter_reading.dart';
 import 'components.dart';
 import 'debrief.dart';
 import 'display_options.dart';
@@ -173,6 +174,7 @@ class _ChapterEnd extends State<ChapterEnd> {
     final r = widget.reader;
     if (widget.closing) return _theEnd(context);
     final href = r.edition.chapters[r.section], number = r.chapter(href);
+    final ended = r.chapterEnded;
     final done = r.completed.contains(href),
         last = r.section + 1 == r.edition.chapters.length;
     final label = number == null
@@ -189,9 +191,9 @@ class _ChapterEnd extends State<ChapterEnd> {
           Semantics(
             header: true,
             child: text(
-              number == null
+              ended == null
                   ? context.words.readerChapterEndOfSection
-                  : 'End of Chapter $number',
+                  : 'End of Chapter $ended',
               20,
               color: ink,
               book: true,

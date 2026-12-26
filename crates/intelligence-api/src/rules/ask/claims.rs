@@ -7,7 +7,7 @@ const STEM: usize = 4;
 const ENDING: usize = 3;
 const LONGEST_BESIDE: usize = 240;
 const LONGEST_REST: usize = 1_000;
-const TITLES: &[&str] = &["mr", "mrs", "ms", "dr", "st", "prof"];
+const TITLES: &[&str] = &["mr", "mrs", "ms", "dr", "st", "prof", "capt", "col", "lieut", "rev"];
 
 pub(crate) type Span = (usize, usize);
 

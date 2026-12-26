@@ -1,14 +1,14 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
-import '../../../domain/book_outline.dart';
+import '../../../domain/chapter_span.dart';
 import '../../../kit.dart';
 import '../../artwork.dart';
 import '../../chapter_name.dart';
+import '../../components.dart' show humanError, toast;
 import '../../front/couch/lit.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -76,6 +76,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
       ..take(this)
       ..addListener(_changed);
     tv.settle = desk.settle;
+    unawaited(source.reach());
     if (_paused) _look();
   }
 
@@ -97,6 +98,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
 
   void _changed() {
     if (_paused) _place = source.place;
+    unawaited(source.reach());
     if (mounted) setState(() {});
   }
 
@@ -108,6 +110,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
 
   void _look() {
     unawaited(_people.look(r.href, r.offset));
+    unawaited(source.reach(again: true));
     if (_reading.isEmpty) unawaited(_others());
   }
 
@@ -132,19 +135,11 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
     });
   }
 
-  ChapterSpan get _span => source.chapter(context.words, _place);
+  @override
+  int get first => source.runs.firstOrNull?.step ?? 0;
 
   @override
-  int get first => source.track.sentences.isEmpty
-      ? 0
-      : source.track
-            .sentence(_span.start)
-            .clamp(0, source.track.sentences.length - 1);
-
-  @override
-  int get count => source.track.sentences.isEmpty
-      ? 0
-      : math.max(1, source.track.sentence(_span.end) - first);
+  int get count => source.runs.fold(0, (sum, run) => sum + run.count);
 
   @override
   int get here => count == 0
@@ -154,26 +149,48 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
             .clamp(0, source.track.sentences.length - 1);
 
   @override
-  void playFrom(int step) => r.seek(source.track.sentences[step].start);
+  Future<bool>? playFrom(int step) {
+    final (:section, :unit) = _placeOf(step);
+    if (section != r.section) return _goTo(section, unit);
+    r.seek(unit);
+    return null;
+  }
 
-  int get _at => switch (desk.step) {
-    final step? when step < source.track.sentences.length =>
-      source.track.sentences[step].start,
-    _ => _place.offset,
+  Future<bool> _goTo(int section, int offset) async {
+    try {
+      await r.load(section, offset);
+      return mounted && r.section == section;
+    } on Object catch (e) {
+      if (mounted) toast(context, humanError(e));
+      return false;
+    }
+  }
+
+  SpanPlace get _here => (section: r.section, unit: _place.offset);
+
+  SpanPlace _placeOf(int step) => switch (source.sentence(step)) {
+    (:final run, :final index) => (
+      section: run.section,
+      unit: run.track.sentences[index].start,
+    ),
+    null => _here,
+  };
+
+  SpanPlace get _at => switch (desk.step) {
+    final step? => _placeOf(step),
+    null => _here,
   };
 
   void _draw(BuildContext context) {
-    final track = source.track;
-    if (track.sentences.isEmpty || track.text != _place.text) return;
-    final step = desk.step?.clamp(0, track.sentences.length - 1);
+    if (source.track.sentences.isEmpty || source.track.text != _place.text) {
+      return;
+    }
+    final step = desk.step;
+    final far = step == null ? null : source.sentence(step);
+    final track = far?.run.track ?? source.track, index = far?.index ?? here;
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
     final ink = Tones.couch.ink;
-    final now = (
-      track,
-      step ?? here,
-      step == null ? _place.word : null,
-      scaler,
-    );
+    final now = (track, index, step == null ? _place.word : null, scaler);
     if (now == _drawn) return;
     _drawn = now;
     _flight?.dispose();
@@ -181,7 +198,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
     final scene = _scene = PauseScene(
       text: track.text,
       sentences: track.sentences,
-      index: step ?? here,
+      index: index,
       word: step == null ? _place.word : null,
       area: PauseView.area,
       scaler: scaler,
@@ -248,7 +265,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
     _draw(context);
     final words = context.words, scene = _scene;
     if (scene == null) return const SizedBox.shrink();
-    final said = source.track.sentences[scene.index];
+    final said = scene.sentences[scene.index];
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -257,7 +274,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
         open: open,
         lead: chapterLine(words, r),
         title: widget.book.title,
-        time: source.time(words, _span, _place.offset, _at),
+        time: source.time(words, _here, _at),
         picture: Stack(
           fit: StackFit.expand,
           children: [
@@ -272,7 +289,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
             _cover(open),
             Semantics(
               liveRegion: true,
-              label: source.track.text.substring(said.start, said.end),
+              label: scene.text.substring(said.start, said.end),
               child: _words(context, open, scene),
             ),
           ],

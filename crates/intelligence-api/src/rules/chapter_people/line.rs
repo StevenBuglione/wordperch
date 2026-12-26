@@ -6,6 +6,7 @@ use crate::rules::text::{any_of, is, is_letter, is_lower, is_upper, trim_end, wo
 const SHORTEST: usize = 30;
 const CLEAR: usize = 45;
 const LONGEST: usize = 110;
+const LONGEST_NAMING: usize = 160;
 const QUOTES: &[(u16, u16)] = &[(0x201C, 0x201D), (0x2018, 0x2019), (0x22, 0x22), (0xAB, 0xBB)];
 const HUMAN: &[&str] = &[
     "thought",
@@ -56,6 +57,81 @@ const HUMAN: &[&str] = &[
     "hated",
     "feared",
     "waited",
+    "climbed",
+    "hid",
+    "crept",
+    "knelt",
+    "watched",
+    "confronted",
+    "refused",
+    "promised",
+    "agreed",
+    "begged",
+    "insisted",
+    "apologised",
+    "apologized",
+    "learned",
+    "learnt",
+    "thinks",
+    "believes",
+    "smiles",
+    "laughs",
+    "feels",
+    "knows",
+    "wishes",
+    "hopes",
+    "nods",
+    "speaks",
+    "listens",
+    "wonders",
+    "wants",
+    "remembers",
+    "forgets",
+    "tells",
+    "sits",
+    "walks",
+    "frowns",
+    "shrugs",
+    "glances",
+    "stares",
+    "decides",
+    "hesitates",
+    "talks",
+    "sleeps",
+    "eats",
+    "drinks",
+    "hears",
+    "sees",
+    "watches",
+    "climbs",
+    "hides",
+    "creeps",
+    "kneels",
+    "refuses",
+    "promises",
+    "agrees",
+    "begs",
+    "insists",
+    "loves",
+    "hates",
+    "fears",
+    "waits",
+    "left",
+    "called",
+    "picked",
+    "pulled",
+    "pushed",
+    "opened",
+    "lifted",
+    "grabbed",
+    "leaves",
+    "calls",
+    "picks",
+    "pulls",
+    "pushes",
+    "opens",
+    "lifts",
+    "grabs",
 ];
 const JOINS: &[&str] = &["and", "or", "nor", "but", "of", "to", "in", "at", "from", "for", "than"];
 const LEADS: &[&str] = &[
@@ -144,21 +220,29 @@ fn subject_at(text: &[u16], from: usize) -> Option<Subject> {
     })
 }
 
+fn whole(text: &[u16]) -> bool {
+    text.first().is_some_and(|&unit| is_upper(unit.into()))
+        && text.last().is_some_and(|&unit| any_of(".!?")(unit))
+        && !text.iter().any(|&unit| any_of("“”\"«»‘")(unit))
+}
+
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Line<'a> {
-    pub(super) passage: &'a Passage,
-    pub(super) at: (usize, usize),
+pub(in crate::rules) struct Line<'a> {
+    pub(in crate::rules) passage: &'a Passage,
+    pub(in crate::rules) at: (usize, usize),
     worth: (bool, bool, std::cmp::Reverse<usize>, bool, usize),
 }
 
 impl<'a> Line<'a> {
     pub(super) fn told(passage: &'a Passage, at: (usize, usize), order: (bool, usize)) -> Option<(Name, Self)> {
         let text = passage.text.get(at.0..at.1)?;
-        let whole = text.first().is_some_and(|&unit| is_upper(unit.into()))
-            && text.last().is_some_and(|&unit| any_of(".!?")(unit))
-            && !text.iter().any(|&unit| any_of("“”\"«»‘")(unit));
-        let subject = subject(text).filter(|_| whole)?;
+        let subject = subject(text).filter(|_| whole(text))?;
         Some((subject.name, Self::of(passage, at, order, subject.about)?))
+    }
+
+    pub(super) fn naming(passage: &'a Passage, at: (usize, usize), order: usize) -> Option<Self> {
+        passage.text.get(at.0..at.1).filter(|text| whole(text))?;
+        Self::within(LONGEST_NAMING, passage, at, (true, order), false)
     }
 
     pub(super) fn said(passage: &'a Passage, order: (bool, usize)) -> Vec<(Name, Self)> {
@@ -180,6 +264,16 @@ impl<'a> Line<'a> {
     }
 
     fn of(passage: &'a Passage, at: (usize, usize), order: (bool, usize), about: bool) -> Option<Self> {
+        Self::within(LONGEST, passage, at, order, about)
+    }
+
+    fn within(
+        longest: usize,
+        passage: &'a Passage,
+        at: (usize, usize),
+        order: (bool, usize),
+        about: bool,
+    ) -> Option<Self> {
         let text = passage.text.get(at.0..at.1)?;
         let vague = words(text)
             .into_iter()
@@ -191,7 +285,7 @@ impl<'a> Line<'a> {
             })
             .count();
         let plain = !text.iter().any(|&unit| any_of("[]_*\n")(unit));
-        let fits = (SHORTEST..=LONGEST).contains(&text.len()) && (vague == 0 || text.len() >= CLEAR);
+        let fits = (SHORTEST..=longest).contains(&text.len()) && (vague == 0 || text.len() >= CLEAR);
         (plain && fits).then_some(Self {
             passage,
             at,

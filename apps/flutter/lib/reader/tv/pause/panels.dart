@@ -104,11 +104,7 @@ class BookPanels {
   }
 
   PausePanel _info() {
-    final rows = BookNames(r, words).outline;
-    final here = outlineAt(rows, r.section, r.offset);
-    final (section, offset) = here < 0
-        ? (r.section, 0)
-        : (rows[here].section, rows[here].offset);
+    final (:section, first: offset, count: _) = source.span.parts.first;
     return PausePanel(
       BookPanel.info,
       words.tvPauseInfo,
@@ -139,8 +135,10 @@ class BookPanels {
             one.quote,
           ].join('. '),
           run: () {
-            if (one.here && one.href == r.href) {
-              desk.look(source.track.sentence(one.start));
+            if (!one.here) return;
+            final section = r.edition.chapters.indexOf(one.href);
+            if (source.stepAt(section, one.start) case final step?) {
+              desk.look(step);
             }
           },
           face: (_, lit) => PausePersonCard((
@@ -159,15 +157,20 @@ class BookPanels {
     final pace = tv.way == ReadingWay.listen
         ? voicePace(context)
         : ReadingPace.voice(r.wpm);
-    final shared = <int>{}, seen = <int>{};
+    final printed = r.printed, shared = <int>{}, seen = <int>{};
     for (final row in rows) {
       if (!seen.add(row.section)) shared.add(row.section);
     }
     PauseChapter chapter(int i) {
       final row = rows[i], facts = names.facts(row.section);
-      final minutes = shared.contains(row.section) ? null : pace.section(facts);
+      final one = printed?.at(row.section, row.offset);
+      final minutes = one != null
+          ? pace.minutes(printed!.between(one.from, one.to).words, null)
+          : shared.contains(row.section)
+          ? null
+          : pace.section(facts);
       final number = shared.contains(row.section)
-          ? itsNumber(row.title)
+          ? numberSaidBy(row)
           : row.offset > 0
           ? null
           : facts?['chapter'] as int?;

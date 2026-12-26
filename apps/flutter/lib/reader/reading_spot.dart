@@ -59,6 +59,7 @@ class ReadingSpot {
               source: r.text,
               look: r.look,
               sections: r.sections,
+              printed: r.printed,
               markup: r.markup,
               family: r.pageFamily,
               pages: PageLayoutCache(r.pages.current),

@@ -131,7 +131,7 @@ void main() {
       const source = 'abcdxyz okay. Next';
       p.layout(FocusLine(source, fits: (w) => w.length <= 5), 0);
       expect(p.word, 'abcd-');
-      expect(p.preview(1), 'Next');
+      expect(p.wordNear(source.length), 'Next');
       expect(ends, isEmpty);
       p.play();
       await t.pump(const Duration(milliseconds: 200));
@@ -156,6 +156,35 @@ void main() {
       expect(p.playing, isFalse);
     },
   );
+  testWidgets('a chapter that ends inside the text stops the words there', (
+    t,
+  ) async {
+    final settings = await preferences();
+    const source = 'One two three.\n\nChapter 2\n\nFour five.';
+    final next = source.indexOf('Chapter');
+    final ends = <int>[];
+    var done = 0;
+    final p =
+        FocusPlayback(
+            settings,
+            progress: (_, e) => ends.add(e),
+            changed: () {},
+            done: () => done++,
+          )
+          ..endAfter = ((offset) => offset < next ? next : null)
+          ..layout(FocusLine(source), 0)
+          ..play();
+    await t.pump(const Duration(seconds: 5));
+    expect((done, p.playing, ends.last), (1, false, source.indexOf('.') + 1));
+    expect(p.word, endsWith('three.'));
+    p
+      ..select(next)
+      ..play();
+    for (var i = 0; i < 50 && p.playing; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect((done, ends.last), (2, source.length));
+  });
   test(
     'late speech cannot move a paused book or complete a different chapter',
     () async {

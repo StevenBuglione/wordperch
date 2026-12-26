@@ -10,7 +10,7 @@ abstract interface class PauseTrack {
   int get first;
   int get count;
   int get here;
-  void playFrom(int step);
+  Future<bool>? playFrom(int step);
 }
 
 typedef PauseButton = ({
@@ -249,12 +249,29 @@ class PauseDesk extends ChangeNotifier {
     _hush();
   }
 
-  void settle() {
-    final step = _step;
-    if (step == null) return;
+  bool _going = false;
+
+  Future<bool>? settle() {
+    final step = _step, track = this.track;
+    if (step == null || track == null) return null;
+    if (_going) return Future.value(false);
+    final going = track.playFrom(step);
+    if (going != null) return _arrive(going);
     _step = null;
-    track?.playFrom(step);
     notifyListeners();
+    return null;
+  }
+
+  Future<bool> _arrive(Future<bool> going) async {
+    _going = true;
+    try {
+      if (!await going) return false;
+    } finally {
+      _going = false;
+    }
+    _step = null;
+    if (track != null) notifyListeners();
+    return true;
   }
 
   @override

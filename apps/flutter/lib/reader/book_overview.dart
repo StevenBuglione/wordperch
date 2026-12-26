@@ -15,10 +15,8 @@ import 'i18n/language.dart';
 import 'reading_time.dart';
 
 extension BookSummary on Details {
-  List<Json> get chapters =>
-      sections.where((s) => s['chapter'] != null).toList();
   int? get count => switch (book.chapters) {
-    final known? when known > 0 => known,
+    final known? when known > 0 && printed == null => known,
     _ => chapters.isEmpty ? null : chapters.length,
   };
   int get annotations => math.max(

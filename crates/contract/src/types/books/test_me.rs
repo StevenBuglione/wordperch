@@ -13,6 +13,12 @@ pub struct TestRound {
     #[wire(description = "Every numbered chapter up to the reader's place.")]
     pub chapters: Vec<TestChapter>,
     #[wire(
+        description = "Only when the book prints no usable chapter numbers, and chapters is empty: every chapter up to the reader's place by name, in order. Two can have the same name."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub names: Option<Vec<TestName>>,
+    #[wire(
         description = "At most four, words last. Empty when there are fewer than two good ones; then nothing is offered."
     )]
     pub questions: Vec<TestQuestion>,
@@ -26,6 +32,16 @@ pub struct TestChapter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct TestName {
+    pub title: String,
+    #[wire(description = "The heading above it, such as Book Two, when the book has several.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub part: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
@@ -51,7 +67,7 @@ pub struct TestQuestion {
     #[wire(description = "Three or four for order, mixed, and three for voice. Empty for place and words.")]
     pub choices: Vec<TestChoice>,
     #[wire(
-        description = "The ids of the right choices: all of them in the right order for order, one for voice. For place the right chapter is in from."
+        description = "The ids of the right choices: all of them in the right order for order, one for voice. For place the right chapter is in from, or in name."
     )]
     pub answer: Vec<String>,
     #[wire(description = "The passage that shows the answer.")]
@@ -64,10 +80,16 @@ pub struct TestQuestion {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub prompt: Option<String>,
-    #[wire(description = "Only for words without a prompt: the chapter to tell about.")]
+    #[wire(description = "Only for words without a prompt, when chapters are numbered: the chapter to tell about.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 1)]
     pub chapter: Option<i64>,
+    #[wire(
+        description = "Only with names: the position in it, from 0, of the chapter from is in. It is the right answer for place, and the chapter to tell about for words without a prompt."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 0)]
+    pub name: Option<i64>,
     #[wire(description = "Only for words: an answer can be sent and is judged.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -83,6 +105,10 @@ pub struct TestChoice {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 1)]
     pub chapter: Option<i64>,
+    #[wire(description = "Only for order, with names: the position in it of the chapter it is from.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 0)]
+    pub name: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -142,6 +168,7 @@ pub(in crate::types) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<TestJudged>();
     registry.include::<TestJudging>();
     registry.include::<TestKind>();
+    registry.include::<TestName>();
     registry.include::<TestQuestion>();
     registry.include::<TestRound>();
     registry.include::<TestSpan>();

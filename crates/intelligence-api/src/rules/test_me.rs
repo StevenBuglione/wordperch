@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use serde::Serialize;
 
-use super::numbers::Chapter;
+use super::numbers::{Chapter, Name};
 use super::random::{Random, hash_code};
 use super::returning::{Ask, Cited, Line, Spot, Told};
 use super::scope::{Passage, Scope};
@@ -32,6 +32,8 @@ pub struct Choice {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<i32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -54,6 +56,8 @@ pub struct Question {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub judged: Option<bool>,
 }
 
@@ -61,10 +65,12 @@ pub struct Question {
 pub struct Round {
     pub round: String,
     pub chapters: Vec<Chapter>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<Name>,
     pub questions: Vec<Question>,
 }
 
-const MADE: &str = "2";
+const MADE: &str = "3";
 const FEWEST: usize = 2;
 const FEWEST_CHAPTERS: usize = 3;
 const FEWEST_STEPS: usize = 3;
@@ -77,13 +83,18 @@ pub struct Kept<'a> {
     pub ask: Option<&'a Ask<Cited>>,
 }
 
-fn named(whose: &str, chapters: &Chapters) -> String {
+fn called(whose: &str, chapters: &Chapters) -> String {
     let mut parts = vec![MADE.to_owned(), whose.to_owned()];
     let points = chapters.ask.iter().flat_map(|ask| &ask.points);
     parts.extend(chapters.path.iter().chain(points).map(|line| line.text.clone()));
     parts.extend(chapters.ask.iter().map(|ask| ask.text.clone()));
-    let titled = chapters.named.iter();
+    let titled = chapters.numbered.iter();
     parts.extend(titled.map(|chapter| format!("{} {}", chapter.number, chapter.title.as_deref().unwrap_or_default())));
+    let names = chapters
+        .named
+        .iter()
+        .flat_map(|(_, name)| [Some(&name.title), name.part.as_ref()]);
+    parts.extend(names.flatten().cloned());
     let every = parts.join("\n");
     let bytes = every.bytes();
     let hash = bytes.fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
@@ -117,8 +128,8 @@ fn followed(limit: &Scope, path: &[Line<Cited>], random: &mut Random) -> Option<
     })
 }
 
-fn in_words(limit: &Scope, ask: Option<&Ask<Cited>>, judges: bool) -> Option<Question> {
-    if let Some(ask) = ask {
+fn in_words(chapters: &Chapters, judges: bool) -> Option<Question> {
+    if let Some(ask) = &chapters.ask {
         let from = ask.points.first()?.from.first()?.clone();
         return Some(Question {
             prompt: Some(ask.text.clone()),
@@ -126,8 +137,8 @@ fn in_words(limit: &Scope, ask: Option<&Ask<Cited>>, judges: bool) -> Option<Que
             ..plain(Kind::Words, from)
         });
     }
-    let finished = limit.up_to.map(|up_to| up_to - 1).filter(|finished| *finished > 0)?;
-    let every = lines::chapters(&limit.passages);
+    let finished = chapters.finished()?;
+    let every = lines::chapters(&chapters.limit.passages);
     let chapter = every
         .iter()
         .find(|chapter| chapter.first().is_some_and(|first| first.chapter == finished))?;
@@ -139,21 +150,16 @@ fn in_words(limit: &Scope, ask: Option<&Ask<Cited>>, judges: bool) -> Option<Que
 }
 
 pub fn round(chapters: &Chapters, judges: bool, whose: &str) -> Round {
-    let Chapters {
-        limit,
-        named,
-        path,
-        ask,
-    } = chapters;
-    let round = self::named(whose, chapters);
+    let Chapters { limit, path, .. } = chapters;
+    let round = called(whose, chapters);
     let mut random = Random::new(hash_code(&u(&round)));
     let passages = &limit.passages;
     let people = people::People::new(passages);
     let voice = voice::question(passages, &people, &mut random);
     let order = followed(limit, path, &mut random);
     let voiced = voice.iter().map(|voice| voice.from.spot.chapter);
-    let mut used: HashSet<i32> = voiced.chain([0]).collect();
-    let places = if named.len() < FEWEST_CHAPTERS {
+    let mut used: HashSet<i32> = voiced.chain([0]).chain(chapters.called_the_same()).collect();
+    let places = if chapters.len() < FEWEST_CHAPTERS {
         0
     } else {
         1 + usize::from(voice.is_none())
@@ -165,16 +171,18 @@ pub fn round(chapters: &Chapters, judges: bool, whose: &str) -> Round {
             questions.push(place);
         }
     }
-    questions.extend(in_words(limit, ask.as_ref(), judges));
+    questions.extend(in_words(chapters, judges));
     if questions.len() < FEWEST {
         questions.clear();
     }
     for (at, question) in questions.iter_mut().enumerate() {
         question.id = format!("q{}", at + 1);
     }
+    chapters.by_name(&mut questions);
     Round {
         round,
-        chapters: named.clone(),
+        chapters: chapters.numbered.clone(),
+        names: chapters.named.iter().map(|(_, name)| name.clone()).collect(),
         questions,
     }
 }
@@ -189,6 +197,7 @@ fn plain(kind: Kind, from: Cited) -> Question {
         lit: None,
         prompt: None,
         chapter: None,
+        name: None,
         judged: None,
     }
 }
@@ -202,6 +211,7 @@ fn choices(right: &str, wrong: &[&str], random: &mut Random) -> (Vec<Choice>, St
         id: id.to_owned(),
         text: (*text).to_owned(),
         chapter: None,
+        name: None,
     });
     (
         choices.collect(),

@@ -20,6 +20,7 @@ import 'awake.dart';
 import 'book_search.dart';
 import 'carried_place.dart';
 import 'chapter_end.dart';
+import 'chapter_reading.dart';
 import 'chat/parked_question.dart';
 import 'chat/reader_pane.dart';
 import 'climb.dart';
@@ -627,7 +628,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           unawaited(r.complete('focus', automatic: true));
           await load(at + 1, 0);
           if (!mounted || r.section != at + 1) return false;
-          passTitle(r, next.title);
+          passTitle(r, next);
           return true;
         },
         begin: () {
@@ -680,7 +681,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ModalRoute.of(context)?.isCurrent == true;
     if (!current() || busy) return;
     if (_ends?.reached() ?? false) return;
-    final number = r.chapter(r.href);
+    final goesOn = r.chapterGoesOn;
+    final number = goesOn ? null : r.chapter(r.href);
+    if (goesOn) unawaited(r.complete('focus', automatic: true));
     if (number != null && mobilePace) {
       turnChapter(r, number, current);
       return;
