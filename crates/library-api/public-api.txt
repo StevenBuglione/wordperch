@@ -557,6 +557,7 @@ shelves::trait Shelves< D : Db >::fn remove (db : & D :: Conn , principal : & st
 shelves::trait Shelves< D : Db >::fn rules_valid (this : & Rules) -> bool
 shelves::trait Shelves< D : Db >::fn update (db : & D :: Conn , principal : & str , id : & str , input : & Input , now : i64) -> Result < Shelf , D :: Failure >
 showcase::trait Covers
+showcase::trait Covers::fn books (& self) -> Vec < (i32 , String) >
 showcase::trait Covers::fn cover (& self , slot : i32) -> Result < Option < (String , Vec < u8 >) > , String >
 showcase::trait Covers::fn forget (assets : & Path , book : & str) -> std :: io :: Result < () >
 showcase::trait Covers::fn new (assets : & Path , connection : & str) -> Self

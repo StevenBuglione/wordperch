@@ -11,7 +11,7 @@ impl Shelves {
         self.house.call("POST", &path, cookie, json!({ "borrower": to })).await
     }
 
-    async fn prepares(&self, cookie: &str, book: &str) -> Reply {
+    pub(in crate::api) async fn prepares(&self, cookie: &str, book: &str) -> Reply {
         let path = format!("books/{book}/prepare");
         for _ in 0..200 {
             let reply = self.house.call("POST", &path, cookie, json!({})).await;

@@ -3,8 +3,8 @@ use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::reading_apps::ReadingApps<Sqlite> for crate::Accounts {
     #[inline]
-    fn password(db: &Connection, login: &str, connection: &str) -> Result<Option<Login>> {
-        super::password(db, login, connection)
+    fn password(db: &Connection, login: &str, now: i64) -> Result<Option<Login>> {
+        super::password(db, login, now)
     }
 
     #[inline]
