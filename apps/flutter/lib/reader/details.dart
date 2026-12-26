@@ -273,7 +273,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             width: d.couch ? 560 : MenuLook.widthOf(context),
             builder: (_) => BookActions(
               widget.session,
-              widget.book,
+              now,
               compact: true,
               answers: answers,
               shared: shared,
@@ -284,7 +284,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             context,
             BookActions(
               widget.session,
-              widget.book,
+              now,
               shared: shared,
               doors: entries,
             ),

@@ -206,6 +206,11 @@ class CatalogBook {
   final int? finishedAt, firstPublished, chapterWordsLeft;
   final String? rating, coverState, edition;
   bool get drawn => _drawn(coverState);
+  bool? get original => switch (coverState) {
+    'original' => true,
+    'replaced' => false,
+    _ => null,
+  };
   final List<BookWriter> writers;
   final int percent;
   final String? startedIn, chapterTitle;

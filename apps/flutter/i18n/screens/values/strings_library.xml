@@ -239,6 +239,7 @@
     <string name="library_menu_back_in_continue">Back in Continue reading.</string>
     <string name="library_menu_show_home">Show on Home</string>
     <string name="library_menu_hide_home">Hide from Home</string>
+    <string name="library_menu_original_cover">Use the original cover</string>
     <string name="library_menu_back_on_home">Back on Home.</string>
     <string name="library_menu_hidden_home">Hidden from Home. It stays in your library.</string>
     <string name="library_menu_borrowed_from">Borrowed from %1$s</string>

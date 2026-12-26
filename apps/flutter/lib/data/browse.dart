@@ -211,6 +211,11 @@ class Browse {
     path: {'id': book},
     body: {field: value},
   );
+  Future<void> useOriginalCover(String book, bool original) =>
+      ApiCalls(api).readerChooseCover(
+        id: book,
+        body: wire.CoverChoice(original: original),
+      );
   Future<void> reset(String book) async {
     await api.call(Operation.readerStartOver, path: {'id': book});
   }
