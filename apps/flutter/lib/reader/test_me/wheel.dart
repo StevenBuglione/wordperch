@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,10 +125,11 @@ class _WheelAnswerState extends State<WheelAnswer> {
     final long = '${chapters.last.number}'.length;
     final room = widget.plan.answers;
     final wide = widget.plan.sizes.number * (long > 2 ? .68 : 1);
-    return wide.clamp(80.0, room.height * .62);
+    final whole = widget.plan.wide ? room.width / 2.4 : double.infinity;
+    return math.min(wide, whole).clamp(80.0, room.height * .62);
   }
 
-  double get _pitch => _number * .8;
+  double get _pitch => _number * (widget.plan.wide ? .92 : .85);
 
   @override
   Widget build(BuildContext context) {
@@ -172,6 +175,11 @@ class _WheelAnswerState extends State<WheelAnswer> {
     );
   }
 
+  double _faint(double off) {
+    if (off < 1) return .2 + .8 * (1 - off) * (1 - off);
+    return widget.plan.wide ? .2 * (1 - (off - 1) / .5) : .2;
+  }
+
   ({int index, double middle, double alpha, double scale}) _at(
     int index,
     double shown,
@@ -181,7 +189,7 @@ class _WheelAnswerState extends State<WheelAnswer> {
     return (
       index: index,
       middle: off * _pitch,
-      alpha: ((.2 + .8 * near * near) * shown).clamp(0.0, 1.0),
+      alpha: (_faint(off.abs()) * shown).clamp(0.0, 1.0),
       scale: .62 + .38 * near + .4 * widget.gone.value,
     );
   }
@@ -195,6 +203,38 @@ class _WheelAnswerState extends State<WheelAnswer> {
     final from = (wheel.value.floor() - 1).clamp(0, _last);
     final to = (wheel.value.ceil() + 1).clamp(0, _last);
     final how = couch ? context.words.testMeTurn : context.words.testMeSlide;
+    final dial = Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(
+          painter: _Numerals([
+            for (var i = from; i <= to; i++) _at(i, here * (1 - away)),
+          ], _numeral),
+        ),
+        Positioned(
+          left: size.width * .1,
+          right: size.width * .1,
+          top: _number * 1.12,
+          child: Opacity(
+            opacity: here * (1 - away),
+            child: Text(
+              words.titled(chapters[_here]) ?? how,
+              maxLines: 3,
+              textScaler: LinePlan.headingScale(context),
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: type(
+                widget.plan.sizes.also,
+                weight: FontWeight.w600,
+                color: ink.withValues(alpha: .84),
+                tracking: -.3,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    if (widget.plan.wide) return dial;
     return ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (area) => const LinearGradient(
@@ -206,37 +246,7 @@ class _WheelAnswerState extends State<WheelAnswer> {
         ],
         stops: [0, .07, .93, 1],
       ).createShader(area),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CustomPaint(
-            painter: _Numerals([
-              for (var i = from; i <= to; i++) _at(i, here * (1 - away)),
-            ], _numeral),
-          ),
-          Positioned(
-            left: size.width * .1,
-            right: size.width * .1,
-            top: _number * 1.12,
-            child: Opacity(
-              opacity: here * (1 - away),
-              child: Text(
-                words.titled(chapters[_here]) ?? how,
-                maxLines: 3,
-                textScaler: LinePlan.headingScale(context),
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: type(
-                  widget.plan.sizes.also,
-                  weight: FontWeight.w600,
-                  color: ink.withValues(alpha: .84),
-                  tracking: -.3,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      child: dial,
     );
   }
 
@@ -265,7 +275,7 @@ class _WheelAnswerState extends State<WheelAnswer> {
         style: LineFlight.nameStyle(
           size,
           ink,
-        ).copyWith(letterSpacing: size * -.07, height: 1),
+        ).copyWith(letterSpacing: size * -.015, height: 1),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

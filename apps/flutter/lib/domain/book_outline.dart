@@ -132,3 +132,71 @@ bool onlyItsNumber(String name, int number) {
   final found = _bare.firstMatch(name.trim());
   return found != null && _numberIn(found, 1) == number;
 }
+
+const _label = r'(?:chapter|cap[ií]tulo)\s*(?:(\d{1,3})|([ivxlc]+))';
+
+final _opening = RegExp('^$_label\\b', caseSensitive: false);
+
+final _afterCaption = RegExp(
+  '\\b$_label\\s*(?:[.:)–—-]|\$)',
+  caseSensitive: false,
+);
+
+final _separators = RegExp(r'^[\s.:)–—-]+');
+
+final _readable = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+typedef ChapterHeading = ({int number, String name, bool captioned});
+
+ChapterHeading? chapterHeading(String title) {
+  for (final rule in [_opening, _afterCaption]) {
+    final found = rule.firstMatch(title);
+    final number = _numberOf(found, spoken: true);
+    if (found == null || number == null) continue;
+    final rest = title.substring(found.end).replaceFirst(_separators, '');
+    return (
+      number: number,
+      name: _readable.hasMatch(rest) ? rest.trim() : '',
+      captioned: found.start > 0,
+    );
+  }
+  return null;
+}
+
+final _leading = RegExp(
+  r'^(?:(\d{1,3})|([ivxlc]+))\s*(?:[.:)–—-]\s*\S|[.:]?$)',
+  caseSensitive: false,
+);
+
+final _wellFormed = RegExp(
+  r'^c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$',
+  caseSensitive: false,
+);
+
+int? _numberOf(RegExpMatch? found, {required bool spoken}) {
+  if (found == null) return null;
+  if (found[1] case final digits?) return int.parse(digits);
+  final numeral = found[2]!;
+  final initial = numeral.length == 1 && 'cl'.contains(numeral.toLowerCase());
+  if (!_wellFormed.hasMatch(numeral) || initial && !spoken) return null;
+  return _roman(numeral);
+}
+
+int? numberSaidBy(OutlineEntry entry) =>
+    chapterHeading(entry.title)?.number ??
+    (entry.depth > 0
+        ? null
+        : _numberOf(_leading.firstMatch(entry.title), spoken: false));
+
+final _division = RegExp(
+  r'^(?:part|parte|book|libro|volume|volumen)\b',
+  caseSensitive: false,
+);
+
+bool chaptersShareFiles(List<OutlineEntry> entries) {
+  final seen = <int>{};
+  return entries
+      .where((entry) => entry.depth == 0 || chapterHeading(entry.title) != null)
+      .where((entry) => !_division.hasMatch(entry.title))
+      .any((entry) => !seen.add(entry.section));
+}

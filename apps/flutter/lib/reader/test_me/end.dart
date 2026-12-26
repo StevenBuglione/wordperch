@@ -59,7 +59,9 @@ class TestEnd extends StatelessWidget {
     final words = TestWords(context.words);
     final from = item.from, go = this.go, ink = Tones.of(context).ink;
     final quote = from.words.contains(item.words);
-    final where = words.where(run.round, from);
+    final opens = go != null && from.href.isNotEmpty;
+    final where =
+        words.where(run.round, from) ?? (opens ? words.words.testMeSee : null);
     final face = Container(
       constraints: BoxConstraints(maxWidth: sizes.passage * 30),
       padding: EdgeInsets.only(bottom: sizes.passage * 1.4),
@@ -88,7 +90,7 @@ class TestEnd extends StatelessWidget {
                   Flexible(
                     child: Text(where, style: whereStyle(context, sizes)),
                   ),
-                  if (go != null)
+                  if (opens)
                     WpGlyph(
                       Icons.chevron_right,
                       size: whereStyle(context, sizes).fontSize! * 1.05,
@@ -100,7 +102,7 @@ class TestEnd extends StatelessWidget {
         ],
       ),
     );
-    if (go == null || from.href.isEmpty) return face;
+    if (!opens) return face;
     return LitWords(
       [item.words, ?where].join(', '),
       () => go(from),
