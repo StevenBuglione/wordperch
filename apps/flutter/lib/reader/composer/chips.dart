@@ -27,7 +27,7 @@ class CoverThumb extends StatelessWidget {
   );
 
   Widget _picture() => FutureBuilder(
-    future: session.cover(book),
+    future: session.cover(book, (height * 3).round()),
     builder: (context, cover) => cover.data == null
         ? ColoredBox(
             color: Tones.of(context).control,

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../data/cover_size.dart';
 import '../../kit.dart';
 import '../../ui/book_cloth.dart';
 import '../../ui/cover_colors.dart';
@@ -68,7 +69,7 @@ class CoverFaces {
   }
 
   Future<void> _measure(String id, ValueNotifier<CoverFace?> face) async {
-    final cover = await _session.cover(id);
+    final cover = await _session.cover(id, CoverSize.tint);
     if (cover == null) {
       face.value = const CoverFace(missing: true);
       return;
@@ -102,7 +103,7 @@ class CoverFaces {
   }
 
   Future<void> _read(String id, ValueNotifier<CoverFace?> face) async {
-    final cover = await _session.cover(id);
+    final cover = await _session.cover(id, CoverSize.tint);
     if (cover == null) {
       face.value = const CoverFace(missing: true);
       return;

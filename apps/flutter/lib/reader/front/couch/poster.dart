@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
+import '../../../data/cover_size.dart';
 import '../../../domain/cover_title.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/standing.dart';
@@ -113,7 +114,7 @@ class SoftCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
-    future: session.cover(book.id),
+    future: session.cover(book.id, CoverSize.tint),
     builder: (context, found) {
       final cover = found.data;
       if (cover == null) return const SizedBox.expand();
