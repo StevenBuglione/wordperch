@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/contents/names.dart';
@@ -182,7 +183,14 @@ void main() {
   ) async {
     final here = await bothMoved(sofa, home, r);
     expect(find.text('Kitchen phone is in chapter 2'), findsOneWidget);
-    expect(find.textContaining('6 min ago'), findsOneWidget);
+    expect(find.text('The House on the Far Bank · 6 min ago'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TwoPlaces),
+        matching: find.byIcon(Icons.phone_iphone),
+      ),
+      findsOneWidget,
+    );
     expect(Couch(sofa.tester).lit, [w.readerChromeGoThere]);
     await sofa.press(right);
     await sofa.press(LogicalKeyboardKey.select);

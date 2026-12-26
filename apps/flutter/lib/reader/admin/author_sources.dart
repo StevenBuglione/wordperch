@@ -30,6 +30,7 @@ class AuthorSourcesRow extends StatefulWidget {
 class _AuthorSourcesRowState extends State<AuthorSourcesRow>
     with KeepsFresh<AuthorSourcesRow> {
   bool? _on;
+  bool _missing = false;
 
   @override
   void initState() {
@@ -42,7 +43,9 @@ class _AuthorSourcesRowState extends State<AuthorSourcesRow>
     try {
       final found = await AuthorLookups(widget.api).load();
       if (mounted) setState(() => _on = found.on);
-    } on Object catch (_) {}
+    } on Object catch (_) {
+      if (mounted) setState(() => _missing = true);
+    }
   }
 
   Future<void> _open() async {
@@ -53,17 +56,20 @@ class _AuthorSourcesRowState extends State<AuthorSourcesRow>
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    return switch (_on) {
-      null => const SizedBox.shrink(),
-      final on => SettingsGroup([
-        SettingsLine(
-          w.authorSourcesTitle,
-          value: on ? w.commonOn : w.commonOff,
-          leading: _tile,
-          open: _open,
-        ),
-      ]),
-    };
+    final on = _on;
+    if (on == null && _missing) return const SizedBox.shrink();
+    return SettingsGroup([
+      SettingsLine(
+        w.authorSourcesTitle,
+        value: switch (on) {
+          null => null,
+          true => w.commonOn,
+          false => w.commonOff,
+        },
+        leading: _tile,
+        open: _open,
+      ),
+    ]);
   }
 }
 

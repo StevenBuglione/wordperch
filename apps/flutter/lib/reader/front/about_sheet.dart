@@ -37,11 +37,13 @@ class AboutText extends StatelessWidget {
     required this.name,
     this.heading,
     this.size = PhoneText.body,
+    this.lines,
     super.key,
   });
   final String words, name;
   final String? heading;
   final PhoneText size;
+  final int? lines;
   final VoidCallback open;
 
   @override
@@ -61,7 +63,7 @@ class AboutText extends StatelessWidget {
       Shortened(
         words,
         style: aboutStyle(context, size: size),
-        lines: largeText(context) ? 5 : 3,
+        lines: lines ?? (largeText(context) ? 5 : 3),
         label: '$name, $words',
         more: context.words.libraryMore,
         open: open,

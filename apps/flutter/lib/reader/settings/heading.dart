@@ -11,7 +11,10 @@ import '../../ui/riding_title.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
+import '../wide/column.dart';
+import '../wide/nested.dart';
 import 'fresh.dart';
+import 'pane.dart';
 import 'route.dart';
 
 Future<T?> openPreference<T>(
@@ -100,7 +103,10 @@ class UnderHeading extends StatelessWidget {
                 removeTop: true,
                 removeLeft: true,
                 removeRight: true,
-                child: ClearTop(clock: status, child: child),
+                child: ClearTop(
+                  clock: SettingsPane.of(context)?.clock ?? status,
+                  child: child,
+                ),
               ),
             ),
             Positioned(top: status, left: 0, right: 0, child: header),
@@ -202,11 +208,7 @@ class PhoneSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final short = d.short;
-    final edge = d.landscapeTablet
-        ? (d.w - 732) / 2
-        : d.portraitTablet
-        ? ((d.w - 644) / 2).clamp(16.0, double.infinity)
-        : 16.0;
+    final edge = d.roomy ? math.max(16.0, (d.w - 760) / 2) : 16.0;
     final base = preferenceBackground(context, sheet: sheet);
     return Scaffold(
       backgroundColor: base,
@@ -266,6 +268,7 @@ class SettingsHeading extends StatelessWidget {
   final List<Widget> actions;
 
   Widget _back(BuildContext context, String label) {
+    if (SettingsPane.startsAt(context)) return const SizedBox(width: 44);
     final button = GlassSurface(
       child: circle(
         label,
@@ -327,11 +330,15 @@ class SettingsHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
+    final framed =
+        SettingsPane.of(context) == null && WideBody.of(context) != null;
     return SizedBox(
       height: height(context),
       child: GlassGroup(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.symmetric(
+            horizontal: framed ? WideColumn.side(context) : 16,
+          ),
           child: Row(
             children: [
               if (inSheet)

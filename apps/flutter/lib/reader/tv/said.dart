@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/cut_words.dart';
 
 class TvSaid extends StatelessWidget {
   const TvSaid(
@@ -30,19 +31,18 @@ class TvSaid extends StatelessWidget {
     _ => 42,
   };
 
-  static Widget near(BuildContext context, String words, {int? lines}) =>
-      ExcludeSemantics(
-        child: Text(
-          words.trim(),
-          style: type(
-            _near,
-            book: true,
-            height: 1.3,
-          ).copyWith(color: Tones.of(context).ink.withValues(alpha: waiting)),
-          maxLines: lines,
-          overflow: lines == null ? null : TextOverflow.ellipsis,
-        ),
-      );
+  static Widget near(BuildContext context, String words, {int? lines}) {
+    final style = type(
+      _near,
+      book: true,
+      height: 1.3,
+    ).copyWith(color: Tones.of(context).ink.withValues(alpha: waiting));
+    return ExcludeSemantics(
+      child: lines == null
+          ? Text(words.trim(), style: style)
+          : CutWords(words.trim(), style, lines: lines),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

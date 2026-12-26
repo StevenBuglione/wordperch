@@ -11,6 +11,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
+import '../settings/pane.dart';
 import 'consent.dart';
 import 'free_options.dart';
 import 'model_guide.dart';
@@ -115,7 +116,7 @@ class _ModelControlsState extends State<ModelControls> {
         (context) => Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+            constraints: BoxConstraints(maxWidth: settingsColumn(context, 720)),
             child: ListView(
               padding: flowInsets(context, const EdgeInsets.all(16)),
               children: [ModelControls(widget.store, byFeature: true)],

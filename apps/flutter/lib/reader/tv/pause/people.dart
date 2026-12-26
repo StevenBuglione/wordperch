@@ -44,11 +44,11 @@ class PeopleSoFar extends ChangeNotifier {
   (String, int)? _asked;
   bool _closed = false;
 
-  Future<void> look(String href, int at) async {
+  Future<void> look(String href, int at, {bool again = false}) async {
     if (_asked case (
       final chapter,
       final before,
-    ) when chapter == href && (at - before).abs() < _moved) {
+    ) when !again && chapter == href && (at - before).abs() < _moved) {
       return;
     }
     if (_asked?.$1 != href) _met = const [];

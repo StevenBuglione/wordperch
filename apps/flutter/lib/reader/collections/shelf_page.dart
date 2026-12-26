@@ -16,6 +16,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../settings/heading.dart';
 import '../shelves.dart';
+import '../wide/column.dart';
 import 'arrange.dart';
 import 'shelf_editor.dart';
 
@@ -162,7 +163,10 @@ class _ShelfPageView extends State<ShelfPageView> {
           const SliverToBoxAdapter(child: HeadingRoom()),
           if (info != null)
             SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: d.inset, vertical: 16),
+              padding: EdgeInsets.symmetric(
+                horizontal: d.roomy ? WideColumn.side(context) : d.inset,
+                vertical: 16,
+              ),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,7 +217,7 @@ class _ShelfPageView extends State<ShelfPageView> {
                 ),
               ),
             ),
-          CoverGrid(widget.session, books, widget.open),
+          CoverGrid(widget.session, books, widget.open, framed: true),
           SliverToBoxAdapter(
             child: Center(
               child: Padding(

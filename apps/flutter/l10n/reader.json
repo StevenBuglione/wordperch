@@ -6015,6 +6015,14 @@
     "en": "Search your notebook",
     "es": "Buscar en tu cuaderno"
   },
+  "pagesSearchShort": {
+    "en": "Search notes",
+    "es": "Buscar notas"
+  },
+  "libraryYourWeek": {
+    "en": "Your week",
+    "es": "Tu semana"
+  },
   "pagesOne": {
     "en": "1 page",
     "es": "1 página"
@@ -6054,6 +6062,10 @@
   "pagesRecent": {
     "en": "Recent pages",
     "es": "Páginas recientes"
+  },
+  "pagesLatest": {
+    "en": "Latest notes",
+    "es": "Últimas notas"
   },
   "pagesWorth": {
     "en": "Worth remembering",
@@ -8159,6 +8171,74 @@
     "en": "Continue here",
     "es": "Continuar aquí"
   },
+  "remotePace": {
+    "en": "%1$s a minute",
+    "es": "%1$s por minuto"
+  },
+  "remoteLookUp": {
+    "en": "Look up a word",
+    "es": "Buscar una palabra"
+  },
+  "remoteOnlyHere": {
+    "en": "Only on this phone.",
+    "es": "Solo en este teléfono."
+  },
+  "remoteAlsoOn": {
+    "en": "Also on %1$s.",
+    "es": "También en %1$s."
+  },
+  "remoteShowOnTv": {
+    "en": "Show on TV",
+    "es": "Mostrar en la TV"
+  },
+  "remoteOnTheTv": {
+    "en": "On the TV",
+    "es": "En la TV"
+  },
+  "remoteHighlighted": {
+    "en": "Highlighted",
+    "es": "Resaltado"
+  },
+  "remoteNoDefinition": {
+    "en": "No definition for this word.",
+    "es": "No hay definición para esta palabra."
+  },
+  "remotePeopleSoFar": {
+    "en": "People so far",
+    "es": "Personas hasta ahora"
+  },
+  "remoteAllPeople": {
+    "en": "All people",
+    "es": "Todas"
+  },
+  "remoteUpToTheTv": {
+    "en": "Up to where the TV is",
+    "es": "Hasta donde va la TV"
+  },
+  "remoteSinceChapter": {
+    "en": "Since chapter %1$s · up to where the TV is",
+    "es": "Desde el capítulo %1$s · hasta donde va la TV"
+  },
+  "remoteLastSeen": {
+    "en": "Last seen",
+    "es": "Última vez"
+  },
+  "couchFinishedToday": {
+    "en": "Finished today",
+    "es": "Terminado hoy"
+  },
+  "couchReadNext": {
+    "en": "Read next",
+    "es": "Leer después"
+  },
+  "couchNextIn": {
+    "en": "Next in %1$s",
+    "es": "Lo siguiente en %1$s"
+  },
+  "couchNextInSeries": {
+    "en": "Next in the series",
+    "es": "Lo siguiente en la serie"
+  },
   "withTvRemoteClose": {
     "en": "Close the remote",
     "es": "Cerrar el mando"
@@ -8574,6 +8654,118 @@
   "couchMarkedMany": {
     "en": "%1$d highlights",
     "es": "%1$d subrayados"
+  },
+  "wideMenuShow": {
+    "en": "Show side menu",
+    "es": "Mostrar el menú lateral"
+  },
+  "wideMenuHide": {
+    "en": "Hide side menu",
+    "es": "Ocultar el menú lateral"
+  },
+  "libraryAllSeries": {
+    "en": "All series",
+    "es": "Todas las series"
+  },
+  "wideAdminDoorAskTitle": {
+    "en": "Approve this device",
+    "es": "Aprueba este dispositivo"
+  },
+  "wideFinishAccountRow": {
+    "en": "Choose a password and run your server from this device",
+    "es": "Elige una contraseña y administra tu servidor desde este dispositivo"
+  },
+  "wideLibraryOnThisPhone": {
+    "en": "On this device",
+    "es": "En este dispositivo"
+  },
+  "wideLockBiometricsChanged": {
+    "en": "The faces or fingerprints on this device changed. Turn this on again to use it.",
+    "es": "Las caras o huellas de este dispositivo han cambiado. Vuelve a activarlo para usarlo."
+  },
+  "wideLockBiometricsChangedPrompt": {
+    "en": "The faces or fingerprints on this device changed. Enter your password.",
+    "es": "Las caras o huellas de este dispositivo han cambiado. Escribe tu contraseña."
+  },
+  "wideLockChangeNote": {
+    "en": "The password stays on this device. If you forget it, you can sign in to your account again.",
+    "es": "La contraseña se queda en este dispositivo. Si la olvidas, puedes volver a iniciar sesión en tu cuenta."
+  },
+  "wideLockForgotBody": {
+    "en": "This removes the app lock, saved books and reading settings from this device. Nothing on your server is deleted.",
+    "es": "Se quitarán de este dispositivo el bloqueo de la app, los libros guardados y los ajustes de lectura. No se borra nada de tu servidor."
+  },
+  "wideLockForgotTitle": {
+    "en": "Sign out on this device?",
+    "es": "¿Cerrar sesión en este dispositivo?"
+  },
+  "wideLockIntro": {
+    "en": "Ask for a password when WordPerch opens on this device. It’s separate from your account’s password.",
+    "es": "Pide una contraseña al abrir WordPerch en este dispositivo. Es distinta de la contraseña de tu cuenta."
+  },
+  "wideLockSignOutFailed": {
+    "en": "Couldn’t remove everything from this device. Try again.",
+    "es": "No se pudo quitar todo de este dispositivo. Inténtalo de nuevo."
+  },
+  "widePagesCrowded": {
+    "en": "Your notebook is full. Your words are kept on this device. Delete pages you don’t need, then try again.",
+    "es": "Tu cuaderno está lleno. Tus palabras están guardadas en este dispositivo. Borra páginas que no necesites e inténtalo de nuevo."
+  },
+  "widePagesFull": {
+    "en": "This page is full. Your words are kept on this device. Move some lines to another page, then try again.",
+    "es": "Esta página está llena. Tus palabras se conservan en este dispositivo. Lleva algunas líneas a otra página y vuelve a intentarlo."
+  },
+  "widePagesNotSaved": {
+    "en": "Your server couldn’t save this page. Your words are kept on this device.",
+    "es": "Tu servidor no pudo guardar esta página. Tus palabras se conservan en este dispositivo."
+  },
+  "widePagesSavedHere": {
+    "en": "Saved on this device. It will reach your server when you’re back online.",
+    "es": "Guardado en este dispositivo. Llegará a tu servidor cuando vuelvas a tener conexión."
+  },
+  "widePhoneAccessNote": {
+    "en": "WordPerch follows this device’s text size, contrast and motion settings.",
+    "es": "WordPerch sigue los ajustes de tamaño del texto, contraste y movimiento de este dispositivo."
+  },
+  "widePhoneSignOutNote": {
+    "en": "You’ll need to sign in again to read on this device.",
+    "es": "Tendrás que iniciar sesión de nuevo para leer en este dispositivo."
+  },
+  "wideSettingsThisPhone": {
+    "en": "this device",
+    "es": "este dispositivo"
+  },
+  "wideNewAdminNote": {
+    "en": "Your server will always be in Settings on this device. It opens with %1$s, so you won’t need another code.",
+    "es": "Tu servidor estará siempre en Ajustes en este dispositivo. Se abre con %1$s, así que no necesitarás otro código."
+  },
+  "wideShortcuts": {
+    "en": "Keyboard shortcuts",
+    "es": "Atajos de teclado"
+  },
+  "wideShortcutsEverywhere": {
+    "en": "Everywhere",
+    "es": "En todas partes"
+  },
+  "wideShortcutsReading": {
+    "en": "While reading",
+    "es": "Mientras lees"
+  },
+  "wideShortcutMenu": {
+    "en": "Show or hide the side menu",
+    "es": "Mostrar u ocultar el menú lateral"
+  },
+  "wideShortcutBack": {
+    "en": "Back or close",
+    "es": "Atrás o cerrar"
+  },
+  "wideShortcutPages": {
+    "en": "Turn the page",
+    "es": "Pasar la página"
+  },
+  "wideShortcutFind": {
+    "en": "Find in the book",
+    "es": "Buscar en el libro"
   },
   "tvPauseFocusHere": {
     "en": "Focus from here",

@@ -349,7 +349,7 @@ async fn an_answer_is_shown_on_the_tv_even_on_home_and_the_phone_sees_which() {
     }
     let taken = room.taken(&tv, "").await;
     assert_eq!(actions(&taken.body), ["hear:on", &show, "hear:off", "key:down"]);
-    assert_eq!(taken.body["takes"], json!(["showing", "handoff"]));
+    assert_eq!(taken.body["takes"], json!(["showing", "handoff", "card"]));
     let seen = room.screens(&room.phone, "").await;
     assert_eq!(seen.body["devices"][0]["showing"], thread);
     assert_eq!(

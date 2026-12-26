@@ -76,7 +76,8 @@ class Display {
   final String label;
   final double w, h, top, bottom, side;
   bool get couch => name == 'tv';
-  bool get mobile => name == 'phone' || name == 'small' || short;
+  bool get roomy => name == 'roomy';
+  bool get mobile => name == 'phone' || name == 'small' || short || roomy;
   bool get short => name == 'landscape';
   bool get touchTools => mobile || tabletTools;
   bool get tabletTools => portraitTablet || landscapeTablet;
@@ -101,8 +102,8 @@ class Display {
       h > w &&
       !couch;
   bool get narrow => name == 'compact';
-  bool get wide => w >= 1000 && !(name == 'tablet' && h > w);
-  bool get split => w >= 800 && !short;
+  bool get wide => w >= 1000 && !roomy && !(name == 'tablet' && h > w);
+  bool get split => w >= 800 && !short && !roomy;
   double get header =>
       top +
       (couch

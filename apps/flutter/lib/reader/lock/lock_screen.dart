@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/app_lock.dart';
 import '../../domain/app_lock.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/haptics.dart';
 import '../account_controls.dart';
 import '../i18n/language.dart';
@@ -115,8 +116,13 @@ class _LockScreen extends State<LockScreen> with WidgetsBindingObserver {
         : w.lockForgotUnsent(unsentSummary(w, unsent));
     if (!await confirmChange(
           context,
-          w.lockForgotTitle,
-          [?warning, w.lockForgotBody].join('\n\n'),
+          displayOf(context).roomy ? w.wideLockForgotTitle : w.lockForgotTitle,
+          [
+            ?warning,
+            (displayOf(context).roomy
+                ? w.wideLockForgotBody
+                : w.lockForgotBody),
+          ].join('\n\n'),
           w.lockSignOut,
         ) ||
         !mounted) {
@@ -129,7 +135,12 @@ class _LockScreen extends State<LockScreen> with WidgetsBindingObserver {
     try {
       await widget.startOver();
     } on Object catch (_) {
-      if (mounted) setState(() => problem = w.lockSignOutFailed);
+      if (!mounted) return;
+      setState(
+        () => problem = displayOf(context).roomy
+            ? w.wideLockSignOutFailed
+            : w.lockSignOutFailed,
+      );
     } finally {
       if (mounted) setState(() => leaving = false);
     }
@@ -154,7 +165,9 @@ class _LockScreen extends State<LockScreen> with WidgetsBindingObserver {
                 ? waitLabel(w, wait.left)
                 : problem ??
                       (keeper.biometricsChanged
-                          ? w.lockBiometricsChangedPrompt
+                          ? (displayOf(context).roomy
+                                ? w.wideLockBiometricsChangedPrompt
+                                : w.lockBiometricsChangedPrompt)
                           : null),
             semanticMessage: wait.blocked ? waitLabel(w, wait.spoken) : null,
             busy: keeper.checking,
