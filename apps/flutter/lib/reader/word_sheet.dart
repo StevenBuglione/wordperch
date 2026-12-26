@@ -44,7 +44,7 @@ Future<void> showWord(
     case 'note':
       annotate(word.range);
     case 'saved':
-      toast(context, 'Saved ${word.text} to Notebook');
+      toast(context, context.words.readerWordSaved(word.text));
     case 'ask':
       await askInBook(
         context,

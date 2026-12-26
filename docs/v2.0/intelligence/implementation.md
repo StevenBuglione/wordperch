@@ -159,7 +159,7 @@ The chat quality cases (`chat-quality-v1`) were written for both the agent and t
 
 ### What the reader can see of the work (#218)
 
-The server passes on what an account's program shows of its thinking, in pieces, and each tool it uses when it starts and when it ends, for typed and spoken questions. [How it is checked](ai-tasks.md#thinking-and-the-readers-place), [what each program shows](../platform/harness-contract.md#showing-what-the-program-is-thinking) and [the messages of a live conversation](../platform/voice-agents.md#the-work-behind-an-answer) are described where they belong. No screen shows the live line yet. Only stand-ins have been used: whether Claude, Codex and Antigravity really send their summaries needs one approved run each.
+The server passes on what an account's program shows of its thinking, in pieces, and each tool it uses when it starts and when it ends, for typed and spoken questions. [How it is checked](ai-tasks.md#thinking-and-the-readers-place), [what each program shows](../platform/harness-contract.md#showing-what-the-program-is-thinking) and [the messages of a live conversation](../platform/voice-agents.md#the-work-behind-an-answer) are described where they belong. The chat shows it as one live line. The TV doesn't show it yet. Only stand-ins have been used: whether Claude, Codex and Antigravity really send their summaries needs one approved run each.
 
 ## Using Explain, Recap and Quiz
 
