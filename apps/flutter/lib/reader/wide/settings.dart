@@ -263,7 +263,7 @@ class _Room {
     );
   }
 
-  static const column = 760.0, _both = 1160.0, _apart = 30.0, _edge = 16.0;
+  static const column = 760.0, _both = 1130.0, _apart = 30.0, _edge = 16.0;
   final double start, list, gap, pane;
 }
 
