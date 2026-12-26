@@ -77,6 +77,12 @@ def remote(page, wp, display, book):
     expect(field).to_have_value("Before the page turned.")
     state.update(mode="focus", offset=750, playing=False)
     assert not poll()
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as made:
+        click(page, WORDS.tvNoteSave)
+    assert made.value.ok
+    value = made.value.request.post_data_json
+    assert value["start"] == 0 and value["body"] == "Before the page turned."
+    assert value["quote"].startswith("The lantern")
     click(page, WORDS.readerChromePlay)
     assert poll() == ["play"]
     state.update(playing=True)
@@ -85,14 +91,7 @@ def remote(page, wp, display, book):
     page.get_by_role("button", name=re.compile("^Pause")).first.click()
     page.wait_for_timeout(350)
     assert poll() == ["pause"]
-    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as made:
-        click(page, WORDS.tvNoteSave)
-    assert made.value.ok
-    value = made.value.request.post_data_json
-    assert value["start"] == 0 and value["body"] == "Before the page turned."
-    assert value["quote"].startswith("The lantern")
-    expect(button(page, WORDS.tvRemoteAsk)).to_be_visible()
-    click(page, "Read on this phone")
+    click(page, WORDS.remoteContinue)
     # The local reader opens at the passage. Next page belongs to the phone
     # remote above. The default reader uses continuous scrolling.
     expect(button(page, WORDS.clientReadingMode)).to_be_visible()

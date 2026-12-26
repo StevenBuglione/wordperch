@@ -106,9 +106,15 @@ def watch(engine, wp, edition, offset, out, *, delay):
         accessible(page)
         resume(page).click()
         opened = time.monotonic()
-        while time.monotonic() - opened < 4:
+        changed = 0
+        # The number of pages is counted while the page already shows, so wait until nothing changes for three seconds.
+        while (at := time.monotonic() - opened) < 4 or at - changed < 3:
+            assert at < 60, "The page never came to rest"
             shot = page.screenshot()
-            frames.append((time.monotonic() - opened, sha256(shot).hexdigest(), shot))
+            digest = sha256(shot).hexdigest()
+            if frames and digest != frames[-1][1]:
+                changed = at
+            frames.append((at, digest, shot))
         settled = frames[-1]
         if out:
             for i, (at, digest, shot) in enumerate(frames):
