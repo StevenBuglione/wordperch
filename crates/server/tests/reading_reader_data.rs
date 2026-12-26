@@ -40,7 +40,7 @@ fn store() -> (tempfile::TempDir, Store) {
     (dir, Store::open(&path).unwrap())
 }
 
-fn seed(db: &Connection) -> rusqlite::Result<()> {
+fn films(db: &Connection) -> rusqlite::Result<()> {
     db.execute(
         "INSERT INTO screen_works(id, kind, name, title, added_at) VALUES('tide', 'FILM', 'tide', 'Tide', 1)",
         [],
@@ -56,6 +56,11 @@ fn seed(db: &Connection) -> rusqlite::Result<()> {
         )?;
         db.execute("INSERT INTO watch_off_tv(principal_id, work) VALUES(?, 'tide')", [who])?;
     }
+    Ok(())
+}
+
+fn seed(db: &Connection) -> rusqlite::Result<()> {
+    films(db)?;
     for (who, book) in [("ann", "lantern"), ("ann", "harbour"), ("bob", "lantern")] {
         let n = format!("{who}-{book}");
         db.execute(
