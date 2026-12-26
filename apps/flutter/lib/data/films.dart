@@ -108,8 +108,11 @@ class Films extends ChangeNotifier {
     await look(again: true);
   }
 
-  Future<void> keepOffTv(String work, {required bool off}) => _calls
-      .setVideoOffTv(work: work, body: VideoOffTvChange(offTv: off));
+  Future<void> keepOffTv(String work, {required bool off}) =>
+      _calls.setVideoOffTv(
+        work: work,
+        body: VideoOffTvChange(offTv: off),
+      );
 
   Future<VideoPlay> play(String work, {bool trailer = false}) {
     final body = VideoPlayRequest(
@@ -181,7 +184,7 @@ class Films extends ChangeNotifier {
       if (_kept.containsKey(key)) _weights[key] = reply.bytes.length;
       return MemoryImage(reply.bytes);
     } on ApiFailure catch (failure) {
-      if (failure.unavailable) _kept.remove(key);
+      if (failure.unavailable) _kept.removeWhere((one, _) => one == key);
       return null;
     }
   }

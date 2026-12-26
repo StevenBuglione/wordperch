@@ -16,6 +16,7 @@ import '../../library_notice.dart';
 import '../../library_session.dart';
 import '../../plugins/views.dart';
 import '../../shelves.dart';
+import '../../watch/couch_rows.dart';
 import '../home_feed.dart';
 import '../home_moments.dart' show WeekOfReading;
 import '../home_page.dart' show OpenPassage;
@@ -313,6 +314,7 @@ class _CouchHomeState extends State<CouchHome> {
               open: widget.details,
             ),
             gap(74),
+            CouchWatching(session, widget.details),
             ..._lanes(context, first),
           ],
         ),

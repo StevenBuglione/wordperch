@@ -56,15 +56,19 @@ String timeAgo(ReaderStrings words, Duration away) => switch (away) {
 
 extension FilmWithin on VideoWithin {
   String? long(ReaderStrings words) => switch ((season, episode)) {
-    (final season?, final episode?) when season > 0 =>
-      words.watchSeasonEpisode(season, episode),
+    (final season?, final episode?) when season > 0 => words.watchSeasonEpisode(
+      season,
+      episode,
+    ),
     (_, final episode?) => words.watchEpisode(episode),
     _ => null,
   };
 
   String? short(ReaderStrings words) => switch ((season, episode)) {
-    (final season?, final episode?) when season > 0 =>
-      words.watchShortEpisode(season, episode),
+    (final season?, final episode?) when season > 0 => words.watchShortEpisode(
+      season,
+      episode,
+    ),
     (_, final episode?) => words.watchEpisode(episode),
     _ => null,
   };
@@ -109,6 +113,5 @@ String sceneName(ReaderStrings words, VideoMark mark, int index) =>
       _ => words.watchScene(index + 1),
     };
 
-String sceneTime(ReaderStrings words, VideoMark mark) => mark.startMs < 60000
-    ? words.watchStart
-    : filmTime(words, mark.startMs);
+String sceneTime(ReaderStrings words, VideoMark mark) =>
+    mark.startMs < 60000 ? words.watchStart : filmTime(words, mark.startMs);

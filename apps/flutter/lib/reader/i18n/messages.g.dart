@@ -7268,6 +7268,7 @@ class ReaderStrings {
   String get watchFilmsAndSeries => _language == 'es' ? "Películas y series" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîļɱš & Šéŕîéš ŏñé⟧" : "Films & Series";
   String get watchForwardTen => _language == 'es' ? "Avanzar 10 segundos" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕŵåŕđ 10 šéçöñđš ŏñé ţ⟧" : "Forward 10 seconds";
   String get watchFromBook => _language == 'es' ? "Basado en este libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåšéđ öñ Ţĥîš Ɓööķ ŏñé ţ⟧" : "Based on This Book";
+  String get watchFromHere => _language == 'es' ? "Ver desde aquí" : kDebugMode && _language == 'en-XA' ? "⟦Þļåý ƒŕöɱ ĥéŕé ŏñé⟧" : "Play from here";
   String get watchHere => _language == 'es' ? "Ver aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ŵåţçĥ ĥéŕé ŏñé⟧" : "Watch here";
   String get watchHideOnTv => _language == 'es' ? "No mostrar en la TV" : kDebugMode && _language == 'en-XA' ? "⟦Đöñ’ţ Šĥöŵ öñ ţĥé ŢṼ ŏñé ţŵ⟧" : "Don’t Show on the TV";
   String get watchKeepGoing => _language == 'es' ? "Seguir viendo" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ Ŵåţçĥîñĝ ŏñé⟧" : "Keep Watching";
@@ -7296,8 +7297,10 @@ class ReaderStrings {
   String get watchStillThere => _language == 'es' ? "¿Sigues ahí?" : kDebugMode && _language == 'en-XA' ? "⟦Šţîļļ ŵåţçĥîñĝ? ŏñé⟧" : "Still watching?";
   String watchStopped(Object? v1, Object? v2) => _language == 'es' ? "Se detuvo en $v1 · $v2" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþþéđ öñ $v1 · $v2 ŏñé⟧" : "Stopped on $v1 · $v2";
   String get watchSubtitles => _language == 'es' ? "Subtítulos" : kDebugMode && _language == 'en-XA' ? "⟦Šûƀţîţļéš ŏñé⟧" : "Subtitles";
+  String get watchSubtitlesOff => _language == 'es' ? "Sin subtítulos" : kDebugMode && _language == 'en-XA' ? "⟦Öƒƒ ŏ⟧" : "Off";
   String get watchTheBook => _language == 'es' ? "El libro" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé Ɓööķ ŏñ⟧" : "The Book";
   String get watchToWatch => _language == 'es' ? "Para ver" : kDebugMode && _language == 'en-XA' ? "⟦Ţö Ŵåţçĥ ŏñ⟧" : "To Watch";
+  String watchTrackNumber(Object? v1) => _language == 'es' ? "Pista $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ţŕåçķ $v1 ŏñ⟧" : "Track $v1";
   String get watchTrailer => _language == 'es' ? "Tráiler" : kDebugMode && _language == 'en-XA' ? "⟦Ţŕåîļéŕ ŏñ⟧" : "Trailer";
   String get watchTvSeries => _language == 'es' ? "Series de TV" : kDebugMode && _language == 'en-XA' ? "⟦ŢṼ Šéŕîéš ŏñé⟧" : "TV Series";
   String get watchWatched => _language == 'es' ? "Vista" : kDebugMode && _language == 'en-XA' ? "⟦Ŵåţçĥéđ ŏñ⟧" : "Watched";

@@ -8982,5 +8982,17 @@
   "watchEmpty": {
     "en": "Nothing here yet",
     "es": "Todavía no hay nada aquí"
+  },
+  "watchFromHere": {
+    "en": "Play from here",
+    "es": "Ver desde aquí"
+  },
+  "watchSubtitlesOff": {
+    "en": "Off",
+    "es": "Sin subtítulos"
+  },
+  "watchTrackNumber": {
+    "en": "Track %1$d",
+    "es": "Pista %1$d"
   }
 }

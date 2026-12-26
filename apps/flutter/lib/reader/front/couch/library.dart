@@ -14,6 +14,8 @@ import '../../looks_again.dart';
 import '../../rereads.dart';
 import '../../search/results_model.dart';
 import '../../shelves.dart';
+import '../../watch/couch_shelf.dart';
+import '../../watch/film_feed.dart';
 import '../covers_once_still.dart';
 import '../empty_shelf.dart';
 import 'book_feed.dart';
@@ -42,6 +44,7 @@ class _CouchLibraryState extends State<CouchLibrary>
   @override
   void reread() {
     unawaited(_load());
+    unawaited(session.films.look());
     for (final feed in _feeds.values) {
       feed.seen();
     }
@@ -50,6 +53,7 @@ class _CouchLibraryState extends State<CouchLibrary>
   static const _list = 360.0, _pill = 50.0;
 
   final _feeds = <LibraryView, BookFeed>{};
+  final _films = <LibraryView, FilmFeed>{};
   final _filed = <GroupType, FiledGroups>{};
   final _side = GlobalKey<CouchSideListState>();
   final _handle = CouchGridHandle();
@@ -65,14 +69,27 @@ class _CouchLibraryState extends State<CouchLibrary>
   @override
   void initState() {
     super.initState();
+    session.films.addListener(_filmsMoved);
+    unawaited(session.films.look());
     unawaited(_load());
   }
+
+  void _filmsMoved() => setState(() {
+    final view = _view;
+    if (view is FilmView && !FilmView.all(session.films).contains(view)) {
+      _view = const PartView(LibraryPart.added);
+    }
+  });
 
   @override
   void dispose() {
     _handle.dispose();
     _again.dispose();
+    session.films.removeListener(_filmsMoved);
     for (final feed in _feeds.values) {
+      feed.dispose();
+    }
+    for (final feed in _films.values) {
       feed.dispose();
     }
     for (final scroll in _scrolls.values) {
@@ -166,6 +183,15 @@ class _CouchLibraryState extends State<CouchLibrary>
       widget.open,
       handle: _handle,
     ),
+    FilmView(:final kind) => CouchFilmShelf(
+      session,
+      _films[_view] ??= FilmFeed(session.films, kind: kind),
+      widget.open,
+      memory: _view,
+      handle: _handle,
+      missed: (problem, retry) =>
+          MissedShelf(session.api, problem, _retries(retry), node: _again),
+    ),
     _ => FeedShelf(
       session,
       _feeds[_view] ??= LibraryContents.feed(session, _view)
@@ -249,7 +275,7 @@ class _CouchLibraryState extends State<CouchLibrary>
           child: CouchBands(
             child: CouchSideList(
               key: _side,
-              items: contents.items(context),
+              items: contents.items(context, session.films),
               chosen: _view,
               choose: _choose,
               into: _into,

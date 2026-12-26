@@ -27,6 +27,7 @@ import '../phone_chrome.dart';
 import '../rereads.dart';
 import '../search_groups.dart';
 import '../shelves.dart';
+import '../watch/phone_rows.dart';
 import '../wide/library.dart';
 import '../wide/parts.dart';
 import 'book_shelf.dart';
@@ -256,6 +257,7 @@ class _FrontLibraryState extends State<FrontLibrary>
           ),
         ],
         ..._named(shelf),
+        if (!widget.session.offline) PhoneFilms(widget.session, widget.open),
         if (shelf.authors.isNotEmpty) ...[
           gap(40),
           FrontHeading(
@@ -286,7 +288,10 @@ class _FrontLibraryState extends State<FrontLibrary>
       ] else
         gap(8),
       ..._books(shelf, widget.open),
-      if (shelf.isSmall) ..._named(shelf),
+      if (shelf.isSmall) ...[
+        ..._named(shelf),
+        if (!widget.session.offline) PhoneFilms(widget.session, widget.open),
+      ],
       if (shelf.syncing case final progress?)
         Padding(
           padding: const EdgeInsets.fromLTRB(UiEdge.page, 24, UiEdge.page, 0),
@@ -316,6 +321,7 @@ class _FrontLibraryState extends State<FrontLibrary>
       names: [
         if (shelf.collections.isNotEmpty)
           _Collections(widget.session, widget.open, shelf, _browse),
+        if (!widget.session.offline) PhoneFilms(widget.session, widget.open),
         if (shelf.authors.isNotEmpty) _authors(shelf),
       ],
       books: (across) => Column(

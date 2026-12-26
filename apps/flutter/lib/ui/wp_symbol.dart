@@ -42,6 +42,8 @@ enum WpSymbol {
   skipBack(drawSkipBack),
   skipAhead(drawSkipAhead),
   stop(drawStop),
+  back10(drawBack10),
+  ahead10(drawAhead10),
   back15(drawBack15),
   ahead15(drawAhead15),
   ahead30(drawAhead30),

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/catalog.dart';
 import '../../data/films.dart';
+import '../../data/watching.dart';
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
 import '../collection_chrome.dart';
@@ -12,6 +14,7 @@ import '../library_session.dart';
 import '../shelves.dart';
 import 'couch_film.dart';
 import 'couch_player.dart';
+import 'film_panels.dart' show FilmExit;
 import 'inline_player.dart';
 import 'phone_film.dart';
 import 'phone_player.dart';
@@ -30,10 +33,7 @@ Future<void> openFilm(
     context,
     couch
         ? CouchFilm(session, work, title, book)
-        : CollectionDock.browse(
-            context,
-            PhoneFilm(session, work, title, book),
-          ),
+        : CollectionDock.browse(context, PhoneFilm(session, work, title, book)),
     location: ReaderLocation(['watch', work], title),
   );
 }
@@ -46,15 +46,16 @@ Future<void> playFilm(
   bool trailer = false,
   bool beginning = false,
   Duration? from,
+  String? on,
 }) async {
   final couch = displayOf(context).couch;
   final player = makeFilmPlayer(couch: couch);
+  final watching = Watching(session.films, player);
   Widget page(BuildContext _) => couch
       ? CouchPlayer(
           session,
           card,
-          player,
-          book: book,
+          watching,
           trailer: trailer,
           beginning: beginning,
           from: from,
@@ -62,12 +63,12 @@ Future<void> playFilm(
       : PhonePlayer(
           session,
           card,
-          player,
+          watching,
           trailer: trailer,
           beginning: beginning,
           from: from,
         );
-  await Navigator.of(context, rootNavigator: true).push<void>(
+  final exit = await Navigator.of(context, rootNavigator: true).push<FilmExit>(
     PageRouteBuilder(
       settings: const RouteSettings(name: 'film'),
       transitionDuration: motion(context, couch ? 0 : 280),
@@ -77,6 +78,24 @@ Future<void> playFilm(
           couch ? child : FadeTransition(opacity: shown, child: child),
     ),
   );
+  if (exit == null || !context.mounted) return;
+  final last = watching.card ?? card;
+  switch (exit) {
+    case FilmExit.page when on != (last.within?.series ?? last.work):
+      await openFilm(context, session, last, book);
+    case FilmExit.page:
+      return;
+    case FilmExit.book:
+      final linked = watching.about?.books.firstOrNull;
+      if (linked == null) return;
+      book(
+        CatalogBook.fromJson({
+          'id': linked.book,
+          'title': linked.title,
+          'author': linked.author,
+        }),
+      );
+  }
 }
 
 enum _Way { page, beginning, seen, unseen, hide, allow }
@@ -88,6 +107,7 @@ Future<void> showFilmMenu(
   BookAction book, {
   bool page = true,
   bool? offTv,
+  String? tvWork,
   VoidCallback? changed,
 }) async {
   final w = anchor.words;
@@ -126,7 +146,7 @@ Future<void> showFilmMenu(
     case _Way.seen || _Way.unseen:
       await films.watched(card.work, watched: chosen == _Way.seen);
     case _Way.hide || _Way.allow:
-      await films.keepOffTv(card.work, off: chosen == _Way.hide);
+      await films.keepOffTv(tvWork ?? card.work, off: chosen == _Way.hide);
   }
   changed?.call();
 }

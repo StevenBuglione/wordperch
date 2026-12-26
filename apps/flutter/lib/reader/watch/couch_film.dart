@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -66,6 +65,7 @@ class _CouchFilmState extends State<CouchFilm> {
       trailer: trailer,
       beginning: beginning,
       from: from,
+      on: widget.work,
     ),
   );
 
@@ -300,8 +300,7 @@ class _Backdrop extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 still,
-                if (gone > 0)
-                  Opacity(opacity: gone, child: _Soft(films, card)),
+                if (gone > 0) Opacity(opacity: gone, child: _Soft(films, card)),
               ],
             );
           },
@@ -370,13 +369,7 @@ class _Told extends StatelessWidget {
             title.widget(card.title),
             if (facts.isNotEmpty) ...[
               gap(12),
-              text(
-                facts,
-                27,
-                weight: FontWeight.w600,
-                tracking: -.3,
-                lines: 1,
-              ),
+              text(facts, 27, weight: FontWeight.w600, tracking: -.3, lines: 1),
             ],
             if (found.summary case final about?) ...[
               gap(14),

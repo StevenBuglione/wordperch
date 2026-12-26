@@ -220,12 +220,7 @@ class _Said extends StatelessWidget {
             alignment: Alignment.bottomCenter,
             child: Container(
               width: double.infinity,
-              padding: EdgeInsets.fromLTRB(
-                12,
-                64,
-                12,
-                width * .07 + lift,
-              ),
+              padding: EdgeInsets.fromLTRB(12, 64, 12, width * .07 + lift),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,

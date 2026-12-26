@@ -60,8 +60,7 @@ class Watching extends ChangeNotifier {
   int? get nextIn => _nextIn;
   bool get asks => _over && next != null && _untouched >= mostUntouched;
   List<VideoMark> get marks => _play?.marks ?? const [];
-  FilmState get state =>
-      _trouble != null ? FilmState.failed : player.state;
+  FilmState get state => _trouble != null ? FilmState.failed : player.state;
   bool get playing => state == FilmState.playing;
   Duration get at => player.at;
   Duration? get length =>
@@ -79,6 +78,7 @@ class Watching extends ChangeNotifier {
     VideoCard card, {
     bool trailer = false,
     bool beginning = false,
+    Duration? at,
   }) async {
     final turn = ++_turn;
     await _leave();
@@ -93,9 +93,11 @@ class Watching extends ChangeNotifier {
     unawaited(_tell(card.work, turn));
     try {
       final play = await films.play(card.work, trailer: trailer);
-      if (turn != _turn || _closed) return films.end(play.play);
+      if (turn != _turn || _closed) {
+        return await films.end(play.play);
+      }
       _play = play;
-      final from = Duration(milliseconds: beginning ? 0 : play.startMs);
+      final from = at ?? Duration(milliseconds: beginning ? 0 : play.startMs);
       _reported = from;
       await player.open(films.addressOf(play), start: from);
       if (turn != _turn || _closed) return;
@@ -120,6 +122,11 @@ class Watching extends ChangeNotifier {
       _about = found;
       notifyListeners();
     } on ApiFailure catch (_) {}
+  }
+
+  Future<void> resume() async {
+    touch();
+    await player.play();
   }
 
   void touch() => _untouched = 0;
@@ -173,6 +180,9 @@ class Watching extends ChangeNotifier {
     if (now == FilmState.ended && _was != FilmState.ended) _ended();
     if (now == FilmState.failed && _was != FilmState.failed) {
       _trouble = FilmTrouble.cannot;
+    }
+    if (now == FilmState.paused && _was == FilmState.playing) {
+      unawaited(report());
     }
     _was = now;
     notifyListeners();

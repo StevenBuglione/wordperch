@@ -22,11 +22,14 @@ class PauseLine extends StatelessWidget {
     required this.gone,
     required this.left,
     required this.lit,
+    this.mark = gold,
+    this.still = true,
     super.key,
   });
   final double place, at;
   final String gone, left;
-  final bool lit;
+  final bool lit, still;
+  final Color mark;
 
   static const tall = 78.0;
   static const _bar = 11.0, _middle = 16.0;
@@ -53,6 +56,7 @@ class PauseLine extends StatelessWidget {
                       now,
                       stepping ? place : now,
                       strength,
+                      mark,
                       stepping: stepping,
                     ),
                   ),
@@ -78,7 +82,7 @@ class PauseLine extends StatelessWidget {
                           lines: 1,
                         ),
                       ),
-                      if (!stepping)
+                      if (!stepping && still)
                         LayoutId(id: _Time.paused, child: const _Paused()),
                     ],
                   ),
@@ -147,8 +151,9 @@ class _Paused extends StatelessWidget {
 }
 
 class _Bar extends CustomPainter {
-  const _Bar(this.at, this.place, this.lit, {required this.stepping});
+  const _Bar(this.at, this.place, this.lit, this.own, {required this.stepping});
   final double at, place, lit;
+  final Color own;
   final bool stepping;
 
   @override
@@ -195,8 +200,8 @@ class _Bar extends CustomPainter {
         ..drawRRect(head, Paint()..color = color);
     }
 
-    if (stepping) mark(spot, gold, 0);
-    mark(x, stepping ? Colors.white : gold, 12 + 6 * lit);
+    if (stepping) mark(spot, own, 0);
+    mark(x, stepping ? Colors.white : own, 12 + 6 * lit);
   }
 
   @override
@@ -204,5 +209,6 @@ class _Bar extends CustomPainter {
       old.at != at ||
       old.place != place ||
       old.lit != lit ||
+      old.own != own ||
       old.stepping != stepping;
 }
