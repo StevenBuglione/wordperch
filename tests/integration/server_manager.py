@@ -5,7 +5,8 @@
 Each system is its distribution's own cloud image, checked against the digest below, in a virtual machine that has no
 way to the internet. The person in it has no administrator rights. --bundle is a bundle from tools/release/bundle.
 --newer is one with a higher build number and at least one more database migration; for a test, build it from a scratch
-copy of the source with an extra file in crates/store/migrations. The broken versions are made from it here.
+copy of the source with an extra file in crates/store/migrations that makes a table named machine_test_marker. Its
+build number is at least two higher. The broken versions are made from it here.
 
 It needs /dev/kvm, a QEMU in /nix/store (from `nix shell nixpkgs#qemu`, or --qemu), ssh and zstd, and removes the machines
 it makes. Where only administrators may use /dev/kvm, QEMU runs in Docker. The images and the bundles made from the two
