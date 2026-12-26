@@ -19,7 +19,7 @@
     <string name="language_title">Idioma</string>
     <string name="language_device">Idioma del dispositivo</string>
     <string name="language_device_detail">Sigue a este dispositivo: %1$s</string>
-    <string name="language_note">Tus libros, notas y respuestas de IA se quedan en su propio idioma.</string>
+    <string name="language_note">Tus libros, notas y respuestas de IA se quedan en su propio idioma. El español es un borrador hecho por una máquina y todavía no lo ha revisado nadie que hable español.</string>
 
     <string-array name="months_short">
         <item>ene</item><item>feb</item><item>mar</item><item>abr</item><item>may</item><item>jun</item>

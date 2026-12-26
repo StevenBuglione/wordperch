@@ -48,6 +48,8 @@ WordPerch is in **beta**. [Release notes](https://github.com/StevenBuglione/word
 | Android TV | Pair the TV with your reader account and navigate with a directional remote. | Same Android APK with a TV layout. Tested in the emulator. |
 | iPhone or iPad | Build the [native app](apps/flutter/ios) or use the web reader in a compatible browser. | Native target is iOS and iPadOS 17 or later. Current native builds and Safari still need device verification. |
 
+The interface is in English and Spanish. The Spanish is a machine-made draft that no native speaker has [reviewed yet](docs/contributing/translations.md). Right-to-left languages aren't supported.
+
 ## Try WordPerch
 
 To install on a Linux computer from one file, without Docker or administrator rights, see [install and update WordPerch](deploy/server-manager.md).
