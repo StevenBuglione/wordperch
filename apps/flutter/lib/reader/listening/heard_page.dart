@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../artwork.dart' show BookLight;
 import '../components.dart';
@@ -19,6 +20,7 @@ import '../player_pull.dart';
 import '../player_seat.dart';
 import '../themes/listen.dart';
 import '../tv/heard.dart';
+import '../tv_places.dart';
 import 'heard_book.dart';
 import 'heard_chapters.dart';
 import 'heard_corners.dart';
@@ -34,6 +36,7 @@ class HeardPage extends StatefulWidget {
     this.book, {
     required this.close,
     this.minimize,
+    this.instead,
     this.contents = false,
     super.key,
   });
@@ -41,6 +44,7 @@ class HeardPage extends StatefulWidget {
   final HeardBook book;
   final VoidCallback close;
   final VoidCallback? minimize;
+  final ValueChanged<CatalogBook>? instead;
   final bool contents;
 
   static const ceiling = .25;
@@ -72,16 +76,38 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
   }
 
   bool _asking = false;
+  HeardElsewhere? _unanswered;
+  Timer? _wayBack;
 
   void _meet() {
-    if (_asking || book.elsewhere == null) return;
+    final there = book.elsewhere;
+    if (_asking || there == null) return;
+    if (there == _unanswered) {
+      if (book.playing) book.stayHere();
+      return;
+    }
     if (ModalRoute.isCurrentOf(context) == false) return;
     _asking = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (mounted) await askElsewhere(context, book);
+      final answer = mounted ? await askElsewhere(context, book) : null;
       _asking = false;
+      if (!mounted) return;
+      _unanswered = answer == HeardAnswer.unanswered ? there : null;
+      if (_unanswered != null) _meet();
+      if (answer == HeardAnswer.went && displayOf(context).couch) {
+        _wayBack?.cancel();
+        _wayBack = Timer(TvPlaces.wayBack, () {});
+        toast(context, context.words.tvPlaceBackReturns);
+      }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  bool _goBack() {
+    if (!(_wayBack?.isActive ?? false)) return false;
+    _wayBack?.cancel();
+    unawaited(book.goBack());
+    return true;
   }
 
   @override
@@ -98,6 +124,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     book.removeListener(_meet);
+    _wayBack?.cancel();
     super.dispose();
   }
 
@@ -118,6 +145,8 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
         _jacket,
         close: widget.close,
         leave: _leave,
+        goBack: _goBack,
+        instead: widget.instead,
       );
     }
     final page = ListenableBuilder(

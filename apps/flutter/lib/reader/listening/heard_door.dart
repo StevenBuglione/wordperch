@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/catalog.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -50,7 +51,7 @@ class HeardDoor {
     null => false,
   };
 
-  Future<void> show(
+  Future<CatalogBook?> show(
     BuildContext context,
     HeardBook book, {
     Rect? from,
@@ -66,7 +67,15 @@ class HeardDoor {
     final display = displayOf(context);
     final navigator = Navigator.of(context);
     var closing = false;
+    CatalogBook? instead;
     late final ReaderRoute<void> route;
+    void close() {
+      if (closing || !route.isCurrent) return;
+      closing = true;
+      heard.pause();
+      navigator.pop();
+    }
+
     route = ReaderRoute<void>(
       settings: RouteSettings(
         arguments: ReaderLocation(['heard', heard.id], heard.title),
@@ -83,11 +92,10 @@ class HeardDoor {
         session,
         heard,
         contents: contents,
-        close: () {
-          if (closing || !route.isCurrent) return;
-          closing = true;
-          heard.pause();
-          navigator.pop();
+        close: close,
+        instead: (written) {
+          instead = written;
+          close();
         },
         minimize: () {
           if (closing || !route.isCurrent) return;
@@ -101,7 +109,7 @@ class HeardDoor {
     heard.music?.minimized(on: false);
     _tell();
     await navigator.push(route);
-    if (_open != heard) return;
+    if (_open != heard) return null;
     if (closing || dock.item != null || !navigator.mounted) {
       _open = null;
       _tell();
@@ -111,6 +119,7 @@ class HeardDoor {
     } else {
       _park(item);
     }
+    return instead;
   }
 
   void _park(ListeningItem item) {

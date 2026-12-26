@@ -6,6 +6,7 @@ import '../domain/reading_pace.dart';
 import 'book_labels.dart';
 import 'book_standing.dart';
 import 'chapter_name.dart';
+import 'facts.dart';
 import 'front/cover_faces.dart';
 import 'held_catch_up.dart';
 import 'i18n/language.dart';
@@ -66,10 +67,9 @@ class HeldBook {
     session,
     spot.book,
     spot.way,
-    (words) => _line(
-      words,
-      namedChapter(words, spot.chapter, spot.chapterTitle),
-      switch (spot.ready) {
+    (words) => [
+      ?shortChapter(words, spot.chapterSaid, spot.chapterTitle),
+      ?switch (spot.ready) {
         final ready? => _chapterLeft(
           words,
           ready.look.pace
@@ -90,9 +90,18 @@ class HeldBook {
             spot.here ? '${spot.percent}%' : words.readSoFarShort(spot.book),
         },
       },
-    ),
+    ],
     moves: _moves(session),
   );
+
+  HeldBook.recorded(this.session, this.book, String said)
+    : way = ReadingWay.listen,
+      lines = null,
+      catchUp = null,
+      changes = null,
+      heard = true,
+      moves = const {HeldMove.about},
+      detail = ((_) => [if (said.isNotEmpty) said]);
 
   factory HeldBook.listening(LibrarySession session, ListeningItem item) =>
       HeldBook(
@@ -100,15 +109,19 @@ class HeldBook {
         item.book,
         ReadingWay.listen,
         switch (item.voice) {
-          final voice? => (words) => _line(
-            words,
-            chapterLine(words, voice.r),
-            countsDown(voice.r) ? _chapterLeft(words, voice.minutesLeft) : null,
-          ),
-          null => (words) => item.player.whereNow(words) ?? '',
+          final voice? => (words) => [
+            ?voice.shortIn(words),
+            if (countsDown(voice.r))
+              words.readerListeningLeft(voice.minutesLeft),
+          ],
+          null => item.player.whereNow,
         },
         moves: item.heard
-            ? {if (item.player.chapters.length > 1) HeldMove.contents}
+            ? {
+                if (session.tvOffer.on) HeldMove.tv,
+                if (session.aboutRecording != null) HeldMove.about,
+                if (item.player.chapters.length > 1) HeldMove.contents,
+              }
             : _moves(session),
         changes: item.player,
         heard: item.heard,
@@ -117,7 +130,7 @@ class HeldBook {
   final LibrarySession session;
   final CatalogBook book;
   final ReadingWay way;
-  final String Function(ReaderStrings words)? detail;
+  final List<String> Function(ReaderStrings words)? detail;
   final List<List<String>> Function(ReaderStrings words)? lines;
   final Set<HeldMove> moves;
   final Listenable? changes;
@@ -125,11 +138,9 @@ class HeldBook {
   final bool heard;
 
   List<String> told(ReaderStrings words) => [
-    ...?lines?.call(words).map(joined),
-    ?detail?.call(words),
+    ...?lines?.call(words).map(Facts.joined),
+    if (detail case final detail?) Facts.joined(detail(words)),
   ];
-
-  static String joined(List<String> parts) => parts.join(' · ');
 
   static Set<HeldMove> _moves(LibrarySession session) => {...HeldMove.values}
     ..removeAll({
@@ -138,12 +149,5 @@ class HeldBook {
     });
 
   static String? _chapterLeft(ReaderStrings words, int? minutes) =>
-      switch (minutes) {
-        null => null,
-        < 1 => words.readerHoldAlmost,
-        _ => words.readerHoldMinutesLeft(minutes),
-      };
-
-  static String _line(ReaderStrings words, String? chapter, String? left) =>
-      [?chapter, ?left].join(' · ');
+      minutes == null ? null : words.readerHoldMinutesLeft(minutes);
 }

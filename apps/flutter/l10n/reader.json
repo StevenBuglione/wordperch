@@ -1,4 +1,8 @@
 {
+  "couchHowWasIt": {
+    "en": "How was it?",
+    "es": "¿Qué te pareció?"
+  },
   "clientReviewTerms": {
     "en": "Review terms",
     "es": "Revisar condiciones"
@@ -94,10 +98,6 @@
   "clientAnEarlierVersionWasSavedYourCurrent": {
     "en": "An earlier version was saved. Your current text is still here.",
     "es": "Se guardó una versión anterior. Tu texto actual sigue aquí."
-  },
-  "clientAnotherDeviceSavedADifferentPlaceWhich": {
-    "en": "Another device saved a different place. Which one do you want to keep?",
-    "es": "Otro dispositivo guardó una posición diferente. ¿Cuál quieres conservar?"
   },
   "clientApproveAndInstall": {
     "en": "Approve and install",
@@ -767,10 +767,6 @@
     "en": "Original pages",
     "es": "Páginas originales"
   },
-  "clientOtherDevice": {
-    "en": "Other device",
-    "es": "Otro dispositivo"
-  },
   "clientOtherReadersCanSeeBooksTheyHave": {
     "en": "Other readers can see books they have access to.",
     "es": "Los demás lectores pueden ver los libros a los que tienen acceso."
@@ -1146,10 +1142,6 @@
   "clientThisClearsYourSavedPositionAndFinished": {
     "en": "This clears your saved position and finished mark in WordPerch. Your notes, reading history and Kavita progress stay intact.",
     "es": "Se borrarán la posición guardada y la marca de finalización en WordPerch. Tus notas, tu historial de lectura y tu progreso en Kavita se conservarán."
-  },
-  "clientThisDevice": {
-    "en": "This device",
-    "es": "Este dispositivo"
   },
   "clientThisErasesSavedAskEntriesAndCompleted": {
     "en": "This erases saved questions and completed AI operations across your devices. Notes and separate chat threads stay in place.",
@@ -6403,6 +6395,14 @@
     "en": "%1$d min left in chapter",
     "es": "Quedan %1$d min del capítulo"
   },
+  "readerListeningLeft": {
+    "en": "%1$d min of listening left",
+    "es": "Quedan %1$d min de escucha"
+  },
+  "readerPillBookListening": {
+    "en": "%1$s of listening left in the book",
+    "es": "Quedan %1$s de escucha del libro"
+  },
   "readerFocusFirstTime": {
     "en": "Tap to start. Swipe to go back.",
     "es": "Toca para empezar. Desliza para volver atrás."
@@ -7635,6 +7635,46 @@
     "en": "Or in WordPerch on your phone, open Settings, Devices, Connect TV and type",
     "es": "O en WordPerch, en tu teléfono, abre Ajustes, Dispositivos, Conectar televisor y escribe"
   },
+  "tvReachOffline": {
+    "en": "This TV isn’t connected",
+    "es": "Esta tele no está conectada"
+  },
+  "tvReachOfflineNote": {
+    "en": "Check the Wi-Fi or the network cable. WordPerch then carries on by itself.",
+    "es": "Revisa el wifi o el cable de red. Después, WordPerch continúa solo."
+  },
+  "tvReachTailscaleOff": {
+    "en": "Tailscale isn’t connected",
+    "es": "Tailscale no está conectado"
+  },
+  "tvReachTailscaleOffNote": {
+    "en": "This TV reaches your server through Tailscale. Open Tailscale and turn it on. WordPerch then carries on by itself.",
+    "es": "Esta tele llega a tu servidor a través de Tailscale. Abre Tailscale y actívalo. Después, WordPerch continúa solo."
+  },
+  "tvReachTailscaleMissing": {
+    "en": "Tailscale isn’t on this TV",
+    "es": "Tailscale no está en esta tele"
+  },
+  "tvReachTailscaleMissingNote": {
+    "en": "This TV reaches your server through Tailscale. Install Tailscale on this TV and sign in. WordPerch then carries on by itself.",
+    "es": "Esta tele llega a tu servidor a través de Tailscale. Instala Tailscale en esta tele e inicia sesión. Después, WordPerch continúa solo."
+  },
+  "tvReachGetTailscale": {
+    "en": "Get Tailscale",
+    "es": "Obtener Tailscale"
+  },
+  "tvReachNetworkSettings": {
+    "en": "Network settings",
+    "es": "Ajustes de red"
+  },
+  "tvSignInLost": {
+    "en": "This TV’s saved sign-in can’t be read, so it needs to connect again. Your books and your place in them are safe on your server.",
+    "es": "No se puede leer el inicio de sesión guardado en esta tele, así que hay que conectarla de nuevo. Tus libros y por dónde ibas siguen a salvo en tu servidor."
+  },
+  "tvSignInLostAddress": {
+    "en": "This TV’s saved sign-in can’t be read. Enter your server’s address to connect again.",
+    "es": "No se puede leer el inicio de sesión guardado en esta tele. Escribe la dirección de tu servidor para conectarla de nuevo."
+  },
   "tvPairNew": {
     "en": "The last code ended. Here is a new one.",
     "es": "El código anterior caducó. Aquí tienes uno nuevo."
@@ -7659,13 +7699,45 @@
     "en": "Two places in this book",
     "es": "Dos lugares en este libro"
   },
-  "tvPlaceTwoNamed": {
-    "en": "%1$s is at “%2$s”. This TV is at “%3$s”.",
-    "es": "%1$s está en «%2$s». Esta tele está en «%3$s»."
+  "placeTwoNamed": {
+    "en": "%1$s is at “%2$s”. Here you are at “%3$s”.",
+    "es": "%1$s está en «%2$s». Aquí estás en «%3$s»."
   },
-  "tvPlaceTwoBody": {
-    "en": "Another device is at “%1$s”. This TV is at “%2$s”.",
-    "es": "Otro dispositivo está en «%1$s». Esta tele está en «%2$s»."
+  "placeTwoBody": {
+    "en": "Another device is at “%1$s”. Here you are at “%2$s”.",
+    "es": "Otro dispositivo está en «%1$s». Aquí estás en «%2$s»."
+  },
+  "placeKeepThere": {
+    "en": "Keep the further place",
+    "es": "Conservar el más avanzado"
+  },
+  "placeKeepHere": {
+    "en": "Keep this place",
+    "es": "Conservar este"
+  },
+  "tvPlaceAnother": {
+    "en": "Another device",
+    "es": "Otro dispositivo"
+  },
+  "tvPlaceInChapter": {
+    "en": "%1$s is in chapter %2$s",
+    "es": "%1$s está en el capítulo %2$s"
+  },
+  "tvPlaceAtTime": {
+    "en": "%1$s is at %2$s",
+    "es": "%1$s va por %2$s"
+  },
+  "tvPlaceFurtherOn": {
+    "en": "%1$s is further on",
+    "es": "%1$s va más adelante"
+  },
+  "tvPlaceFurtherBack": {
+    "en": "%1$s is further back",
+    "es": "%1$s va más atrás"
+  },
+  "tvPlaceBackReturns": {
+    "en": "Press Back to return to where you were",
+    "es": "Pulsa Atrás para volver a donde estabas"
   },
   "tvPlaceStay": {
     "en": "Stay here",
@@ -7683,17 +7755,9 @@
     "en": "%1$s is further on in this chapter.",
     "es": "%1$s va más adelante en este capítulo."
   },
-  "tvPlaceBackNamed": {
-    "en": "%1$s is further back in this chapter.",
-    "es": "%1$s va más atrás en este capítulo."
-  },
   "tvPlaceOn": {
     "en": "Another device is further on in this chapter.",
     "es": "Otro dispositivo va más adelante en este capítulo."
-  },
-  "tvPlaceBack": {
-    "en": "Another device is further back in this chapter.",
-    "es": "Otro dispositivo va más atrás en este capítulo."
   },
   "tvListenEndsAt": {
     "en": "Ends at %1$s",
@@ -8083,6 +8147,30 @@
     "en": "Remote",
     "es": "Mando"
   },
+  "withTvRemoteOf": {
+    "en": "Remote for %1$s",
+    "es": "Mando de %1$s"
+  },
+  "withTvPauseOn": {
+    "en": "Pause on %1$s",
+    "es": "Pausar en %1$s"
+  },
+  "withTvPlayOn": {
+    "en": "Play on %1$s",
+    "es": "Reproducir en %1$s"
+  },
+  "homeReadingOn": {
+    "en": "Reading on %1$s",
+    "es": "Leyendo en %1$s"
+  },
+  "homePausedOn": {
+    "en": "Paused on %1$s",
+    "es": "En pausa en %1$s"
+  },
+  "homeContinueHere": {
+    "en": "Continue here",
+    "es": "Continuar aquí"
+  },
   "withTvRemoteClose": {
     "en": "Close the remote",
     "es": "Cerrar el mando"
@@ -8214,6 +8302,10 @@
   "couchStoppedRow": {
     "en": "Where You Stopped",
     "es": "Donde te quedaste"
+  },
+  "couchEndOfChapter": {
+    "en": "End of Chapter %1$s",
+    "es": "Fin del capítulo %1$s"
   },
   "couchWhatChanged": {
     "en": "What changed",
@@ -8502,6 +8594,10 @@
   "listenElsewhereNamed": {
     "en": "%1$s is further on in this book.",
     "es": "%1$s va más adelante en este libro."
+  },
+  "listenReadInstead": {
+    "en": "Read instead",
+    "es": "Leer en su lugar"
   },
   "listenElsewhere": {
     "en": "Another device is further on in this book.",

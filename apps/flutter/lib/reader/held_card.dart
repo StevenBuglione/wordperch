@@ -5,6 +5,7 @@ import '../ui/faded_picture.dart';
 import '../ui/menu_hold.dart';
 import '../ui/menu_look.dart';
 import '../ui/wp_glyph.dart';
+import 'facts.dart';
 import 'held_book.dart';
 import 'held_catch_up.dart';
 import 'held_title.dart';
@@ -233,8 +234,8 @@ class _Head extends StatelessWidget {
                         tracking: -.32,
                         lines: large ? 4 : 2,
                       ),
-                      text(
-                        detail,
+                      Facts(
+                        facts.detail?.call(w) ?? const [],
                         15,
                         height: 1.25,
                         tracking: -.2,

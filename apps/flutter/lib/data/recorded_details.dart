@@ -6,6 +6,7 @@ import 'discovery.dart';
 abstract final class RecordedDetails {
   static const _place = 'heard:';
 
+  static String hrefOf(int chapter) => '$_place$chapter';
   static int? chapterOf(String? href) =>
       href == null || !href.startsWith(_place)
       ? null
@@ -28,7 +29,7 @@ abstract final class RecordedDetails {
         for (final (i, chapter) in recording.chapters.indexed)
           {
             'index': i,
-            'href': '$_place$i',
+            'href': hrefOf(i),
             'chapter': i + 1,
             'title': chapter.title,
             'length': recording.lengthOf(i) ?? 0,

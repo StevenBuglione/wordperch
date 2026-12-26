@@ -10,6 +10,7 @@ import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/diagnostics/reports.dart';
+import '../data/offline/kept_covers.dart';
 import '../data/offline/storage.dart' show ownerKey;
 import '../data/page_opening.dart';
 import '../data/reader_account.dart';
@@ -32,6 +33,7 @@ import 'devices/approval_watch.dart';
 import 'diagnostics/mark.dart';
 import 'empty_library.dart';
 import 'finish_account.dart';
+import 'front/couch/unreached.dart';
 import 'home_outline.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
@@ -77,6 +79,7 @@ class ReaderApplication extends StatefulWidget {
     this.setupCode,
     this.setupBegun = false,
     this.changeServer,
+    this.signInLost,
     this.perch,
     this.browser = kIsWeb,
     this.opening,
@@ -94,6 +97,7 @@ class ReaderApplication extends StatefulWidget {
   final ValueChanged<Color>? wearPage;
   final bool systemBlur, browser, setupBegun;
   final VoidCallback? changeServer;
+  final bool Function()? signInLost;
   @override
   State<ReaderApplication> createState() => _ReaderApplication();
 }
@@ -219,6 +223,7 @@ class _ReaderApplication extends State<ReaderApplication>
     }
     _belongs(identity?.id);
     if (identity == null) {
+      if (widget.api.isDisplay) await forgetKeptCovers();
       unawaited(const SystemShelf().clear());
       widget.style?.settings.rememberHome(null);
     }
@@ -383,7 +388,15 @@ class _ReaderApplication extends State<ReaderApplication>
   }
 
   Widget? _opening() {
-    if (widget.api.isDisplay || !HomeOutline.fits(context)) return null;
+    if (widget.api.isDisplay) {
+      return Unreached(
+        widget.api,
+        reset,
+        other: widget.changeServer,
+        asking: true,
+      );
+    }
+    if (!HomeOutline.fits(context)) return null;
     final shape = widget.style?.settings.homeShape;
     return shape == null || link.key != 'home'
         ? const OpeningMark()
@@ -508,7 +521,12 @@ class _ReaderApplication extends State<ReaderApplication>
               );
             }
             if (widget.api.isDisplay) {
-              return PairScreen(widget.api, reset, widget.changeServer);
+              return PairScreen(
+                widget.api,
+                reset,
+                widget.changeServer,
+                lost: widget.signInLost?.call() ?? false,
+              );
             }
             routes.root(
               link.key == 'home' ? ReaderLocation.signIn : link.public,
@@ -533,11 +551,18 @@ class _ReaderApplication extends State<ReaderApplication>
               ? PerchWaiting(perch)
               : _opening(),
           failure: (error) => Arrived(
-            child: Notice(
-              humanError(error),
-              retry: reset,
-              alternative: widget.changeServer,
-            ),
+            child: widget.api.isDisplay
+                ? CouchFailure(
+                    widget.api,
+                    error,
+                    reset,
+                    other: widget.changeServer,
+                  )
+                : Notice(
+                    humanError(error),
+                    retry: reset,
+                    alternative: widget.changeServer,
+                  ),
           ),
         ),
       ),

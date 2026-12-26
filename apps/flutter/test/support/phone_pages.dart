@@ -554,7 +554,7 @@ final phonePages = <PhonePage>[
   ),
   PhonePage('Choose a paragraph', (t) async {
     await t.show(PassagePicker(t.api, book: 'test', quote: 'the river'));
-    await t.tap('Chapter 2, The map room');
+    await t.tap('The map room');
   }),
   _tabs('Chats', ['Chats']),
   _tabs('A new chat', ['Chats', 'All chats', 'New chat']),

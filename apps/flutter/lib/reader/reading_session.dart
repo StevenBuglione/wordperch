@@ -31,7 +31,9 @@ import 'chapter_style.dart';
 import 'chapters_near.dart';
 import 'focus/playback.dart';
 import 'focus/turn_stage.dart';
+import 'music/desk.dart' show MusicChapter;
 import 'music/reading_music.dart';
+import 'music/scored_book.dart';
 import 'open_over.dart';
 import 'page_layout.dart';
 import 'pages_beside.dart';
@@ -39,10 +41,11 @@ import 'reading_chapters.dart';
 import 'reading_opening.dart';
 import 'ready_chapter.dart';
 import 'saved_reading.dart';
+import 'steady_place.dart';
 import 'stopped_place.dart';
 import 'words_ahead.dart';
 
-class ReadingSession extends ChangeNotifier {
+class ReadingSession extends ChangeNotifier with ScoredBook {
   ReadingSession(
     this.bookId,
     this.editions,
@@ -167,6 +170,7 @@ class ReadingSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  @override
   final ReadingSettings look;
   ReaderFonts? fonts;
   String? pageFamily;
@@ -245,8 +249,22 @@ class ReadingSession extends ChangeNotifier {
   int section = 0, offset = 0;
   int get wpm => playback.speed;
   bool listening = false;
+  @override
   final speaking = ValueNotifier(false);
+  @override
   ReadingMusic? music;
+  @override
+  String get musicEdition => edition.id;
+  @override
+  List<MusicChapter> get musicChapters => [
+    for (final href in edition.chapters)
+      (
+        href: href,
+        title:
+            sections.where((s) => s['href'] == href).firstOrNull?['title']
+                as String?,
+      ),
+  ];
   VoidCallback? stopVoice;
   final openOver = OpenOver();
   void spoken(int offset) {
@@ -269,12 +287,15 @@ class ReadingSession extends ChangeNotifier {
   bool focus = false, changed = false, _closed = false;
   bool get closed => _closed;
   String text = '';
+  @override
   String get href => edition.chapters[section];
   Timer? _pulse;
-  void recordReading() => _pulse = Timer.periodic(
-    const Duration(seconds: 2),
-    (_) => journal.step(),
-  );
+  SteadyPlace? _steady;
+  void recordReading() {
+    _pulse = Timer.periodic(const Duration(seconds: 2), (_) => journal.step());
+    if (!editions.api.isDisplay) _steady = SteadyPlace(this);
+  }
+
   final turns = TurnStage();
   final holding = ValueNotifier(false);
   final stretch = FocusStretch();
@@ -568,7 +589,18 @@ class ReadingSession extends ChangeNotifier {
   WaitingPlaces? waiting;
   Future<bool> get unsent async => await waiting?.of(bookId) != null;
   late final saving = SavedReading(this);
-  Future<bool> save() => saving.save();
+  Future<bool> save() async {
+    if (await saving.save()) return true;
+    if (editions.api.isDisplay) return false;
+    final there = journal.remote;
+    if (there != null && ahead(there)) {
+      await stopped.lookElsewhere();
+      return false;
+    }
+    journal.acceptRevision();
+    changed = true;
+    return saving.save();
+  }
 
   Future<void> useRemote() async {
     final place = journal.remote;
@@ -587,6 +619,7 @@ class ReadingSession extends ChangeNotifier {
     _beside?.dispose();
     _numbered?.dispose();
     music?.dispose();
+    _steady?.dispose();
     speaking.dispose();
     _pulse?.cancel();
     onFocusBoundary = null;

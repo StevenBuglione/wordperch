@@ -65,6 +65,8 @@ List<String> _lines(WidgetTester tester) => [
     line.data ?? '',
 ];
 
+String _under(WidgetTester tester) => _lines(tester).skip(1).join();
+
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
@@ -75,8 +77,8 @@ void main() {
       final lines = _lines(tester);
       expect(lines.first, tour.book.title);
       expect(
-        lines[1],
-        matches(r'^Chapter 1 · (Last page|(About )?\d+ pages? left)$'),
+        _under(tester),
+        matches(r'^The crossing · (Last page|(About )?\d+ pages? left)$'),
       );
     });
   });
@@ -101,10 +103,8 @@ void main() {
   ) async {
     await _reading(tester, (tour) async {
       await _view(tour, 2);
-      expect(_lines(tester), [
-        tour.book.title,
-        matches(r'^Chapter 1 · \d+ min left$'),
-      ]);
+      expect(_lines(tester).first, tour.book.title);
+      expect(_under(tester), matches(r'^The crossing · \d+ min left$'));
       await tester.tapAt(const Offset(200, 430));
       await tour.settle(20);
       expect(tour.focused.playing, isTrue);
@@ -251,7 +251,7 @@ void main() {
       final heard = tester.getSemantics(
         find.descendant(of: _pill, matching: find.byType(MergeSemantics)).first,
       );
-      expect(heard.label, startsWith('${tour.book.title}, Chapter 1'));
+      expect(heard.label, startsWith('${tour.book.title}, The crossing'));
       final data = heard.getSemanticsData();
       expect(data.flagsCollection.isButton, isTrue);
       expect(data.hasAction(SemanticsAction.tap), isTrue);
@@ -267,7 +267,7 @@ void main() {
   ) async {
     await _reading(tester, (tour) async {
       await _view(tour, 1);
-      expect(_lines(tester), [matches(r'^\d+ min left in chapter$')]);
+      expect(_lines(tester), [matches(r'^\d+ min of listening left$')]);
       await tester.tap(
         find.bySemanticsLabel(RegExp(r'^The River Gate, .*\. Contents$')),
       );

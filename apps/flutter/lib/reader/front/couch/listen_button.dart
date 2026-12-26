@@ -105,7 +105,10 @@ class _ListenButtonState extends State<ListenButton> {
       face: place == null
           ? null
           : HereLine(
-              reads ? HereTime(null, place.share) : place,
+              HereTime(switch (place.time) {
+                final time? when !reads => '$name · $time',
+                _ => null,
+              }, place.share),
               size: 29,
               bar: const Size(54, 7),
               gap: 16,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/discovery.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/named_line.dart';
 import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
@@ -188,9 +189,10 @@ class BookHeading extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (d.mobile && book.percent > 0)
-                text(
-                  d.progressCaption(context, [
-                    ?namedChapter(w, book.chapter, book.chapterTitle),
+                NamedLine(
+                  shortChapter(w, book.chapterSaid, book.chapterTitle) ?? '',
+                  line: (chapter) => d.progressCaption(context, [
+                    if (chapter.isNotEmpty) chapter,
                     ?(book.heard == null
                         ? w.readSoFar(book)
                         : placeStanding(context, book)),

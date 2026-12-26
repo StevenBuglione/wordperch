@@ -6,7 +6,6 @@ import '../../../kit.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../device_style.dart';
 import '../../i18n/language.dart';
-import '../../listen_controller.dart';
 import '../reading_length.dart';
 
 String shortTime(ReaderStrings words, int minutes, {bool brief = false}) =>
@@ -15,11 +14,6 @@ String shortTime(ReaderStrings words, int minutes, {bool brief = false}) =>
     : brief || minutes % 60 == 0 || minutes >= 600
     ? words.couchHoursShort('${(minutes / 60).round()}')
     : words.couchHoursMinutesShort('${minutes ~/ 60}', '${minutes % 60}');
-
-ReadingPace voicePace(BuildContext context) {
-  final rate = StyleScope.of(context)?.settings.rate ?? 1;
-  return ReadingPace.voice((ListenController.wordsAMinute * rate).round());
-}
 
 class HereTime {
   const HereTime(this.time, this.share);
@@ -31,10 +25,11 @@ class HereTime {
     CatalogBook book, {
     int? percent,
     bool brief = false,
+    ReadingPace? told,
   }) {
     final done = percent ?? book.percent;
     if (done <= 0 || done >= 100) return null;
-    final pace = voicePace(context);
+    final pace = told ?? StyleScope.pace(context);
     final minutes = book.heard != null
         ? minutesLeft(context, book)
         : book.estimate
@@ -50,6 +45,17 @@ class HereTime {
       done / 100,
     );
   }
+
+  static HereTime? listening(
+    BuildContext context,
+    CatalogBook book, {
+    int? percent,
+  }) => HereTime.of(
+    context,
+    book,
+    percent: percent,
+    told: ReadingPace.aloud(StyleScope.of(context)?.settings.rate ?? 1),
+  );
 }
 
 class HereLine extends StatelessWidget {

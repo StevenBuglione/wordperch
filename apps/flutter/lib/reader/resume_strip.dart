@@ -7,6 +7,7 @@ import '../data/reading_settings.dart';
 import '../data/remote.dart';
 import '../kit.dart';
 import '../ui/haptics.dart';
+import '../ui/named_line.dart';
 import '../ui/phone_transport.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
@@ -95,7 +96,7 @@ class ResumeStrip extends ShelfPlayer {
           };
     final chapter = aloud
         ? null
-        : namedChapter(w, spot.chapter, spot.chapterTitle);
+        : shortChapter(w, spot.chapterSaid, spot.chapterTitle);
     final pace = aloud
         ? placeStanding(context, book) ?? ''
         : [
@@ -197,7 +198,19 @@ class ResumeStrip extends ShelfPlayer {
                                     ? quiet(pace)
                                     : Row(
                                         children: [
-                                          Flexible(child: quiet(chapter)),
+                                          Flexible(
+                                            child: NamedLine(
+                                              chapter,
+                                              14,
+                                              lines: 1,
+                                              height: 1.16,
+                                              color: GlassSurface.quiet(
+                                                context,
+                                                Tones.of(context).coverCaption,
+                                              ),
+                                              phone: PhoneText.note,
+                                            ),
+                                          ),
                                           if (pace.isNotEmpty)
                                             quiet(' · $pace'),
                                         ],
@@ -254,7 +267,7 @@ class ResumeStrip extends ShelfPlayer {
             ),
             if (on != null && plays)
               PhoneTransport(
-                on.playing ? w.readerPlaybackPause : w.settingsPlay,
+                on.playing ? w.withTvPauseOn(on.name) : w.withTvPlayOn(on.name),
                 on.playing ? TransportMark.pause : TransportMark.play,
                 () => unawaited(_playPause(context, on)),
                 mini: true,
@@ -296,7 +309,17 @@ class ResumeStrip extends ShelfPlayer {
         ),
       ),
     );
-    if (aloud) return GlassSurface.dock(child: row());
+    if (aloud) {
+      return HeldBar(
+        HeldBook.recorded(session, book, pace),
+        inset: 12,
+        row: row(jacket: false),
+        bar: (choices) => GlassSurface.dock(child: row(choices: choices)),
+        lifted: null,
+        open: (_) => play(),
+        choose: choose,
+      );
+    }
     return HeldBar(
       HeldBook.spot(session, spot, StyleScope.pace(context)),
       inset: 12,

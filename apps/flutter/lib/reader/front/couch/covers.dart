@@ -6,7 +6,6 @@ import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
-import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
 import '../parts.dart';
@@ -193,7 +192,7 @@ String? posterLine(
     book,
   ),
   CoverWords.author when book.recorded => readingLength(context, book),
-  CoverWords.author => BookTales.of(session).now(book).aloud(context.words),
+  CoverWords.author => BookTales.of(session).now(book).length(context),
 };
 
 class AllCell extends StatelessWidget {

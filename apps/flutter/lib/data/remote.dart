@@ -134,8 +134,9 @@ class RemoteControl {
   Future<RemoteNow> now(String id) async =>
       RemoteNow(await api.get(Operation.getDevicesIdNow, path: {'id': id}));
 
-  Future<({List<RemoteNow> tvs, String version})> waitForNews({
+  Future<({List<RemoteNow> tvs, String version, String? changed})> waitForNews({
     required String? after,
+    String? known,
     required Duration wait,
     bool input = false,
     Completer<void>? cancellation,
@@ -144,6 +145,7 @@ class RemoteControl {
       Operation.getDevicesNow,
       query: {
         'after': ?after,
+        'known': ?known,
         'wait': '${wait.inSeconds}',
         if (input) 'input': '1',
       },
@@ -156,6 +158,7 @@ class RemoteControl {
         for (final tv in body['devices'] as List) RemoteNow((tv as Map).cast()),
       ],
       version: body['version'] as String,
+      changed: body['changed'] as String?,
     );
   }
 

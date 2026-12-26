@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/cover_shape.dart';
 import '../../kit.dart';
+import '../../ui/couch/button.dart';
 import '../../ui/soft_fall.dart';
 import '../front/cover_faces.dart';
 import '../i18n/language.dart';
@@ -19,17 +20,21 @@ class TvHeardPicture extends StatelessWidget {
     this.book,
     this.jacket, {
     required this.paused,
+    this.onward,
+    this.way,
     super.key,
   });
   final LibrarySession session;
   final HeardBook book;
   final CatalogBook jacket;
   final bool paused;
+  final ({String name, VoidCallback run})? onward;
+  final FocusNode? way;
 
   static const _large = Size(740, 740), _record = Size(648, 648);
   static const _smallBook = 560.0, _smallRecord = 470.0;
   static const _middle = 490.0, _middlePaused = 378.0;
-  static const _apart = 80.0;
+  static const _apart = 80.0, _refused = 760.0;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -52,6 +57,7 @@ class TvHeardPicture extends StatelessWidget {
         child: RepaintBoundary(child: names),
         builder: (context, at, names) {
           final size = Size.lerp(large, small, at)!;
+          final tall = onward == null ? _smallBook : _refused;
           final middle = _middle + (_middlePaused - _middle) * at;
           return Stack(
             children: [
@@ -65,8 +71,8 @@ class TvHeardPicture extends StatelessWidget {
               Positioned(
                 left: TvSide.edge + size.width + _apart,
                 right: TvSide.edge,
-                top: middle - _smallBook / 2,
-                height: _smallBook,
+                top: middle - tall / 2,
+                height: tall,
                 child: names!,
               ),
             ],
@@ -109,6 +115,16 @@ class TvHeardPicture extends StatelessWidget {
             if (book.refused(context.words) ?? book.error case final why?) ...[
               gap(28),
               text(why, 30, height: 1.35, lines: 4),
+            ],
+            if (onward case final onward?) ...[
+              gap(38),
+              CouchButton(
+                onward.name,
+                null,
+                onward.run,
+                first: true,
+                node: way,
+              ),
             ],
           ],
         ),

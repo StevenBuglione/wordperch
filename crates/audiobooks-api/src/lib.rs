@@ -139,10 +139,6 @@ pub struct NewPlace<'a> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[expect(
-    clippy::option_option,
-    reason = "taking a choice back differs from leaving it alone"
-)]
 pub struct NewMusic<'a> {
     pub choice: Option<Option<&'a Choice>>,
     pub chapters: Option<&'a [String]>,

@@ -118,13 +118,13 @@ void main() {
           }
           expect(find.byType(BookDetails), findsOneWidget);
           expect(tour.labels, contains('Chapters'));
-          expect(tour.labels, isNot(contains('Chapter 2')));
+          expect(tour.labels, isNot(contains('The map room')));
           expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
           replies.remove(path);
           await tester.pump(const Duration(seconds: 3));
           await tour.settle();
-          expect(tour.labels, contains('Chapter 2'));
+          expect(tour.labels, contains('The map room'));
           expect(find.byType(CircularProgressIndicator), findsNothing);
         },
         screen: _phone,

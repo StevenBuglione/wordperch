@@ -29,12 +29,16 @@ class TvHeard extends StatefulWidget {
     this.jacket, {
     required this.close,
     required this.leave,
+    required this.goBack,
+    this.instead,
     super.key,
   });
   final LibrarySession session;
   final HeardBook book;
   final CatalogBook jacket;
   final VoidCallback close, leave;
+  final bool Function() goBack;
+  final ValueChanged<CatalogBook>? instead;
 
   @override
   State<TvHeard> createState() => _TvHeardState();
@@ -43,6 +47,7 @@ class TvHeard extends StatefulWidget {
 class _TvHeardState extends State<TvHeard> implements PauseTrack {
   final _desk = PauseDesk();
   final _held = HeldKey();
+  final _way = FocusNode(debugLabel: 'the way on');
   bool _asked = false;
 
   static const _stride = Duration(seconds: 15);
@@ -68,12 +73,15 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
       ..removeListener(_changed)
       ..dispose();
     _held.dispose();
+    _way.dispose();
     super.dispose();
   }
 
   void _changed() {
     if (_desk.quiet && book.canPause) _asked = false;
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    if (book.refusal != null) _offer();
   }
 
   @override
@@ -107,6 +115,21 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
     _asked = false;
     book.toggle();
   }
+
+  void _offer() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      _way.requestFocus();
+    }
+  });
+
+  ({String name, VoidCallback run}) _onward(ReaderStrings words) =>
+      switch ((book.written, widget.instead)) {
+        (final written?, final instead?) => (
+          name: words.listenReadInstead,
+          run: () => instead(written),
+        ),
+        _ => (name: words.composerBackToBook, run: widget.leave),
+      };
 
   void _show() => setState(() => _asked = true);
 
@@ -157,6 +180,7 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
   }
 
   void _back() {
+    if (widget.goBack()) return;
     if (_desk.open && _desk.closes) {
       _asked = false;
       _desk.back();
@@ -225,7 +249,7 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
           if (!gone) _back();
         },
         child: Focus(
-          autofocus: true,
+          autofocus: book.refusal == null,
           onKeyEvent: _key,
           child: Stack(
             fit: StackFit.expand,
@@ -237,6 +261,8 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
                 book,
                 widget.jacket,
                 paused: _shown,
+                onward: book.refusal == null ? null : _onward(context.words),
+                way: _way,
               ),
               if (book.refusal == null)
                 PauseStage(

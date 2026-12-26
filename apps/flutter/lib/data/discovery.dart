@@ -142,7 +142,8 @@ class Details {
   late final List<Json> chapters = switch (printed) {
     null => [
       for (final one in sections)
-        if (one['chapter'] != null) one,
+        if (one['chapter'] case final int counted)
+          {...one, 'chapter': saidNumber(counted, one['title'] as String?)},
     ],
     final printed => [
       for (final chapter in printed.all) _row(printed, chapter),
@@ -150,7 +151,7 @@ class Details {
   };
 
   late final int current = switch (printed) {
-    null => chapters.indexWhere((one) => one['chapter'] == book.chapter),
+    null => _filed,
     _ when book.percent <= 0 => -1,
     final printed => switch (printed.named(
       book.chapterTitle ?? '',
@@ -160,6 +161,14 @@ class Details {
       _ => printed.all.indexWhere((one) => one.holds(_reached(printed))),
     },
   };
+
+  int get _filed {
+    final here = sections
+        .where((one) => one['chapter'] != null)
+        .where((one) => one['chapter'] == book.chapter)
+        .firstOrNull;
+    return chapters.indexWhere((one) => one['href'] == here?['href']);
+  }
 
   double get currentShare => switch (printed) {
     final printed? when current >= 0 => printed.shareRead(

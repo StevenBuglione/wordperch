@@ -9,9 +9,9 @@ import '../../../ui/couch/big_letter.dart';
 import '../../../ui/couch/grid.dart';
 import '../../../ui/couch/side_list.dart';
 import '../../collection_page.dart' show showGroup;
-import '../../components.dart';
 import '../../library_session.dart';
 import '../../looks_again.dart';
+import '../../rereads.dart';
 import '../../search/results_model.dart';
 import '../../shelves.dart';
 import '../covers_once_still.dart';
@@ -23,6 +23,7 @@ import 'library_views.dart';
 import 'look.dart';
 import 'missed_shelf.dart';
 import 'shelved_grid.dart';
+import 'unreached.dart';
 
 class CouchLibrary extends StatefulWidget {
   const CouchLibrary(this.session, this.open, {required this.find, super.key});
@@ -34,7 +35,18 @@ class CouchLibrary extends StatefulWidget {
   State<CouchLibrary> createState() => _CouchLibraryState();
 }
 
-class _CouchLibraryState extends State<CouchLibrary> {
+class _CouchLibraryState extends State<CouchLibrary>
+    with Rereads<CouchLibrary> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() {
+    unawaited(_load());
+    for (final feed in _feeds.values) {
+      feed.seen();
+    }
+  }
+
   static const _list = 360.0, _pill = 50.0;
 
   final _feeds = <LibraryView, BookFeed>{};
@@ -53,13 +65,11 @@ class _CouchLibraryState extends State<CouchLibrary> {
   @override
   void initState() {
     super.initState();
-    session.addListener(_load);
     unawaited(_load());
   }
 
   @override
   void dispose() {
-    session.removeListener(_load);
     _handle.dispose();
     _again.dispose();
     for (final feed in _feeds.values) {
@@ -143,6 +153,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
 
   Widget _grid(LibraryContents contents) => switch (_view) {
     _ when _empty(contents) => MissedShelf(
+      session.api,
       contents.missed(_view),
       _retries(_load),
       node: _again,
@@ -157,12 +168,13 @@ class _CouchLibraryState extends State<CouchLibrary> {
     ),
     _ => FeedShelf(
       session,
-      _feeds[_view] ??= LibraryContents.feed(session, _view),
+      _feeds[_view] ??= LibraryContents.feed(session, _view)
+        ..hidden = (() => !inView),
       widget.open,
       memory: _view,
       handle: _handle,
       missed: (problem, retry) =>
-          MissedShelf(problem, _retries(retry), node: _again),
+          MissedShelf(session.api, problem, _retries(retry), node: _again),
     ),
   };
 
@@ -181,7 +193,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
     if (contents == null) {
       return _problem == null
           ? const CouchWaiting()
-          : Center(child: Notice(humanError(_problem!), retry: _load));
+          : CouchFailure(session.api, _problem!, _load);
     }
     final shelf = contents.shelf;
     return LooksAgain(

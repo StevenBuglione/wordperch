@@ -57,6 +57,7 @@ import 'library_session.dart';
 import 'listening/heard_book.dart';
 import 'listening/heard_door.dart';
 import 'listening/play_book.dart';
+import 'listening/recorded_book.dart';
 import 'listening_dock.dart';
 import 'live/call_strip.dart';
 import 'lock/scope.dart';
@@ -568,6 +569,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void initState() {
     super.initState();
     session.readingSpot.addListener(changedSpot);
+    session.elsewhere.watch();
+    session.api.onChanged = session.elsewhere.made;
+    _back = AppLifecycleListener(
+      onHide: session.elsewhere.left,
+      onShow: () => unawaited(session.elsewhere.returned()),
+    );
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
     session.resumePending((message) {
@@ -627,6 +634,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.takeHanded = (tv) =>
         unawaited(openHanded(context, session, tv, notesDoors()));
     session.playRecording = (book) => unawaited(playRecording(book));
+    session.aboutRecording = (id) {
+      final now = session.heard.value;
+      if (now is! RecordedBook || now.id != id) return;
+      if (now.shelved case final book?) open(book);
+    };
     session.catchUpOn = (book) => unawaited(catchUp(book));
     session.keepDocked = (book) async {
       final player = listening.item?.voice;
@@ -641,7 +653,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         openOnTv,
         shows: widget.reader.canAsk && !session.offline,
         goHome: () => unawaited(homeOnTv()),
-      )..start();
+      );
+      tv
+        ..known = (() => session.elsewhere.marks.known)
+        ..changed = session.elsewhere.heard
+        ..start();
       guests = GuestHost(
         session,
         tv.guest,
@@ -661,6 +677,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
   }
 
+  late final AppLifecycleListener _back;
   TvTypeHint? typeHint;
   GuestHost? guests;
   final used = {Destination.home};
@@ -668,6 +685,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   void dispose() {
     if (!session.api.isDisplay) const SystemShelf().stop();
+    _back.dispose();
     homeScroll.dispose();
     search.dispose();
     resume.dispose();
@@ -748,18 +766,26 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         (frame) => item.heard
             ? playRecording(item.player, dock: key, lifted: frame)
             : read(item.book, null, null, true, null, key, frame),
-        choose: (move) => item.heard
-            ? unawaited(
-                playRecording(
-                  item.player,
-                  dock: key,
-                  contents: move == HeldMove.contents,
-                ),
-              )
-            : held(move, item.book, key, listening: item.voice!.r),
+        choose: (move) => switch (item.voice) {
+          final voice? => held(move, item.book, key, listening: voice.r),
+          null => heldRecording(move, item.player, key),
+        },
         key: key,
         collapse: collapse,
       );
+
+  void heldRecording(HeldMove move, HeardBook book, GlobalKey? dock) {
+    switch (move) {
+      case HeldMove.tv:
+        withTv();
+      case HeldMove.about:
+        session.aboutRecording?.call(book.id);
+      case _:
+        unawaited(
+          playRecording(book, dock: dock, contents: move == HeldMove.contents),
+        );
+    }
+  }
 
   void held(
     HeldMove move,
@@ -984,7 +1010,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
     final from = same ? _boundsOf(dock) : null;
     atBook = true;
-    await door.show(
+    final instead = await door.show(
       context,
       book,
       from: from,
@@ -992,7 +1018,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       contents: contents,
     );
     atBook = false;
-    if (mounted) session.refresh();
+    if (!mounted) return;
+    session.refresh();
+    if (instead != null) await read(instead);
   }
 
   Future<void> read(
@@ -1123,6 +1151,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
     final reading = session.tv?.current;
     if (reading == null) {
+      if (way == ReadingWay.listen) return unawaited(hear(book));
       session.readFrom?.call(book, way: HeldMove.of(way));
       return;
     }
@@ -1132,7 +1161,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         _ => route.isFirst,
       },
     );
-    if (way != null) session.onTv.once(id, (tv) => tv.setMode(way));
+    if (way != null) session.onTv.once(id, (tv) => tv.turnTo(way));
     await reading.openAnother?.call(book);
   }
 
@@ -1189,6 +1218,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       selected = next;
       used.add(next);
     });
+    session.elsewhere.turned();
   }
 
   Widget settings({String? initial}) => ReaderSettings(
@@ -1608,7 +1638,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           select: selectTab,
           find: findBooks,
           step: couchStep,
-          name: widget.reader.name,
           profile: () => unawaited(profile()),
           settings: () => unawaited(couchSettings()),
           activity: activity,

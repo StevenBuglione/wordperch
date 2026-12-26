@@ -27,10 +27,12 @@ server = [
   "tests/integration/wasm_library.py",
 ]
 
-# Scripts that open the gate's web reader in Chromium, where the gate's Git clone is. A builder has no browser.
+# Scripts that open the gate's web reader, or run the Flutter tests for a browser, in Chromium, where the gate's Git clone
+# is. A builder has no browser.
 browser = [
   "tests/integration/reader_javascript.py",
   "tests/integration/reader_firefox_canvas.py",
+  "tests/integration/flutter_browser.py",
 ]
 
 # Tests that another part of the gate runs.
@@ -61,6 +63,10 @@ files = ["tests/integration/conformance.py"]
 [[elsewhere]]
 by = "flutter test in tools/dev/flutter-review check"
 files = ["apps/flutter/test/**"]
+
+[[elsewhere]]
+by = "tests/integration/flutter_browser.py, in tools/dev/test-files run --browser"
+files = ["apps/flutter/test/browser/**"]
 
 # Files in tests/integration that check nothing themselves.
 [[helper]]

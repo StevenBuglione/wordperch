@@ -273,6 +273,9 @@ class TvControls extends ChangeNotifier {
     next == ReadingWay.listen ? r.listen() : r.mode(next == ReadingWay.focus);
   }
 
+  void turnTo(ReadingWay next) =>
+      next == ReadingWay.listen ? startListening() : setMode(next);
+
   void swap({required bool goesOn}) {
     if (r.original) return;
     if (way == ReadingWay.listen) {

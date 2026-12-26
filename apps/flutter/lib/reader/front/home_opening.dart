@@ -8,6 +8,7 @@ import '../../data/reading_settings.dart';
 import '../../data/recorded_copy.dart';
 import '../../domain/cover_shape.dart';
 import '../../kit.dart';
+import '../../ui/named_line.dart';
 import '../../ui/text_ruler.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
@@ -21,6 +22,7 @@ import '../reading_spot.dart';
 import '../shelves.dart';
 import 'author_page.dart';
 import 'cover_faces.dart';
+import 'held_by_tv.dart';
 import 'parts.dart';
 import 'reading_button.dart';
 import 'reading_length.dart';
@@ -53,14 +55,13 @@ class HomeOpening extends StatelessWidget {
   static List<String> standing(
     BuildContext context,
     CatalogBook book,
-    ReadingSpot? saved, {
-    String? Function(int? chapter, String? title)? named,
-  }) {
+    ReadingSpot? saved,
+  ) {
     final words = context.words;
     if (book.recording case RecordedCopy(latest: true)) {
       return [?placeStanding(context, book)];
     }
-    final chapter = saved == null ? book.chapter : saved.chapter;
+    final chapter = saved == null ? book.chapterSaid : saved.chapterSaid;
     final percent = saved?.percent ?? book.percent;
     if (percent <= 0 && saved == null) {
       return [?book.author, ?readingLength(context, book)];
@@ -83,23 +84,28 @@ class HomeOpening extends StatelessWidget {
     };
     final title = saved == null ? book.chapterTitle : saved.chapterTitle;
     return [
-      ?(named ?? (number, title) => shortChapter(words, number, title))(
-        chapter,
-        title,
-      ),
+      ?shortChapter(words, chapter, title),
       _toGo(context, left) ??
           (guessed ? words.readSoFar(book) : words.libraryPercentRead(percent)),
     ];
   }
 
   static String _together(BuildContext context, List<String> parts) {
-    final line = parts.join('  ·  '), ruler = TextRuler(context);
-    double tall(String words) => ruler.height(
-      words,
-      PhoneText.body.size,
-      room: MediaQuery.sizeOf(context).width - 66,
-      tracking: -.35,
-    );
+    final ruler = TextRuler(context);
+    final room = MediaQuery.sizeOf(context).width - 66;
+    if (parts.length > 1) {
+      final name = nameWithin(
+        context,
+        parts.first,
+        PhoneText.body.size,
+        room: room,
+        tracking: -.35,
+      );
+      parts = [name, ...parts.skip(1)];
+    }
+    final line = parts.join('  ·  ');
+    double tall(String words) =>
+        ruler.height(words, PhoneText.body.size, room: room, tracking: -.35);
     final fits = tall(line) <= tall('A');
     ruler.dispose();
     return fits ? line : parts.join('\n');
@@ -136,14 +142,20 @@ class HomeOpening extends StatelessWidget {
             ),
           ),
         ),
-        ValueListenableBuilder(
-          valueListenable: session.readingSpot,
-          builder: (context, spot, _) {
+        ListenableBuilder(
+          listenable: Listenable.merge([session.readingSpot, session.tvOffer]),
+          builder: (context, _) {
+            final spot = session.readingSpot.value;
+            final tv = session.tvOffer.holding(book.id);
             final saved = spot?.book.id == book.id ? spot : null;
-            final said = _together(context, standing(context, book, saved));
-            final share = saved == null ? book.share : saved.share;
+            final said = tv == null
+                ? _together(context, standing(context, book, saved))
+                : '';
+            final share =
+                tv?.percent ?? (saved == null ? book.share : saved.share);
             return Column(
               children: [
+                if (tv != null) ...[gap(5), OnTheTv(tv)],
                 if (said.isNotEmpty) ...[
                   gap(5),
                   Padding(
@@ -175,7 +187,9 @@ class HomeOpening extends StatelessWidget {
                             ResumeWatch(
                               session,
                               book.id,
-                              child: _Ways(session, book, run, listen),
+                              child: tv == null
+                                  ? _Ways(session, book, run, listen)
+                                  : TakeOver(session, tv),
                             ),
                         ],
                       ),

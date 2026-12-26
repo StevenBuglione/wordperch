@@ -6,14 +6,18 @@ import 'package:flutter/widgets.dart';
 import '../../data/api.dart' show ApiFailure;
 import '../../data/api/models.g.dart';
 import '../../data/audiobooks.dart';
+import '../../data/catalog.dart';
 import '../../data/reading_settings.dart';
+import '../../data/recorded_details.dart';
 import '../../domain/narration.dart';
 import '../../domain/recording.dart';
 import '../../speech/music_output.dart';
 import '../../speech/native_music.dart'
     if (dart.library.js_interop) '../../speech/web_music.dart';
 import '../components.dart';
+import '../music/desk.dart' show MusicChapter;
 import '../music/reading_music.dart';
+import '../music/scored_book.dart';
 import '../now_playing.dart';
 import '../voice/sound_floor.dart';
 import 'heard_book.dart';
@@ -21,17 +25,22 @@ import 'recorded_facts.dart';
 import 'recorded_outside.dart';
 
 class RecordedBook extends ChangeNotifier
-    with HeardBook, RecordedFacts
+    with HeardBook, RecordedFacts, ScoredBook
     implements Speaks {
-  RecordedBook(this.shelf, this.book, this.look, {MusicOutput? output})
-    : output = output ?? makeMusicOutput(),
-      recording = recordingOf(book),
-      _journal = AudiobookJournal(
-        shelf,
-        book.audiobook.id,
-        book.version,
-        book.audiobook.place,
-      ) {
+  RecordedBook(
+    this.shelf,
+    this.book,
+    this.look, {
+    MusicOutput? output,
+    this.shelved,
+  }) : output = output ?? makeMusicOutput(),
+       recording = recordingOf(book),
+       _journal = AudiobookJournal(
+         shelf,
+         book.audiobook.id,
+         book.version,
+         book.audiobook.place,
+       ) {
     this.output
       ..onSignal = _signal
       ..onPlace = _place;
@@ -44,8 +53,14 @@ class RecordedBook extends ChangeNotifier
     String id,
     ReadingSettings look, {
     MusicOutput? output,
-  }) async =>
-      RecordedBook(shelf, await shelf.details(id), look, output: output);
+    CatalogBook? shelved,
+  }) async => RecordedBook(
+    shelf,
+    await shelf.details(id),
+    look,
+    output: output,
+    shelved: shelved,
+  );
 
   static const _back = 15, _forward = 30;
   static const recordedRates = [.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0];
@@ -55,7 +70,14 @@ class RecordedBook extends ChangeNotifier
   static const _landing = Duration(seconds: 3);
 
   final AudiobookShelf shelf;
+  @override
   final ReadingSettings look;
+  final CatalogBook? shelved;
+  @override
+  CatalogBook? get written => switch (shelved?.recording) {
+    final copy? when !copy.alone => shelved,
+    _ => null,
+  };
   final MusicOutput output;
   final AudiobookJournal _journal;
   late final AppLifecycleListener _life;
@@ -66,7 +88,7 @@ class RecordedBook extends ChangeNotifier
   @override
   RecordedPlace get here => _at;
   late RecordedPlace _at;
-  RecordedPlace? _kept;
+  RecordedPlace? _kept, _left;
   int? _loaded, _loading, _aim;
   int _turn = 0, _moves = 0;
   bool _on = false, _ended = false, _interrupted = false, _closed = false;
@@ -92,7 +114,20 @@ class RecordedBook extends ChangeNotifier
   @override
   String? error;
   @override
-  ReadingMusic? get music => null;
+  ReadingMusic? music;
+  @override
+  final speaking = ValueNotifier(false);
+  @override
+  String get musicEdition => id;
+  @override
+  List<MusicChapter> get musicChapters => [
+    for (final (i, chapter) in recording.chapters.indexed)
+      (href: RecordedDetails.hrefOf(i), title: chapter.title),
+  ];
+  @override
+  String get href => RecordedDetails.hrefOf(chapterHere ?? 0);
+  @override
+  bool get showsItself => _outside.shows;
 
   @override
   Object get stretch => (_journal.version, chapterHere, chapterEnd);
@@ -165,7 +200,7 @@ class RecordedBook extends ChangeNotifier
     }
     _interrupted = false;
     error = null;
-    _on = true;
+    _on = speaking.value = true;
     _saving ??= Timer.periodic(saveEvery, (_) => unawaited(_keep()));
     _await();
     if (_loaded == _at.part) {
@@ -186,7 +221,7 @@ class RecordedBook extends ChangeNotifier
   }
 
   void _rest() {
-    _on = _interrupted = false;
+    _on = _interrupted = speaking.value = false;
     _saving?.cancel();
     _saving = null;
     _stop?.cancel();
@@ -348,14 +383,26 @@ class RecordedBook extends ChangeNotifier
         _interrupted = true;
       case MusicSignal.resumed:
         if (_interrupted) toggle();
-      case MusicSignal.unplugged || MusicSignal.pause:
+      case MusicSignal.unplugged:
         pause();
+      case MusicSignal.pause:
+        _answer(plays: false);
       case MusicSignal.play:
-        if (!_on) toggle();
+        _answer(plays: true);
       case MusicSignal.toggle:
-        toggle();
+        _answer(plays: !_on);
       case MusicSignal.next || MusicSignal.waiting || MusicSignal.sounding:
         return;
+    }
+  }
+
+  void _answer({required bool plays}) {
+    if (plays) {
+      music?.carryOn();
+      if (!_on) toggle();
+    } else {
+      music?.rest();
+      pause();
     }
   }
 
@@ -403,6 +450,11 @@ class RecordedBook extends ChangeNotifier
     final there? => (
       device: there.savedBy,
       at: DateTime.fromMillisecondsSinceEpoch(there.savedAt * 1000),
+      chapter: recording.chapterAt(AudiobookJournal.at(there)),
+      gone: switch (there.heardMs) {
+        final heard? => Duration(milliseconds: heard),
+        null => null,
+      },
     ),
     null => null,
   };
@@ -413,13 +465,24 @@ class RecordedBook extends ChangeNotifier
     try {
       final now = await shelf.details(id);
       if (_closed) return;
+      final left = now.version == _journal.version ? _at : null;
       _take(now);
       _return();
+      _left = left;
     } on ApiFailure catch (failure) {
       if (_closed) return;
       error = humanError(failure);
     }
     _notify();
+  }
+
+  @override
+  Future<void> goBack() async {
+    final left = _left;
+    if (left == null) return;
+    _left = null;
+    _go(left);
+    await _keep();
   }
 
   @override
@@ -434,6 +497,7 @@ class RecordedBook extends ChangeNotifier
   void _take(AudiobookDetails now) {
     book = now;
     recording = recordingOf(now);
+    _left = null;
     _journal.version = now.version;
   }
 
@@ -542,12 +606,14 @@ class RecordedBook extends ChangeNotifier
     _rest();
     unawaited(_keep());
     _closed = true;
+    music?.dispose();
     SoundFloor.shared.leave(this);
     _timer?.cancel();
     _landed?.cancel();
     _outside.dispose();
     _life.dispose();
     output.dispose();
+    speaking.dispose();
     super.dispose();
   }
 }

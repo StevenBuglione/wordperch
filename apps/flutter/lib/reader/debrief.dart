@@ -126,7 +126,11 @@ class _Debrief extends State<Debrief> {
   String _name() => widget.chapter.name(context.words);
 
   String question(Json item) {
-    final who = (item['names'] as List? ?? []).take(3).join(' and ');
+    final names = (item['names'] as List? ?? []).take(3).toList();
+    final who = [
+      if (names.length > 1) names.take(names.length - 1).join(', '),
+      ?names.lastOrNull,
+    ].join(' and ');
     if (who.isNotEmpty) {
       return "What's happening with $who in ${_name()}?";
     }
@@ -156,7 +160,7 @@ class _Debrief extends State<Debrief> {
           text(item['title'] as String, tv ? 22 : 15, lines: 2, bold: true),
           gap(short ? 6 : 12),
           text(
-            item['quote'] as String,
+            (item['shown'] ?? item['quote']) as String,
             tv
                 ? 28
                 : displayOf(context).mobile

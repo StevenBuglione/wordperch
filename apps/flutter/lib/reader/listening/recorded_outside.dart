@@ -16,6 +16,8 @@ class RecordedOutside {
   bool _started = false, _closed = false;
   static const _coverSize = 600;
 
+  bool get shows => _started && (_words != null || _surface != null);
+
   void open(NowPlaying Function() surface, MusicWords words) {
     if (NowPlaying.supported) {
       _surface ??= surface();

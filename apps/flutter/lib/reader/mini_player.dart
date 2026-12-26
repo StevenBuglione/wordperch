@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/named_line.dart';
 import '../ui/phone_transport.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -188,20 +189,22 @@ class MiniPlayer extends ShelfPlayer {
                                 if (MediaQuery.textScalerOf(context).scale(1) <
                                     1.35)
                                   Flexible(
-                                    child: text(
-                                      p.chapterIn(w) ?? p.bookLeft(w) ?? '',
+                                    child: NamedLine(
+                                      p.shortIn(w) ?? p.bookLeft(w) ?? '',
                                       tv
                                           ? 19
                                           : d.short
                                           ? 13
                                           : portrait
-                                          ? 17 - collapse
+                                          ? 14
                                           : 15,
-                                      height: portrait ? 1.15 : 1.26,
+                                      height: portrait ? 1.16 : 1.26,
                                       lines: 1,
-                                      tracking: portrait ? -.35 : 0,
                                       color: portrait
-                                          ? Tones.of(context).ink
+                                          ? GlassSurface.quiet(
+                                              context,
+                                              Tones.of(context).coverCaption,
+                                            )
                                           : muted,
                                     ),
                                   ),

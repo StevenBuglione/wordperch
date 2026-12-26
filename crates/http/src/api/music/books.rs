@@ -64,11 +64,7 @@ async fn kept<S: Services>(
     .await
 }
 
-async fn answer<S: Services>(
-    api: &Arc<Api<S>>,
-    reader: &Reader,
-    chosen: Chosen,
-) -> Result<Response, Stop> {
+async fn answer<S: Services>(api: &Arc<Api<S>>, reader: &Reader, chosen: Chosen) -> Result<Response, Stop> {
     let sources = everyone(api, &reader.grant.id).await?;
     let chapters = chosen.chapters.into_iter().map(|(href, choice)| ChapterMusic {
         href,

@@ -1,6 +1,6 @@
-import '../../domain/aloud_time.dart';
 import '../../domain/chapter_span.dart';
 import '../../domain/narration.dart';
+import '../../domain/reading_pace.dart';
 import '../chapter_name.dart';
 import '../i18n/language.dart';
 import '../music/reading_music.dart';
@@ -11,7 +11,7 @@ mixin SpokenBook on HeardBook {
   ReadingSession get r;
   NarrationTrack get track;
 
-  static const wordsAMinute = AloudTime.wordsAMinute;
+  static const wordsAMinute = ReadingPace.voice;
 
   @override
   String get id => r.book?.id ?? '';
@@ -21,6 +21,8 @@ mixin SpokenBook on HeardBook {
   String? get author => r.book?.author;
   @override
   String? chapterIn(ReaderStrings words) => chapterLine(words, r);
+  @override
+  String? shortIn(ReaderStrings words) => chapterShort(words, r);
   @override
   ReadingMusic? get music => r.music;
   @override
@@ -44,7 +46,7 @@ mixin SpokenBook on HeardBook {
   double get position => span.share(r.section, track.word(r.offset));
   double get chapterMinutes =>
       (span.total - wordsHeard) / (wordsAMinute * rate);
-  int get minutesLeft => chapterMinutes.round();
+  int get minutesLeft => ReadingPace.told(chapterMinutes);
 
   static Duration _time(int words) => Duration(
     microseconds: (words * Duration.microsecondsPerMinute / wordsAMinute)

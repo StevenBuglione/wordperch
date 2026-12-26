@@ -4439,6 +4439,7 @@ enum AiTaskEventType {
   reasoning('reasoning'),
   tool('tool'),
   ping('ping'),
+  changed('changed'),
   thread('thread'),
   message('message'),
   space('space'),
@@ -4486,6 +4487,7 @@ final class AiTaskEvent {
     this.page,
     this.revision,
     this.change,
+    this.mark,
   });
 
   factory AiTaskEvent.fromJson(Json json) => AiTaskEvent(
@@ -4503,6 +4505,7 @@ final class AiTaskEvent {
     page: switch (json['page']) { null => null, final v => v as String },
     revision: switch (json['revision']) { null => null, final v => (v as num).toInt() },
     change: switch (json['change']) { null => null, final v => v as String },
+    mark: switch (json['mark']) { null => null, final v => v as String },
   );
 
   final AiTaskEventType type;
@@ -4519,6 +4522,7 @@ final class AiTaskEvent {
   final String? page;
   final int? revision;
   final String? change;
+  final String? mark;
 
   Json toJson() => {
     'type': type.toJson(),
@@ -4535,6 +4539,7 @@ final class AiTaskEvent {
     if (page != null) 'page': page!,
     if (revision != null) 'revision': revision!,
     if (change != null) 'change': change!,
+    if (mark != null) 'mark': mark!,
   };
 }
 
@@ -9121,6 +9126,7 @@ final class DebriefMoment {
     required this.kind,
     required this.title,
     required this.quote,
+    this.shown,
     required this.href,
     required this.start,
     required this.end,
@@ -9131,6 +9137,7 @@ final class DebriefMoment {
     kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
     quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
+    shown: switch (json['shown']) { null => null, final v => v as String },
     href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
     start: switch (json['start']) { final v? => (v as num).toInt(), _ => throw const FormatException('start') },
     end: switch (json['end']) { final v? => (v as num).toInt(), _ => throw const FormatException('end') },
@@ -9140,6 +9147,7 @@ final class DebriefMoment {
   final String kind;
   final String title;
   final String quote;
+  final String? shown;
   final String href;
   final int start;
   final int end;
@@ -9149,6 +9157,7 @@ final class DebriefMoment {
     'kind': kind,
     'title': title,
     'quote': quote,
+    if (shown != null) 'shown': shown!,
     'href': href,
     'start': start,
     'end': end,
@@ -10141,22 +10150,26 @@ final class DisplayWaiting {
     required this.commands,
     required this.server,
     this.takes,
+    this.changed,
   });
 
   factory DisplayWaiting.fromJson(Json json) => DisplayWaiting(
     commands: switch (json['commands']) { final v? => [for (final e in v as List) RemoteCommand.fromJson(e as Json)], _ => throw const FormatException('commands') },
     server: switch (json['server']) { final v? => v as String, _ => throw const FormatException('server') },
     takes: switch (json['takes']) { null => null, final v => [for (final e in v as List) e as String] },
+    changed: switch (json['changed']) { null => null, final v => v as String },
   );
 
   final List<RemoteCommand> commands;
   final String server;
   final List<String>? takes;
+  final String? changed;
 
   Json toJson() => {
     'commands': [for (final e in commands) e.toJson()],
     'server': server,
     if (takes != null) 'takes': takes!,
+    if (changed != null) 'changed': changed!,
   };
 }
 
@@ -19882,19 +19895,23 @@ final class RemoteScreens {
   const RemoteScreens({
     required this.version,
     required this.devices,
+    this.changed,
   });
 
   factory RemoteScreens.fromJson(Json json) => RemoteScreens(
     version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
     devices: switch (json['devices']) { final v? => [for (final e in v as List) RemoteScreen.fromJson(e as Json)], _ => throw const FormatException('devices') },
+    changed: switch (json['changed']) { null => null, final v => v as String },
   );
 
   final String version;
   final List<RemoteScreen> devices;
+  final String? changed;
 
   Json toJson() => {
     'version': version,
     'devices': [for (final e in devices) e.toJson()],
+    if (changed != null) 'changed': changed!,
   };
 }
 

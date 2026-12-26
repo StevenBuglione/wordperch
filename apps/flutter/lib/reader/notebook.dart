@@ -23,6 +23,7 @@ import 'notes/hold.dart';
 import 'notes/suggestion_preview.dart';
 import 'notes/toolbar.dart';
 import 'notes/workspace.dart';
+import 'rereads.dart';
 import 'shelves.dart';
 
 class NotebookPage extends StatefulWidget {
@@ -50,7 +51,15 @@ class NotebookPage extends StatefulWidget {
 }
 
 class NotebookPageState extends State<NotebookPage>
-    with NotesChoosing<NotebookPage>, NotesErrands<NotebookPage> {
+    with
+        NotesChoosing<NotebookPage>,
+        NotesErrands<NotebookPage>,
+        Rereads<NotebookPage> {
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => refresh();
+
   @override
   late final index = NotebookIndex(widget.session.notebook);
   @override
@@ -93,7 +102,6 @@ class NotebookPageState extends State<NotebookPage>
   @override
   void initState() {
     super.initState();
-    widget.session.addListener(refresh);
     FocusManager.instance.addEarlyKeyEventHandler(_shortcut);
     unawaited(index.restorePins());
     index.reset();
@@ -103,7 +111,6 @@ class NotebookPageState extends State<NotebookPage>
   @override
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_shortcut);
-    widget.session.removeListener(refresh);
     index.dispose();
     find.dispose();
     search.dispose();

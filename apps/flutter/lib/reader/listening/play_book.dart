@@ -8,6 +8,8 @@ import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../lock/scope.dart';
+import '../music/reading_music.dart';
 import '../now_playing.dart';
 import 'heard_book.dart';
 import 'recorded_book.dart';
@@ -27,7 +29,16 @@ Future<void> playBook(
   final copy = book.recording, door = session.playRecording;
   final look = StyleScope.of(context)?.settings;
   if (copy == null || door == null || look == null) return;
-  final words = context.words;
+  final words = context.words, display = displayOf(context);
+  final outside = (
+    next: words.musicNext,
+    play: words.musicPlay,
+    pause: words.musicPause,
+    heading: words.musicTitle,
+  );
+  final accompany = display.mobile || display.couch;
+  final screenReader = MediaQuery.accessibleNavigationOf(context);
+  final unlocked = AppLockScope.of(context)?.whenOpen;
   final playing = heardNow(session, book);
   if (playing != null) {
     door(playing);
@@ -39,6 +50,7 @@ Future<void> playBook(
       AudiobookShelf(session.api, session.reader.id),
       copy.id,
       look,
+      shelved: book,
     );
   } on Object catch (error) {
     if (context.mounted) toast(context, humanError(error));
@@ -51,13 +63,18 @@ Future<void> playBook(
       () => opened.chapterIn(words) ?? opened.title,
       () => opened.cover(_artwork),
     ),
-    (
-      next: words.musicNext,
-      play: words.musicPlay,
-      pause: words.musicPause,
-      heading: words.musicTitle,
-    ),
+    outside,
   );
+  if (accompany && !session.offline) {
+    ReadingMusic(
+      session,
+      opened,
+      opened.id,
+      words: outside,
+      screenReader: screenReader,
+      unlocked: unlocked,
+    );
+  }
   door(opened);
   await _begin(opened, chapter);
 }

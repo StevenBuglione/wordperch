@@ -56,8 +56,8 @@ void main() {
         ],
         [
           'Opening pages',
-          'Chapter 1, The Tern',
-          'Chapter 1, The Tern, continued',
+          'The Tern',
+          'The Tern, continued',
           'Chapter 2',
           'Chapter 3',
           'Chapter 3, continued',
@@ -134,7 +134,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Chapter 1, The Tern  →  Chapter 2'), findsOneWidget);
+      expect(find.text('The Tern  →  Chapter 2'), findsOneWidget);
     });
   });
 
@@ -158,10 +158,13 @@ void main() {
         final strip = find.byType(ResumeStrip);
         final named = find.descendant(
           of: strip,
-          matching: find.text('Chapter 12, $name'),
+          matching: find.textContaining('The Keeper Who'),
         );
         final share = find.descendant(of: strip, matching: find.text(' · 41%'));
         expect(named, findsOneWidget);
+        final said = tester.widget<Text>(named).data!;
+        expect(said, endsWith('…'));
+        expect(name, startsWith('${said.replaceAll('…', '')} '));
         final read = tester.renderObject<RenderParagraph>(
           find.descendant(of: share, matching: find.byType(RichText)),
         );

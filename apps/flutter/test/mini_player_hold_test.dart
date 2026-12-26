@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/contents/sheet.dart';
 import 'package:wordperch_playground/reader/details.dart';
@@ -37,13 +40,15 @@ void main() {
     WidgetTester tester,
     Future<void> Function(PhoneTour tour) body, {
     double textScale = 1,
-  }) => evening(tester, textScale: textScale, (evening) async {
-    await tester.binding.handlePopRoute();
-    await evening.tour.settle(20);
-    await evening.tour.tap('Library');
-    await evening.tour.settle(24);
-    await body(evening.tour);
-  });
+    Map<String, Object> replies = const {},
+  }) =>
+      evening(tester, textScale: textScale, replies: replies, (evening) async {
+        await tester.binding.handlePopRoute();
+        await evening.tour.settle(20);
+        await evening.tour.tap('Library');
+        await evening.tour.settle(24);
+        await body(evening.tour);
+      });
 
   testWidgets(
     'the bar counts down only a part with a name',
@@ -54,10 +59,49 @@ void main() {
         bar.session,
         bar.item,
       ).told(const ReaderStrings('en')).single;
-      expect(told(), matches(r'^Chapter 1.* · .+$'));
+      expect(told(), matches(r'^The crossing · .+$'));
       unnamePart(bar.item.voice!.r);
       expect(told(), isEmpty);
     }),
+  );
+
+  testWidgets(
+    'with a TV on, the bar of the book being heard offers it',
+    (tester) => parked(
+      tester,
+      replies: {
+        'GET devices/now': () => http.Response(
+          jsonEncode({
+            'version': 'v-1',
+            'devices': [
+              {
+                'deviceId': 'den',
+                'device': 'Den TV',
+                'live': true,
+                'mode': 'focus',
+                'bookId': '1',
+                'title': 'Salt Roads',
+                'playing': true,
+                'can': ['open', 'show', 'key'],
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      },
+      (tour) async {
+        await (await hold(tour)).up();
+        await tour.settle(4);
+        for (final name in ['With your TV', 'Page', 'Bookmark this place']) {
+          expect(
+            find.descendant(of: card, matching: find.text(name)),
+            findsOneWidget,
+            reason: name,
+          );
+        }
+      },
+    ),
   );
 
   testWidgets(

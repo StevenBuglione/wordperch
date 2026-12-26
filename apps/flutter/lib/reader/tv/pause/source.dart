@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../domain/chapter_span.dart';
 import '../../../domain/focus_line.dart';
 import '../../../domain/narration.dart';
+import '../../../domain/reading_pace.dart';
 import '../../../domain/text_anchor.dart';
 import '../../chapter_reading.dart';
 import '../../front/couch/here_time.dart';
@@ -277,6 +278,6 @@ class ListenSource extends PauseSource {
   @override
   String said(ReaderStrings words, Duration time) => shortTime(
     words,
-    time <= Duration.zero ? 0 : math.max(1, (time.inSeconds / 60).round()),
+    time <= Duration.zero ? 0 : ReadingPace.told(time.inSeconds / 60),
   );
 }

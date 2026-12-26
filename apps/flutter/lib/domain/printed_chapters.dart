@@ -38,7 +38,9 @@ class PrintedChapters {
     final share = told == null
         ? chaptersShareFiles(outline)
         : _shareFiles(starts);
-    if (starts.isEmpty || !share && !_goOn(starts, facts)) return null;
+    final numbered = starts.where((one) => one.listed && one.number != null);
+    final sure = numbered.length > 1 && !_aNumberIsMissing(starts, facts);
+    if (!share && !sure) return null;
     final end = (section: files.length, offset: 0);
     final spans = [
       if (_before(_beginning, starts.first.from))
@@ -217,12 +219,12 @@ bool _shareFiles(List<_Start> starts) {
   return starts.any((one) => one.listed && !seen.add(one.from.section));
 }
 
-bool _goOn(List<_Start> starts, List<Map<String, dynamic>?> files) {
+bool _aNumberIsMissing(List<_Start> starts, List<Map<String, dynamic>?> files) {
   for (final (i, start) in starts.indexed) {
-    final number = start.number, later = starts.skip(i + 1);
-    final next = later.where((one) => one.listed).firstOrNull;
-    if (number == null || !start.listed || next == null) continue;
-    if ((next.number ?? number + 1) != number + 1) continue;
+    final later = starts.skip(i + 1);
+    final number = start.listed ? start.number : null;
+    final next = later.where((one) => one.listed).firstOrNull?.number;
+    if (number == null || next == null || next == number + 1) continue;
     final to = later.first.from;
     final last = to.offset > 0 ? to.section : to.section - 1;
     for (var at = start.heading.section + 1; at <= last; at++) {

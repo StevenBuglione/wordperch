@@ -1,4 +1,8 @@
+import 'dart:convert';
+
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoAlertDialog;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/domain/cover_shape.dart';
 import 'package:wordperch_playground/reader/held_bar.dart';
@@ -10,6 +14,7 @@ import 'package:wordperch_playground/reader/listening/heard_cover.dart';
 import 'package:wordperch_playground/reader/listening/heard_page.dart';
 import 'package:wordperch_playground/reader/listening_controls.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
+import 'package:wordperch_playground/reader/remote_screen.dart';
 import 'package:wordperch_playground/reader/workspace.dart';
 
 import 'support/evening.dart';
@@ -29,7 +34,8 @@ void main() {
     Recording book,
     Future<void> Function(PhoneTour tour, LibrarySession session) body, {
     bool home = false,
-  }) => evening(tester, (evening) async {
+    Map<String, Object> replies = const {},
+  }) => evening(tester, replies: replies, (evening) async {
     final tour = evening.tour;
     await tester.binding.handlePopRoute();
     await tour.settle(20);
@@ -137,6 +143,64 @@ void main() {
     });
   });
 
+  testWidgets('with a TV on, the bar of a recording still offers it', (tester) {
+    final book = named();
+    return opened(
+      tester,
+      book,
+      replies: {
+        'GET devices/now': () => http.Response(
+          jsonEncode({
+            'version': 'v-1',
+            'devices': [
+              {
+                'deviceId': 'den',
+                'device': 'Den TV',
+                'live': true,
+                'mode': 'focus',
+                'bookId': '1',
+                'title': 'Salt Roads',
+                'playing': true,
+                'can': ['open', 'show', 'key'],
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      },
+      (tour, session) async {
+        String? about;
+        session.aboutRecording = (id) => about = id;
+        await leave(tour);
+        await hold(tour);
+        final card = find.byType(HeldCard);
+        for (final name in ['With your TV', 'Contents', 'About the book']) {
+          expect(
+            find.descendant(of: card, matching: find.text(name)),
+            findsOneWidget,
+            reason: name,
+          );
+        }
+        for (final name in ['Focus', 'Page', 'Bookmark this place']) {
+          expect(
+            find.descendant(of: card, matching: find.text(name)),
+            findsNothing,
+            reason: name,
+          );
+        }
+        await tester.tap(find.text('About the book'));
+        await tour.settle(12);
+        expect(about, book.id);
+        await hold(tour);
+        await tester.tap(find.text('With your TV').last);
+        await tour.settle(20);
+        expect(find.byType(RemoteScreen), findsOneWidget);
+        expect(book.playing, isTrue);
+      },
+    );
+  });
+
   testWidgets('back closes the card and stays in the app', (tester) {
     final book = named();
     return opened(tester, book, home: true, (tour, session) async {
@@ -174,6 +238,7 @@ void main() {
         find.text('Kitchen iPad is further on in this book.'),
         findsOneWidget,
       );
+      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
       expect(book.playing, isFalse);
       await tester.tap(find.text('Go there'));
       await tour.settle(12);

@@ -4,10 +4,15 @@ import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.util.Log;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
+import java.io.IOException;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -34,6 +39,7 @@ public class MainActivity extends FlutterActivity {
     private DiagnosticsBridge diagnostics;
     private LockBridge lock;
     private NetworkBridge network;
+    private ReachBridge reach;
     private ScreenBridge screen;
     private VoiceBridge voice;
     private AlertBridge alerts;
@@ -100,6 +106,8 @@ public class MainActivity extends FlutterActivity {
         lock = null;
         if (network != null) network.dispose();
         network = null;
+        if (reach != null) reach.dispose();
+        reach = null;
         if (screen != null) screen.dispose();
         screen = null;
         if (diagnostics != null) diagnostics.dispose();
@@ -115,6 +123,25 @@ public class MainActivity extends FlutterActivity {
         if (detachAccounts != null) detachAccounts.run();
         detachAccounts = null;
         super.cleanUpFlutterEngine(engine);
+    }
+
+    private void renewSecrets() {
+        for (String name : new String[] {
+            "FlutterSecureStorage",
+            "FlutterSecureKeyStorage",
+            "FlutterSecureStorageConfiguration:FlutterSecureStorage",
+        }) {
+            getSharedPreferences(name, MODE_PRIVATE).edit().clear().commit();
+        }
+        try {
+            KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
+            keys.load(null);
+            for (String alias : Collections.list(keys.aliases())) {
+                if (alias.startsWith(getPackageName() + ".FlutterSecureStoragePluginKey")) keys.deleteEntry(alias);
+            }
+        } catch (GeneralSecurityException | IOException unavailable) {
+            Log.w("WordPerch", "The old key could not be removed", unavailable);
+        }
     }
 
     private static boolean displayKey(Object key) {
@@ -140,6 +167,7 @@ public class MainActivity extends FlutterActivity {
         biometrics = new BiometricsBridge(this, engine.getDartExecutor().getBinaryMessenger());
         lock = new LockBridge(this, engine.getDartExecutor().getBinaryMessenger());
         network = new NetworkBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        reach = new ReachBridge(this, engine.getDartExecutor().getBinaryMessenger());
         screen = new ScreenBridge(this, engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
         paragraphs = new ParagraphBridge(getAssets(), engine.getDartExecutor().getBinaryMessenger());
@@ -205,8 +233,17 @@ public class MainActivity extends FlutterActivity {
                         state.put("server", prefs.getString("server", null));
                         state.put("cookies", prefs.getString("session.cookies", null));
                         state.put("transferred", prefs.getBoolean("wordperch.transferred", false));
+                        state.put("kept", prefs.getString("tv.server", null));
                         state.put("tv", getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK));
                         result.success(state);
+                        break;
+                    case "keepServer":
+                        prefs.edit().putString("tv.server", (String) call.arguments).apply();
+                        result.success(null);
+                        break;
+                    case "renewSecrets":
+                        renewSecrets();
+                        result.success(null);
                         break;
                     case "finishImport":
                         if (!Objects.equals(prefs.getString("server", null), call.argument("server"))
