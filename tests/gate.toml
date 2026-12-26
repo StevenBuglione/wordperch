@@ -99,6 +99,7 @@ files = [
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",
   "tests/integration/voice_peer.js",
+  "tests/integration/wording.py",
 ]
 
 # Checks a person starts, and why the gate doesn't.

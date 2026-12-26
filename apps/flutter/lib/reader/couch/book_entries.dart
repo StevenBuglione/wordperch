@@ -7,6 +7,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook/search.dart' show pageIcon;
 import '../notebook/titles.dart';
+import '../notes/placed.dart';
 import 'jacket.dart';
 import 'notes.dart' show CouchEntry, previewOf;
 import 'on_phone.dart';
@@ -79,7 +80,7 @@ class _KeptNote extends StatelessWidget {
     },
     where: [
       if (covers != null && note.book.isNotEmpty) note.book,
-      if (note.location.isNotEmpty) note.location,
+      if (note.location.isNotEmpty) note.placeIn(context.words),
       if (note.time > 1000000)
         MaterialLocalizations.of(context).formatMediumDate(
           DateTime.fromMillisecondsSinceEpoch(note.time * 1000),
