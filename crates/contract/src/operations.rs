@@ -19,6 +19,7 @@ mod diagnostics;
 mod display;
 mod editions;
 mod genres;
+mod helpers;
 mod highlights;
 mod home;
 mod intelligence;
@@ -101,6 +102,7 @@ const PATHS: &[&[PathItem]] = &[
     books::xray::PATHS,
     test_me::PATHS,
     chapter_question::PATHS,
+    helpers::PATHS,
     admin::setup::PATHS,
     admin::upkeep::PATHS,
     admin::address::PATHS,

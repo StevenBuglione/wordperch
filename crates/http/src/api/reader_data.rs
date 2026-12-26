@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_helpers_api::{Archived, Helpers as _};
 use wordperch_intelligence_api::assistant::history::HistoryCalls as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_notebook_api::Notebook as _;
@@ -189,11 +190,27 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
                     report.pages = restored.added;
                     report.already_here += restored.already_here;
                 }
+                report.helpers = helpers_back::<S>(tx, &g.id, &archive, now)?;
                 Ok(report)
             })
         })
         .await?;
     Ok(ok(&report))
+}
+
+fn helpers_back<S: Services>(
+    db: &Connection,
+    reader: &str,
+    archive: &Incoming,
+    now: i64,
+) -> wordperch_store::Result<i32> {
+    let Some(helpers) = &archive.helpers else {
+        return Ok(0);
+    };
+    let helpers: Vec<Archived> =
+        serde_json::from_value(helpers.clone()).map_err(|_| Error::Failure("invalid_archive"))?;
+    let restored = S::Helpers::restore(db, reader, &helpers, now)?;
+    Ok(i32::try_from(restored).unwrap_or(i32::MAX))
 }
 
 async fn visible<S: Services>(api: &Arc<Api<S>>, reader: &Reader, books: &[String]) -> Result<HashSet<String>, Stop> {

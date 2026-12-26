@@ -75,7 +75,7 @@ fn linked_sources<S: Services>(db: &rusqlite::Connection, original: &Reader) -> 
         .collect()
 }
 
-fn strictest(a: Option<AgeLimit>, b: Option<AgeLimit>) -> Option<AgeLimit> {
+pub(super) fn strictest(a: Option<AgeLimit>, b: Option<AgeLimit>) -> Option<AgeLimit> {
     match (a, b) {
         (Some(a), Some(b)) => Some(AgeLimit {
             rating: a.rating.min(b.rating),

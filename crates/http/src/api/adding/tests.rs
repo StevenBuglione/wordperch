@@ -14,6 +14,7 @@ mod covers;
 mod details;
 mod drawn;
 mod fitting;
+mod helped;
 mod keeping;
 mod later;
 mod looking;

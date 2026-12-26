@@ -12,6 +12,7 @@ mod display;
 mod editions;
 mod folders;
 mod genres;
+mod helpers;
 mod highlights;
 mod home;
 mod loans;
@@ -132,6 +133,12 @@ pub use folders::{
     FolderSource, FolderUpload,
 };
 pub use genres::{Genre, Genres};
+pub use helpers::{
+    AdminHelpers, AdminHelpersChange, AdminHelpersReader, Helper, HelperBook, HelperCard, HelperChange, HelperClock,
+    HelperEdit, HelperExample, HelperHistory, HelperKeep, HelperOption, HelperPress, HelperPressed, HelperPreview,
+    HelperQuote, HelperRow, HelperRun, HelperRunEnded, HelperRunUndo, HelperSentence, HelperState, HelperTry,
+    HelperTurn, HelperTurnKind, HelperVersion, HelperWord, Helpers, HomeHelper, HomeHelpers,
+};
 pub use highlights::{
     HighlightBookCount, HighlightEntry, HighlightExportRequest, HighlightExportRequestFormat, HighlightFilter,
     HighlightPage,
@@ -248,7 +255,9 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     books::chapter_question::register(registry);
     books::register_words(registry);
     editions::register(registry);
+    display::register(registry);
     folders::register(registry);
+    helpers::register(registry);
     home::register(registry);
     highlights::register(registry);
     metadata::register(registry);
@@ -261,8 +270,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     tidy::register(registry);
     admin::register_access(registry);
     voice::agents::register(registry);
-    register_sr_to_vo(registry);
-    register_wo(registry);
+    register_sr_to_wo(registry);
 }
 
 fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
@@ -346,23 +354,12 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
 
 fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplayApproval>();
-    registry.include::<DisplayBookOpen>();
     registry.include::<DisplayCandidate>();
     registry.include::<DisplayCode>();
     registry.include::<DisplayDevice>();
     registry.include::<DisplayDevices>();
     registry.include::<DisplayExchange>();
-    registry.include::<DisplayNowInput>();
-    registry.include::<DisplayNowReply>();
-    registry.include::<DisplayProgressSave>();
-    registry.include::<DisplayReading>();
     registry.include::<DisplayRequest>();
-    registry.include::<DisplaySaveReply>();
-    registry.include::<DisplaySectionContent>();
-    registry.include::<DisplaySectionInfo>();
-    registry.include::<DisplayStateInput>();
-    registry.include::<DisplayPhone>();
-    registry.include::<DisplayWaiting>();
     registry.include::<EgressRefusalView>();
     registry.include::<EgressView>();
     registry.include::<Error>();
@@ -568,7 +565,7 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SpendConsent>();
 }
 
-fn register_sr_to_vo(registry: &mut crate::wire::Registry) {
+fn register_sr_to_wo(registry: &mut crate::wire::Registry) {
     registry.include::<StatsPeriod>();
     registry.include::<StudyBlock>();
     registry.include::<StudyCost>();
@@ -589,9 +586,6 @@ fn register_sr_to_vo(registry: &mut crate::wire::Registry) {
     registry.include::<UsageSummary>();
     registry.include::<ViewActionInput>();
     registry.include::<VoiceAvailability>();
-}
-
-fn register_wo(registry: &mut crate::wire::Registry) {
     registry.include::<WorkMatches>();
     registry.include::<WorkPair>();
     registry.include::<WorkSplit>();

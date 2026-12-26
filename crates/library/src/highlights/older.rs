@@ -1,5 +1,5 @@
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
-use wordperch_library_api::highlights::{DAYS_UNTIL_OLDER, Older};
+use wordperch_library_api::highlights::{DAYS_UNTIL_OLDER, Newest, Older};
 use wordperch_library_api::home::date::Date;
 use wordperch_store::CachedReads as _;
 
@@ -19,6 +19,26 @@ fn read(row: &Row<'_>) -> rusqlite::Result<Older> {
         chapter: row.get(7)?,
         created_at: row.get(8)?,
     })
+}
+
+pub fn newest(db: &Connection, principal: &str, most: usize) -> rusqlite::Result<Vec<Newest>> {
+    let most = i64::try_from(most).unwrap_or(i64::MAX);
+    db.prepare_cached(
+        "SELECT n.book_id, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=n.edition_id AND c.href=n.href
+                AND c.utf16_offset<=n.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), n.quote, n.body, n.created_at
+         FROM reader_note n WHERE n.principal_id=? AND n.author IS NULL AND TRIM(n.quote)<>''
+         ORDER BY n.created_at DESC, n.id LIMIT ?",
+    )?
+    .query_map(params![principal, most], |row| {
+        Ok(Newest {
+            book: row.get(0)?,
+            chapter: row.get(1)?,
+            quote: row.get(2)?,
+            note: row.get(3)?,
+            created_at: row.get(4)?,
+        })
+    })?
+    .collect()
 }
 
 pub fn older(db: &Connection, principal: &str, now: i64, day: Date) -> rusqlite::Result<Vec<Older>> {

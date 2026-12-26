@@ -19,7 +19,7 @@ use super::cursor::Cursor;
 use super::{Ask, ShelfBook, add_own_facts, shelf_book};
 use crate::Services;
 
-pub(super) const DEFAULT_WPM: i64 = 250;
+pub(in crate::api) const DEFAULT_WPM: i64 = 250;
 
 #[derive(Debug, Serialize)]
 pub(super) struct Counts {

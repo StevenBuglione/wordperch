@@ -12,7 +12,7 @@ use crate::archive::{self, cell, int};
 use crate::text;
 
 use wordperch_reading_api::export::word_perch;
-pub use wordperch_reading_api::export::{File, Notebook, Options};
+pub use wordperch_reading_api::export::{File, Options, Others};
 
 pub fn options_checked(this: &Options) -> Result<Options> {
     let book_ok = this
@@ -105,7 +105,7 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     name: &str,
     now: i64,
     options: &Options,
-    notebook: Notebook,
+    others: Others,
 ) -> Result<File> {
     let o = options_checked(options)?;
     let mut names = archive::Names::new(db);
@@ -114,7 +114,8 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
         Some(book) => full.only(book),
         None => full,
     };
-    archive.notebook = notebook.archived;
+    archive.notebook = others.notebook;
+    archive.helpers = others.helpers;
     let archive_json = archive::pretty(&archive).map_err(failed)?;
     let stem = match &o.book {
         Some(book) => format!(
@@ -132,7 +133,7 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     }
     if o.format == "markdown" {
         return Ok(File {
-            bytes: markdown::markdown::<L>(db, principal, &o, now, &mut names, notebook.pages)?,
+            bytes: markdown::markdown::<L>(db, principal, &o, now, &mut names, others.pages)?,
             name: format!("{stem}-markdown.zip"),
             zip: true,
         });
@@ -158,7 +159,7 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
         archive_json,
     ));
     let mut listed: Vec<(&str, &str)> = files.iter().map(|(file, about, _)| (*file, *about)).collect();
-    if o.notes && !notebook.pages.is_empty() {
+    if o.notes && !others.pages.is_empty() {
         listed.push(("notebook/", "Your notebook's pages, one file each, linked by title."));
     }
     let readme = readme::<L>(&o, now, &listed, &mut names)?;
@@ -169,7 +170,7 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
             .map(|(file, _, body)| (file.to_owned(), body.into_bytes())),
     );
     if o.notes {
-        let pages = notebook.pages.into_iter();
+        let pages = others.pages.into_iter();
         entries.extend(pages.map(|(file, text)| (format!("notebook/{file}.md"), text.into_bytes())));
     }
     Ok(File {

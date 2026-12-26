@@ -9,7 +9,7 @@ use wordperch_core::{java, utf16};
 pub use wordperch_library_api::highlights::{BookCount, ExportRequest, Filter, Highlight, Page};
 use wordperch_store::{Error, Result};
 
-pub use older::{bring_back, brought_back, older};
+pub use older::{bring_back, brought_back, newest, older};
 
 pub const PAGE: usize = 50;
 const NEWEST_FIRST: &str = " ORDER BY n.created_at DESC, n.id LIMIT 50000";

@@ -115,14 +115,15 @@ fn newest(db: &Connection, helper: &str, count: i64) -> Result<Vec<String>> {
     Ok(all.collect::<rusqlite::Result<_>>()?)
 }
 
-fn written<C: Creations>(db: &Connection, helper: &Helper, outcome: &Outcome, day: i64) -> Result<Written> {
+fn written<C: Creations>(db: &Connection, helper: &Helper, settle: &Settle<'_>, day: i64) -> Result<Written> {
     let plain = |ended| Written {
         ended,
         message: None,
         told: false,
         before: Before::default(),
     };
-    let changes = match outcome {
+    let pressed = matches!(settle.cause, Cause::Press { .. });
+    let changes = match &settle.outcome {
         Outcome::Missed => return Ok(plain(Ended::Missed)),
         Outcome::Failed => return Ok(plain(Ended::Failed)),
         Outcome::Waiting(text) => {
@@ -131,7 +132,7 @@ fn written<C: Creations>(db: &Connection, helper: &Helper, outcome: &Outcome, da
                 .is_some_and(|ended| ended == "waiting");
             return Ok(Written {
                 message: Some(text.clone()),
-                told: !again,
+                told: !pressed && !again,
                 ..plain(Ended::Waiting)
             });
         }
@@ -142,7 +143,7 @@ fn written<C: Creations>(db: &Connection, helper: &Helper, outcome: &Outcome, da
     let before = C::keep(&keeping::read::<C>(helper)?, &mut kept, changes);
     lists::write_changed(db, &helper.id, &helper.principal, &kept, &touched(&before))?;
     let message = said(changes);
-    let told = message.is_some() && told_on(db, &helper.id, day)? < helper.messages;
+    let told = !pressed && message.is_some() && told_on(db, &helper.id, day)? < helper.messages;
     Ok(Written {
         ended: Ended::Done,
         message,
@@ -208,7 +209,7 @@ pub(crate) fn settle<C: Creations>(db: &Connection, settle: &Settle<'_>) -> Resu
     if let Some(refused) = refused(db, &helper, settle, day)? {
         return Ok(Err(refused));
     }
-    let written = written::<C>(db, &helper, &settle.outcome, day)?;
+    let written = written::<C>(db, &helper, settle, day)?;
     let run = uuid()?;
     db.execute(
         "INSERT INTO helper_run(id, helper_id, principal_id, version, rule, because, operation, day, at, took_ms, ended,

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_helpers_api::Helpers as _;
 use wordperch_notebook_api::Notebook as _;
 use wordperch_reading_api::export::Export as _;
 
@@ -118,11 +119,20 @@ pub(super) fn exported<S: Services>(
     } else {
         S::Notebook::exported_markdown::<Ports<S>>(db, reader, book)?
     };
-    let notebook = export::Notebook {
-        archived: (!empty).then_some(archived),
+    let helpers = if book.is_some() {
+        Vec::new()
+    } else {
+        S::Helpers::archive(db, reader)?
+    };
+    let helpers = (!helpers.is_empty()).then(|| serde_json::to_value(helpers));
+    let others = export::Others {
+        helpers: helpers
+            .transpose()
+            .map_err(|_| Error::Internal("the helpers could not be exported"))?,
+        notebook: (!empty).then_some(archived),
         pages: pages.into_iter().map(|page| (page.file, page.text)).collect(),
     };
-    S::ReadingExport::export(db, reader, name, now, options, notebook)
+    S::ReadingExport::export(db, reader, name, now, options, others)
 }
 
 async fn by_ticket<S: Services>(api: &Arc<Api<S>>, ticket: &str) -> Result<export::File, Stop> {

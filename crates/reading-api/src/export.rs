@@ -51,9 +51,10 @@ pub struct File {
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct Notebook {
-    pub archived: Option<serde_json::Value>,
+pub struct Others {
+    pub notebook: Option<serde_json::Value>,
     pub pages: Vec<(String, String)>,
+    pub helpers: Option<serde_json::Value>,
 }
 
 pub trait Export<D: Db> {
@@ -64,6 +65,6 @@ pub trait Export<D: Db> {
         name: &str,
         now: i64,
         options: &Options,
-        notebook: Notebook,
+        others: Others,
     ) -> Result<File, D::Failure>;
 }

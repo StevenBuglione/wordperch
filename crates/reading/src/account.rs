@@ -17,6 +17,7 @@ pub const DEFAULTS: &[(&str, &str, &[&str])] = &[
     ("notify.newBooks", "inbox", ROUTES),
     ("notify.xray", "inbox", ROUTES),
     ("notify.admin", "inbox", ROUTES),
+    ("notify.helpers", "phone", ROUTES),
     ("notify.quiet", "22-7", QUIET),
     ("notify.whileReading", "hold", &["hold", "alert"]),
     ("notify.reminder", "off", REMINDER),

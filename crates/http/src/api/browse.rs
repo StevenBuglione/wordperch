@@ -17,6 +17,7 @@ use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::shelves::Shelves as _;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
@@ -30,7 +31,7 @@ use wordperch_library_api::home::cinema::Writer;
 use wordperch_library_api::shelves;
 use wordperch_library_api::shelves::JavaDouble;
 use wordperch_library_provider_api::AgeLimit;
-use wordperch_store::{Error, now};
+use wordperch_store::{Connection, Error, now};
 
 use super::Api;
 use super::account::{Stop, early, ok, token};
@@ -47,7 +48,8 @@ pub(super) use genres::genres;
 pub(super) use series::{
     SeriesGroup, app_series, cover_series, missing, series, series_detail, series_groups, series_list,
 };
-use shelf::{Lists, Owner, Shelf, Shelving, rules_query, shelf_page, split};
+pub(super) use shelf::DEFAULT_WPM;
+use shelf::{Lists, Owner, Shelf, Shelving, rules_query, shelf_page, shelf_query, split};
 
 pub(super) fn provider_json<S: serde::Serializer>(id: &str, out: S) -> Result<S::Ok, S::Error> {
     Serialize::serialize(&wordperch_accounts_api::permissions::provider_id(id), out)
@@ -201,6 +203,38 @@ pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Opt
         .find(|(id, _)| *id == book.library_id)
         .map_or_else(String::new, |(_, name)| name.clone());
     ShelfBook::named(book.id.clone(), book.title.clone(), library).known(Some(book), state)
+}
+
+#[derive(Debug)]
+pub(super) struct Read {
+    pub(super) reading: Vec<String>,
+    pub(super) finished: Vec<String>,
+}
+
+impl Read {
+    pub(super) fn of(states: &HashMap<String, BookState>) -> Self {
+        let (reading, finished) = split(states);
+        Self { reading, finished }
+    }
+}
+
+pub(super) fn within_shelf<S: Services>(
+    db: &Connection,
+    reader: &Reader,
+    shelf: &str,
+    read: &Read,
+    wpm: i64,
+    query: Query,
+) -> wordperch_store::Result<Query> {
+    let owner = Owner {
+        principal: &reader.grant.id,
+        connection: &reader.connection,
+    };
+    let lists = Lists {
+        reading: &read.reading,
+        finished: &read.finished,
+    };
+    shelf_query::<S>(db, owner, shelf, query, lists, Some(wpm))
 }
 
 async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader, age: Option<AgeLimit>) -> Result<bool, Stop> {

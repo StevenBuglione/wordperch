@@ -9,10 +9,10 @@ mod stored;
 use std::marker::PhantomData;
 
 use rusqlite::Connection;
-use wordperch_creations_api::Creations;
 use wordperch_creations_api::run::{Kept, Language};
+use wordperch_creations_api::{Creation, Creations};
 use wordperch_helpers_api::{
-    Allowed, Archived, Clock, Due, Edit, Fate, Helper, New, Reader, Run, Settle, Settled, Usage, Version,
+    Allowed, Archived, Chosen, Clock, Due, Edit, Fate, First, Helper, New, Reader, Run, Settle, Settled, Usage, Version,
 };
 use wordperch_store::{Result, Sqlite};
 use workspace_hack as _;
@@ -27,6 +27,11 @@ impl<C: Creations> wordperch_helpers_api::Helpers<Sqlite> for Helpers<C> {
             Language::English => &examples::ENGLISH,
             Language::Spanish => &examples::SPANISH,
         }
+    }
+
+    #[inline]
+    fn first(creation: &Creation, chosen: &Chosen, zone: Option<&str>, now: i64) -> Option<First> {
+        schedule::first(creation, chosen, &schedule::clock(zone), now)
     }
 
     #[inline]

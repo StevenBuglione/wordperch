@@ -1049,8 +1049,8 @@ final class ApiCalls {
     await api.call(Operation.disconnectDisplay, reader: reader);
   }
 
-  Future<Home> displayHome({String? query, int? wpm, int? utcOffset, String? reader}) async {
-    final reply = await api.call(Operation.displayHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString()}, reader: reader);
+  Future<Home> displayHome({String? query, int? wpm, int? utcOffset, String? language, String? reader}) async {
+    final reply = await api.call(Operation.displayHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString(), 'language': ?language}, reader: reader);
     return _decode(() => Home.fromJson(_json(reply) as Json));
   }
 
@@ -1992,6 +1992,73 @@ final class ApiCalls {
     await api.call(Operation.readerSawChapterQuestion, path: {'id': id, 'question': question}, body: body.toJson(), reader: reader);
   }
 
+  Future<Helpers> readerHelpers({String? language, int? wpm, String? reader}) async {
+    final reply = await api.call(Operation.readerHelpers, query: {'language': ?language, 'wpm': ?wpm?.toString()}, reader: reader);
+    return _decode(() => Helpers.fromJson(_json(reply) as Json));
+  }
+
+  Future<Helper> keepHelper({String? language, int? wpm, required HelperKeep body, String? reader}) async {
+    final reply = await api.call(Operation.keepHelper, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<HelperPreview> previewHelper({String? language, int? wpm, required HelperTry body, String? reader}) async {
+    final reply = await api.call(Operation.previewHelper, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+    return _decode(() => HelperPreview.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> setHelperClock({String? language, int? wpm, required HelperClock body, String? reader}) async {
+    await api.call(Operation.setHelperClock, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> closeHelperOffer({String? reader}) async {
+    await api.call(Operation.closeHelperOffer, reader: reader);
+  }
+
+  Future<Helper> readerHelper({required String id, String? language, int? wpm, String? reader}) async {
+    final reply = await api.call(Operation.readerHelper, path: {'id': id}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<Helper> changeHelper({required String id, String? language, int? wpm, required HelperEdit body, String? reader}) async {
+    final reply = await api.call(Operation.changeHelper, path: {'id': id}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> removeHelper({required String id, String? reader}) async {
+    await api.call(Operation.removeHelper, path: {'id': id}, reader: reader);
+  }
+
+  Future<HelperHistory> readerHelperHistory({required String id, String? language, int? wpm, String? reader}) async {
+    final reply = await api.call(Operation.readerHelperHistory, path: {'id': id}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, reader: reader);
+    return _decode(() => HelperHistory.fromJson(_json(reply) as Json));
+  }
+
+  Future<Helper> pressHelper({required String id, String? language, int? wpm, required HelperPressed body, String? reader}) async {
+    final reply = await api.call(Operation.pressHelper, path: {'id': id}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<Helper> displayPressHelper({required String id, String? language, int? wpm, required HelperPressed body, String? reader}) async {
+    final reply = await api.call(Operation.displayPressHelper, path: {'id': id}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<Helper> undoHelperRun({required String id, required String run, String? language, int? wpm, String? reader}) async {
+    final reply = await api.call(Operation.undoHelperRun, path: {'id': id, 'run': run}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminHelpers> adminHelpers({String? reader}) async {
+    final reply = await api.call(Operation.adminHelpers, reader: reader);
+    return _decode(() => AdminHelpers.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminHelpers> turnHelpers({required AdminHelpersChange body, String? reader}) async {
+    final reply = await api.call(Operation.turnHelpers, body: body.toJson(), reader: reader);
+    return _decode(() => AdminHelpers.fromJson(_json(reply) as Json));
+  }
+
   Future<List<ModelOption>> adminIntelligence({String? reader}) async {
     final reply = await api.call(Operation.adminIntelligence, reader: reader);
     return _decode(() => [for (final e in _json(reply) as List) ModelOption.fromJson(e as Json)]);
@@ -2614,8 +2681,8 @@ final class ApiCalls {
     return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
   }
 
-  Future<Home> readerHome({String? query, int? wpm, int? utcOffset, String? reader}) async {
-    final reply = await api.call(Operation.readerHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString()}, reader: reader);
+  Future<Home> readerHome({String? query, int? wpm, int? utcOffset, String? language, String? reader}) async {
+    final reply = await api.call(Operation.readerHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString(), 'language': ?language}, reader: reader);
     return _decode(() => Home.fromJson(_json(reply) as Json));
   }
 
@@ -3392,6 +3459,17 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerTestMe, 200) => TestRound.fromJson(json as Json),
     (Operation.displayTestMe, 200) => TestRound.fromJson(json as Json),
     (Operation.readerChapterQuestion, 200) => ChapterQuestions.fromJson(json as Json),
+    (Operation.readerHelpers, 200) => Helpers.fromJson(json as Json),
+    (Operation.keepHelper, 200) => Helper.fromJson(json as Json),
+    (Operation.previewHelper, 200) => HelperPreview.fromJson(json as Json),
+    (Operation.readerHelper, 200) => Helper.fromJson(json as Json),
+    (Operation.changeHelper, 200) => Helper.fromJson(json as Json),
+    (Operation.readerHelperHistory, 200) => HelperHistory.fromJson(json as Json),
+    (Operation.pressHelper, 200) => Helper.fromJson(json as Json),
+    (Operation.displayPressHelper, 200) => Helper.fromJson(json as Json),
+    (Operation.undoHelperRun, 200) => Helper.fromJson(json as Json),
+    (Operation.adminHelpers, 200) => AdminHelpers.fromJson(json as Json),
+    (Operation.turnHelpers, 200) => AdminHelpers.fromJson(json as Json),
     (Operation.adminIntelligence, 200) => [for (final e in json as List) ModelOption.fromJson(e as Json)],
     (Operation.listProviderGrants, 200) => [for (final e in json as List) LocalProviderGrant.fromJson(e as Json)],
     (Operation.changeProviderGrant, 200) => LocalProviderGrant.fromJson(json as Json),

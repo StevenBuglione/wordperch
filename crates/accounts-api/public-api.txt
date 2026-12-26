@@ -365,6 +365,7 @@ reader::trait Reader< D : Db >::fn sign_out (db : & D :: Tx < '_ > , token : & s
 reader::trait Reader< D : Db >::fn signed_in (store : & D :: Store , token : Option < & str > , display : bool , now : i64) -> Result < Grant , D :: Failure >
 reader::trait Reader< D : Db >::fn source_for (db : & D :: Conn , grant : & Grant , now : i64) -> Result < Option < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn sources (db : & D :: Conn , grant : & Grant , now : i64) -> Result < Vec < String > , D :: Failure >
+reader::trait Reader< D : Db >::fn sources_without_a_session (db : & D :: Conn , principal : & str , now : i64) -> Result < Vec < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn still_current (db : & D :: Conn , grant : & Grant , connection : & str , now : i64) -> Result < bool , D :: Failure >
 reading_apps::# [derive (Clone , Serialize)] pub struct Created { pub password : Password , pub secret : String , }
 reading_apps::# [derive (Debug , Clone , Copy)] pub struct Fetch < 'a > { pub principal : & 'a str , pub password : & 'a str , pub book : & 'a str , pub title : & 'a str , }

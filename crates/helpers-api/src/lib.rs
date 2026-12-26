@@ -5,7 +5,9 @@ pub mod contract;
 
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
 use wordperch_core::db::Db;
+use wordperch_creations_api::Creation;
 use wordperch_creations_api::library::Value;
 use wordperch_creations_api::run::{Change, Kept, Language};
 
@@ -100,6 +102,13 @@ pub struct Due {
     pub principal: String,
     pub rule: String,
     pub nth: i64,
+    pub at: i64,
+    pub day: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct First {
+    pub rule: String,
     pub at: i64,
     pub day: i64,
 }
@@ -201,7 +210,8 @@ pub struct Usage {
     pub took_ms: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Archived {
     pub example: Option<String>,
     pub file: String,
@@ -214,6 +224,8 @@ pub struct Archived {
 
 pub trait Helpers<D: Db> {
     fn examples(language: Language) -> &'static [(&'static str, &'static str)];
+
+    fn first(creation: &Creation, chosen: &Chosen, zone: Option<&str>, now: i64) -> Option<First>;
 
     fn server_off(db: &D::Conn) -> Result<bool, D::Failure>;
 

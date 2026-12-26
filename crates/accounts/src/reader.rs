@@ -219,6 +219,23 @@ pub fn sources(db: &Connection, grant: &Grant, now: i64) -> Result<Vec<String>> 
     Ok(result)
 }
 
+pub fn sources_without_a_session(db: &Connection, principal: &str, now: i64) -> Result<Vec<String>> {
+    let mut result: Vec<String> = db
+        .prepare_cached(
+            "SELECT a.connection_id FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+             WHERE r.id=? AND r.active=1",
+        )?
+        .query_map([principal], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    if crate::local::enrolled(db, principal)? {
+        if native_access(db, principal)? {
+            result.push(NATIVE.to_owned());
+        }
+        result.extend(crate::upstream::members::linked_sources(db, principal, now)?);
+    }
+    Ok(result)
+}
+
 pub fn source_for(db: &Connection, grant: &Grant, now: i64) -> Result<Option<String>> {
     if let Some(connection) = active_connection(db)?
         && still_current(db, grant, &connection, now)?

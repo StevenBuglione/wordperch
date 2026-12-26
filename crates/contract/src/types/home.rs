@@ -77,6 +77,9 @@ pub struct Home {
     pub presentation: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
+    pub helpers: Option<super::HomeHelpers>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
     pub reading: Option<Vec<HomeBook>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

@@ -6,12 +6,13 @@
 # [derive (Debug , Clone , Copy)] pub enum Edit < 'a > { Words { file : & 'a str , chosen : & 'a Chosen } , Back (i64) , State (State) , OnTv (bool) , Messages (i64) , }
 # [derive (Debug , Clone , Copy)] pub struct Clock < 'a > { pub zone : & 'a str , pub language : Language , pub pace : Option < i64 > , }
 # [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Reader { pub zone : Option < String > , pub language : Option < Language > , pub pace : Option < i64 > , pub offer_closed : bool , pub off : bool , }
+# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Archived { pub example : Option < String > , pub file : String , pub chosen : String , pub on : bool , pub on_tv : bool , pub messages : i64 , pub lists : BTreeMap < String , Vec < String > > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub enum Cause { Time (Due) , Press { rule : String , operation : String } , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub enum Outcome { Ran (Vec < Change >) , Missed , Waiting (String) , Failed , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub enum Refused { Unreadable , TooMany , Gone , Changed , Enough , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub enum Settled { Now { run : String , message : Option < Message > , stopped : bool , } , Before { run : String , } , }
-# [derive (Debug , Clone , PartialEq , Eq)] pub struct Archived { pub example : Option < String > , pub file : String , pub chosen : String , pub on : bool , pub on_tv : bool , pub messages : i64 , pub lists : BTreeMap < String , Vec < String > > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Due { pub helper : String , pub principal : String , pub rule : String , pub nth : i64 , pub at : i64 , pub day : i64 , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct First { pub rule : String , pub at : i64 , pub day : i64 , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Helper { pub id : String , pub principal : String , pub example : Option < String > , pub name : String , pub icon : String , pub file : String , pub chosen : Chosen , pub version : i64 , pub state : State , pub on_tv : bool , pub messages : i64 , pub created_at : i64 , pub changed_at : i64 , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Message { pub title : String , pub body : String , pub book : Option < String > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Run { pub id : String , pub version : i64 , pub rule : String , pub pressed : bool , pub day : i64 , pub at : i64 , pub ended : Ended , pub message : Option < String > , pub told : bool , pub books : Vec < String > , pub undo : Undo , }
@@ -41,6 +42,7 @@ trait Helpers< D : Db >::fn due (db : & D :: Conn , now : i64 , most : usize) ->
 trait Helpers< D : Db >::fn edit (db : & D :: Conn , principal : & str , id : & str , edit : Edit < '_ > , now : i64) -> Result < Allowed < Helper > , D :: Failure >
 trait Helpers< D : Db >::fn examples (language : Language) -> & 'static [(& 'static str , & 'static str)]
 trait Helpers< D : Db >::fn fate (db : & D :: Conn , due : & Due , now : i64) -> Result < Fate , D :: Failure >
+trait Helpers< D : Db >::fn first (creation : & Creation , chosen : & Chosen , zone : Option < & str > , now : i64) -> Option < First >
 trait Helpers< D : Db >::fn keep (db : & D :: Conn , new : & New < '_ >) -> Result < Allowed < Helper > , D :: Failure >
 trait Helpers< D : Db >::fn kept (db : & D :: Conn , id : & str) -> Result < Kept , D :: Failure >
 trait Helpers< D : Db >::fn later (db : & D :: Conn , principal : & str , look_at : i64) -> Result < () , D :: Failure >

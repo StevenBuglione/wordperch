@@ -16,6 +16,7 @@ const MONTH: i64 = 30 * DAY;
 const NEWEST: usize = 60;
 const MANY: usize = 3;
 const SECURITY: &str = "security";
+const HELPER: &str = "helper";
 const CHAPTER_MIN_CHARS: usize = 1000;
 
 struct News<'a, 'v> {
@@ -45,6 +46,7 @@ impl News<'_, '_> {
             unread: at > self.seen,
             waits_for: None,
             device_id: None,
+            helper_id: None,
         });
     }
 }
@@ -95,7 +97,7 @@ pub fn inbox<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
     if admin {
         answers(&mut news)?;
     }
-    kept::<L>(&mut news, admin)?;
+    kept::<L>(&mut news, admin, on("notify.helpers"))?;
     drafts::<L>(&mut news)?;
     let mut items = std::mem::take(&mut news.items);
     items.sort_by_key(|i| std::cmp::Reverse(i.at));
@@ -288,9 +290,34 @@ struct Kept {
     source: String,
 }
 
+fn told(kept: Kept, book: Option<String>, held: Option<(String, String, i32)>, seen: i64) -> Item {
+    let about = |kind: &str| {
+        let named = kept.source.split_once(':').filter(|_| kept.kind == kind);
+        named.map(|(_, id)| id.to_owned())
+    };
+    let (device_id, helper_id) = (about(SECURITY), about(HELPER));
+    let (title, body, waits_for) = match held {
+        None => (kept.title, kept.body, None),
+        Some((title, body, boundary)) => (title, body, Some(boundary)),
+    };
+    Item {
+        id: format!("kept-{}", kept.id),
+        kind: kept.kind,
+        title,
+        body,
+        book_id: book,
+        at: kept.at,
+        unread: kept.at > seen,
+        waits_for,
+        device_id,
+        helper_id,
+    }
+}
+
 fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     news: &mut News<'_, '_>,
     admin: bool,
+    helpers: bool,
 ) -> Result<()> {
     let kept = news
         .db
@@ -313,7 +340,7 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let books: Vec<String> = kept.iter().filter_map(|k| k.book.clone()).collect();
     let visible = (news.visible)(&books)?;
-    for k in kept {
+    for mut k in kept {
         if k.kind == SECURITY && k.source.split_once(':').is_some_and(|(about, _)| about == ACCOUNT) {
             news.account.push(Item {
                 id: format!("kept-{}", k.id),
@@ -325,15 +352,25 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
                 unread: k.at > news.account_new_after,
                 waits_for: None,
                 device_id: None,
+                helper_id: None,
             });
             continue;
         }
         let shown = k.book.as_ref().is_some_and(|b| visible.contains(b));
-        let book = if k.kind == "loan" && !shown { None } else { k.book };
+        let book = if k.kind == "loan" && !shown {
+            None
+        } else {
+            k.book.take()
+        };
         if book.is_some() && !shown {
             continue;
         }
-        if !admin && k.kind != "loan" && k.kind != SECURITY {
+        let wanted = match k.kind.as_str() {
+            "loan" | SECURITY => true,
+            HELPER => helpers,
+            _ => admin,
+        };
+        if !wanted {
             continue;
         }
         let item = match (k.boundary, &book) {
@@ -341,35 +378,8 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
             (Some(_), None) => return Err(Error::Internal("a reply held to a chapter names no book")),
             (None, _) => None,
         };
-        let unread = k.at > news.seen;
-        let device = (k.kind == SECURITY)
-            .then(|| k.source.split_once(':').map(|(_, id)| id.to_owned()))
-            .flatten();
-        let id = format!("kept-{}", k.id);
-        news.items.push(match item {
-            None => Item {
-                id,
-                kind: k.kind,
-                title: k.title,
-                body: k.body,
-                book_id: book,
-                at: k.at,
-                unread,
-                waits_for: None,
-                device_id: device,
-            },
-            Some((title, body, boundary)) => Item {
-                id,
-                kind: k.kind,
-                title,
-                body,
-                book_id: book,
-                at: k.at,
-                unread,
-                waits_for: Some(boundary),
-                device_id: device,
-            },
-        });
+        let item = told(k, book, item, news.seen);
+        news.items.push(item);
     }
     Ok(())
 }

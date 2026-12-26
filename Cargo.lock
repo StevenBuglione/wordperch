@@ -6885,6 +6885,7 @@ dependencies = [
 name = "wordperch-helpers-api"
 version = "0.0.0"
 dependencies = [
+ "serde",
  "wordperch-core",
  "wordperch-creations-api",
  "workspace-hack",

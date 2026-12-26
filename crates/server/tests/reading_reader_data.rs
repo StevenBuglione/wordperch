@@ -159,7 +159,7 @@ fn helpers(db: &Connection) -> rusqlite::Result<()> {
             [who],
         )?;
         db.execute("INSERT INTO helper_reader(principal_id, zone) VALUES(?1, 'UTC')", [who])?;
-        for (position, book) in ["lantern", "harbour"].into_iter().enumerate() {
+        for (position, book) in [(0, "lantern"), (1, "harbour")] {
             db.execute(
                 "INSERT INTO helper_row VALUES(?1||'-helper', ?1, 'picks', ?2, ?3, '{}')",
                 rusqlite::params![who, position, book],

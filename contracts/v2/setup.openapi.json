@@ -4456,6 +4456,13 @@
             "required": false,
             "description": "The device clock's minutes ahead of UTC, so Home's rows hold for the reader's own day; out-of-range values use the server's time zone",
             "schema": {"type": "integer", "minimum": -840, "maximum": 840}
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "The language the reader's helpers speak on Home; anything else is English",
+            "schema": {"type": "string", "enum": ["en", "es"]}
           }
         ],
         "responses": {
@@ -8858,6 +8865,448 @@
         }
       }
     },
+    "/api/v2/me/helpers": {
+      "get": {
+        "operationId": "readerHelpers",
+        "description": "The reader's helpers and the ones to start from. Refused with `helpers_off` where an admin turned them off.",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Helpers",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helpers"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "keepHelper",
+        "description": "Keeps a helper as it was previewed. Refused with `helper_changed` when the preview no longer matches.",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperKeep"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The helper as it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/preview": {
+      "post": {
+        "operationId": "previewHelper",
+        "description": "What a helper would do with the reader's own books. Keeps and changes nothing.",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperTry"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "What it would do",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperPreview"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/clock": {
+      "put": {
+        "operationId": "setHelperClock",
+        "description": "The time zone the reader's helpers go by, and the language and reading pace they write messages with.",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperClock"}}}
+        },
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/offer": {
+      "delete": {
+        "operationId": "closeHelperOffer",
+        "description": "Closes the offer of a first helper on Home, for good.",
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/{id}": {
+      "get": {
+        "operationId": "readerHelper",
+        "description": "One helper: what it shows, what it does, and when it runs next.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The helper",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "patch": {
+        "operationId": "changeHelper",
+        "description": "Changes one thing about a helper. What it did stays.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperEdit"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The helper as it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "removeHelper",
+        "description": "Removes a helper with everything it kept.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/{id}/history": {
+      "get": {
+        "operationId": "readerHelperHistory",
+        "description": "What the helper did in the last 90 days and how it was changed.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The history",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperHistory"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/{id}/press": {
+      "post": {
+        "operationId": "pressHelper",
+        "description": "Presses the helper's button, such as \"Pick another\". A TV can only press a helper its reader shows there.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperPressed"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The helper as it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayPressHelper"
+      }
+    },
+    "/api/v2/display/me/helpers/{id}/press": {
+      "post": {
+        "operationId": "displayPressHelper",
+        "description": "Presses the button of a helper its reader shows on this paired display.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperPressed"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The helper as it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/{id}/runs/{run}/undo": {
+      "post": {
+        "operationId": "undoHelperRun",
+        "description": "Takes back what one run put in the helper's lists. A message that was sent stays sent.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "run", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The helper as it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/helpers": {
+      "get": {
+        "operationId": "adminHelpers",
+        "description": "Whether readers can have helpers and what they cost the server.",
+        "responses": {
+          "200": {
+            "description": "Helpers on this server",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHelpers"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "turnHelpers",
+        "description": "Turns helpers on or off for everybody or for one reader. Off keeps them and runs none.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHelpersChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Helpers on this server",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHelpers"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/intelligence": {
       "get": {
         "operationId": "adminIntelligence",
@@ -11426,6 +11875,13 @@
             "required": false,
             "description": "The device clock's minutes ahead of UTC, so Home's rows hold for the reader's own day; out-of-range values use the server's time zone",
             "schema": {"type": "integer", "minimum": -840, "maximum": 840}
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "The language the reader's helpers speak on Home; anything else is English",
+            "schema": {"type": "string", "enum": ["en", "es"]}
           }
         ],
         "responses": {
@@ -14271,6 +14727,31 @@
             "pattern": "^[A-Za-z0-9_-]{43}$"
           }
         }
+      },
+      "AdminHelpers": {
+        "type": "object",
+        "description": "Whether readers can have helpers and what they cost the server. Never what a helper contains.",
+        "required": ["on", "helpers", "readersWithHelpers", "runs", "tookMs", "readers"],
+        "properties": {
+          "on": {"type": "boolean"},
+          "helpers": {"type": "integer"},
+          "readersWithHelpers": {"type": "integer"},
+          "runs": {"type": "integer", "description": "In the last seven days."},
+          "tookMs": {"type": "integer", "description": "How long those runs took the server, in milliseconds."},
+          "readers": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHelpersReader"}}
+        }
+      },
+      "AdminHelpersChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Turns helpers on or off for one reader, or for everybody when no reader is named.",
+        "required": ["on"],
+        "properties": {"reader": {"type": "string", "maxLength": 64}, "on": {"type": "boolean"}}
+      },
+      "AdminHelpersReader": {
+        "type": "object",
+        "required": ["id", "name", "on"],
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "on": {"type": "boolean"}}
       },
       "AdminHome": {
         "type": "object",
@@ -18232,6 +18713,311 @@
           }
         }
       },
+      "Helper": {
+        "type": "object",
+        "required": ["id", "name", "icon", "state", "onTv", "sentences", "also", "card", "before", "may"],
+        "properties": {
+          "id": {"type": "string"},
+          "example": {"type": "string"},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "state": {"type": "string", "enum": ["on", "paused", "waiting", "stopped"]},
+          "onTv": {"type": "boolean"},
+          "messages": {
+            "type": "integer",
+            "description": "How many messages it may send a day, one to three. Left out when it sends none."
+          },
+          "sentences": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperSentence"},
+            "description": "What it does."
+          },
+          "also": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperSentence"},
+            "description": "What you see of it, when that isn't already what it does."
+          },
+          "card": {"$ref": "#/components/schemas/HelperCard"},
+          "before": {"type": "string", "description": "What to call the books after the first: \"Sundays before\"."},
+          "next": {"type": "string", "description": "When it runs next, in words: \"Sunday at 4 pm\"."},
+          "may": {"type": "string"},
+          "stopped": {"type": "string", "description": "Why it stopped, in words."}
+        }
+      },
+      "HelperBook": {
+        "type": "object",
+        "required": ["id", "title"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string"},
+          "author": {"type": "string"},
+          "length": {"type": "string", "description": "How long it takes this reader, in words: \"About 2 hours\"."},
+          "day": {"type": "string", "description": "When the helper chose it, in words: \"Yesterday\"."},
+          "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100}
+        }
+      },
+      "HelperCard": {
+        "type": "object",
+        "description": "What a helper has to show: books, a line, or a sentence saying what will be here.",
+        "required": ["books"],
+        "properties": {
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperBook"},
+            "description": "Newest first."
+          },
+          "quote": {"$ref": "#/components/schemas/HelperQuote"},
+          "empty": {"type": "string"},
+          "press": {"$ref": "#/components/schemas/HelperPress"}
+        }
+      },
+      "HelperChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["place", "value"],
+        "properties": {"place": {"type": "string", "maxLength": 200}, "value": {"type": "string", "maxLength": 200}}
+      },
+      "HelperClock": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zone"],
+        "properties": {
+          "zone": {"type": "string", "description": "The device's time zone, such as `Europe/Madrid`.", "maxLength": 64}
+        }
+      },
+      "HelperEdit": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One thing at a time: words, a version to go back to, on or off, the TV, or messages.",
+        "properties": {
+          "changes": {"type": "array", "items": {"$ref": "#/components/schemas/HelperChange"}},
+          "backTo": {"type": "integer", "minimum": 1},
+          "on": {"type": "boolean"},
+          "onTv": {"type": "boolean"},
+          "messages": {"type": "integer", "minimum": 1, "maximum": 3}
+        }
+      },
+      "HelperExample": {
+        "type": "object",
+        "required": ["id", "name", "icon", "books"],
+        "properties": {
+          "id": {"type": "string", "description": "Such as `sunday-pick`. The app draws the picture that goes with it."},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "books": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Books of the reader's own for its picture, at most five."
+          },
+          "quote": {
+            "type": "string",
+            "description": "A short line the reader highlighted, for a helper that shows lines."
+          }
+        }
+      },
+      "HelperHistory": {
+        "type": "object",
+        "description": "What a helper did and how it was changed, newest first.",
+        "required": ["runs", "versions"],
+        "properties": {
+          "runs": {"type": "array", "items": {"$ref": "#/components/schemas/HelperRun"}},
+          "versions": {"type": "array", "items": {"$ref": "#/components/schemas/HelperVersion"}}
+        }
+      },
+      "HelperKeep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "example", "changes", "fingerprint", "zone"],
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "description": "The same ID keeps one helper, however often it is sent.",
+            "format": "uuid"
+          },
+          "example": {"type": "string", "maxLength": 40},
+          "changes": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperChange"},
+            "description": "As in the preview. At most 40."
+          },
+          "fingerprint": {"type": "string"},
+          "zone": {"type": "string", "maxLength": 64}
+        }
+      },
+      "HelperOption": {
+        "type": "object",
+        "required": ["value", "words"],
+        "properties": {
+          "value": {"type": "string"},
+          "words": {"type": "string"},
+          "count": {"type": "integer", "description": "For a collection: how many books it holds."},
+          "books": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "For a collection: up to three of its books, for their covers."
+          }
+        }
+      },
+      "HelperPress": {
+        "type": "object",
+        "required": ["rule", "words"],
+        "properties": {"rule": {"type": "string"}, "words": {"type": "string"}}
+      },
+      "HelperPressed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "rule"],
+        "properties": {
+          "operationId": {"type": "string", "description": "The same ID presses once.", "format": "uuid"},
+          "rule": {"type": "string", "maxLength": 40}
+        }
+      },
+      "HelperPreview": {
+        "type": "object",
+        "description": "What a helper would do with the reader's own books. Nothing is kept.",
+        "required": ["example", "name", "icon", "sentences", "also", "title", "card", "may", "fingerprint"],
+        "properties": {
+          "example": {"type": "string"},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "sentences": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperSentence"},
+            "description": "What it does."
+          },
+          "also": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperSentence"},
+            "description": "What you see of it, when that isn't already what it does."
+          },
+          "title": {"type": "string", "description": "Such as \"Your first Sunday\"."},
+          "card": {
+            "$ref": "#/components/schemas/HelperCard",
+            "description": "What it would show then. The books after the first are others that fit."
+          },
+          "fits": {"type": "integer", "description": "How many fit what it looks for. Left out when it doesn't choose."},
+          "fitsWords": {
+            "type": "string",
+            "description": "The same in words: \"one of 14 that fit\". Only when more than one fits."
+          },
+          "may": {"type": "string", "description": "What it can see and change, in words."},
+          "fingerprint": {"type": "string", "description": "Send it back to keep exactly this."}
+        }
+      },
+      "HelperQuote": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {"text": {"type": "string"}, "book": {"$ref": "#/components/schemas/HelperBook"}}
+      },
+      "HelperRow": {
+        "type": "object",
+        "required": ["id", "name", "icon", "state", "books"],
+        "properties": {
+          "id": {"type": "string"},
+          "example": {
+            "type": "string",
+            "description": "The one it was made from, such as `sunday-pick`. The app draws that one's picture."
+          },
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "state": {
+            "type": "string",
+            "enum": ["on", "paused", "waiting", "stopped"],
+            "description": "`waiting`: something it uses isn't there any more. `stopped`: it failed three times in a row."
+          },
+          "line": {
+            "type": "string",
+            "description": "What it says about itself: its newest result, when it runs next, or the question it has."
+          },
+          "books": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Books for its small picture, at most three."
+          },
+          "quote": {"type": "string"}
+        }
+      },
+      "HelperRun": {
+        "type": "object",
+        "required": ["id", "when", "pressed", "ended", "books", "told", "undo"],
+        "properties": {
+          "id": {"type": "string"},
+          "when": {"type": "string", "description": "In words: \"Sunday at 4 pm\"."},
+          "pressed": {"type": "boolean", "description": "The reader asked for it, as against its own time."},
+          "ended": {
+            "type": "string",
+            "enum": ["done", "nothing", "missed", "waiting", "failed"],
+            "description": "`nothing`: nothing fitted. `missed`: the server was off that day. `waiting`: something it uses was gone."
+          },
+          "books": {"type": "array", "items": {"$ref": "#/components/schemas/HelperBook"}},
+          "message": {"type": "string", "description": "The message it wrote."},
+          "told": {"type": "boolean", "description": "The message was sent. It can't be called back."},
+          "undo": {"type": "string", "enum": ["nothing", "possible", "done"]}
+        }
+      },
+      "HelperSentence": {
+        "type": "object",
+        "required": ["words"],
+        "properties": {"words": {"type": "array", "items": {"$ref": "#/components/schemas/HelperWord"}}}
+      },
+      "HelperTry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["example", "changes", "zone"],
+        "properties": {
+          "example": {"type": "string", "maxLength": 40},
+          "changes": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperChange"},
+            "description": "Every word changed so far, in order. At most 40."
+          },
+          "zone": {"type": "string", "description": "The device's time zone, such as `Europe/Madrid`.", "maxLength": 64}
+        }
+      },
+      "HelperTurn": {
+        "type": "object",
+        "required": ["place", "title", "now", "kind", "options"],
+        "properties": {
+          "place": {"type": "string", "description": "Which word it is. Send it back with the new value."},
+          "title": {"type": "string"},
+          "now": {"type": "string", "description": "What it says now, as a value. Empty when nothing is chosen."},
+          "kind": {"type": "string", "enum": ["one", "clock", "collection"]},
+          "optional": {"type": "boolean", "description": "Choosing nothing is fine too: send an empty value."},
+          "lost": {"type": "boolean", "description": "What was chosen isn't there any more."},
+          "options": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperOption"},
+            "description": "Empty for a clock: send a time such as `16:00`."
+          }
+        }
+      },
+      "HelperVersion": {
+        "type": "object",
+        "required": ["version", "when", "sentence", "now"],
+        "properties": {
+          "version": {"type": "integer", "minimum": 1},
+          "when": {"type": "string"},
+          "sentence": {"type": "string"},
+          "now": {"type": "boolean", "description": "The one in use."}
+        }
+      },
+      "HelperWord": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "text": {"type": "string"},
+          "turn": {"$ref": "#/components/schemas/HelperTurn", "description": "Only for a word the reader can change."}
+        }
+      },
+      "Helpers": {
+        "type": "object",
+        "description": "The reader's own helpers, newest first, and the ones WordPerch comes with.",
+        "required": ["helpers", "examples"],
+        "properties": {
+          "helpers": {"type": "array", "items": {"$ref": "#/components/schemas/HelperRow"}},
+          "examples": {"type": "array", "items": {"$ref": "#/components/schemas/HelperExample"}}
+        }
+      },
       "HighlightBookCount": {
         "type": "object",
         "required": ["id", "title", "count"],
@@ -18339,6 +19125,7 @@
             "type": ["object", "null"],
             "description": "Always null: presenting on a display was retired in M10. Kept for older TV builds."
           },
+          "helpers": {"$ref": "#/components/schemas/HomeHelpers"},
           "reading": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
           "catchUp": {"type": "array", "items": {"$ref": "#/components/schemas/CatchUp"}},
           "passage": {"oneOf": [{"$ref": "#/components/schemas/Passage"}, {"type": "null"}]},
@@ -18437,6 +19224,29 @@
             "$ref": "#/components/schemas/HomeReturning",
             "description": "Only on the featured book, for a reader who may be coming back to it (#385)."
           }
+        }
+      },
+      "HomeHelper": {
+        "type": "object",
+        "required": ["id", "name", "icon", "card"],
+        "properties": {
+          "id": {"type": "string"},
+          "example": {"type": "string"},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "card": {"$ref": "#/components/schemas/HelperCard"}
+        }
+      },
+      "HomeHelpers": {
+        "type": "object",
+        "description": "Helpers on Home. Left out when the reader has none to show and none to be offered.",
+        "required": ["cards"],
+        "properties": {
+          "offer": {
+            "type": "boolean",
+            "description": "Offer the reader a first helper. Never on a TV, and never again once it was closed."
+          },
+          "cards": {"type": "array", "items": {"$ref": "#/components/schemas/HomeHelper"}}
         }
       },
       "HomeHighlight": {
@@ -18601,6 +19411,7 @@
           "shelves": {"type": "integer", "description": "Collections and smart shelves put back."},
           "music": {"type": "integer", "description": "Books and chapters whose chosen music was put back."},
           "pages": {"type": "integer", "description": "Notebook pages that were put back."},
+          "helpers": {"type": "integer", "description": "Helpers that were put back."},
           "alreadyHere": {"type": "integer"},
           "missingBooks": {"type": "array", "items": {"type": "string"}},
           "unplaced": {"type": "array", "items": {"type": "string"}}
@@ -18619,7 +19430,10 @@
         "required": ["id", "kind", "title", "body", "at", "unread"],
         "properties": {
           "id": {"type": "string"},
-          "kind": {"type": "string", "enum": ["book", "books", "xray", "admin", "reply", "loan", "draft", "security"]},
+          "kind": {
+            "type": "string",
+            "enum": ["book", "books", "xray", "admin", "reply", "loan", "helper", "draft", "security"]
+          },
           "title": {"type": "string"},
           "body": {"type": "string"},
           "bookId": {"type": ["string", "null"]},
@@ -18629,7 +19443,8 @@
           "deviceId": {
             "type": ["string", "null"],
             "description": "The device a security notice is about, while it is still signed in. \"It isn't me\" signs it out."
-          }
+          },
+          "helperId": {"type": "string", "description": "The reader's helper that wrote it, while it is still there."}
         }
       },
       "IntelligenceChange": {

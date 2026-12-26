@@ -1,7 +1,7 @@
 use wordperch_core::java::{Zone, day_of_week, zone, zone_of};
 use wordperch_creations_api::format::{Creation, Every, Piece, Point, When};
 use wordperch_creations_api::library::Value;
-use wordperch_helpers_api::{Chosen, Due, Fate, limits};
+use wordperch_helpers_api::{Chosen, Due, Fate, First, limits};
 
 const DAY: i64 = 86_400;
 const WEEK: [&str; 7] = [
@@ -115,6 +115,18 @@ pub(crate) fn after(timed: &Timed, zone: &Zone, now: i64) -> Next {
     } else {
         on_or_after(timed, zone, next.day + 1)
     }
+}
+
+pub(crate) fn first(creation: &Creation, chosen: &Chosen, zone: &Zone, now: i64) -> Option<First> {
+    let all = times(creation, chosen).into_iter().map(|timed| {
+        let next = after(&timed, zone, now);
+        First {
+            rule: timed.rule,
+            at: next.at,
+            day: next.day,
+        }
+    });
+    all.min_by_key(|first| first.at)
 }
 
 pub(crate) fn fate(due: &Due, zone: &Zone, now: i64) -> Fate {

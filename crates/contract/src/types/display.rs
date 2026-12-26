@@ -261,3 +261,17 @@ pub struct DisplayWaiting {
     )]
     pub takes: Vec<String>,
 }
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<DisplayBookOpen>();
+    registry.include::<DisplayNowInput>();
+    registry.include::<DisplayNowReply>();
+    registry.include::<DisplayPhone>();
+    registry.include::<DisplayProgressSave>();
+    registry.include::<DisplayReading>();
+    registry.include::<DisplaySaveReply>();
+    registry.include::<DisplaySectionContent>();
+    registry.include::<DisplaySectionInfo>();
+    registry.include::<DisplayStateInput>();
+    registry.include::<DisplayWaiting>();
+}

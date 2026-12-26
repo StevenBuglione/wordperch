@@ -107,6 +107,9 @@ health
                 (method:POST) *
               retry
                 (method:POST) *
+        helpers
+          (method:GET) *
+          (method:PUT) *
         home
           (method:GET) *
           (method:PUT) *
@@ -686,6 +689,27 @@ health
               (method:DELETE) *
               keep
                 (method:POST) *
+        helpers
+          (method:GET) *
+          (method:POST) *
+          preview
+            (method:POST) *
+          clock
+            (method:PUT) *
+          offer
+            (method:DELETE) *
+          {id}
+            (method:GET) *
+            (method:PATCH) *
+            (method:DELETE) *
+            history
+              (method:GET) *
+            press
+              (method:POST) *
+            runs
+              {run}
+                undo
+                  (method:POST) *
         automations
           (method:GET) *
           (method:POST) *
@@ -829,6 +853,10 @@ health
         intelligence
           (method:GET) *
         me
+          helpers
+            {id}
+              press
+                (method:POST) *
           notebook
             (method:GET) *
             books
