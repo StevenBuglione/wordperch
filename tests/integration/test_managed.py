@@ -4,6 +4,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
 from contextlib import nullcontext
+import fcntl
 import io
 import json
 import os
@@ -106,7 +107,8 @@ class ManagedTest(unittest.TestCase):
                      release_source=lambda commit: nullcontext(source.parents[1]), flutter_source=Mock(),
                      full_checks=lambda tested: [], build_flutter_web=lambda src, number: src, run=Mock(side_effect=make_bundle),
                      start_archive=Mock(), iphone=Mock(), still_on_main=Mock(), ready=Mock(), verify_private_reader=Mock(),
-                     maintenance_only=lambda before, after: False, active_build=lambda: 200,
+                     maintenance_only=lambda before, after: False, active_build=lambda: 200, iphone_config=Mock(),
+                     named_commit=lambda name: name, lower_priority=Mock(),
                      ai_environment=lambda view, report, unless=None: None)
         return patch.dict(self.names, {**fakes, **more})
 
@@ -152,6 +154,144 @@ class ManagedTest(unittest.TestCase):
             (self.root / "fail").unlink()
             self.household("update", "--server-only")
             self.assertEqual(1, self.names["run"].call_count)
+
+    def bundles(self):
+        return sorted(path.name for path in (self.home / "bundles").glob("*.tar"))
+
+    def built(self):
+        """What ran beside the bundle: the checks."""
+        return [call.args[0] for call in self.names["run"].call_args_list if call.args[0] != "tools/release/bundle"]
+
+    def test_preparing_makes_the_bundle_and_the_phone_app_and_installs_nothing(self):
+        record = (self.root / "installation.json").read_text()
+        with self.tool(NEXT):
+            self.household("prepare", NEXT)
+            self.names["lower_priority"].assert_called_once_with()
+            self.names["start_archive"].assert_called_once_with(202, NEXT)
+            self.names["iphone"].assert_called_once_with(202, commit=NEXT)
+            self.names["still_on_main"].assert_not_called()
+        self.assertEqual(["wordperch-0.1.0-202-linux-x86_64.tar"], self.bundles())
+        self.assertEqual({"status"}, set(self.words()), "the manager was only asked what runs")
+        self.assertEqual(record, (self.root / "installation.json").read_text())
+
+    def test_an_update_to_the_prepared_commit_uses_it(self):
+        with self.tool(NEXT):
+            self.household("prepare", NEXT)
+        with self.tool(NEXT):
+            self.household("update")
+            self.names["run"].assert_not_called()
+            self.names["start_archive"].assert_not_called()
+            self.assertEqual([{"commit": NEXT}, {"commit": NEXT, "install": True}],
+                             [call.kwargs for call in self.names["iphone"].call_args_list])
+        self.assertEqual({"build": 202, "commit": NEXT}, json.loads((self.root / "installation.json").read_text())["release"])
+
+    def test_an_update_to_any_other_commit_builds_its_own(self):
+        other = "c" * 40
+        with self.tool(NEXT):
+            self.household("prepare", NEXT)
+        with self.tool(other):
+            self.household("update")
+            self.names["start_archive"].assert_called_once_with(203, other)
+            self.assertEqual(1, self.names["run"].call_count)
+        self.assertEqual({"build": 203, "commit": other}, json.loads((self.root / "installation.json").read_text())["release"])
+
+    def test_a_bundle_that_is_not_what_its_note_says_is_built_again(self):
+        for spoil in (lambda path: bundle(path, 202, "c" * 40), lambda path: bundle(path, 207, NEXT),
+                      lambda path: path.write_bytes(b"half a bundle"), lambda path: path.unlink()):
+            with self.subTest(), self.tool(NEXT):
+                self.taken()
+                self.household("prepare", NEXT, "--server-only")
+                spoil(self.home / "bundles" / self.bundles()[-1])
+                self.names["run"].reset_mock()
+                self.household("update", "--server-only")
+                self.assertEqual(1, self.names["run"].call_count)
+                for path in (self.home / "bundles").glob("*.*"):
+                    path.unlink()
+
+    def test_checks_the_gate_has_not_done_run_before_the_prepared_bundle_is_installed(self):
+        checks = lambda tested: [] if tested else [("tools/dev/rust-gate", "release")]  # noqa: E731
+        with self.tool(NEXT, gate_passed=lambda commit: False, full_checks=checks):
+            self.household("prepare", NEXT, "--server-only")
+            self.assertEqual([], self.built(), "the gate may still be running")
+            failing = subprocess.CalledProcessError(1, "rust-gate")
+            with patch.dict(self.names, run=Mock(side_effect=failing)), self.assertRaises(subprocess.CalledProcessError):
+                self.household("update", "--server-only")
+            self.assertNotIn("update", self.words())
+            self.household("update", "--server-only")
+            self.assertEqual(["tools/dev/rust-gate"], self.built())
+        self.assertIn("update", self.words())
+
+    def test_a_gate_that_passed_since_needs_no_second_check(self):
+        checks = lambda tested: [] if tested else [("tools/dev/rust-gate", "release")]  # noqa: E731
+        with self.tool(NEXT, gate_passed=lambda commit: False, full_checks=checks):
+            self.household("prepare", NEXT, "--server-only")
+        with self.tool(NEXT, full_checks=checks):
+            self.household("update", "--server-only")
+            self.names["run"].assert_not_called()
+
+    def test_preparing_twice_builds_once_and_only_repeats_the_phone_app_that_failed(self):
+        with self.tool(NEXT):
+            self.names["iphone"].side_effect = RuntimeError("the Mac sleeps")
+            with self.assertRaisesRegex(RuntimeError, "server bundle 202 is prepared, but its iPhone app isn't"):
+                self.household("prepare", NEXT)
+            self.names["iphone"].side_effect = None
+            self.household("prepare", NEXT)
+            self.assertEqual(1, self.names["run"].call_count)
+            self.assertEqual(1, self.names["start_archive"].call_count)
+            self.assertEqual(2, self.names["iphone"].call_count)
+
+    def test_preparing_what_already_runs_does_nothing(self):
+        for more in ({}, {"maintenance_only": lambda before, after: True}):
+            with self.tool(NEXT, **more):
+                self.household("prepare", NEXT if more else FIRST)
+                for name in ("run", "iphone", "start_archive"):
+                    self.names[name].assert_not_called()
+
+    def test_preparing_waits_for_nobody_and_an_update_waits_for_a_preparation(self):
+        with self.tool(NEXT):
+            keeper = self.names["managed"].Managed(self.names)
+            with keeper.making(), self.assertRaisesRegex(RuntimeError, "Another build for this household is running"):
+                self.household("prepare", NEXT)
+            self.names["run"].assert_not_called()
+            told = []
+            with (self.home / ".making").open("a") as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                release = lambda message: (told.append(message), fcntl.flock(held, fcntl.LOCK_UN))  # noqa: E731
+                with keeper.making(release):
+                    pass
+            self.assertEqual(1, len(told))
+
+    def test_old_bundles_go_but_never_the_one_that_runs(self):
+        with self.tool(NEXT):
+            self.household("update", "--server-only")
+        for letter in "cdefg":
+            with self.tool(letter * 40):
+                self.household("prepare", letter * 40, "--server-only")
+        self.assertEqual([202, 205, 206, 207], [int(name.split("-")[2]) for name in self.bundles()])
+        self.assertTrue((self.home / "bundles/plugins-202").is_dir())
+        self.assertFalse((self.home / "bundles/plugins-203").exists())
+
+    def test_preparing_needs_the_manager_and_a_commit_that_is_here(self):
+        here, before = self.home.parent / "checkout", os.getcwd()
+        self.addCleanup(os.chdir, before)
+        subprocess.run(["git", "init", "--quiet", here], check=True)
+        os.chdir(here)
+        subprocess.run(["git", "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "-c", "core.hooksPath=/dev/null",
+                        "commit", "--quiet", "--allow-empty", "-m", "first"], check=True)
+        self.assertRegex(self.h["named_commit"]("HEAD"), "^[0-9a-f]{40}$")
+        for name in ("nowhere", "--help", FIRST):
+            with self.assertRaisesRegex(RuntimeError, f"has no commit {name}"):
+                self.h["named_commit"](name)
+        self.taken(complete=False)
+        with self.tool(NEXT), self.assertRaisesRegex(RuntimeError, "once WordPerch's own manager runs this server"):
+            self.household("prepare", NEXT)
+
+    def test_a_preparation_leaves_the_computer_to_others(self):
+        with patch.object(os, "nice") as nice, patch.object(os, "cpu_count", return_value=24), \
+                patch.dict(os.environ, NIX_CONFIG="warn-dirty = false"):
+            self.h["lower_priority"]()
+            nice.assert_called_once_with(19)
+            self.assertEqual("warn-dirty = false\ncores = 12\nmax-jobs = 1", os.environ["NIX_CONFIG"])
 
     def test_a_dry_run_builds_and_changes_nothing(self):
         with self.tool(NEXT):

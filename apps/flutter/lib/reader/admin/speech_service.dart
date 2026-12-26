@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 
@@ -101,7 +102,7 @@ class SpeechServicePanel extends StatelessWidget {
         final connected = address.isNotEmpty;
         return panel([
           if (connected) ...[
-            SelectableText(address),
+            ReadableText(address),
             if (model.isNotEmpty) Text('${w.adminSpeechModel} · $model'),
           ] else
             Text(w.adminSpeechNone),

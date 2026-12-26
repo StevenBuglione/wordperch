@@ -50,6 +50,7 @@ mod glance;
 mod home;
 mod installation_key;
 mod jobs;
+mod key_limit;
 mod keys;
 mod library_setup;
 mod library_start;
@@ -102,7 +103,7 @@ mod tv;
 mod updates;
 mod upkeep;
 pub use tv::live::Closing;
-pub use upkeep::{Restart, Upkeep};
+pub use upkeep::{Restart, Upkeep, command_here};
 mod voice;
 mod writer;
 

@@ -10,9 +10,13 @@ from pathlib import Path
 import runpy
 import secrets
 import shlex
+import shutil
 import signal
+import socket
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -66,10 +70,13 @@ class Limits(unittest.TestCase):
                                        env={**SESSION, "HOME": home}, cwd=ROOT, text=True, stdout=subprocess.PIPE)
                 with run:
                     self.assertEqual(run.stdout.readline(), "began\n")
-                    self.assertEqual(sleeping(nap), 2)
+                    deadline = time.monotonic() + 20
+                    while sleeping(nap) < 2 and time.monotonic() < deadline:
+                        time.sleep(.05)
+                    begun = sleeping(nap)
                     run.send_signal(told)
                     self.assertEqual(run.wait(60), 128 + told)
-                self.assertEqual(sleeping(nap), 0)
+                self.assertEqual((begun, sleeping(nap)), (2, 0))
 
     def test_a_job_that_fits_is_left_alone(self):
         done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="2G")
@@ -145,6 +152,132 @@ class Limits(unittest.TestCase):
             self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, str(big / "repo")), done.stderr)
             self.assertEqual((repo / "out/result").read_text(), "keptbuilt")
             self.assertEqual((big / "tmp/scratch").read_text(), "hers\n")
+
+    def test_a_machine_short_of_room_still_runs_the_clean_up(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, tool = Path(tmp, "repo"), "tools/release/ios-folders"
+            (repo / tool).parent.mkdir(parents=True)
+            (repo / tool).write_text("import sys; print('looked', *sys.argv[1:])")
+            git = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
+            for step in (["init", "-q"], ["add", "."], ["commit", "-qm", "one"]):
+                subprocess.run([*git, *step], cwd=repo, check=True)
+            inventory = Path(tmp, "machines.toml")
+            inventory.write_text(f'[machines.here]\nlocal = true\nroles = ["build"]\nmin_free_gb = 99999999\ndir = "{tmp}/big"\n')
+            start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
+                     "main.__globals__['SLICE'] = 'wordperchtest.slice'; sys.argv = sys.argv[1:]; main()")
+
+            def run(*command):
+                return subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", "--", *command],
+                                      cwd=repo, env={**SESSION, "WORDPERCH_MACHINES": str(inventory), "HOME": tmp},
+                                      text=True, capture_output=True, timeout=60)
+
+            done = run("python3", tool, "--installed", "7")
+            self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, "looked --installed 7"), done.stderr)
+            for command in (["echo", "built"], ["python3", "build.py", tool], ["sh", "-c", f"python3 {tool}; echo built"]):
+                refused = run(*command)
+                self.assertEqual(refused.returncode, 1, command)
+                self.assertNotIn("built", refused.stdout, command)
+                self.assertIn("it needs 99999999 GB", refused.stderr)
+
+
+SSHD = shutil.which("sshd", path=os.pathsep.join([os.environ.get("PATH", ""), "/usr/sbin", "/run/current-system/sw/bin"]))
+START = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); its = tool['execute'].__globals__; "
+         "its['SLICE'] = 'wordperchtest.slice'; its['SSH'][1:1] = ['-F', sys.argv[2]]; "
+         "sys.exit(tool['execute']('there', {'ssh': 'there', 'slots': 2}, sys.argv[3]))")
+
+
+class Line:
+    """A network line to a port on this computer that can go silent and come back, as Wi-Fi does."""
+
+    def __init__(self, port):
+        self.port, self.up = port, threading.Event()
+        self.up.set()
+        self.door = socket.create_server(("127.0.0.1", 0))
+        self.number = self.door.getsockname()[1]
+        threading.Thread(target=self.answer, daemon=True).start()
+
+    def answer(self):
+        with contextlib.suppress(OSError):
+            while True:
+                near = self.door.accept()[0]
+                far = socket.create_connection(("127.0.0.1", self.port))
+                for ends in ((near, far), (far, near)):
+                    threading.Thread(target=self.carry, args=ends, daemon=True).start()
+
+    def carry(self, a, b):
+        with contextlib.suppress(OSError):
+            while data := a.recv(65536):
+                self.up.wait()
+                b.sendall(data)
+        for end in (a, b):
+            with contextlib.suppress(OSError):
+                end.shutdown(socket.SHUT_RDWR)
+
+
+@unittest.skipUnless(systemd() and SSHD, "needs a systemd user session and an SSH server program")
+class OverSsh(unittest.TestCase):
+    """Runs jobs over real SSH, to a server of its own that only this computer reaches, with keys made for the test."""
+
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in ("host", "own"):
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", self.home / name], check=True)
+        with socket.create_server(("127.0.0.1", 0)) as free:
+            port = free.getsockname()[1]
+        (self.home / "sshd").write_text(
+            f"ListenAddress 127.0.0.1\nPort {port}\nHostKey {self.home}/host\nAuthorizedKeysFile {self.home}/own.pub\n"
+            "PidFile none\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n"
+            f"SetEnv HOME={self.home} XDG_RUNTIME_DIR={SESSION['XDG_RUNTIME_DIR']} PATH={os.environ['PATH']}\n")
+        server = subprocess.Popen([SSHD, "-D", "-e", "-f", self.home / "sshd"], stderr=subprocess.DEVNULL)
+        self.addCleanup(server.wait)
+        self.addCleanup(server.terminate)
+        self.line = Line(port)
+        self.addCleanup(self.line.door.close)
+        self.addCleanup(self.line.up.set)
+        # One silent second would end the connection if the tool left the choice to these settings.
+        (self.home / "ssh").write_text(
+            f"Host there\nHostName 127.0.0.1\nPort {self.line.number}\nIdentityFile {self.home}/own\nIdentitiesOnly yes\n"
+            "StrictHostKeyChecking no\nUserKnownHostsFile /dev/null\nLogLevel ERROR\n"
+            "ServerAliveInterval 1\nServerAliveCountMax 1\n")
+        self.until(lambda: self.reached(port), "the SSH server did not start")
+
+    def reached(self, port):
+        with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port), 1):
+            return True
+
+    def until(self, true, why):
+        deadline = time.monotonic() + 30
+        while not true():
+            self.assertLess(time.monotonic(), deadline, why)
+            time.sleep(.05)
+
+    def start(self, command):
+        run = subprocess.Popen([sys.executable, "-c", START, str(ROOT / "tools/dev/remote"), str(self.home / "ssh"), command],
+                               env=SESSION, cwd=ROOT, text=True, stdout=subprocess.PIPE)
+        self.addCleanup(run.stdout.close)
+        self.addCleanup(run.wait)
+        self.addCleanup(run.terminate)
+        self.assertEqual(run.stdout.readline(), "began\n")
+        return run
+
+    def test_a_short_network_drop_does_not_end_the_job(self):
+        run = self.start("echo began; sleep 3; echo went on; exit 7")
+        self.line.up.clear()
+        time.sleep(6)
+        self.assertIsNone(run.poll())
+        self.line.up.set()
+        self.assertEqual((run.stdout.readline(), run.wait(30)), ("went on\n", 7))
+
+    def test_only_the_stopped_job_ends(self):
+        naps = [f"600.{secrets.randbelow(10**9):09}" for _ in range(2)]
+        gone, kept = (self.start(f"echo began; sleep {nap}; echo over") for nap in naps)
+        self.until(lambda: [sleeping(nap) for nap in naps] == [1, 1], "the jobs did not start")
+        gone.send_signal(signal.SIGTERM)
+        self.assertEqual(gone.wait(60), 128 + signal.SIGTERM)
+        self.assertEqual([sleeping(nap) for nap in naps], [0, 1])
+        self.assertIsNone(kept.poll())
+        subprocess.run(["pkill", "-fx", f"sleep {naps[1]}"], check=True)
+        self.assertEqual((kept.stdout.readline(), kept.wait(30)), ("over\n", 0))
 
 
 class Refusals(unittest.TestCase):

@@ -6,6 +6,8 @@
     licences.py sources --packages FILE --version VERSION OUT         # where the copyleft parts' source is
     licences.py reader STAGE                                          # every package in the web reader has a licence
     licences.py check TREE                                            # every file of a bundle has its notices
+    licences.py ready                                                 # whether the notices may be published
+    licences.py archive --version VERSION [--draft] FOLDER OUT        # the source archive that SOURCES.txt promises
 
 parts.toml says which library each file belongs to and which notices cover each path. texts/ holds the texts that the
 packages themselves don't bring along. docs/v2.0/platform/server-manager.md explains how to update both.
@@ -13,10 +15,12 @@ packages themselves don't bring along. docs/v2.0/platform/server-manager.md expl
 import argparse
 from fnmatch import fnmatchcase
 from functools import cache
+import io
 import json
 from pathlib import Path
 import re
 import sys
+import tarfile
 import tomllib
 from urllib.parse import unquote, urlparse
 
@@ -189,6 +193,41 @@ def check(tree):
         raise Missing("\n".join(problems[:20] + ([f"and {len(problems) - 20} more"] if len(problems) > 20 else [])))
 
 
+def unsettled():
+    """What has to be put right before anything is published. A bundle for ourselves may be made without it."""
+    found = [f"the licence text of {name} is from {one['read']}, and the bundle has {one['version']}"
+             for name, one in parts()["library"].items() if one.get("read", one["version"]) != one["version"]]
+    for followed in text("followed").split(RULE)[1:]:
+        title = followed.strip().splitlines()[0]
+        if " - http" in title and not re.search(r"^\s*Copyright\b.*\d{4}", followed, re.M):
+            found.append(f"{title.partition(' - ')[0]} has no copyright line in tools/licences/texts/followed.txt")
+    return found
+
+
+def ready():
+    if problems := unsettled():
+        raise Missing("this can't be published yet:\n" + "\n".join(problems))
+
+
+def archive(folder, version, out, draft=False):
+    if not draft:
+        ready()
+    wanted = {name for name, one in parts()["library"].items() if one.get("source")}
+    there = {file.name for file in folder.iterdir()}
+    if wanted != there:
+        raise Missing(f"the archive needs the source of {', '.join(sorted(wanted))}, not {', '.join(sorted(there)) or 'nothing'}")
+    for name in sorted(wanted):
+        if not any(file.is_file() and file.stat().st_size for file in (folder / name).iterdir()):
+            raise Missing(f"the source of {name} is missing or empty")
+    top = f"wordperch-{version}-sources"
+    with tarfile.open(out, "w", format=tarfile.PAX_FORMAT) as packed:
+        for file in sorted(file for file in folder.rglob("*") if file.is_file()):
+            words = file.read_bytes()
+            entry = tarfile.TarInfo(f"{top}/{file.relative_to(folder).as_posix()}")
+            entry.size, entry.mode = len(words), 0o644
+            packed.addfile(entry, io.BytesIO(words))
+
+
 def main(arguments):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -200,11 +239,21 @@ def main(arguments):
         command.add_argument("out", type=Path)
     commands.add_parser("reader").add_argument("stage", type=Path)
     commands.add_parser("check").add_argument("tree", type=Path)
+    commands.add_parser("ready")
+    packing = commands.add_parser("archive")
+    packing.add_argument("--version", required=True)
+    packing.add_argument("--draft", action="store_true")
+    packing.add_argument("folder", type=Path)
+    packing.add_argument("out", type=Path)
     asked = parser.parse_args(arguments)
     if asked.command == "reader":
         reader(asked.stage)
     elif asked.command == "check":
         check(asked.tree)
+    elif asked.command == "ready":
+        ready()
+    elif asked.command == "archive":
+        archive(asked.folder, asked.version, asked.out, asked.draft)
     elif asked.command == "crates":
         borrowed = parts()["crate"]
         asked.out.write_text(crates(asked.title, Path(asked.tree).read_text(), Path(asked.metadata).read_text(), borrowed))

@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
+use wordperch_agents::recipes::document::compare_versions;
 use wordperch_harness_api::{AccountState, Allowance, Launch, Task, Values};
 
 use super::containers::{ClaudeRun, Program, Step, schema, sign_in_arguments, sign_out_arguments};
@@ -16,6 +17,8 @@ use crate::harness::{self, Listener, Quiet};
 use crate::lines::Lines;
 
 const LIMIT: usize = 1 << 20;
+const THINKING_TEXT: [&str; 2] = ["--thinking-display", "summarized"];
+const THINKING_TEXT_SINCE: &str = "2.1.312";
 
 fn told(failure: &wordperch_harness_api::Failure) -> ClaudeFailure {
     use wordperch_harness_api::Problem;
@@ -35,6 +38,15 @@ fn told(failure: &wordperch_harness_api::Failure) -> ClaudeFailure {
 fn arguments(launch: Option<&Launch>, values: Values<'_>) -> Result<Vec<String>, ClaudeFailure> {
     let filled = launch.and_then(|launch| launch.arguments(values));
     filled.ok_or_else(|| ClaudeFailure::with(ClaudeProblem::Sandbox, "Claude can't be started this way"))
+}
+
+fn asking_for_thinking(mut arguments: Vec<String>, version: &str) -> Vec<String> {
+    let [option, value] = THINKING_TEXT;
+    let knows = compare_versions(version, THINKING_TEXT_SINCE).is_ge();
+    if knows && !arguments.iter().any(|argument| argument == option) {
+        arguments.extend([option.to_owned(), value.to_owned()]);
+    }
+    arguments
 }
 
 fn driven(program: &Program, run: &ClaudeRun) -> harness::Program {
@@ -103,7 +115,7 @@ pub async fn answer(
         voice: None,
         tools: Some(asked.desk.server()),
     };
-    let arguments = arguments(program.harness.spec.task.as_ref(), values)?;
+    let arguments = asking_for_thinking(arguments(program.harness.spec.task.as_ref(), values)?, &program.version);
     let task = Task {
         name: asked.name,
         instructions: asked.instructions,

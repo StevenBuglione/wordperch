@@ -21,6 +21,11 @@ impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Librar
     }
 
     #[inline]
+    fn view_whole_books(this: &View, db: &Connection, ids: &[String]) -> rusqlite::Result<Vec<String>> {
+        super::view_whole_books(this, db, ids)
+    }
+
+    #[inline]
     fn fts_query(text: &str, columns: Option<&str>) -> Option<String> {
         super::fts_query(text, columns)
     }
@@ -96,8 +101,13 @@ impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Librar
     }
 
     #[inline]
-    fn view_borrows(this: &View, db: &Connection, connection: &str, book: &str) -> rusqlite::Result<bool> {
-        super::view_borrows(this, db, connection, book)
+    fn view_borrows(this: &View, db: &Connection, lender: &str, book: &str) -> rusqlite::Result<bool> {
+        super::view_borrows(this, db, lender, book)
+    }
+
+    #[inline]
+    fn view_book(this: &View, db: &Connection, person: &str, id: &str) -> rusqlite::Result<Option<Book>> {
+        super::view_book(this, db, person, id)
     }
 
     #[inline]
@@ -118,6 +128,11 @@ impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Librar
     #[inline]
     fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Option<Book>> {
         super::book(db, connection, id)
+    }
+
+    #[inline]
+    fn book_of(db: &Connection, person: &str, id: &str) -> rusqlite::Result<Option<Book>> {
+        super::book_of(db, person, id)
     }
 
     #[inline]

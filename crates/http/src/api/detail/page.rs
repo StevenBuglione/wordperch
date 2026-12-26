@@ -195,6 +195,7 @@ pub(super) struct Facts {
     pub(super) rows: Vec<Book>,
     pub(super) shelf: Vec<ShelfBook>,
     recording: Option<Recording>,
+    view: View,
 }
 
 type Listed = (Book, Option<Recording>);
@@ -235,18 +236,20 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
             rows: Vec::new(),
             shelf: Vec::new(),
             recording,
+            view,
         }));
     }
 
-    let (p, libraries, series) = (
+    let (p, seen, libraries, series) = (
         reader.grant.id.clone(),
+        view.clone(),
         upstream.libraries.clone(),
         book.upstream_series.clone(),
     );
     let (rows, shelf) = api
         .db(move |store| {
             store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, view.limit())?;
                 let query = Query {
                     series: Some(series),
                     sort: "series".into(),
@@ -268,6 +271,7 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
         rows,
         shelf,
         recording,
+        view: seen,
     }))
 }
 
@@ -279,6 +283,7 @@ struct Opened {
     authors: Vec<Writer>,
     place: Place,
     recording: Option<Recording>,
+    view: View,
 }
 
 async fn opened<S: Services>(
@@ -304,6 +309,7 @@ async fn opened<S: Services>(
         label: own.label(),
         can_read: own.upstream.can_download && !recording.as_ref().is_some_and(|recording| recording.alone),
         recording,
+        view: facts.map_or_else(|| own.upstream.view(), |facts| facts.view.clone()),
         about: facts
             .map(|f| about::of_book::<S>(&f.book))
             .or_else(|| meta.as_ref().and_then(about::of_series::<S>)),
@@ -369,7 +375,7 @@ fn page<S: Services>(
     if let Some(writer) = opened.about.as_ref().and_then(|a| a.writers.first()) {
         book.author = Some(writer.clone());
     }
-    library_progress::<S>(tx, p, id, summary.as_ref(), &mut book)?;
+    library_progress::<S>(tx, p, id, (summary.as_ref(), opened.view.limit()), &mut book)?;
     if let Some(loan) = S::LibraryLoans::open(tx, p, id, now())? {
         book.loan = Some(Borrowed {
             lender: S::LibraryLoans::reader_name(tx, &loan.lender)?,
@@ -404,14 +410,14 @@ fn library_progress<S: Services>(
     tx: &Connection,
     principal: &str,
     id: &str,
-    summary: Option<&Summary>,
+    (summary, within): (Option<&Summary>, Option<&View>),
     book: &mut CinemaBook,
 ) -> wordperch_store::Result<()> {
     if summary.is_some_and(|s| s.checkpoint) {
         return Ok(());
     }
     let edition = summary.map(|s| s.edition.as_str());
-    let Some(progress) = S::LibraryCatalogStates::library_standing(tx, principal, id, edition)? else {
+    let Some(progress) = S::LibraryCatalogStates::library_standing(tx, principal, id, edition, within)? else {
         return Ok(());
     };
     book.progress_percent = progress.percent;

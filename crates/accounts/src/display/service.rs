@@ -1,4 +1,4 @@
-use super::{Candidate, Code, Connection, Device, Result, Transaction};
+use super::{Candidate, Code, Connection, Device, Result, Transaction, Turn};
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::display::Display<Sqlite> for crate::Accounts {
@@ -28,8 +28,8 @@ impl wordperch_accounts_api::display::Display<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, now: i64) -> Result<()> {
-        super::approve(db, user, id, code, now)
+    fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, ask_first: bool, now: i64) -> Result<()> {
+        super::approve(db, user, id, code, ask_first, now)
     }
 
     #[inline]
@@ -60,6 +60,31 @@ impl wordperch_accounts_api::display::Display<Sqlite> for crate::Accounts {
     #[inline]
     fn current(db: &Connection, token: &str, now: i64) -> Result<Device> {
         super::current(db, token, now)
+    }
+
+    #[inline]
+    fn take(db: &Transaction<'_>, token: &str, now: i64) -> Result<Turn> {
+        super::take(db, token, now)
+    }
+
+    #[inline]
+    fn leave(db: &Transaction<'_>, token: &str) -> Result<Option<(String, String)>> {
+        super::leave(db, token)
+    }
+
+    #[inline]
+    fn answer(db: &Transaction<'_>, user: &str, id: &str, now: i64) -> Result<()> {
+        super::answer(db, user, id, now)
+    }
+
+    #[inline]
+    fn ask_first(db: &Transaction<'_>, user: &str, id: &str, first: bool, showing: bool, now: i64) -> Result<()> {
+        super::ask_first(db, user, id, first, showing, now)
+    }
+
+    #[inline]
+    fn asking_first(db: &Connection, user: &str) -> Result<Vec<String>> {
+        super::asking_first(db, user)
     }
 
     #[inline]

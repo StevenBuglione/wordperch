@@ -18,7 +18,7 @@ use crate::api::served::tests::api;
 use crate::api::signed_in::tests::{From, House, ORIGIN, Reply};
 use crate::{Services, Tested};
 
-const ISBN: &str = "9780306406157";
+pub(super) const ISBN: &str = "9780306406157";
 
 pub(super) struct Shelf {
     pub(super) house: House,

@@ -78,6 +78,8 @@ class ResumeStrip extends ShelfPlayer {
     }
   }
 
+  static const _placeRoom = 90.0;
+
   @override
   Widget build(BuildContext context) {
     final on = tv?.here ?? false ? tv!.tv : null;
@@ -196,24 +198,32 @@ class ResumeStrip extends ShelfPlayer {
                                       )
                                     : chapter == null
                                     ? quiet(pace)
-                                    : Row(
-                                        children: [
-                                          Flexible(
-                                            child: NamedLine(
-                                              chapter,
-                                              14,
-                                              lines: 1,
-                                              height: 1.16,
-                                              color: GlassSurface.quiet(
-                                                context,
-                                                Tones.of(context).coverCaption,
+                                    : LayoutBuilder(
+                                        builder: (context, box) =>
+                                            box.maxWidth < _placeRoom &&
+                                                pace.isNotEmpty
+                                            ? quiet(pace)
+                                            : Row(
+                                                children: [
+                                                  Flexible(
+                                                    child: NamedLine(
+                                                      chapter,
+                                                      14,
+                                                      lines: 1,
+                                                      height: 1.16,
+                                                      color: GlassSurface.quiet(
+                                                        context,
+                                                        Tones.of(
+                                                          context,
+                                                        ).coverCaption,
+                                                      ),
+                                                      phone: PhoneText.note,
+                                                    ),
+                                                  ),
+                                                  if (pace.isNotEmpty)
+                                                    quiet(' · $pace'),
+                                                ],
                                               ),
-                                              phone: PhoneText.note,
-                                            ),
-                                          ),
-                                          if (pace.isNotEmpty)
-                                            quiet(' · $pace'),
-                                        ],
                                       ),
                               ),
                           ],

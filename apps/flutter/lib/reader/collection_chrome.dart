@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/location.dart';
 import '../ui/adaptive.dart';
+import '../ui/tokens.dart';
 import 'dock_scroll.dart';
 import 'landscape_dock.dart';
 import 'phone_chrome.dart';
@@ -56,7 +57,7 @@ class CollectionClearance extends StatelessWidget {
     if (CollectionChrome.of(context) == null) return SizedBox(height: safe);
     return SizedBox(
       height: display.short
-          ? safe + 76
+          ? safe + LandscapeDock.taken
           : PortraitDock.floor(safe) + PortraitDock.expanded + 24,
     );
   }
@@ -107,12 +108,10 @@ class _CollectionDockState extends State<CollectionDock> {
         display.mobile && MediaQuery.viewInsetsOf(context).bottom == 0;
     final safe = MediaQuery.paddingOf(context);
     final inset = safe.bottom;
-    final edge = display.short
-        ? LandscapeDock.inset
-        : PortraitDock.edge(display.w);
+    final edge = display.short ? UiEdge.page : PortraitDock.edge(display.w);
     return CollectionChrome(
       bar,
-      jacketSource: display.mobile && !display.short
+      jacketSource: display.mobile
           ? ModalRoute.settingsOf(context)?.arguments
           : null,
       child: DockScroll(

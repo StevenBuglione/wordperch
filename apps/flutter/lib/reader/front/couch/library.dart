@@ -271,7 +271,7 @@ class _CouchLibraryState extends State<CouchLibrary>
           left: _pill,
           top: 0,
           bottom: 0,
-          width: CouchSideList.wide,
+          width: CouchSideList.widest,
           child: CouchBands(
             child: CouchSideList(
               key: _side,

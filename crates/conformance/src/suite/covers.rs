@@ -34,20 +34,16 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: covers,
         },
         Scenario {
-            name: "the sign-in wall shows the covers readers opened, on both servers",
+            name: "covers only some readers may open stay off the sign-in wall",
             run: wall,
         },
         Scenario {
-            name: "covers asked for with an Authorization that is no API key go on the wall too",
+            name: "covers asked for with an Authorization that is no API key, and lent ones, stay off the wall",
             run: forwarded,
         },
         Scenario {
             name: "the owner turns the wall off and on",
             run: switched,
-        },
-        Scenario {
-            name: "the wall fills up at 24 covers",
-            run: full,
         },
     ]
 }
@@ -92,7 +88,7 @@ fn listed(reply: &Reply) -> anyhow::Result<Vec<String>> {
         .collect()
 }
 
-fn wall_is(cx: &Context<'_>, expected: usize) -> anyhow::Result<Vec<String>> {
+fn wall_is(cx: &Context<'_>, expected: usize) -> anyhow::Result<()> {
     let plain = cx.client.get(As::Nobody, WALL)?.expect(200)?;
     let keyed = cx
         .client
@@ -107,8 +103,7 @@ fn wall_is(cx: &Context<'_>, expected: usize) -> anyhow::Result<Vec<String>> {
     let covers = listed(&plain)?;
     let slots: Vec<String> = (0..expected).map(|n| format!("showcase/{n}")).collect();
     ensure!(covers == slots, "the wall lists {covers:?}, not {expected} slots");
-    counted(cx, expected)?;
-    Ok(covers)
+    counted(cx, expected)
 }
 
 fn counted(cx: &Context<'_>, expected: usize) -> anyhow::Result<()> {
@@ -197,56 +192,33 @@ fn covers(cx: &Context<'_>) -> anyhow::Result<()> {
 fn wall(cx: &Context<'_>) -> anyhow::Result<()> {
     let other = browser(cx)?;
     let books = shelf(cx, As::Cookie(&other))?;
-    let covers = wall_is(cx, OPENED.len())?;
-    for ((title, kind), slot) in OPENED.into_iter().zip(&covers) {
-        let cover = cx
-            .client
+    for (title, _) in OPENED {
+        cx.client
             .get(As::Cookie(&other), &cover_path("/api/v2", book(&books, title)?))?
             .expect(200)?;
-        let path = format!("/api/v2/{slot}");
-        let plain = cx.client.get(As::Nobody, &path)?.expect(200)?;
-        let keyed = cx
-            .client
-            .send(Method::GET, As::Nobody, &path, None, &[NOT_A_KEY])?
-            .expect(200)?;
-        for shown in [&plain, &keyed] {
-            ensure!(shown.raw == cover.raw, "{slot} doesn't hold {title}'s cover");
-            ensure!(
-                shown.header_values("content-type") == [kind],
-                "{slot}: {:?}",
-                shown.header_values("content-type")
-            );
-            ensure!(
-                shown.header_values("cache-control") == ["public, max-age=3600"],
-                "{:?}",
-                shown.header_values("cache-control")
-            );
-        }
-        let conditional = [("If-Modified-Since", "Sat, 01 Jan 2028 00:00:00 GMT")];
-        cx.client
-            .send(Method::GET, As::Nobody, &path, None, &conditional)?
-            .expect(200)?;
     }
-    wall_is(cx, OPENED.len())?;
+    empty(cx)
+}
+
+fn empty(cx: &Context<'_>) -> anyhow::Result<()> {
+    wall_is(cx, 0)?;
+    refused(&cx.client.get(As::Nobody, &format!("{WALL}/0"))?, 404, "book_not_found")?;
     refused(
-        &cx.client.get(As::Nobody, &format!("{WALL}/{}", OPENED.len()))?,
+        &cx.client
+            .send(Method::GET, As::Nobody, &format!("{WALL}/0"), None, &[NOT_A_KEY])?,
         404,
         "book_not_found",
-    )?;
-    Ok(())
+    )
 }
 
 fn forwarded(cx: &Context<'_>) -> anyhow::Result<()> {
     let other = browser(cx)?;
     let books = shelf(cx, As::Cookie(&other))?;
     let path = cover_path("/api/v2", book(&books, "Harbour Lights 2")?);
-    let served = cx
-        .client
+    cx.client
         .send(Method::GET, As::Cookie(&other), &path, None, &[NOT_A_KEY])?
         .expect(200)?;
-    let covers = wall_is(cx, OPENED.len() + 1)?;
-    let last = format!("/api/v2/{}", covers.last().context("an empty wall")?);
-    ensure!(cx.client.get(As::Nobody, &last)?.expect(200)?.raw == served.raw);
+    empty(cx)?;
     let me = text(
         cx.client.get(As::Cookie(&other), "/api/v2/me")?.expect(200)?.json()?,
         "id",
@@ -279,8 +251,7 @@ fn forwarded(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "book_not_found",
     )?;
-    wall_is(cx, OPENED.len() + 2)?;
-    Ok(())
+    empty(cx)
 }
 
 fn wall_setting(cx: &Context<'_>, on: bool) -> anyhow::Result<()> {
@@ -305,65 +276,15 @@ fn wall_setting(cx: &Context<'_>, on: bool) -> anyhow::Result<()> {
 fn switched(cx: &Context<'_>) -> anyhow::Result<()> {
     let other = browser(cx)?;
     let books = shelf(cx, As::Cookie(&other))?;
-    let before = OPENED.len() + 2;
-    wall_setting(cx, false)?;
-    let off = cx.client.get(As::Nobody, WALL)?.expect(200)?;
-    ensure!(listed(&off)?.is_empty(), "{}", off.json()?);
-    let keyed = cx
-        .client
-        .send(Method::GET, As::Nobody, WALL, None, &[NOT_A_KEY])?
-        .expect(200)?;
-    ensure!(off.json()? == keyed.json()?, "{} vs {}", off.json()?, keyed.json()?);
-    counted(cx, before)?;
-    refused(&cx.client.get(As::Nobody, &format!("{WALL}/0"))?, 404, "book_not_found")?;
-    refused(
-        &cx.client
-            .send(Method::GET, As::Nobody, &format!("{WALL}/0"), None, &[NOT_A_KEY])?,
-        404,
-        "book_not_found",
-    )?;
     let amber = cover_path("/api/v2", book(&books, "Amber Road 1")?);
-    cx.client.get(As::Cookie(&other), &amber)?.expect(200)?;
-    cx.client
-        .send(Method::GET, As::Cookie(&other), &amber, None, &[NOT_A_KEY])?
-        .expect(200)?;
-    wall_setting(cx, true)?;
-    wall_is(cx, before)?;
-    cx.client.get(As::Cookie(&other), &amber)?.expect(200)?;
-    wall_is(cx, before + 1)?;
-    Ok(())
-}
-
-fn full(cx: &Context<'_>) -> anyhow::Result<()> {
-    let other = browser(cx)?;
-    let books = shelf(cx, As::Cookie(&other))?;
-    let mut filled = listed(&cx.client.get(As::Nobody, WALL)?.expect(200)?)?.len();
-    for id in books.values() {
-        if filled == 24 {
-            break;
-        }
-        cx.client.get(As::Cookie(&other), &cover_path("/api/v2", id))?;
-        let now = listed(&cx.client.get(As::Nobody, WALL)?.expect(200)?)?.len();
-        ensure!(
-            now == filled || now == filled + 1,
-            "the wall went from {filled} to {now}"
-        );
-        filled = now;
+    for on in [false, true] {
+        wall_setting(cx, on)?;
+        cx.client.get(As::Cookie(&other), &amber)?.expect(200)?;
+        cx.client
+            .send(Method::GET, As::Cookie(&other), &amber, None, &[NOT_A_KEY])?
+            .expect(200)?;
+        empty(cx)?;
     }
-    wall_is(cx, 24)?;
-    let mut more = 0;
-    for id in books.values().rev().take(12) {
-        if cx.client.get(As::Cookie(&other), &cover_path("/api/v2", id))?.status == 200 {
-            more += 1;
-        }
-    }
-    ensure!(more > 0, "no cover served once the wall was full");
-    wall_is(cx, 24)?;
-    refused(
-        &cx.client.get(As::Nobody, &format!("{WALL}/24"))?,
-        404,
-        "book_not_found",
-    )?;
     let id = cx.state.get("covers-tv-id").context("no TV paired")?;
     cx.client
         .delete(As::Cookie(&other), &format!("/api/v2/devices/{id}"))?

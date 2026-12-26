@@ -4,10 +4,10 @@ use std::fmt::Debug;
 use wordperch_core::db::Db;
 
 use super::{
-    CONNECTION, ELSEWHERE, HARBOUR, INACTIVE_TOKEN, LANTERN, NOW, OTHER, OTHER_KEY, OTHER_TOKEN, READER, READER_KEY,
-    READER_TOKEN, RECENT, REVOKED_TOKEN, SCRIPT_TOKEN, STALE, UNKNOWN_TOKEN, UNUSED_KEY, UNUSED_TOKEN, held, some,
+    HARBOUR, LANTERN, NOW, OTHER, OTHER_KEY, OTHER_TOKEN, READER, READER_KEY, READER_TOKEN, RECENT, REVOKED_TOKEN,
+    SCRIPT_TOKEN, STALE, UNKNOWN_TOKEN, UNUSED_KEY, UNUSED_TOKEN, held, some,
 };
-use crate::tokens::{Activity, AgentAccess, Tokens, shaped, turn_shaped};
+use crate::tokens::{Activity, AgentAccess, Holder, Tokens, shaped, turn_shaped};
 
 const TURN_TOKEN: &str = "wpt_ContractTurnToken00000000000000000000000000";
 
@@ -61,7 +61,7 @@ where
     Ok(())
 }
 
-pub fn an_agent_token_authenticates_its_active_reader<D, M>(
+pub fn an_agent_token_authenticates_its_reader<D, M>(
     db: &D::Conn,
     used: impl Fn(&D::Conn, &str) -> Option<i64>,
 ) -> Result<(), String>
@@ -74,9 +74,9 @@ where
     let asked = Cell::new(None);
     let reader = held(
         "authenticate the reader",
-        M::authenticate(db, READER_TOKEN, CONNECTION, NOW, |principal| {
+        M::authenticate(db, READER_TOKEN, NOW, |principal| {
             asked.set(Some(principal.to_owned()));
-            Ok(true)
+            Ok(Holder::Allowed)
         }),
     )?;
     let reader = some("the reader's access", reader)?;
@@ -94,7 +94,7 @@ where
     assert_eq!(used(db, READER_KEY), Some(NOW));
     let other = held(
         "authenticate a reader without AI",
-        M::authenticate(db, OTHER_TOKEN, CONNECTION, NOW, |_| Ok(false)),
+        M::authenticate(db, OTHER_TOKEN, NOW, |_| Ok(Holder::WithoutAi)),
     )?;
     let other = some("the other reader's access", other)?;
     assert_eq!((other.principal.as_str(), other.token.as_str()), (OTHER, OTHER_KEY));
@@ -103,38 +103,42 @@ where
     assert_eq!(used(db, OTHER_KEY), Some(RECENT));
     let unused = held(
         "authenticate a token never used",
-        M::authenticate(db, UNUSED_TOKEN, CONNECTION, NOW, |_| Ok(true)),
+        M::authenticate(db, UNUSED_TOKEN, NOW, |_| Ok(Holder::Allowed)),
     )?;
     assert_eq!(some("the unused token's access", unused)?.token, UNUSED_KEY);
     assert_eq!(used(db, UNUSED_KEY), Some(NOW));
-    for (step, token, connection) in [
-        ("an unknown token", UNKNOWN_TOKEN, CONNECTION),
-        ("a revoked token", REVOKED_TOKEN, CONNECTION),
-        ("an inactive reader's token", INACTIVE_TOKEN, CONNECTION),
-        ("a script's key", SCRIPT_TOKEN, CONNECTION),
-        ("another library", READER_TOKEN, ELSEWHERE),
+    for (step, token) in [
+        ("an unknown token", UNKNOWN_TOKEN),
+        ("a revoked token", REVOKED_TOKEN),
+        ("a script's key", SCRIPT_TOKEN),
     ] {
         let refused = held(
             step,
-            M::authenticate(db, token, connection, NOW + 1, |principal| {
+            M::authenticate(db, token, NOW + 1, |principal| {
                 asked.set(Some(principal.to_owned()));
-                Ok(true)
+                Ok(Holder::Allowed)
             }),
         )?;
         assert_eq!(refused, None, "{step}");
         assert_eq!(asked.take(), None, "{step}");
     }
+    let gone = held(
+        "authenticate for a reader who is gone",
+        M::authenticate(db, READER_TOKEN, NOW + 120, |_| Ok(Holder::Gone)),
+    )?;
+    assert_eq!(gone, None);
+    assert_eq!(used(db, READER_KEY), Some(NOW), "a refused token isn't used");
     let later = NOW + 59;
     let again = held(
         "authenticate within the minute",
-        M::authenticate(db, READER_TOKEN, CONNECTION, later, |_| Ok(true)),
+        M::authenticate(db, READER_TOKEN, later, |_| Ok(Holder::Allowed)),
     )?;
     assert!(again.is_some());
     assert_eq!(used(db, READER_KEY), Some(NOW));
     let after = NOW + 60;
     held(
         "authenticate a minute later",
-        M::authenticate(db, READER_TOKEN, CONNECTION, after, |_| Ok(true)),
+        M::authenticate(db, READER_TOKEN, after, |_| Ok(Holder::Allowed)),
     )?;
     assert_eq!(used(db, READER_KEY), Some(after));
     Ok(())

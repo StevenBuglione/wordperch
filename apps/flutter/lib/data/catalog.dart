@@ -34,6 +34,8 @@ class Accounts {
   final Api api;
   Future<String> status() async =>
       (await ApiCalls(api).setupStatus()).state.wire;
+  Future<String?> codeCommand() async =>
+      (await ApiCalls(api).setupStatus()).codeCommand;
   Future<ReaderIdentity> me() async =>
       ReaderIdentity.fromJson(await api.get(Operation.currentOwner));
   Future<void> signOut() => api.signOut();

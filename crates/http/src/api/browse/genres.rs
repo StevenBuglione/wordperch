@@ -54,7 +54,7 @@ pub(in crate::api) async fn genres<S: Services>(
                     db,
                     view: &view,
                     principal: &principal,
-                    states: &S::LibraryCatalogStates::reading_states(db, &principal)?,
+                    states: &S::LibraryCatalogStates::reading_states(db, &principal, view.limit())?,
                     many,
                 };
                 let books = genres.into_iter().map(|genre| (genre.name, genre.books)).collect();

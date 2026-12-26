@@ -7,17 +7,17 @@ import '../tones.dart';
 import '../typography.dart';
 import 'glass.dart';
 
-OverlayEntry? _standing;
+WeakReference<OverlayEntry>? _standing;
 
 void _takeAway(OverlayEntry entry) {
-  if (_standing != entry) return;
+  if (_standing?.target != entry) return;
   _standing = null;
   entry.remove();
   entry.dispose();
 }
 
 void showCouchNotice(BuildContext context, String label) {
-  if (_standing case final before?) _takeAway(before);
+  if (_standing?.target case final before?) _takeAway(before);
   final over = Overlay.of(context, rootOverlay: true);
   final tone = Tones.of(context) == Tones.contrast
       ? Tones.contrast
@@ -27,7 +27,7 @@ void showCouchNotice(BuildContext context, String label) {
     builder: (_) =>
         ToneScope(tone, child: CouchNotice(label, () => _takeAway(entry))),
   );
-  _standing = entry;
+  _standing = WeakReference(entry);
   over.insert(entry);
 }
 

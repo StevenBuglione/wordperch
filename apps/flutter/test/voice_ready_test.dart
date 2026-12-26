@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -35,6 +37,37 @@ void main() {
       (_) => throw http.ClientException('offline'),
     );
     await expectLater(offline.standBy(), completes);
+  });
+
+  test('the account named is the one the chat uses', () async {
+    final asked = <String>[];
+    final api = Api(
+      Uri.parse('https://reader.invalid'),
+      client: MockClient((request) async {
+        final chat = request.url.queryParameters['thread'];
+        asked.add('${request.method} $chat');
+        final agent = {
+          ...voiceNamed('Home voice', id: 'home').toJson(),
+          'answeredBy': chat == null ? 'Claude' : 'ChatGPT',
+        };
+        return http.Response(
+          jsonEncode({
+            'agents': [agent],
+          }),
+          200,
+        );
+      }),
+    );
+    addTearDown(api.close);
+    final voices = VoiceDesk(api, 'u', const VoiceAgents(agents: []));
+    await voices.refresh();
+    expect(voices.offer.current!.answeredBy, 'Claude');
+    await voices.continues('chat-1');
+    expect(voices.offer.current!.answeredBy, 'ChatGPT');
+    await voices.continues('chat-1');
+    await voices.change(voices.offer.current!, allowed: true);
+    expect(voices.offer.current!.answeredBy, 'ChatGPT');
+    expect(asked, ['GET null', 'GET chat-1', 'PUT chat-1']);
   });
 
   test('a server too old to list its voices is never asked', () async {

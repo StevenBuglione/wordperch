@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import '../domain/setup_plan.dart';
 import 'access.dart';
 import 'api.dart';
-import 'api/models.g.dart' show LibraryConfiguration, SetupChange;
+import 'api/calls.g.dart';
+import 'api/models.g.dart'
+    show LibraryConfiguration, SetupChange, SetupStatusState;
 import 'catalog.dart';
 import 'discovery.dart';
 import 'vault.dart';
@@ -25,7 +27,7 @@ class SetupSession extends ChangeNotifier {
   final bool reading;
   Api get api => access.api;
   String step = 'loading';
-  String? _key, address, problem;
+  String? _key, address, problem, codeCommand;
   Object? failure;
   ReaderIdentity? reader;
   bool busy = false, closed = false;
@@ -101,7 +103,9 @@ class SetupSession extends ChangeNotifier {
 
   Future<void> refresh() => _run(_load);
   Future<void> _load({String? select}) async {
-    if (await Accounts(api).status() == 'claim_required') {
+    final server = await ApiCalls(api).setupStatus();
+    codeCommand = server.codeCommand;
+    if (server.state == SetupStatusState.claimRequired) {
       step = 'welcome';
       return;
     }

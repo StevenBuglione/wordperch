@@ -14,7 +14,7 @@ class HomeSettings extends StatelessWidget {
     final style = StyleScope.of(context)!;
     final saved = style.settings.homeRows;
     final display = displayOf(context);
-    final rows = saved.arranged(phone: display.mobile && !display.short);
+    final rows = saved.arranged(phone: display.mobile);
     final words = context.words;
     String label(String key) => switch (key) {
       'catchup' => words.appRowCatchup,

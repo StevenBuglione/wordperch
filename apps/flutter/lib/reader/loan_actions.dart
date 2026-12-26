@@ -24,18 +24,16 @@ String loanLabel(BuildContext context, BookLoans? loans) {
   };
 }
 
+String borrowedUntil(BuildContext context, BorrowedCopy loan) => context.words
+    .libraryBookBorrowedUntil(loan.lender, _date(context, loan.dueAt));
+
 class LoanLine extends StatelessWidget {
   const LoanLine(this.loan, {super.key});
   final BorrowedCopy loan;
   @override
   Widget build(BuildContext context) => ListTile(
     leading: const WpGlyph(Icons.people_outline),
-    title: Text(
-      context.words.libraryBookBorrowedUntil(
-        loan.lender,
-        _date(context, loan.dueAt),
-      ),
-    ),
+    title: Text(borrowedUntil(context, loan)),
   );
 }
 
@@ -72,7 +70,11 @@ class _LoanActions extends State<LoanActions> {
           if (snapshot.connectionState == ConnectionState.done &&
               borrowed == null &&
               widget.session.downloads != null)
-            KeepBook(widget.session.downloads!, widget.book),
+            KeepBook(
+              widget.session.downloads!,
+              widget.book,
+              look: displayOf(context).roomy ? KeepLook.row : KeepLook.phone,
+            ),
         ],
       );
     },

@@ -14,6 +14,7 @@ use super::super::browse::tests::linked::Linked;
 use super::{route, serve};
 use crate::{Ports, Tested};
 
+mod planted;
 mod tv;
 
 const TITLE: &str = "The Lantern";

@@ -4,7 +4,8 @@ import 'package:uuid/uuid.dart';
 
 import 'api.dart';
 import 'api/calls.g.dart';
-import 'api/models.g.dart' show RemoteCommandInput;
+import 'api/models.g.dart'
+    show DisplayAskFirst, DisplayTurnAnswer, RemoteCommandInput;
 import 'catalog.dart';
 import 'notes.dart';
 import 'pairing.dart';
@@ -61,6 +62,8 @@ class RemoteNow {
   int? get fastest => (data['fastest'] as num?)?.toInt();
   String? get href => data['href'] as String?;
   int? get offset => (data['offset'] as num?)?.toInt();
+  bool get asks => data['asks'] == true;
+  bool get askFirst => data['askFirst'] == true;
   bool get saved => data['saved'] == true;
   bool get bookmarked => data['bookmarked'] == true;
   int get updatedAt => (data['updatedAt'] as num?)?.toInt() ?? 0;
@@ -171,6 +174,18 @@ class RemoteControl {
       body: RemoteCommandInput(action: action),
     );
   }
+
+  Future<void> answer(String id, {required bool yes}) =>
+      ApiCalls(api).answerDisplayTurn(
+        id: id,
+        body: DisplayTurnAnswer(yes: yes),
+      );
+
+  Future<void> askFirst(String id, {required bool on}) =>
+      ApiCalls(api).setDisplayAskFirst(
+        id: id,
+        body: DisplayAskFirst(on: on),
+      );
 
   Future<RemoteNow> now(String id) async =>
       RemoteNow(await api.get(Operation.getDevicesIdNow, path: {'id': id}));

@@ -8,6 +8,7 @@ use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::Deserialize;
 use wordperch_accounts_api::owner::{Claim, Stay};
+use wordperch_contract::types::{SetupStatus, SetupStatusState};
 use wordperch_core::utf16;
 
 use super::Api;
@@ -23,7 +24,18 @@ pub(super) async fn status<S: Services>(api: &Arc<Api<S>>) -> Result<Response, R
     Ok(match claimed {
         Ok(claimed) => private_json(
             StatusCode::OK,
-            &serde_json::json!({ "state": if claimed { "owner_exists" } else { "claim_required" } }),
+            &SetupStatus {
+                state: if claimed {
+                    SetupStatusState::OwnerExists
+                } else {
+                    SetupStatusState::ClaimRequired
+                },
+                code_command: api
+                    .config
+                    .upkeep
+                    .program
+                    .map(|program| format!("{program} admin {}", if claimed { "recover" } else { "claim" })),
+            },
         ),
         Err(e) => failure(&e),
     })

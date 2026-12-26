@@ -7,6 +7,7 @@ use wordperch_contract::types::DisplayStateInput;
 use wordperch_reading_api::remote::Report;
 
 use super::near::Phones;
+use super::turn::Asks;
 use crate::api::changes::Change;
 
 const MOST_HELD: usize = 512;
@@ -86,6 +87,7 @@ pub(in crate::api) struct Live {
     readers: Mutex<HashMap<String, Arc<Line>>>,
     tvs: Mutex<HashMap<String, Arc<Tv>>>,
     pub(super) phones: Phones,
+    pub(super) asks: Asks,
 }
 
 impl std::fmt::Debug for Live {
@@ -108,6 +110,7 @@ impl Default for Live {
             readers: Mutex::default(),
             tvs: Mutex::default(),
             phones: Phones::default(),
+            asks: Asks::default(),
         }
     }
 }

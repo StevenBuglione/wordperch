@@ -26,6 +26,20 @@ FILL = """text => {
 }"""
 
 
+# A password manager in one go: both fields, and with `press` the button too, before Flutter gets a turn.
+TOGETHER = """([texts, press]) => {
+    const all = (root, wanted) => [...root.querySelectorAll('*')].flatMap(
+        node => [...(node.matches(wanted) ? [node] : []), ...(node.shadowRoot ? all(node.shadowRoot, wanted) : [])]);
+    for (const [name, text] of Object.entries(texts)) {
+        const field = all(document, `[aria-label="${name}"]`)[0];
+        field.focus();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, text);
+        field.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+    if (press) all(document, '[role=button]').find(node => node.textContent.trim() === press).click();
+}"""
+
+
 def opened(browser, origin, *, kept, sent):
     context = browser.new_context(viewport={"width": 402, "height": 874}, service_workers="block", reduced_motion="reduce")
     context.set_default_timeout(20000)
@@ -57,6 +71,14 @@ def enter(page, way, text):
 
 def attempt(page, way, number, sent):
     username, password = f"reader{number:02d}", f"a made-up password {number:02d}"
+    before = len(sent)
+    if way in ("together", "pressed"):
+        page.evaluate(TOGETHER, [{"Username": username, "Password": password}, "Sign in" if way == "pressed" else None])
+        page.wait_for_timeout(1200)
+        if way == "together":
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.wait_for_timeout(900)
+        return wrong(sent, before, username, password)
     field = page.get_by_role("textbox", name="Username", exact=True)
     field.focus()
     page.keyboard.press("Control+a")
@@ -66,25 +88,28 @@ def attempt(page, way, number, sent):
         page.keyboard.press("Tab")
         page.wait_for_timeout(100)
     else:
-        page.wait_for_timeout(300 if way == "person" else 1000)
+        page.wait_for_timeout({"person": 300, "hurry": 0}.get(way, 1000))
         secret.focus()
     page.keyboard.press("Control+a")
     enter(page, way, password)
     page.wait_for_timeout(1200)
-    before = len(sent)
     page.get_by_role("button", name="Sign in", exact=True).click()
     page.wait_for_timeout(900)
+    return wrong(sent, before, username, password)
+
+
+def wrong(sent, before, username, password):
     got = sent[-1] if len(sent) > before else {}
-    wrong = {name: got.get(name) for name, wanted in (("username", username), ("password", password)) if got.get(name) != wanted}
-    if wrong:
-        print("   made-up text, as sent:", json.dumps(wrong), flush=True)
-    return list(wrong)
+    lost = {name: got.get(name) for name, wanted in (("username", username), ("password", password)) if got.get(name) != wanted}
+    if lost:
+        print("   made-up text, as sent:", json.dumps(lost), flush=True)
+    return list(lost)
 
 
 def check(browser, origin, tries):
     lost = {}
     for kept in (True, False):
-        for way in ("person", "atonce", "fill", "tab"):
+        for way in ("person", "atonce", "fill", "tab", "hurry", "together", "pressed"):
             sent = []
             page = opened(browser, origin, kept=kept, sent=sent)
             missing = [name for n in range(tries) for name in attempt(page, way, n, sent)]

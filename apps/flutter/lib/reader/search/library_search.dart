@@ -227,7 +227,7 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
             child: Notice(humanError(model.error!), retry: refresh),
           );
         }
-        final upright = front && !d.short;
+        final upright = front;
         VoidCallback? askTerm() => session.reader.canAsk
             ? () => widget.ask(book, w.librarySearchAskQuestion(model.query))
             : null;

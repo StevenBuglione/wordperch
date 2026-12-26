@@ -13,8 +13,8 @@ impl wordperch_accounts_api::reader::Reader<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn active_on(db: &Connection, connection: &str) -> Result<Vec<String>> {
-        super::active_on(db, connection)
+    fn current_readers(db: &Connection) -> Result<Vec<String>> {
+        super::current_readers(db)
     }
 
     #[inline]

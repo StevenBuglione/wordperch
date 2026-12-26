@@ -5,7 +5,6 @@ use wordperch_accounts_api::identity::Identity as _;
 use wordperch_accounts_api::outside::OutsideIdentity as _;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::permissions::Permissions as _;
-use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::usage::UsageCalls as _;
 use wordperch_library_api::members::Members as _;
 use wordperch_library_api::offline::Offline as _;
@@ -24,7 +23,6 @@ use wordperch_accounts_api::permissions::{ReaderPermissions, Stored};
 use wordperch_contract::types::{AdminRoleChange, PersonRole, PluginStatus};
 use wordperch_core::json::Literal as LibraryId;
 use wordperch_core::utf16;
-use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::{Error, now};
 
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
@@ -116,18 +114,15 @@ async fn overview<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
             (listed.len(), waiting)
         }
     };
-    let connection = if served {
-        api.db(|store| store.read(S::AccountsReader::active_connection)).await?
-    } else {
-        None
-    };
     let (assets, state) = (api.config.assets.clone(), api.config.state.clone());
-    let (covers, health) = tokio::task::spawn_blocking(move || {
-        let covers = connection.map_or(0, |c| S::LibraryShowcase::new(&assets, &c).slots().len());
-        (covers, health(&state))
-    })
-    .await
-    .map_err(|_| Stop::Fail(Error::Internal("the overview could not be read")))?;
+    let covers = api
+        .db(move |store| store.read(|db| super::covers::wall_of::<S>(db, &assets)))
+        .await?
+        .slots
+        .len();
+    let health = tokio::task::spawn_blocking(move || health(&state))
+        .await
+        .map_err(|_| Stop::Fail(Error::Internal("the overview could not be read")))?;
     Ok(ok(&Overview {
         version: wordperch_mcp_api::rpc::SERVER_VERSION.trim(),
         uptime_seconds: api.started.elapsed().as_secs(),

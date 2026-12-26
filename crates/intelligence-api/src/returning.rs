@@ -1,6 +1,7 @@
 use crate::Hosts;
 use crate::config::Config;
 use crate::rules::ahead::Ahead;
+use crate::rules::ask::AskAnswer;
 use crate::rules::numbers::Numbers;
 use crate::rules::returning::{Ask, Cited, Page, Plain, Spot, Told};
 use crate::rules::scope::Scope;
@@ -64,6 +65,7 @@ pub trait ReturningCalls<D: Db, I: Hosts<D>> {
     fn aloud<C: Config<D>>(db: &D::Conn, whose: Whose<'_>, place: &Place) -> Result<Option<String>, D::Failure>;
     fn later(db: &D::Conn, edition: &str, limit: &Scope) -> Result<Ahead, D::Failure>;
     fn judged(limit: &Scope, numbers: &Numbers<'_>, ahead: &Ahead, title: &str, answer: &Value) -> Option<Page<Spot>>;
+    fn standing(about: AskAnswer, limit: &Scope, ahead: &Ahead) -> Option<AskAnswer>;
     fn allows<C: Config<D>>(db: &D::Conn, whose: Whose<'_>, place: &Place) -> Result<bool, D::Failure>;
     fn keep<C: Config<D>>(
         db: &D::Conn,

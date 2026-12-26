@@ -84,7 +84,7 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
                 let edition = copy.edition_id.as_str();
                 let lengths = S::ReadingEdition::resource_lengths(db, edition)?;
                 let live = live.as_ref().map(|(connection, place)| LivePlace { connection, place });
-                let place = S::ReadingPosition::opening(db, &reader.grant.id, edition, live)?.map(|o| o.place);
+                let place = S::ReadingPosition::opening(db, &reader.grant.id, edition, live, None)?.map(|o| o.place);
                 let first = lengths
                     .iter()
                     .find(|(_, length)| *length > 0)

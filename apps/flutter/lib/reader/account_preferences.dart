@@ -7,9 +7,7 @@ import '../ui/expand_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'alert_controls.dart';
-import 'archive_actions.dart';
 import 'components.dart';
-import 'forget_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'settings/ask_history.dart';
@@ -150,73 +148,6 @@ class SyncedPreferences extends StatelessWidget {
       },
     );
   }
-}
-
-class YourData extends StatelessWidget {
-  const YourData(this.session, {super.key});
-  final LibrarySession session;
-  ReaderAccount get account => session.account;
-  @override
-  Widget build(BuildContext context) => AccountPanel<Json>.list(
-    context.words.settingsFeatureData,
-    account.data,
-    (context, data, update, refresh) {
-      return AccountList(
-        refresh,
-        padding: accountInsets(context),
-        children: [
-          AccountGroup(context.words.clientSavedOnTheServer, [
-            for (final entry in const {
-              'books': 'Books',
-              'notes': 'Notes',
-              'highlights': 'Highlights',
-              'asks': 'Question history',
-            }.entries)
-              SettingsItem(entry.value, value: '${data[entry.key] ?? 0}'),
-          ]),
-          if (!account.api.isDisplay)
-            ArchiveActions(session, onChange: () => update(account.data)),
-          AccountGroup(context.words.settingsSectionPrivacy, [
-            if (!account.api.isDisplay)
-              SettingsItem(
-                context.words.settingsForgetBook,
-                disclose: true,
-                detail: context.words.settingsForgetBookNote,
-                onTap: () async {
-                  await openPreference<void>(context, ForgetBook(session));
-                  if (context.mounted) await update(account.data);
-                },
-              ),
-            SettingsItem(
-              context.words.clientWhatAIHasRead,
-              icon: Icons.visibility_outlined,
-              disclose: true,
-              onTap: () => openPreference<void>(context, ReadingLog(account)),
-            ),
-            if (!account.api.isDisplay && data['asks'] != 0)
-              SettingsItem(
-                context.words.settingsClearAskHistory,
-                icon: Icons.delete_outline,
-                action: SettingAction.destructive,
-                onTap: () async {
-                  if (await confirmChange(
-                    context,
-                    context.words.settingsClearAskHistoryTitle,
-                    context.words.clientThisErasesSavedAskEntriesAndCompleted,
-                    context.words.clientClearHistory,
-                  )) {
-                    await update(() async {
-                      await account.clearHistory();
-                      return account.data();
-                    });
-                  }
-                },
-              ),
-          ]),
-        ],
-      );
-    },
-  );
 }
 
 class ReadingLog extends StatelessWidget {

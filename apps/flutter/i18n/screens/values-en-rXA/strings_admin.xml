@@ -109,25 +109,13 @@
     <string name="admin_connect_kavita">⟦Çöññéçţ Ķåʋîţå ŏñé⟧</string>
     <string name="admin_connected_to_kavita">⟦Çöññéçţéđ ţö Ķåʋîţå %1$s. ŏñé ţŵ⟧</string>
     <string name="admin_replace_kavita">⟦Ŕéþļåçé Ķåʋîţå ŏñé⟧</string>
-    <string name="admin_replace_intro">⟦Îƒ ýöû ŕéƀûîļţ öŕ ɱöʋéđ Ķåʋîţå, ŕéʋîéŵ ţĥé ñéŵ çöññéçţîöñ ƒîŕšţ. Ýöûŕ çûŕŕéñţ ļîƀŕåŕý šţåýš åçţîʋé đûŕîñĝ ŕéʋîéŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧</string>
     <string name="admin_replace_review_new">⟦Ŕéʋîéŵ ñéŵ ļîƀŕåŕý ŏñé ţ⟧</string>
-    <string name="admin_replace_address">⟦Ŕéþļåçéɱéñţ Ķåʋîţå åđđŕéšš ŏñé ţŵŏ⟧</string>
     <string name="admin_replace_key">⟦Åđɱîñîšţŕåţöŕ Åûţĥ Ķéý ŏñé ţŵŏ⟧</string>
-    <string name="admin_replace_key_placeholder">⟦Åñ Åûţĥ Ķéý ƒŕöɱ å Ķåʋîţå åđɱîñîšţŕåţöŕ ŏñé ţŵŏ ţĥŕé⟧</string>
     <plurals name="admin_replace_summary">
-        <item quantity="one">⟦%1$s, Ķåʋîţå %2$s, %3$s ļîƀŕåŕý ŏñé ţŵ⟧</item>
-        <item quantity="other">⟦%1$s, Ķåʋîţå %2$s, %3$s ļîƀŕåŕîéš ŏñé ţŵ⟧</item>
+        <item quantity="one">⟦Ķåʋîţå %1$s, %2$s ļîƀŕåŕý ŏñé ţ⟧</item>
+        <item quantity="other">⟦Ķåʋîţå %1$s, %2$s ļîƀŕåŕîéš ŏñé ţŵ⟧</item>
     </plurals>
-    <string name="admin_replace_same_installation">⟦Ķåʋîţå ŕéþöŕţš ţĥé çûŕŕéñţ îñšţåļļåţîöñ ÎĐ. ŏñé ţŵŏ ţĥŕéé⟧</string>
-    <string name="admin_replace_new_installation">⟦Ķåʋîţå ŕéþöŕţš å ñéŵ öŕ þŕéʋîöûšļý ûñʋéŕîƒîéđ îñšţåļļåţîöñ ÎĐ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
-    <string name="admin_replace_generation">⟦Šŵîţçĥ ƒŕöɱ ĝéñéŕåţîöñ %1$d ţö %2$d. ŏñé ţŵŏ⟧</string>
-    <string name="admin_replace_archives">⟦Åŕçĥîʋéš %1$d ŕéåđéŕ ļîñķš, %2$d ţîţļéš åñđ %3$d ŕéåđîñĝ þöšîţîöñš. Ŕéåđéŕš ŵîļļ ñééđ ţö šîĝñ îñ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
     <string name="admin_checking">⟦Çĥéçķîñĝ… ŏñé⟧</string>
-    <string name="admin_replace_activate">⟦Åçţîʋåţé ŕéþļåçéɱéñţ ŏñé ţŵ⟧</string>
-    <string name="admin_replace_review">⟦Ŕéʋîéŵ ŕéþļåçéɱéñţ ŏñé ţ⟧</string>
-    <string name="admin_replace_changed">⟦Ţĥé ŕéʋîéŵ öŕ Ķåʋîţå îñšţåļļåţîöñ çĥåñĝéđ. Ŕéʋîéŵ ţĥé ŕéþļåçéɱéñţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
-    <string name="admin_replace_needs_admin_key">⟦Éñţéŕ åñ Åûţĥ Ķéý ƒŕöɱ å Ķåʋîţå åđɱîñîšţŕåţöŕ. ŏñé ţŵŏ ţĥŕéé⟧</string>
-    <string name="admin_replace_unverified">⟦Çöûļđ ñöţ ʋéŕîƒý ţĥé ŕéþļåçéɱéñţ. Çĥéçķ ţĥé šéŕʋéŕ åđđŕéšš, çéŕţîƒîçåţé åñđ ʋéŕîƒîçåţîöñ ķéý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
     <string name="admin_cant_reach_wordperch">⟦Çöûļđ ñöţ ŕéåçĥ ŴöŕđÞéŕçĥ. Ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕ⟧</string>
     <plurals name="admin_readers_count">
         <item quantity="one">⟦%1$s ŕéåđéŕ ŏñ⟧</item>
@@ -240,8 +228,6 @@
     <string name="admin_job_download_denied">⟦Ķåʋîţå đöéšñ'ţ åļļöŵ ţĥîš ŕéåđéŕ ţö đöŵñļöåđ îţ ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="admin_job_stopped_reason">⟦Šţöþþéđ: %1$s ŏñé⟧</string>
     <string name="admin_local_not_ready">⟦Ýöûŕ šéŕʋéŕ'š ÅÎ ɱöđéļ îšñ'ţ ŕéåđý. ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="admin_local_unreachable">⟦Öļļåɱå îšñ'ţ åñšŵéŕîñĝ öñ ýöûŕ šéŕʋéŕ. Šţåŕţ îţ, ţĥéñ ŕéƒŕéšĥ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
-    <string name="admin_local_model_missing">⟦Öļļåɱå îš ŕûññîñĝ, ƀûţ îţ đöéšñ'ţ ĥåʋé ţĥé þîññéđ ɱöđéļ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="admin_local_not_ready_reason">⟦Ýöûŕ šéŕʋéŕ'š ÅÎ ɱöđéļ îšñ'ţ ŕéåđý: %1$s ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="admin_job_waiting">⟦Ŵåîţîñĝ ŏñ⟧</string>
     <string name="admin_job_starting">⟦Šţåŕţîñĝ ŏñ⟧</string>
@@ -398,7 +384,7 @@
     <string name="admin_server">⟦Šéŕʋéŕ ŏñ⟧</string>
     <string name="admin_signing_in">⟦Šîĝñîñĝ îñ ŏñé⟧</string>
     <string name="admin_covers_toggle">⟦Šĥöŵ ļîƀŕåŕý çöʋéŕš ƀéƒöŕé šîĝñ-îñ ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="admin_covers_note">⟦Öƒƒ ƀý đéƒåûļţ. Åñýöñé ŵĥö ŕéåçĥéš šîĝñ-îñ öŕ ŢṼ þåîŕîñĝ çåñ šéé çöʋéŕš öƒ ƀööķš öþéñéđ ĥéŕé îƒ éñåƀļéđ. Öţĥéŕŵîšé ţĥé åþþ ûšéš çļåššîç çöʋéŕš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñ⟧</string>
+    <string name="admin_covers_note">⟦Öƒƒ ƀý đéƒåûļţ. Îƒ éñåƀļéđ, åñýöñé ŵĥö ŕéåçĥéš šîĝñ-îñ öŕ ŢṼ þåîŕîñĝ çåñ šéé çöʋéŕš öƒ ƀööķš éʋéŕý ŕéåđéŕ ĥéŕé ɱåý öþéñ. Öţĥéŕŵîšé ţĥé åþþ ûšéš çļåššîç çöʋéŕš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ⟧</string>
     <string name="admin_covers_note_count">⟦Åñýöñé ŵĥö ŕéåçĥéš šîĝñ-îñ öŕ ŢṼ þåîŕîñĝ çåñ šéé ûþ ţö %1$d ļîƀŕåŕý çöʋéŕš. Ţûŕñ öƒƒ ţö šĥöŵ çļåššîç çöʋéŕš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋ⟧</string>
     <string name="admin_owner_access">⟦Öŵñéŕ åççéšš ŏñé⟧</string>
     <string name="admin_recover_note">⟦Îƒ ýöû ļöšé ţĥîš ƀŕöŵšéŕ'š öŵñéŕ šéššîöñ, ŕûñ ţĥîš öñ ţĥé šéŕʋéŕ ĥöšţ åñđ ûšé ţĥé çöđé öñ ţĥé šéţûþ þåĝé: ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>

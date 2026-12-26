@@ -2,11 +2,13 @@
 // With a screen reader's tree on, the browser focuses a field before Flutter listens to it, and Flutter
 // then writes the field's old text back over what was typed. Until Flutter listens, it can't have the
 // typed text, so that write is refused and Flutter is told what the field holds.
-// The text may be a password: what is typed stays in the field. Only the text from before the focus is
-// remembered, in memory, to recognise that write, and it is dropped when the watch ends. Nothing is stored or logged.
+// A program can also fill a field and move on, or press a button, before Flutter listens. Flutter never opens
+// that field, so its text is handed to the app at that moment, for the field at the same place only.
+// The text may be a password: what is typed goes to that field and nowhere else. Only the text Flutter has is
+// remembered, in memory, to recognise its write, and it is dropped when the watch ends. Nothing is stored or logged.
 (() => {
   const longest = 3000, listening = new WeakMap(), target = EventTarget.prototype;
-  let watched = null, taken = () => {}, end = () => {};
+  let watched = null, taken = () => {}, give = () => {}, end = () => {};
 
   function follow(field) {
     if (listening.has(field)) return;
@@ -52,6 +54,12 @@
       refused = false;
     };
     const timer = setTimeout(() => end(), longest);
+    give = () => {
+      const text = held();
+      if (!typed || ready || text === before) return;
+      const {left, top, width, height} = field.getBoundingClientRect();
+      if (window.wordperchTyped?.(left + width / 2, top + height / 2, before, text, field.type === 'password')) before = text;
+    };
     taken = () => {
       ready = true;
       if (!composing) queueMicrotask(finish);
@@ -59,7 +67,7 @@
     end = () => {
       watched = null;
       before = '';
-      taken = end = () => {};
+      taken = give = end = () => {};
       clearTimeout(timer);
       for (const name of events) target.removeEventListener.call(field, name, heard, true);
       delete field.value;
@@ -78,6 +86,10 @@
   addEventListener('focusout', event => {
     const left = watched;
     if (event.composedPath()[0] !== left?.field) return;
+    give();
     setTimeout(() => { if (left === watched && document.activeElement !== left.field) end(); });
   }, true);
+  for (const press of ['pointerdown', 'click']) {
+    addEventListener(press, event => { if (event.composedPath()[0] !== watched?.field) give(); }, true);
+  }
 })();

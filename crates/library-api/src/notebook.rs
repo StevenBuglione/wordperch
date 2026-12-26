@@ -101,12 +101,27 @@ pub struct Page {
 pub type Card = (String, String, Option<i32>, String, String, i32, i64);
 pub type NoteText = (String, String, Option<i32>);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Span<'a> {
+    pub limit: i64,
+    pub before: i64,
+    pub after: &'a str,
+}
+
+pub type Within<'a> = Option<&'a [String]>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Noted {
+    pub book: String,
+    pub edition: String,
+}
+
 pub trait Notebook<D: Db> {
     fn notes_in_order(db: &D::Conn, principal: &str, book: &str) -> Result<Vec<NoteText>, D::Failure>;
     fn note_counts(db: &D::Conn, principal: &str, book: &str) -> Result<Vec<(String, i32)>, D::Failure>;
     fn recent_notes(db: &D::Conn, principal: &str, limit: i32) -> Result<Vec<Note>, D::Failure>;
     fn cards(db: &D::Conn, principal: &str, due: bool, limit: i32, now: i64) -> Result<Vec<Card>, D::Failure>;
-    fn cards_due(db: &D::Conn, principal: &str, now: i64) -> Result<i64, D::Failure>;
+    fn cards_due(db: &D::Conn, principal: &str, now: i64, within: Within<'_>) -> Result<i64, D::Failure>;
     fn notes_due(db: &D::Conn, principal: &str, book: &str, now: i64) -> Result<Vec<String>, D::Failure>;
     fn book_of_review(db: &D::Conn, principal: &str, review: &str) -> Result<Option<String>, D::Failure>;
     fn grade(db: &D::Conn, principal: &str, input: &Grade, now: i64) -> Result<Review, D::Failure>;
@@ -114,10 +129,10 @@ pub trait Notebook<D: Db> {
     fn entries(
         db: &D::Conn,
         principal: &str,
-        limit: i64,
-        before: i64,
-        after: &str,
+        span: Span<'_>,
         now: i64,
+        within: Within<'_>,
     ) -> Result<Vec<Entry>, D::Failure>;
-    fn brief(db: &D::Conn, principal: &str, limit: i64) -> Result<Vec<Entry>, D::Failure>;
+    fn brief(db: &D::Conn, principal: &str, limit: i64, within: Within<'_>) -> Result<Vec<Entry>, D::Failure>;
+    fn noted(db: &D::Conn, principal: &str) -> Result<Vec<Noted>, D::Failure>;
 }

@@ -152,6 +152,10 @@ It checks the server, its data, its address and its backups. For each problem it
 | WordPerch is busy | Another change is running. `wordperch status` shows which |
 | It starts when you sign in, not with the computer | Run the `loginctl` command it shows. It needs an administrator |
 
+### Nobody can open Your server
+
+Run `wordperch admin recover` on the server's computer. It prints a code that works once, for 15 minutes. Enter it in the app under **Settings › I run this server**, or under **Can’t sign in?** on the sign-in page. A server that nobody owns yet needs `wordperch connect`. [Other installs](README.md#when-nobody-can-open-your-server) use another command, and the app shows the one for your server.
+
 ## Scripts and agents
 
 `wordperch skill` prints instructions for an AI agent that sets up or looks after the server. The same text is in [the skill file](skill/SKILL.md). An agent never needs your password: it shows you the link and waits.

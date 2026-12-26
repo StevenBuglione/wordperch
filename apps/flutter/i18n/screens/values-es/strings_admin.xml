@@ -116,25 +116,13 @@
     <string name="admin_connect_kavita">Conectar Kavita</string>
     <string name="admin_connected_to_kavita">Conectado a Kavita %1$s.</string>
     <string name="admin_replace_kavita">Reemplazar Kavita</string>
-    <string name="admin_replace_intro">Si reconstruiste o moviste Kavita, revisa primero la nueva conexión. Tu biblioteca actual sigue activa durante la revisión.</string>
     <string name="admin_replace_review_new">Revisar la nueva biblioteca</string>
-    <string name="admin_replace_address">Dirección del nuevo Kavita</string>
     <string name="admin_replace_key">Auth Key de administrador</string>
-    <string name="admin_replace_key_placeholder">Una Auth Key de un administrador de Kavita</string>
     <plurals name="admin_replace_summary">
-        <item quantity="one">%1$s, Kavita %2$s, %3$s biblioteca</item>
-        <item quantity="other">%1$s, Kavita %2$s, %3$s bibliotecas</item>
+        <item quantity="one">Kavita %1$s, %2$s biblioteca</item>
+        <item quantity="other">Kavita %1$s, %2$s bibliotecas</item>
     </plurals>
-    <string name="admin_replace_same_installation">Kavita indica el ID de la instalación actual.</string>
-    <string name="admin_replace_new_installation">Kavita indica un ID de instalación nuevo o no verificado hasta ahora.</string>
-    <string name="admin_replace_generation">Pasar de la generación %1$d a la %2$d.</string>
-    <string name="admin_replace_archives">Se archivan %1$d vínculos de lectores, %2$d títulos y %3$d posiciones de lectura. Los lectores tendrán que volver a iniciar sesión.</string>
     <string name="admin_checking">Comprobando…</string>
-    <string name="admin_replace_activate">Activar el reemplazo</string>
-    <string name="admin_replace_review">Revisar el reemplazo</string>
-    <string name="admin_replace_changed">La revisión o la instalación de Kavita cambió. Vuelve a revisar el reemplazo.</string>
-    <string name="admin_replace_needs_admin_key">Introduce una Auth Key de un administrador de Kavita.</string>
-    <string name="admin_replace_unverified">No se pudo verificar el reemplazo. Comprueba la dirección del servidor, el certificado y la clave de verificación.</string>
     <string name="admin_cant_reach_wordperch">No se pudo conectar con WordPerch. Inténtalo de nuevo.</string>
 
     <plurals name="admin_readers_count">
@@ -253,8 +241,6 @@
     <string name="admin_job_download_denied">Kavita no permite que este lector lo descargue</string>
     <string name="admin_job_stopped_reason">Detenida: %1$s</string>
     <string name="admin_local_not_ready">El modelo de IA de tu servidor no está listo.</string>
-    <string name="admin_local_unreachable">Ollama no responde en tu servidor. Inícialo y luego actualiza.</string>
-    <string name="admin_local_model_missing">Ollama está en marcha, pero no tiene el modelo fijado.</string>
     <string name="admin_local_not_ready_reason">El modelo de IA de tu servidor no está listo: %1$s</string>
     <string name="admin_job_waiting">En espera</string>
     <string name="admin_job_starting">Iniciando</string>
@@ -415,7 +401,7 @@
     <string name="admin_server">Servidor</string>
     <string name="admin_signing_in">Inicio de sesión</string>
     <string name="admin_covers_toggle">Mostrar portadas de la biblioteca antes de iniciar sesión</string>
-    <string name="admin_covers_note">Desactivado por defecto. Al activarlo, cualquiera que abra el inicio de sesión o la vinculación de TV verá portadas de libros abiertos aquí. Si no, se muestran clásicos.</string>
+    <string name="admin_covers_note">Desactivado por defecto. Al activarlo, cualquiera que abra el inicio de sesión o la vinculación de TV verá portadas de libros que todos los lectores de este servidor pueden abrir. Si no, se muestran clásicos.</string>
     <string name="admin_covers_note_count">Cualquiera que abra el inicio de sesión o la vinculación de TV verá hasta %1$d portadas de la biblioteca. Desactiva para mostrar clásicos.</string>
     <string name="admin_owner_access">Acceso del propietario</string>
     <string name="admin_recover_note">Si pierdes la sesión de propietario de este navegador, ejecuta esto en el equipo del servidor y usa el código en la página de configuración:</string>

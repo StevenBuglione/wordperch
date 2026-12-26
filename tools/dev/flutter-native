@@ -137,7 +137,9 @@ else
   fi
   # Outside the checkout: every worktree on the Mac builds here in turn, never a release.
   builds="${WORDPERCH_IOS_BUILDS:-$HOME/.cache/wordperch/ios-builds.noindex}"
+  step waiting
   claim_reused "$builds/$folder" "$root"
+  step sources
   printf '%s\n' "$tools" >"$reuse/tools"
   stage_reader "$stage"
   project="$(python3 "$stage_tool" project "$PWD" "${config[@]}" "${args[@]}")"
@@ -155,7 +157,9 @@ else
     if [[ -d .dart_tool/flutter_build ]]; then
       find .dart_tool/flutter_build -mindepth 1 -maxdepth 1 -type d -mtime +3 -exec rm -rf -- {} +
     fi
+    step packages
     locked_packages
+    step project
     flutter build ios --config-only "${config[@]}" "${args[@]}"
     printf '%s\n' "$project" >"$reuse/project"
   fi
@@ -165,14 +169,17 @@ else
   rm -rf "$product"
   # Flutter seals its framework before it removes assets that are gone, which would leave them in the seal.
   rm -rf "$reuse/DerivedData/Build/Products/$configuration-$sdk/App.framework/flutter_assets"
+  step Xcode
   xcodebuild -quiet -workspace ios/Runner.xcworkspace -scheme Runner -configuration "$configuration" -sdk "$sdk" \
     -destination "generic/platform=$device" -derivedDataPath "$reuse/DerivedData" \
     -clonedSourcePackagesDirPath "$stage/build/ios/SourcePackages" COMPILER_INDEX_STORE_ENABLE=NO \
     "${settings[@]}" "${cached[@]}" build
+  step app
   test -s "$product/Runner"
   rm -rf "$out/Runner.previous"
   if [[ -d "$out/Runner.app" ]]; then mv "$out/Runner.app" "$out/Runner.previous"; fi
   # Copied without using more disk space where the disk supports it.
   cp -cR "$product" "$out/Runner.app" 2>/dev/null || { rm -rf "$out/Runner.app"; cp -R "$product" "$out/Runner.app"; }
+  steps_taken
 fi
 echo "Built $version ($build) at $out"

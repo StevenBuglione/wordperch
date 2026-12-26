@@ -9,8 +9,6 @@ use serde_json::Value;
 
 const READER: &str = "reader";
 const OTHER: &str = "other";
-const CONNECTION: &str = "source";
-const ELSEWHERE: &str = "elsewhere";
 const READER_KEY: &str = "key-reader";
 const OTHER_KEY: &str = "key-other";
 const UNUSED_KEY: &str = "key-unused";
@@ -19,7 +17,6 @@ const HARBOUR: &str = "book-harbour";
 const READER_TOKEN: &str = "wpa_ContractReaderAgentToken0000000000000000000";
 const OTHER_TOKEN: &str = "wpa_ContractOtherAgentToken00000000000000000000";
 const REVOKED_TOKEN: &str = "wpa_ContractRevokedAgentToken000000000000000000";
-const INACTIVE_TOKEN: &str = "wpa_ContractInactiveAgentToken00000000000000000";
 const SCRIPT_TOKEN: &str = "wpa_ContractScriptKeyToken000000000000000000000";
 const UNUSED_TOKEN: &str = "wpa_ContractUnusedAgentToken0000000000000000000";
 const UNKNOWN_TOKEN: &str = "wpa_ContractUnknownAgentToken000000000000000000";
@@ -94,7 +91,7 @@ macro_rules! mcp_contract {
         $crate::mcp_contract!(@check $db, $mcp, $fresh,
             tokens::bearers_are_read_only_in_their_shape);
         $crate::mcp_contract!(@probe $db, $mcp, $fresh, $used,
-            tokens::an_agent_token_authenticates_its_active_reader);
+            tokens::an_agent_token_authenticates_its_reader);
         $crate::mcp_contract!(@check $db, $mcp, $fresh,
             tokens::activity_is_logged_and_counted_per_book);
         $crate::mcp_contract!(@check $db, $mcp, $fresh,

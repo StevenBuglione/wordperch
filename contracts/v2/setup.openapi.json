@@ -4216,6 +4216,81 @@
         "x-wordperch-display": "same"
       }
     },
+    "/api/v2/display/turn": {
+      "post": {
+        "operationId": "takeDisplayTurn",
+        "description": "Somebody at the TV chose this person. Their phone is asked first when they wish so: the TV asks again every few seconds until open or refused.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayTurn"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "same"
+      },
+      "delete": {
+        "operationId": "leaveDisplayTurn",
+        "description": "The TV shows somebody else now. A person who wants to be asked first is asked the next time.",
+        "security": [],
+        "responses": {
+          "204": {"description": "Done"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "same"
+      }
+    },
+    "/api/v2/devices/{id}/turn": {
+      "put": {
+        "operationId": "answerDisplayTurn",
+        "description": "The answer on the phone to a TV that asks whether it is this reader.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayTurnAnswer"}}}
+        },
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/devices/{id}/ask-first": {
+      "put": {
+        "operationId": "setDisplayAskFirst",
+        "description": "Whether this reader is asked on their phone before the TV shows their things again.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayAskFirst"}}}
+        },
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/agent-requests": {
       "post": {
         "operationId": "askForAgentAccess",
@@ -13560,6 +13635,15 @@
     "/api/v2/me/voice/agents": {
       "get": {
         "operationId": "getMeVoiceAgents",
+        "parameters": [
+          {
+            "name": "thread",
+            "in": "query",
+            "required": false,
+            "description": "The chat a call would continue. `answeredBy` then names the account that chat uses.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
         "responses": {
           "200": {
             "description": "The voices this reader may talk with",
@@ -13574,6 +13658,15 @@
       "put": {
         "operationId": "setMeVoiceAgent",
         "description": "Agrees to send the reader's voice and passages to the voice's destination, or takes that back, and can make it the one Talk uses.",
+        "parameters": [
+          {
+            "name": "thread",
+            "in": "query",
+            "required": false,
+            "description": "The chat a call would continue. `answeredBy` then names the account that chat uses.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceAgentChange"}}}
@@ -19056,8 +19149,15 @@
       "DisplayApproval": {
         "type": "object",
         "required": ["code"],
-        "properties": {"code": {"type": "string", "pattern": "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$"}}
+        "properties": {
+          "code": {"type": "string", "pattern": "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$"},
+          "askFirst": {
+            "type": "boolean",
+            "description": "Ask this reader on their phone each time before the TV shows their things again."
+          }
+        }
       },
+      "DisplayAskFirst": {"type": "object", "required": ["on"], "properties": {"on": {"type": "boolean"}}},
       "DisplayAudiobookPlaceSave": {
         "type": "object",
         "additionalProperties": false,
@@ -19325,6 +19425,23 @@
           }
         }
       },
+      "DisplayTurn": {
+        "type": "object",
+        "required": ["id", "name", "reader", "readerId", "askFirst", "open", "refused"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "description": "The TV's name."},
+          "reader": {"type": "string", "description": "The person's name."},
+          "readerId": {"type": "string", "description": "The person's id, so the TV keeps one row for each person."},
+          "askFirst": {
+            "type": "boolean",
+            "description": "This person is asked on their phone before the TV shows their things again."
+          },
+          "open": {"type": "boolean", "description": "Whether the TV may show this person's things now."},
+          "refused": {"type": "boolean", "description": "The person said no on their phone just now."}
+        }
+      },
+      "DisplayTurnAnswer": {"type": "object", "required": ["yes"], "properties": {"yes": {"type": "boolean"}}},
       "DisplayWaiting": {
         "type": "object",
         "required": ["commands", "server"],
@@ -23377,7 +23494,7 @@
       },
       "RemoteScreen": {
         "type": "object",
-        "required": ["deviceId", "device", "live", "can"],
+        "required": ["deviceId", "device", "live", "can", "asks", "askFirst"],
         "properties": {
           "deviceId": {"type": "string"},
           "device": {"type": "string"},
@@ -23421,7 +23538,15 @@
           "passage": {"type": ["string", "null"]},
           "passageStart": {"type": ["integer", "null"]},
           "passageEnd": {"type": ["integer", "null"]},
-          "updatedAt": {"type": ["integer", "null"]}
+          "updatedAt": {"type": ["integer", "null"]},
+          "asks": {
+            "type": "boolean",
+            "description": "Somebody at this TV says they are this reader. The phone asks and answers with turn."
+          },
+          "askFirst": {
+            "type": "boolean",
+            "description": "The reader wants to be asked on their phone before this TV shows their things again."
+          }
         }
       },
       "RemoteScreens": {
@@ -24371,7 +24496,13 @@
       "SetupStatus": {
         "type": "object",
         "required": ["state"],
-        "properties": {"state": {"type": "string", "enum": ["claim_required", "owner_exists", "owner_ready"]}}
+        "properties": {
+          "state": {"type": "string", "enum": ["claim_required", "owner_exists", "owner_ready"]},
+          "codeCommand": {
+            "type": ["string", "null"],
+            "description": "The command that makes a server code, run on the server's computer. Absent when the server can't tell how it was installed."
+          }
+        }
       },
       "SetupStep": {
         "type": "object",
@@ -25950,6 +26081,10 @@
           "turnOn": {
             "$ref": "#/components/schemas/OwnerVoice",
             "description": "Only for the server's owner, for a voice that is off and whose account they have connected: what to read and agree to. setAdminOwnerVoice then turns it on."
+          },
+          "answeredBy": {
+            "type": "string",
+            "description": "The AI account that answers questions about books in a call with this voice, by name, for a voice that leaves them to it. Absent when the voice answers them itself."
           },
           "question": {
             "type": "boolean",

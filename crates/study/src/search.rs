@@ -29,25 +29,37 @@ fn covered<R: Reading<Sqlite>>(db: &Connection, principal: &str, edition: &str, 
     Ok(R::confirmed_reach(db, principal, edition)?.prefix(href) >= end)
 }
 
-fn ranked(db: &Connection, principal: &str, expression: &str) -> rusqlite::Result<Vec<(String, String)>> {
+fn ranked(
+    db: &Connection,
+    principal: &str,
+    expression: &str,
+    editions: Option<&[String]>,
+) -> rusqlite::Result<Vec<(String, String)>> {
+    let kept = editions.map(|editions| serde_json::Value::from(editions).to_string());
     db.prepare(
         "SELECT f.note_id, f.edition_id
         FROM note_search_fts f
-        WHERE f.principal_id=? AND note_search_fts MATCH ?
+        WHERE f.principal_id=?1 AND note_search_fts MATCH ?2
+            AND (?4 IS NULL OR f.edition_id IN (SELECT value FROM json_each(?4)))
         ORDER BY bm25(note_search_fts)
-        LIMIT ?",
+        LIMIT ?3",
     )?
-    .query_map(rusqlite::params![principal, expression, RANKED], |r| {
+    .query_map(rusqlite::params![principal, expression, RANKED, kept], |r| {
         Ok((r.get(0)?, r.get(1)?))
     })?
     .collect()
 }
 
-pub fn search_notes<R: Reading<Sqlite>>(db: &Connection, principal: &str, query: &str) -> Result<Vec<NoteSearchHit>> {
+pub fn search_notes<R: Reading<Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    query: &str,
+    editions: Option<&[String]>,
+) -> Result<Vec<NoteSearchHit>> {
     let Some(expression) = match_expression(query) else {
         return Ok(Vec::new());
     };
-    let found = ranked(db, principal, &expression)?;
+    let found = ranked(db, principal, &expression, editions)?;
     let mut hits = Vec::new();
     for (id, edition) in found {
         let note = match notes::read(db, principal, &edition, &id) {
@@ -107,7 +119,7 @@ mod tests {
 
     fn ids(db: &Connection, query: &str) -> Vec<String> {
         let expression = match_expression(query).expect("an expression");
-        ranked(db, "reader", &expression)
+        ranked(db, "reader", &expression, None)
             .expect("a search SQLite runs")
             .into_iter()
             .map(|(id, _)| id)

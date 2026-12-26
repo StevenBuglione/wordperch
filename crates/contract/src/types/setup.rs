@@ -24,6 +24,12 @@ impl std::fmt::Debug for ClaimRequest {
 #[serde(rename_all = "camelCase")]
 pub struct SetupStatus {
     pub state: SetupStatusState,
+    #[wire(
+        description = "The command that makes a server code, run on the server's computer. Absent when the server can't tell how it was installed."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub code_command: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 use wordperch_testkit::large::{Library, MATURE, Restriction, TEEN};
 
-use super::server::Server;
-use super::{CHANGED, FEW_BOOKS, found, ids, places, rest};
+use super::server::{PAGE, Server};
+use super::{CHANGED, FEW_BOOKS, each_once, found, ids, page, places, rest};
 
 const LIMITED: usize = 1;
 const MARKED: &str = "Quokka";
@@ -157,6 +157,70 @@ fn a_limited_reader_sees_only_the_series_kavita_shows_them() {
             "an agent hears of {name}"
         );
     }
+}
+
+#[test]
+fn a_shelf_pages_only_what_the_limited_reader_may_open() {
+    let server = Server::holding(library_of_mixed_ratings());
+    let places = places(&server);
+    let allowed = kavita_allows(
+        &server,
+        Some(Restriction {
+            rating: TEEN,
+            unknowns: true,
+        }),
+    );
+    let opens = |book: &String| allowed.contains(&places[book].series);
+    let made = |reader: usize, shelf: &Value| {
+        let reply = server.act(reader, "me/shelves", shelf);
+        assert_eq!(reply.status, 200, "{}", reply.json());
+        reply.json()["id"].as_str().unwrap().to_owned()
+    };
+    let paged = |reader: usize, list: &str| {
+        let books = rest(&server, reader, list, None);
+        each_once(&books, list);
+        books
+    };
+
+    let all = paged(0, "books?sort=title");
+    let marked = all.iter().filter(|book| places[*book].title.starts_with(MARKED));
+    let others = all.iter().filter(|book| !places[*book].title.starts_with(MARKED));
+    let chosen: Vec<String> = marked.chain(others.take(PAGE * 4)).cloned().collect();
+    let shared = made(
+        0,
+        &json!({"kind": "collection", "name": "Shared", "sort": "manual", "shared": true}),
+    );
+    let added = server.act(0, &format!("me/shelves/{shared}/books"), &json!({"add": chosen}));
+    assert_eq!(added.status, 200, "{}", added.json());
+
+    let list = format!("books?shelf={shared}&sort=shelf");
+    assert_eq!(paged(0, &list), chosen);
+    let theirs: Vec<String> = chosen.iter().filter(|book| opens(book)).cloned().collect();
+    assert!(
+        theirs.len() > PAGE * 2 && theirs.len() < chosen.len(),
+        "{}",
+        theirs.len()
+    );
+    assert_eq!(paged(LIMITED, &list), theirs);
+
+    let cursor = page(&server, 0, &list, None).1.unwrap();
+    let borrowed = server.ask(LIMITED, &format!("{list}&cursor={cursor}"), "");
+    assert_eq!(
+        (borrowed.status, &borrowed.json()["code"]),
+        (422, &json!("invalid_catalog_cursor")),
+        "a cursor is only good for its own reader"
+    );
+
+    let smart = made(
+        LIMITED,
+        &json!({"kind": "smart", "name": "Unread", "sort": "title", "rules": {"states": ["unread"]}}),
+    );
+    let mut unread = paged(LIMITED, &format!("books?shelf={smart}&sort=title"));
+    let mut expected = paged(LIMITED, "books?sort=title&status=unread");
+    assert!(unread.len() > PAGE && unread.iter().all(opens));
+    unread.sort();
+    expected.sort();
+    assert_eq!(unread, expected);
 }
 
 #[test]

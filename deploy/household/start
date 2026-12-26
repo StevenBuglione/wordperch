@@ -30,6 +30,8 @@ export WORDPERCH_STATE_DIR="$PWD/data/state" WORDPERCH_ASSETS_DIR="$PWD/data/ass
 export WORDPERCH_KEY_FILE="$PWD/data/key.tink" WORDPERCH_PLUGINS_DIR="$PWD/data/plugins"
 export WORDPERCH_WEB_DIR="$PWD/current/web"
 export WORDPERCH_BUILD="$build"
+# Lets the server name the command that works here: ./start admin recover.
+export WORDPERCH_LAUNCHER=start
 export WORDPERCH_BIND_ADDRESS=127.0.0.1 WORDPERCH_PORT=18790 WORDPERCH_LOCAL_PORT=18790
 # Never silently initialize a new library when storage is unavailable.
 test -s "$WORDPERCH_STATE_DIR/wordperch.sqlite3"

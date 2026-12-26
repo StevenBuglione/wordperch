@@ -108,7 +108,7 @@ class _GroupIndex extends State<GroupIndex> {
     if (display.couch) {
       return CouchGroups(widget.session, widget.open, widget.type);
     }
-    if (display.mobile && !display.short) {
+    if (display.mobile) {
       return FrontGroups(
         widget.session,
         widget.open,

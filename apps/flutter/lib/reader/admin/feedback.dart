@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/glass_menu.dart';
+import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 
@@ -57,9 +58,9 @@ class OwnerFeedback extends StatelessWidget {
                   ].nonNulls.join(' · '),
                 ),
                 gap(16),
-                SelectableText(item['body'] as String),
+                ReadableText(item['body'] as String),
                 if (item['diagnostics'] != null)
-                  SelectableText(item['diagnostics'] as String),
+                  ReadableText(item['diagnostics'] as String),
                 if (item['reply'] != null) ...[
                   gap(12),
                   Text(

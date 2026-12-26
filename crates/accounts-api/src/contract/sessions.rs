@@ -173,7 +173,7 @@ where
     let owner = held("create an owner key", <A as Keys<D>>::create(tx, None, &owner_key, NOW))?;
     let owner_access = held(
         "owner access",
-        <A as Keys<D>>::authenticate(db, &owner.secret, None, NOW, false),
+        <A as Keys<D>>::authenticate(db, &owner.secret, NOW, false),
     )?;
     let owner_access = some("owner access", owner_access)?;
     assert_eq!(
@@ -238,18 +238,11 @@ where
         "access",
         held(
             "authenticate",
-            <A as Keys<D>>::authenticate(db, &created.secret, Some(SOURCE), used, true),
+            <A as Keys<D>>::authenticate(db, &created.secret, used, true),
         )?,
     )?;
     assert_eq!(access.principal.as_deref(), Some(READER));
     assert_eq!(access.scopes, ["library:read", "notes:read"]);
-    assert!(
-        held(
-            "without a connection",
-            <A as Keys<D>>::authenticate(db, &created.secret, None, used, false)
-        )?
-        .is_none()
-    );
     held(
         "log use",
         <A as Keys<D>>::log_use(db, &access, "GET", "/api/v2/books", 200, used),
@@ -274,7 +267,7 @@ where
     assert!(
         held(
             "authenticate a revoked key",
-            <A as Keys<D>>::authenticate(db, &created.secret, Some(SOURCE), used + 60, false)
+            <A as Keys<D>>::authenticate(db, &created.secret, used + 60, false)
         )?
         .is_none()
     );

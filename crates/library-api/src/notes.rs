@@ -96,6 +96,8 @@ pub struct Place {
 pub struct Draft {
     pub id: String,
     pub book_id: String,
+    #[serde(skip)]
+    pub edition: String,
     pub href: String,
     pub start: i32,
     pub end: i32,
@@ -173,6 +175,7 @@ pub trait Notes<D: Db> {
     ) -> Result<Note, D::Failure>;
     fn leave(db: &D::Conn, principal: &str, note: &str) -> Result<(), D::Failure>;
     fn drafts(db: &D::Conn, principal: &str) -> Result<Vec<Draft>, D::Error>;
+    fn draft_book(db: &D::Conn, principal: &str, id: &str) -> Result<Option<String>, D::Error>;
     fn validate(input: &Input) -> Result<(), D::Failure>;
     fn section_length(db: &D::Conn, edition: &str, href: &str) -> Result<Option<usize>, D::Error>;
     fn edition_for(db: &D::Conn, principal: &str, book: &str) -> Result<Option<String>, D::Error>;

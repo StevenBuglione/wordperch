@@ -1,6 +1,6 @@
 # WordPerch Intelligence implementation and verification
 
-December 13, 2026 · [Support by device](support.md), [where personal requests may run](personal-routes.md), [personal account preview](personal-accounts.md) and a [separate sign-in lab](provider-lab.md)
+Reviewed December 26, 2026 · [Support by device](support.md), [where personal requests may run](personal-routes.md), [personal account preview](personal-accounts.md) and a [separate sign-in lab](provider-lab.md)
 
 The [delivery plan](../11-intelligence.md) describes the intended release. This page records what has been implemented and verified for WordPerch 2.0 on `main`. See the [live API contract](../../../contracts/v2/setup.openapi.json) for the routes that exist today. The [AI interactions inventory](ai-interactions-inventory.md) lists every process that sends text or audio to a model, with its trigger, route, provider, streaming, Stop and where its status shows. [AI tasks](ai-tasks.md) is the one store, stream and Stop that every such process now reports to (#212).
 
@@ -17,7 +17,7 @@ The [delivery plan](../11-intelligence.md) describes the intended release. This 
 | [Reader conversation controls](qualification.md#reader-conversation-controls) | Catalog and tests only | Talk about the passage on screen, with stop, follow-up, text only and recovery, against a simulated transport. Shipping readers have no transport, so Talk stays hidden. |
 | Chats and study with a reader's Claude or ChatGPT plan | Enabled for the household at the owner's request, December 22, 2026 | Both vendor programs run Explain, Ask, Quiz, Recap, X-Ray and Word help through the reader's own sign-in, each in its sandbox. A chat needs no book: it sends the conversation and no passages, and its receipt names no book. A chat with no model picked uses the reader's default account, then the first connected one. |
 | ChatGPT models | From the installed Codex | The picker lists the models the installed Codex names itself (`codex debug models --bundled`, no account or network). After a reader's first request it lists the ones Codex kept for that account. |
-| Personal inference on real books, production voice and TV companion approvals | Disabled | Shipping clients cannot access a subscription or use a paid fallback. |
+| Requests sent by a phone, browser or TV itself | Disabled | A client never holds a plan or a key. Every request goes through the server, on the reader's own sign-in in the server's vault, with no paid fallback. |
 
 The browser uses the [Flutter web reader](../../contributing/flutter-client.md) at `/reader/`. Use `/reader/#/settings/intelligence` for a direct link.
 
@@ -39,7 +39,7 @@ The Playground uses synthetic state only and stays separate from any real librar
 
 A disconnected favorite retains its position and can be removed without identifying a revoked account. A pinned revision stays unavailable until access to that same revision returns. **Reset model choices** asks for confirmation, clears favorites and overrides and selects **Sources only**. Connections, reading progress and saved answers are independent.
 
-When at least two authorized revisions pass the [same Explain review](qualification.md#reviewed-model-suggestions), the picker shows measured speed and quality. **Fast** uses the shortest warm response time at the 95th percentile. **Quality** uses the most useful answers. **Balanced** gives equal weight to the fraction of best quality and the ratio of fastest to actual warm time. A tie hides that suggestion. Tapping a priority only previews a model. **Use** selects its exact revision for the chosen scope. These scores never change **Automatic** or authorize a comparison. Recent activity lists requests. The provider alone can report plan usage or charges.
+The picker suggests no model by measured speed or quality. That suggestion compared local models, which are [gone](#local-models-retired). Recent activity lists requests. The provider alone can report plan usage or charges.
 
 ## Reader accounts on the study routes
 
@@ -119,9 +119,9 @@ The separate **Use favorites for Automatic** preference is off by default. When 
 
 ## Word help and X-Ray
 
-Long-press a word on a page to open **Define**. The shared client sends the word and its position. A server dictionary takes priority. With a granted household model, WordPerch can look up the selected word or translate it in context. The server resolves the sentence inside confirmed reading progress. If the page has not synced, reopen the selection after sync. Choosing another language dismisses search and reveals the translation. Switching tabs keeps the last result. A failed or stopped transfer needs an explicit retry.
+Long-press a word on a page to open **Define**. The shared client sends the word and its position. The server's own dictionary answers first, if the owner set one with `WORDPERCH_DICTIONARY`, and then nothing leaves the server. Otherwise the account chosen for Word help defines the word in its sentence, if the sentence is inside confirmed reading progress. Choosing the word is the reader's request, so no question comes first. A quiet line says at once who answers and what it gets: "ChatGPT answers. It gets this sentence." The same account translates. For a book the reader keeps private from AI, the line says so and nothing is sent. None ships with WordPerch. Without either, the sheet says that defining words needs an AI account. The server resolves the sentence inside confirmed reading progress. If the page has not synced, reopen the selection after sync. Choosing another language dismisses search and reveals the translation. Switching tabs keeps the last result. A failed or stopped transfer needs an explicit retry.
 
-Opening a person or place in **X-Ray** shows mentions without a model call. **Describe** appears only for a granted server model and a recognized name. The offer includes the model name. **Stop** dismisses the pending response. The server may already be working, so stopping cannot promise zero usage. A reader or paired display must open a fresh entry after the session, edition, grant or reading boundary changes. Older clients still receive the mentions. A new client on an older server has no offer. See the [task checks](qualification.md#reading-task-boundaries).
+Opening a person or place in **X-Ray** shows mentions without a model call. **Describe** appears only for a connected account and a recognized name. The offer says who answers and what it gets. A description is shown only with a passage the reader has already read that names the person, and tapping it opens that passage. A line with a name from later in the book, or a number or quotation the read text doesn't have, is left out (`standing` in `rules/returning/check.rs`, the check Catch me up uses). With no passage or no line left, the reader sees where the name comes up instead. **Stop** dismisses the pending response. The server may already be working, so stopping cannot promise zero usage. A reader or paired display must open a fresh entry after the session, edition, grant or reading boundary changes. Older clients still receive the mentions. A new client on an older server has no offer. See the [task checks](qualification.md#reading-task-boundaries).
 
 ## Who is in the book
 
@@ -132,6 +132,7 @@ The server has one list of the people in a book, made without AI from the text u
 - Whoever is certain at one place in the book stays certain at every later place, unless they turn out to be someone already listed. Nothing after the reader's place is used, and the list never says that somebody is missing from it.
 - The name shown is the one the book uses, with its title. "Bingley" alone is Mr. Bingley where the book calls a man that. Where it could be either of two people, it is nobody.
 - Places come from capitalised names that aren't people (`rules/names.rs`).
+- A preface, an introduction, a note about the author and a license page aren't part of the story, so nobody is counted from them (`rules/story.rs`). They're known by their heading, in English and Spanish, and end at the next numbered chapter or the next file. A preface with a heading of its own is not recognised.
 
 Names sent to a model are limited by length as well as number: 74 letters for each chapter of "welcome back", 54 for each chapter of the recap tool, and 22 names in the brief. The brief has no list while every word read so far is already in it.
 
@@ -159,7 +160,52 @@ The chat quality cases (`chat-quality-v1`) were written for both the agent and t
 
 ### What the reader can see of the work (#218)
 
-The server passes on what an account's program shows of its thinking, in pieces, and each tool it uses when it starts and when it ends, for typed and spoken questions. [How it is checked](ai-tasks.md#thinking-and-the-readers-place), [what each program shows](../platform/harness-contract.md#showing-what-the-program-is-thinking) and [the messages of a live conversation](../platform/voice-agents.md#the-work-behind-an-answer) are described where they belong. No screen shows the live line yet. Only stand-ins have been used: whether Claude, Codex and Antigravity really send their summaries needs one approved run each.
+The server passes on what an account's program shows of its thinking, in pieces, and each tool it uses when it starts and when it ends, for typed and spoken questions. [How it is checked](ai-tasks.md#thinking-and-the-readers-place), [what each program shows](../platform/harness-contract.md#showing-what-the-program-is-thinking) and [the messages of a live conversation](../platform/voice-agents.md#the-work-behind-an-answer) are described where they belong. The line is in typed chat and on the phone's call screen. The TV names the step that is running; the thinking itself is read on the phone or the web. No live run has shown a program's thinking yet, see [below](#live-chats-on-december-26-2026-227).
+
+### Live chats on December 26, 2026 (#227)
+
+The owner approved three short chats with real accounts: two with Claude, one with ChatGPT. They used the [live-chat lab](provider-lab.md#live-chat-lab): a made-up book, rootless Podman on Linux and the server and plugins of commit `e9e83f0ad`. The reader had read three of six chapters. All three were made, so none is left of that approval.
+
+| Chat | Program and plugin | What happened | The lab's result |
+| --- | --- | --- | --- |
+| Two questions about the book | Claude Code 2.1.337 with `claude-sonnet-5-5`, plugin 1.1.3 | Both answered, with passages. It used `recap` for the first and `list_chapters` for the second. | Exit 1: 10 checks held, 4 didn't |
+| The same two questions | Codex 0.180.0 with its own model, plugin 1.2.0 | Both answered. `search_book`, `recap` and `list_chapters` answered the first. For the second it asked for chapter 5, and the server refused it. | Exit 1: 12 checks held, 2 didn't |
+| One question about an earlier chat | Claude Code 2.1.337, plugin 1.1.3 | `search_chats` found the earlier chat. The answer used it and linked to it. | Exit 0: all 6 checks held |
+
+**Shown live, for both programs:**
+
+- Each question started its program once to answer. The other starts were sign-in checks and lists of models.
+- The plugins knew every message the programs sent. This is the first live proof of the fixes in `0dbacaaef`.
+- Book tools answered through both programs, and the app showed each step with its label and in the program's order.
+- The name from past the reader's place never reached the app.
+- An answer's token was refused once the answer had ended.
+- Claude reported no paid extra usage. Codex doesn't say.
+
+**Why two chats ended with exit 1:**
+
+- **Claude's thinking came without its words. This is most likely our fault.** In the second question it thought twice and sent both blocks empty. We asked with the setting `showThinkingSummaries`, which Anthropic documents for interactive sessions only. For this model the API leaves the words out unless the request asks for them. The program has an option for that, `--thinking-display summarized`. 2.1.337's own code wasn't read. 2.1.312 was, and there a run like ours follows only the option. The server now adds it for versions that know it ([how](../platform/harness-contract.md)). Tests with stand-ins show that it is sent. **No live run has shown yet that the words then arrive.** That check goes along with the next live run the owner approves.
+- **ChatGPT didn't think.** It reported 0 reasoning tokens for both questions, so there was nothing to show.
+- **Three checks asked too much of the model.** Claude answered from one tool where the lab wanted two. It saw in the list of chapters that chapter 5 was out of reach and didn't ask for it. A program that sends no thinking can't have it shown. The lab now says "not attempted" or "not seen" for these, and never counts them as passed.
+
+**Not shown:** thinking with its words from either program, stopping a real program half-way, **Catch me up**, a question about a selected passage, OpenCode with the book tools, and Claude being refused a chapter. The earlier live chats of December 23 showed no thinking either.
+
+**Time to the first line.** The app showed a first sign of life after 0.2 to 0.8 seconds. The program's own first line came much later. The computer was busy: its load was 77 on 24 processor threads when the first chat ran.
+
+| | Question to the program's first line | From there to the first tool step |
+| --- | --- | --- |
+| Claude | 11.1, 10.5 and 4.1 s | 1.8, 1.3 and 1.2 s |
+| ChatGPT | 14.0 and 10.9 s | 8.9 and 7.9 s |
+| December 23, both | 1.4 to 3.3 s | |
+
+That first line comes before the model answers anything, so this is the time to start. Stand-ins on the same computer, at a load of 54 to 90, took a median of 1.3 seconds from the second question of a chat on, 0.4 of them a pause built into the stand-in. The rest of the live times is therefore most likely the real programs' own start. It wasn't measured on its own.
+
+| Step with stand-ins, 14 questions each | Claude | ChatGPT |
+| --- | --- | --- |
+| Until the answer's container is made | 0.7 s, of which 0.4 s is the sign-in check in a container of its own | 0.5 s, for the sign-in's volume |
+| Making and starting that container | 0.2 s | 0.4 s |
+| First question of the chat, all steps | 3.6 and 4.0 s, right after the server started | 1.5 and 2.4 s |
+
+The first question also starts the bridge to WordPerch's tools. For Claude, 2.3 and 2.5 seconds passed before that bridge existed. What took them wasn't measured. Claude's program starts twice for each answer, once only to check the sign-in. A higher priority for the server's own processes changed the median from 1.3 to 1.2 seconds for Claude and from 1.3 to 1.5 for ChatGPT, which is no clear gain.
 
 ## Using Explain, Recap and Quiz
 
@@ -326,7 +372,24 @@ The integration script runs a synthetic Kavita endpoint and the packaged server 
 
 The [qualification matrix](qualification.md) remains the release gate. Playground renders cover portrait and landscape phone, tablet, browser and TV dimensions. They do not qualify physical controls, accessibility services, Safari, iOS or iPadOS. Chromium with a disposable server checks the real web build separately.
 
+### The checks on `main`
+
+December 26, 2026 · `main` at [5dca166e3](https://github.com/StevenBuglione/wordperch/commit/5dca166e3af0c1f60283e18966a04f7d56a9da29) · Linux x86_64
+
+The full gate passed on this commit. It runs for every commit on `main` with `tools/dev/main-gate`, so later commits have later counts.
+
+| Suite | Passed |
+| --- | --- |
+| Rust server and its crates | 4,370, with 38 skipped |
+| Flutter reader | 5,860 |
+| Flutter reader, drawn with Impeller | 48 |
+| Web reader in a browser | 11 |
+
+These tests use stand-ins for every provider. They show that the code does what this page says. They qualify no account: for that see [qualification](qualification.md), whose status didn't change with this review.
+
 ## Local verification record
+
+**History.** This record and the two sections below it describe working trees from December 12 and 13, 2026, before the Rust server ([rewrite](../platform/rust-server.md)) and before the [device-side runtime was retired](#device-side-runtime-retired-2026-12-17). Their counts, commands and suites are kept as evidence of what was seen then. Read [the checks on `main`](#the-checks-on-main) for today.
 
 December 12, 2026 · `codex/premium-reader` working tree based on `c117cdd` · Linux x86_64
 
@@ -389,11 +452,15 @@ The [sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source/
 
 ### Where to resume
 
+**History.** Written on December 13, 2026 for the desktop preview, which is gone. Open work is on the [board](../../contributing/planning.md).
+
 Start with the [saved-passage evidence and remaining gates](qualification.md#retired-device-side-checks). The personal desktop preview now uses the saved preference. [Issue 46](qualification.md#retired-device-side-checks) verified the installed app, its persisted account and the native approval together across restarts, a locked vault, expiry and revocation on December 13, 2026. Next, report a locked vault as locked instead of signed out, then reassess eligibility for each distribution. Keep household and release paths closed.
 
 The current model picker and local study routes cover parts of AI-01 through AI-04 and AI-09. Prepared local requests cover Explain, Recap and Quiz. Ask and word help still use their existing grant-checked routes. Keep personal dispatch disabled until independent credential, consent and destination checks pass. The AI-05 connector proves ephemeral pairing and task approval. The [paired reader trial](provider-lab.md#retired-device-side-previews) verified one approved response, duplicate suppression and revocation. The separate desktop approval window worked for the fixed sample. The [Notes practice flow](provider-lab.md#retired-device-side-previews) extends it to an actual placed highlight in a disposable book with no account or billable model. Validate the release package and account lifecycle independently before everyday use. The desktop vault and local identity flows have fixture coverage. One [local ChatGPT sign-in and synthetic Explain](provider-lab.md) passed after two rejected results. The check ended with session revocation. Do not treat a past approval as authority for another request. Continue with activation controls, grounding, disclosure, revocation and billing checks before qualifying any general use. AI-06 through AI-08 remain gated. For AI-10, verify the save and review loop on paired hardware. [IQ-18](qualification.md#independent-browser-profiles) covers separate desktop profiles, tab eviction, storage exhaustion and an isolated virtual LAN. Check mobile Safari process eviction and standalone storage separately. A new round still needs a connection. Cross-provider comparison, measured recommendations beyond reviewed Explain packs, provider-reported usage and reconciliation of external charges remain open against the [acceptance matrix](qualification.md). Rehearse remote rollback separately before any external release.
 
 ## Provider review on December 12, 2026
+
+**History.** [What can run](#what-can-run) and the dated records in [providers.md](providers.md) hold the current decisions.
 
 | Candidate | Decision for this distribution | Evidence still needed |
 | --- | --- | --- |

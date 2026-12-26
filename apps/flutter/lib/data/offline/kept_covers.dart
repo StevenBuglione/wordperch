@@ -18,8 +18,8 @@ abstract interface class KeptCovers {
 KeptCovers? keptCovers(String owner) =>
     DeviceStorage.ephemeral == null ? host.open(owner) : null;
 
-Future<void> forgetKeptCovers() async {
-  if (DeviceStorage.ephemeral == null) await host.forget();
+Future<void> forgetKeptCovers({String? owner}) async {
+  if (DeviceStorage.ephemeral == null) await host.forget(owner: owner);
 }
 
 Uint8List packedCover(KeptCover cover) =>

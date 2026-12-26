@@ -10,7 +10,7 @@ When a server that nobody owns starts, it writes a setup link and code to its lo
 - On a server with no HTTPS address, the message says to open the link in a browser on that computer, because the phone app connects only over HTTPS.
 - The code is the same kind `wordperch admin claim` makes: it works once, for 15 minutes, and stops after ten wrong guesses. The server stores only its verifier.
 - If a code made earlier still works, starting the server leaves it alone and prints no new one. An expired or used-up code is replaced. A server with an owner prints nothing.
-- Restart the server or run `wordperch admin claim` for another code. `admin claim` always replaces the current one.
+- Restart the server or run `wordperch admin claim` for another code. `admin claim` always replaces the current one. [The command depends on the install](../../../deploy/README.md#when-nobody-can-open-your-server). `GET /api/v2/setup/status` names it in `codeCommand`, so signed-out pages can show it. The value is absent when neither the manager (`WORDPERCH_MANAGED`), the start script (`WORDPERCH_LAUNCHER`) nor a container started the server, and the app then lists all three.
 
 Anyone who can read the server's log during those 15 minutes can claim an unowned server. They could already run `wordperch admin claim`, so keep the log as private as the host.
 

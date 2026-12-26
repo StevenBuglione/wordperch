@@ -421,7 +421,7 @@ pub(super) async fn preview<S: Services>(
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let states = S::LibraryCatalogStates::reading_states(db, &g.id)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &g.id, view.limit())?;
                 let (reading, finished) = split(&states);
                 let base = Query {
                     limit: 6,
@@ -450,16 +450,25 @@ pub(super) async fn preview<S: Services>(
 }
 
 pub(super) async fn next_in_series<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Option<String> {
-    let (b, c) = (book.to_owned(), reader.connection.clone());
+    let (_, view, is_ready) = view(api, reader).await.ok()?;
+    if !is_ready {
+        return None;
+    }
+    let (b, seen) = (book.to_owned(), view.clone());
     let listed = api
-        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book(db, &c, &b)?)))
+        .db(move |store| {
+            store.read(|db| {
+                let only = Query {
+                    only: Some(vec![b]),
+                    limit: 1,
+                    ..Query::default()
+                };
+                Ok(S::LibraryCatalogQuery::view_books(&seen, db, &only)?.rows.pop())
+            })
+        })
         .await
         .ok()??;
     if listed.series_books <= 1 {
-        return None;
-    }
-    let (_, view, is_ready) = view(api, reader).await.ok()?;
-    if !is_ready {
         return None;
     }
     let series = listed.upstream_series.clone();

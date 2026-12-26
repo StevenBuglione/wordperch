@@ -651,8 +651,10 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 
 - **Spoken actions are tested with typed-out sentences only.** How well a real service hears them, and whether it
   proposes the right name, needs a live check. They work by voice, not in the text field.
-- **Nothing here has run against a real service.** Every test uses stand-ins and synthetic audio. The realtime
-  translator accepts both common spellings of the events, but each service needs its own check.
+- **Only Antigravity's voice has a real call on record**, from December 24, 2026
+  ([what it showed](../intelligence/providers.md#antigravity-in-real-calls)). ChatGPT's voice and an owner's own service
+  have none. Every automated test uses stand-ins and synthetic audio. The realtime translator accepts both common
+  spellings of the events, but each service needs its own check.
 - **No real voice has opened a conversation yet.** Speaking first, picking up the story after a question and ending on a
   yes are tested with scripted voices only.
 - **Text messages only.** A service that sends audio as binary WebSocket messages isn't supported.

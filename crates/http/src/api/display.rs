@@ -15,8 +15,21 @@ use super::Api;
 use super::support::{Cookie, body, cookie, error, failure, private, private_json, text};
 use crate::Services;
 
-const DISPLAY_COOKIE: &str = "wordperch-display";
+pub(super) const DISPLAY_COOKIE: &str = "wordperch-display";
 const READER_COOKIE: &str = "wordperch-reader";
+
+pub(super) fn kept<S: Services>(api: &Api<S>, token: &str, secure: bool) -> axum::http::HeaderValue {
+    let cookie = Cookie {
+        name: DISPLAY_COOKIE,
+        value: token,
+        max_age: display::SESSION_SECONDS,
+        expires_epoch: false,
+        path: api.cookie_path(),
+        secure,
+        same_site: "Strict",
+    };
+    cookie.header()
+}
 
 fn origin(request: &Request) -> Option<String> {
     request
@@ -58,9 +71,11 @@ struct DisplayRequest {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Approval {
     code: String,
+    #[serde(default)]
+    ask_first: bool,
 }
 
 #[derive(Deserialize)]
@@ -178,7 +193,7 @@ pub(super) async fn approve<S: Services>(api: &Arc<Api<S>>, request: Request, id
     }
     let reader_token = token.clone();
     let done = manage(api, token, move |tx, user, now| {
-        S::AccountsDisplay::approve(tx, user, &id, &approval.code, now)?;
+        S::AccountsDisplay::approve(tx, user, &id, &approval.code, approval.ask_first, now)?;
         if let Some(token) = reader_token {
             S::AccountsDisplay::record_provider_sign_in(tx, &token, &id)?;
         }
@@ -218,20 +233,24 @@ pub(super) async fn exchange<S: Services>(api: &Arc<Api<S>>, request: Request, i
         return failure(&Error::Failure("invalid_display_request"));
     }
     let redeemed = api
-        .db(move |store| store.write(|tx| S::AccountsDisplay::redeem(tx, &id, &exchange.proof, wordperch_store::now())))
+        .db(move |store| {
+            store.write(|tx| {
+                let now = wordperch_store::now();
+                let (device, token) = S::AccountsDisplay::redeem(tx, &id, &exchange.proof, now)?;
+                let digest = wordperch_crypto::tokens::verifier(&token);
+                let reader = S::AccountsDisplay::device_principal(tx, &digest, now)?;
+                Ok((device, token, reader))
+            })
+        })
         .await;
-    reply(redeemed.map(|(device, token)| {
+    reply(redeemed.map(|(device, token, reader)| {
+        if let Some(reader) = reader {
+            api.live.told(&reader);
+        }
         let mut reply = private_json(StatusCode::OK, &device);
-        let cookie = Cookie {
-            name: DISPLAY_COOKIE,
-            value: &token,
-            max_age: display::SESSION_SECONDS,
-            expires_epoch: false,
-            path: api.cookie_path(),
-            secure,
-            same_site: "Strict",
-        };
-        reply.headers_mut().insert(header::SET_COOKIE, cookie.header());
+        reply
+            .headers_mut()
+            .insert(header::SET_COOKIE, kept(api, &token, secure));
         reply
     }))
 }

@@ -4,6 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::checkpoint::{self, Checkpoint, CheckpointRequest, Receipt, Save};
 use wordperch_core::reading::kavita::ReadPlace;
 use wordperch_core::reading::library_place::{LibraryPlace, Span, worth_offering};
+use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::catalog::states::LivePlace;
 pub use wordperch_reading_api::position::{
     LibraryOffer, Opening, RecoveryCode, RecoveryPreview, Saved, Stopped, TvSave,
@@ -212,10 +213,11 @@ pub fn opening<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
     user: &str,
     edition: &str,
     live: Option<LivePlace<'_>>,
+    within: Option<&View>,
 ) -> Result<Option<Opening>> {
     let ours = checkpoint(db, user, edition)?;
     let theirs = match book_of(db, edition)? {
-        Some(book) => L::library_progress(db, user, &book, edition, live)?,
+        Some(book) => L::library_progress(db, user, &book, edition, live, within)?,
         None => None,
     };
     let Some((found, theirs)) = theirs.and_then(|theirs| Some((theirs.found.clone()?, theirs))) else {

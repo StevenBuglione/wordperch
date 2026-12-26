@@ -137,10 +137,7 @@ fn the_command_issues_codes_a_claim_redeems() {
     let (_dir, store) = store();
     let now = 1_000_000;
     let issue = |recovery| store.write(|tx| owner::issue(tx, recovery, now));
-    assert_eq!(
-        issue(true).unwrap_err().to_string(),
-        "This installation has no owner. Use admin claim."
-    );
+    assert_eq!(issue(true).unwrap_err().to_string(), "This installation has no owner.");
     let first = issue(false).unwrap();
     assert!(wordperch_accounts::token_shaped(&first), "{first}");
     assert_eq!(
@@ -172,10 +169,7 @@ fn the_command_issues_codes_a_claim_redeems() {
             .unwrap(),
         Claim::Success(_)
     ));
-    assert_eq!(
-        issue(false).unwrap_err().to_string(),
-        "An owner already exists. Use admin recover."
-    );
+    assert_eq!(issue(false).unwrap_err().to_string(), "An owner already exists.");
     let recovery = issue(true).unwrap();
     assert!(matches!(
         store
@@ -318,7 +312,7 @@ fn a_tv_pairs_once_and_replays_its_exchange() {
         Err(wordperch_accounts::Error::Failure("display_pairing_pending"))
     ));
     store
-        .write(|tx| display::approve(tx, "r1", &code.id, &code.code, now))
+        .write(|tx| display::approve(tx, "r1", &code.id, &code.code, false, now))
         .unwrap();
     let (first, token) = store
         .write(|tx| display::redeem(tx, &code.id, &code.proof, now))

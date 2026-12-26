@@ -35,6 +35,7 @@ use super::super::account::{Stop, early, ok, token};
 use super::super::browse::joined;
 use super::super::catalog::{FirstSync, Reader, Upstream, arriving, combined, reader};
 use super::super::chapter_names;
+use super::super::key_limit::{Kept, KeyLimit};
 use super::super::support::{error, query as param};
 use super::{State, live};
 use crate::{Ports, Services};
@@ -141,7 +142,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     };
     let (upstream, (rows, authors)) = match listed {
         Ok(listed) => listed,
-        Err(Stop::Library(code)) if !searching && offline::DOWN.contains(&code) => {
+        Err(Stop::Library(code)) if !searching && offline::DOWN.contains(&code) && reader.key_libraries.is_none() => {
             return offline_home(api, reader, code).await;
         }
         Err(stop) => return Err(stop),
@@ -376,7 +377,8 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         Some(book) => catch_up::<S>(tx, principal, book)?,
         None => Vec::new(),
     };
-    catch_up.extend(cards_due::<S>(tx, principal, now)?);
+    let kept = KeyLimit::of(&ask.view).kept::<S>(tx, principal)?;
+    catch_up.extend(cards_due::<S>(tx, principal, now, &kept)?);
     let rows = shelves::<S>(
         tx,
         ask,
@@ -390,7 +392,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         reader_name: ask.reader.grant.name.clone(),
         can_read: ask.can_read,
         books: listed.books.iter().filter(|b| shown(b)).cloned().collect(),
-        notes: S::LibraryNotebook::brief(tx, principal, 24)?,
+        notes: S::LibraryNotebook::brief(tx, principal, 24, kept.books())?,
         presentation: None,
         reading: without(reading, featured.as_ref()),
         up_next: without(up_next, featured.as_ref()),
@@ -461,8 +463,13 @@ fn reading_order(
         .collect()
 }
 
-fn cards_due<S: Services>(tx: &Connection, principal: &str, now: i64) -> wordperch_store::Result<Option<CatchUp>> {
-    let due = S::LibraryNotebook::cards_due(tx, principal, now)?;
+fn cards_due<S: Services>(
+    tx: &Connection,
+    principal: &str,
+    now: i64,
+    kept: &Kept,
+) -> wordperch_store::Result<Option<CatchUp>> {
+    let due = S::LibraryNotebook::cards_due(tx, principal, now, kept.books())?;
     Ok((due > 0).then(|| CatchUp {
         kind: "cards",
         title: if due == 1 {
@@ -481,10 +488,10 @@ fn borrowed<S: Services>(tx: &Connection, ask: &Ask, now: i64) -> wordperch_stor
     let summaries = S::LibraryHomeCinema::summaries(tx, principal, &ids)?;
     let mut out = Vec::new();
     for loan in lent {
-        if !S::LibraryCatalogQuery::view_borrows(&ask.view, tx, &ask.reader.connection, &loan.book)? {
+        if !S::LibraryCatalogQuery::view_borrows(&ask.view, tx, &loan.lender, &loan.book)? {
             continue;
         }
-        let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, &loan.book)? else {
+        let Some(b) = S::LibraryCatalogQuery::book_of(tx, &loan.lender, &loan.book)? else {
             continue;
         };
         let mut book = Book::cinema(
@@ -501,7 +508,7 @@ fn borrowed<S: Services>(tx: &Connection, ask: &Ask, now: i64) -> wordperch_stor
             due_at: loan.due_at,
             can_renew: !loan.renewed,
         });
-        let book = progress::placed::<S>(tx, principal, book, summaries.get(&loan.book))?;
+        let book = progress::placed::<S>(tx, principal, book, summaries.get(&loan.book), ask.view.limit())?;
         let at = started(&summaries, &book).then(|| summaries.get(&book.id).map_or(0, |s| s.saved_at));
         out.push((book, at));
     }
@@ -520,15 +527,20 @@ fn up_next<S: Services>(
     for id in queued.iter().filter(|id| reading.iter().all(|b| b.id != **id)).take(12) {
         if let Some(book) = listed.books.iter().find(|b| b.id == *id) {
             out.push(book.clone());
-        } else if let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, id)?
-            && (S::LibraryCatalogQuery::view_allows(&ask.view, tx, &b)?
-                || borrowed.iter().any(|(lent, _)| lent.id == *id))
-        {
+        } else if let Some((lent, _)) = borrowed.iter().find(|(lent, _)| lent.id == *id) {
+            out.push(lent.clone());
+        } else if let Some(b) = S::LibraryCatalogQuery::view_book(&ask.view, tx, &ask.reader.grant.id, id)? {
             let library = ask.library(&b.library_id).unwrap_or_default();
             let summary = listed.summaries.get(&b.id);
             let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));
             book.author = b.author().map(str::to_owned);
-            out.push(progress::placed::<S>(tx, &ask.reader.grant.id, book, summary)?);
+            out.push(progress::placed::<S>(
+                tx,
+                &ask.reader.grant.id,
+                book,
+                summary,
+                ask.view.limit(),
+            )?);
         }
     }
     Ok(out)

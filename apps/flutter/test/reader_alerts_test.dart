@@ -90,6 +90,15 @@ void main() {
         tablet = AlertPolicy('tablet', prefs);
     expect(phone.routed, {'book', 'books', 'admin', 'reply'});
     expect(tablet.routed, {'admin', 'reply'});
+    for (final form in ['phone', 'tablet', 'computer']) {
+      expect(
+        AlertPolicy(form, {
+          ...prefs,
+          'alerts.pref.notify.newBooks': 'every',
+        }).routed,
+        {'book', 'books', 'admin', 'reply'},
+      );
+    }
     for (final hour in [0, 6, 22, 23]) {
       expect(phone.held(reading: false, hour: hour), isTrue);
     }

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'adaptive.dart';
 import 'clear_top.dart';
 import 'faded_glass.dart';
 import 'motion.dart';
@@ -134,7 +135,9 @@ class SettledTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ride = context.dependOnInheritedWidgetOfExactType<_Ride>();
-    if (ride == null) return const SizedBox.shrink();
+    if (ride == null || displayOf(context).short) {
+      return const SizedBox.shrink();
+    }
     return ValueListenableBuilder(
       valueListenable: ride.offset,
       child: child,
@@ -250,7 +253,9 @@ class ArrivingTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ride = context.dependOnInheritedWidgetOfExactType<_Ride>();
-    if (ride == null) return const SizedBox.shrink();
+    if (ride == null || displayOf(context).short) {
+      return const SizedBox.shrink();
+    }
     return ValueListenableBuilder(
       valueListenable: ride.laidOut,
       child: child,

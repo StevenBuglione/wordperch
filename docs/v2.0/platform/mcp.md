@@ -13,9 +13,9 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 - **Sign-in.** Each agent gets its own token, made in Settings → Library and server → **AI agents**. This follows the pattern of [reading-app passwords](opds.md) from #129. Since migration 78, tokens are the `agent` kind of [API key](api-keys.md) (#149), with the same rules.
   - A token belongs to one reader and carries a label. It is shown once and stored only as a SHA-256 digest.
   - It is sent as `Authorization: Bearer wpa_…`. It opens `/mcp` and nothing else. The reader's own sign-in, a reading-app password and a TV's pairing never open `/mcp`.
-  - A reader may have 10 active tokens. Revoking one stops its next call. Removing the reader's profile removes their tokens and the tokens' logs. Deactivating the reader stops every token.
+  - A reader may have 10 active tokens. Revoking one stops its next call. Removing the reader's profile removes their tokens and the tokens' logs. Deactivating the reader stops every token, and so does having no library left. A server without Kavita works the same.
   - The page appears on phones, tablets and the web, never on a TV. It shows the MCP address, each token's label, its last four characters, its last use, its recent activity and its change count. Each token has an **Allow changes** switch and a Revoke action.
-- **The reader's permissions.** Every tool uses the reader's own grants: their Kavita libraries, narrowed by the owner's [permissions](../../../crates/accounts/src/permissions.rs), and their age limit. A book the reader can't see is "not found" to their agent. When the owner turns AI off for a reader (the `intelligence` permission), that reader's agents get `403` and the reader can't make a token or turn on changes. Revoking a token is always allowed.
+- **The reader's permissions.** Every tool uses the reader's own grants: every library they see in the app (the server's Kavita, shared folders, their own library and any linked server), narrowed by the owner's [permissions](../../../crates/accounts/src/permissions.rs), and their age limit. A book the reader can't see is "not found" to their agent. When the owner turns AI off for a reader (the `intelligence` permission), that reader's agents get `403` and the reader can't make a token or turn on changes. Revoking a token is always allowed.
 - **Tools.** Read-only by default:
 
   | Tool | Returns |
@@ -27,7 +27,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `list_highlights` | Highlights, with the reader's words where they wrote any |
   | `get_study_cards` | Study cards from the reader's notes, soonest due first |
   | `get_passage` | A short quote, from read text only (see below) |
-  | `recap` | Material for a recap of a chapter range up to the reader's place: how each chapter opens and leaves off, and who is in it. The agent writes the recap with its own model. |
+  | `recap` | Material for a recap of a chapter range up to the reader's place: only how each chapter opens and leaves off, and who is in it. What happens in between is missing, and the tool says so: the agent reads it with `get_passage` and writes the recap with its own model. |
   | `list_shelves` | The reader's own collections and smart shelves, by name and kind |
   | `get_shelf` | The books on one of them, 30 at a time |
 
@@ -79,7 +79,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `get_chapter` | A chapter's read text, up to 12,000 characters a call, or less for a program that [cuts long results](harness-contract.md#keeping-tool-results-whole). `rest` lists the offsets of the other pieces, to ask for together. When the turn can't hold the page, the chapter's outline instead. |
   | `search_book` | Where words appear in read text, whole words only: as a phrase, or else passages holding all of them. Each match has its chapter, offset and a snippet. |
   | `xray` | A person or place as of the reader's place: mentions per chapter, who they appear with, and moments |
-  | `recap` | Material for a recap of a chapter range: how each chapter opens and leaves off, and who is in it. The agent writes the recap. |
+  | `recap` | Material for a recap of a chapter range: only how each chapter opens and leaves off, at most 360 characters each, and who is in it. What happens in between is missing, and the tool says so: the agent reads it with `get_chapter`. |
   | `search_library` | Books in the reader's library, by title, author or series, without those private from AI |
   | `read_conversation` | Earlier messages of this chat, listed or whole |
   | `list_notes` | The reader's notes in the book |
@@ -108,6 +108,15 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - Stop revokes the token too, so a call that was running tells nobody anything and a later call is refused. The steps so far stay, and one that was running says "Not finished".
   - A turn that ran out of time, or used its lookups and then answered nothing, ends with `ai_turn_budget`. One that answered nothing for another reason ends with `ai_answer_empty`. Neither repeats the question.
 - **Every agent gets them.** Claude, Codex, OpenCode and any other [agent harness](harness-contract.md#wordperchs-tools-and-the-conversation) must connect these tools on every task.
+
+  | Program | How its plugin connects the tools | Live result |
+  | --- | --- | --- |
+  | Claude Code | `--strict-mcp-config` with one server, `wordperch`, and only `mcp__wordperch` allowed | December 23, 2026: `search_book` and `recap` answered. WordPerch then ended the answer too early, and the fix has no live chat yet. |
+  | Codex | One required server, `mcp_servers.wordperch`, in its arguments | December 23, 2026: it called five tools, and all failed because WordPerch had already ended the answer. The fix has no live chat yet. |
+  | OpenCode | The only server in the Agent Client Protocol's `session/new` | December 14, 2026, with a free key and synthetic text: `list_chapters` answered through the bridge. Asked to read a file, run a command and open a page, it called no tool. That was OpenCode 2.5.1 with the earlier Kotlin server. |
+  | Antigravity | The only server in `session/new`, and in its settings for a voice call | December 23, 2026: a typed chat failed with plugin 1.1.1. The later plugins have no typed chat on record. |
+
+  The chats with Claude and Codex are recorded in [#227](https://github.com/StevenBuglione/wordperch/issues/227), OpenCode's in [#233](https://github.com/StevenBuglione/wordperch/issues/233) and Antigravity's in [its qualification](../intelligence/qualification.md).
 - **Steps.** Each call reports an `AgentToolEvent` to the turn: once as it starts (`running`), and once as it ends (`done`, `failed` or `refused`). `refused` means that a rule said no: text past the reader's place, a private book, another book, a used-up budget or something the reader didn't ask for. `failed` means that it went wrong. The event carries:
   - the call id, the tool and its arguments;
   - a summary with no book text ("3 matches", "4,210 words", or the reason it failed);

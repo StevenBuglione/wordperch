@@ -250,7 +250,7 @@ fn looking_tools() -> Vec<Tool> {
                 ],
             ),
         ),
-        recap_tool(TURN_BOOK, &[]),
+        recap_tool(TURN_BOOK, &[], "get_chapter"),
         tool(
             "list_notes",
             "List notes",

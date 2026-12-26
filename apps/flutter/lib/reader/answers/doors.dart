@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/api.dart' show Json;
 import '../../data/catalog.dart';
@@ -9,13 +8,14 @@ import '../../domain/answer_source.dart';
 import '../../domain/reader_citation.dart';
 import '../components.dart';
 import '../composer/desk.dart';
+import '../leaving.dart';
 import '../reading_page.dart';
 
 typedef OpenPlace = VoidCallback? Function(AnswerSource source);
 
 OpenPlace doorsOf(BuildContext context, ChatDesk desk) =>
     (source) => switch (source.kind) {
-      SourceKind.web => _site(source),
+      SourceKind.web => _site(context, source),
       SourceKind.chat => switch (source.thread) {
         final thread? => () => unawaited(desk.open(thread)),
         _ => null,
@@ -23,12 +23,9 @@ OpenPlace doorsOf(BuildContext context, ChatDesk desk) =>
       SourceKind.book => _page(context, desk, source),
     };
 
-VoidCallback? _site(AnswerSource source) {
-  final url = Uri.tryParse(source.url ?? '');
-  if (url == null || !url.isScheme('https') && !url.isScheme('http')) {
-    return null;
-  }
-  return () => unawaited(launchUrl(url, mode: LaunchMode.externalApplication));
+VoidCallback? _site(BuildContext context, AnswerSource source) {
+  final address = outsideAddress(source.url);
+  return address == null ? null : () => unawaited(leaveFor(context, address));
 }
 
 String? answeredBook(ChatDesk desk) =>

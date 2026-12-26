@@ -96,13 +96,21 @@ class HighlightViewState extends State<HighlightView>
     super.dispose();
   }
 
-  String summary() {
+  String summary(BuildContext context) {
+    final words = context.words;
     final count = index.total;
-    if (count == null) return 'Across all your books';
-    if (count == 0) return index.filtered ? 'No matches' : 'None yet';
-    if (index.filtered) return count == 1 ? '1 match' : '$count matches';
+    if (count == null) return words.notesHighlightsAcross;
+    if (count == 0) {
+      return index.filtered
+          ? words.notesHighlightsNoMatches
+          : words.notesHighlightsNoneYet;
+    }
+    if (index.filtered) return words.notesHighlightsFound(count, count);
     final books = index.books.length;
-    return '$count ${count == 1 ? 'highlight' : 'highlights'} in $books ${books == 1 ? 'book' : 'books'}';
+    return words.notesHighlightsLine(
+      words.notesHighlightsCount(count, count),
+      words.notesHighlightsBooks(books, books),
+    );
   }
 
   @override
@@ -150,7 +158,7 @@ class HighlightViewState extends State<HighlightView>
                                         lines: 1,
                                       ),
                                     text(
-                                      summary(),
+                                      summary(context),
                                       tv ? 24 : 14,
                                       color: muted,
                                       lines: 1,

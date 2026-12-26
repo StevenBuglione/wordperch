@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/access.dart' show serverCode;
 import '../../data/setup.dart';
+import '../../domain/code_commands.dart';
 import '../i18n/language.dart';
 import '../perch/look.dart';
 import '../settings/form_sheet.dart';
@@ -58,6 +59,10 @@ class _OwnerStepState extends State<OwnerStep> {
     final w = context.words;
     final session = widget.session;
     final failure = session.failure;
+    final commands = codeCommands(
+      session.codeCommand,
+      recover: session.needsOwner,
+    );
     return SetupStepPage(
       title: w.setupBecomeOwner,
       about: session.needsOwner
@@ -72,9 +77,13 @@ class _OwnerStepState extends State<OwnerStep> {
         PhoneGroup(
           [_field(context)],
           title: PerchLook.on(context) ? null : w.setupSetupCode,
-          footer: session.needsOwner
-              ? w.setupPhoneOwnerAgainWhere
-              : w.setupPhoneOwnerWhere,
+          footer: [
+            if (!session.needsOwner) w.setupPhoneOwnerWhere,
+            commands.length == 1
+                ? w.setupPhoneOwnerRun
+                : w.setupPhoneOwnerRunOne,
+            for (final (_, command) in commands) command,
+          ].join('\n'),
         ),
       ],
     );

@@ -214,6 +214,10 @@ fn piece(passage: &Passage, from: usize, to: usize) -> Option<Passage> {
     })
 }
 
+pub(super) fn says_a_chapter(heading: &str) -> bool {
+    printed(heading).is_some()
+}
+
 pub(super) fn in_paragraphs(limit: &Scope) -> Scope {
     in_pieces(limit, SPACE)
 }

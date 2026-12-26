@@ -32,25 +32,17 @@ fn reader_token(request: &Request) -> Option<String> {
 }
 
 async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<String, Response> {
-    if !api.serves_library().await {
+    if !api.serves_books().await {
         return Err(failure(&Error::Failure("reader_unavailable")));
     }
     let principal = api
         .db(move |store| {
-            let now = wordperch_store::now();
-            let grant = store.read(|db| -> wordperch_store::Result<_> {
-                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                S::AccountsReader::grant(db, token.as_deref(), &connection, now)
-            });
-            let grant = match grant {
-                Ok(grant) => grant,
-                Err(Error::Failure(_)) => return Err(Error::Failure("sign_in_required")),
-                Err(e) => return Err(e),
-            };
-            if grant.renew {
-                store.write(|tx| S::AccountsReader::renew(tx, &grant.digest, now))?;
+            let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, wordperch_store::now());
+            match grant {
+                Ok(grant) if !grant.key => Ok(grant.id),
+                Ok(_) | Err(Error::Failure(_)) => Err(Error::Failure("sign_in_required")),
+                Err(e) => Err(e),
             }
-            Ok(grant.id)
         })
         .await;
     principal.map_err(|e| failure(&e))
@@ -136,3 +128,6 @@ pub(super) async fn reader_revoke<S: Services>(api: &Arc<Api<S>>, request: Reque
     }
     revoke(api, Some(principal), id).await
 }
+
+#[cfg(test)]
+mod tests;

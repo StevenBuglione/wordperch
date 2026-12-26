@@ -9618,16 +9618,36 @@ final class DeviceReportsTaken {
 final class DisplayApproval {
   const DisplayApproval({
     required this.code,
+    this.askFirst,
   });
 
   factory DisplayApproval.fromJson(Json json) => DisplayApproval(
     code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    askFirst: switch (json['askFirst']) { null => null, final v => v as bool },
   );
 
   final String code;
+  final bool? askFirst;
 
   Json toJson() => {
     'code': code,
+    if (askFirst != null) 'askFirst': askFirst!,
+  };
+}
+
+final class DisplayAskFirst {
+  const DisplayAskFirst({
+    required this.on,
+  });
+
+  factory DisplayAskFirst.fromJson(Json json) => DisplayAskFirst(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+  );
+
+  final bool on;
+
+  Json toJson() => {
+    'on': on,
   };
 }
 
@@ -10318,6 +10338,62 @@ final class DisplayStateInput {
     if (showing != null) 'showing': showing!,
     if (handoff != null) 'handoff': handoff!.toJson(),
     if (film != null) 'film': film!.toJson(),
+  };
+}
+
+final class DisplayTurn {
+  const DisplayTurn({
+    required this.id,
+    required this.name_,
+    required this.reader,
+    required this.readerId,
+    required this.askFirst,
+    required this.open,
+    required this.refused,
+  });
+
+  factory DisplayTurn.fromJson(Json json) => DisplayTurn(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    reader: switch (json['reader']) { final v? => v as String, _ => throw const FormatException('reader') },
+    readerId: switch (json['readerId']) { final v? => v as String, _ => throw const FormatException('readerId') },
+    askFirst: switch (json['askFirst']) { final v? => v as bool, _ => throw const FormatException('askFirst') },
+    open: switch (json['open']) { final v? => v as bool, _ => throw const FormatException('open') },
+    refused: switch (json['refused']) { final v? => v as bool, _ => throw const FormatException('refused') },
+  );
+
+  final String id;
+  final String name_;
+  final String reader;
+  final String readerId;
+  final bool askFirst;
+  final bool open;
+  final bool refused;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'reader': reader,
+    'readerId': readerId,
+    'askFirst': askFirst,
+    'open': open,
+    'refused': refused,
+  };
+}
+
+final class DisplayTurnAnswer {
+  const DisplayTurnAnswer({
+    required this.yes,
+  });
+
+  factory DisplayTurnAnswer.fromJson(Json json) => DisplayTurnAnswer(
+    yes: switch (json['yes']) { final v? => v as bool, _ => throw const FormatException('yes') },
+  );
+
+  final bool yes;
+
+  Json toJson() => {
+    'yes': yes,
   };
 }
 
@@ -20032,6 +20108,8 @@ final class RemoteScreen {
     this.passageStart,
     this.passageEnd,
     this.updatedAt,
+    required this.asks,
+    required this.askFirst,
   });
 
   factory RemoteScreen.fromJson(Json json) => RemoteScreen(
@@ -20062,6 +20140,8 @@ final class RemoteScreen {
     passageStart: switch (json['passageStart']) { null => null, final v => (v as num).toInt() },
     passageEnd: switch (json['passageEnd']) { null => null, final v => (v as num).toInt() },
     updatedAt: switch (json['updatedAt']) { null => null, final v => (v as num).toInt() },
+    asks: switch (json['asks']) { final v? => v as bool, _ => throw const FormatException('asks') },
+    askFirst: switch (json['askFirst']) { final v? => v as bool, _ => throw const FormatException('askFirst') },
   );
 
   final String deviceId;
@@ -20091,6 +20171,8 @@ final class RemoteScreen {
   final int? passageStart;
   final int? passageEnd;
   final int? updatedAt;
+  final bool asks;
+  final bool askFirst;
 
   Json toJson() => {
     'deviceId': deviceId,
@@ -20120,6 +20202,8 @@ final class RemoteScreen {
     if (passageStart != null) 'passageStart': passageStart!,
     if (passageEnd != null) 'passageEnd': passageEnd!,
     if (updatedAt != null) 'updatedAt': updatedAt!,
+    'asks': asks,
+    'askFirst': askFirst,
   };
 }
 
@@ -22050,16 +22134,20 @@ enum SetupStatusState {
 final class SetupStatus {
   const SetupStatus({
     required this.state,
+    this.codeCommand,
   });
 
   factory SetupStatus.fromJson(Json json) => SetupStatus(
     state: switch (json['state']) { final v? => SetupStatusState.fromJson(v), _ => throw const FormatException('state') },
+    codeCommand: switch (json['codeCommand']) { null => null, final v => v as String },
   );
 
   final SetupStatusState state;
+  final String? codeCommand;
 
   Json toJson() => {
     'state': state.toJson(),
+    if (codeCommand != null) 'codeCommand': codeCommand!,
   };
 }
 
@@ -25699,6 +25787,7 @@ final class VoiceAgentInfo {
     this.problem,
     this.reason,
     this.turnOn,
+    this.answeredBy,
     this.question,
     this.allowed,
     this.saves,
@@ -25724,6 +25813,7 @@ final class VoiceAgentInfo {
     problem: switch (json['problem']) { null => null, final v => VoiceProblem.fromJson(v) },
     reason: switch (json['reason']) { null => null, final v => v as String },
     turnOn: switch (json['turnOn']) { null => null, final v => OwnerVoice.fromJson(v as Json) },
+    answeredBy: switch (json['answeredBy']) { null => null, final v => v as String },
     question: switch (json['question']) { null => null, final v => v as bool },
     allowed: switch (json['allowed']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
@@ -25748,6 +25838,7 @@ final class VoiceAgentInfo {
   final VoiceProblem? problem;
   final String? reason;
   final OwnerVoice? turnOn;
+  final String? answeredBy;
   final bool? question;
   final bool? allowed;
   final bool? saves;
@@ -25772,6 +25863,7 @@ final class VoiceAgentInfo {
     if (problem != null) 'problem': problem!.toJson(),
     if (reason != null) 'reason': reason!,
     if (turnOn != null) 'turnOn': turnOn!.toJson(),
+    if (answeredBy != null) 'answeredBy': answeredBy!,
     if (question != null) 'question': question!,
     if (allowed != null) 'allowed': allowed!,
     if (saves != null) 'saves': saves!,

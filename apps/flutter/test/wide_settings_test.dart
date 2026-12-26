@@ -1,11 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/navigation.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
 import 'package:wordperch_playground/reader/settings/phone_account_page.dart';
 import 'package:wordperch_playground/reader/settings/phone_notifications.dart';
+import 'package:wordperch_playground/reader/settings/phone_rows.dart';
 import 'package:wordperch_playground/reader/settings/phone_theme.dart';
 import 'package:wordperch_playground/reader/shelf_player.dart';
 import 'package:wordperch_playground/reader/typefaces.dart';
@@ -13,6 +17,7 @@ import 'package:wordperch_playground/reader/wide/settings.dart';
 
 import 'support/phone_tour.dart';
 
+const _phone = Size(402, 874);
 const _side = Size(1194, 834), _up = Size(834, 1194), _web = Size(1440, 900);
 
 Future<void> _in(
@@ -54,6 +59,117 @@ void main() {
       });
     });
   }
+
+  for (final (window, own, other) in const [
+    (_side, 'This device’s own settings', 'phone'),
+    (_web, 'This device’s own settings', 'phone'),
+    (_phone, 'Your phone’s own settings', 'This device’s'),
+  ]) {
+    testWidgets('notifications name the right device at $window', (
+      tester,
+    ) async {
+      await _in(tester, window, path: ['settings', 'notifications'], (
+        tour,
+      ) async {
+        final page = find.byType(PhoneNotificationsPage);
+        Finder says(String words) =>
+            find.descendant(of: page, matching: find.textContaining(words));
+        expect(says(own), findsOneWidget);
+        expect(
+          says('New books, guides and replies count for all your devices.'),
+          findsOneWidget,
+        );
+        expect(says(other), findsNothing);
+      });
+    });
+  }
+
+  for (final window in const [_up, _side, _web, _phone]) {
+    testWidgets('turning on a kind of news alerts this device at $window', (
+      tester,
+    ) async {
+      await _in(tester, window, path: ['settings', 'notifications'], (
+        tour,
+      ) async {
+        final page = find.byType(PhoneNotificationsPage);
+        final account = tester
+            .widget<PhoneNotificationsPage>(page)
+            .session
+            .account;
+        Future<String?> kept() async =>
+            (await account.preferences())['notify.newBooks'];
+        final row = find.descendant(
+          of: page,
+          matching: find.byWidgetPredicate(
+            (w) => w is PhoneToggle && w.title == 'New books',
+          ),
+        );
+        bool on() => tester.widget<PhoneToggle>(row).value;
+        if (on()) {
+          await tester.tap(row);
+          await tour.settle(20);
+        }
+        expect(on(), isFalse);
+        await tester.tap(row);
+        await tour.settle(20);
+        expect(on(), isTrue);
+        expect(await kept(), 'every');
+        await tester.tap(row);
+        await tour.settle(20);
+        expect(on(), isFalse);
+        expect(await kept(), 'inbox');
+      });
+    });
+  }
+
+  testWidgets('news kept for phones stays on there when an iPad turns it on', (
+    tester,
+  ) async {
+    var kept = 'phone';
+    final row = find.descendant(
+      of: find.byType(PhoneNotificationsPage),
+      matching: find.byWidgetPredicate(
+        (w) => w is PhoneToggle && w.title == 'New books',
+      ),
+    );
+    bool on() => tester.widget<PhoneToggle>(row).value;
+    Future<void> openOn(Size window, Future<void> Function() body) =>
+        PhoneTour.run(
+          tester,
+          screen: window,
+          replies: {
+            'me/preferences': (http.BaseRequest request) {
+              if (request is http.Request && request.method == 'PUT') {
+                final sent = jsonDecode(request.body) as Map<String, dynamic>;
+                final values = sent['values'] as Map<String, dynamic>;
+                kept = values['notify.newBooks'] as String;
+              }
+              return http.Response(
+                jsonEncode({
+                  'values': {'notify.newBooks': kept},
+                }),
+                200,
+              );
+            },
+          },
+          (tour) async {
+            await tour.visit(['settings', 'notifications']);
+            await tour.settle(20);
+            await body();
+          },
+        );
+    await openOn(_phone, () async => expect(on(), isTrue));
+    await openOn(_side, () async {
+      expect(on(), isFalse);
+      await tester.tap(row);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 120));
+      }
+      expect(on(), isTrue);
+      expect(kept, 'every');
+    });
+    await openOn(_phone, () async => expect(on(), isTrue));
+  });
 
   for (final (window, scale) in const [
     (Size(1000, 800), 1.0),

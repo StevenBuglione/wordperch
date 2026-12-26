@@ -31,15 +31,21 @@ pub fn turn_shaped(secret: &str) -> bool {
     shaped(secret, TURN_TOKEN_PREFIX)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Holder {
+    Gone,
+    WithoutAi,
+    Allowed,
+}
+
 pub trait Tokens<D: Db> {
     fn agent_bearer(header: &str) -> Option<&str>;
     fn turn_bearer(header: &str) -> Option<&str>;
     fn authenticate(
         db: &D::Conn,
         token: &str,
-        connection: &str,
         now: i64,
-        permitted: impl FnOnce(&str) -> Result<bool, D::Failure>,
+        holder: impl FnOnce(&str) -> Result<Holder, D::Failure>,
     ) -> Result<Option<AgentAccess>, D::Failure>;
     fn log(db: &D::Conn, access: &AgentAccess, activity: Activity<'_>, now: i64) -> Result<(), D::Failure>;
     fn quoted(db: &D::Conn, token: &str, book: &str, since: i64) -> Result<i32, D::Failure>;

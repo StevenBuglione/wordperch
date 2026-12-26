@@ -4,6 +4,7 @@ import 'package:wordperch_playground/data/adding/queue.dart';
 import 'package:wordperch_playground/data/adding/shown.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' show AgentRequest;
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/remote.dart';
 import 'package:wordperch_playground/domain/home_shape.dart';
 import 'package:wordperch_playground/domain/notebook_visuals/note_sheet.dart';
 import 'package:wordperch_playground/reader/account_enrollment.dart';
@@ -27,6 +28,7 @@ import 'package:wordperch_playground/reader/composer/hub.dart';
 import 'package:wordperch_playground/reader/connections/library.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
 import 'package:wordperch_playground/reader/debrief.dart';
+import 'package:wordperch_playground/reader/devices/tv_question.dart';
 import 'package:wordperch_playground/reader/forget_book.dart';
 import 'package:wordperch_playground/reader/home_outline.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
@@ -50,6 +52,7 @@ import 'author_sources.dart';
 import 'backup_pages.dart';
 import 'film_pages.dart';
 import 'front_library.dart';
+import 'kavita_move.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'page_measure.dart';
@@ -833,6 +836,11 @@ final phonePages = <PhonePage>[
   _server('No files waiting', 'libraries', [
     'Files waiting to be added',
   ], nothingWaiting),
+  PhonePage('Moving to another Kavita', (tour) async {
+    await tour.visit(['admin', 'libraries']);
+    await tour.tap('Move to another Kavita');
+    await reviewNewKavita(tour, 'Check the new Kavita');
+  }, replies: kavitaMoveReplies),
   for (final one in [...authorScenarios, ...tidyScenarios])
     _server(one.name, 'libraries', one.inside, one.replies),
   _server('Invite someone', 'readers', ['Invite someone']),
@@ -883,6 +891,23 @@ final phonePages = <PhonePage>[
       ),
     ),
   ),
+  PhonePage(
+    'Is it you at the TV',
+    (t) => t.show(
+      TvTurnPage(
+        t.session,
+        RemoteNow(const {
+          'deviceId': 'tv',
+          'device': 'Living Room TV',
+          'live': false,
+          'asks': true,
+          'can': <String>[],
+          'updatedAt': 1,
+        }),
+        done: () {},
+      ),
+    ),
+  ),
   PhonePage('Trusted devices', (t) => t.prefer(TrustedDevicesPage(t.api))),
   PhonePage(
     'A person’s permissions',
@@ -930,8 +955,6 @@ const unopened = <String, String>{
       'Shown before a server is chosen. perch_server_test.dart opens it',
   'ReadingSettingsPage': _wide,
   'SavedSettings': _device,
-  'SettingsFrame': _wide,
-  'VoiceSettings': _wide,
   '_ArrangeTabs': _wide,
   'CollectionPage': _wide,
   '_Detail': _wide,

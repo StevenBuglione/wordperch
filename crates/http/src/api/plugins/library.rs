@@ -1,9 +1,14 @@
 use crate::Services;
+use crate::api::catalog::native;
+use rusqlite::Connection;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_folders_api::{Folders as _, NATIVE};
+use wordperch_library_api::catalog::query::{Book, QueryCalls as _};
 use wordperch_library_api::offline::Offline as _;
+use wordperch_library_provider_api::LibrarySection;
 
 use wordperch_plugins_api::library::{BookFacts, Caller, Library};
 use wordperch_store::Store;
@@ -43,27 +48,67 @@ impl Books {
 
     fn find<S: Services>(&self, caller: &Caller, id: &str, now: i64) -> wordperch_store::Result<Option<BookFacts>> {
         self.store.read(|db| {
-            let Some(connection) = S::AccountsReader::active_connection(db)? else {
-                return Ok(None);
+            let found = match caller {
+                Caller::ServerCode | Caller::Plugin => shared::<S>(db, id)?,
+                Caller::Person { id: reader, .. } => self.opened_by::<S>(db, reader, id, now)?,
             };
-            let allowed = match caller {
-                Caller::ServerCode | Caller::Plugin => true,
-                Caller::Person { id: reader, .. } => {
-                    self.seen(reader, id, now) || S::LibraryOffline::title(db, reader, id, now)?.is_some()
-                }
-            };
-            if !allowed {
-                return Ok(None);
-            }
-            Ok(
-                S::LibraryCatalogQuery::book(db, &connection, id)?.map(|book| BookFacts {
-                    id: book.id,
-                    title: book.title,
-                    authors: book.writers.into_iter().map(|(_, name)| name).collect(),
-                }),
-            )
+            Ok(found.map(|book| BookFacts {
+                id: book.id,
+                title: book.title,
+                authors: book.writers.into_iter().map(|(_, name)| name).collect(),
+            }))
         })
     }
+}
+
+impl Books {
+    fn opened_by<S: Services>(
+        &self,
+        db: &Connection,
+        reader: &str,
+        id: &str,
+        now: i64,
+    ) -> wordperch_store::Result<Option<Book>> {
+        if self.seen(reader, id, now) || S::LibraryOffline::title(db, reader, id, now)?.is_some() {
+            opened::<S>(db, reader, id, now)
+        } else {
+            Ok(None)
+        }
+    }
+}
+
+fn shared<S: Services>(db: &Connection, id: &str) -> wordperch_store::Result<Option<Book>> {
+    if let Some(connection) = S::AccountsReader::active_connection(db)?
+        && let Some(book) = S::LibraryCatalogQuery::book(db, &connection, id)?
+    {
+        return Ok(Some(book));
+    }
+    in_folders::<S>(db, &S::Folders::sections(db)?, id)
+}
+
+fn opened<S: Services>(db: &Connection, reader: &str, id: &str, now: i64) -> wordperch_store::Result<Option<Book>> {
+    for connection in S::AccountsUpstream::sources_of(db, reader, now)? {
+        let book = if connection == NATIVE {
+            in_folders::<S>(db, &native::sections::<S>(db, reader)?, id)?
+        } else {
+            S::LibraryCatalogQuery::book(db, &connection, id)?
+        };
+        if book.is_some() {
+            return Ok(book);
+        }
+    }
+    Ok(None)
+}
+
+fn in_folders<S: Services>(
+    db: &Connection,
+    sections: &[LibrarySection],
+    id: &str,
+) -> wordperch_store::Result<Option<Book>> {
+    if native::held::<S>(db, sections, &[id.to_owned()])?.is_empty() {
+        return Ok(None);
+    }
+    Ok(S::LibraryCatalogQuery::book(db, NATIVE, id)?)
 }
 
 impl Library for Books {
@@ -77,3 +122,6 @@ impl Library for Books {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

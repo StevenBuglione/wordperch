@@ -31,6 +31,7 @@ class DeviceAlerts extends ChangeNotifier {
   final DateTime Function() clock;
   AlertDevice? _device;
   AlertDevice? get device => _device;
+  bool get remindsHere => _device?.localReminders ?? !kIsWeb;
   final _local = <String, String>{};
   AlertPolicy get _policy => AlertPolicy(_device!.form, _local);
   String get status => _local['push.state'] ?? 'off';
