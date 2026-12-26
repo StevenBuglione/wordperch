@@ -14,6 +14,7 @@ const PAGE: usize = 1_500;
 const MOST_CHAPTERS: usize = 60;
 const MOST_NAMES: usize = 22;
 const QUOTE: usize = 120;
+const UNNUMBERED: &str = "This book has no chapter numbers that WordPerch can read, so never name one.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Near {
@@ -51,28 +52,43 @@ pub(super) fn within(passages: &[Passage], most: usize) -> usize {
 }
 
 pub(super) fn named(scope: &Scope, chapter: i32) -> String {
-    chapter_title(scope, chapter).map_or_else(
-        || format!("chapter {chapter}"),
-        |title| format!("chapter {chapter}, {title}"),
-    )
+    let called = scope.called(chapter);
+    match chapter_title(scope, chapter) {
+        Some(title) if scope.numbered => format!("{called}, {title}"),
+        Some(title) => format!("“{title}”"),
+        None => called,
+    }
 }
 
 pub(super) fn place(scope: &Scope, here: i32, up_to: i32, total: i32) -> String {
-    let total = total.max(up_to);
-    let at = named(scope, here);
-    if here < up_to {
-        return format!(
-            "They are at {at}, of {total} chapters. They had already read as far as {}.",
-            named(scope, up_to)
-        );
+    let further = here.abs() < up_to;
+    if !scope.numbered {
+        let read = if further {
+            "They had already read further"
+        } else {
+            "That is as far as they have read"
+        };
+        return format!("They are at {}. {read}. {UNNUMBERED}", named(scope, here));
     }
-    format!("They are at {at}, of {total} chapters. That is as far as they have read.")
+    let at = format!("They are at {}, of {} chapters.", named(scope, here), total.max(up_to));
+    if further {
+        format!("{at} They had already read as far as {}.", named(scope, up_to))
+    } else {
+        format!("{at} That is as far as they have read.")
+    }
 }
 
-fn chapters(scope: &Scope, up_to: i32) -> Option<String> {
-    let titled: Vec<String> = (1..=up_to)
+fn chapters(scope: &Scope) -> Option<String> {
+    let listed = |chapter: i32| {
+        let title = chapter_title(scope, chapter)?;
+        let number = Some(chapter).filter(|&chapter| scope.prints(chapter));
+        Some(number.map_or_else(|| format!("- {title}"), |number| format!("{number}. {title}")))
+    };
+    let titled: Vec<String> = scope
+        .begun()
+        .into_iter()
         .rev()
-        .filter_map(|chapter| Some(format!("{chapter}. {}", chapter_title(scope, chapter)?)))
+        .filter_map(listed)
         .take(MOST_CHAPTERS)
         .collect();
     let listed: Vec<String> = titled.into_iter().rev().collect();
@@ -128,6 +144,14 @@ fn beside<'a>(one: &Named<'_>, all: &[Named<'a>]) -> Option<&'a str> {
         .map(|(_, name)| name)
 }
 
+fn spans(scope: &Scope, first: i32, last: i32) -> Option<String> {
+    scope.numbered.then(|| match (first, last) {
+        (from, to) if from == to => scope.called(from),
+        (0, to) => format!("the start to chapter {}", to.abs()),
+        (from, to) => format!("chapters {} to {}", from.abs(), to.abs()),
+    })
+}
+
 fn in_full(passages: &[Passage], most: usize) -> bool {
     passages.iter().map(|passage| passage.text.len() + 2).sum::<usize>() <= most + 2
 }
@@ -144,11 +168,10 @@ pub(super) fn people(scope: &Scope, page: std::ops::Range<usize>, most: usize) -
             continue;
         };
         let _ = write!(out, "- {} ({}), ", one.called, index.kind(one.called));
-        let _ = match (first.chapter, last.chapter) {
-            (from, to) if from == to => write!(out, "chapter {from}"),
-            (from, to) => write!(out, "chapters {from} to {to}"),
-        };
-        let _ = write!(out, ", {} mentions", one.mentions);
+        if let Some(within) = spans(scope, first.chapter, last.chapter) {
+            let _ = write!(out, "{within}, ");
+        }
+        let _ = write!(out, "{} mentions", one.mentions);
         if let Some(other) = beside(one, &all) {
             let _ = write!(out, ", often with {other}");
         }
@@ -167,7 +190,7 @@ pub fn brief(scope: &Scope, Near { at, chapters: total }: Near, title: &str) -> 
     let text = joined(so_far.get(kept..).unwrap_or_default(), TEXT);
     let mut parts = vec![format!("{title}\n{}", place(scope, here, up_to, total))];
     parts.push(format!("## The words up to where they are\n\n{text}"));
-    parts.extend(chapters(scope, up_to).map(|listed| format!("## The chapters they have read or begun\n\n{listed}")));
+    parts.extend(chapters(scope).map(|listed| format!("## The chapters they have read or begun\n\n{listed}")));
     parts.extend(people(scope, near, TEXT).map(|listed| format!("## The people and places so far\n\n{listed}")));
     Some(parts.join("\n\n"))
 }

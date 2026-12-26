@@ -20,6 +20,7 @@ import 'awake.dart';
 import 'book_search.dart';
 import 'carried_place.dart';
 import 'chapter_end.dart';
+import 'chapter_reading.dart';
 import 'chat/parked_question.dart';
 import 'chat/reader_pane.dart';
 import 'climb.dart';
@@ -84,6 +85,7 @@ import 'tv_places.dart';
 import 'voice/deeds.dart';
 import 'voice/talk.dart';
 import 'word_sheet.dart';
+import 'words_ahead.dart';
 import 'xray.dart';
 
 Future<CatalogBook?> openCitedPassage(
@@ -625,9 +627,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         advance: () async {
           if (r.section != at || busy) return false;
           unawaited(r.complete('focus', automatic: true));
-          await load(at + 1, 0);
-          if (!mounted || r.section != at + 1) return false;
-          passTitle(r, next.title);
+          await load(next.section, 0);
+          if (!mounted || r.section != next.section) return false;
+          passTitle(r, next);
           return true;
         },
         begin: () {
@@ -680,7 +682,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ModalRoute.of(context)?.isCurrent == true;
     if (!current() || busy) return;
     if (_ends?.reached() ?? false) return;
-    final number = r.chapter(r.href);
+    final goesOn = r.chapterGoesOn;
+    final number = goesOn ? null : r.chapter(r.href);
+    if (goesOn) unawaited(r.complete('focus', automatic: true));
     if (number != null && mobilePace) {
       turnChapter(r, number, current);
       return;
@@ -712,8 +716,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (result != NextChoice.proceed) return;
       unawaited(r.complete('focus', automatic: true));
     }
-    await load(at + 1, 0);
-    if (current() && r.section == at + 1 && r.offset == 0 && !r.playing) {
+    final next = r.following ?? at + 1;
+    await load(next, 0);
+    if (current() && r.section == next && r.offset == 0 && !r.playing) {
       r.toggle();
     }
   }
@@ -1482,6 +1487,16 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           bookmark: () => unawaited(_mark(tv)),
           ask: canAsk ? () => paused(ask) : null,
           xray: canAsk ? () => paused(() => tools.xray(c)) : null,
+          music: switch (r.music) {
+            final music? when music.offered => () => unawaited(
+              openCouchMusic(c, music),
+            ),
+            _ => null,
+          },
+          about: widget.about == null
+              ? null
+              : () => close(destination: widget.about),
+          read: (next) => unawaited(close(next: next)),
           themes: () {
             hide();
             if (!r.listening) quieten(r);

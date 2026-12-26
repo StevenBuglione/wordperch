@@ -15,12 +15,14 @@ import '../speech/native_audio.dart'
 import '../speech/native_speaker.dart'
     if (dart.library.js_interop) '../speech/web_speaker.dart';
 import '../speech/speaker.dart';
+import 'chapter_reading.dart';
 import 'chat/parked_question.dart';
 import 'components.dart';
 import 'now_playing.dart';
 import 'passage_player.dart';
 import 'reading_session.dart';
 import 'voice/sound_floor.dart';
+import 'words_ahead.dart';
 
 class ListenController extends ChangeNotifier implements Speaks {
   ListenController(this.r, {Speaker? engine, AudioOutput? output})
@@ -440,6 +442,7 @@ class ListenController extends ChangeNotifier implements Speaks {
   }
 
   Future<void> _play({bool carriesOn = false}) async {
+    if (r.text.isEmpty) await r.toWords();
     if (playing || track.sentences.isEmpty || _closed) return;
     SoundFloor.shared.take(this);
     final heard = carriesOn || _heard;
@@ -455,8 +458,19 @@ class ListenController extends ChangeNotifier implements Speaks {
     try {
       final href = r.href, source = r.text;
       var reported = r.offset;
-      for (int i = track.sentence(r.offset); i < track.sentences.length; i++) {
+      final first = track.sentence(r.offset);
+      for (int i = first; i < track.sentences.length; i++) {
         final range = track.sentences[i];
+        if (i > first && _chapterBeginsAt(i)) {
+          final stops = sleep == -1;
+          if ((atEnd?.call(stops: stops) ?? false) || stops) {
+            _still();
+            playing = false;
+            highlight = null;
+            if (stops) setTimer(0);
+            return _notify();
+          }
+        }
         final base = r.offset.clamp(range.start, range.end);
         final phrase = source.substring(base, range.end);
         if (phrase.isEmpty) continue;
@@ -497,10 +511,12 @@ class ListenController extends ChangeNotifier implements Speaks {
       playing = false;
       highlight = null;
       r.spoken(r.text.length);
-      final stops = sleep == -1;
-      if (atEnd?.call(stops: stops) ?? false) {
+      final goesOn = r.chapterGoesOn, stops = sleep == -1 && !goesOn;
+      if (goesOn) {
+        unawaited(advance(waits: false));
+      } else if (atEnd?.call(stops: stops) ?? false) {
         if (stops) setTimer(0);
-      } else if (r.section + 1 >= r.edition.chapters.length) {
+      } else if (r.following == null) {
         ended = true;
         setTimer(0);
         await _complete();
@@ -532,19 +548,26 @@ class ListenController extends ChangeNotifier implements Speaks {
     if (current(turn)) _notify();
   }
 
+  bool _chapterBeginsAt(int sentence) {
+    final printed = r.printed, sentences = track.sentences;
+    return printed?.at(r.section, sentences[sentence].start) !=
+        printed?.at(r.section, sentences[sentence - 1].start);
+  }
+
   Future<void> _complete() async {
     try {
       await r.complete('listen', automatic: true);
     } on Object catch (_) {}
   }
 
-  Future<void> advance() async {
+  Future<void> advance({bool waits = true}) async {
     pause();
     final turn = _turn;
     try {
-      await _complete();
+      final completed = _complete();
+      if (waits) await completed;
       if (!current(turn)) return;
-      await r.load(r.section + 1, 0);
+      await r.load(r.nextFile, 0);
       if (_closed) return;
       if (current(turn)) await _play();
     } on Object catch (e) {

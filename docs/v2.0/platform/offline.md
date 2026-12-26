@@ -25,7 +25,11 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
 
 ### On devices
 
-- **Keep on this device.** This switch is in a book's **Details**, on phones, tablets and the web. It keeps the whole book: its text, chapter markup and place. A comic keeps its pages instead, as pictures drawn at the narrowest width that covers the device's window, with its next issue ([comic reading](comic-reading.md)). A scanned PDF can't be kept yet. The book's More menu offers the same action.
+- **Keep on this device.** This switch is in a book's **Details**, on phones, tablets and the web. It keeps the whole book: its text, chapter markup, pictures and place. A comic keeps its pages instead, as pictures drawn at the narrowest width that covers the device's window, with its next issue ([comic reading](comic-reading.md)). A scanned PDF can't be kept yet. The book's More menu offers the same action.
+  - The server draws each picture at the narrowest page width that covers the device's window (`width` on the image route), and sends the book's own file when that is lighter. Clear parts stay clear.
+  - Pictures come after the text. One that fails leaves the book kept without it, and is asked for again the next time the device is on Wi-Fi. A picture the book doesn't hold isn't asked for again.
+  - A book kept by a version without pictures gets them the next time the app is open on Wi-Fi, one after another. Its chapter markup is read again, but its text and place stay as they are. If the server has dropped the book's original since, it prepares the book again first. Wi-Fi here means a connection the system doesn't count as metered or limited. A browser that can't tell counts as Wi-Fi only without a touch screen.
+  - The size shown for a book counts its pictures, and removing the book removes them.
   - The owner's download permission governs it as before.
   - Turning it off, removing the book in Settings or the More menu, and Remove downloads all leave a book whose place read on the device hasn't reached the server yet. That book goes once the place is sent.
 - **Kept automatically.** While reading from the server, the reader keeps the current chapter and the next one as a single automatic entry. Opening another book replaces it.
@@ -34,6 +38,7 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
   - On a phone, Resume and the reading bar can display the cached page or paused word while these checks run. The temporary view is read-only and records no reading time.
   - The automatic copy is enough to carry on if the connection drops mid-chapter. It is not counted as a kept book: it gets no offline mark and doesn't appear in Saved.
   - It is skipped when the owner has turned off downloads for the reader.
+  - Its pictures are kept only on Wi-Fi. Those the next chapters still use stay, the others go.
 - **Storage.**
   - The web keeps books in IndexedDB (database `wordperch.books`, store `files`). Books kept in local storage by an older version move across the first time they're opened.
   - A browser without IndexedDB, such as some private windows, falls back to local storage.
@@ -67,3 +72,4 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
   - a place read offline is sent on reconnect;
   - removing one book, or all of them with Remove downloads, keeps only books with a place still to send;
   - comics kept with their pages, and borrowed books never kept.
+- `apps/flutter/test/offline_pictures_test.dart` covers a kept book's pictures: size, failures, Wi-Fi, permission, removal, and a book kept before pictures were.

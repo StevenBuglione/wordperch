@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/catalog.dart';
 import '../../data/reading_settings.dart';
 import '../../kit.dart';
 import '../../ui/symbol_view.dart';
@@ -14,6 +15,7 @@ import '../reading_session.dart';
 import '../tv_controls.dart';
 import 'held.dart';
 import 'pages.dart';
+import 'pause/desk.dart';
 import 'row.dart';
 
 class TvActs {
@@ -25,14 +27,19 @@ class TvActs {
     required this.back,
     this.ask,
     this.xray,
+    this.music,
+    this.about,
+    this.read,
   });
   final VoidCallback contents, bookmark, themes, more, back;
-  final VoidCallback? ask, xray;
+  final VoidCallback? ask, xray, music, about;
+  final ValueChanged<CatalogBook>? read;
 }
 
 class TvDesk extends StatefulWidget {
   const TvDesk(
-    this.tv, {
+    this.tv,
+    this.pause, {
     required this.shown,
     required this.reveal,
     required this.hide,
@@ -41,6 +48,7 @@ class TvDesk extends StatefulWidget {
     super.key,
   });
   final TvControls tv;
+  final PauseDesk pause;
   final bool shown;
   final VoidCallback reveal, hide;
   final TvActs acts;
@@ -61,10 +69,14 @@ class _TvDeskState extends State<TvDesk> {
   static const _patience = Duration(seconds: 6);
   static const _page = Duration(milliseconds: 420);
   static const _step = Duration(milliseconds: 240);
+  static const _card = Duration(milliseconds: 130);
   static const _long = Duration(milliseconds: 500);
 
   TvControls get tv => widget.tv;
   ReadingSession get r => tv.r;
+  PauseDesk get pause => widget.pause;
+  bool get _paused =>
+      pause.open && !tv.playing && !widget.shown && tv.way != ReadingWay.page;
 
   @override
   void didUpdateWidget(TvDesk old) {
@@ -182,7 +194,7 @@ class _TvDeskState extends State<TvDesk> {
       _pressed.remove(event.logicalKey);
       if (_confirm.contains(event.logicalKey)) _swap?.cancel();
       if (!_carriesOn) return KeyEventResult.ignored;
-      _carriesOn = false;
+      _carriesOn = pause.scans = false;
       tv.play();
       return KeyEventResult.handled;
     }
@@ -199,6 +211,8 @@ class _TvDeskState extends State<TvDesk> {
     if (_media(key, event)) return KeyEventResult.handled;
     final done = widget.shown
         ? _inRow(key, event)
+        : _paused
+        ? _onPause(key, event)
         : switch (tv.way) {
             ReadingWay.page => _onPage(key, event),
             ReadingWay.focus => _onWord(key, event),
@@ -269,8 +283,9 @@ class _TvDeskState extends State<TvDesk> {
       return;
     }
     if (!_held.takes(event, _step)) return;
+    if (_paused) return pause.along(sign * _held.reach);
     if (_held.held && tv.playing) {
-      _carriesOn = true;
+      _carriesOn = pause.scans = true;
       tv.pause();
     }
     for (var i = 0; i < _held.reach; i++) {
@@ -319,6 +334,35 @@ class _TvDeskState extends State<TvDesk> {
 
   void _reveal(KeyEvent event) {
     if (event is KeyDownEvent) widget.reveal();
+  }
+
+  bool _onPause(LogicalKeyboardKey key, KeyEvent event) {
+    void across(int by) {
+      if (pause.onLine) return _along(event, by);
+      if (_held.takes(event, _card)) pause.across(by);
+    }
+
+    switch (key) {
+      case LogicalKeyboardKey.arrowRight:
+        across(1);
+      case LogicalKeyboardKey.arrowLeft:
+        across(-1);
+      case LogicalKeyboardKey.arrowUp:
+        if (event is KeyDownEvent) pause.up();
+      case LogicalKeyboardKey.arrowDown:
+        if (event is KeyDownEvent) pause.down();
+      case LogicalKeyboardKey.contextMenu:
+        _reveal(event);
+      case _ when _confirm.contains(key) || key == LogicalKeyboardKey.space:
+        if (pause.onLine) {
+          _toggle(event);
+        } else if (event is KeyDownEvent) {
+          pause.press();
+        }
+      default:
+        return false;
+    }
+    return true;
   }
 
   bool _onWord(LogicalKeyboardKey key, KeyEvent event) {

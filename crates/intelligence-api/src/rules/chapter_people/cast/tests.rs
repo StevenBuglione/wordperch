@@ -10,6 +10,7 @@ fn people(chapters: &[&str]) -> Vec<(String, usize)> {
     });
     let scope = Scope {
         up_to: Some(i32::try_from(chapters.len()).unwrap()),
+        numbered: true,
         passages: read.collect(),
         notes: Vec::new(),
     };

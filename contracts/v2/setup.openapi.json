@@ -3417,7 +3417,13 @@
         "operationId": "readerBookImage",
         "parameters": [
           {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "path", "in": "query", "required": true, "schema": {"type": "string"}}
+          {"name": "path", "in": "query", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "width",
+            "in": "query",
+            "description": "One of the widths a page is drawn at. The picture is made to fit it and twice as much height, never enlarged. Without it, the picture is as the book holds it.",
+            "schema": {"type": "integer", "enum": [480, 720, 1080, 1440, 2160]}
+          }
         ],
         "responses": {
           "200": {
@@ -7050,7 +7056,13 @@
         "description": "The TV's copy of a picture from the book, with the TV's own sign-in.",
         "parameters": [
           {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "path", "in": "query", "required": true, "schema": {"type": "string"}}
+          {"name": "path", "in": "query", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "width",
+            "in": "query",
+            "description": "One of the widths a page is drawn at. The picture is made to fit it and twice as much height, never enlarged. Without it, the picture is as the book holds it.",
+            "schema": {"type": "integer", "enum": [480, 720, 1080, 1440, 2160]}
+          }
         ],
         "responses": {
           "200": {
@@ -15358,7 +15370,7 @@
           },
           "chapter": {
             "type": ["integer", "null"],
-            "description": "The chapter's number, counted from the start of the book."
+            "description": "The number the book prints for this chapter. Left out where it prints none."
           },
           "href": {"type": "string"},
           "start": {"type": "integer"},
@@ -18086,7 +18098,10 @@
           "id": {"type": "string"},
           "bookId": {"type": "string"},
           "bookTitle": {"type": "string"},
-          "chapter": {"type": ["integer", "null"], "description": "The chapter's number in reading order."},
+          "chapter": {
+            "type": ["integer", "null"],
+            "description": "The number the book prints for this chapter. Left out where it prints none."
+          },
           "chapterTitle": {
             "type": "string",
             "description": "The name of the place's chapter in the book's own table of contents: the last entry at or before it.",
@@ -19875,7 +19890,10 @@
           "kind": {"type": "string", "description": "highlight, note or question."},
           "quote": {"type": "string", "description": "The words of the book; empty for a question."},
           "text": {"type": "string", "description": "What the reader wrote or asked; empty for a highlight."},
-          "chapter": {"type": "integer", "description": "The chapter's number, counted from the start of the book."},
+          "chapter": {
+            "type": "integer",
+            "description": "The number the book prints for this chapter. Left out where it prints none."
+          },
           "href": {"type": "string"},
           "start": {"type": "integer"},
           "end": {"type": "integer"},
@@ -19927,7 +19945,7 @@
           "end": {"type": "integer", "minimum": 0},
           "chapter": {
             "type": "integer",
-            "description": "The chapter's number, counted from the start of the book.",
+            "description": "The number the book prints for this chapter. Left out where it prints none.",
             "minimum": 0
           }
         }

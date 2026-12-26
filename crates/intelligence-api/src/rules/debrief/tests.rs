@@ -20,6 +20,7 @@ fn a_chapter_is_told_by_its_people_and_each_quote_names_them() {
     let read = passage(PARTY);
     let scope = Scope {
         up_to: Some(1),
+        numbered: true,
         passages: vec![read.clone()],
         notes: Vec::new(),
     };

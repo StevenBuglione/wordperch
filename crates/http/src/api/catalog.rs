@@ -7,7 +7,7 @@ mod sources;
 pub(super) use arriving::{FirstSync, Reach, Silent, arriving, out_of_reach, unanswered};
 pub(super) use components::{connection, endpoint, plugin_of, present};
 use refresh::refresh;
-pub(super) use sources::{available, borrowed_books, combined};
+pub(super) use sources::{Opening, available, borrowed_books, combined, combined_with};
 use std::collections::HashSet;
 use std::sync::Arc;
 use wordperch_accounts_api::devices::Devices as _;

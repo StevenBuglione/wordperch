@@ -9,11 +9,11 @@ use wordperch_intelligence_api::voice::Open;
 use wordperch_store::Error;
 use wordperch_voice_api::VoiceAgent;
 
-use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::ai::{account_ids, accounts, space};
 use crate::hosts::{Saves, SharedAccounts};
+use crate::{Ports, Services};
 
 pub(in crate::api) async fn space<'a, S: Services>(
     api: &'a Arc<Api<S>>,
@@ -54,13 +54,15 @@ pub(in crate::api) async fn past<S: Services>(
     api: &Arc<Api<S>>,
     reader: &str,
     open: &Open,
-    place: Option<i32>,
     agent: &dyn VoiceAgent,
 ) -> Result<Past<S>, Stop> {
     let account = Some(agent.about().provider.clone());
     let account = account.filter(|id| agent.abilities().hands_off && id.starts_with(ACCOUNT_PREFIX));
     let threads = api.threads()?;
     let ids = account_ids(api, reader).await?;
+    if let Some(book) = open.book.as_deref().filter(|_| open.thread.is_some()) {
+        space::begin(api, reader, book).await?;
+    }
     let shared: SharedAccounts<S> = Arc::new(accounts::<S>(reader.to_owned(), ids));
     let (who, wanted, book) = (reader.to_owned(), open.thread.clone(), open.book.clone());
     let (reading, known) = (Arc::clone(&threads), Arc::clone(&shared));
@@ -77,7 +79,15 @@ pub(in crate::api) async fn past<S: Services>(
                 }
                 let gone = S::AiSpaces::kept_out(db, &thread)?;
                 page.messages.retain(|message| !gone.contains(&message.id));
-                let earlier = recalled(&page.messages, book.is_some(), place);
+                let fence = book
+                    .as_deref()
+                    .map(|book| S::AiSpaces::fence::<Ports<S>>(db, &who, book));
+                let ahead = match fence.transpose()? {
+                    Some(Some(fence)) => Some(S::AiSpaces::answers_ahead(db, &thread, &fence)?),
+                    Some(None) => Some(page.messages.iter().map(|message| message.id.clone()).collect()),
+                    None => None,
+                };
+                let earlier = recalled(&page.messages, ahead.as_ref());
                 Ok((page.thread.choice, earlier, recent))
             })
         })

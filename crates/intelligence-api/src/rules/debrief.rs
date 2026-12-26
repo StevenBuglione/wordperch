@@ -124,7 +124,11 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
     if let Some(together) = together(scope, &hits, &here) {
         moments.push(together);
     }
-    let mut mine: Vec<&super::scope::Note> = scope.notes.iter().filter(|n| n.chapter == Some(chapter)).collect();
+    let within = |note: &super::scope::Note| {
+        let holds = |p: &&Passage| p.href == note.href && p.start < note.end && note.start < p.end;
+        scope.passages.iter().find(holds).is_some_and(|p| p.chapter == chapter)
+    };
+    let mut mine: Vec<&super::scope::Note> = scope.notes.iter().filter(|note| within(note)).collect();
     let noted = int(mine.len());
     mine.sort_by_key(|n| std::cmp::Reverse(utf16::utf16_len(&n.body)));
     for n in mine.into_iter().take(2) {

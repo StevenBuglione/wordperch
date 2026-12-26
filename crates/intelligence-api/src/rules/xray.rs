@@ -58,18 +58,18 @@ fn scoped<'a>(
     let Some(href) = href.filter(|_| which != "book") else {
         return (Box::new(|_| true), None);
     };
-    let Some(chapter) = scope.passages.iter().find(|p| p.href == href).map(|p| p.chapter) else {
+    let within = |p: &&Passage| p.href == href && from.is_none_or(|from| p.end > from);
+    let first = || scope.passages.iter().find(|p| p.href == href);
+    let Some(chapter) = scope.passages.iter().find(within).or_else(first).map(|p| p.chapter) else {
         return (Box::new(|_| false), None);
     };
+    let shown = Some(chapter).filter(|&chapter| scope.prints(chapter));
     if which == "chapter" {
-        return (Box::new(move |p| p.chapter == chapter), Some(chapter));
+        return (Box::new(move |p| p.chapter == chapter), shown);
     }
     let href = href.to_owned();
     let (from, to) = (from.unwrap_or(0), to.unwrap_or(i32::MAX));
-    (
-        Box::new(move |p| p.href == href && p.end > from && p.start < to),
-        Some(chapter),
-    )
+    (Box::new(move |p| p.href == href && p.end > from && p.start < to), shown)
 }
 
 pub fn xray_index(
@@ -111,7 +111,7 @@ pub fn xray_index(
         kind: entry.kind,
         mentions: int(entry.mentions.iter().filter(here).count()),
         total: int(entry.mentions.len()),
-        first_chapter: known.first_chapter(entry).unwrap_or(1),
+        first_chapter: known.first_numbered(entry),
     });
     let mut entries: Vec<XrayEntry> = entries.filter(|entry| entry.mentions > 0).collect();
     entries.sort_by(|a, b| {

@@ -5,8 +5,8 @@ use super::super::text::{
 
 mod position;
 
-pub(crate) use position::chapters_label;
 pub use position::{Position, ask_position};
+pub(crate) use position::{chapter_asked, chapters_label};
 
 pub(crate) const STOPWORDS: &[&str] = &[
     "the",
@@ -335,7 +335,7 @@ mod tests {
         );
         assert_eq!(ask_terms("Why did Tobin vote?"), ["tobin", "vote"]);
         let p = ask_position("What happened in chapters 3 to 5?", 4).unwrap();
-        assert_eq!((p.label(), p.chapters), ("Chapters 3–4".to_owned(), vec![3, 4]));
+        assert_eq!((p.label(true), p.chapters), ("Chapters 3–4".to_owned(), vec![3, 4]));
         assert_eq!(ask_position("chapter seventeen", 20).unwrap().chapters, [17]);
         assert_eq!(ask_position("the last three chapters", 5).unwrap().chapters, [3, 4, 5]);
         assert!(whole_word("vote", true).contains(&u("They were voting.")));

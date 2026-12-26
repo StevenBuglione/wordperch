@@ -53,6 +53,7 @@ pub(super) struct Excerpt {
     pub(super) passage: usize,
     from: usize,
     pub(super) chapter: i32,
+    pub(super) numbered: bool,
     pub(super) href: String,
     pub(super) start: i32,
     pub(super) end: i32,
@@ -148,18 +149,29 @@ impl Book {
     }
 
     pub(super) fn heading(&self, chapter: i32) -> String {
-        chapter_title(&self.scope, chapter).unwrap_or_else(|| format!("Chapter {chapter}"))
+        chapter_title(&self.scope, chapter).unwrap_or_else(|| self.called(chapter))
+    }
+
+    pub(super) const fn numbered(&self) -> bool {
+        self.scope.numbered
+    }
+
+    pub(super) fn called(&self, chapter: i32) -> String {
+        self.scope.label(chapter)
     }
 
     pub(super) fn chapters(&self) -> Vec<(i32, f64)> {
         self.pages
             .chapters()
+            .filter(|one| one.number > 0)
             .map(|one| (one.number, self.pages.share(one)))
             .collect()
     }
 
     pub(super) fn slices(&self, name: &str) -> Vec<Slice> {
-        self.pages.of(&self.scope, &self.index, |hit| hit == name)
+        let mut slices = self.pages.of(&self.scope, &self.index, |hit| hit == name);
+        slices.retain(|slice| slice.chapter > 0);
+        slices
     }
 
     pub(super) fn times(&self, name: &str) -> usize {
@@ -177,7 +189,7 @@ impl Book {
         let line = |passage: usize, at: usize| {
             let there = self.scope.passages.get(passage)?;
             let around = sentence(&there.text, (at, at + 1));
-            (around.1 - around.0 <= LONGEST_EXCERPT).then(|| excerpt(passage, there, around))
+            (around.1 - around.0 <= LONGEST_EXCERPT).then(|| self.excerpt(passage, there, around))
         };
         let together = |one: &Excerpt| others.iter().all(|name| self.names_in(one, name));
         let mut lines = hits().filter_map(|hit| line(hit.passage, hit.at));
@@ -190,6 +202,10 @@ impl Book {
         let sentence = one.from..one.from + utf16::utf16_len(&one.mark);
         let mut hits = self.index.hits.iter();
         hits.any(|hit| hit.name == name && hit.passage == one.passage && sentence.contains(&hit.at))
+    }
+
+    fn excerpt(&self, at: usize, passage: &Passage, matched: (usize, usize)) -> Excerpt {
+        excerpt(at, passage, matched, self.scope.numbered)
     }
 
     pub(super) fn known_name(&self, name: &str) -> Option<String> {
@@ -251,7 +267,7 @@ impl Book {
         })?;
         let first = line.spans.get(at)?.0;
         let last = line.spans.get(at + ids.len() - 1)?.1;
-        Some(excerpt(whole, passage, (first, last)))
+        Some(self.excerpt(whole, passage, (first, last)))
     }
 }
 
@@ -265,7 +281,7 @@ fn spoken(index: &BookNames) -> Vec<(Vec<String>, String)> {
     forms
 }
 
-fn excerpt(whole_passage: usize, passage: &Passage, matched: (usize, usize)) -> Excerpt {
+fn excerpt(whole_passage: usize, passage: &Passage, matched: (usize, usize), numbered: bool) -> Excerpt {
     let (whole, around) = ((0, passage.text.len()), sentence(&passage.text, matched));
     let (shown, mark) = if whole.1 <= LONGEST_EXCERPT {
         (whole, around)
@@ -278,6 +294,7 @@ fn excerpt(whole_passage: usize, passage: &Passage, matched: (usize, usize)) -> 
         passage: whole_passage,
         from: mark.0,
         chapter: passage.chapter,
+        numbered: numbered && passage.chapter > 0,
         href: passage.href.clone(),
         start: passage.start + offset(mark.0),
         end: passage.start + offset(mark.1),
@@ -328,6 +345,7 @@ pub(super) mod tests {
         };
         let scope = Scope {
             up_to: Some(3),
+            numbered: true,
             passages: (1..).zip(chapters).map(passage).collect(),
             notes: Vec::new(),
         };
@@ -363,6 +381,7 @@ pub(super) mod tests {
         );
         let scope = Scope {
             up_to: Some(1),
+            numbered: true,
             passages: vec![Passage {
                 chapter: 1,
                 href: "c1".into(),

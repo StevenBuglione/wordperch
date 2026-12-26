@@ -2,21 +2,43 @@ import '../domain/chapter_span.dart';
 import '../domain/printed_chapters.dart';
 import '../domain/text_anchor.dart';
 import 'reading_session.dart';
+import 'words_ahead.dart';
 
 extension ChapterReading on ReadingSession {
   int get _place => focus && offset < text.length ? playback.position : offset;
 
-  ChapterSpan get _span => ChapterSpan.letters(
+  ChapterSpan get chapterSpan => ChapterSpan.letters(
     printed,
     printed?.at(section, _place),
     section,
     text.length,
   );
 
-  double get chapterShare => _span.share(section, _place);
+  int? get chapterEnded => printed == null
+      ? chapter(href)
+      : chapterGoesOn
+      ? null
+      : printed!.at(section, text.length - 1)?.number;
+
+  int get nextFile => following ?? section + 1;
+
+  BookPoint get nextChapter => switch (printed?.at(section, _place)?.to) {
+    final to? when to.section == section => to,
+    _ => (section: nextFile, offset: 0),
+  };
+
+  int? chapterEndAfter(int offset) =>
+      switch (printed?.at(section, offset)?.to) {
+        (section: final at, offset: final end) when at == section => end,
+        _ => null,
+      };
+
+  bool get chapterGoesOn => printed?.runsInto(nextFile) ?? false;
+
+  double get chapterShare => chapterSpan.share(section, _place);
 
   SpanPlace placeAt(double share) {
-    final span = _span;
+    final span = chapterSpan;
     return span.place((share * span.total).round());
   }
 

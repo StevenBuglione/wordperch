@@ -65,7 +65,7 @@ impl Judge {
             .chain(read)
             .chain(page)
             .collect();
-        let last = trying.reading.read.iter().map(|passage| passage.chapter).max();
+        let last = trying.reading.read.iter().filter_map(|passage| passage.chapter).max();
         let chapters = last.and_then(|last| u64::try_from(last).ok()).unwrap_or(0);
         Self {
             ahead: Ahead::new(&trying.reading.unread, known.iter().copied()),

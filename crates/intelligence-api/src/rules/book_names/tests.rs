@@ -24,6 +24,7 @@ fn scope(texts: &[&str]) -> Scope {
     }
     Scope {
         up_to: Some(int(texts.len())),
+        numbered: true,
         passages,
         notes: Vec::new(),
     }

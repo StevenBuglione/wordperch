@@ -75,13 +75,11 @@ fn scope_of(case: &Value) -> Scope {
         (text(&p["href"]), offset)
     });
     let blocks = blocks(case, &sections);
-    ask_scope(
-        &sections,
-        &blocks,
-        place.as_ref().map(|(h, o)| (h.as_str(), *o)),
-        &notes,
-    )
-    .unwrap()
+    let place = place.as_ref().map(|(h, o)| (h.as_str(), *o));
+    Scope {
+        numbered: true,
+        ..ask_scope(&sections, &blocks, place, &notes).unwrap()
+    }
 }
 
 fn summary(scope: &Scope) -> Value {
@@ -113,6 +111,13 @@ fn check_scope(n: usize, case: &Value) {
             .map_or_else(|| json!({ "failure": ask["failure"] }), |i| json!({ "index": i }));
         assert_eq!(got, expected, "case {n}: X-Ray {ask}");
     }
+    let own = |note: &Note| {
+        let mut passages = scope.passages.iter();
+        let place = passages.find(|passage| passage.href == note.href && note.start < passage.end);
+        place.map(|passage| passage.chapter) == note.chapter
+    };
+    let mut scope = scope.clone();
+    scope.notes.retain(own);
     for (chapter, expected) in list(&case["debriefs"]).iter().enumerate() {
         let got = serde_json::to_value(chapter_debrief(&scope, i32::try_from(chapter).unwrap())).unwrap();
         assert_eq!(&got, expected, "case {n}: debrief {chapter}");

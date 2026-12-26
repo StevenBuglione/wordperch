@@ -77,6 +77,8 @@ void main() {
       await sofa.open();
       sofa.controls.setMode(ReadingWay.focus);
       await sofa.tour.settle();
+      await sofa.press(back);
+      expect(find.byType(ReadingPage), findsOneWidget);
       await home(sofa);
       await sofa.press(play);
       await sofa.tour.settle();

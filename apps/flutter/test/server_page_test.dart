@@ -29,6 +29,23 @@ const _rewordedHere = {
   },
 };
 
+const _everyNight =
+    'Your server backs itself up every night. It keeps a week of nightly '
+    'backups and one from each of the four weeks before. Backups you make '
+    'stay until you delete them.';
+
+const _noNights = 'Nightly backups are turned off on this server.';
+
+const _keyLeftOut =
+    'Backups leave out your server’s key. Keep a copy of it somewhere else, '
+    'or accounts connected to your server have to be connected again after a '
+    'restore on another computer.';
+
+const _keyInACopyElsewhere = {
+  'Backups: Backup copies',
+  'Backups: Backup copies that fail',
+};
+
 const _saidByTheHour = {'Last backup': 'Backed up last night'};
 
 const _alsoSaid = {
@@ -78,6 +95,8 @@ void main() {
       ..._reworded,
       for (final MapEntry(:key, :value) in _saidByTheHour.entries)
         if (now.facts.contains(value)) key: value,
+      if (!_keyInACopyElsewhere.contains(scenario.name))
+        for (final note in [_everyNight, _noNights]) note: '$note $_keyLeftOut',
       ...?_rewordedHere[scenario.name],
     };
     expect(

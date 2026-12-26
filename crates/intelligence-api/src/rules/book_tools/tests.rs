@@ -1,7 +1,5 @@
-use super::super::scope::ask_scope;
+use super::super::scope::tests::one_in_each_file;
 use super::*;
-use std::collections::HashMap;
-
 const PLENTY: i32 = 200_000;
 const WHOLE: Page = Page {
     chars: 12_000,
@@ -39,7 +37,7 @@ fn sections() -> Vec<(String, String)> {
 }
 
 fn read_to(href: &str, offset: i32) -> Scope {
-    ask_scope(&sections(), &HashMap::new(), Some((href, offset)), &[]).unwrap()
+    one_in_each_file(&sections(), (href, offset))
 }
 
 fn text_of(told: &Told) -> &str {
@@ -83,7 +81,7 @@ fn a_chapter_in_pieces_fits_a_programs_limit_and_says_where_the_others_start() {
         "#",
     ] {
         let sections = [("one".to_owned(), section("1. The \"Road\"", line, 2_000))];
-        let scope = ask_scope(&sections, &HashMap::new(), Some(("one", 1_000_000)), &[]).unwrap();
+        let scope = one_in_each_file(&sections, ("one", 1_000_000));
         let page = Page {
             chars: 12_000,
             bytes: Some(4_100),
@@ -129,7 +127,7 @@ fn a_recap_is_shorter_for_a_program_that_cuts_long_results() {
             )
         })
         .collect();
-    let scope = ask_scope(&sections, &HashMap::new(), Some(("c30", 1_000)), &[]).unwrap();
+    let scope = one_in_each_file(&sections, ("c30", 1_000));
     let size = |bytes| recap(&scope, None, None, PLENTY, bytes).unwrap().json.to_string().len();
     assert!(size(None) > 12_000 && size(Some(10_100)) < 10_100);
 }

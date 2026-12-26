@@ -150,6 +150,51 @@ impl Dom {
         }
     }
 
+    pub fn replace_with_inner(&mut self, outer: &str, inner: &str, attributes: &[&str], except: &[&str]) {
+        for root in self.elements(DOCUMENT) {
+            if self.normal_name(root) != Some(outer) || self.under(root, DOCUMENT, &[outer]) {
+                continue;
+            }
+            let Some(parent) = self.parent(root) else {
+                continue;
+            };
+            let kept: Vec<NodeId> = self
+                .elements(root)
+                .into_iter()
+                .filter(|&id| self.normal_name(id) == Some(inner) && !self.under(id, root, except))
+                .collect();
+            for &id in &kept {
+                self.bare(id, parent, attributes);
+            }
+            if let Some(node) = self.nodes.get_mut(root) {
+                node.parent = None;
+                node.children.clear();
+            }
+            if let Some(node) = self.nodes.get_mut(parent)
+                && let Some(at) = node.children.iter().position(|&c| c == root)
+            {
+                node.children.splice(at..=at, kept);
+            }
+        }
+    }
+
+    fn bare(&mut self, id: NodeId, parent: NodeId, attributes: &[&str]) {
+        let Some(node) = self.nodes.get_mut(id) else {
+            return;
+        };
+        node.parent = Some(parent);
+        node.children.clear();
+        if let Kind::Element { attrs, .. } = &mut node.kind {
+            attrs.retain(|(key, _)| attributes.contains(&key.as_str()));
+        }
+    }
+
+    fn under(&self, id: NodeId, root: NodeId, names: &[&str]) -> bool {
+        std::iter::successors(self.parent(id), |&at| self.parent(at))
+            .take_while(|&at| at != root)
+            .any(|at| self.normal_name(at).is_some_and(|name| names.contains(&name)))
+    }
+
     pub fn element_by_id(&self, root: NodeId, id: &[u16]) -> Option<NodeId> {
         self.elements(root)
             .into_iter()

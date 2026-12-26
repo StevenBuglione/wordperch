@@ -145,7 +145,7 @@ fn sourced(sources: Option<&[wordperch_contract::types::NoteSource]>) -> impl It
 
 fn made<P: Ports<Sqlite>>(db: &Connection, page: &NewPage, edits: &Edits, now: i64) -> Result<Plan> {
     let book = page.book.as_deref().map(|book| P::work(db, book)).transpose()?;
-    let plan = Plan::make(page, book, edits.origin, now)?;
+    let plan = Plan::make(db, page, book, edits.origin, now)?;
     let taken: bool = db.query_row_cached(
         "SELECT EXISTS (SELECT 1 FROM notebook_page WHERE id=?)",
         [&plan.page.id],
@@ -159,7 +159,7 @@ fn edited<P: Ports<Sqlite>>(db: &Connection, reader: &str, edit: &PageEdit, edit
     own_book::<P>(db, reader, &page, edits)?;
     let mut plan = Plan::edit(page, blocks(db, &edit.page)?, edit.revision, edits.origin)?;
     for operation in &edit.operations {
-        plan.run(operation)?;
+        plan.run(db, operation)?;
     }
     Ok(plan)
 }

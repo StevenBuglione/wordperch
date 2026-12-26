@@ -1,6 +1,6 @@
 mod fb2;
 mod kepub;
-mod write;
+pub(crate) mod write;
 
 use std::fs::File;
 use std::io::{Read, Write as _};

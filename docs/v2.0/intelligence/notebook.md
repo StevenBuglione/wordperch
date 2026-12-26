@@ -319,7 +319,7 @@ Forgetting a book deletes its rules and its trial. Rules and the layout are in t
 - **Order and nesting.** Blocks come in the order they are read. `depth` says how far one is nested under the blocks before it.
 - **Kinds** are the names the app's editor uses: `paragraph`, `heading`, `list`, `ordered`, `checklist`, `callout`, `divider`, `passage`, `link`, `character`, `table`, `research` and `prompt`, plus `picture`. A `prompt` is an open question until its `answer` field is filled in.
 - **Links.** A `link` or `character` block names the page in its `id` field. Words inside a paragraph link with a span whose `href` is `wordperch:page/` and the page's id.
-- **Sources.** `sources` lists every highlight, note, question or passage a block was made from. A scrap counts as filed once a block on a page names it. A page's `chapter` is the earliest one among its blocks' sources.
+- **Sources.** `sources` lists every highlight, note, question or passage a block was made from. A scrap counts as filed once a block on a page names it. A page's `chapter` is the earliest one among its blocks' sources. It is the number the book prints, looked up by each source's place: see [printed numbers](../platform/chapter-names.md#printed-numbers).
 - **Conflicts** answer 409 with `notebook_changed`, the page's card, the blocks that changed and the ids of those that are gone.
 
 The task stream sends `{"type": "notebook", "page": "…", "revision": 7, "change": "…"}` to that reader. Installed apps skip event types they don't know. Pages are in search, the account export and backups, and are deleted with the account. Markdown export keeps links as `[[Title]]`.

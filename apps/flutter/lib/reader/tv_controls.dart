@@ -69,6 +69,7 @@ class TvControls extends ChangeNotifier {
   final Places? places;
   ListenController? _voice;
   bool Function({bool stops})? onEnd;
+  Future<bool>? Function()? settle;
   int _keeping = 0;
   bool _closed = false;
 
@@ -95,6 +96,10 @@ class TvControls extends ChangeNotifier {
 
   void startListening() {
     if (r.original) return;
+    _settled(_startListening);
+  }
+
+  void _startListening() {
     if (_voice != null && way == ReadingWay.listen) return play();
     _speaks = true;
     if (way != ReadingWay.listen) r.listen();
@@ -186,6 +191,20 @@ class TvControls extends ChangeNotifier {
 
   void playPause() {
     if (r.turns.active) return r.turns.go?.call();
+    playing ? _playPause() : _settled(_playPause);
+  }
+
+  void _settled(VoidCallback act) {
+    final going = settle?.call();
+    if (going == null) return act();
+    unawaited(
+      going.then((there) {
+        if (there && !_closed) act();
+      }),
+    );
+  }
+
+  void _playPause() {
     switch (way) {
       case ReadingWay.focus:
         r.toggle();
@@ -201,6 +220,10 @@ class TvControls extends ChangeNotifier {
   void back() => _step(-1);
   void _step(int sign) {
     if (r.turns.active) return;
+    _settled(() => _moveBy(sign));
+  }
+
+  void _moveBy(int sign) {
     switch (way) {
       case ReadingWay.focus:
         r.sentence(sign);
@@ -275,7 +298,7 @@ class TvControls extends ChangeNotifier {
     r.turns.clear();
     pause();
     await r.load(section, offset);
-    if (resumes && !_closed && r.section == section) play();
+    if (resumes && !_closed && r.section >= section) play();
   }
 
   void largerText() => _resize(1);
@@ -345,6 +368,7 @@ class TvControls extends ChangeNotifier {
   void dispose() {
     _closed = true;
     onEnd = null;
+    settle = null;
     r.removeListener(_changed);
     places?.removeListener(_changed);
     _voice?.removeListener(_changed);
