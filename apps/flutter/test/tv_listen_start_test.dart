@@ -7,6 +7,7 @@ import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 
 import 'support/phone_tour.dart';
+import 'support/tv_line.dart';
 import 'support/tv_sofa.dart';
 
 const ok = LogicalKeyboardKey.select;
@@ -94,5 +95,51 @@ void main() {
       expect(page.startListening, isTrue);
       expect(page.speaks, isFalse);
     });
+  });
+
+  void asked(
+    String name,
+    Future<void> Function(TvSofa sofa, Future<void> Function(String) say) body,
+  ) => testWidgets(name, (tester) async {
+    final line = TvLine();
+    await TvSofa.run(tester, replies: line.replies(const {}), (sofa) async {
+      await body(sofa, (action) async {
+        line.say(action);
+        await sofa.tour.settle(30);
+      });
+      if (sofa.session.onTv.value != null) sofa.controls.pause();
+      await sofa.tour.settle();
+    });
+  });
+
+  asked('Listen pressed on the phone reads aloud at once', (sofa, say) async {
+    await say('open:test:listen');
+    reads(sofa);
+  });
+
+  asked('Listen from the phone speaks in a book that lies open', (
+    sofa,
+    say,
+  ) async {
+    await sofa.open();
+    sofa.controls.setMode(ReadingWay.focus);
+    await sofa.tour.settle();
+    await say('open:test:listen');
+    reads(sofa);
+    await say('pause');
+    expect(sofa.controls.playing, isFalse);
+    await say('mode:focus');
+    expect(sofa.controls.playing, isFalse);
+    await say('mode:listen');
+    reads(sofa);
+  });
+
+  asked('a book sent to be read by eye waits for the reader', (
+    sofa,
+    say,
+  ) async {
+    await say('open:test:focus');
+    expect(sofa.controls.way, ReadingWay.focus);
+    expect(sofa.controls.playing, isFalse);
   });
 }

@@ -450,7 +450,7 @@ class TvLink {
     final here = controls.value;
     if (here == null || here.now.book != id) return open(id, way);
     await _catchUp(here.r);
-    if (way != null) here.setMode(way);
+    if (way != null) here.turnTo(way);
   }
 
   Future<void> _settle() async {
@@ -487,7 +487,7 @@ class TvLink {
         final speed = int.parse(rest);
         here.setSpeed(here.way == ReadingWay.listen ? speed / 100 : speed);
       case 'mode':
-        if (_ways[rest] case final way?) here.setMode(way);
+        if (_ways[rest] case final way?) here.turnTo(way);
       case 'chapter':
         await here.goToChapter(int.parse(rest));
       case 'place':

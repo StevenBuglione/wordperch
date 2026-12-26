@@ -1077,7 +1077,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         _ => route.isFirst,
       },
     );
-    if (way != null) session.onTv.once(id, (tv) => tv.setMode(way));
+      if (way == ReadingWay.listen) return hear(book);
+    if (way != null) session.onTv.once(id, (tv) => tv.turnTo(way));
     await reading.openAnother?.call(book);
   }
 
