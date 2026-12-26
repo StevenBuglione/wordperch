@@ -95,6 +95,18 @@ class ModelSettings {
             ?.id;
   }
 
+  ReadingModel? answering(String task) {
+    final chosen = switch (tasks[task] ?? 'inherit') {
+      'inherit' => defaultModel,
+      final id => id,
+    };
+    final model = find(chosen == 'auto' ? autoId : chosen);
+    if (model?.supports(task) ?? false) return model;
+    return chosen == 'auto'
+        ? models.where((m) => m.account && m.supports(task)).firstOrNull
+        : null;
+  }
+
   bool get rankFavorites => settings.rankFavorites;
   List<String> get favorites => settings.favorites ?? const [];
   Map<String, String> get tasks => settings.tasks ?? const {};

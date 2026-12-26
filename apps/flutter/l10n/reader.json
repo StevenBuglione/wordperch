@@ -8219,10 +8219,6 @@
     "en": "Highlighted",
     "es": "Resaltado"
   },
-  "remoteNoDefinition": {
-    "en": "No definition for this word.",
-    "es": "No hay definición para esta palabra."
-  },
   "remotePeopleSoFar": {
     "en": "People so far",
     "es": "Personas hasta ahora"
@@ -9038,5 +9034,21 @@
   "readerWordSaved": {
     "en": "“%1$s” is in your notebook",
     "es": "«%1$s» está en tu cuaderno"
+  },
+  "readerWordAnswers": {
+    "en": "%1$s answers. It gets this sentence.",
+    "es": "Responde %1$s. Recibe esta frase."
+  },
+  "readerWordBookPrivate": {
+    "en": "You keep this book private from AI. Nothing is sent.",
+    "es": "Mantienes este libro privado para la IA. No se envía nada."
+  },
+  "readerXrayNoPassage": {
+    "en": "The description didn’t point to a passage you’ve read, so it isn’t shown. Here is where the name comes up.",
+    "es": "La descripción no señalaba un pasaje que hayas leído, así que no se muestra. Aquí ves dónde aparece el nombre."
+  },
+  "readerXrayAnswers": {
+    "en": "%1$s answers. It gets passages you’ve already read.",
+    "es": "Responde %1$s. Recibe pasajes que ya has leído."
   }
 }

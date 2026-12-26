@@ -5,9 +5,10 @@ use serde_json::Value;
 use wordperch_core::reading::units;
 use wordperch_intelligence_api::returning::{Made, Seen, Stopped, Whose};
 use wordperch_intelligence_api::rules::ahead::{Ahead, Met};
+use wordperch_intelligence_api::rules::ask::AskAnswer;
 use wordperch_intelligence_api::rules::numbers::Numbers;
 use wordperch_intelligence_api::rules::returning::{
-    Ask, Cited, FURTHER, Page, RULES, Spot, Texts, Told, asked, material, plain, told, until,
+    Ask, Cited, FURTHER, Page, RULES, Spot, Texts, Told, asked, material, plain, standing as stands, told, until,
 };
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::voice::Place;
@@ -198,15 +199,23 @@ pub fn later(db: &Connection, edition: &str, limit: &Scope) -> Result<Ahead> {
     Ok(voice::later(&sections, last))
 }
 
-pub fn judged(limit: &Scope, numbers: &Numbers<'_>, ahead: &Ahead, title: &str, answer: &Value) -> Option<Page<Spot>> {
-    let given = material(limit, numbers, title)?;
+fn met(limit: &Scope, newest: Option<i32>) -> Met {
     let read: Vec<String> = limit
         .passages
         .iter()
         .map(|passage| wordperch_core::utf16::from_units(&passage.text))
         .collect();
     let read: Vec<&str> = read.iter().map(String::as_str).collect();
-    let met = Met::new(&read, &[], numbers.newest(limit));
+    Met::new(&read, &[], newest)
+}
+
+pub fn standing(about: AskAnswer, limit: &Scope, ahead: &Ahead) -> Option<AskAnswer> {
+    stands(about, limit, (ahead, &met(limit, limit.up_to)))
+}
+
+pub fn judged(limit: &Scope, numbers: &Numbers<'_>, ahead: &Ahead, title: &str, answer: &Value) -> Option<Page<Spot>> {
+    let given = material(limit, numbers, title)?;
+    let met = met(limit, numbers.newest(limit));
     Some(Page {
         told: told(answer, &given.passages, limit, (ahead, &met))?,
         ask: asked(answer, &given.passages, limit, (ahead, &met)),

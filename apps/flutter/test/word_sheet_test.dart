@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -21,6 +22,35 @@ const Json _defined = {
   'count': 0,
   'moments': <Json>[],
 };
+
+const Json _undefined = {
+  'word': 'tide',
+  'needsAccount': true,
+  'upTo': 1,
+  'count': 0,
+  'moments': <Json>[],
+};
+
+Json _accounts({bool private = false}) => {
+  'bookPrivate': private,
+  'models': [
+    {
+      'id': 'account:c1',
+      'label': 'ChatGPT',
+      'service': 'ChatGPT',
+      'destination': 'openai',
+      'billing': 'chatgpt-plan',
+      'status': 'ready',
+      'tasks': ['explain', 'ask', 'recap', 'quiz', 'xray', 'word'],
+    },
+  ],
+};
+
+http.Response _said(Json body) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  200,
+  headers: {'content-type': 'application/json'},
+);
 
 class _Page {
   _Page(this.tour, this.reader, this.lookup);
@@ -156,6 +186,108 @@ void main() {
           (word.range.start, word.range.end),
         );
         expect(page.reader.href, before.href);
+      },
+    );
+  });
+
+  for (final language in ['en', 'es']) {
+    testWidgets('the sheet says who answers before it sends, in $language', (
+      tester,
+    ) async {
+      final sent = <Json>[];
+      final reply = Completer<void>();
+      final words = ReaderStrings(language);
+      await _Page.open(
+        tester,
+        language: language,
+        answer: _defined,
+        replies: {
+          'GET me/intelligence': _accounts(),
+          'POST books/test/word': (http.BaseRequest request) async {
+            final body = jsonDecode((request as http.Request).body) as Json;
+            sent.add(body);
+            if (body['choice'] == 'source') return _said(_undefined);
+            await reply.future;
+            return _said({..._defined, 'definedBy': 'ai'});
+          },
+        },
+        (page) async {
+          await page.hold('tide');
+          expect(find.text(words.readerWordAnswers('ChatGPT')), findsOneWidget);
+          expect(find.text('The rise and fall of the sea.'), findsNothing);
+          expect(sent.map((one) => one['choice']), ['source', 'account:c1']);
+          reply.complete();
+          await page.tour.settle(20);
+          expect(find.text('The rise and fall of the sea.'), findsOneWidget);
+          expect(find.text(words.readerWordAnswers('ChatGPT')), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('a private book sends no word and says so in $language', (
+      tester,
+    ) async {
+      final sent = <Json>[];
+      final words = ReaderStrings(language);
+      await _Page.open(
+        tester,
+        language: language,
+        answer: _defined,
+        replies: {
+          'GET me/intelligence': _accounts(private: true),
+          'POST books/test/word': (http.BaseRequest request) async {
+            sent.add(jsonDecode((request as http.Request).body) as Json);
+            return _said(_undefined);
+          },
+        },
+        (page) async {
+          await page.hold('tide');
+          expect(find.text(words.readerWordBookPrivate), findsOneWidget);
+          expect(find.text(words.readerWordDefineNeedsAccount), findsNothing);
+          await page.tour.tap(words.readerWordTabTranslate);
+          await page.tour.tap(words.readerWordLangFr);
+          expect(find.text(words.readerWordBookPrivate), findsOneWidget);
+          expect(sent.map((one) => one['choice']), ['source']);
+        },
+      );
+    });
+  }
+
+  testWidgets('a word in the server dictionary goes to no account', (
+    tester,
+  ) async {
+    final sent = <Json>[];
+    await _Page.open(
+      tester,
+      answer: _defined,
+      replies: {
+        'GET me/intelligence': _accounts(),
+        'POST books/test/word': (http.BaseRequest request) async {
+          sent.add(jsonDecode((request as http.Request).body) as Json);
+          return _said(_defined);
+        },
+      },
+      (page) async {
+        await page.hold('tide');
+        expect(find.text('The rise and fall of the sea.'), findsOneWidget);
+        expect(find.textContaining('It gets this sentence'), findsNothing);
+        expect(sent.map((one) => one['choice']), ['source']);
+      },
+    );
+  });
+
+  testWidgets('when nothing was sent the sheet gives the reason instead', (
+    tester,
+  ) async {
+    const reason = 'This word isn’t in the synced passage yet.';
+    await _Page.open(
+      tester,
+      answer: {..._undefined, 'defineReason': reason},
+      replies: {'GET me/intelligence': _accounts()},
+      (page) async {
+        await page.hold('tide');
+        expect(find.text(reason), findsOneWidget);
+        expect(find.textContaining('It gets this sentence'), findsNothing);
       },
     );
   });

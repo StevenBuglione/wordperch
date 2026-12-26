@@ -9,7 +9,7 @@ use super::{
     Ask, Line, MOST_FROM, MOST_OPEN, MOST_PATH, MOST_PRESENT, NOW, OPEN, PATH, PRESENT, SHORT, Someone, Spot, Told,
 };
 use crate::rules::ahead::{Ahead, Met};
-use crate::rules::ask::sentences;
+use crate::rules::ask::{AskAnswer, sentences};
 use crate::rules::scope::{Passage, Scope};
 use crate::rules::text::{int, is_space, string, u};
 
@@ -248,6 +248,16 @@ pub(in crate::rules) fn points(
         .iter()
         .filter_map(|point| Some((checking.line(&point.line, POINT)?, point.covered)));
     kept.filter(|(line, _)| within(line)).collect()
+}
+
+pub fn standing(mut about: AskAnswer, limit: &Scope, known: (&Ahead, &Met)) -> Option<AskAnswer> {
+    let checking = checking(&limit.passages, limit, known);
+    let read: Vec<&Passage> = limit.passages.iter().collect();
+    let stands = |text: &String| checking.honest(text, &read);
+    about.facts.retain(stands);
+    about.because = about.because.filter(stands);
+    about.subtitle = about.subtitle.filter(stands);
+    (!about.facts.is_empty() || about.because.is_some()).then_some(about)
 }
 
 pub fn asked(answer: &Value, passages: &[Passage], limit: &Scope, known: (&Ahead, &Met)) -> Option<Ask<Spot>> {
