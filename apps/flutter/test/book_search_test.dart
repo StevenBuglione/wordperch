@@ -80,7 +80,7 @@ void main() {
       'missing', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
       await _open(tour, 'the');
-      expect(_inside(find.text('Chapter 1, The crossing')), findsWidgets);
+      expect(_inside(find.text('The crossing')), findsWidgets);
       await tester.tap(find.bySemanticsLabel('Clear search'));
       await tour.settle(10);
       expect(find.text('Search what you’ve read so far'), findsOneWidget);
@@ -106,7 +106,7 @@ void main() {
         list.position.jumpTo(list.position.maxScrollExtent);
         await tour.settle(6);
       }
-      final last = _inside(find.textContaining('Chapter 1')).last;
+      final last = _inside(find.text('The crossing')).last;
       expect(tester.getRect(last).bottom, lessThan(874 - 336));
     });
   });

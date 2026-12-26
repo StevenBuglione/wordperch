@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
-use wordperch_reading_api::printed::{Begins, Stretch, chapters_leave_files};
+use wordperch_reading_api::printed::{Begins, Stretch, chapters_are_printed};
 
 use super::names::Names;
 use super::printed::part;
@@ -105,7 +105,7 @@ impl Numbers<'_> {
         let named = Names::of(self.contents.filter(|_| !counted), book).places.divisions;
         let divisions = if counted { &self.divisions } else { &named };
         let found = self.along(divisions, counted, sizes);
-        if chapters_leave_files(&found) {
+        if chapters_are_printed(&found) {
             self.along(&opened_by_parts(divisions), counted, sizes)
         } else {
             found

@@ -1,7 +1,7 @@
 use wordperch_content::contents::PageMark;
 use wordperch_intelligence_api::rules::numbers::RULE;
 use wordperch_library_api::catalog::states::States as _;
-use wordperch_reading_api::printed::{Printed as _, Stretch, chapters_leave_files};
+use wordperch_reading_api::printed::{Printed as _, Stretch, chapters_are_printed};
 
 use super::super::numbers::next;
 use super::{Contents, Prepared, keep, of_edition};
@@ -122,7 +122,7 @@ async fn a_book_somebody_is_in_the_middle_of_is_read_without_a_note() {
     let kept = Printed::stretches(&book.db, &asked).unwrap();
     assert_eq!(kept.len(), 1);
     let rows = &kept[&book.edition];
-    assert!(chapters_leave_files(rows));
+    assert!(chapters_are_printed(rows));
     let begun: Vec<_> = rows.iter().filter(|row| row.starts).collect();
     let shown = |row: &&Stretch| (row.href.clone(), row.offset, row.number, row.title.clone());
     let title = |number: i32| Some(format!("Chapter {number}"));

@@ -5,8 +5,11 @@ import 'package:wordperch_playground/domain/printed_chapters.dart';
 import '../support/printed_books.dart';
 
 void main() {
-  test('a book whose files are its chapters keeps counting its files', () {
-    expect(filedBook.printed, isNull);
+  test('a book whose files are its chapters is told by its numbers', () {
+    final printed = filedBook.printed!;
+    for (final (i, one) in printed.all.indexed) {
+      expect((one.from.section, one.number), (i, i + 1));
+    }
   });
 
   test('a chapter runs from its heading to the next, across files', () {
@@ -182,20 +185,26 @@ void main() {
     );
   });
 
-  test('a book of parts whose files are its chapters is unchanged', () {
-    final parts = book(
-      ['a', 'b', 'c', 'd'],
-      [
-        ('Part One', 'a', 0, 0),
-        ('Chapter 1', 'b', 0, 1),
-        ('Part Two', 'c', 0, 0),
-        ('Chapter 2', 'd', 0, 1),
-      ],
-    );
-    expect(parts.printed, isNull);
-  });
+  test(
+    'a book of parts whose files are its chapters opens them with the parts',
+    () {
+      final parts = book(
+        ['a', 'b', 'c', 'd'],
+        [
+          ('Part One', 'a', 0, 0),
+          ('Chapter 1', 'b', 0, 1),
+          ('Part Two', 'c', 0, 0),
+          ('Chapter 2', 'd', 0, 1),
+        ],
+      );
+      expect(
+        [for (final one in parts.printed!.all) (one.number, one.from.section)],
+        [(1, 0), (2, 2)],
+      );
+    },
+  );
 
-  test('books without printed chapters are unchanged', () {
+  test('books that leave their numbers open are told by their files', () {
     final files = ['a', 'b', 'c', 'd'];
     for (final (reason, contents) in [
       ('no contents', <(String, String, int, int)>[]),
@@ -210,6 +219,9 @@ void main() {
       [('Chapter 1', 'a', 0, 0), ('Chapter 2', 'c', 0, 0)],
       empty: {'b'},
     );
-    expect(plate.printed, isNull);
+    expect(
+      [for (final one in plate.printed!.all) (one.number, one.from.section)],
+      [(1, 0), (2, 2)],
+    );
   });
 }

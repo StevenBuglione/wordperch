@@ -26,7 +26,7 @@ class ChapterPlace {
       }
     }
     if (book.percent <= 0) return null;
-    final at = chapters.indexWhere((one) => one['chapter'] == book.chapter);
+    final at = details.current;
     return at < 0 ? null : ChapterPlace(at, gone: _gone(details, chapters[at]));
   }
 

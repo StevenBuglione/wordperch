@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/catalog.dart';
@@ -23,23 +24,34 @@ class CoverSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (televisionOf(context)) {
+      return LayoutBuilder(
+        builder: (context, bounds) => _shaped(
+          CoverFaces.of(session).watchShape(book),
+          bounds.constrain(room),
+        ),
+      );
+    }
     final d = displayOf(context);
     if (!d.mobile || d.short) return builder(context, room);
-    return ValueListenableBuilder(
-      valueListenable: CoverFaces.of(session).watch(book),
-      builder: (context, face, _) => SizedBox.fromSize(
-        size: room,
-        child: Align(
-          alignment: alignment,
-          child: builder(
-            context,
-            CoverShape.within(
-              face == null || face.missing ? null : face.shape,
-              room,
+    return _shaped(CoverFaces.of(session).watch(book), room);
+  }
+
+  Widget _shaped(ValueListenable<CoverFace?> shape, Size room) =>
+      ValueListenableBuilder(
+        valueListenable: shape,
+        builder: (context, face, _) => SizedBox.fromSize(
+          size: room,
+          child: Align(
+            alignment: alignment,
+            child: builder(
+              context,
+              CoverShape.within(
+                face == null || face.missing ? null : face.shape,
+                room,
+              ),
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }

@@ -28,7 +28,7 @@ FocusTurn turnToNext(
   final printed = r.printed, begins = printed?.at(to.section, to.offset);
   final heading = begins?.title, said = chapterHeading(heading ?? '');
   final chapter = switch (begins) {
-    null => facts?['chapter'] as int?,
+    null => saidNumber(facts?['chapter'] as int?, facts?['title'] as String?),
     final begins => begins.number,
   };
   final named =

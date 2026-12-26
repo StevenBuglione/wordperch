@@ -1,4 +1,5 @@
 import '../data/location.dart';
+import '../domain/book_outline.dart';
 import 'chapter_name.dart';
 import 'chapter_reading.dart';
 import 'i18n/language.dart';
@@ -12,7 +13,8 @@ class PastChapter {
   final (String href, int offset)? at;
 
   String name(ReaderStrings words) =>
-      shortChapter(words, number, title) ?? words.studyChapter(filed);
+      shortChapter(words, saidNumber(number, title), title) ??
+      words.studyChapter(filed);
 
   ReaderLocation location(String book, ReaderStrings words) {
     final name = this.name(words);

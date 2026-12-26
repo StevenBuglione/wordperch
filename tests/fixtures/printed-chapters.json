@@ -11,7 +11,7 @@
       {"title": "Chapter 2: The Birch", "href": "two.xhtml", "offset": 0, "depth": 0},
       {"title": "Chapter 3: The Cedar", "href": "three.xhtml", "offset": 0, "depth": 0}
     ],
-    "several": false,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1: The Alder", "starts": true, "listed": true, "words": 200},
       {"href": "two.xhtml", "offset": 0, "ends": 2000, "number": 2, "title": "Chapter 2: The Birch", "starts": true, "listed": true, "words": 400},
@@ -33,7 +33,7 @@
       {"title": "Chapter 3", "href": "two.xhtml", "offset": 500, "depth": 0},
       {"title": "The Full Project Gutenberg License", "href": "three.xhtml", "offset": 400, "depth": 0}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 100, "number": null, "title": "Cover", "starts": true, "listed": false, "words": 20},
       {"href": "one.xhtml", "offset": 100, "ends": 1000, "number": null, "title": "Preface", "starts": true, "listed": false, "words": 180},
@@ -61,7 +61,7 @@
       {"title": "Epilogue", "href": "two.xhtml", "offset": 1500, "depth": 0},
       {"title": "About the Author", "href": "two.xhtml", "offset": 1900, "depth": 0}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 500, "number": null, "title": "Prologue", "starts": true, "listed": true, "words": 100},
       {"href": "one.xhtml", "offset": 500, "ends": 1500, "number": 1, "title": "1. The Alder", "starts": true, "listed": true, "words": 200},
@@ -87,7 +87,7 @@
       {"title": "Chapter 3", "href": "two.xhtml", "offset": 100, "depth": 1},
       {"title": "Chapter 4", "href": "two.xhtml", "offset": 1500, "depth": 1}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1500, "number": 1, "title": "Chapter 1", "starts": true, "listed": true, "words": 300},
       {"href": "one.xhtml", "offset": 1500, "ends": 3000, "number": 2, "title": "Chapter 2", "starts": true, "listed": true, "words": 300},
@@ -109,7 +109,7 @@
       {"title": "Chapter 1", "href": "two.xhtml", "offset": 100, "depth": 1},
       {"title": "Chapter 2", "href": "two.xhtml", "offset": 1500, "depth": 1}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1500, "number": null, "title": "Chapter 1", "starts": true, "listed": true, "words": 300},
       {"href": "one.xhtml", "offset": 1500, "ends": 3000, "number": null, "title": "Chapter 2", "starts": true, "listed": true, "words": 300},
@@ -128,7 +128,7 @@
       {"title": "Chapter 3", "href": "one.xhtml", "offset": 1000, "depth": 0},
       {"title": "Chapter 4", "href": "one.xhtml", "offset": 2000, "depth": 0}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": true, "listed": true, "words": 200},
       {"href": "one.xhtml", "offset": 1000, "ends": 2000, "number": null, "title": "Chapter 3", "starts": true, "listed": true, "words": 200},
@@ -147,7 +147,7 @@
       {"title": "The Cedar", "href": "two.xhtml", "offset": 0, "depth": 0},
       {"title": "Notes", "href": "two.xhtml", "offset": 900, "depth": 0}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1200, "number": null, "title": "The Alder", "starts": true, "listed": true, "words": 240},
       {"href": "one.xhtml", "offset": 1200, "ends": 3000, "number": null, "title": "The Birch", "starts": true, "listed": true, "words": 360},
@@ -165,7 +165,7 @@
       {"title": "Chapter 2", "href": "one.xhtml", "offset": 1000, "depth": 0},
       {"title": "The Cedar", "href": "one.xhtml", "offset": 2000, "depth": 0}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": null, "title": "The Alder", "starts": true, "listed": true, "words": 200},
       {"href": "one.xhtml", "offset": 1000, "ends": 2000, "number": null, "title": "Chapter 2", "starts": true, "listed": true, "words": 200},
@@ -184,7 +184,7 @@
       {"title": "Damson", "href": "one.xhtml", "offset": 3000, "depth": 0},
       {"title": "2. Elder", "href": "one.xhtml", "offset": 4000, "depth": 0}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": null, "title": "1. Alder", "starts": true, "listed": true, "words": 200},
       {"href": "one.xhtml", "offset": 1000, "ends": 2000, "number": null, "title": "Birch", "starts": true, "listed": true, "words": 200},
@@ -205,7 +205,7 @@
       {"title": "Chapter 2", "href": "one.xhtml", "offset": 1500, "depth": 0},
       {"title": "Night", "href": "one.xhtml", "offset": 1600, "depth": 1}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1500, "number": 1, "title": "Chapter 1", "starts": true, "listed": true, "words": 300},
       {"href": "one.xhtml", "offset": 1500, "ends": 3000, "number": 2, "title": "Chapter 2", "starts": true, "listed": true, "words": 300}
@@ -225,7 +225,7 @@
       {"title": "Kapitel drei", "href": "two.xhtml", "offset": 50, "depth": 1},
       {"title": "Epilog", "href": "two.xhtml", "offset": 1500, "depth": 0}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1500, "number": 1, "title": "Kapitel eins", "starts": true, "listed": true, "words": 300},
       {"href": "one.xhtml", "offset": 1500, "ends": 3000, "number": 2, "title": "Kapitel zwei", "starts": true, "listed": true, "words": 300},
@@ -243,7 +243,7 @@
       {"title": "Capítulo I", "href": "one.xhtml", "offset": 300, "depth": 0},
       {"title": "Capítulo II: El río", "href": "one.xhtml", "offset": 1500, "depth": 0}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 300, "number": null, "title": "Prólogo", "starts": true, "listed": true, "words": 60},
       {"href": "one.xhtml", "offset": 300, "ends": 1500, "number": 1, "title": "Capítulo I", "starts": true, "listed": true, "words": 240},
@@ -262,7 +262,7 @@
       {"title": "Chapter 1", "href": "one.xhtml", "offset": 0, "depth": 0},
       {"title": "Chapter 2", "href": "four.xhtml", "offset": 0, "depth": 0}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": true, "listed": true, "words": 200},
       {"href": "two.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": false, "listed": true, "words": 200},
@@ -285,7 +285,7 @@
       {"title": "Part Two", "href": "four.xhtml", "offset": 0, "depth": 0},
       {"title": "Chapter 2", "href": "five.xhtml", "offset": 0, "depth": 1}
     ],
-    "several": true,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": true, "listed": true, "words": 200},
       {"href": "two.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": false, "listed": true, "words": 200},
@@ -308,12 +308,12 @@
       {"title": "Part Two", "href": "three.xhtml", "offset": 0, "depth": 0},
       {"title": "Chapter 2", "href": "four.xhtml", "offset": 0, "depth": 1}
     ],
-    "several": false,
+    "printed": true,
     "chapters": [
-      {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": null, "title": "Part One", "starts": true, "listed": false, "words": 200},
-      {"href": "two.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": true, "listed": true, "words": 200},
-      {"href": "three.xhtml", "offset": 0, "ends": 1000, "number": null, "title": "Part Two", "starts": true, "listed": false, "words": 200},
-      {"href": "four.xhtml", "offset": 0, "ends": 1000, "number": 2, "title": "Chapter 2", "starts": true, "listed": true, "words": 200}
+      {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": true, "listed": true, "words": 200},
+      {"href": "two.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": false, "listed": true, "words": 200},
+      {"href": "three.xhtml", "offset": 0, "ends": 1000, "number": 2, "title": "Chapter 2", "starts": true, "listed": true, "words": 200},
+      {"href": "four.xhtml", "offset": 0, "ends": 1000, "number": 2, "title": "Chapter 2", "starts": false, "listed": true, "words": 200}
     ]
   },
   {
@@ -327,7 +327,7 @@
       {"title": "Chapter 1", "href": "one.xhtml", "offset": 0, "depth": 0},
       {"title": "Chapter 3", "href": "three.xhtml", "offset": 0, "depth": 0}
     ],
-    "several": false,
+    "printed": false,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": true, "listed": true, "words": 200},
       {"href": "two.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": false, "listed": true, "words": 200},
@@ -345,11 +345,33 @@
       {"title": "Chapter 1", "href": "one.xhtml", "offset": 0, "depth": 0},
       {"title": "Chapter 2", "href": "three.xhtml", "offset": 0, "depth": 0}
     ],
-    "several": false,
+    "printed": true,
     "chapters": [
       {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter 1", "starts": true, "listed": true, "words": 200},
       {"href": "two.xhtml", "offset": 0, "ends": 0, "number": 1, "title": "Chapter 1", "starts": false, "listed": true, "words": 0},
       {"href": "three.xhtml", "offset": 0, "ends": 1000, "number": 2, "title": "Chapter 2", "starts": true, "listed": true, "words": 200}
+    ]
+  },
+  {
+    "name": "numbers that begin after an introduction in its own file",
+    "files": [
+      {"href": "one.xhtml", "length": 1000, "words": 200},
+      {"href": "two.xhtml", "length": 1000, "words": 200},
+      {"href": "three.xhtml", "length": 1000, "words": 200},
+      {"href": "four.xhtml", "length": 1000, "words": 200}
+    ],
+    "contents": [
+      {"title": "The Harbour", "href": "one.xhtml", "offset": 0, "depth": 0},
+      {"title": "Introduction", "href": "two.xhtml", "offset": 0, "depth": 0},
+      {"title": "Chapter I. Tides", "href": "three.xhtml", "offset": 0, "depth": 0},
+      {"title": "Chapter II. Winds", "href": "four.xhtml", "offset": 0, "depth": 0}
+    ],
+    "printed": true,
+    "chapters": [
+      {"href": "one.xhtml", "offset": 0, "ends": 1000, "number": null, "title": "The Harbour", "starts": true, "listed": false, "words": 200},
+      {"href": "two.xhtml", "offset": 0, "ends": 1000, "number": null, "title": "Introduction", "starts": true, "listed": false, "words": 200},
+      {"href": "three.xhtml", "offset": 0, "ends": 1000, "number": 1, "title": "Chapter I. Tides", "starts": true, "listed": true, "words": 200},
+      {"href": "four.xhtml", "offset": 0, "ends": 1000, "number": 2, "title": "Chapter II. Winds", "starts": true, "listed": true, "words": 200}
     ]
   },
   {
@@ -358,7 +380,7 @@
       {"href": "one.xhtml", "length": 3000, "words": 600}
     ],
     "contents": [],
-    "several": false,
+    "printed": false,
     "chapters": []
   }
 ]
