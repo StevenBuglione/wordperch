@@ -46,6 +46,28 @@ class ReadingChapters {
   final completed = <String>{};
   final _completing = <String>{};
 
+  int? asked([(int section, int offset)? place]) {
+    final (section, offset) = place ?? (r.section, r.offset);
+    final here = (section: section, offset: offset);
+    final files = r.edition.chapters;
+    if (printed case final chapters?) {
+      return chapters.at(section, offset)?.number;
+    }
+    final known = toldChapters(_told ?? const [], files);
+    return known.any((one) => one.number != null)
+        ? toldNumber(known, here)
+        : number(files[section]);
+  }
+
+  bool finishedAt(int section, int offset) {
+    final files = r.edition.chapters, chapter = printed?.at(section, offset);
+    if (chapter == null) return completed.contains(files[section]);
+    final to = chapter.to, last = to.offset > 0 ? to.section : to.section - 1;
+    return files
+        .getRange(chapter.from.section, last + 1)
+        .every(completed.contains);
+  }
+
   int? number(String at) =>
       sections.where((s) => s['href'] == at).firstOrNull?['chapter'] as int?;
 

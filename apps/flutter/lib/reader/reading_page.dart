@@ -645,7 +645,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   void endFocus(ReadingSession r) {
     if (!mounted || reader != r || !r.focus || busy) return;
     if (_ends?.reached() ?? false) return;
-    final number = r.chapter(r.href);
+    final number = r.closing;
     r.turns.show(
       turnToEnd(context.words, widget.session, r, book: widget.book.title),
       TurnActs(
@@ -682,7 +682,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ModalRoute.of(context)?.isCurrent == true;
     if (!current() || busy) return;
     if (_ends?.reached() ?? false) return;
-    final number = r.chapterGoesOn ? null : r.chapter(r.href);
+    final number = r.chapterGoesOn || r.chapter(r.href) == null
+        ? null
+        : r.closing;
     if (number != null && mobilePace) {
       turnChapter(r, number, current);
       return;
@@ -693,7 +695,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         barrierColor: base.withValues(alpha: .94),
         transitionDuration: motion(context, 150),
         pageBuilder: (c, _, _) => FocusNext(
-          chapterNumber(r) ?? number,
+          number,
           review: !widget.session.offline && widget.session.reader.canAsk,
         ),
       );
@@ -918,7 +920,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         text: r.text,
         start: range.start,
         end: end,
-        chapter: r.chapter(r.href),
+        chapter: r.asked((r.section, range.start)),
         body: '',
       );
       if (mounted) {
@@ -1101,7 +1103,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       widget.session,
       widget.book,
       null,
-      r.chapter(r.href),
+      chapterNumber(r),
     );
     final music = displayOf(context).couch ? r.music : null;
     unawaited(music?.during(asking) ?? asking);
@@ -1446,7 +1448,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
               ), voice: d.mobile && !d.short);
               askHost.currentState?.open(
                 ReadingQuestion(
-                  chapter: r.chapter(r.href),
+                  chapter: chapterNumber(r),
                   quote: quote,
                   explain: explain,
                 ),

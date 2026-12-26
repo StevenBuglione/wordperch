@@ -348,11 +348,20 @@ class _ContentsSheetState extends State<ContentsSheet> {
 
   ChapterReview? _review(List<OutlineEntry> rows, int i) {
     final review = widget.acts.review, section = rows[i].section;
-    final href = r.edition.chapters[section], number = r.chapter(href);
-    if (review == null || number == null || !r.completed.contains(href)) {
+    final offset = rows[i].offset, number = r.asked((section, offset));
+    if (review == null ||
+        number == null ||
+        !r.chapters.finishedAt(section, offset)) {
       return null;
     }
-    if (i > 0 && rows[i - 1].section == section) return null;
+    if (i > 0) {
+      final (section: before, offset: above, title: _, depth: _) = rows[i - 1];
+      if (r.printed == null
+          ? before == section
+          : r.asked((before, above)) == number) {
+        return null;
+      }
+    }
     return (
       found: () => _reviews[number] ??= review.found(number),
       open: () => unawaited(_lookBack(review, number)),
@@ -394,7 +403,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
           review: _review(rows, i),
           current: i == here,
           depth: row.depth,
-          done: r.completed.contains(r.edition.chapters[row.section]),
+          done: r.chapters.finishedAt(row.section, row.offset),
           key: i == here ? _here : null,
         );
       }, plain: {here, here - 1, rows.length - 1});

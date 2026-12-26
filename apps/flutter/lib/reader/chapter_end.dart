@@ -6,6 +6,8 @@ import '../data/catalog.dart';
 import '../domain/test_me.dart';
 import '../domain/wire_values.dart';
 import '../kit.dart';
+import 'chapter_name.dart';
+import 'chapter_reading.dart';
 import 'components.dart';
 import 'debrief.dart';
 import 'display_options.dart';
@@ -172,7 +174,9 @@ class _ChapterEnd extends State<ChapterEnd> {
   Widget build(BuildContext context) {
     final r = widget.reader;
     if (widget.closing) return _theEnd(context);
-    final href = r.edition.chapters[r.section], number = r.chapter(href);
+    final href = r.edition.chapters[r.section], goesOn = r.chapterGoesOn;
+    final number = goesOn || r.chapter(href) == null ? null : r.closing;
+    final name = chapterShort(context.words, r, (r.section, r.text.length));
     final done = r.completed.contains(href),
         last = r.section + 1 == r.edition.chapters.length;
     final label = number == null
@@ -186,19 +190,20 @@ class _ChapterEnd extends State<ChapterEnd> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(
-            header: true,
-            child: text(
-              number == null
-                  ? context.words.readerChapterEndOfSection
-                  : 'End of Chapter $number',
-              20,
-              color: ink,
-              book: true,
-              align: TextAlign.center,
-              lines: 2,
+          if (!goesOn)
+            Semantics(
+              header: true,
+              child: text(
+                number == null
+                    ? context.words.readerChapterEndOfSection
+                    : 'End of $name',
+                20,
+                color: ink,
+                book: true,
+                align: TextAlign.center,
+                lines: 2,
+              ),
             ),
-          ),
           if (done && number != null) ...[
             gap(10),
             text(

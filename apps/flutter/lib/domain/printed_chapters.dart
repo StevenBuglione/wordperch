@@ -30,7 +30,7 @@ class PrintedChapters {
   }) {
     final starts = told == null
         ? _worked(outlineOf(contents, files))
-        : _told(told, files);
+        : _shared(toldChapters(told, files));
     if (starts.isEmpty) return null;
     final end = (section: files.length, offset: 0);
     final spans = [
@@ -173,9 +173,20 @@ bool _before(BookPoint one, BookPoint other) =>
     one.section < other.section ||
     one.section == other.section && one.offset < other.offset;
 
-typedef _Start = ({BookPoint at, String title, int? number, bool listed});
+typedef ToldChapter = ({BookPoint at, String title, int? number, bool listed});
 
-List<_Start> _told(List<Map<String, dynamic>> rows, List<String> files) {
+List<ToldChapter> _shared(List<ToldChapter> told) {
+  final seen = <int>{};
+  return told.any((one) => one.listed && !seen.add(one.at.section)) ? told : [];
+}
+
+int? toldNumber(List<ToldChapter> told, BookPoint here) =>
+    told.where((one) => !_before(here, one.at)).lastOrNull?.number;
+
+List<ToldChapter> toldChapters(
+  List<Map<String, dynamic>> rows,
+  List<String> files,
+) {
   final sections = {for (final (i, href) in files.indexed) href: i};
   return [
     for (final row in rows)
@@ -189,7 +200,7 @@ List<_Start> _told(List<Map<String, dynamic>> rows, List<String> files) {
   ];
 }
 
-List<_Start> _worked(List<OutlineEntry> outline) {
+List<ToldChapter> _worked(List<OutlineEntry> outline) {
   if (!chaptersShareFiles(outline)) return [];
   final starts = _starts(outline);
   final numbered = starts.any((entry) => numberSaidBy(entry) != null);

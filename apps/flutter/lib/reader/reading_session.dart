@@ -83,6 +83,8 @@ class ReadingSession extends ChangeNotifier {
   set contents(List<Json> value) => chapters.contents = value;
   Set<String> get completed => chapters.completed;
   int? chapter(String at) => chapters.number(at);
+  int? asked([(int, int)? place]) => chapters.asked(place);
+  int? get closing => asked((section, text.length));
   Future<void> complete(String mode, {bool automatic = false}) =>
       chapters.complete(mode, automatic: automatic);
 

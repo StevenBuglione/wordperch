@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'artwork.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'display_options.dart';
@@ -37,7 +38,7 @@ class PageHeading extends StatelessWidget {
           context,
         )?.settings.chrome.enabled('playerArt', fallback: false) ??
         false;
-    final chapter = r.chapter(r.href);
+    final chapter = chapterNumber(r);
     if (!quiet) {
       return Row(
         children: [

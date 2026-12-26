@@ -139,8 +139,9 @@ class _TvContentsState extends State<TvContents> {
       ));
 
   Future<void> _hold(OutlineEntry row) async {
-    final href = r.edition.chapters[row.section], number = r.chapter(href);
-    final asks = number != null && r.completed.contains(href)
+    final number = r.asked((row.section, row.offset));
+    final asks =
+        number != null && r.chapters.finishedAt(row.section, row.offset)
         ? widget.reviewed?.call(number)
         : null;
     final chosen = await showTvPanel<_Held>(context, (context) {

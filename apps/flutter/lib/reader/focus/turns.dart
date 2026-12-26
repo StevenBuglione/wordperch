@@ -47,7 +47,7 @@ FocusTurn turnToNext(
       null => ReadingPace(pace).section(facts),
     },
     waits: waits,
-    canLookBack: r.chapter(r.href) != null && _looksBack(session),
+    canLookBack: r.closing != null && _looksBack(session),
   );
 }
 
@@ -62,7 +62,7 @@ FocusTurn turnToEnd(
   title: words.focusTurnEnd,
   label: book,
   ending: true,
-  canLookBack: r.chapter(r.href) != null && _looksBack(session),
+  canLookBack: r.closing != null && _looksBack(session),
 );
 
 void passTitle(ReadingSession r, String title) {

@@ -7,6 +7,10 @@ import 'reading_session.dart';
   (int section, int offset)? place,
 ]) {
   final (here, offset) = place ?? (r.section, r.offset);
+  if (r.printed?.at(here, offset) case final printed?
+      when printed.title.isNotEmpty) {
+    return (number: printed.number, name: printed.title);
+  }
   final chapters = r.edition.chapters;
   final rows = outlineOf(r.contents, chapters);
   final at = outlineAt(rows, here, offset);

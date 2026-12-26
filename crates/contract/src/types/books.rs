@@ -81,7 +81,7 @@ pub struct BookDetail {
     #[wire(optional)]
     pub contents: Option<Vec<ContentsEntry>>,
     #[wire(
-        description = "Where each chapter the book prints begins, in order, when chapters begin inside its files. Empty when each file is one chapter, and absent when that isn't known yet."
+        description = "Where each chapter the book prints begins, in order. When two listed ones begin in one file, count these and not the sections. Absent when they aren't known yet."
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

@@ -105,7 +105,7 @@ class TvEnds {
   }
 
   void _leave(TurnChoice choice) {
-    final number = r.chapter(r.href), round = _round;
+    final number = r.closing, round = _round;
     switch (choice) {
       case TurnChoice.close:
         stage.clear();

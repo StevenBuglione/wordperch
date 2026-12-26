@@ -7,6 +7,7 @@ import '../data/reader_lookup.dart';
 import '../domain/reader_citation.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'find_sheet.dart';
 import 'i18n/language.dart';
@@ -27,7 +28,7 @@ Future<void> findInBook(
   );
   final hit = await (displayOf(context).mobile
       ? showFindSheet(context, reader, search)
-      : showPanel<BookHit>(context, _Search(search)));
+      : showPanel<BookHit>(context, _Search(search, reader)));
   if (hit != null && context.mounted) {
     await jumpTo(context, reader, hit.chapter, hit.offset);
   }
@@ -136,7 +137,8 @@ class BookSearch extends ChangeNotifier {
 }
 
 class _Search extends StatefulWidget {
-  const _Search(this.search);
+  const _Search(this.search, this.reader);
+  final ReadingSession reader;
   final BookSearch search;
   @override
   State<_Search> createState() => _SearchState();
@@ -203,7 +205,11 @@ class _SearchState extends State<_Search> {
                     horizontal: 8,
                   ),
                   title: text(
-                    context.words.libraryChapter(h.chapter + 1),
+                    chapterLine(context.words, widget.reader, (
+                          h.chapter,
+                          h.offset,
+                        )) ??
+                        context.words.readerOpeningPages,
                     14,
                     bold: true,
                     color: muted,
