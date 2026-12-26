@@ -56,6 +56,7 @@ class KeptRecording implements KeptItem {
   String get version => data['version'] as String;
   bool get whole => data['whole'] == true;
   bool get metered => data['metered'] == true;
+  bool get paused => data['paused'] == true && !whole;
   bool get outdated => data['outdated'] == true;
   @override
   int get bytes => data['bytes'] as int;
@@ -243,6 +244,7 @@ class KeptRecordings {
       (kept) => {
         ...KeptRecording._facts(now),
         'whole': true,
+        'paused': null,
         'tags': null,
         'savedAt': DateTime.now().millisecondsSinceEpoch ~/ 1000,
         if (!kept.waiting) ..._at(now.audiobook.place),
@@ -258,6 +260,22 @@ class KeptRecordings {
     }
     return true;
   }
+
+  Future<double> share(KeptRecording one) async {
+    final now = await written(one);
+    if (now == null || one.bytes <= 0) return 0;
+    var had = 0;
+    for (final i in now.parts.indexed.map((part) => part.$1)) {
+      had += await files.length(one.id, '$i');
+    }
+    return (had / one.bytes).clamp(0, 1);
+  }
+
+  Future<KeptRecording?> pause(String id) =>
+      _change(id, (kept) => kept.whole ? null : {'paused': true});
+
+  Future<KeptRecording?> resume(String id, {required bool metered}) =>
+      _change(id, (_) => {'paused': null, if (metered) 'metered': true});
 
   Future<void> settle() async {
     for (final one in await all()) {

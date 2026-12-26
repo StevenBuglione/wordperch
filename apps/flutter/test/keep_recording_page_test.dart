@@ -79,6 +79,31 @@ void main() {
         }),
   );
 
+  for (final (choice, left) in [
+    ('Resume saving', 'Available offline. Uses 3 KB here.'),
+    ('Remove download', 'Listen without your server.'),
+    ('Cancel', 'Paused. 33% is saved.'),
+  ]) {
+    testWidgets(
+      'a paused one offers to go on or to be removed: $choice',
+      (tester) => page(tester, AudiobookServer()..breaksAfter = 3, (
+        tour,
+        phone,
+      ) async {
+        await flip(tour);
+        await phone.keeper.pause(_id);
+        await tour.settle();
+        expect(find.text('Paused. 33% is saved.'), findsOne);
+        phone.server.breaksAfter = -1;
+        await flip(tour);
+        expect(find.text('33% of this recording is on this device.'), findsOne);
+        await tour.tester.tap(find.text(choice));
+        await tour.settle();
+        expect(find.text(left), findsOne);
+      }),
+    );
+  }
+
   testWidgets(
     'a large one says its size first',
     (tester) => page(

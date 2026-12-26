@@ -38,6 +38,11 @@
     <string name="library_keep_stop_title">Stop saving this recording?</string>
     <string name="library_keep_stop_body">The part saved so far is removed from this device.</string>
     <string name="library_keep_stop">Stop saving</string>
+    <string name="library_keep_paused">Paused. %1$s% is saved.</string>
+    <string name="library_keep_paused_title">Saving is paused</string>
+    <string name="library_keep_paused_body">%1$s% of this recording is on this device.</string>
+    <string name="library_keep_resume">Resume saving</string>
+    <string name="library_keep_resume_percent">Resume saving… %1$s%</string>
     <string name="library_keep_browser">A browser can’t keep recordings. Use the WordPerch app on a phone or tablet.</string>
     <string name="library_home_offline_heard">You can still read and hear what’s saved on this device.</string>
     <string name="library_no_books">No books yet</string>

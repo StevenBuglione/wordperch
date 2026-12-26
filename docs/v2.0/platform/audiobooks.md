@@ -135,7 +135,7 @@ If the reader closes the app by swiping it away, iOS ends its downloads. They go
 
 Android freezes an app about a minute after it leaves the screen. While a recording is being fetched, `DownloadWatch` therefore asks for a foreground service of the `dataSync` type (`DownloadService.kt`). `SoundKeeper` still does all the work.
 
-- **The notice** is silent and shows the book's title, how far it is and Stop. Stop ends the download and removes what was saved, without asking. The notice goes when the last recording is done.
+- **The notice** is silent and shows the book's title, how far it is and Pause. Pause keeps what is saved, also after WordPerch is closed. The book's page and menu then offer to go on or to remove it. The notice goes when the last recording is done or paused.
 - **While it waits:** nothing is shown while a download waits for Wi-Fi. If the server stays away for five minutes, the service ends. It comes back when the server answers, if WordPerch is open, or else the next time it is opened.
 - **Permission:** WordPerch asks to send notifications when the first download starts, once on each device. If the answer is no, the download runs without a notice and Android lists it only among the active apps.
 - **Time limit:** Android lets these services run for [six hours in any 24 while the app is in the background](https://developer.android.com/develop/background-work/services/fgs/timeout), all downloads together. Then the service ends and the download counts as paused. Opening WordPerch starts the time anew, and the download goes on from where it was.

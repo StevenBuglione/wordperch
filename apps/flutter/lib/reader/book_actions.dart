@@ -349,6 +349,8 @@ class _BookActions extends State<BookActions> {
           ? keep.waits == null
                 ? w.clientSavingPercent((100 * done).floor())
                 : w.libraryKeepWaiting((100 * done).floor())
+          : keep.paused != null
+          ? w.libraryKeepResumePercent((100 * keep.paused!).floor())
           : saved
           ? last
           : first,
@@ -364,6 +366,7 @@ class _BookActions extends State<BookActions> {
         first,
         w.clientSavingPercent(100),
         w.libraryKeepWaiting(100),
+        w.libraryKeepResumePercent(100),
         last,
       ],
     );

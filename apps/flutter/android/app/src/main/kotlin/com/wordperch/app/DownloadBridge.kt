@@ -31,7 +31,7 @@ class DownloadBridge(private val activity: Activity, messenger: BinaryMessenger)
             call.argument<String>("text") ?: return false,
             call.argument<Int>("percent") ?: return false,
             call.argument<String>("heading") ?: return false,
-            call.argument<String>("stop") ?: return false,
+            call.argument<String>("pause") ?: return false,
         )
         askOnce()
         return DownloadService.show(activity, said) { name, id -> channel.invokeMethod(name, id) }

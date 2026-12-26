@@ -14,7 +14,7 @@ class DownloadWatch {
     this.patience = const Duration(minutes: 5),
   }) {
     keeper.addListener(_look);
-    sign.listen(stop: (id) => unawaited(keeper.stop(id)), paused: _pause);
+    sign.listen(pause: (id) => unawaited(keeper.pause(id)), ended: _pause);
     _life = AppLifecycleListener(onResume: _return);
     _look();
   }
@@ -63,7 +63,7 @@ class DownloadWatch {
           : words.clientSavingPercent(percent),
       percent: percent,
       heading: words.settingsDownloads,
-      stop: words.settingsStop,
+      pause: words.readerPlaybackPause,
     );
     if (said == _said) return;
     _said = said;

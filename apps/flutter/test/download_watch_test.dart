@@ -11,8 +11,8 @@ class _Sign implements DownloadSign {
   final shown = <DownloadSaid>[];
   bool up = false, refuses = false;
   int raised = 0;
-  void Function(String id)? stop;
-  void Function()? paused;
+  void Function(String id)? pause;
+  void Function()? ended;
 
   @override
   Future<bool> show(DownloadSaid said) async {
@@ -27,15 +27,15 @@ class _Sign implements DownloadSign {
 
   @override
   void listen({
-    required void Function(String id) stop,
-    required void Function() paused,
+    required void Function(String id) pause,
+    required void Function() ended,
   }) {
-    this.stop = stop;
-    this.paused = paused;
+    this.pause = pause;
+    this.ended = ended;
   }
 
   @override
-  void leave() => stop = paused = null;
+  void leave() => pause = ended = null;
 }
 
 void main() {
@@ -56,7 +56,7 @@ void main() {
     watch.dispose();
     phone.downloads.dispose();
     expect(sign.up, isFalse);
-    expect(sign.stop, isNull);
+    expect(sign.pause, isNull);
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -96,7 +96,7 @@ void main() {
     await phone.keep();
     await settle(tester);
     expect(sign.shown.first.title, 'The Night Ferry');
-    expect(sign.shown.first.stop, 'Stop');
+    expect(sign.shown.first.pause, 'Pause');
     expect(sign.shown.map((said) => said.percent), contains(33));
     expect(sign.shown.map((said) => said.text), contains('Saving… 33%'));
     expect(sign.up, isFalse);
@@ -111,10 +111,10 @@ void main() {
   ) async {
     await phone.keep();
     await settle(tester);
-    expect(sign.shown.first.stop, 'Detener');
+    expect(sign.shown.first.pause, 'Pausar');
   }, language: 'es');
 
-  watched('Stop ends the download and removes what was saved', (
+  watched('Pause keeps what was saved until the reader goes on', (
     tester,
     server,
     phone,
@@ -124,11 +124,53 @@ void main() {
     await phone.keep();
     await settle(tester);
     expect(sign.up, isTrue);
-    sign.stop!('night-ferry');
+    sign.pause!('night-ferry');
     await settle(tester);
     expect(sign.up, isFalse);
-    expect((phone.sounds as MemorySounds).kept, isEmpty);
-    expect(await phone.keeper.kept.all(), isEmpty);
+    final kept = phone.keeper.kept, before = server.asked.length;
+    expect(kept.files, same(phone.sounds));
+    expect(
+      await kept.share((await kept.of('night-ferry'))!),
+      closeTo(.33, .01),
+    );
+    server.breaksAfter = -1;
+    visit(tester);
+    phone.keeper.carryOn();
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    expect(server.asked.length, before);
+    expect(phone.keeper.progress('night-ferry'), isNull);
+    expect(sign.up, isFalse);
+    await phone.keeper.resume('night-ferry', metered: false);
+    await settle(tester);
+    expect(await kept.whole('night-ferry'), isNotNull);
+    expect(server.asked.skip(before).where((one) => one.part == 0), isEmpty);
+  });
+
+  watched('a paused download stays paused after a restart', (
+    tester,
+    server,
+    phone,
+    sign,
+  ) async {
+    server.breaksAfter = 3;
+    await phone.keep();
+    await settle(tester);
+    sign.pause!('night-ferry');
+    await settle(tester);
+    server.breaksAfter = -1;
+    final again = ListeningPhone(
+      server,
+      store: phone.store,
+      sounds: phone.sounds,
+    );
+    again.keeper.carryOn();
+    await settle(tester);
+    expect((await again.keeper.kept.of('night-ferry'))!.paused, isTrue);
+    await again.keeper.resume('night-ferry', metered: false);
+    await settle(tester);
+    expect(await again.keeper.kept.whole('night-ferry'), isNotNull);
+    again.downloads.dispose();
   });
 
   watched('nothing is shown while it waits for Wi-Fi', (
@@ -153,7 +195,7 @@ void main() {
     server.breaksAfter = 3;
     await phone.keep();
     await settle(tester);
-    sign.paused!();
+    sign.ended!();
     await settle(tester);
     final before = sign.raised;
     expect(sign.up, isFalse);

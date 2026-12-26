@@ -2594,7 +2594,12 @@ class ReaderStrings {
   String libraryKeepMobileBody(Object? v1) => _language == 'es' ? "Esta grabación ocupa $v1 y no estás en una red Wi-Fi sin límite." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŕéçöŕđîñĝ îš $v1, åñđ ýöû’ŕé ñöţ öñ ƒŕéé Ŵî-Ƒî. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "This recording is $v1, and you’re not on free Wi-Fi.";
   String get libraryKeepMobileTitle => _language == 'es' ? "¿Usar datos móviles?" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ɱöƀîļé đåţå? ŏñé ţ⟧" : "Use mobile data?";
   String get libraryKeepOnDevice => _language == 'es' ? "Guardar en este dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ öñ ţĥîš đéʋîçé ŏñé ţŵ⟧" : "Keep on this device";
+  String libraryKeepPaused(Object? v1) => _language == 'es' ? "En pausa. Guardado el $v1 %." : kDebugMode && _language == 'en-XA' ? "⟦Þåûšéđ. $v1% îš šåʋéđ. ŏñé ţŵ⟧" : "Paused. $v1% is saved.";
+  String libraryKeepPausedBody(Object? v1) => _language == 'es' ? "El $v1 % de esta grabación está en este dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦$v1% öƒ ţĥîš ŕéçöŕđîñĝ îš öñ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕ⟧" : "$v1% of this recording is on this device.";
+  String get libraryKeepPausedTitle => _language == 'es' ? "La descarga está en pausa" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋîñĝ îš þåûšéđ ŏñé ţ⟧" : "Saving is paused";
   String get libraryKeepRecording => _language == 'es' ? "Guardar la grabación aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ţĥé ŕéçöŕđîñĝ ĥéŕé ŏñé ţŵŏ⟧" : "Keep the recording here";
+  String get libraryKeepResume => _language == 'es' ? "Seguir guardando" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéšûɱé šåʋîñĝ ŏñé⟧" : "Resume saving";
+  String libraryKeepResumePercent(Object? v1) => _language == 'es' ? "Seguir guardando… $v1 %" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéšûɱé šåʋîñĝ… $v1% ŏñé ţ⟧" : "Resume saving… $v1%";
   String get libraryKeepStop => _language == 'es' ? "Dejar de guardar" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ šåʋîñĝ ŏñé⟧" : "Stop saving";
   String get libraryKeepStopBody => _language == 'es' ? "Lo guardado hasta ahora se quita de este dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þåŕţ šåʋéđ šö ƒåŕ îš ŕéɱöʋéđ ƒŕöɱ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "The part saved so far is removed from this device.";
   String get libraryKeepStopTitle => _language == 'es' ? "¿Dejar de guardar esta grabación?" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ šåʋîñĝ ţĥîš ŕéçöŕđîñĝ? ŏñé ţŵŏ⟧" : "Stop saving this recording?";

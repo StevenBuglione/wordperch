@@ -92,6 +92,24 @@ class SoundKeeper extends ChangeNotifier {
     _tell();
   }
 
+  Future<void> pause(String id) async {
+    _stopped.add(id);
+    _forget(id);
+    final one = await kept.pause(id);
+    if (one != null) await carrier?.stop(id);
+    _wake();
+    _tell();
+  }
+
+  Future<void> resume(String id, {required bool metered}) async {
+    final one = await kept.resume(id, metered: metered);
+    if (one == null) return;
+    _stopped.remove(id);
+    _done[id] = await kept.share(one);
+    _tell();
+    carryOn();
+  }
+
   void carryOn() {
     _hurry();
     _wake();
@@ -382,6 +400,7 @@ class SoundKeeper extends ChangeNotifier {
   Future<List<KeptRecording>> _wanted(bool free) async => [
     for (final one in await kept.all())
       if (!_stopped.contains(one.id) &&
+          !one.paused &&
           (!one.whole || one.outdated && free && !_left.contains(one.id)))
         one,
   ];

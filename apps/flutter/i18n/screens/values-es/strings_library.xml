@@ -38,6 +38,11 @@
     <string name="library_keep_stop_title">¿Dejar de guardar esta grabación?</string>
     <string name="library_keep_stop_body">Lo guardado hasta ahora se quita de este dispositivo.</string>
     <string name="library_keep_stop">Dejar de guardar</string>
+    <string name="library_keep_paused">En pausa. Guardado el %1$s %.</string>
+    <string name="library_keep_paused_title">La descarga está en pausa</string>
+    <string name="library_keep_paused_body">El %1$s % de esta grabación está en este dispositivo.</string>
+    <string name="library_keep_resume">Seguir guardando</string>
+    <string name="library_keep_resume_percent">Seguir guardando… %1$s %</string>
     <string name="library_keep_browser">Un navegador no puede guardar grabaciones. Usa la app de WordPerch en un teléfono o una tableta.</string>
     <string name="library_home_offline_heard">Aún puedes leer y escuchar lo guardado en este dispositivo.</string>
     <string name="library_no_books">Aún no hay libros</string>

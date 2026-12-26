@@ -37,6 +37,11 @@
     <string name="library_keep_stop_title">⟦Šţöþ šåʋîñĝ ţĥîš ŕéçöŕđîñĝ? ŏñé ţŵŏ⟧</string>
     <string name="library_keep_stop_body">⟦Ţĥé þåŕţ šåʋéđ šö ƒåŕ îš ŕéɱöʋéđ ƒŕöɱ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="library_keep_stop">⟦Šţöþ šåʋîñĝ ŏñé⟧</string>
+    <string name="library_keep_paused">⟦Þåûšéđ. %1$s% îš šåʋéđ. ŏñé ţŵ⟧</string>
+    <string name="library_keep_paused_title">⟦Šåʋîñĝ îš þåûšéđ ŏñé ţ⟧</string>
+    <string name="library_keep_paused_body">⟦%1$s% öƒ ţĥîš ŕéçöŕđîñĝ îš öñ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="library_keep_resume">⟦Ŕéšûɱé šåʋîñĝ ŏñé⟧</string>
+    <string name="library_keep_resume_percent">⟦Ŕéšûɱé šåʋîñĝ… %1$s% ŏñé ţ⟧</string>
     <string name="library_keep_browser">⟦Å ƀŕöŵšéŕ çåñ’ţ ķééþ ŕéçöŕđîñĝš. Ûšé ţĥé ŴöŕđÞéŕçĥ åþþ öñ å þĥöñé öŕ ţåƀļéţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="library_home_offline_heard">⟦Ýöû çåñ šţîļļ ŕéåđ åñđ ĥéåŕ ŵĥåţ’š šåʋéđ öñ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="library_no_books">⟦Ñö ƀööķš ýéţ ŏñé⟧</string>
