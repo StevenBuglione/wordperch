@@ -22429,6 +22429,7 @@ final class ShelfBook {
     this.year,
     this.status,
     this.words,
+    this.wordsLeft,
     this.rating,
     this.finishedAt,
     this.authors,
@@ -22453,6 +22454,7 @@ final class ShelfBook {
     year: switch (json['year']) { null => null, final v => (v as num).toInt() },
     status: switch (json['status']) { null => null, final v => ShelfBookStatus.fromJson(v) },
     words: switch (json['words']) { null => null, final v => (v as num).toInt() },
+    wordsLeft: switch (json['wordsLeft']) { null => null, final v => (v as num).toInt() },
     rating: switch (json['rating']) { null => null, final v => ShelfBookRating.fromJson(v) },
     finishedAt: switch (json['finishedAt']) { null => null, final v => (v as num).toInt() },
     authors: switch (json['authors']) { null => null, final v => [for (final e in v as List) BookAuthor.fromJson(e as Json)] },
@@ -22476,6 +22478,7 @@ final class ShelfBook {
   final int? year;
   final ShelfBookStatus? status;
   final int? words;
+  final int? wordsLeft;
   final ShelfBookRating? rating;
   final int? finishedAt;
   final List<BookAuthor>? authors;
@@ -22499,6 +22502,7 @@ final class ShelfBook {
     if (year != null) 'year': year!,
     if (status != null) 'status': status!.toJson(),
     if (words != null) 'words': words!,
+    if (wordsLeft != null) 'wordsLeft': wordsLeft!,
     if (rating != null) 'rating': rating!.toJson(),
     if (finishedAt != null) 'finishedAt': finishedAt!,
     if (authors != null) 'authors': [for (final e in authors!) e.toJson()],

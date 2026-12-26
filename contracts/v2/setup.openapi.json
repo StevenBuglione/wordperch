@@ -24067,7 +24067,16 @@
             "enum": ["unread", "reading", "finished"],
             "description": "From reading here, or the reader's progress in Kavita's own reader."
           },
-          "words": {"type": "integer", "description": "Words in the book, as the library counts them.", "minimum": 1},
+          "words": {
+            "type": "integer",
+            "description": "Words in the book, as the library counts them. Counted in the book's own text once the reader has opened it.",
+            "minimum": 1
+          },
+          "wordsLeft": {
+            "type": "integer",
+            "description": "Words after the reader's place, counted in the book's own text. Only for an opened book.",
+            "minimum": 0
+          },
           "rating": {
             "type": "string",
             "enum": ["loved", "liked", "not"],
