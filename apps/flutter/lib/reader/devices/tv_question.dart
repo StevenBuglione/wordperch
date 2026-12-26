@@ -69,7 +69,8 @@ class _TvSign extends StatelessWidget {
 }
 
 class _Connect extends StatefulWidget {
-  const _Connect(this.tv, {
+  const _Connect(
+    this.tv, {
     required this.asks,
     required this.ai,
     required this.byUse,

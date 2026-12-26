@@ -221,7 +221,8 @@ class CouchTalkState extends State<CouchTalk> {
     child: _talk(),
   );
 
-  String? get _problem => chat.error == aiNotOnThisTv && !chat.mayAsk(widget.session.lentAi)
+  String? get _problem =>
+      chat.error == aiNotOnThisTv && !chat.mayAsk(widget.session.lentAi)
       ? null
       : chat.error;
 

@@ -17,7 +17,7 @@ const TVS: [(&str, &str, i64); 4] = [
 fn home() -> (tempfile::TempDir, Store, wordperch_crypto::tink::Aead) {
     let (dir, store) = store();
     let (aead, entry) = recorded_kavita_key();
-    assert!(!field(entry.get("context").unwrap(), "connection").is_empty());
+    assert_ne!(field(entry.get("context").unwrap(), "connection"), "");
     seed_kavita_readers(&store, &aead, &entry);
     store
         .write(|tx| {

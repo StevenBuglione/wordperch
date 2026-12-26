@@ -93,6 +93,15 @@ impl World {
         self.posts(&tv(device), &path, asked).await
     }
 
+    async fn paid_refusal(&self, thread: &str) -> String {
+        let before = self.requests();
+        let sent = self.asks_paid(ANNS, thread).await;
+        assert_eq!(sent.0, 200, "{}", sent.1);
+        let answer = self.answered(ANN, thread).await;
+        assert_eq!(self.requests(), before, "nothing was spent");
+        answer["parts"][0]["code"].as_str().unwrap_or_default().to_owned()
+    }
+
     fn own_ai(&self, device: &str) -> i64 {
         let asked = "SELECT own_ai FROM display_device WHERE id=?";
         self.db.query_row(asked, [device], |row| row.get(0)).unwrap()
@@ -246,8 +255,7 @@ async fn a_tv_on_plans_only_answers_with_the_plan_and_refuses_what_costs_money()
     let world = World::new();
     world.seated(ANN, ANNS, 2);
     let thread = world.starts(ANNS).await;
-    let refused = world.asks_paid(ANNS, &thread).await;
-    assert_eq!(code(&refused), COSTS, "{}", refused.1);
+    assert_eq!(world.paid_refusal(&thread).await, "tv_ai_by_use_off");
     let ask = json!({"question": "Who is Mara?", "choice": "account:paid"});
     let refused = world.posts(&tv(ANNS), &format!("display/books/{BOOK}/ask"), ask).await;
     assert_eq!(code(&refused), COSTS, "{}", refused.1);
@@ -287,7 +295,7 @@ async fn turning_the_second_switch_off_stops_only_the_answer_that_costs_money() 
         assert_eq!(world.chooses(ANNS, json!({"on": true, "byUse": false})).await, 204);
         if paid {
             world.answered(ANN, &thread).await;
-            assert_eq!(code(&world.asks_paid(ANNS, &thread).await), COSTS);
+            assert_eq!(world.paid_refusal(&thread).await, "tv_ai_by_use_off");
             continue;
         }
         let live = world.get(ANN, &format!("me/ai/threads/{thread}")).await;

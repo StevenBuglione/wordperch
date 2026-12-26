@@ -27,7 +27,10 @@ class CouchAiOff extends StatelessWidget {
           text(words.tvAiOff, CouchText.body, bold: true, height: 1.4),
           text(
             byUse ? words.tvByUseOffHow : words.tvAiOffHow,
-            CouchText.small, color: muted, height: 1.4),
+            CouchText.small,
+            color: muted,
+            height: 1.4,
+          ),
         ],
       ),
       focusNode: focusNode,
