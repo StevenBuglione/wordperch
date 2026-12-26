@@ -24,7 +24,7 @@ pub(in crate::api) enum Watch {
     Picture {
         display: bool,
         work: String,
-        kind: PictureKind,
+        kind: Option<PictureKind>,
     },
     Watched {
         display: bool,
@@ -63,7 +63,8 @@ pub(super) fn route(method: &Method, rest: &str, display: bool) -> Option<Watch>
         (&Method::PUT, "watched") => Some(Watch::Watched { display, work }),
         (&Method::PUT, "off-tv") if !display => Some(Watch::OffTv(work)),
         (&Method::GET, picture) => {
-            let kind = wire::picture_kind(picture.strip_prefix("artwork/")?)?;
+            let named = segment(picture.strip_prefix("artwork/")?)?;
+            let kind = wire::picture_kind(&named);
             Some(Watch::Picture { display, work, kind })
         }
         _ => None,

@@ -18711,7 +18711,10 @@
         "additionalProperties": false,
         "required": ["mode"],
         "properties": {
-          "mode": {"type": "string", "description": "home, pages, focus or listen."},
+          "mode": {
+            "type": "string",
+            "description": "home, pages, focus, listen or film. Send film only when DisplayWaiting.takes lists it, and film with it."
+          },
           "bookId": {"type": ["string", "null"]},
           "editionId": {"type": ["string", "null"]},
           "title": {"type": ["string", "null"]},
@@ -18745,6 +18748,10 @@
           "handoff": {
             "oneOf": [{"$ref": "#/components/schemas/RemoteHandoff"}, {"type": "null"}],
             "description": "What the reader chose on the TV to go on with on the phone. Send it only when DisplayWaiting.takes lists handoff."
+          },
+          "film": {
+            "oneOf": [{"$ref": "#/components/schemas/RemoteFilm"}, {"type": "null"}],
+            "description": "The film on screen, while mode is film."
           }
         }
       },
@@ -18760,7 +18767,7 @@
           "takes": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "What this server takes in DisplayStateInput beyond the first version: showing and handoff."
+            "description": "What this server takes in DisplayStateInput beyond the first version: showing, handoff and film."
           },
           "changed": {
             "type": "string",
@@ -22710,7 +22717,7 @@
         "properties": {
           "action": {
             "type": "string",
-            "description": "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off). A TV that lists the skill in its state also takes open:<book id>:<pages, focus or listen>, back, forward, bookmark:<on or off>, settle (save the place now and pause), speed:<number>, mode:<pages, focus or listen>, chapter:<section, from 0>, place:<offset>:<href>, size:<up or down>, and text:<field id>:<all its text> or submit:<field id> for the text field it shows, show:<conversation id, or none> for the newest answer of a conversation, hear:<on or off> while the phone listens to the reader, key:<up, down, left, right, ok, hold, back or home> as its remote, card:<JSON with a title, a body and maybe a note> for a small card beside the words, uncard to take it away while it stands there, and took:<handoff id> once the phone has opened what the TV handed over (409 display_cannot or display_field_closed otherwise). A page turn or key waits 3 seconds at most, a book 30 and the rest 10."
+            "description": "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off). While a TV plays a film, pause and play act on the film. A TV that lists the skill in its state also takes open:<book id>:<pages, focus or listen>, back, forward, bookmark:<on or off>, settle (save the place now and pause), speed:<number>, mode:<pages, focus or listen>, chapter:<section, from 0>, place:<offset>:<href>, size:<up or down>, and text:<field id>:<all its text> or submit:<field id> for the text field it shows, show:<conversation id, or none> for the newest answer of a conversation, hear:<on or off> while the phone listens to the reader, key:<up, down, left, right, ok, hold, back or home> as its remote, card:<JSON with a title, a body and maybe a note> for a small card beside the words, uncard to take it away while it stands there, watch:<work id> to play that film or episode from the reader's place, seek:<seconds> to go to a place in the film, sound:<track id> and subtitles:<track id, or off> to choose from what the film has, and took:<handoff id> once the phone has opened what the TV handed over (409 display_cannot or display_field_closed otherwise). A page turn or key waits 3 seconds at most, a book or film 30 and the rest 10."
           }
         }
       },
@@ -22725,6 +22732,33 @@
           },
           "label": {"type": "string"},
           "text": {"type": "string", "description": "What the field holds now."}
+        }
+      },
+      "RemoteFilm": {
+        "type": "object",
+        "required": ["work", "title", "positionMs"],
+        "properties": {
+          "work": {"type": "string", "description": "The film or episode, as VideoCard names it."},
+          "title": {"type": "string"},
+          "series": {"type": ["string", "null"], "description": "The series an episode belongs to."},
+          "trailer": {"type": "boolean", "description": "Whether it is the trailer."},
+          "positionMs": {
+            "type": "integer",
+            "description": "The place on screen when the TV said it. It moves on while playing is true."
+          },
+          "durationMs": {"type": ["integer", "null"]},
+          "sounds": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/RemoteTrack"},
+            "description": "The sound to choose from, 24 at most."
+          },
+          "subtitles": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/RemoteTrack"},
+            "description": "The subtitles to choose from, 24 at most."
+          },
+          "sound": {"type": ["string", "null"], "description": "The sound that plays."},
+          "subtitle": {"type": ["string", "null"], "description": "The subtitles on screen. Absent when they are off."}
         }
       },
       "RemoteHandoff": {
@@ -22805,6 +22839,10 @@
             "oneOf": [{"$ref": "#/components/schemas/RemoteHandoff"}, {"type": "null"}],
             "description": "What the TV asks the phone to open."
           },
+          "film": {
+            "oneOf": [{"$ref": "#/components/schemas/RemoteFilm"}, {"type": "null"}],
+            "description": "The film the TV plays, while mode is film."
+          },
           "passage": {"type": ["string", "null"]},
           "passageStart": {"type": ["integer", "null"]},
           "passageEnd": {"type": ["integer", "null"]},
@@ -22821,6 +22859,18 @@
             "type": "string",
             "description": "Where this reader's changes stand. Read an open page again when it differs from the last one. Send it back as known to be answered as soon as it changes."
           }
+        }
+      },
+      "RemoteTrack": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the track while the film is open: letters, digits and hyphens, 40 at most."
+          },
+          "name": {"type": ["string", "null"]},
+          "language": {"type": ["string", "null"]}
         }
       },
       "RestoreStatus": {

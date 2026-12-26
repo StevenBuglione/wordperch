@@ -23,6 +23,7 @@ import 'film_desk.dart';
 import 'open.dart';
 import 'phone_cards.dart';
 import 'picture.dart';
+import 'plays_on_tv.dart';
 import 'scene_card.dart';
 import 'words.dart';
 
@@ -158,6 +159,15 @@ class _PhoneFilmState extends State<PhoneFilm> {
       clipBehavior: Clip.none,
       children: [
         _Top(films, found, child: _heading(context, found)),
+        PlaysOnTv(
+          session,
+          widget.book,
+          of: {
+            found.card.work,
+            for (final season in found.seasons)
+              for (final one in season.episodes) one.work,
+          },
+        ),
         _about(context, found),
         gap(34),
         if (series) ...[_episodes(context, found), gap(38)],
@@ -198,7 +208,7 @@ class _PhoneFilmState extends State<PhoneFilm> {
             header: true,
             child: text(
               found.card.title,
-              largeText(context) ? 30 : 38,
+              largeText(context) ? PhoneText.title.size : PhoneText.page.size,
               weight: FontWeight.w700,
               tracking: -1.3,
               height: 1.08,
@@ -260,7 +270,7 @@ class _PhoneFilmState extends State<PhoneFilm> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (found.summary case final about?)
-                text(about, 16, height: 1.42, tracking: -.2),
+                text(about, PhoneText.body.size, height: 1.42, tracking: -.2),
               if (stopped case final line?) ...[
                 gap(12),
                 text(line, PhoneText.note.size, color: quiet(context)),
@@ -349,9 +359,9 @@ class _PhoneFilmState extends State<PhoneFilm> {
           scenes,
           i,
           now: false,
-          number: 38,
-          title: 14,
-          note: 12,
+          number: PhoneText.page.size,
+          title: PhoneText.second.size,
+          note: PhoneText.note.size,
           edge: 12,
         ),
       ),
@@ -560,7 +570,7 @@ class _BookOfFilm extends StatelessWidget {
           children: [
             text(
               book.title,
-              18,
+              PhoneText.body.size,
               weight: FontWeight.w600,
               tracking: -.3,
               lines: 3,

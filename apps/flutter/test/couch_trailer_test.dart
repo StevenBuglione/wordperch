@@ -131,8 +131,12 @@ Map<String, Object> _replies({
         },
     for (final id in films)
       'POST display/me/video/works/film-$id/play': {
+        'play': 'play-$id',
         'address': 'api/v2/play/main?ticket=t$id',
         'mediaType': 'video/mp4',
+        'startMs': 0,
+        'reportEverySeconds': 10,
+        'marks': <Object>[],
       },
   };
 }

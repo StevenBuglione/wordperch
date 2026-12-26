@@ -70,6 +70,9 @@ pub fn skill(action: &str) -> Option<&'static str> {
         ("key", Some(key)) => KEYS.contains(&key).then_some("key"),
         ("card", Some(card)) => (1..=LONGEST_TEXT).contains(&utf16::utf16_len(card)).then_some("card"),
         ("uncard", None) => Some("uncard"),
+        ("watch", Some(work)) => marked(work).then_some("watch"),
+        ("seek", Some(seconds)) => number(seconds, 0..=1_000_000).then_some("seek"),
+        ("sound" | "subtitles", Some(track)) => field(track).then_some("tracks"),
         ("took", Some(id)) => field(id).then_some("handoff"),
         ("place", Some(place)) => place
             .split_once(':')
@@ -87,13 +90,13 @@ pub fn skill(action: &str) -> Option<&'static str> {
 }
 
 pub(super) fn anywhere(action: &str) -> bool {
-    opens(action).is_some() || matches!(skill(action), Some("text" | "show" | "key" | "handoff"))
+    opens(action).is_some() || matches!(skill(action), Some("text" | "show" | "key" | "handoff" | "watch"))
 }
 
 fn keeps(action: &str) -> i64 {
     if TURNS.contains(&action) || action.starts_with("key:") {
         TURN_SECONDS
-    } else if opens(action).is_some() {
+    } else if opens(action).is_some() || action.starts_with("watch:") {
         OPEN_SECONDS
     } else {
         CHANGE_SECONDS
@@ -212,6 +215,10 @@ mod tests {
             ("took:note-1", "handoff"),
             ("card:{\"title\":\"harbour\"}", "card"),
             ("uncard", "uncard"),
+            ("watch:a1b2c3", "watch"),
+            ("seek:3840", "seek"),
+            ("sound:1-0", "tracks"),
+            ("subtitles:off", "tracks"),
         ] {
             assert!(!action.starts_with("show") || anywhere(action));
             assert_eq!(skill(action), Some(needs), "{action}");
@@ -239,6 +246,12 @@ mod tests {
             "took:a b",
             "card:",
             "uncard:now",
+            "watch:",
+            "watch:a b",
+            "seek:-1",
+            "seek:soon",
+            "sound:",
+            "subtitles:a b",
             &format!("card:{}", "x".repeat(2_001)),
             &long,
         ] {
@@ -253,5 +266,7 @@ mod tests {
         assert_eq!(keeps("key:down"), 3);
         assert_eq!(keeps("mode:focus"), 10);
         assert_eq!(keeps(&format!("open:{BOOK}:focus")), 30);
+        assert_eq!(keeps("watch:a1b2c3"), 30);
+        assert_eq!(keeps("seek:3840"), 10);
     }
 }

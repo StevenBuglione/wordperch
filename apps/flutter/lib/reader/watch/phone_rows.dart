@@ -14,6 +14,7 @@ import 'open.dart';
 import 'phone_cards.dart';
 import 'phone_shelf.dart';
 import 'picture.dart';
+import 'plays_on_tv.dart';
 import 'with_films.dart';
 
 class PhoneWatching extends StatelessWidget {
@@ -26,8 +27,9 @@ class PhoneWatching extends StatelessWidget {
   @override
   Widget build(BuildContext context) => WithFilms(session.films, (context) {
     final going = session.films.going;
-    if (going.isEmpty) return const SizedBox.shrink();
-    return Padding(
+    final tv = PlaysOnTv(session, book);
+    if (going.isEmpty) return tv;
+    final row = Padding(
       padding: const EdgeInsets.only(top: 46),
       child: PhoneLane(
         context.words.watchContinue,
@@ -43,6 +45,10 @@ class PhoneWatching extends StatelessWidget {
               unawaited(showFilmMenu(cell, session, going[i], book)),
         ),
       ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [tv, row],
     );
   });
 }

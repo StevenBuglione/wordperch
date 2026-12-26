@@ -18,6 +18,7 @@ import 'reading_session.dart';
 import 'remote/card.dart';
 import 'tv_controls.dart';
 import 'tv_typing.dart';
+import 'watch/film_on_tv.dart';
 
 const _ways = {
   'pages': ReadingWay.page,
@@ -55,6 +56,8 @@ class TvLink {
     TvTyping? typing,
     this.shows = false,
     this.goHome,
+    this.films,
+    this.watch,
     DeviceScreen? screen,
   }) : typing = typing ?? TvTyping(),
        _screen = screen ?? DeviceScreen();
@@ -69,10 +72,13 @@ class TvLink {
   final TvTyping typing;
   final bool shows;
   final VoidCallback? goHome;
+  final ValueListenable<FilmOnTv?>? films;
+  final Future<void> Function(String work)? watch;
   final DeviceScreen _screen;
   late final guest = TvGuest(controls, phoneNear: _phoneNear);
   final phone = ValueNotifier(false);
   final _clock = Stopwatch()..start();
+  FilmOnTv? _film;
   final _done = <String>{};
   ReadingSession? current;
   bool Function()? visible;
@@ -95,6 +101,7 @@ class TvLink {
     if (!api.isDisplay || _started) return;
     _started = true;
     controls.addListener(_opened);
+    films?.addListener(_filmed);
     typing
       ..start()
       ..addListener(_changed);
@@ -121,8 +128,10 @@ class TvLink {
     _soon?.cancel();
     _later?.cancel();
     _heard?.removeListener(_changed);
+    _film?.watching.removeListener(_changed);
     if (_started) {
       controls.removeListener(_opened);
+      films?.removeListener(_filmed);
       typing.removeListener(_changed);
     }
     guest
@@ -180,6 +189,12 @@ class TvLink {
     _changed();
   }
 
+  void _filmed() {
+    _film?.watching.removeListener(_changed);
+    _film = films?.value?..watching.addListener(_changed);
+    _changed();
+  }
+
   void _changed() {
     if (_closed || _away) return;
     _soon ??= Timer(_gather, () {
@@ -198,11 +213,30 @@ class TvLink {
         if (defaultTargetPlatform == TargetPlatform.android) 'key',
       ],
       if (guest.handoff != null) 'handoff',
+      if (watch != null && _takes.contains('film')) 'watch',
     ];
     final typed = field == null
         ? null
         : wire.RemoteField(id: field.id, label: field.label, text: field.text);
-    final now = controls.value?.now;
+    final film = _takes.contains('film') ? _film : null;
+    if (film?.told case final told?) {
+      return wire.DisplayStateInput(
+        mode: 'film',
+        playing: film!.plays,
+        saved: film.watching.kept,
+        can: [
+          ...can,
+          'settle',
+          if (!told.trailer!) ...['back', 'forward', 'seek'],
+          if (told.sounds!.length > 1 || told.subtitles!.isNotEmpty) 'tracks',
+        ],
+        field: typed,
+        showing: guest.showing,
+        handoff: guest.handoff,
+        film: told,
+      );
+    }
+    final now = _film == null ? controls.value?.now : null;
     if (now == null) {
       return wire.DisplayStateInput(
         mode: 'home',
@@ -286,13 +320,25 @@ class TvLink {
     return now.keys
         .followedBy(before.keys)
         .where((key) => !drifts.contains(key))
-        .every((key) => '${before[key]}' == '${now[key]}');
+        .every((key) => _still(before[key]) == _still(now[key]));
+  }
+
+  static String _still(Object? value) =>
+      value is Map ? '${{...value}..remove('positionMs')}' : '$value';
+
+  bool _leapt(wire.DisplayStateInput next) {
+    final before = _told?.film, now = next.film;
+    if (before == null || now == null) return false;
+    final gone = (_clock.elapsed - _toldAt).inMilliseconds;
+    return (now.positionMs - before.positionMs - gone).abs() > 1500;
   }
 
   Duration _due(wire.DisplayStateInput next) {
     final told = _told?.toJson();
     if (told == null) return Duration.zero;
-    if (!_onlyDrifted(told, next.toJson())) return Duration.zero;
+    if (_leapt(next) || !_onlyDrifted(told, next.toJson())) {
+      return Duration.zero;
+    }
     final rest = _toldAt + _drift - _clock.elapsed;
     return rest.isNegative ? Duration.zero : rest;
   }
@@ -434,6 +480,9 @@ class TvLink {
           final split = rest.indexOf(':');
           final id = split < 0 ? rest : rest.substring(0, split);
           await _open(id, split < 0 ? null : _ways[rest.substring(split + 1)]);
+        case 'watch':
+          guest.leave(goOn: false);
+          await watch?.call(rest);
         case 'text':
           final split = rest.indexOf(':');
           typing.write(rest.substring(0, split), rest.substring(split + 1));
@@ -463,6 +512,10 @@ class TvLink {
   }
 
   Future<void> _settle() async {
+    if (_film case final film?) {
+      await film.does('settle', '');
+      return tell(anyway: true);
+    }
     final here = controls.value;
     if (here == null) return;
     here.pause();
@@ -477,6 +530,7 @@ class TvLink {
       if (word == 'pause') return guest.stayPaused();
       guest.leave();
     }
+    if (_film case final film?) return film.does(word, rest);
     final here = controls.value;
     if (here == null) return;
     final asking = here.r.openOver.asking.value;

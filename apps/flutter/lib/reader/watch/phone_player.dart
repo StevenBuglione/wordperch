@@ -4,20 +4,22 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/films.dart';
+import '../../data/remote.dart';
 import '../../data/watching.dart';
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
 import '../../ui/phone_transport.dart';
-import '../../ui/reader_slider.dart';
 import '../../ui/symbol_view.dart';
-import '../../ui/wp_glyph.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import 'film_screen.dart';
 import 'next_card.dart';
+import 'play_on_tv.dart';
+import 'round_key.dart';
+import 'seek_line.dart';
 import 'words.dart';
 
 class PhonePlayer extends StatefulWidget {
@@ -45,7 +47,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
   final _node = FocusNode(debugLabel: 'the film');
   bool _shown = true;
   Timer? _rest;
-  double? _drag;
+  bool _held = false;
 
   static const _patience = Duration(seconds: 4);
   static const _soft = Color(0xccffffff);
@@ -97,7 +99,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     _rest?.cancel();
     _rest = Timer(_patience, () {
       if (!mounted || !_shown || !watching.playing) return;
-      if (_drag != null ||
+      if (_held ||
           ModalRoute.of(context)?.isCurrent != true ||
           MediaQuery.accessibleNavigationOf(context)) {
         return _wait();
@@ -108,6 +110,14 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
 
   void _leave() {
     if (ModalRoute.of(context)?.isCurrent ?? false) Navigator.pop(context);
+  }
+
+  Future<void> _onTv(RemoteNow tv) async {
+    final card = watching.card ?? widget.card;
+    await watching.pause();
+    if (!mounted) return;
+    final went = await playOnTv(context, widget.session, tv, card);
+    if (went && mounted) _leave();
   }
 
   void _tap() {
@@ -179,7 +189,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     final close = Positioned(
       top: top,
       left: side,
-      child: _Round(context.words.commonClose, Icons.close, _leave),
+      child: RoundKey(context.words.commonClose, Icons.close, _leave),
     );
     if (state == FilmState.failed) {
       return [FilmStops(watching.trouble, 17), close];
@@ -228,6 +238,12 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
                 ),
                 Center(child: _transport(context, state, wide)),
                 close,
+                if (!watching.trailer)
+                  Positioned(
+                    top: top,
+                    right: wide ? edge.right + 20 : 16,
+                    child: PlayOnTvKey(widget.session, _onTv),
+                  ),
                 Positioned(
                   left: side,
                   right: wide ? edge.right + 20 : 16,
@@ -246,7 +262,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     final words = context.words;
     final big = wide ? 80.0 : 74.0;
     final playing = state == FilmState.playing || state == FilmState.waiting;
-    Widget step(String name, WpSymbol symbol, int by) => _Round(
+    Widget step(String name, WpSymbol symbol, int by) => RoundKey(
       name,
       null,
       () => _does(() => watching.step(by)),
@@ -315,7 +331,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
             ),
             if (sounds.length > 1)
               Builder(
-                builder: (anchor) => _Round(
+                builder: (anchor) => RoundKey(
                   words.watchSound,
                   Icons.volume_up_outlined,
                   () => unawaited(_sound(anchor)),
@@ -324,7 +340,14 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
           ],
         ),
         gap(8),
-        BesideGlass(_line(context)),
+        BesideGlass(
+          SeekLine(
+            watching.at,
+            watching.length,
+            (to) => _does(() => watching.goTo(to)),
+            holds: (held) => _held = held,
+          ),
+        ),
       ],
     );
   }
@@ -341,91 +364,11 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
           GlassMenuItem(
             one.id,
             names[i],
-            one.id == player.sound ? Icons.check : null,
+            Icons.volume_up_outlined,
+            checked: one.id == player.sound,
           ),
       ],
     );
     if (chosen != null) await player.chooseSound(chosen);
   }
-
-  Widget _line(BuildContext context) {
-    final whole = watching.length ?? Duration.zero;
-    final share = _drag ?? watching.share;
-    final at = _drag == null ? watching.at : whole * share;
-    final left = whole - at;
-    final said = pauseClock(at);
-    return Column(
-      children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 6,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
-          ),
-          child: Semantics(
-            label: context.words.watchPlace,
-            child: ReaderSlider(
-              value: share,
-              activeColor: Colors.white,
-              inactiveColor: Colors.white.withValues(alpha: .3),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              semanticFormatterCallback: (value) => pauseClock(whole * value),
-              onChanged: (value) => setState(() => _drag = value),
-              onChangeEnd: (value) {
-                setState(() => _drag = null);
-                _does(() => watching.goTo(whole * value));
-              },
-            ),
-          ),
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            text(said, 13, color: _soft, lines: 1),
-            if (whole > Duration.zero)
-              text(
-                '-${pauseClock(left.isNegative ? Duration.zero : left)}',
-                13,
-                color: _soft,
-                lines: 1,
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _Round extends StatelessWidget {
-  const _Round(
-    this.name,
-    this.icon,
-    this.run, {
-    this.symbol,
-    this.side = 44,
-    this.mark = 22,
-  });
-  final String name;
-  final IconData? icon;
-  final WpSymbol? symbol;
-  final VoidCallback run;
-  final double side, mark;
-
-  @override
-  Widget build(BuildContext context) => GlassSurface(
-    overArtwork: true,
-    child: Press(
-      name,
-      run,
-      SizedBox.square(
-        dimension: side,
-        child: Center(
-          child: symbol == null
-              ? WpGlyph(icon, size: mark, color: Colors.white)
-              : SymbolView(symbol!, size: mark, color: Colors.white),
-        ),
-      ),
-      radius: side / 2,
-    ),
-  );
 }

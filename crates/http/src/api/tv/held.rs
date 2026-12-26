@@ -7,7 +7,8 @@ use rusqlite::Connection;
 use tokio::time::Instant;
 use wordperch_accounts_api::display::Display as _;
 use wordperch_contract::types::{
-    DisplayPhone, DisplayStateInput, DisplayWaiting, RemoteCommand, RemoteHandoff, RemoteScreen, RemoteScreens,
+    DisplayPhone, DisplayStateInput, DisplayWaiting, RemoteCommand, RemoteFilm, RemoteHandoff, RemoteScreen,
+    RemoteScreens, RemoteTrack,
 };
 use wordperch_reading_api::remote::{Now, Remote as _, Report, Request};
 use wordperch_store::Error;
@@ -26,7 +27,8 @@ const TV_WAITS: u64 = 15;
 const PHONE_WAITS: u64 = 25;
 const STATE_BYTES: usize = 16_384;
 const LAPSES: i64 = 21;
-const TAKES: [&str; 3] = ["showing", "handoff", "card"];
+const MOST_TRACKS: usize = 24;
+const TAKES: [&str; 4] = ["showing", "handoff", "card", "film"];
 const HANDED: [&str; 6] = ["note", "draft", "chat", "list", "source", "problem"];
 const AIMED: [&str; 3] = ["note", "draft", "chat"];
 
@@ -148,6 +150,25 @@ fn handed(handoff: &RemoteHandoff) -> bool {
         && (handoff.target.is_none() || AIMED.contains(&handoff.kind.as_str()))
 }
 
+fn tracks(all: &[RemoteTrack]) -> bool {
+    let short = |text: &Option<String>| text.as_ref().is_none_or(|text| text.len() <= 400);
+    all.len() <= MOST_TRACKS
+        && all
+            .iter()
+            .all(|one| named(&one.id) && short(&one.name) && short(&one.language))
+}
+
+fn filmed(film: &RemoteFilm) -> bool {
+    marked(&film.work)
+        && film.title.len() <= 2_000
+        && film.series.as_ref().is_none_or(|series| series.len() <= 2_000)
+        && film.position_ms >= 0
+        && film.duration_ms.is_none_or(|length| length >= 0)
+        && tracks(&film.sounds)
+        && tracks(&film.subtitles)
+        && [&film.sound, &film.subtitle].into_iter().flatten().all(|id| named(id))
+}
+
 fn small(state: &DisplayStateInput) -> bool {
     let fits = |text: &Option<String>, most: usize| text.as_deref().is_none_or(|text| text.len() <= most);
     let field = state
@@ -157,6 +178,8 @@ fn small(state: &DisplayStateInput) -> bool {
     field
         && state.showing.as_deref().is_none_or(marked)
         && state.handoff.as_ref().is_none_or(handed)
+        && state.film.is_some() == (state.mode == "film")
+        && state.film.as_ref().is_none_or(filmed)
         && fits(&state.title, 2_000)
         && fits(&state.chapter, 2_000)
         && state.can.len() <= 24
@@ -281,6 +304,7 @@ fn screen(now: Now, state: Option<Arc<DisplayStateInput>>) -> RemoteScreen {
         field: state.and_then(|s| s.field.clone()),
         showing: state.and_then(|s| s.showing.clone()),
         handoff: state.and_then(|s| s.handoff.clone()),
+        film: state.and_then(|s| s.film.clone()),
         passage: now.passage.filter(|_| shown),
         passage_start: now.passage_start.filter(|_| shown).map(i64::from),
         passage_end: now.passage_end.filter(|_| shown).map(i64::from),

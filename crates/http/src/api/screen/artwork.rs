@@ -95,9 +95,10 @@ pub(super) async fn picture<S: Services>(
     parts: &Parts,
     display: bool,
     work: String,
-    kind: PictureKind,
+    kind: Option<PictureKind>,
 ) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
+    let kind = kind.ok_or_else(not_found)?;
     let width = width(parts).ok_or_else(invalid)?;
     let watcher = Watcher::of(api, &reader, display).await?;
     let asked = watcher.clone();

@@ -8927,6 +8927,18 @@
     "en": "Stopped on %1$s · %2$s",
     "es": "Se detuvo en %1$s · %2$s"
   },
+  "watchPlayingOn": {
+    "en": "Playing on %1$s",
+    "es": "Se ve en %1$s"
+  },
+  "watchPlayOn": {
+    "en": "Play on %1$s",
+    "es": "Ver en %1$s"
+  },
+  "watchPlayOnTv": {
+    "en": "Play on a TV",
+    "es": "Ver en una TV"
+  },
   "watchHere": {
     "en": "Watch here",
     "es": "Ver aquí"

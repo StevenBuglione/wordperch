@@ -7280,7 +7280,10 @@ class ReaderStrings {
   String get watchOneSeason => _language == 'es' ? "1 temporada" : kDebugMode && _language == 'en-XA' ? "⟦1 šéåšöñ ŏñ⟧" : "1 season";
   String get watchPlace => _language == 'es' ? "Punto de la película" : kDebugMode && _language == 'en-XA' ? "⟦Þļåçé îñ ţĥé ƒîļɱ ŏñé ţ⟧" : "Place in the film";
   String get watchPlayNow => _language == 'es' ? "Ver ahora" : kDebugMode && _language == 'en-XA' ? "⟦Þļåý Ñöŵ ŏñ⟧" : "Play Now";
+  String watchPlayOn(Object? v1) => _language == 'es' ? "Ver en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þļåý öñ $v1 ŏñ⟧" : "Play on $v1";
+  String get watchPlayOnTv => _language == 'es' ? "Ver en una TV" : kDebugMode && _language == 'en-XA' ? "⟦Þļåý öñ å ŢṼ ŏñé⟧" : "Play on a TV";
   String watchPlayWhich(Object? v1) => _language == 'es' ? "Ver $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þļåý $v1 ŏñ⟧" : "Play $v1";
+  String watchPlayingOn(Object? v1) => _language == 'es' ? "Se ve en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þļåýîñĝ öñ $v1 ŏñé⟧" : "Playing on $v1";
   String get watchReadAll => _language == 'es' ? "Ya lo leíste" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ʋé ŕéåđ îţ ŏñé⟧" : "You’ve read it";
   String watchReadPlace(Object? v1, Object? v2) => _language == 'es' ? "Vas por el capítulo $v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé îñ çĥåþţéŕ $v1 öƒ $v2 ŏñé ţŵŏ⟧" : "You’re in chapter $v1 of $v2";
   String watchResumeWhich(Object? v1) => _language == 'es' ? "Reanudar $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéšûɱé $v1 ŏñ⟧" : "Resume $v1";

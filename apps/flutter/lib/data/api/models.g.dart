@@ -9902,6 +9902,7 @@ final class DisplayStateInput {
     this.field,
     this.showing,
     this.handoff,
+    this.film,
   });
 
   factory DisplayStateInput.fromJson(Json json) => DisplayStateInput(
@@ -9924,6 +9925,7 @@ final class DisplayStateInput {
     field: switch (json['field']) { null => null, final v => RemoteField.fromJson(v as Json) },
     showing: switch (json['showing']) { null => null, final v => v as String },
     handoff: switch (json['handoff']) { null => null, final v => RemoteHandoff.fromJson(v as Json) },
+    film: switch (json['film']) { null => null, final v => RemoteFilm.fromJson(v as Json) },
   );
 
   final String mode;
@@ -9945,6 +9947,7 @@ final class DisplayStateInput {
   final RemoteField? field;
   final String? showing;
   final RemoteHandoff? handoff;
+  final RemoteFilm? film;
 
   Json toJson() => {
     'mode': mode,
@@ -9966,6 +9969,7 @@ final class DisplayStateInput {
     if (field != null) 'field': field!.toJson(),
     if (showing != null) 'showing': showing!,
     if (handoff != null) 'handoff': handoff!.toJson(),
+    if (film != null) 'film': film!.toJson(),
   };
 }
 
@@ -19487,6 +19491,58 @@ final class RemoteField {
   };
 }
 
+final class RemoteFilm {
+  const RemoteFilm({
+    required this.work,
+    required this.title,
+    this.series,
+    this.trailer,
+    required this.positionMs,
+    this.durationMs,
+    this.sounds,
+    this.subtitles,
+    this.sound,
+    this.subtitle,
+  });
+
+  factory RemoteFilm.fromJson(Json json) => RemoteFilm(
+    work: switch (json['work']) { final v? => v as String, _ => throw const FormatException('work') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    series: switch (json['series']) { null => null, final v => v as String },
+    trailer: switch (json['trailer']) { null => null, final v => v as bool },
+    positionMs: switch (json['positionMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('positionMs') },
+    durationMs: switch (json['durationMs']) { null => null, final v => (v as num).toInt() },
+    sounds: switch (json['sounds']) { null => null, final v => [for (final e in v as List) RemoteTrack.fromJson(e as Json)] },
+    subtitles: switch (json['subtitles']) { null => null, final v => [for (final e in v as List) RemoteTrack.fromJson(e as Json)] },
+    sound: switch (json['sound']) { null => null, final v => v as String },
+    subtitle: switch (json['subtitle']) { null => null, final v => v as String },
+  );
+
+  final String work;
+  final String title;
+  final String? series;
+  final bool? trailer;
+  final int positionMs;
+  final int? durationMs;
+  final List<RemoteTrack>? sounds;
+  final List<RemoteTrack>? subtitles;
+  final String? sound;
+  final String? subtitle;
+
+  Json toJson() => {
+    'work': work,
+    'title': title,
+    if (series != null) 'series': series!,
+    if (trailer != null) 'trailer': trailer!,
+    'positionMs': positionMs,
+    if (durationMs != null) 'durationMs': durationMs!,
+    if (sounds != null) 'sounds': [for (final e in sounds!) e.toJson()],
+    if (subtitles != null) 'subtitles': [for (final e in subtitles!) e.toJson()],
+    if (sound != null) 'sound': sound!,
+    if (subtitle != null) 'subtitle': subtitle!,
+  };
+}
+
 final class RemoteHandoff {
   const RemoteHandoff({
     required this.id,
@@ -19615,6 +19671,7 @@ final class RemoteScreen {
     this.field,
     this.showing,
     this.handoff,
+    this.film,
     this.passage,
     this.passageStart,
     this.passageEnd,
@@ -19644,6 +19701,7 @@ final class RemoteScreen {
     field: switch (json['field']) { null => null, final v => RemoteField.fromJson(v as Json) },
     showing: switch (json['showing']) { null => null, final v => v as String },
     handoff: switch (json['handoff']) { null => null, final v => RemoteHandoff.fromJson(v as Json) },
+    film: switch (json['film']) { null => null, final v => RemoteFilm.fromJson(v as Json) },
     passage: switch (json['passage']) { null => null, final v => v as String },
     passageStart: switch (json['passageStart']) { null => null, final v => (v as num).toInt() },
     passageEnd: switch (json['passageEnd']) { null => null, final v => (v as num).toInt() },
@@ -19672,6 +19730,7 @@ final class RemoteScreen {
   final RemoteField? field;
   final String? showing;
   final RemoteHandoff? handoff;
+  final RemoteFilm? film;
   final String? passage;
   final int? passageStart;
   final int? passageEnd;
@@ -19700,6 +19759,7 @@ final class RemoteScreen {
     if (field != null) 'field': field!.toJson(),
     if (showing != null) 'showing': showing!,
     if (handoff != null) 'handoff': handoff!.toJson(),
+    if (film != null) 'film': film!.toJson(),
     if (passage != null) 'passage': passage!,
     if (passageStart != null) 'passageStart': passageStart!,
     if (passageEnd != null) 'passageEnd': passageEnd!,
@@ -19728,6 +19788,30 @@ final class RemoteScreens {
     'version': version,
     'devices': [for (final e in devices) e.toJson()],
     if (changed != null) 'changed': changed!,
+  };
+}
+
+final class RemoteTrack {
+  const RemoteTrack({
+    required this.id,
+    this.name_,
+    this.language,
+  });
+
+  factory RemoteTrack.fromJson(Json json) => RemoteTrack(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { null => null, final v => v as String },
+    language: switch (json['language']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String? name_;
+  final String? language;
+
+  Json toJson() => {
+    'id': id,
+    if (name_ != null) 'name': name_!,
+    if (language != null) 'language': language!,
   };
 }
 

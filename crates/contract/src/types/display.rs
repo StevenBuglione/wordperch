@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Checkpoint, RemoteField, RemoteHandoff};
+use super::{Checkpoint, RemoteField, RemoteFilm, RemoteHandoff};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -168,7 +168,9 @@ pub struct StudyOperation {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DisplayStateInput {
-    #[wire(description = "home, pages, focus or listen.")]
+    #[wire(
+        description = "home, pages, focus, listen or film. Send film only when DisplayWaiting.takes lists it, and film with it."
+    )]
     pub mode: String,
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -239,6 +241,9 @@ pub struct DisplayStateInput {
         description = "What the reader chose on the TV to go on with on the phone. Send it only when DisplayWaiting.takes lists handoff."
     )]
     pub handoff: Option<RemoteHandoff>,
+    #[serde(default)]
+    #[wire(optional, nullable, description = "The film on screen, while mode is film.")]
+    pub film: Option<RemoteFilm>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -257,7 +262,7 @@ pub struct DisplayWaiting {
     #[serde(default)]
     #[wire(
         optional,
-        description = "What this server takes in DisplayStateInput beyond the first version: showing and handoff."
+        description = "What this server takes in DisplayStateInput beyond the first version: showing, handoff and film."
     )]
     pub takes: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

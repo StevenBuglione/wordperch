@@ -86,7 +86,13 @@ class StillCard extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (over case final line?)
-        text(line, 12, weight: FontWeight.w600, color: _soft, lines: 1),
+        text(
+          line,
+          PhoneText.note.size,
+          weight: FontWeight.w600,
+          color: _soft,
+          lines: 1,
+        ),
       if (title case final line?)
         text(
           line,
@@ -104,7 +110,14 @@ class StillCard extends StatelessWidget {
             children: [
               if (share case final part?) FilmBar(part, width: 44),
               if (note case final line?)
-                Flexible(child: text(line, 12, color: _soft, lines: 1)),
+                Flexible(
+                  child: text(
+                    line,
+                    PhoneText.note.size,
+                    color: _soft,
+                    lines: 1,
+                  ),
+                ),
             ],
           ),
         ),

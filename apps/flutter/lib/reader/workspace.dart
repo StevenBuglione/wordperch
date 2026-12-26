@@ -92,6 +92,7 @@ import 'tv/dock.dart';
 import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
+import 'watch/open.dart' show watchOnTv;
 import 'wide/ask_field.dart';
 import 'wide/column.dart';
 import 'wide/composer_turn.dart';
@@ -654,6 +655,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         openOnTv,
         shows: widget.reader.canAsk && !session.offline,
         goHome: () => unawaited(homeOnTv()),
+        films: session.filmOnTv,
+        watch: (work) =>
+            watchOnTv(context, session, work, open, home: homeOnTv),
       );
       tv
         ..known = (() => session.elsewhere.marks.known)
@@ -1096,6 +1100,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (!mounted || book.id != id || raw['canRead'] == false) return;
     final reading = session.tv?.current;
     if (reading == null) {
+      if (session.filmOnTv.value != null) await homeOnTv();
+      if (!mounted) return;
       if (way == ReadingWay.listen) return unawaited(hear(book));
       session.readFrom?.call(book, way: HeldMove.of(way));
       return;

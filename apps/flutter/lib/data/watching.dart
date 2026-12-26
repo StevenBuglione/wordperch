@@ -48,10 +48,11 @@ class Watching extends ChangeNotifier {
   int _turn = 0, _untouched = 0;
   int? _nextIn;
   Timer? _reports, _count;
-  Duration? _reported;
+  Duration? _reported, _kept;
   FilmState _was = FilmState.opening;
 
   VideoCard? get card => _card;
+  bool get kept => _kept != null && _kept == at;
   VideoWork? get about => _about;
   bool get trailer => _trailer;
   FilmTrouble? get trouble => _trouble;
@@ -99,6 +100,7 @@ class Watching extends ChangeNotifier {
       _play = play;
       final from = at ?? Duration(milliseconds: beginning ? 0 : play.startMs);
       _reported = from;
+      _kept = from;
       await player.open(films.addressOf(play), start: from);
       if (turn != _turn || _closed) return;
       _reports = Timer.periodic(
@@ -172,6 +174,9 @@ class Watching extends ChangeNotifier {
     if (_reported == now) return;
     _reported = now;
     await films.report(play.play, now, length);
+    if (play != _play) return;
+    _kept = now;
+    notifyListeners();
   }
 
   void _heard() {

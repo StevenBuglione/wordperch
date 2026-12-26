@@ -329,6 +329,11 @@ async fn a_strange_question_is_refused() {
         json!({ "mode": "home", "field": { "id": "a b", "label": "", "text": "" } }),
         json!({ "mode": "home", "can": ["x".repeat(25)] }),
         json!({ "mode": "pages" }),
+        json!({ "mode": "film" }),
+        json!({ "mode": "home", "film": { "work": "a1", "title": "Tide", "positionMs": 0 } }),
+        json!({ "mode": "film", "film": { "work": "a b", "title": "Tide", "positionMs": 0 } }),
+        json!({ "mode": "film", "film": { "work": "a1", "title": "Tide", "positionMs": -1 } }),
+        json!({ "mode": "film", "film": { "work": "a1", "title": "Tide", "positionMs": 0, "sounds": [{ "id": "a b" }] } }),
     ] {
         let reply = room.house.call("PUT", "display/state", &tv, state.clone()).await;
         assert_eq!(reply.status, 422, "{state}");
@@ -349,7 +354,7 @@ async fn an_answer_is_shown_on_the_tv_even_on_home_and_the_phone_sees_which() {
     }
     let taken = room.taken(&tv, "").await;
     assert_eq!(actions(&taken.body), ["hear:on", &show, "hear:off", "key:down"]);
-    assert_eq!(taken.body["takes"], json!(["showing", "handoff", "card"]));
+    assert_eq!(taken.body["takes"], json!(["showing", "handoff", "card", "film"]));
     let seen = room.screens(&room.phone, "").await;
     assert_eq!(seen.body["devices"][0]["showing"], thread);
     assert_eq!(
@@ -362,6 +367,46 @@ async fn an_answer_is_shown_on_the_tv_even_on_home_and_the_phone_sees_which() {
     let off = room.screens(&room.phone, "").await;
     assert_eq!(off.body["devices"][0]["showing"], Value::Null);
     assert_eq!(room.asks(&room.phone, DEN, &show).await.body["code"], "display_not_on");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_sees_the_film_on_its_tv_and_steers_it() {
+    let (room, tv) = Room::new().await;
+    room.shows(&tv, json!({ "mode": "home", "can": ["watch"] })).await;
+    assert_eq!(room.asks(&room.phone, DEN, "watch:a1b2").await.status, 202);
+    assert_eq!(
+        room.asks(&room.phone, DEN, "seek:60").await.body["code"],
+        "display_not_reading"
+    );
+    assert_eq!(
+        room.asks(&room.phone, DEN, "pause").await.body["code"],
+        "display_not_reading"
+    );
+    assert_eq!(actions(&room.taken(&tv, "").await.body), ["watch:a1b2"]);
+    let film = json!({
+        "work": "a1b2", "title": "Borrowed Time", "series": "The Brass Hour", "trailer": false,
+        "positionMs": 1_140_000, "durationMs": 2_880_000,
+        "sounds": [{ "id": "1-0", "name": null, "language": "eng" }], "subtitles": [],
+        "sound": "1-0", "subtitle": null
+    });
+    let playing = json!({
+        "mode": "film", "playing": true, "can": ["watch", "seek", "settle", "back", "forward", "tracks"], "film": film
+    });
+    room.shows(&tv, playing).await;
+    let seen = room.screens(&room.phone, "").await.body["devices"][0].clone();
+    assert_eq!(
+        (&seen["mode"], &seen["playing"], &seen["film"]),
+        (&json!("film"), &json!(true), &film)
+    );
+    assert_eq!((&seen["bookId"], &seen["title"]), (&Value::Null, &Value::Null));
+    for action in ["pause", "seek:1200", "back", "settle", "subtitles:off"] {
+        assert_eq!(room.asks(&room.phone, DEN, action).await.status, 202, "{action}");
+    }
+    let bob = room.house.enroll("bob", From::App("phone", "Bob")).await;
+    assert_eq!(room.asks(&bob, DEN, "pause").await.status, 404);
+    room.shows(&tv, json!({ "mode": "home" })).await;
+    let home = room.screens(&room.phone, "").await.body["devices"][0].clone();
+    assert_eq!((&home["film"], &home["playing"]), (&Value::Null, &Value::Null));
 }
 
 #[tokio::test(flavor = "multi_thread")]

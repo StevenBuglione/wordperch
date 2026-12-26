@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../../data/films.dart';
+import '../../data/remote.dart';
 import '../../data/watching.dart';
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
@@ -18,6 +20,7 @@ import 'film_panels.dart' show FilmExit;
 import 'inline_player.dart';
 import 'phone_film.dart';
 import 'phone_player.dart';
+import 'play_on_tv.dart';
 import 'words.dart';
 
 Future<void> openFilm(
@@ -98,6 +101,42 @@ Future<void> playFilm(
   }
 }
 
+Future<void> watchHere(
+  BuildContext context,
+  LibrarySession session,
+  RemoteFilmNow film,
+  BookAction book,
+) async {
+  try {
+    final found = await session.films.about(film.work);
+    if (!context.mounted) return;
+    await playFilm(
+      context,
+      session,
+      found.card,
+      book,
+      trailer: film.trailer,
+      from: film.at,
+    );
+  } on ApiFailure catch (failure) {
+    if (context.mounted) toast(context, humanError(failure));
+  }
+}
+
+Future<void> watchOnTv(
+  BuildContext context,
+  LibrarySession session,
+  String work,
+  BookAction book, {
+  required Future<void> Function() home,
+}) async {
+  final found = await session.films.about(work);
+  if (found.file == null) return;
+  await home();
+  if (!context.mounted) return;
+  unawaited(playFilm(context, session, found.card, book));
+}
+
 enum _Way { page, beginning, seen, unseen, hide, allow }
 
 Future<void> showFilmMenu(
@@ -111,11 +150,18 @@ Future<void> showFilmMenu(
   VoidCallback? changed,
 }) async {
   final w = anchor.words;
-  final chosen = await showGlassMenu<_Way>(
+  final tvs = card.isSeries || session.api.isDisplay
+      ? const <RemoteNow>[]
+      : [
+          for (final tv in filmTvs(session))
+            if (tv.film?.work != card.work) tv,
+        ];
+  final chosen = await showGlassMenu<Object>(
     anchor,
     dismiss: w.commonClose,
     width: displayOf(anchor).couch ? 520 : 286,
     items: [
+      for (final tv in tvs) GlassMenuItem(tv, w.watchPlayOn(tv.name), Icons.tv),
       if (page)
         GlassMenuItem(
           _Way.page,
@@ -137,8 +183,12 @@ Future<void> showFilmMenu(
     ],
   );
   if (chosen == null || !anchor.mounted) return;
+  if (chosen is RemoteNow) {
+    await playOnTv(anchor, session, chosen, card);
+    return;
+  }
   final films = session.films;
-  switch (chosen) {
+  switch (chosen as _Way) {
     case _Way.page:
       return openFilm(anchor, session, card, book);
     case _Way.beginning:

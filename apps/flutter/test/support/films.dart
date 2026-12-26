@@ -16,6 +16,51 @@ class FilmServer {
   String? refuses;
   final asked = <String>[];
   final reports = <(String, Json)>[];
+  final states = <Json>[];
+  final sent = <String>[];
+  final _waiting = <Json>[];
+  Json? tv;
+  int _news = 0;
+
+  void asks(String action) =>
+      _waiting.add({'id': 'ask-${_news++}', 'action': action});
+
+  void shows(Json next) {
+    tv = {'deviceId': 'den', 'device': 'Living Room TV', 'live': true, ...next};
+    _news++;
+  }
+
+  void watches({
+    String work = 'lamp',
+    bool playing = true,
+    bool saved = false,
+    int minute = 64,
+  }) {
+    final about = card(work);
+    final within = about['within'] as Json?;
+    shows({
+      'mode': 'film',
+      'playing': playing,
+      'saved': saved,
+      'can': ['watch', 'seek', 'settle', 'back', 'forward', 'tracks', 'key'],
+      'film': {
+        'work': work,
+        'title': about['title'],
+        'series': ?within?['title'],
+        'positionMs': minute * _minute,
+        'durationMs': about['durationMs'],
+        'sounds': [
+          {'id': '0', 'language': 'eng'},
+          {'id': '1', 'language': 'spa'},
+        ],
+        'subtitles': [
+          {'id': '0', 'language': 'eng'},
+        ],
+        'sound': '0',
+      },
+    });
+  }
+
   final places = <String, Json>{
     'lamp': _place(64, 112, device: 'iPhone'),
     'light': _place(21, 128, device: 'Living Room TV'),
@@ -206,8 +251,43 @@ class FilmServer {
             },
         ],
       }),
+      ['state'] when request.method == 'PUT' => _shown(sent),
+      ['commands'] => _commands(request.url.queryParameters['after']),
+      ['devices', 'now'] => _say({
+        'version': 'v-$_news',
+        'devices': [?tv],
+      }),
+      ['devices', 'den', 'commands'] => _told('${sent['action']}'),
       _ => null,
     };
+  }
+
+  http.Response _shown(Json state) {
+    states.add(state);
+    return http.Response('', 204);
+  }
+
+  http.Response _commands(String? after) {
+    final done = _waiting.indexWhere((one) => one['id'] == after);
+    _waiting.removeRange(0, done + 1);
+    return _say({
+      'commands': [..._waiting],
+      'server': 'one',
+      'takes': ['showing', 'handoff', 'card', 'film'],
+    });
+  }
+
+  http.Response _told(String action) {
+    sent.add(action);
+    if (action == 'settle') {
+      watches(
+        work: (tv!['film'] as Json)['work'] as String,
+        playing: false,
+        saved: true,
+        minute: 70,
+      );
+    }
+    return http.Response('', 202);
   }
 
   http.Response? _video(

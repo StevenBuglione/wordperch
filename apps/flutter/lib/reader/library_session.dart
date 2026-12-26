@@ -55,6 +55,7 @@ import 'sounding.dart';
 import 'tv_controls.dart';
 import 'tv_link.dart';
 import 'tv_watch.dart';
+import 'watch/film_on_tv.dart';
 
 class LibrarySession extends ChangeNotifier {
   LibrarySession(this.access, this._reader, {this.offline = false});
@@ -67,6 +68,13 @@ class LibrarySession extends ChangeNotifier {
   void showOnTv(TvControls controls) => _onTv.value = controls;
   void leaveTv(TvControls controls) {
     if (!_disposed && _onTv.value == controls) _onTv.value = null;
+  }
+
+  final _filmOnTv = ValueNotifier<FilmOnTv?>(null);
+  ValueListenable<FilmOnTv?> get filmOnTv => _filmOnTv;
+  void showFilmOnTv(FilmOnTv film) => _filmOnTv.value = film;
+  void leaveFilmOnTv(FilmOnTv film) {
+    if (!_disposed && _filmOnTv.value == film) _filmOnTv.value = null;
   }
 
   void Function()? cancelReconnect;
@@ -537,6 +545,7 @@ class LibrarySession extends ChangeNotifier {
     tv?.dispose();
     tvs.dispose();
     _onTv.dispose();
+    _filmOnTv.dispose();
     notebook.reviews?.dispose();
     notes.queue?.dispose();
     if (api.isDisplay) _tvCovers.close();

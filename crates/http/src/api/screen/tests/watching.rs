@@ -47,6 +47,7 @@ fn a_shared_screen_has_no_history_and_changes_nothing_about_itself() {
         (Method::DELETE, "me/video/history"),
         (Method::PUT, "me/video/works/w/off-tv"),
         (Method::GET, "me/video/works/w/artwork/poster"),
+        (Method::GET, "me/video/works/w/artwork/cover"),
         (Method::POST, "me/video/plays/p/report"),
         (Method::DELETE, "me/video/plays/p"),
     ] {
@@ -58,7 +59,6 @@ fn a_shared_screen_has_no_history_and_changes_nothing_about_itself() {
     for (method, local) in [
         (Method::GET, "display/me/video/history"),
         (Method::PUT, "display/me/video/works/w/off-tv"),
-        (Method::GET, "me/video/works/w/artwork/cover"),
         (Method::GET, "me/video/plays/p"),
         (Method::DELETE, "me/video/plays/p/report"),
         (Method::GET, "me/video/works/w/x/y"),

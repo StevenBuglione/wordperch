@@ -1,8 +1,8 @@
 # Films, series and trailers
 
-**Approved on December 25, 2026.** [Stage 1](#stage-1-as-built) is built: a book's trailer on the TV's Home. The rest is
-a plan. It covers a plugin contract for video, links from books
-to their films, trailers on Home, and playing. Outside facts were looked up on December 25, 2026
+**Approved on December 25, 2026.** [Stage 1](#stage-1-as-built) is built: a book's trailer on the TV's Home. So is
+[stage 2](#stage-2-as-built): watching films and series from folders. The rest is a plan. It covers a plugin contract for
+video, links from books to their films, trailers on Home, and playing. Outside facts were looked up on December 25, 2026
 ([sources](#sources-and-what-is-unproven)). Names and numbers are drafts.
 
 Video comes from plugins, like music. **Video files**, the official example, plays films from folders the owner chose.
@@ -430,7 +430,8 @@ Nothing stores a path or address. A copy is *source plugin + item id*, and it is
 
 ### Server tables
 
-Migration number open until the join. `crates/video` owns all of them.
+This is the whole plan. Stage 1 made the tables for links, trailers and access, and stage 2 those for shelves and
+places. Numbers stay open until the join. `crates/video` owns all of them.
 
 ```sql
 screen_works(id, kind, parent, number, title, sort_title, year, minimum_age, added_at)
@@ -456,17 +457,19 @@ Each reader route has a `/api/v2/display/…` twin for a paired TV. Admin routes
 
 | Route | Does |
 | --- | --- |
-| `GET /api/v2/me/video?kind=&section=&after=` | A page of works. Search returns them as a group of its own |
+| `GET /api/v2/me/video?kind=&order=&after=&limit=` | A page of films, series or both. Later, Search returns them as a group of its own |
 | `GET /api/v2/me/video/works/{work}`, `…/artwork/{picture}` | One work: details, seasons, clips, copies, books |
 | `GET /api/v2/me/video/continue` | Continue Watching |
 | `GET /api/v2/me/books/{book}/screen` | The films of a book, and its trailer |
 | `POST /api/v2/me/video/works/{work}/play` | Starts playing: sends what the device can play, gets the answer below |
 | `POST /api/v2/me/video/plays/{play}/report`, `DELETE …/{play}` | State and place, and the end |
 | `GET /api/v2/play/{part}?ticket=…` | The bytes, with ranges |
-| `PUT /api/v2/me/video/works/{work}/watched` | Watched, not watched, keep off the TV |
+| `PUT /api/v2/me/video/works/{work}/watched` | Watched or not watched |
+| `PUT /api/v2/me/video/works/{work}/off-tv` | Keeps it off every TV. Only from the reader's own devices |
+| `GET, DELETE /api/v2/me/video/history` | What this reader watched. Only on their own devices |
 | `GET, POST, DELETE /api/v2/me/plugins/{plugin}/account` | The sign-in steps |
 | `GET, POST, PUT /api/v2/admin/screen/links` | Links and suggestions |
-| `GET, PUT /api/v2/admin/video/sources/{source}` | Who may watch what, the order, how far the index is |
+| `GET /api/v2/admin/video`, `PUT …/sources/{source}/readers` | Who may watch, for a whole plugin or one of its folders |
 
 ```json
 {
@@ -547,7 +550,7 @@ EMBED can't do any of this: YouTube allows nothing drawn over its player.
 
 Without a video source, none of this shows. Continue Watching is a row of its own on Home, below the reading rows.
 Watching never changes a reading place, and reading never changes a watching place. A work counts as watched when the
-credits begin, or at 95 percent.
+credits begin, or at 95 percent. Stage 2 knows only the 95 percent.
 
 - **Who may watch.** Nobody but the admin until the admin says so, per source and section, as with music. A film shows
   only to someone who may see one of its copies, with details from those copies only. A linked film without a copy shows
@@ -669,6 +672,45 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   `plugins/draft/allowed.sha256`. A new version of Video files needs its digest
   there, on the [shelf](plugin-collection.md) and in the review ledger.
 
+## Stage 2, as built
+
+- **Only with films.** The TV Library's *To Watch* with *Films* and *TV Series*, the phone's *Films & Series* and
+  *Continue Watching* exist only while the reader may watch something. The page *Films and trailers* in the server's
+  settings exists only while a video plugin is installed.
+- **Progress** is white for films. Gold stays for the place in a book. A poster shows a thin bar, and the time left
+  stands in the line of facts.
+- **Players.** Phone, iPad and web play inside the app. The TV uses Media3 on the same surface beneath the app as the
+  trailers, so our own controls lie over it on every device. Embedded subtitles and a choice of sound work on the TV.
+  The phone has the choice of sound where its system offers it, and no subtitles yet.
+- **The pause view** has *Info*, *Scenes* and *Continue Watching*. Scenes are the chapters in the file. One the reader
+  hasn't reached shows its number and time, without a picture or a name.
+- **No spoilers from a film.** On the page of an unfinished book, its film shows a picture and title only. The film's
+  own page has the text.
+- **The next episode** starts after ten seconds unless Back stops it, and never more than three in a row without a
+  press.
+- **Off the TV.** A reader can keep a film or series off every TV from their phone. TVs can't undo it.
+- **Who can watch** is set for each folder when a plugin has several, else once for the plugin. A new folder belongs to
+  those who may watch everything the plugin has.
+- **Pictures** are a poster, backdrop or still beside the film. The server opens and shrinks them itself, so a plugin
+  never learns when somebody looks. Without one, the film shows its title on a drawn card.
+
+### The phone and the TV
+
+The TV says what it plays in the same `PUT /api/v2/display/state` as its reading, with the mode `film` and a `film`: the
+work, title, place, length, sounds and subtitles. It sends that only to a server whose `takes` lists `film`. An older one
+hears `home`.
+
+| Command | Does |
+| --- | --- |
+| `watch:<work>` | Starts or goes on with a film. Allowed from any page of the TV, and kept for 30 seconds |
+| `seek:<seconds>` | Goes to a place |
+| `sound:<id>`, `subtitles:<id>`, `subtitles:off` | Chooses a track |
+| `pause`, `play`, `back`, `forward` | As for a book. Back and forward are ten seconds |
+| `settle` | Pauses and saves the place |
+
+*Watch here* sends `settle`, waits until the TV says the place is saved, and goes on from it on the phone. The TV stays
+paused on the film, as it does with a book. Moving a film the other way pauses the phone, saves the place and sends `watch`.
+
 ## Sources and what is unproven
 
 All read on December 25, 2026.
@@ -702,4 +744,5 @@ Unproven:
 - YouTube documents its player's script, not the messages below it.
 - What licence fees, if any, apply to a free, self-hosted converter.
 - HDR under Flutter on a real TV, and what the see-through window costs on a TV with a weak chip.
-- Everything after stage 1. Those drafts parse together with today's plugin API, and that is all.
+- Stage 2 on a real TV, iPhone and iPad.
+- Everything after stage 2. Those drafts parse together with today's plugin API, and that is all.

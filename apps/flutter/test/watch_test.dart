@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/api.dart' show Json;
 import 'package:wordperch_playground/data/films.dart';
 import 'package:wordperch_playground/data/watching.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/remote_screen.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/reader/watch/open.dart';
 
@@ -68,6 +70,12 @@ extension on Scene {
       await tester.sendKeyEvent(key);
       await tour.settle(4);
     }
+  }
+
+  Future<void> hear() async {
+    session.tvs.look();
+    await tester.pump(const Duration(seconds: 16));
+    await tour.settle();
   }
 
   Future<void> library() async {
@@ -306,6 +314,110 @@ void main() {
     });
   });
 
+  group('the phone and the TV', () {
+    Json state(Scene scene) => scene.server.states.last;
+
+    Future<void> ask(Scene scene, String action) async {
+      scene.server.asks(action);
+      await scene.tester.pump(const Duration(seconds: 3));
+      await scene.tour.settle();
+    }
+
+    _visit('the TV says what it plays and does what the phone asks', tv: true, (
+      scene,
+    ) async {
+      expect(state(scene)['mode'], 'home');
+      expect(state(scene)['can'], contains('watch'));
+      await ask(scene, 'watch:lamp');
+      expect(scene.player.opened.single.path, endsWith('lamp.mp4'));
+      final film = state(scene)['film'] as Json;
+      expect(state(scene)['mode'], 'film');
+      expect(state(scene)['playing'], isTrue);
+      expect(film['title'], 'The Lamp Room');
+      expect(film['positionMs'], 64 * 60000);
+      expect(state(scene)['bookId'], isNull);
+      await ask(scene, 'seek:1200');
+      expect(scene.player.at, const Duration(minutes: 20));
+      await ask(scene, 'back');
+      expect(scene.player.at, const Duration(minutes: 19, seconds: 50));
+      await ask(scene, 'settle');
+      expect(scene.player.state, FilmState.paused);
+      expect(state(scene)['saved'], isTrue);
+      expect(state(scene)['playing'], isFalse);
+      expect(find.text('The Lamp Room'), findsOneWidget);
+      await ask(scene, 'play');
+      expect(scene.player.state, FilmState.playing);
+      await ask(scene, 'key:home');
+      expect(state(scene)['mode'], 'home');
+      expect(state(scene)['film'], isNull);
+      expect(find.text('Continue Watching'), findsOneWidget);
+    });
+
+    _visit('the phone steers the film on the TV', (scene) async {
+      scene.server.watches();
+      await scene.hear();
+      await scene.tour.tapStarting('Playing on Living Room TV. The Lamp Room');
+      expect(find.text('1:04:00'), findsOneWidget);
+      await scene.tester.pump(const Duration(seconds: 1));
+      await scene.tour.tap('Forward 10 seconds');
+      await scene.tour.tap('Pause');
+      expect(scene.server.sent, ['forward', 'pause']);
+      await scene.tour.tap('Subtitles');
+      await scene.tour.tap('English');
+      expect(scene.server.sent.last, 'subtitles:0');
+    });
+
+    _visit('Watch here goes on where the TV stopped', (scene) async {
+      scene.server.watches();
+      await scene.hear();
+      await scene.tour.tap('Watch here');
+      expect(scene.server.sent, ['settle']);
+      expect(scene.player.opened.single.path, endsWith('lamp.mp4'));
+      expect(scene.player.at, const Duration(minutes: 70));
+    });
+
+    _visit('a film moves from the phone to the TV', (scene) async {
+      scene.server.shows({
+        'mode': 'home',
+        'can': ['open', 'watch'],
+      });
+      await scene.hear();
+      await scene.play('lamp');
+      scene.player.becomes(FilmState.playing, at: const Duration(minutes: 65));
+      await scene.tour.tap('Play on Living Room TV');
+      expect(scene.server.sent, ['watch:lamp']);
+      expect(scene.player.state, FilmState.paused);
+      expect(scene.server.reports, isNotEmpty);
+      scene.server.watches();
+      await scene.hear();
+      expect(find.text('Watch here'), findsWidgets);
+    });
+
+    _visit('the page of a film offers the TV too', (scene) async {
+      scene.server.shows({
+        'mode': 'home',
+        'can': ['open', 'watch'],
+      });
+      await scene.hear();
+      await scene.film('brass');
+      await scene.tour.tap('More');
+      await scene.tour.tap('Play on Living Room TV');
+      expect(scene.server.sent, ['watch:brass-3']);
+    });
+
+    _visit('a TV that cannot play films is not offered', (scene) async {
+      scene.server.shows({
+        'mode': 'home',
+        'can': ['open'],
+      });
+      await scene.hear();
+      await scene.film('lamp');
+      await scene.tour.tap('More');
+      expect(find.text('Play on Living Room TV'), findsNothing);
+      expect(find.text('Mark as Watched'), findsOneWidget);
+    });
+  });
+
   final out = Platform.environment['WATCH_OUT'];
   final art = Platform.environment['WATCH_ART'];
   if (out == null) return;
@@ -425,8 +537,46 @@ void main() {
       await scene.film('lamp');
       await scene.scroll(560);
     });
+    for (final (name, screen) in const [
+      ('phone-remote', _phone),
+      ('phone-remote-wide', Size(874, 402)),
+    ]) {
+      shoot(name, screen: screen, (scene) async {
+        scene.server.watches();
+        await scene.hear();
+        showRemote(scene.tour.context, scene.session, 'den', 'TV');
+      });
+    }
+    shoot('phone-remote-menu', (scene) async {
+      scene.server.watches();
+      await scene.hear();
+      showRemote(scene.tour.context, scene.session, 'den', 'TV');
+      await scene.tour.settle();
+      await scene.tour.tap('Subtitles');
+    });
+    shoot('phone-remote-large', textScale: 2.2, (scene) async {
+      scene.server.watches(work: 'brass-3', minute: 19);
+      await scene.hear();
+      await scene.tour.tapStarting('Playing on Living Room TV. ');
+    });
+    shoot('phone-home-on-tv', (scene) async {
+      scene.server.watches();
+      await scene.hear();
+      await scene.scroll(420);
+    });
+    shoot('phone-film-on-tv', (scene) async {
+      scene.server.watches();
+      await scene.hear();
+      await scene.film('lamp');
+    });
     shoot('phone-play', (scene) async {
+      scene.server.shows({
+        'mode': 'home',
+        'can': ['open', 'watch'],
+      });
+      await scene.hear();
       await scene.play('lamp');
+      scene.player.becomes(FilmState.paused);
     });
     shoot('phone-play-wide', screen: const Size(874, 402), (scene) async {
       await scene.play('lamp');

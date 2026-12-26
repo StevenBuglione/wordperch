@@ -16,6 +16,7 @@ import '../tv/pause/desk.dart';
 import '../tv/pause/line.dart';
 import '../tv/pause/view.dart';
 import '../tv/side.dart';
+import 'film_on_tv.dart';
 import 'film_panels.dart';
 import 'film_screen.dart';
 import 'next_card.dart';
@@ -49,6 +50,7 @@ class _CouchPlayerState extends State<CouchPlayer>
   final _node = FocusNode(debugLabel: 'the film');
   final _nextNode = FocusScopeNode(debugLabel: 'the next episode');
   bool _offers = false;
+  late final _told = FilmOnTv(watching, resume: _resume);
   final _held = HeldKey();
   late final _open = AnimationController(vsync: this);
   Timer? _brief;
@@ -81,6 +83,7 @@ class _CouchPlayerState extends State<CouchPlayer>
           ModalRoute.of(context)?.isCurrent != true ||
           MediaQuery.accessibleNavigationOf(context);
     watching.addListener(_changed);
+    if (widget.session.api.isDisplay) widget.session.showFilmOnTv(_told);
     unawaited(widget.session.films.look());
     unawaited(
       watching.start(
@@ -103,6 +106,7 @@ class _CouchPlayerState extends State<CouchPlayer>
   @override
   void dispose() {
     _brief?.cancel();
+    widget.session.leaveFilmOnTv(_told);
     watching
       ..removeListener(_changed)
       ..dispose();

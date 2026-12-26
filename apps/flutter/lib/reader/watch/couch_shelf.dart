@@ -55,6 +55,7 @@ class CouchFilmShelf extends StatelessWidget {
         hold: (cell, i) =>
             unawaited(showFilmMenu(cell, session, feed.at(i), book)),
         cell: (context, i) => HoldHint(
+          session,
           child: FilmPoster(session.films, feed.at(i), ShelvedLook.wide),
         ),
       );
