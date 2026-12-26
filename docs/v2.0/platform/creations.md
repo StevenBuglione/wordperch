@@ -25,7 +25,7 @@ only the ones that run on time. In Spanish it is *ayudante*.
 
 ## The sentence
 
-> Every **Sunday** at **4 pm** it picks **one** of **your books** you haven't started, at most **3 hours** long, never the same
+> Every **Sunday** at **4 pm** it picks **one** of **your books** you haven’t started, at most **3 hours** long, never the same
 > one twice, and sends you a message.
 
 This is the summary, the consent and the editor in one. Each bold word leads to the part it came from. Tapping it shows the
@@ -41,7 +41,7 @@ choices that part allows.
   English says "at most 3 hours long", and Spanish says "de 3 horas como mucho". A phrase missing from a language doesn't
   compile. The Spanish still needs a native speaker's eye, like the rest of [the translation](../../contributing/translations.md).
 - **Everything it does to anything is said.** Bookkeeping isn't: "never the same one twice" stands for the list behind it. The order
-  things come in isn't said either, because the preview shows it.
+  things come in isn't said either, because the preview shows it. Nor is a button that does the same again: it's there to see.
 - **What a person typed stays as typed**: names, labels and the question for an AI. The examples that come with WordPerch have
   translated names.
 

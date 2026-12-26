@@ -6,7 +6,6 @@
 Times Home before and after the reader keeps the three first helpers, then the pages that work out what a helper would
 do, and lets the server run the ones that are due by itself. The library and its server are large_library.py's.
 """
-import sealed_tests  # noqa: F401
 import json
 import sqlite3
 import statistics
@@ -14,7 +13,8 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).resolve().parents[2] / "tools/dev")]
+import sealed_tests  # noqa: E402,F401
 from large_library import installed  # noqa: E402
 
 ZONE = "America/New_York"

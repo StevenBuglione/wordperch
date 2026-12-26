@@ -122,8 +122,10 @@ if [[ ${1:-} == large-run || ${1:-} == large-time ]]; then
   step "$1"
   export WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/gate/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch
   if [[ $1 == large-time ]]; then
-    python3 tests/integration/large_library.py
-    exec python3 tests/integration/helpers_large.py
+    failed=0
+    python3 tests/integration/large_library.py || failed=1
+    python3 tests/integration/helpers_large.py || failed=1
+    exit "$failed"
   fi
   PERF=${PERF:-$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#perf)/bin/perf} \
     exec python3 tests/integration/large_library.py --count --passes 10

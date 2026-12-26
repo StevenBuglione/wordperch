@@ -20,15 +20,18 @@ class SampleHelpers {
     'nearly-done': 'Nearly done',
   };
   static const _days = {
-    'sunday': 'Sunday',
+    'every-day': 'day',
     'friday': 'Friday',
     'saturday': 'Saturday',
+    'sunday': 'Sunday',
   };
   static const _evenings = {
-    '120': 'two hours',
-    '180': 'three hours',
-    '240': 'four hours',
+    '120': '2 hours',
+    '180': '3 hours',
+    '300': '5 hours',
   };
+  static const _counts = {'1': 'one', '2': 'two', '3': 'three'};
+  static const _seen = {'6': 'six', '8': 'eight', '12': 'twelve'};
   static const quote =
       'She counted the lamps along the harbour until the sea ran out of dark.';
 
@@ -53,7 +56,7 @@ class SampleHelpers {
     'kind': 'helper',
     'at': 4,
     'title': 'Sunday pick',
-    'body': 'Tonight: ${books[2]['title']}, about 2 h 24 min.',
+    'body': 'Tonight: ${books[2]['title']}, about 2 hours.',
     'helperId': _told,
     'unread': true,
   };
@@ -171,7 +174,8 @@ class SampleHelpers {
       'id': book['id'],
       'title': book['title'],
       'author': book['author'],
-      if (!place) 'length': 'about 2 h ${10 + i * 7 % 50} min',
+      if (!place)
+        'length': i.isEven ? 'About 2 hours' : 'About 2 and a half hours',
       'day': ?day,
       if (place) 'progressPercent': 94 - i * 5,
     };
@@ -251,79 +255,137 @@ class SampleHelpers {
           as String? ??
       'your books';
 
-  List<Json> _sentences(_Kept one) => [
+  Json _count(_Kept one, String place, Map<String, String> options) => _word(
+    options[one.chosen[place]] ?? options.values.first,
+    place,
+    place == 'one' ? 'How many it picks' : 'How many you see',
+    one.chosen[place] ?? options.keys.first,
+    'one',
+    options: options,
+  );
+
+  List<Json> _also(_Kept one) => [
     {
       'words': switch (one.example) {
         'sunday-pick' => [
-          _says('Every '),
-          _word(
-            _days[one.chosen['day']]!,
-            'day',
-            'Which day',
-            one.chosen['day']!,
-            'one',
-            options: _days,
-          ),
-          _says(' at '),
-          _word(
-            _clockWords(one.chosen['time']!),
-            'time',
-            'What time',
-            one.chosen['time']!,
-            'clock',
-          ),
-          _says(', pick a book from '),
-          _waits(one)
-              ? _word(
-                  'which collection now?',
-                  'choices.shelf',
-                  'Which collection',
-                  '',
-                  'collection',
-                  optional: true,
-                  lost: true,
-                  collections: _collections,
-                )
-              : _word(
-                  _shelf(one.chosen['choices.shelf']!),
-                  'choices.shelf',
-                  'Which collection',
-                  one.chosen['choices.shelf']!,
-                  'collection',
-                  optional: true,
-                  collections: _collections,
-                ),
-          _says(' I haven’t started and can finish in '),
-          _word(
-            _evenings[one.chosen['choices.evening']]!,
-            'choices.evening',
-            'How long an evening is',
-            one.chosen['choices.evening']!,
-            'one',
-            options: _evenings,
-          ),
+          _says('On Home, you see the last '),
+          _count(one, 'latest', _seen),
           _says('.'),
         ],
-        'morning-line' => [
-          _says('Every morning at '),
+        'morning-line' => [_says('On Home, you see the latest one.')],
+        _ => [
+          _says('On Home, you see up to '),
+          _count(one, 'latest', _seen),
+          _says(' books you’re reading, at least '),
           _word(
-            _clockWords(one.chosen['time']!),
-            'time',
-            'What time',
-            one.chosen['time']!,
-            'clock',
+            '75',
+            'percent',
+            'How far',
+            '75',
+            'one',
+            options: {
+              for (final far in ['50', '75', '90']) far: far,
+            },
           ),
-          _says(', show me one line I highlighted.'),
+          _says('% through.'),
         ],
-        _ => [_says('On Home, show the books I’m at least 75% through.')],
       },
     },
+  ];
+
+  List<Json> _sentences(_Kept one) => [
+    if (one.example != 'nearly-done')
+      {
+        'words': switch (one.example) {
+          'sunday-pick' => [
+            _says('Every '),
+            _word(
+              _days[one.chosen['day']]!,
+              'day',
+              'Which day',
+              one.chosen['day']!,
+              'one',
+              options: _days,
+            ),
+            _says(' at '),
+            _word(
+              _clockWords(one.chosen['time']!),
+              'time',
+              'What time',
+              one.chosen['time']!,
+              'clock',
+            ),
+            _says(' it picks '),
+            _count(one, 'one', _counts),
+            _says(
+              one.chosen['choices.shelf']!.isEmpty
+                  ? ' of '
+                  : ' of the books in ',
+            ),
+            _waits(one)
+                ? _word(
+                    'which collection now?',
+                    'choices.shelf',
+                    'Which collection',
+                    '',
+                    'collection',
+                    optional: true,
+                    lost: true,
+                    collections: _collections,
+                  )
+                : _word(
+                    _shelf(one.chosen['choices.shelf']!),
+                    'choices.shelf',
+                    'Which collection',
+                    one.chosen['choices.shelf']!,
+                    'collection',
+                    optional: true,
+                    collections: _collections,
+                  ),
+            _says(' you haven’t started, at most '),
+            _word(
+              _evenings[one.chosen['choices.evening']]!,
+              'choices.evening',
+              'How long an evening is',
+              one.chosen['choices.evening']!,
+              'one',
+              options: _evenings,
+            ),
+            _says(' long, never the same one twice, and sends you a message.'),
+          ],
+          'morning-line' => [
+            _says('Every '),
+            _word(
+              _days['every-day']!,
+              'day',
+              'Which day',
+              'every-day',
+              'one',
+              options: _days,
+            ),
+            _says(' at '),
+            _word(
+              _clockWords(one.chosen['time']!),
+              'time',
+              'What time',
+              one.chosen['time']!,
+              'clock',
+            ),
+            _says(' it picks '),
+            _count(one, 'one', _counts),
+            _says(' of your highlights, never the same one twice.'),
+          ],
+          _ => const <Json>[],
+        },
+      },
   ];
 
   static String _clockWords(String value) {
     final hour = int.parse(value.split(':').first);
     final shown = hour % 12 == 0 ? 12 : hour % 12;
-    return '$shown:${value.split(':').last} ${hour < 12 ? 'AM' : 'PM'}';
+    final minutes = value.split(':').last;
+    final part = hour < 12 ? 'am' : 'pm';
+    return '$shown${minutes == '00' ? '' : ':$minutes'} $part';
   }
 
   Json _all() => {
@@ -338,7 +400,7 @@ class SampleHelpers {
           'line': _waits(one)
               ? 'Which collection now?'
               : one.example == 'sunday-pick'
-              ? 'Next one Sunday at 4:00 PM'
+              ? 'Next one Sunday at 4 pm'
               : 'On your Home',
           'books': _pictured(one),
           if (one.example == 'morning-line') 'quote': quote,
@@ -373,11 +435,11 @@ class SampleHelpers {
 
   static const _may = {
     'sunday-pick':
-        'It can see your books and how far you are. It sends you one message a week at most.',
+        'It can see your books and how far you are in them. It can’t change anything.',
     'morning-line':
-        'It can see the lines you highlighted. It sends no messages.',
+        'It can see your highlights and notes. It can’t change anything.',
     'nearly-done':
-        'It can see your books and how far you are. It sends no messages.',
+        'It can see your books and how far you are in them. It can’t change anything.',
   };
 
   Json _preview(String example, Map<String, String> chosen) {
@@ -393,14 +455,21 @@ class SampleHelpers {
       'name': _names[example],
       'icon': 'moon',
       'sentences': _sentences(one),
-      'also': <Json>[],
-      'title': example == 'sunday-pick' ? 'Your first one' : 'On your Home',
+      'also': _also(one),
+      'title': switch (example) {
+        'sunday-pick' => 'Your first Sunday',
+        'morning-line' => 'Your first morning',
+        _ => 'Right now',
+      },
       'card': example == 'sunday-pick'
           ? {
               'books': [for (var i = 2; i < 5; i++) _book(i)],
             }
           : _card(one),
-      if (example == 'sunday-pick') ...{'fits': 7, 'fitsWords': '7 fit'},
+      if (example == 'sunday-pick') ...{
+        'fits': 7,
+        'fitsWords': 'one of 7 that fit',
+      },
       'may': _may[example],
       'fingerprint': 'sample',
     };
@@ -415,10 +484,10 @@ class SampleHelpers {
     'onTv': one.onTv,
     if (one.example == 'sunday-pick') 'messages': one.messages,
     'sentences': _sentences(one),
-    'also': <Json>[],
+    'also': _also(one),
     'card': _card(one),
     'before': one.example == 'sunday-pick' ? 'Sundays before' : 'Before',
-    if (one.example == 'sunday-pick') 'next': 'Sunday at 4:00 PM',
+    if (one.example == 'sunday-pick') 'next': 'Sunday at 4 pm',
     'may': _may[one.example],
   };
 
@@ -442,7 +511,10 @@ class SampleHelpers {
           'version': one.versions.length + 1 - i,
           'when': i == 0 ? 'Today, 9:41 AM' : 'Yesterday, 8:02 PM',
           'sentence':
-              (_sentences(_Kept('', one.example, chosen, 0)).first['words']
+              ([
+                        ..._sentences(_Kept('', one.example, chosen, 0)),
+                        ..._also(one),
+                      ].first['words']
                       as List)
                   .map((word) => (word as Json)['text'])
                   .join(),

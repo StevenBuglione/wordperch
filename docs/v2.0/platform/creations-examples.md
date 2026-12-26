@@ -124,7 +124,7 @@ Who could be guilty, what they claim, and the words it comes from. On the TV whe
 
 A book for this evening, never the same one twice.
 
-> Every **Sunday** at **4 pm** it picks **one** of **your books** you haven't started, at most **3 hours** long, never the same one twice, and sends you a message. You can also tap “Pick another”.
+> Every **Sunday** at **4 pm** it picks **one** of **your books** you haven’t started, at most **3 hours** long, never the same one twice, and sends you a message.
 >
 > On Home, you see the last **six**.
 
@@ -392,7 +392,7 @@ One line after each chapter, sent where the club reads it.
 
 The places in a book, in the order you came to them.
 
-> On a book's page and on the TV when you pause, you see the places in it, as far as you've read.
+> On a book’s page and on the TV when you pause, you see the places in it, as far as you’ve read.
 
 **Needs:** the parts of a book you have read.
 
@@ -495,9 +495,9 @@ Copies side by side. You choose which to keep.
 
 When you finish one, the next in your list is ready.
 
-> When you finish a book from **Which list?**, it picks **the next one** you haven't started and sends you a message.
+> When you finish a book from **Which list?**, it picks **the next one** you haven’t started and sends you a message.
 >
-> On Home, you see up to **twelve** books from **Which list?** you haven't finished.
+> On Home, you see up to **twelve** books from **Which list?** you haven’t finished.
 
 **Needs:** the books you can open, what you read, a message.
 

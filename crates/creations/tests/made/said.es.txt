@@ -10,7 +10,7 @@ writers-i-like
 waited-long
   En Inicio ves hasta [cinco] libros que no has empezado, añadidos hace más de [seis meses].
 sunday-pick
-  Cada [domingo] a [las 16:00] elige [uno] de [tus libros] que no has empezado, de [3 horas] como mucho, sin repetir, y te envía un mensaje. También puedes tocar «Pick another».
+  Cada [domingo] a [las 16:00] elige [uno] de [tus libros] que no has empezado, de [3 horas] como mucho, sin repetir, y te envía un mensaje.
   En Inicio ves los últimos [seis].
 suspects
   Cuando terminas un capítulo de [¿Which book?], le pregunta a tu IA sobre él: «[Who could be guilty, and what do they say they were doing?]», y añade las respuestas a «Suspects».

@@ -39,7 +39,6 @@ impl Tongue for Spanish {
             Phrase::BookAdded => "cuando se añade un libro",
             Phrase::WordLookedUp => "cuando buscas una palabra",
             Phrase::Tapped => "cuando tocas {}",
-            Phrase::AlsoTap => " También puedes tocar {}.",
             Phrase::BySameAuthorAs => " del mismo autor que {}",
             Phrase::WithSameAs => " con el mismo {} que {}",
             Phrase::OneOfBooks => "uno",

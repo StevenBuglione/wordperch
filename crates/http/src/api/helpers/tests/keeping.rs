@@ -48,11 +48,14 @@ async fn a_preview_is_made_of_the_readers_own_books_and_writes_nothing() {
 #[tokio::test]
 async fn a_kept_helper_has_a_page_a_history_and_a_way_back() {
     let shelves = Shelves::new().await;
+    let seen = shelves.preview("sunday-pick", json!([])).await;
     let page = shelves.keep("sunday-pick", json!([]), 1).await;
     let id = page["id"].as_str().unwrap().to_owned();
     let own = format!("{PATH}/{id}");
     assert_eq!((&page["state"], &page["onTv"]), (&json!("on"), &json!(false)));
-    assert_eq!(ids(&page["card"]), [""; 0]);
+    assert_eq!(ids(&page["card"]), [ids(&seen["card"])[0]]);
+    assert_eq!(page["card"]["books"][0]["day"], page["next"]);
+    assert_eq!(shelves.count("helper_run"), 0);
     assert_eq!(page["card"]["press"]["words"], "Pick another");
     assert!(page["next"].as_str().unwrap().contains("4 pm"), "{page}");
     assert!(words(&page["sentences"][0]).contains("Sunday"), "{page}");

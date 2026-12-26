@@ -288,10 +288,12 @@ impl Teller<'_> {
 
     fn rule(&self, rule: &Rule) -> Sentence {
         let at = format!("rules.{}", rule.id);
-        let numbered = || rule.when.iter().enumerate();
         let taps = |when: &When| matches!(when, When::Press { .. });
         let only_taps = rule.when.iter().all(taps);
-        let whens = numbered()
+        let whens = rule
+            .when
+            .iter()
+            .enumerate()
             .filter(|(_, when)| only_taps || !taps(when))
             .map(|(index, when)| self.when(rule, when, &format!("{at}.when.{index}")));
         let whens = self.joined(whens.collect());
@@ -301,13 +303,7 @@ impl Teller<'_> {
         let does = self.joined(looks.chain(works).chain(deeds).collect());
         let timed = matches!(rule.when.first(), Some(When::Time { .. }));
         let phrase = if timed { Phrase::Timed } else { Phrase::Happened };
-        let mut all = capital(self.fill(phrase, &[&whens, &does]));
-        for (_, when) in numbered().filter(|(_, when)| !only_taps && taps(when)) {
-            if let When::Press { label, .. } = when {
-                add(&mut all, self.fill(Phrase::AlsoTap, &[&self.named(label)]));
-            }
-        }
-        all
+        capital(self.fill(phrase, &[&whens, &does]))
     }
 
     fn shown(&self, show: &Show, at: &str) -> Sentence {

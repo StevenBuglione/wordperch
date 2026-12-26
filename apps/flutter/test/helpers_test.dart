@@ -53,15 +53,15 @@ void main() {
     await tour.tap('Sunday pick');
     expect(tour.labels, contains('Nothing happens until you keep it'));
     expect(helpers.home!['cards'], isEmpty);
-    await tour.tap('How long an evening is: three hours');
-    await tour.tap('four hours');
+    await tour.tap('How long an evening is: 3 hours');
+    await tour.tap('5 hours');
     await tour.tap('Which collection: your books');
     await tour.tap('Rainy days, 6 books');
     expect(helpers.home!['cards'], isEmpty);
     await tour.tap('Keep');
     expect(find.byType(HelperPage), findsOneWidget);
     expect(tour.labels, contains('Which collection: Rainy days'));
-    expect(tour.labels, contains('How long an evening is: four hours'));
+    expect(tour.labels, contains('How long an evening is: 5 hours'));
     expect(helpers.home!['cards'], hasLength(1));
     await _back(tour);
     expect(find.byType(HelpersPage), findsOneWidget);
@@ -234,9 +234,10 @@ void main() {
       });
       expect(words, [
         'Which day: Sunday',
-        'What time: 4:00 PM',
+        'What time: 4 pm',
+        'How many it picks: one',
         'Which collection: your books',
-        'How long an evening is: three hours',
+        'How long an evening is: 3 hours',
       ]);
     });
     handle.dispose();

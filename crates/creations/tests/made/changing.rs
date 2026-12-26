@@ -71,8 +71,8 @@ fn a_changed_word_changes_the_sentence_and_nothing_else() {
     }
     assert_eq!(
         sentence(&own, &chosen, Language::English),
-        "Every [Saturday] at [10 am] it picks [two] of [your books] you haven't started, at most [2 hours] long, \
-         never the same one twice, and sends you a message. You can also tap “Pick another”."
+        "Every [Saturday] at [10 am] it picks [two] of [your books] you haven’t started, at most [2 hours] long, \
+         never the same one twice, and sends you a message."
     );
     let daily = Made::turned(&own, &mut chosen, "rules.pick.when.0.time.day", "every-day").unwrap();
     assert!(sentence(&daily, &chosen, Language::Spanish).starts_with("Cada [día] a [las 10:00] elige [dos]"));

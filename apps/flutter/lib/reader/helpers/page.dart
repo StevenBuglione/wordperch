@@ -219,10 +219,12 @@ class _HelperPageState extends State<HelperPage> {
   );
 
   List<Widget> _sentences(Helper helper) => [
-    for (final (i, sentence) in [
-      ...helper.sentences,
-      ...helper.also,
-    ].indexed) ...[if (i > 0) gap(14), _page(Told(sentence, 22, turn: _turn))],
+    for (final (i, sentence) in allTold(
+      helper.sentences,
+      helper.also,
+      22,
+      _turn,
+    ).indexed) ...[if (i > 0) gap(14), _page(sentence)],
   ];
 
   List<Widget> _waiting(BuildContext context, Helper helper, HelperTurn lost) =>

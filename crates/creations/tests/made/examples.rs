@@ -81,8 +81,8 @@ fn a_choice_that_was_made_is_said_by_its_name() {
     let plain = Made::plain(&made("sunday-pick"), &chosen, Language::English);
     assert_eq!(
         told(&plain.rules[0]),
-        "Every [Sunday] at [4 pm] it picks [one] of the books in [Rainy days] you haven't started, at most [2 hours] \
-         long, never the same one twice, and sends you a message. You can also tap “Pick another”."
+        "Every [Sunday] at [4 pm] it picks [one] of the books in [Rainy days] you haven’t started, at most [2 hours] \
+         long, never the same one twice, and sends you a message."
     );
 }
 

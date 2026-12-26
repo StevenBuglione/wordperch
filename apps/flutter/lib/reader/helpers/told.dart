@@ -3,27 +3,54 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/helpers.dart';
 import '../../domain/helper_words.dart';
 import '../../kit.dart';
+import '../front/parts.dart' show quietOnTint;
 import '../i18n/language.dart';
 
 typedef TurnWord = void Function(BuildContext word, HelperTurn turn);
 
+List<Told> allTold(
+  List<HelperSentence> sentences,
+  List<HelperSentence> also,
+  double size,
+  TurnWord turn,
+) => [
+  for (final sentence in sentences.isEmpty ? also : sentences)
+    Told(sentence, size, turn: turn),
+  if (sentences.isNotEmpty)
+    for (final sentence in also) Told.aside(sentence, turn: turn),
+];
+
 class Told extends StatelessWidget {
-  const Told(this.sentence, this.size, {this.turn, super.key});
+  const Told(
+    this.sentence,
+    this.size, {
+    this.turn,
+    this.quiet = false,
+    super.key,
+  });
+  const Told.aside(this.sentence, {this.turn, super.key})
+    : size = 17,
+      quiet = true;
   final HelperSentence sentence;
   final double size;
   final TurnWord? turn;
+  final bool quiet;
 
   static const _rise = 1.46;
 
   TextSpan _span(BuildContext context) {
     final tone = Tones.of(context);
     return TextSpan(
-      style: type(
-        size,
-        weight: FontWeight.w600,
-        height: _rise,
-        tracking: -size * .016,
-      ).copyWith(wordSpacing: size * .05, color: tone.ink),
+      style:
+          type(
+            size,
+            weight: quiet ? FontWeight.w400 : FontWeight.w600,
+            height: _rise,
+            tracking: -size * .016,
+          ).copyWith(
+            wordSpacing: size * .05,
+            color: quiet ? quietOnTint(context) : tone.ink,
+          ),
       children: [
         for (final word in sentence.words)
           TextSpan(

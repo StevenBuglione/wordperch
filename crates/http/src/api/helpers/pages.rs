@@ -152,6 +152,25 @@ fn state(helper: &Helper, lost: &[String]) -> t::HelperState {
     }
 }
 
+fn coming<S: Services>(
+    here: &Here<'_, S>,
+    said: Said<'_>,
+    rule: Option<&str>,
+    mut kept: Kept,
+) -> Result<(Ran, t::HelperCard)> {
+    let mut ran = Ran::default();
+    if let Some(rule) = rule {
+        let asked = here.asked(said, &kept, Because::Time, Screen::Own);
+        let done = S::Creations::run(said.creation, rule, &asked, &here.own, None::<&Nobody>);
+        here.own.sound()?;
+        ran = done.map_err(|_| Error::Failure("helper_failed"))?;
+        drop(S::Creations::keep(said.creation, &mut kept, &ran.changes));
+    }
+    let mut card = here.card(said, &kept, Screen::Own)?;
+    card.books.iter_mut().for_each(|book| book.day = None);
+    Ok((ran, card))
+}
+
 impl Opened {
     pub(super) fn here<'a, S: Services>(&'a self, db: &'a Connection, zone: &'a Zone, today: i64) -> Here<'a, S> {
         let words = (self.language, self.pace);
@@ -191,11 +210,20 @@ impl Opened {
         let kept = S::Helpers::kept(db, id)?;
         let (sentences, also) = here.sentences(said, &lost)?;
         let state = state(&helper, &lost);
-        let next = match state {
-            t::HelperState::On => S::Helpers::next(db, id)?.map(|due| here.moment(&zone, due.at)),
+        let due = match state {
+            t::HelperState::On => S::Helpers::next(db, id)?,
             t::HelperState::Paused | t::HelperState::Waiting | t::HelperState::Stopped => None,
         };
-        let card = here.card(said, &kept, self.screen(helper.on_tv))?;
+        let next = due.as_ref().map(|due| here.moment(&zone, due.at));
+        let mut card = here.card(said, &kept, self.screen(helper.on_tv))?;
+        if card.books.is_empty()
+            && card.quote.is_none()
+            && let (Some(due), Some(next)) = (due, &next)
+        {
+            let then = self.here::<S>(db, &zone, due.day);
+            (_, card) = coming(&then, said, Some(&due.rule), kept)?;
+            card.books.iter_mut().for_each(|book| book.day = Some(next.clone()));
+        }
         Ok(t::Helper {
             state,
             sentences,
@@ -284,17 +312,8 @@ impl Opened {
             &zone,
             first.as_ref().map_or_else(|| zone.day_of(now), |first| first.day),
         );
-        let mut kept = Kept::new();
-        let mut ran = Ran::default();
-        if let Some(first) = &first {
-            let asked = here.asked(said, &kept, Because::Time, Screen::Own);
-            let done = S::Creations::run(said.creation, &first.rule, &asked, &here.own, None::<&Nobody>);
-            here.own.sound()?;
-            ran = done.map_err(|_| Error::Failure("helper_failed"))?;
-            drop(S::Creations::keep(said.creation, &mut kept, &ran.changes));
-        }
-        let mut card = here.card(said, &kept, Screen::Own)?;
-        card.books.iter_mut().for_each(|book| book.day = None);
+        let rule = first.as_ref().map(|first| first.rule.as_str());
+        let (ran, mut card) = coming(&here, said, rule, Kept::new())?;
         let others = ran.others.iter().filter_map(|row| match row.get("book") {
             Some(Value::Book(book)) => Some((book.clone(), None)),
             Some(Value::Text(_) | Value::Number(_) | Value::Day(_) | Value::YesNo(_)) | None => None,

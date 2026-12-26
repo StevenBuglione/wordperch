@@ -15,7 +15,6 @@ pub(crate) enum Phrase {
     BookAdded,
     WordLookedUp,
     Tapped,
-    AlsoTap,
     BySameAuthorAs,
     WithSameAs,
     OneOfBooks,

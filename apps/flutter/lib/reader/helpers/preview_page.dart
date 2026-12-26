@@ -169,11 +169,7 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 16,
                     children: [
-                      for (final sentence in [
-                        ...preview.sentences,
-                        ...preview.also,
-                      ])
-                        Told(sentence, 24, turn: _turn),
+                      ...allTold(preview.sentences, preview.also, 24, _turn),
                     ],
                   ),
                 ),
