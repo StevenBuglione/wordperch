@@ -220,10 +220,7 @@ class NotebookPageState extends State<NotebookPage>
     index.query(search.text);
   }
 
-  bool get split {
-    final d = displayOf(context);
-    return d.couch || (!d.portraitTablet && d.w >= 845 && d.h >= 525);
-  }
+  bool get split => displayOf(context).couch;
 
   bool back() {
     if (chosen != null) {
@@ -392,6 +389,15 @@ class NotebookPageState extends State<NotebookPage>
                         children: [?browse.leading],
                       ),
                     ),
+                  ),
+                )
+              : d.roomy
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: NotesToolbar.recentWidth,
+                    ),
+                    child: browse,
                   ),
                 )
               : browse,

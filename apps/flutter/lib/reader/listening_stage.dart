@@ -54,7 +54,7 @@ class _ListeningStage extends State<ListeningStage> {
     if (widget.index != null) widget.dock.contents();
     final w = context.words, p = widget.player, d = widget.dock;
     final display = displayOf(context);
-    final standaloneMode = display.mobile && !display.short;
+    final standaloneMode = display.mobile;
     Future<void> explore() async {
       p.pause();
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;

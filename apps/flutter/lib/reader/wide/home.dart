@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/adaptive.dart';
 import 'parts.dart';
 
 typedef HomeSection = ({String id, Widget child, bool shelf});
@@ -8,9 +9,10 @@ class WideSections extends StatelessWidget {
   const WideSections(this.sections, {super.key});
   final List<HomeSection> sections;
 
-  static const _between = 50.0;
+  static double _between(BuildContext context) =>
+      displayOf(context).short ? 38 : 50;
 
-  List<Widget> _rows() {
+  List<Widget> _rows(double between) {
     final cards = [
       for (final section in sections)
         if (!section.shelf) section.child,
@@ -22,13 +24,13 @@ class WideSections extends StatelessWidget {
         rows.add(
           _spaced(
             WideRow(section.child, bleeds: true),
-            section.id == 'personal' ? 0 : _between,
+            section.id == 'personal' ? 0 : between,
           ),
         );
       } else {
         if (placed.isEven) {
           rows.add(
-            _spaced(SideBySide(cards.skip(placed).take(2).toList()), _between),
+            _spaced(SideBySide(cards.skip(placed).take(2).toList()), between),
           );
         }
         placed++;
@@ -43,6 +45,8 @@ class WideSections extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _rows());
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: _rows(_between(context)),
+  );
 }

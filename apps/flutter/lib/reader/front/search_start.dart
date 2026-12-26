@@ -148,7 +148,7 @@ class SearchStartState extends State<SearchStart> with Rereads<SearchStart> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: rows,
     );
-    return displayOf(context).roomy ? Abreast([all]) : all;
+    return displayOf(context).abreast ? Abreast([all]) : all;
   }
 
   Widget _start(BuildContext context) {

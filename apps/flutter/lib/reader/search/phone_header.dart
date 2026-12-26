@@ -66,8 +66,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
   }) {
     final tones = Tones.of(context);
     final display = displayOf(context);
-    final short = display.short;
-    final size = short ? 18.0 : 17.0;
+    const size = 17.0;
     final w = context.words;
     return TextField(
       controller: widget.controller,
@@ -80,7 +79,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
       onChanged: widget.edit,
       onSubmitted: widget.submit,
       decoration: InputDecoration(
-        filled: short,
+        filled: false,
         isDense: true,
         hint: searchPrompt(
           context,
@@ -96,14 +95,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
           medium: w.librarySearchYourLibrary,
           short: w.appTabSearch,
         ),
-        fillColor: tones == Tones.contrast || tones.isDark
-            ? tones.raised
-            : tones.ink.withValues(alpha: .086),
-        prefixIcon: WpGlyph(
-          Icons.search,
-          size: short ? 22 : 20,
-          color: tones.ink,
-        ),
+        prefixIcon: WpGlyph(Icons.search, size: 20, color: tones.ink),
         prefixIconConstraints: const BoxConstraints(
           minHeight: 44,
           minWidth: 44,
@@ -114,15 +106,10 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                 Icons.cancel,
                 clear,
                 flat: true,
-                tint: short ? tones.secondary : tones.ink,
+                tint: tones.ink,
               )
             : null,
-        contentPadding: EdgeInsetsDirectional.fromSTEB(
-          0,
-          short ? (editing ? 12 : 19) : 11,
-          14,
-          short ? (editing ? 12 : 19) : 11,
-        ),
+        contentPadding: const EdgeInsetsDirectional.fromSTEB(0, 11, 14, 11),
         border: const OutlineInputBorder(
           borderSide: BorderSide.none,
           borderRadius: BorderRadius.all(Radius.circular(40)),
@@ -212,7 +199,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
       widget.back,
       flat: true,
     );
-    if (display.roomy) return _wide(context);
+    if (display.abreast) return _wide(context);
     return ListenableBuilder(
       listenable: Listenable.merge([focus, widget.controller]),
       builder: (context, _) {

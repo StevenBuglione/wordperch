@@ -115,7 +115,7 @@ class NoteDetail extends StatelessWidget {
     final page = ReachTop(
       fades: !d.mobile,
       (context, status) => ColoredBox(
-        color: split
+        color: split || d.roomy
             ? Colors.transparent
             : d.mobile
             ? t.navigationCanvas
@@ -123,6 +123,62 @@ class NoteDetail extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) {
             final tiny = box.maxHeight < 120;
+            final named = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                text(
+                  note.book,
+                  tv ? 25 : 17,
+                  bold: true,
+                  lines: d.short ? 1 : 2,
+                ),
+                text(
+                  [
+                    if (note.location.isNotEmpty) note.location,
+                    kind,
+                  ].join(d.mobile ? ' · ' : '  ·  '),
+                  tv
+                      ? 21
+                      : d.mobile && d.w < 390
+                      ? 13
+                      : onPhone(context, 13, 14),
+                  color: muted,
+                  lines: 1,
+                ),
+                if (note.author.isNotEmpty)
+                  text(
+                    w.notesAddedBy(note.author),
+                    tv ? 21 : 14,
+                    color: muted,
+                    lines: 2,
+                    phone: PhoneText.second,
+                  ),
+                if (note.elsewhere)
+                  text(
+                    w.notesAnchoredElsewhere,
+                    tv ? 21 : 14,
+                    color: muted,
+                    lines: 2,
+                    phone: PhoneText.second,
+                  ),
+                if (queue != null && queue.contains(note.id))
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: text(
+                      queue.conflict(note.id) == null
+                          ? w.notesWaitingToSync
+                          : w.notesChangedElsewhere,
+                      14,
+                      color: muted,
+                      lines: d.short ? 1 : 2,
+                      phone: PhoneText.second,
+                    ),
+                  ),
+              ],
+            );
             final heading = tiny
                 ? const SizedBox.shrink()
                 : Padding(
@@ -161,66 +217,10 @@ class NoteDetail extends StatelessWidget {
                             ),
                         if (split && note.note['bookId'] != null)
                           NoteCover(session, note, tv ? 48 : 42),
-                        Expanded(
-                          child: RidingTitle(
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 4,
-                              children: [
-                                text(
-                                  note.book,
-                                  tv ? 25 : 17,
-                                  bold: true,
-                                  lines: d.short ? 1 : 2,
-                                ),
-                                text(
-                                  [
-                                    if (note.location.isNotEmpty) note.location,
-                                    kind,
-                                  ].join(d.mobile ? ' · ' : '  ·  '),
-                                  tv
-                                      ? 21
-                                      : d.mobile && d.w < 390
-                                      ? 13
-                                      : onPhone(context, 13, 14),
-                                  color: muted,
-                                  lines: 1,
-                                ),
-                                if (note.author.isNotEmpty)
-                                  text(
-                                    w.notesAddedBy(note.author),
-                                    tv ? 21 : 14,
-                                    color: muted,
-                                    lines: 2,
-                                    phone: PhoneText.second,
-                                  ),
-                                if (note.elsewhere)
-                                  text(
-                                    w.notesAnchoredElsewhere,
-                                    tv ? 21 : 14,
-                                    color: muted,
-                                    lines: 2,
-                                    phone: PhoneText.second,
-                                  ),
-                                if (queue != null && queue.contains(note.id))
-                                  Semantics(
-                                    container: true,
-                                    liveRegion: true,
-                                    child: text(
-                                      queue.conflict(note.id) == null
-                                          ? w.notesWaitingToSync
-                                          : w.notesChangedElsewhere,
-                                      14,
-                                      color: muted,
-                                      lines: d.short ? 1 : 2,
-                                      phone: PhoneText.second,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        if (d.roomy)
+                          const Spacer()
+                        else
+                          Expanded(child: RidingTitle(named)),
                         if (d.mobile)
                           GlassSurface(
                             child: Row(
@@ -237,7 +237,25 @@ class NoteDetail extends StatelessWidget {
               session,
               note.note,
               preview,
-              heading: heading,
+              heading: d.roomy && !tiny
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        heading,
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(pad, 12, pad, 14),
+                          child: Row(
+                            spacing: 14,
+                            children: [
+                              if (note.note['bookId'] != null)
+                                NoteCover(session, note, 42),
+                              Expanded(child: named),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : heading,
               inset: pad,
               reading: true,
               key: tabs,

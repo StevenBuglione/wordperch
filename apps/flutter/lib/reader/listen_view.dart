@@ -201,7 +201,7 @@ class _ListenView extends State<ListenView>
     final stage = widget.minimize == null || d.couch
         ? body
         : PlayerPull(minimize: minimize, child: body);
-    if (!d.mobile || d.short) return stage;
+    if (!d.mobile) return stage;
     final contrast =
         Tones.of(context) == Tones.contrast ||
         MediaQuery.highContrastOf(context);

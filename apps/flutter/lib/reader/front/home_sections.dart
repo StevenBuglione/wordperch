@@ -260,7 +260,7 @@ class _ShelfCover extends StatelessWidget {
   final bool timed;
 
   static double heightOf(BuildContext context) =>
-      displayOf(context).roomy ? 204 : 168;
+      displayOf(context).abreast ? 204 : 168;
 
   @override
   Widget build(BuildContext context) {
