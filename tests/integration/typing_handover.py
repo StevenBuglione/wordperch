@@ -164,6 +164,57 @@ def composing(browser):
     same(held(page), ["é", "é"], "an accent")
 
 
+def left_at_once(browser):
+    """Text filled into a field that is left before Flutter listens is offered to the app, once and for that field."""
+    def offered(page, *steps):
+        page.evaluate("""() => {
+            window.offers = [];
+            window.accepts = true;
+            window.wordperchTyped = (x, y, ...said) => {
+                offers.push([document.elementFromPoint(x, y).id, ...said]);
+                return accepts;
+            };
+            window.fill = (id, text) => {
+                const field = document.getElementById(id);
+                field.focus();
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, text);
+                field.dispatchEvent(new Event('input', {bubbles: true}));
+            };
+        }""")
+        for step in steps:
+            page.evaluate(step)
+        return page.evaluate("offers")
+
+    page = fresh(browser)
+    page.evaluate("document.getElementById('other').type = 'password'")
+    found = offered(page, "() => { fill('field', 'ada'); fill('other', 'secret'); document.getElementById('plain').focus(); }")
+    same(found, [["field", "", "ada", False], ["other", "", "secret", True]], "each field's own text")
+
+    page = fresh(browser)
+    page.evaluate("write('field', 'old')")
+    found = offered(page, "() => { fill('field', 'new'); document.getElementById('plain').click(); }",
+                    "() => takeOver('field', 'new')")
+    same(found, [["field", "old", "new", False]], "a button pressed at once, while the field keeps the focus")
+    same(held(page)[0], "new", "the field goes on with the new text")
+
+    page = fresh(browser)
+    found = offered(page, "() => fill('field', 'one')", "() => document.getElementById('plain').click()",
+                    "() => fill('field', 'one two')", "() => write('field', 'one')")
+    same(held(page)[0], "one two", "what the app was given never replaces what came after it")
+
+    page = fresh(browser)
+    found = offered(page, "() => { fill('field', 'ada'); takeOver('field', ''); }", "() => new Promise(r => setTimeout(r, 60))",
+                    "() => fill('other', 'x')")
+    same(found, [], "a field Flutter listens to is Flutter's own")
+
+    page = fresh(browser)
+    page.click("#field")
+    page.keyboard.type("no app yet")
+    page.evaluate("document.activeElement.blur()")
+    same(held(page), ["no app yet", None], "without the app nothing breaks")
+    same(page.evaluate("[localStorage.length, sessionStorage.length]"), [0, 0], "nothing is stored")
+
+
 def moving_on(browser):
     page = fresh(browser)
     page.click("#field")
@@ -209,6 +260,6 @@ if __name__ == "__main__":
             options = dict(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
                            args=["--disable-background-networking"])
         with getattr(play, args.engine).launch(**options) as browser:
-            for check in (early_keys, deleting, on_purpose, composing, moving_on):
+            for check in (early_keys, deleting, on_purpose, composing, left_at_once, moving_on):
                 check(browser)
-    print(args.engine, "early keys, deleting, clearing, composing and moving between fields passed")
+    print(args.engine, "early keys, deleting, clearing, composing, leaving at once and moving between fields passed")

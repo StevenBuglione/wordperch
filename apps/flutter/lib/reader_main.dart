@@ -16,6 +16,7 @@ import 'data/web_history.dart';
 import 'data/web_letters.dart';
 import 'data/web_look.dart';
 import 'data/web_opening.dart';
+import 'data/web_typing.dart';
 import 'domain/ai_account.dart';
 import 'domain/setup_plan.dart';
 import 'reader/application.dart';
@@ -23,6 +24,7 @@ import 'reader/awake.dart';
 import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
 import 'reader/letters_shown.dart';
+import 'ui/left_text.dart';
 import 'ui/screen_kind.dart'
     if (dart.library.js_interop) 'ui/screen_kind_web.dart';
 import 'ui/steady_semantics.dart';
@@ -95,6 +97,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
     );
   }
   SteadyBinding.ensureInitialized();
+  handOverTyping(takeLeftText);
   if (!browserPhone) unawaited(BrowserContextMenu.disableContextMenu());
   final reports = watchThisDevice();
   final style = DeviceStyle(await ReadingSettings.open(null));
