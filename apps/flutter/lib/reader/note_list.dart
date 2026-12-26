@@ -347,7 +347,6 @@ class _NoteRow extends StatelessWidget {
                   text(
                     context.words.notesAnchoredElsewhere,
                     tv ? 22 : 13,
-                    lines: 2,
                     color: muted,
                   ),
               ],
@@ -497,7 +496,6 @@ class _RecentNote extends StatelessWidget {
                   text(
                     context.words.notesAnchoredElsewhere,
                     tv ? 22 : 14,
-                    lines: 2,
                     color: muted,
                     phone: PhoneText.second,
                   ),
