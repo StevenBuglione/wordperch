@@ -1135,6 +1135,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       selected = next;
       used.add(next);
     });
+    unawaited(session.turnedTo());
   }
 
   Widget settings({String? initial}) => ReaderSettings(

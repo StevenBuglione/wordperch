@@ -277,8 +277,16 @@ class LibrarySession extends ChangeNotifier {
     }
   }
 
+  static const pageFresh = Duration(seconds: 20);
+  final _looked = Stopwatch()..start();
+
+  Future<void> turnedTo({Duration fresh = pageFresh}) async {
+    if (_looked.elapsed >= fresh) await returned();
+  }
+
   Future<void> returned() async {
     if (_disposed || offline || _home == null) return;
+    _looked.reset();
     if (_pages.isEmpty && !await _unsent(readingSpot.value)) {
       hasOpenedBook = false;
     }

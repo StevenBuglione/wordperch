@@ -108,6 +108,17 @@ void main() {
     expect(session.readingSpot.value, same(left));
   });
 
+  session('turning to another page reads again, though not every time', (
+    server,
+    session,
+  ) async {
+    server.featured = _book('lights', 6, 70);
+    await session.turnedTo();
+    expect((await session.home).featured?.id, 'harbor');
+    await session.turnedTo(fresh: Duration.zero);
+    expect((await session.home).featured?.id, 'lights');
+  });
+
   session('coming back without a network keeps what is shown', (
     server,
     session,
