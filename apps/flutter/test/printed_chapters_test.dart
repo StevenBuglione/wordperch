@@ -148,18 +148,16 @@ void main() {
   });
 
   testWidgets('Home says the printed chapter and its minutes', (tester) async {
-    CatalogBook book({Map<String, dynamic>? here, String? title}) =>
-        CatalogBook.fromJson({
-          'id': 'tern',
-          'title': 'The Tern',
-          'library': 'Home',
-          'chapter': 7,
-          'chapters': 17,
-          'chapterTitle': title,
-          'chapterWordsLeft': 2000,
-          'progressPercent': 35,
-          'chapterHere': ?here,
-        });
+    CatalogBook book(int? chapter, [String? title]) => CatalogBook.fromJson({
+      'id': 'tern',
+      'title': 'The Tern',
+      'library': 'Home',
+      'chapter': ?chapter,
+      'chapters': 17,
+      'chapterTitle': title,
+      'chapterWordsLeft': 2000,
+      'progressPercent': 35,
+    });
     late BuildContext context;
     await tester.pumpWidget(
       MaterialApp(
@@ -173,15 +171,10 @@ void main() {
     );
     String said(CatalogBook book) =>
         HomeOpening.standing(context, book, null).first;
-    expect(said(book()), 'Chapter 7');
-    expect(said(book(title: 'The Tern')), 'Chapter 7');
-    expect(
-      said(book(here: {'number': 24, 'of': 61}, title: 'CHAPTER XXIV.')),
-      'Chapter 24',
-    );
-    expect(said(book(here: {'of': 12}, title: 'The Tern')), 'The Tern');
-    final (:number, :of) = book(here: {'number': 24, 'of': 61}).printed!;
-    expect((number, of), (24, 61));
+    expect(said(book(7)), 'Chapter 7');
+    expect(said(book(7, 'The Tern')), 'Chapter 7');
+    expect(said(book(24, 'CHAPTER XXIV.')), 'Chapter 24');
+    expect(said(book(null, 'Prologue')), 'Prologue');
   });
 
   testWidgets('Page and Focus count to the next heading', (tester) async {

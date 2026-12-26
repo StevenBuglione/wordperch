@@ -181,7 +181,7 @@ class BookHeading extends StatelessWidget {
               if (d.mobile && book.percent > 0)
                 text(
                   d.progressCaption(context, [
-                    ?namedChapter(w, book.shownChapter, book.chapterTitle),
+                    ?namedChapter(w, book.chapter, book.chapterTitle),
                     w.readSoFar(book),
                   ]),
                   16,

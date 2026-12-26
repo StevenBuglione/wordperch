@@ -89,13 +89,6 @@ class CatalogBook {
         _ => null,
       },
       chapter = book['chapter'] as int?,
-      printed = switch (book['chapterHere']) {
-        final Json here => (
-          number: here['number'] as int?,
-          of: here['of'] as int,
-        ),
-        _ => null,
-      },
       chapterTitle = book['chapterTitle'] as String?,
       chapters = book['chapters'] as int?,
       minutes = book['minutes'] as int?,
@@ -129,7 +122,6 @@ class CatalogBook {
       title = book.title,
       loan = null,
       chapter = null,
-      printed = null,
       chapterTitle = null,
       chapters = null,
       minutes = null,
@@ -159,10 +151,6 @@ class CatalogBook {
       title = book.title,
       loan = book.loan,
       chapter = book.chapter,
-      printed = switch (book.chapterHere) {
-        final here? => (number: here.number, of: here.of),
-        null => null,
-      },
       chapterTitle = book.chapterTitle,
       chapters = book.chapters,
       minutes = book.minutes,
@@ -196,12 +184,6 @@ class CatalogBook {
   final num? number;
   String? get volumeNumber =>
       number?.toString().replaceFirst(RegExp(r'\.0$'), '');
-  final ({int? number, int of})? printed;
-  int? get shownChapter => switch (printed) {
-    null => chapter,
-    final here => here.number,
-  };
-  int? get shownChapters => printed?.of ?? chapters;
   final int? year, chapter, chapters, minutes, minutesLeft, words, wordsLeft;
   final int? finishedAt, firstPublished, chapterWordsLeft;
   final String? rating, coverState, edition;

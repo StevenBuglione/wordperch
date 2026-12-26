@@ -161,7 +161,7 @@ class BookProgress extends StatelessWidget {
     final book = detail.book;
     final d = displayOf(context);
     final w = context.words;
-    final time = book.chapter == null
+    final time = (book.chapter ?? book.chapterTitle) == null
         ? null
         : StyleScope.pace(context).minutes(book.wordsLeft, book.minutesLeft);
     final label = [
@@ -171,7 +171,7 @@ class BookProgress extends StatelessWidget {
     if (d.panelLayout) {
       return text(
         [
-          ?namedChapter(w, book.shownChapter, book.chapterTitle),
+          ?namedChapter(w, book.chapter, book.chapterTitle),
           label,
         ].join('  ·  '),
         17,

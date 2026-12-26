@@ -218,8 +218,9 @@ class AskController extends ChangeNotifier {
         ? reached.chapter
         : book?.chapter ?? recent?['upToChapter'] as int?;
     final part = remote.api.isDisplay ? 'Ch.' : 'Chapter';
-    final said = chapter == book?.chapter ? book?.shownChapter : chapter;
-    final label = said == null || behind ? title : '$title · up to $part $said';
+    final label = chapter == null || behind
+        ? title
+        : '$title · up to $part $chapter';
     return {
       'kind': 'book',
       'book': id,
