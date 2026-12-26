@@ -1,6 +1,6 @@
 use super::{Aead, Connection, Error, Linked, Result, Transaction, params, vault};
 use rusqlite::OptionalExtension as _;
-use wordperch_accounts_api::upstream::{Binding, Member};
+use wordperch_accounts_api::upstream::{Binding, Library, Member};
 use wordperch_store::CachedReads as _;
 
 pub(super) fn slot(connection: &str) -> vault::CredentialSlot<'_> {
@@ -22,6 +22,40 @@ pub(crate) fn linked_sources(db: &Connection, principal: &str, now: i64) -> Resu
     Ok(stmt
         .query_map(params![principal, now], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)
+}
+
+fn reaches(
+    db: &Connection,
+    (reader, connection): &(String, Option<String>),
+    library: Library<'_>,
+    now: i64,
+) -> Result<bool> {
+    let linked = if library.connection == crate::reader::NATIVE {
+        crate::local::enrolled(db, reader)?
+    } else if library.connection.starts_with("member-") {
+        linked_sources(db, reader, now)?
+            .iter()
+            .any(|source| source == library.connection)
+    } else {
+        connection.as_deref() == Some(library.connection)
+    };
+    let granted = crate::permissions::read_stored(db, reader)?.libraries;
+    let section = [library.section.to_owned()];
+    Ok(linked && !allowed(granted.as_deref(), library.connection, &section).is_empty())
+}
+
+pub(super) fn readers_of(db: &Connection, library: Library<'_>, now: i64) -> Result<Vec<String>> {
+    let readers = db
+        .prepare_cached("SELECT id,connection_id FROM library_reader WHERE active=1 ORDER BY id")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<(String, Option<String>)>>>()?;
+    let mut found = Vec::new();
+    for reader in readers {
+        if reaches(db, &reader, library, now)? {
+            found.push(reader.0);
+        }
+    }
+    Ok(found)
 }
 
 pub(super) fn scheduled(db: &Connection, reader: &str, source: &str) -> Result<Option<Linked>> {

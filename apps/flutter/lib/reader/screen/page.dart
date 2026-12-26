@@ -6,7 +6,7 @@ import '../../data/book_films.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../adding/details.dart' show DetailAction, DetailGroup;
-import '../adding/shared.dart' show administering;
+import '../admin/administering.dart';
 import '../admin/common.dart' show confirm;
 import '../components.dart' show Notice, toast;
 import '../front/group_parts.dart';

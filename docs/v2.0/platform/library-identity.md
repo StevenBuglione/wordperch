@@ -121,7 +121,7 @@ Code moves from `library_series`'s upstream columns to `library_copy` in the sam
 
 - **One card per work.** Library, Search, Series, Authors and Home list works. When copies disagree on metadata, the card uses the copy from the first library in the owner's library order.
 - **The book page lists copies:** library name, format and size, and "Unavailable" for a missing copy. **Read** opens the copy whose edition the reader last read, else the first available one in library order. **Read from…** picks another.
-- **Suggestions** appear on the book page as described above, and in a "Possible duplicates" list in the server admin.
+- **Suggestions** appear on the book page as described above, and in **Tidy up** on the server's Libraries page. The copies WordPerch joined by itself are listed there too, each with **Separate**.
 - **Unavailable books** stay in Notes, Home's history and Search for the reader who read them, with their notes. Their book page says the library that had them is gone and offers any other copy. They don't appear in browsing lists.
 - A reader sees a copy only if their account on that library can see it, and the owner's per-reader permissions also allow it. A work that is visible through any one of its copies is visible.
 

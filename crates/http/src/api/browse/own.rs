@@ -85,6 +85,7 @@ fn listed<S: Services>(
     let lists = Lists {
         reading: &reading,
         finished: &finished,
+        recorded: &[],
     };
     let by_shelf = Query {
         sort: "shelf".into(),
@@ -106,7 +107,7 @@ fn listed<S: Services>(
         .take(take)
         .map(|book| shelf_book(book, asked.libraries, states.get(&book.id)))
         .collect();
-    add_own_facts::<S>(db, owner.principal, &mut books)?;
+    add_own_facts::<S>(db, asked.view, owner.principal, &mut books)?;
     Ok(Listing {
         shelf,
         more: found.len() > take,

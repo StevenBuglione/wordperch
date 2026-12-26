@@ -23,6 +23,7 @@ class MusicVoice(
     private var player: MediaPlayer? = null
     private var ready = false
     private var level = 0f
+    private var times = 1f
     private var source: Source? = null
     private var loading: MethodChannel.Result? = null
     private var turn = 0
@@ -79,6 +80,7 @@ class MusicVoice(
         work.post {
             if (!ready) return@post
             player?.start()
+            pace()
             work.removeCallbacks(tick)
             work.post(tick)
         }
@@ -102,6 +104,20 @@ class MusicVoice(
         work.post {
             this.level = level
             if (ready) player?.setVolume(level, level)
+        }
+    }
+
+    fun rate(times: Float) {
+        work.post {
+            this.times = times
+            if (ready && player?.isPlaying == true) pace()
+        }
+    }
+
+    private fun pace() {
+        val playing = player ?: return
+        if (playing.playbackParams.speed != times) {
+            playing.playbackParams = playing.playbackParams.setSpeed(times)
         }
     }
 

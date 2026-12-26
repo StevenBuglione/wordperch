@@ -255,6 +255,7 @@ pub struct BookMusic {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct ChapterMusic {
+    #[wire(description = "A chapter of the edition, or heard:0, heard:1 and so on in an audiobook")]
     pub href: String,
     pub music: MusicChoice,
 }

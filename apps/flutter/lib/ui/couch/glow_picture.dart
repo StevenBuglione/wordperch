@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../cover_colors.dart';
+import '../soft_fall.dart';
 import 'glow.dart' show GlowSource;
 
 abstract final class GlowPicture {
@@ -20,9 +21,9 @@ abstract final class GlowPicture {
     final bright = _record((canvas) => _paint(canvas, source.colors, soft));
     final (left, right) = await _lightest(bright);
     final share = _share(right, _show), veil = 1 - _share(left * share, _read);
-    final green = _gold(source.colors.primary) || _gold(source.colors.accent)
-        ? math.pow(share, 1.7).toDouble()
-        : share;
+    final gold = _gold(source.colors.primary) || _gold(source.colors.accent)
+        ? 1 - math.pow(share, .7).toDouble()
+        : 0.0;
     final picture = _record((canvas) {
       canvas
         ..saveLayer(
@@ -30,23 +31,20 @@ abstract final class GlowPicture {
           Paint()
             ..colorFilter = ColorFilter.matrix([
               ...[share, 0, 0, 0, 0],
-              ...[0, green, 0, 0, 0],
+              ...[
+                -share * gold / 2,
+                share * (1 - gold / 2),
+                share * gold,
+                0,
+                0,
+              ],
               ...[0, 0, share, 0, 0],
               ...[0, 0, 0, 1, 0],
             ]),
         )
         ..drawPicture(bright)
         ..restore();
-      _fall(
-        canvas,
-        [
-          deep.withValues(alpha: veil),
-          deep.withValues(alpha: veil),
-          deep.withValues(alpha: 0),
-        ],
-        const [0, .5, .74],
-        along: true,
-      );
+      _fall(canvas, deep, [veil, veil, 0], const [0, .5, .86], along: true);
     });
     try {
       return await picture.toImage(size.width.ceil(), size.height.ceil());
@@ -144,17 +142,19 @@ abstract final class GlowPicture {
 
   static void _fall(
     Canvas canvas,
-    List<Color> colors,
+    Color color,
+    List<double> alphas,
     List<double> stops, {
     bool along = false,
   }) => canvas.drawRect(
     frame,
     Paint()
-      ..shader = LinearGradient(
+      ..shader = SoftFall.gradient(
+        color,
+        alphas,
+        stops,
         begin: along ? Alignment.centerLeft : Alignment.topCenter,
         end: along ? Alignment.centerRight : Alignment.bottomCenter,
-        colors: colors,
-        stops: stops,
       ).createShader(frame),
   );
 
@@ -191,25 +191,8 @@ abstract final class GlowPicture {
           ),
       );
     }
-    _fall(
-      canvas,
-      [
-        deep.withValues(alpha: .8),
-        deep.withValues(alpha: .44),
-        deep.withValues(alpha: 0),
-      ],
-      const [0, .42, .7],
-      along: true,
-    );
-    _fall(
-      canvas,
-      [
-        deep.withValues(alpha: 0),
-        deep.withValues(alpha: .35),
-        deep.withValues(alpha: .93),
-      ],
-      const [.54, .76, 1],
-    );
+    _fall(canvas, deep, const [.8, .44, 0], const [0, .42, .7], along: true);
+    _fall(canvas, deep, const [0, .35, .93], const [.54, .76, 1]);
   }
 
   static Rect frameOf(ui.Image image) =>

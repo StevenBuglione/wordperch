@@ -68,7 +68,17 @@ void main() {
     play: 'Play',
     pause: 'Pause',
     heading: 'Music',
+    back: null,
+    ahead: null,
   );
+
+  test('A speed is passed on to the phone’s player', () async {
+    final output = NativeMusic();
+    expect(await output.load(Song()), isTrue);
+    output.rate(2.5);
+    expect(last('rate')['times'], 2.5);
+    output.dispose();
+  });
 
   test('The phone reads the song through the reader’s own session', () async {
     final output = NativeMusic();
@@ -132,6 +142,8 @@ void main() {
       'pause',
       'toggle',
       'next',
+      'back',
+      'ahead',
       'unheard-of',
     ]) {
       await native(name, {});
@@ -144,7 +156,13 @@ void main() {
       MusicSignal.pause,
       MusicSignal.toggle,
       MusicSignal.next,
+      MusicSignal.back,
+      MusicSignal.ahead,
     ]);
+    final asked = <double>[];
+    output.onSeek = asked.add;
+    await native('seek', {'seek': 12.5});
+    expect(asked, [12.5]);
     output.dispose();
   });
 

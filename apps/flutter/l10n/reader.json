@@ -3943,6 +3943,10 @@
     "en": "This phone can’t open Your server any more.",
     "es": "Este teléfono ya no puede abrir Tu servidor."
   },
+  "adminDoorApproveFirst": {
+    "en": "Approve this phone first: in Settings, open Your server.",
+    "es": "Aprueba primero este teléfono: en Ajustes, abre Tu servidor."
+  },
   "adminDoorAskTitle": {
     "en": "Approve this phone",
     "es": "Aprueba este teléfono"
@@ -6923,10 +6927,6 @@
     "en": "Files waiting to be added",
     "es": "Archivos por añadir"
   },
-  "ownerLibraryTwice": {
-    "en": "Books you have twice",
-    "es": "Libros que tienes repetidos"
-  },
   "ownerLibraryMove": {
     "en": "Move to another Kavita",
     "es": "Cambiar a otro Kavita"
@@ -7551,6 +7551,10 @@
     "en": "Back 15 seconds",
     "es": "15 segundos atrás"
   },
+  "listenReadBy": {
+    "en": "Read by %1$s",
+    "es": "Leído por %1$s"
+  },
   "listenAheadSeconds": {
     "en": "Forward 30 seconds",
     "es": "30 segundos adelante"
@@ -7730,6 +7734,10 @@
   "tvPlaceInChapter": {
     "en": "%1$s is in chapter %2$s",
     "es": "%1$s está en el capítulo %2$s"
+  },
+  "tvPlaceAtTime": {
+    "en": "%1$s is at %2$s",
+    "es": "%1$s va por %2$s"
   },
   "tvPlaceFurtherOn": {
     "en": "%1$s is further on",
@@ -8083,6 +8091,10 @@
     "en": "Reading now",
     "es": "Leyendo ahora"
   },
+  "couchChapterPlaying": {
+    "en": "Playing now",
+    "es": "Sonando ahora"
+  },
   "couchChapterNext": {
     "en": "Next",
     "es": "Siguiente"
@@ -8162,6 +8174,10 @@
   "homeReadingOn": {
     "en": "Reading on %1$s",
     "es": "Leyendo en %1$s"
+  },
+  "homeListeningOn": {
+    "en": "Listening on %1$s",
+    "es": "Escuchando en %1$s"
   },
   "homePausedOn": {
     "en": "Paused on %1$s",
@@ -8770,6 +8786,54 @@
   "tvPauseFocusHere": {
     "en": "Focus from here",
     "es": "Focus desde aquí"
+  },
+  "listenElsewhereNamed": {
+    "en": "%1$s is further on in this book.",
+    "es": "%1$s va más adelante en este libro."
+  },
+  "listenReadInstead": {
+    "en": "Read instead",
+    "es": "Leer en su lugar"
+  },
+  "listenElsewhere": {
+    "en": "Another device is further on in this book.",
+    "es": "Otro dispositivo va más adelante en este libro."
+  },
+  "listenProtected": {
+    "en": "This audiobook is copy-protected, so it can’t be played here.",
+    "es": "Este audiolibro tiene protección anticopia, así que no se puede reproducir aquí."
+  },
+  "listenUnreadable": {
+    "en": "This audiobook can’t be played because its files can’t be read.",
+    "es": "No se puede reproducir este audiolibro porque no se pueden leer sus archivos."
+  },
+  "listenLeftOutOne": {
+    "en": "One file can’t be played, so it’s left out.",
+    "es": "Un archivo no se puede reproducir, así que se ha dejado fuera."
+  },
+  "listenLeftOut": {
+    "en": "%1$d files can’t be played, so they’re left out.",
+    "es": "%1$d archivos no se pueden reproducir, así que se han dejado fuera."
+  },
+  "listenChapterEndsAt": {
+    "en": "Chapter ends at %1$s",
+    "es": "El capítulo termina a las %1$s"
+  },
+  "listenLength": {
+    "en": "%1$s long",
+    "es": "Dura %1$s"
+  },
+  "listenPreviousChapter": {
+    "en": "Previous chapter",
+    "es": "Capítulo anterior"
+  },
+  "listenNextChapter": {
+    "en": "Next chapter",
+    "es": "Capítulo siguiente"
+  },
+  "listenPlayingNow": {
+    "en": "Playing now",
+    "es": "Sonando ahora"
   },
   "tvPauseFromStart": {
     "en": "From the start of the chapter",

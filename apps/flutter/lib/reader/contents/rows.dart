@@ -51,9 +51,10 @@ class ChapterRow extends StatefulWidget {
     this.title,
     this.value,
     this.open, {
-    required this.read,
-    required this.listen,
     required this.ground,
+    this.marksDone = false,
+    this.read,
+    this.listen,
     required this.current,
     required this.done,
     this.review,
@@ -63,9 +64,10 @@ class ChapterRow extends StatefulWidget {
   final ChapterReview? review;
   final String title;
   final String? value;
-  final VoidCallback open, read, listen;
+  final VoidCallback open;
+  final VoidCallback? read, listen;
   final Color ground;
-  final bool current, done;
+  final bool current, done, marksDone;
   final int depth;
 
   @override
@@ -104,8 +106,10 @@ class _ChapterRowState extends State<ChapterRow> {
       ground: ground,
       room: const EdgeInsets.symmetric(horizontal: 2),
       items: [
-        GlassMenuItem(read, w.readerHoldRead, Icons.menu_book_outlined),
-        GlassMenuItem(listen, w.readerHoldListen, Icons.headphones),
+        if (read != null)
+          GlassMenuItem(read, w.readerHoldRead, Icons.menu_book_outlined),
+        if (listen != null)
+          GlassMenuItem(listen, w.readerHoldListen, Icons.headphones),
         if (review != null)
           GlassMenuItem(review.open, w.readerChapterLookBack, Icons.history),
       ],
@@ -140,6 +144,15 @@ class _ChapterRowState extends State<ChapterRow> {
             weight: widget.current ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
+        if (widget.marksDone && widget.done)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 14),
+            child: WpGlyph(
+              Icons.check,
+              size: 17,
+              color: Tones.of(context).secondary,
+            ),
+          ),
         if (widget.value case final shown?) ContentsNumber(shown),
       ],
     ),
@@ -152,8 +165,8 @@ class _ChapterRowState extends State<ChapterRow> {
     return Semantics(
       selected: current,
       customSemanticsActions: {
-        CustomSemanticsAction(label: w.readerHoldRead): widget.read,
-        CustomSemanticsAction(label: w.readerHoldListen): widget.listen,
+        CustomSemanticsAction(label: w.readerHoldRead): ?widget.read,
+        CustomSemanticsAction(label: w.readerHoldListen): ?widget.listen,
         if (widget.review case final review? when !_empty)
           CustomSemanticsAction(label: w.readerChapterLookBack): review.open,
       },
@@ -170,7 +183,9 @@ class _ChapterRowState extends State<ChapterRow> {
           ].join(', '),
           open,
           _face(context),
-          onLongPress: () => unawaited(_menu(context)),
+          onLongPress: widget.read == null && widget.listen == null
+              ? null
+              : () => unawaited(_menu(context)),
           radius: UiCorner.card,
           grow: false,
         ),

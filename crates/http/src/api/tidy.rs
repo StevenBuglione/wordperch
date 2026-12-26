@@ -5,6 +5,7 @@ use axum::http::Method;
 use axum::response::Response;
 use rusqlite::Connection;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::{Library, Upstream as _};
 use wordperch_contract::types as t;
 use wordperch_library_api::catalog::query::scoped;
 use wordperch_library_api::tidy::{
@@ -89,8 +90,11 @@ enum Wanted {
     KeepApart,
 }
 
-fn look<S: Services>(db: &Connection) -> Result<(Tidied, HashMap<String, String>)> {
-    let active = S::AccountsReader::active_connection(db)?.unwrap_or_default();
+fn active<S: Services>(db: &Connection) -> Result<String> {
+    Ok(S::AccountsReader::active_connection(db)?.unwrap_or_default())
+}
+
+fn recorded<S: Services>(db: &Connection) -> Result<(Vec<Recorded>, HashMap<String, String>)> {
     let mut names = HashMap::new();
     let mut recorded = Vec::new();
     for one in S::Sources::same_people(db)? {
@@ -104,7 +108,41 @@ fn look<S: Services>(db: &Connection) -> Result<(Tidied, HashMap<String, String>
             record: one.record,
         });
     }
-    Ok((S::LibraryTidy::look(db, &active, &recorded)?, names))
+    Ok((recorded, names))
+}
+
+fn look<S: Services>(db: &Connection) -> Result<(Tidied, HashMap<String, String>)> {
+    let (recorded, names) = recorded::<S>(db)?;
+    Ok((S::LibraryTidy::look(db, &active::<S>(db)?, &recorded)?, names))
+}
+
+pub(super) fn join_namesakes<S: Services>(db: &Connection, now: i64) -> Result<()> {
+    let (recorded, _) = recorded::<S>(db)?;
+    for found in S::LibraryTidy::namesakes(db, &active::<S>(db)?, &recorded)? {
+        if same_readers::<S>(db, &found.libraries, now)? {
+            let stays = found.suggestion.stays;
+            S::LibraryTidy::decide(db, &found.suggestion, Decision::JoinItself { stays }, now)?;
+        }
+    }
+    Ok(())
+}
+
+fn same_readers<S: Services>(db: &Connection, libraries: &[Place], now: i64) -> Result<bool> {
+    let mut known: Option<Vec<String>> = None;
+    for library in libraries {
+        let reached = Library {
+            connection: &library.connection,
+            section: &library.id,
+        };
+        let readers = S::AccountsUpstream::readers_of(db, reached, now)?;
+        let Some(readers) = S::LibraryTidy::shown_to(db, library, readers)? else {
+            return Ok(false);
+        };
+        if known.get_or_insert_with(|| readers.clone()) != &readers {
+            return Ok(false);
+        }
+    }
+    Ok(known.is_some())
 }
 
 fn decide<S: Services>(db: &Connection, wanted: &[(String, Wanted)], now: i64) -> Result<()> {

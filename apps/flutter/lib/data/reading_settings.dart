@@ -124,6 +124,7 @@ class ReadingSettings {
           if (own != null) 'reader.offered.$own',
           'listen.voice',
           'listen.rate',
+          'listen.recordedRate',
           'music.volume',
           'reader.translateTo',
           _themes,
@@ -249,6 +250,10 @@ class ReadingSettings {
   double? get rate => double.tryParse(_values['listen.rate'] ?? '');
   void setVoice(String? voice) => _apply({'listen.voice': voice});
   void setRate(double rate) => _apply({'listen.rate': rate.toStringAsFixed(1)});
+  double? get recordedRate =>
+      double.tryParse(_values['listen.recordedRate'] ?? '');
+  void setRecordedRate(double rate) =>
+      _apply({'listen.recordedRate': rate.toStringAsFixed(1)});
   double? get musicVolume => double.tryParse(_values['music.volume'] ?? '');
   void setMusicVolume(double volume) =>
       _apply({'music.volume': volume.clamp(0, 1).toStringAsFixed(2)});

@@ -21,6 +21,7 @@ pub use alerts::checkup;
 mod annotations;
 mod ask;
 mod assistant;
+mod audiobooks;
 mod automations;
 mod backups;
 mod book;
@@ -217,6 +218,7 @@ pub struct Api<S: Services> {
     plugins: plugins::Held<S>,
     updating: marketplace::Updating,
     speech: speech::Held,
+    audiobooks: audiobooks::State,
     music: music::State,
     screen: screen::State,
     voice: voice::Held,
@@ -266,6 +268,7 @@ impl<S: Services> Api<S> {
             floor: wordperch_intelligence_api::voice::acts::Floor::default(),
             identity: sign_in::Identity::default(),
             speech: speech::Held::default(),
+            audiobooks: audiobooks::State::default(),
             music: music::State::default(),
             screen: screen::State::default(),
             voice: voice::Held::default(),

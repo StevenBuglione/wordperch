@@ -2,8 +2,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_audiobooks_api::{Asked, Audiobooks as _};
 use wordperch_intelligence_api::assistant::history::HistoryCalls as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_library_api::recordings::Recordings as _;
 use wordperch_notebook_api::Notebook as _;
 use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::forget::Forget as _;
@@ -15,9 +17,10 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use wordperch_core::utf16;
-use wordperch_reading_api::restore::{Here, Incoming, Unpacked};
+use wordperch_reading_api::recorded::Recording;
+use wordperch_reading_api::restore::{Here, Incoming, Report, Unpacked};
 use wordperch_signals::hub::Forget;
-use wordperch_store::{Connection, Error};
+use wordperch_store::{Connection, Error, Transaction};
 
 use super::Api;
 use super::account::{
@@ -72,6 +75,8 @@ pub(in crate::api) fn forgotten<S: Services>(
     now: i64,
 ) -> wordperch_store::Result<Vec<(String, i64)>> {
     let pages = S::Notebook::forget_tidied::<Ports<S>>(db, reader, book, now * 1_000)?;
+    let recorded = S::LibraryRecordings::audiobooks_of(db, book)?;
+    S::Audiobooks::forget(db, reader, &recorded)?;
     S::ReadingForget::forget_book(db, reader, book)?;
     Ok(pages)
 }
@@ -173,6 +178,7 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     let editions = editions(api, &reader, &archive, &visible).await?;
     let now = wordperch_store::now();
     let (g, c) = (reader.grant.clone(), reader.connection.clone());
+    let listener = reader.clone();
     let report = api
         .db(move |store| {
             store.write(|tx| {
@@ -189,11 +195,38 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
                     report.pages = restored.added;
                     report.already_here += restored.already_here;
                 }
+                put_back_recordings::<S>(tx, &listener, &archive.recordings, &mut report)?;
                 Ok(report)
             })
         })
         .await?;
     Ok(ok(&report))
+}
+
+fn put_back_recordings<S: Services>(
+    tx: &Transaction<'_>,
+    reader: &Reader,
+    recordings: &[Recording],
+    report: &mut Report,
+) -> wordperch_store::Result<()> {
+    if recordings.is_empty() {
+        return Ok(());
+    }
+    let libraries = super::audiobooks::libraries::<S>(tx, reader)?;
+    let asked = Asked {
+        reader: &reader.grant.id,
+        libraries: &libraries,
+    };
+    let restored = S::Audiobooks::restore(tx, asked, recordings, wordperch_store::now())?;
+    report.places += restored.places;
+    report.music += restored.music;
+    report.already_here += restored.already_here;
+    for title in restored.missing {
+        if !report.missing_books.contains(&title) {
+            report.missing_books.push(title);
+        }
+    }
+    Ok(())
 }
 
 async fn visible<S: Services>(api: &Arc<Api<S>>, reader: &Reader, books: &[String]) -> Result<HashSet<String>, Stop> {

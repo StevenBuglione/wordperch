@@ -11,8 +11,8 @@ import 'card.dart';
 import 'common.dart';
 import 'folders.dart';
 import 'library_changes.dart';
-import 'matches.dart';
 import 'phone_style.dart';
+import 'tidy_up.dart';
 
 class OwnerLibraries extends StatelessWidget {
   const OwnerLibraries(this.api, {super.key});
@@ -54,9 +54,9 @@ class OwnerLibraries extends StatelessWidget {
             ),
           if (all.length > 1) ...[
             OwnerAction(
-              'Review duplicates',
+              c.words.tidyTitle,
               Icons.copy_outlined,
-              () => openPreference<void>(c, LibraryMatches(api)),
+              () => openPreference<void>(c, TidyUpPage(api)),
             ),
           ],
           if (targets.isNotEmpty) LibraryInbox(page, targets),

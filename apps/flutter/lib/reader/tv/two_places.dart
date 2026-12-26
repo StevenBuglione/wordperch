@@ -10,6 +10,7 @@ import '../../ui/couch/button.dart';
 import '../../ui/wp_glyph.dart';
 import '../chapter_name.dart';
 import '../devices/words.dart';
+import '../facts.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 import '../returning/words.dart';
@@ -19,7 +20,21 @@ Future<bool?> askWhichOfTwo(
   BuildContext context,
   ReadingSession r,
   Checkpoint there,
-) => showCornerCard<bool>(context, r, TwoPlaces(r, there));
+) {
+  final words = context.words;
+  return showCornerCard<bool>(
+    context,
+    r,
+    TwoPlaces(
+      placeTitle(words, r, there),
+      placeDetail(words, r, there, now: DateTime.now()),
+      device: there.device,
+      ahead: r.ahead(there),
+      changes: Listenable.merge([r, r.speaking]),
+      goesOn: () => r.playing || r.speaking.value,
+    ),
+  );
+}
 
 String placeTitle(ReaderStrings words, ReadingSession r, Checkpoint there) {
   final who = there.device ?? words.tvPlaceAnother;
@@ -33,7 +48,7 @@ String placeTitle(ReaderStrings words, ReadingSession r, Checkpoint there) {
       : words.tvPlaceFurtherBack(who);
 }
 
-String placeDetail(
+List<String> placeDetail(
   ReaderStrings words,
   ReadingSession r,
   Checkpoint there, {
@@ -46,19 +61,20 @@ String placeDetail(
       ? nameWithoutNumber(title, number)
       : title;
   final age = switch (there.at) {
-    final at? => _ago(
+    final at? => placeAge(
       words,
       now.difference(DateTime.fromMillisecondsSinceEpoch(at * 1000)),
     ),
     null => null,
   };
-  if (name.isEmpty) return age ?? '';
-  return age == null
-      ? name
-      : '$name · ${age[0].toLowerCase()}${age.substring(1)}';
+  return [
+    if (name.isNotEmpty) name,
+    if (age != null)
+      name.isEmpty ? age : '${age[0].toLowerCase()}${age.substring(1)}',
+  ];
 }
 
-String _ago(ReaderStrings words, Duration away) => switch (away) {
+String placeAge(ReaderStrings words, Duration away) => switch (away) {
   < const Duration(minutes: 1) => words.settingsAgoNow,
   < const Duration(hours: 1) => words.settingsAgoMinutes(away.inMinutes),
   < const Duration(days: 1) => words.settingsAgoHours(away.inHours),
@@ -66,9 +82,21 @@ String _ago(ReaderStrings words, Duration away) => switch (away) {
 };
 
 class TwoPlaces extends StatefulWidget {
-  const TwoPlaces(this.r, this.there, {super.key});
-  final ReadingSession r;
-  final Checkpoint there;
+  const TwoPlaces(
+    this.title,
+    this.detail, {
+    required this.device,
+    required this.ahead,
+    required this.changes,
+    required this.goesOn,
+    super.key,
+  });
+  final String title;
+  final List<String> detail;
+  final String? device;
+  final bool ahead;
+  final Listenable changes;
+  final bool Function() goesOn;
 
   static const patience = Duration(seconds: 20);
 
@@ -77,16 +105,13 @@ class TwoPlaces extends StatefulWidget {
 }
 
 class _TwoPlacesState extends State<TwoPlaces> {
-  late final ReadingSession r = widget.r;
-  late final bool ahead = r.ahead(widget.there);
   Timer? _patience;
   bool _answered = false;
 
   @override
   void initState() {
     super.initState();
-    r.addListener(_goesOn);
-    r.speaking.addListener(_goesOn);
+    widget.changes.addListener(_goesOn);
   }
 
   @override
@@ -101,13 +126,12 @@ class _TwoPlacesState extends State<TwoPlaces> {
   @override
   void dispose() {
     _patience?.cancel();
-    r.removeListener(_goesOn);
-    r.speaking.removeListener(_goesOn);
+    widget.changes.removeListener(_goesOn);
     super.dispose();
   }
 
   void _goesOn() {
-    if (r.playing || r.speaking.value) _answer(null);
+    if (widget.goesOn()) _answer(null);
   }
 
   void _answer(bool? goes) {
@@ -127,13 +151,13 @@ class _TwoPlacesState extends State<TwoPlaces> {
       child: CornerCard(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: [_said(words), gap(26), _choices(words)],
+          children: [_said, gap(26), _choices(words)],
         ),
       ),
     );
   }
 
-  Widget _said(ReaderStrings words) => MergeSemantics(
+  Widget get _said => MergeSemantics(
     child: Semantics(
       liveRegion: true,
       child: Row(
@@ -147,10 +171,7 @@ class _TwoPlacesState extends State<TwoPlaces> {
             child: SizedBox.square(
               dimension: 68,
               child: Center(
-                child: WpGlyph(
-                  deviceIcon(kindSaidBy(widget.there.device)),
-                  size: 38,
-                ),
+                child: WpGlyph(deviceIcon(kindSaidBy(widget.device)), size: 38),
               ),
             ),
           ),
@@ -159,19 +180,14 @@ class _TwoPlacesState extends State<TwoPlaces> {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 5,
               children: [
-                text(
-                  placeTitle(words, r, widget.there),
-                  29,
-                  bold: true,
-                  tracking: -.6,
-                  lines: 2,
-                ),
-                text(
-                  placeDetail(words, r, widget.there, now: DateTime.now()),
-                  24,
-                  color: white.withValues(alpha: .7),
-                  lines: 1,
-                ),
+                text(widget.title, 29, bold: true, tracking: -.6, lines: 2),
+                if (widget.detail.isNotEmpty)
+                  Facts(
+                    widget.detail,
+                    24,
+                    color: white.withValues(alpha: .7),
+                    lines: 1,
+                  ),
               ],
             ),
           ),
@@ -193,7 +209,7 @@ class _TwoPlacesState extends State<TwoPlaces> {
             null,
             () => _answer(goes),
             wide: true,
-            first: goes == ahead,
+            first: goes == widget.ahead,
           ),
         ),
     ],

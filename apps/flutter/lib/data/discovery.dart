@@ -126,6 +126,7 @@ class Details {
       series = data['series'] as Json? ?? {};
   final CatalogBook book;
   final bool canRead, shared;
+  bool get opens => canRead || book.recorded && book.recording!.playable;
   final List<Json> sections, notes, contents, enrichments;
   final String? _stopped;
   final List<Json>? _told;

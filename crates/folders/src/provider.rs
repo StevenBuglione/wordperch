@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use tokio::io::AsyncReadExt as _;
 use wordperch_core::java::instant;
-use wordperch_folders_api::{Entry, Files, Job, Metadata, NativeProvider};
+use wordperch_folders_api::{Entry, Files, Job, Metadata, NativeProvider, Shelved};
 use wordperch_library_provider_api::{
     BookListing, BookRef, Call, Capability, CatalogPage, ContentReceipt, ContentSink, Cover, LibraryCollection,
     LibraryFailure as Failure, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount, PageRequest,
@@ -36,6 +36,7 @@ struct Snapshot {
 struct Group {
     info: SeriesRef,
     books: Vec<Entry>,
+    recorded: Vec<Shelved>,
 }
 
 pub(crate) fn stable(name: &str) -> String {
@@ -92,17 +93,22 @@ impl Group {
                 hash.update(meta);
             }
         }
-        let name = if let [book] = self.books.as_slice() {
-            book.metadata.title.clone()
-        } else {
-            self.info.name.clone()
+        for book in &self.recorded {
+            hash.update(book.listing.id.as_bytes());
+            hash.update(book.revision.as_bytes());
+        }
+        let name = match (self.books.as_slice(), self.recorded.as_slice()) {
+            ([book], []) => Some(&book.metadata.title),
+            ([], [book]) => book.listing.title.as_ref(),
+            _ => None,
         };
+        let name = name.unwrap_or(&self.info.name).clone();
         SeriesListing {
             id: self.info.id.clone(),
             section: self.info.section.clone(),
             name,
             sort_name: None,
-            created_at: instant(self.books.iter().map(|b| b.added_at).min().unwrap_or_default()),
+            created_at: instant(self.added().min().unwrap_or_default()),
             revision: wordperch_content::blocks::hex(&hash.finalize()),
             word_count: self
                 .books
@@ -115,10 +121,34 @@ impl Group {
         }
     }
 
+    fn new(section: &str, id: String, name: String) -> Self {
+        Self {
+            info: SeriesRef {
+                id,
+                section: section.to_owned(),
+                name,
+            },
+            books: vec![],
+            recorded: vec![],
+        }
+    }
+
+    fn added(&self) -> impl Iterator<Item = i64> {
+        let recorded = self.recorded.iter().map(|book| book.added_at);
+        self.books.iter().map(|book| book.added_at).chain(recorded)
+    }
+
+    fn listings(&self) -> impl Iterator<Item = BookListing> {
+        let recorded = self.recorded.iter().map(|book| book.listing.clone());
+        self.books.iter().map(listing).chain(recorded)
+    }
+
     fn writers(&self) -> BTreeSet<String> {
+        let recorded = self.recorded.iter().flat_map(|book| &book.listing.writers);
         self.books
             .iter()
             .flat_map(|book| book.metadata.authors.iter().cloned())
+            .chain(recorded.filter_map(|person| person.name.clone()))
             .collect()
     }
 }
@@ -131,8 +161,17 @@ impl NativeProvider<Sqlite> for Provider {
         files: Files,
         principal: &str,
         allowed: &[LibrarySection],
+        recorded: Vec<Shelved>,
     ) -> Result<Self> {
-        snapshot(db, store, files, principal, allowed)
+        let (series, volumes) = grouped(db, allowed, recorded)?;
+        Ok(Self(Arc::new(Snapshot {
+            store,
+            files,
+            principal: principal.to_owned(),
+            sections: allowed.to_vec(),
+            series,
+            volumes,
+        })))
     }
     #[inline]
     fn listings(&self) -> Vec<SeriesListing> {
@@ -144,49 +183,50 @@ impl NativeProvider<Sqlite> for Provider {
             .series
             .get(series)
             .into_iter()
-            .flat_map(|g| g.books.iter().map(listing))
+            .flat_map(Group::listings)
             .collect()
     }
 }
 
-fn snapshot(
-    db: &Connection,
-    store: Arc<Store>,
-    files: Files,
-    principal: &str,
-    allowed: &[LibrarySection],
-) -> Result<Provider> {
+fn place(section: &str, series: Option<&str>, id: &str, title: &str) -> (String, String) {
+    match series {
+        Some(name) => (stable(&format!("{section}\0{name}")), name.to_owned()),
+        None => (id.to_owned(), title.to_owned()),
+    }
+}
+
+type Grouped = (BTreeMap<String, Group>, BTreeMap<String, String>);
+
+fn grouped(db: &Connection, allowed: &[LibrarySection], recorded: Vec<Shelved>) -> Result<Grouped> {
     let mut series = BTreeMap::new();
     let mut volumes = BTreeMap::new();
     for section in allowed {
         for book in index::list(db, &section.id)? {
-            let (id, name) = match &book.metadata.series {
-                Some(name) => (stable(&format!("{}\0{name}", section.id)), name.clone()),
-                None => (book.id.clone(), book.metadata.title.clone()),
-            };
+            let (id, name) = place(
+                &section.id,
+                book.metadata.series.as_deref(),
+                &book.id,
+                &book.metadata.title,
+            );
             volumes.insert(book.id.clone(), id.clone());
-            let group = series.entry(id.clone()).or_insert_with(|| Group {
-                info: SeriesRef {
-                    id,
-                    section: section.id.clone(),
-                    name,
-                },
-                books: vec![],
-            });
+            let group = series
+                .entry(id.clone())
+                .or_insert_with(|| Group::new(&section.id, id, name));
             group.books.push(book);
         }
+    }
+    for book in recorded {
+        let title = book.listing.title.as_deref().unwrap_or_default();
+        let (id, name) = place(&book.section, book.series.as_deref(), &book.listing.id, title);
+        let group = series
+            .entry(id.clone())
+            .or_insert_with(|| Group::new(&book.section, id, name));
+        group.recorded.push(book);
     }
     for group in series.values_mut() {
         group.books.sort_by(|a, b| in_order(&a.metadata, &b.metadata));
     }
-    Ok(Provider(Arc::new(Snapshot {
-        store,
-        files,
-        principal: principal.to_owned(),
-        sections: allowed.to_vec(),
-        series,
-        volumes,
-    })))
+    Ok((series, volumes))
 }
 
 fn in_order(a: &Metadata, b: &Metadata) -> Ordering {
@@ -317,13 +357,11 @@ impl LibraryProvider for Provider {
     #[inline]
     fn reading_order<'a>(&'a self, _: &'a str, series: &'a str) -> Call<'a, Vec<BookRef>> {
         Box::pin(async move {
-            Ok(self
-                .group(series)?
-                .books
-                .iter()
-                .map(|entry| BookRef {
-                    id: entry.id.clone(),
-                    title: Some(entry.metadata.title.clone()),
+            let books = self.group(series)?.listings();
+            Ok(books
+                .map(|book| BookRef {
+                    id: book.id,
+                    title: book.title,
                 })
                 .collect())
         })
@@ -341,7 +379,7 @@ impl LibraryProvider for Provider {
                     Some(SeriesFilter::Collection(_)) => false,
                 })
                 .collect::<Vec<_>>();
-            all.sort_by_key(|g| std::cmp::Reverse(g.books.iter().map(|b| b.added_at).max()));
+            all.sort_by_key(|g| std::cmp::Reverse(g.added().max()));
             let total = i32::try_from(all.len()).ok();
             let (rows, has_more) = page_rows(all.into_iter().map(|g| g.info.clone()).collect(), page);
             Ok(SeriesPage { rows, has_more, total })
@@ -360,7 +398,7 @@ impl LibraryProvider for Provider {
                 genres: vec![],
                 release_year: None,
                 writers: g.writers().into_iter().collect(),
-                total_count: i32::try_from(g.books.len()).ok(),
+                total_count: i32::try_from(g.books.len() + g.recorded.len()).ok(),
             })
         })
     }
@@ -374,7 +412,8 @@ impl LibraryProvider for Provider {
                 .values()
                 .filter(|g| {
                     g.info.name.to_lowercase().contains(&q)
-                        || g.books.iter().any(|b| b.metadata.title.to_lowercase().contains(&q))
+                        || g.listings()
+                            .any(|b| b.title.is_some_and(|title| title.to_lowercase().contains(&q)))
                 })
                 .map(|g| g.info.clone())
                 .collect())

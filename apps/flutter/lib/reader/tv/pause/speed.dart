@@ -17,26 +17,40 @@ Future<void> showTvSpeeds(BuildContext context, TvControls tv) async {
   ];
   if (now == null || all.isEmpty) return;
   final near = all.reduce((a, b) => (a - now).abs() <= (b - now).abs() ? a : b);
-  final chosen = await showTvPanel<num>(
+  final chosen = await showTvChoice(
     context,
-    (context) => TvPanel(
-      context.words.settingsSpeed,
-      ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
-        children: [
-          for (final speed in all)
-            TvLine(
-              speedSaid(context.words, speed),
-              icon: speed == near ? Icons.check : null,
-              inset: speed == near ? 0 : 52,
-              first: speed == near,
-              run: () => Navigator.pop(context, speed),
-            ),
-        ],
-      ),
-    ),
-    dims: false,
+    context.words.settingsSpeed,
+    all,
+    near,
+    (speed) => speedSaid(context.words, speed),
   );
   if (chosen != null) tv.setSpeed(chosen);
 }
+
+Future<T?> showTvChoice<T>(
+  BuildContext context,
+  String title,
+  List<T> all,
+  T now,
+  String Function(T) said,
+) => showTvPanel<T>(
+  context,
+  (context) => TvPanel(
+    title,
+    ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
+      children: [
+        for (final one in all)
+          TvLine(
+            said(one),
+            icon: one == now ? Icons.check : null,
+            inset: one == now ? 0 : 52,
+            first: one == now,
+            run: () => Navigator.pop(context, one),
+          ),
+      ],
+    ),
+  ),
+  dims: false,
+);

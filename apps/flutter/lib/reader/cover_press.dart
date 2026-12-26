@@ -63,6 +63,10 @@ class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  String get _said => widget.book.recorded
+      ? '${widget.name}, ${context.words.libraryAudiobook}'
+      : widget.name;
+
   Widget _actions(BuildContext _) => BookActions(
     widget.session,
     widget.book,
@@ -111,7 +115,7 @@ class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
       child: CoverHoldScope(
         lifts ? _hold : null,
         child: Press(
-          widget.name,
+          _said,
           widget.open,
           widget.child,
           radius: widget.radius,

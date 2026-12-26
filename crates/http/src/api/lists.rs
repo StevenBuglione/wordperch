@@ -208,7 +208,7 @@ fn list_books<S: Services>(
             books.push(shelf_book(&book, libraries, states.get(&book.id)));
         }
     }
-    add_own_facts::<S>(db, principal, &mut books)?;
+    add_own_facts::<S>(db, shown, principal, &mut books)?;
     Ok(books)
 }
 

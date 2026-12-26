@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import 'i18n/language.dart';
 import 'reading_time.dart';
@@ -24,6 +25,10 @@ import 'reading_time.dart';
     ),
   };
 }
+
+String continues(ReaderStrings words, CatalogBook book) => book.heard == null
+    ? words.libraryContinueReading
+    : words.libraryContinueListening;
 
 String bookTimeLeft(ReaderStrings words, int minutes) =>
     words.libraryAboutLeft(spelledTime(words, minutes));

@@ -68,7 +68,13 @@ class PauseStrip extends StatelessWidget {
 }
 
 class PauseChapterCard extends StatelessWidget {
-  const PauseChapterCard(this.chapter, {required this.lit, super.key});
+  const PauseChapterCard(
+    this.chapter, {
+    required this.lit,
+    this.now,
+    super.key,
+  });
+  final String? now;
   final PauseChapter chapter;
   final bool lit;
 
@@ -79,7 +85,7 @@ class PauseChapterCard extends StatelessWidget {
     final words = context.words;
     final number = chapter.number;
     final notes = [
-      if (chapter.here) words.couchChapterNow,
+      if (chapter.here) now ?? words.couchChapterNow,
       ?chapter.time,
     ].join(' · ');
     return PausePane(
@@ -107,10 +113,7 @@ class PauseChapterCard extends StatelessWidget {
           ),
           const Spacer(),
           FittedWords(
-            chapter.name ??
-                (number == null
-                    ? words.libraryBookChapters
-                    : words.libraryChapter(number)),
+            chapter.name ?? (number == null ? words.libraryBookChapters : ''),
             29,
             weight: FontWeight.w600,
             height: 1.25,

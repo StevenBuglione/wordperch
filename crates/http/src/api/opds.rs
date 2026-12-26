@@ -277,7 +277,7 @@ async fn shelf<S: Services>(
         let href = out.href(&format!("{path}?cursor={}", segment(&next)));
         out.link("next", href, Some(ACQUISITION));
     }
-    for book in &books {
+    for book in books.iter().filter(|book| book.has_text()) {
         out.book(book.opds());
     }
     Ok(render(&out))
@@ -361,7 +361,7 @@ async fn series_books<S: Services>(api: &Arc<Api<S>>, principal: &str, id: Strin
         ACQUISITION,
     );
     out.link("up", out.href("series"), Some(NAVIGATION));
-    for book in &detail.books {
+    for book in detail.books.iter().filter(|book| book.has_text()) {
         out.book(book.opds());
     }
     Ok(render(&out))
@@ -380,7 +380,7 @@ async fn author_books<S: Services>(api: &Arc<Api<S>>, principal: &str, id: Strin
         ACQUISITION,
     );
     out.link("up", out.href("authors"), Some(NAVIGATION));
-    for book in &detail.books {
+    for book in detail.books.iter().filter(|book| book.has_text()) {
         out.book(book.opds());
     }
     Ok(render(&out))
@@ -404,7 +404,7 @@ async fn search<S: Services>(api: &Arc<Api<S>>, principal: &str, parts: &Parts) 
         let reader = browsing(api, principal).await?;
         let mut seen = std::collections::HashSet::new();
         for book in browse::app_search(api, &reader, query).await? {
-            if seen.insert(book.id.clone()) {
+            if book.has_text() && seen.insert(book.id.clone()) {
                 out.book(book.opds());
             }
         }

@@ -37,8 +37,10 @@ pub(super) fn confirm(db: &Connection, a: &str, b: &str, now: i64) -> Result<()>
         "SELECT EXISTS(SELECT 1 FROM library_copy a CROSS JOIN library_copy b
         LEFT JOIN catalog_series sa ON sa.connection_id=a.connection_id AND sa.upstream_id=a.upstream_series
         LEFT JOIN catalog_series sb ON sb.connection_id=b.connection_id AND sb.upstream_id=b.upstream_series
+        LEFT JOIN catalog_book fa ON fa.copy_id=a.id LEFT JOIN catalog_book fb ON fb.copy_id=b.id
         WHERE a.work_id=? AND b.work_id=? AND (a.connection_id<>b.connection_id
-        OR (a.connection_id='native-folders' AND sa.library_id<>sb.library_id)))",
+        OR (a.connection_id='native-folders' AND (sa.library_id<>sb.library_id
+            OR COALESCE(fa.recorded,0)<>COALESCE(fb.recorded,0)))))",
         params![first, later],
         |r| r.get::<_, bool>(0),
     )?;
@@ -62,6 +64,17 @@ fn combine(db: &Connection, later: &str, first: &str) -> rusqlite::Result<()> {
         "UPDATE catalog_book SET book_id=? WHERE book_id=?",
         params![first, later],
     )?;
+    counted_again(db, first)
+}
+
+fn counted_again(db: &Connection, book: &str) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE catalog_series SET book_count=(SELECT count(DISTINCT b.book_id) FROM catalog_book b
+            WHERE b.connection_id=catalog_series.connection_id AND b.upstream_series=catalog_series.upstream_id)
+         WHERE (connection_id,upstream_id) IN (SELECT connection_id,upstream_series FROM catalog_book
+            WHERE book_id=? AND recorded=1)",
+        [book],
+    )?;
     Ok(())
 }
 
@@ -84,7 +97,7 @@ fn listed_as_itself(db: &Connection, work: &str) -> rusqlite::Result<()> {
         "UPDATE catalog_book SET book_id=?1 WHERE copy_id IN (SELECT id FROM library_copy WHERE work_id=?1)",
         [work],
     )?;
-    Ok(())
+    counted_again(db, work)
 }
 
 pub(crate) fn private(db: &Connection, work: &str) -> rusqlite::Result<bool> {

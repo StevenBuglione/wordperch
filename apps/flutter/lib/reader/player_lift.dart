@@ -8,12 +8,17 @@ import '../ui/faded_picture.dart';
 import 'artwork.dart';
 import 'front/cover_faces.dart';
 import 'held_shape.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
+import 'listening/heard_cover.dart';
+import 'listening/heard_page.dart';
+import 'listening/heard_words.dart';
 import 'listening_controls.dart';
 import 'listening_dock.dart';
 import 'listening_layout.dart';
 import 'player_lift_layout.dart';
 import 'player_motion.dart';
+import 'player_seat.dart';
 import 'portrait_dock.dart';
 
 class PlayerLift extends StatefulWidget {
@@ -165,6 +170,7 @@ class LiftedPlayer extends StatelessWidget {
       screenHeight: screen.height,
       mobile: true,
       typeScale: MediaQuery.textScalerOf(context).scale(1),
+      wrapped: item.heard ? ListeningMetrics.credited : 0,
     );
     final room = frame.height - PortraitDock.height;
     final lift = (room / (screen.height - PortraitDock.height)).clamp(0.0, 1.0);
@@ -215,7 +221,16 @@ class LiftedPlayer extends StatelessWidget {
                             dim: .09,
                             immersive: true,
                             playing: player.playing,
-                            const SizedBox.expand(),
+                            ceiling: item.heard ? HeardPage.ceiling : null,
+                            item.heard
+                                ? Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      HeardCloth(session, item.book),
+                                      const HeardShade(),
+                                    ],
+                                  )
+                                : const SizedBox.expand(),
                           ),
                         ),
                       ),
@@ -226,13 +241,16 @@ class LiftedPlayer extends StatelessWidget {
                         screen: screen,
                         insets: insets,
                         playing: player.playing,
-                        question: player.hasParkedQuestion,
+                        question: item.voice?.hasParkedQuestion ?? false,
                         rtl: Directionality.of(context) == TextDirection.rtl,
                         spread: spread,
                         expanded: expanded,
                         lift: lift,
                         held: held,
-                        shape: CoverFaces.shapeOf(session, item.book),
+                        seat: PlayerSeat(
+                          CoverFaces.shapeOf(session, item.book),
+                          heard: item.heard,
+                        ),
                       ),
                       children: [
                         LayoutId(
@@ -249,7 +267,10 @@ class LiftedPlayer extends StatelessWidget {
                               expanded: expanded,
                               lift: lift,
                               collapse: collapse,
-                              hasBookmarks: !session.offline,
+                              credit: item.heard
+                                  ? player.credit(context.words)
+                                  : null,
+                              hasBookmarks: !item.heard && !session.offline,
                             ),
                           ),
                         ),
@@ -270,14 +291,20 @@ class LiftedPlayer extends StatelessWidget {
                             tag: ('listening', item.book.id),
                             child: FittedBox(
                               fit: BoxFit.fill,
-                              child: BookCover(
-                                session,
-                                item.book,
-                                layout.height,
-                                lifted: true,
-                                cut: CoverCut.whole,
-                                most: layout.broadest,
-                              ),
+                              child: item.heard
+                                  ? HeardCover(
+                                      session,
+                                      item.book,
+                                      PlayerSeat.room(layout),
+                                    )
+                                  : BookCover(
+                                      session,
+                                      item.book,
+                                      layout.height,
+                                      lifted: true,
+                                      cut: CoverCut.whole,
+                                      most: layout.broadest,
+                                    ),
                             ),
                           ),
                         ),

@@ -1,5 +1,6 @@
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::recordings::Recordings as _;
 use wordperch_library_api::shelves::Shelves as _;
 
 use std::collections::{HashMap, HashSet};
@@ -15,6 +16,7 @@ use wordperch_library_api::shelves;
 use wordperch_store::{Error, now};
 
 use super::super::catalog::Reader;
+use super::ask::LISTENING;
 use super::cursor::Cursor;
 use super::{Ask, ShelfBook, add_own_facts, shelf_book};
 use crate::Services;
@@ -27,6 +29,8 @@ pub(super) struct Counts {
     pub(super) reading: i64,
     pub(super) unread: i64,
     pub(super) finished: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) listening: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -86,6 +90,7 @@ pub(super) struct Owner<'a> {
 pub(super) struct Lists<'a> {
     pub(super) reading: &'a [String],
     pub(super) finished: &'a [String],
+    pub(super) recorded: &'a [String],
 }
 
 #[derive(Clone, Copy)]
@@ -138,6 +143,7 @@ impl Counts {
             "reading" => self.reading,
             "finished" => self.finished,
             "unread" => self.unread,
+            LISTENING => self.listening.unwrap_or(0),
             _ => self.all,
         }
     }
@@ -149,8 +155,8 @@ fn counted<S: Services>(
     base: &Query,
     lists: Lists<'_>,
 ) -> wordperch_store::Result<Counts> {
-    let n = S::LibraryCatalogQuery::view_counts(view, db, base, &[lists.reading, lists.finished])?;
-    let &[all, reading, finished, ..] = n.as_slice() else {
+    let n = S::LibraryCatalogQuery::view_counts(view, db, base, &[lists.reading, lists.finished, lists.recorded])?;
+    let &[all, reading, finished, recorded, ..] = n.as_slice() else {
         return Err(Error::Internal(
             "the catalog counted fewer groups than it was asked for",
         ));
@@ -160,6 +166,7 @@ fn counted<S: Services>(
         reading,
         unread: (all - reading - finished).max(0),
         finished,
+        listening: Some(recorded).filter(|recorded| *recorded > 0),
     })
 }
 
@@ -177,9 +184,11 @@ pub(super) fn shelf_page<S: Services>(
     let (grant, connection) = (&reader.grant, reader.connection.as_str());
     let states = S::LibraryCatalogStates::reading_states(db, &grant.id)?;
     let (reading, finished) = split(&states);
+    let recorded = S::LibraryRecordings::recorded(db, view)?;
     let lists = Lists {
         reading: &reading,
         finished: &finished,
+        recorded: &recorded,
     };
     let owner = Owner {
         principal: &grant.id,
@@ -228,7 +237,7 @@ pub(super) fn shelf_page<S: Services>(
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
-    add_own_facts::<S>(db, &grant.id, &mut books)?;
+    add_own_facts::<S>(db, view, &grant.id, &mut books)?;
     let shelf = Shelf {
         libraries: names(libraries),
         books,
@@ -259,7 +268,11 @@ fn rows<S: Services>(
         start,
         ..
     } = paging;
-    let Lists { reading, finished } = lists;
+    let Lists {
+        reading,
+        finished,
+        recorded,
+    } = lists;
     let take = usize::try_from(size).unwrap_or(30);
     if wanted == "reading" && !matches!(base.sort.as_str(), "length" | BY_LETTER) {
         let query = Query {
@@ -276,6 +289,10 @@ fn rows<S: Services>(
         },
         "finished" => Query {
             only: Some(finished.to_vec()),
+            ..base
+        },
+        LISTENING => Query {
+            only: Some(recorded.to_vec()),
             ..base
         },
         "unread" => Query {
@@ -457,7 +474,7 @@ pub(super) fn rules_query<S: Services>(
     wpm: Option<i64>,
 ) -> Query {
     let Owner { principal, connection } = owner;
-    let Lists { reading, finished } = lists;
+    let Lists { reading, finished, .. } = lists;
     let states: HashSet<&str> = rules.states.iter().map(String::as_str).collect();
     let (mut only, mut except) = (None, None);
     if !states.is_empty() && states.len() < 3 {

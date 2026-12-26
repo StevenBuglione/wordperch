@@ -6,14 +6,15 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/browse_layout.dart';
 import '../ui/cover_lift.dart';
+import '../ui/cut_at_word.dart';
 import '../ui/ground.dart';
 import 'artwork.dart';
-import 'book_standing.dart';
 import 'collection_chrome.dart';
 import 'components.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
-import 'i18n/language.dart';
+import 'front/parts.dart' show readingGold;
+import 'front/reading_length.dart';
 import 'library_session.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
@@ -114,7 +115,7 @@ class CoverGrid extends StatelessWidget {
               crossAxisCount: columns,
               mainAxisSpacing: rowGap,
               crossAxisSpacing: spacing,
-              mainAxisExtent: h + track + label * 2.9 + 12,
+              mainAxisExtent: h + track + label * 4.2 + 12,
             ),
             itemCount: books.length,
             itemBuilder: (context, i) => _LibraryTile(
@@ -180,9 +181,9 @@ class _LibraryTile extends StatelessWidget {
             container: true,
             child: LinearProgressIndicator(
               minHeight: track,
-              semanticsLabel: context.words.readSoFar(book),
+              semanticsLabel: soFar(context, book),
               value: share / 100,
-              color: Tones.of(context).ink,
+              color: readingGold(context),
               backgroundColor: Tones.of(context).control,
               borderRadius: BorderRadius.circular(5),
             ),
@@ -190,16 +191,24 @@ class _LibraryTile extends StatelessWidget {
         else
           gap(track),
         gap(6),
-        text(
+        CutAtWord(
           book.title,
-          displayOf(context).couch
-              ? 23
-              : displayOf(context).panelLayout
-              ? 17
-              : 15,
-          bold: !displayOf(context).panelLayout,
-          tracking: -.3,
-          lines: 1,
+          type(
+            displayOf(context).couch
+                ? 23
+                : displayOf(context).panelLayout
+                ? 17
+                : 15,
+            bold:
+                !displayOf(context).panelLayout ||
+                MediaQuery.boldTextOf(context),
+            optical:
+                displayOf(context).mobile ||
+                Tones.of(context) == Tones.phoneDark,
+            tracking: -.3,
+            color: Tones.of(context).ink,
+          ),
+          lines: 2,
         ),
         if (book.author != null)
           text(

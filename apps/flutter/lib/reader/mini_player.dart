@@ -4,13 +4,15 @@ import '../kit.dart';
 import '../ui/named_line.dart';
 import '../ui/phone_transport.dart';
 import 'artwork.dart';
-import 'chapter_name.dart';
 import 'components.dart';
 import 'held_bar.dart';
 import 'held_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_options.dart';
+import 'listening/heard_cover.dart';
+import 'listening/heard_words.dart';
+import 'listening/skip_key.dart';
 import 'listening_dock.dart';
 import 'player_lift.dart';
 import 'portrait_dock.dart';
@@ -54,6 +56,8 @@ class MiniPlayer extends ShelfPlayer {
     final d = displayOf(context);
     final w = context.words;
     final p = item.player;
+    final back = skipKey(w, p.moves, ahead: false);
+    final ahead = skipKey(w, p.moves, ahead: true);
     final tv = d.couch;
     final portrait = d.mobile && !d.short;
     final height = tv
@@ -67,16 +71,22 @@ class MiniPlayer extends ShelfPlayer {
     final hero = Hero(
       createRectTween: (a, b) => RectTween(begin: a, end: b),
       tag: ('listening', item.book.id),
-      child: BookCover(
-        session,
-        item.book,
-        portrait ? PortraitDock.seat.height : height - 14,
-        cut: CoverCut.seated,
-      ),
+      child: item.heard
+          ? HeardCover(
+              session,
+              item.book,
+              portrait ? item.seat : Size.square(height - 14),
+            )
+          : BookCover(
+              session,
+              item.book,
+              portrait ? PortraitDock.seat.height : height - 14,
+              cut: CoverCut.seated,
+            ),
     );
     final cover = portrait
         ? SizedBox.fromSize(
-            size: PortraitDock.seat,
+            size: item.seat,
             child: Center(child: hero),
           )
         : hero;
@@ -92,10 +102,11 @@ class MiniPlayer extends ShelfPlayer {
               children: [
                 if (d.panelLayout) ...[
                   PhoneTransport(
-                    w.clientPreviousSentence,
+                    back.label,
                     TransportMark.previous,
                     () => p.skip(-1),
                     mini: true,
+                    symbol: back.symbol,
                   ),
                   PhoneTransport(
                     running ? w.readerPlaybackPause : w.settingsPlay,
@@ -104,15 +115,16 @@ class MiniPlayer extends ShelfPlayer {
                     mini: true,
                   ),
                   PhoneTransport(
-                    w.clientNextSentence,
+                    ahead.label,
                     TransportMark.next,
                     () => p.skip(1),
                     mini: true,
+                    symbol: ahead.symbol,
                   ),
                   gap(14),
                 ] else if (!d.mobile) ...[
                   circle(
-                    w.clientPreviousSentence,
+                    back.label,
                     Icons.fast_rewind_rounded,
                     () => p.skip(-1),
                     flat: true,
@@ -126,7 +138,7 @@ class MiniPlayer extends ShelfPlayer {
                     size: actionSize,
                   ),
                   circle(
-                    w.clientNextSentence,
+                    ahead.label,
                     Icons.fast_forward_rounded,
                     () => p.skip(1),
                     flat: true,
@@ -150,7 +162,7 @@ class MiniPlayer extends ShelfPlayer {
                           if (jacket)
                             cover
                           else
-                            SizedBox.fromSize(size: PortraitDock.seat),
+                            SizedBox.fromSize(size: item.seat),
                           Expanded(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -178,19 +190,21 @@ class MiniPlayer extends ShelfPlayer {
                                     1.35)
                                   Flexible(
                                     child: NamedLine(
-                                      chapterShort(w, p.r) ?? '',
+                                      p.shortIn(w) ?? p.bookLeft(w) ?? '',
                                       tv
                                           ? 19
                                           : d.short
                                           ? 13
                                           : portrait
-                                          ? 17 - collapse
+                                          ? 14
                                           : 15,
-                                      height: portrait ? 1.15 : 1.26,
+                                      height: portrait ? 1.16 : 1.26,
                                       lines: 1,
-                                      tracking: portrait ? -.35 : 0,
                                       color: portrait
-                                          ? Tones.of(context).ink
+                                          ? GlassSurface.quiet(
+                                              context,
+                                              Tones.of(context).coverCaption,
+                                            )
                                           : muted,
                                     ),
                                   ),
@@ -226,10 +240,11 @@ class MiniPlayer extends ShelfPlayer {
                   _RetractingSkip(
                     collapse,
                     PhoneTransport(
-                      w.clientNextSentence,
+                      ahead.label,
                       TransportMark.next,
                       () => p.skip(1),
                       mini: true,
+                      symbol: ahead.symbol,
                     ),
                   ),
               ],

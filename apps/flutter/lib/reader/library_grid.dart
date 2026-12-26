@@ -353,6 +353,8 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   Map<String, int?> tally(Display d) => {
     'all': counts['all'] ?? total,
     for (final id in ['reading', 'unread', 'finished']) id: counts[id],
+    if (counts['listening'] != null || status == 'listening')
+      'listening': counts['listening'],
     if (!d.couch &&
         widget.read != null &&
         ((savedCount ?? 0) > 0 || status == 'saved'))

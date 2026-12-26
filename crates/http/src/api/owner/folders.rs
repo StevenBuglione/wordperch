@@ -107,8 +107,12 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, actio
         }
         Action::Scan(id) => {
             let report = api
-                .db(move |store| S::Folders::scan(store, files.job(&id), 256, wordperch_store::now()))
+                .db({
+                    let id = id.clone();
+                    move |store| S::Folders::scan(store, files.job(&id), 256, wordperch_store::now())
+                })
                 .await?;
+            crate::api::audiobooks::scanning::look(api, id).await;
             api.folders.clear();
             api.home.libraries_changed();
             Ok(ok(&report))

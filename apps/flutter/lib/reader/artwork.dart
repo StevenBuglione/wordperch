@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
@@ -17,6 +19,7 @@ import 'cover_slot.dart';
 import 'device_style.dart';
 import 'front/cover_faces.dart';
 import 'library_session.dart';
+import 'listening/heard_mark.dart';
 import 'page_glow.dart';
 
 export '../domain/cover_shape.dart' show CoverCut;
@@ -251,19 +254,23 @@ class BookCover extends StatelessWidget {
     this.book,
     this.height, {
     this.lifted = false,
+    this.marked = true,
     this.dimmed = false,
     this.cut = CoverCut.framed,
     this.most = CoverShape.widest,
     this.alignment = Alignment.center,
     super.key,
   });
-  final bool lifted, dimmed;
+  final bool lifted, dimmed, marked;
   final CoverCut cut;
   final Alignment alignment;
   final double most;
   final LibrarySession session;
   final CatalogBook book;
   final double height;
+
+  double get _most => book.recorded ? math.max(most, 1) : most;
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -272,7 +279,15 @@ class BookCover extends StatelessWidget {
       return CoverSlot(
         session,
         CoverRef.of(book),
-        Size(height * (lifted ? .704 : .675), height),
+        Size(
+          height *
+              switch (lifted) {
+                true when book.recorded => .68,
+                true => .704,
+                false => .675,
+              },
+          height,
+        ),
         (context, size) => _bound(context, size, portrait: portrait),
         alignment: alignment,
       );
@@ -283,7 +298,7 @@ class BookCover extends StatelessWidget {
           : CoverFaces.of(session).watch(CoverRef.of(book)),
       builder: (context, face, _) => _bound(
         context,
-        CoverShape.cut(cut, face?.shape, height, most: most),
+        CoverShape.cut(cut, face?.shape, height, most: _most),
         portrait: true,
         face: face,
       ),
@@ -324,7 +339,10 @@ class BookCover extends StatelessWidget {
                   ],
           ),
           foregroundDecoration:
-              lifted && width >= 90 && !AccessScope.opaque(context)
+              lifted &&
+                  !book.recorded &&
+                  width >= 90 &&
+                  !AccessScope.opaque(context)
               ? BoxDecoration(
                   borderRadius: radius,
                   border: Border.all(color: const Color(0x1fffffff)),
@@ -342,23 +360,32 @@ class BookCover extends StatelessWidget {
                     ],
                   ),
                 )
+              : lifted && book.recorded && !AccessScope.opaque(context)
+              ? BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: const Color(0x1fffffff)),
+                )
               : dimmed
               ? BoxDecoration(
                   color: const Color(0x59000000),
                   borderRadius: radius,
                 )
               : null,
-          child: book.drawn && portrait
-              ? fallback
-              : CoverImage(
-                  session,
-                  book.id,
-                  width: width,
-                  height: size.height,
-                  fit: fills ? BoxFit.cover : BoxFit.contain,
-                  fallback: fallback,
-                  reveal: portrait,
-                ),
+          child: HeardMark.over(
+            width,
+            shown: book.recorded && marked,
+            book.drawn && portrait
+                ? fallback
+                : CoverImage(
+                    session,
+                    book.id,
+                    width: width,
+                    height: size.height,
+                    fit: fills ? BoxFit.cover : BoxFit.contain,
+                    fallback: fallback,
+                    reveal: portrait,
+                  ),
+          ),
         ),
       ),
     );
@@ -479,6 +506,7 @@ class BookLight extends StatelessWidget {
     this.playing = false,
     this.detailsScroll,
     this.navigation = false,
+    this.picked = false,
     this.ceiling,
   });
   final LibrarySession session;
@@ -486,7 +514,7 @@ class BookLight extends StatelessWidget {
   final Widget child;
   final double dim;
   final double? ceiling;
-  final bool immersive, playing, navigation;
+  final bool immersive, playing, navigation, picked;
   final ScrollController? detailsScroll;
   @override
   Widget build(BuildContext context) => Stack(
@@ -555,7 +583,8 @@ class BookLight extends StatelessWidget {
                         dim,
                         immersive: immersive,
                         colorSource:
-                            portrait && mobile && (spotlight || immersive)
+                            picked ||
+                                (portrait && mobile && (spotlight || immersive))
                             ? s.data
                             : null,
                         playing: playing,

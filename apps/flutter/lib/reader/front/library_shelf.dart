@@ -44,6 +44,7 @@ class LibraryShelf {
   final Map<String, Object> missed;
 
   static const few = 8, states = ['reading', 'unread', 'finished'];
+  static const _asked = ['finished', 'listening'];
   static const _grid = 18, _stacks = 12, _rows = 3;
   bool get isSmall => total < few;
 
@@ -67,17 +68,13 @@ class LibraryShelf {
       return was;
     }
 
-    final done = kept(
-      'finished',
-      null,
-      before?.tiles['finished'],
-      (one) => one != null,
-    );
+    ShelfTile? tile(String state) =>
+        kept(state, null, before?.tiles[state], (one) => one != null);
     return LibraryShelf(
       newest: newest,
       total: total,
       syncing: syncing,
-      tiles: {...tiles, 'finished': ?done},
+      tiles: {...tiles, for (final state in _asked) state: ?tile(state)},
       series: kept('series', series, before?.series, (all) => all.isNotEmpty),
       authors: kept(
         'authors',
@@ -135,7 +132,12 @@ class LibraryShelf {
     void Function(Object) misses(String part) =>
         (error) => missed[part] = error;
     final (tiles, series, authors, collections) = await (
-      _tiles(session, kept, misses),
+      _tiles(
+        session,
+        [...states, if (page.counts.containsKey('listening')) 'listening'],
+        kept,
+        misses,
+      ),
       _quietly(
         session.browse.index(GroupType.series, covers: 3),
         misses('series'),
@@ -210,6 +212,7 @@ class LibraryShelf {
 
   static Future<Map<String, ShelfTile>> _tiles(
     LibrarySession session,
+    List<String> states,
     List<SavedEntry> kept,
     void Function(Object) Function(String part) misses,
   ) async {

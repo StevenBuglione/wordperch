@@ -43,6 +43,8 @@ class _Ear implements MusicOutput {
   void Function(MusicSignal signal)? onSignal;
   @override
   void Function(double seconds, double? length)? onPlace;
+  @override
+  void Function(double seconds)? onSeek;
 
   @override
   Future<bool> othersPlaying() async => false;
@@ -67,6 +69,8 @@ class _Ear implements MusicOutput {
   void seek(double seconds) {}
   @override
   void volume(double level) {}
+  @override
+  void rate(double times) {}
   @override
   void clear() => playing = false;
   @override

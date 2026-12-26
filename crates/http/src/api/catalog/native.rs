@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_folders_api::{Files, Folders as _, NATIVE, NativeProvider as _, adding::Adding as _};
 use wordperch_kavita_api::client::Adapt as _;
 use wordperch_library_api::catalog::sync::{Finish, Sync as _};
@@ -11,8 +12,12 @@ use zeroize::Zeroizing;
 
 use super::{Api, Reader, Services, Stop, Upstream};
 use crate::api::access::{Asking, granted};
+use crate::api::audiobooks::scanning;
 use crate::api::prepare::still;
 
+const EVERY: Duration = Duration::from_secs(60);
+const SOON: Duration = Duration::from_secs(2);
+const AUDIOBOOK_RESTS: u32 = 4;
 const PEOPLE_HELD: usize = 16;
 
 #[derive(Debug)]
@@ -96,8 +101,27 @@ fn allowed<S: Services>(
     Ok((sections, granted.download))
 }
 
+pub(in crate::api) fn open_to<S: Services>(
+    db: &rusqlite::Connection,
+    principal: &str,
+    asking: Option<&Asking>,
+) -> Result<Vec<LibrarySection>> {
+    Ok(allowed::<S>(db, principal, asking)?.0)
+}
+
 pub(in crate::api) fn sections<S: Services>(db: &rusqlite::Connection, principal: &str) -> Result<Vec<LibrarySection>> {
     Ok(allowed::<S>(db, principal, None)?.0)
+}
+
+pub(in crate::api) fn provider<S: Services>(
+    db: &rusqlite::Connection,
+    api: &Api<S>,
+    principal: &str,
+    sections: &[LibrarySection],
+) -> Result<S::FolderProvider> {
+    let ids: Vec<String> = sections.iter().map(|section| section.id.clone()).collect();
+    let recorded = S::Audiobooks::shelved(db, &ids)?;
+    S::FolderProvider::open(db, api.store()?, api.library_files(), principal, sections, recorded)
 }
 
 fn listed<S: Services>(
@@ -114,7 +138,7 @@ fn listed<S: Services>(
         return Ok((hit.snapshot.clone(), false));
     }
     let snapshot = store.write(|tx| -> Result<_> {
-        let snapshot = S::FolderProvider::open(tx, api.store()?, api.library_files(), principal, sections)?;
+        let snapshot = provider::<S>(tx, api, principal, sections)?;
         project::<S>(tx, &snapshot, principal, sections)?;
         Ok(snapshot)
     })?;
@@ -190,6 +214,9 @@ fn project<S: Services>(
         },
         now(),
     )?;
+    if !changed.is_empty() {
+        crate::api::tidy::join_namesakes::<S>(tx, now())?;
+    }
     Ok(())
 }
 
@@ -197,18 +224,45 @@ pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
     let current = Arc::downgrade(api);
     tokio::spawn(async move {
         let mut delay = Duration::from_secs(3);
+        let mut audiobooks = Audiobooks::default();
         loop {
             tokio::time::sleep(delay).await;
             let Some(api) = current.upgrade() else {
                 return;
             };
-            delay = scan(&api).await;
+            delay = scan(&api).await.min(audiobooks.look(&api).await);
         }
     });
 }
 
+#[derive(Default)]
+struct Audiobooks {
+    rests: u32,
+}
+
+impl Audiobooks {
+    async fn look<S: Services>(&mut self, api: &Arc<Api<S>>) -> Duration {
+        if let Some(rests) = self.rests.checked_sub(1) {
+            self.rests = rests;
+            return EVERY;
+        }
+        let Ok(sections) = api.db(|store| store.read(S::Folders::sections)).await else {
+            return EVERY;
+        };
+        let mut more = false;
+        for section in sections {
+            more |= scanning::look(api, section.id).await;
+        }
+        if more {
+            return SOON;
+        }
+        self.rests = AUDIOBOOK_RESTS;
+        EVERY
+    }
+}
+
 async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {
-    let mut delay = Duration::from_secs(60);
+    let mut delay = EVERY;
     let Ok(sections) = api.db(|store| store.read(S::Folders::sections)).await else {
         return delay;
     };
@@ -219,7 +273,7 @@ async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {
             .await;
         if let Ok(report) = result {
             if report.remaining > 0 {
-                delay = Duration::from_secs(2);
+                delay = SOON;
             }
             if report.indexed > 0 || report.removed > 0 || report.refused > 0 {
                 api.folders.clear();

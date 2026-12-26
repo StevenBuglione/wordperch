@@ -5,6 +5,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse as _, Response};
 use wordperch_content::helper::HelperError;
 use wordperch_content::picture::{Sizes, sizes};
+use wordperch_folders_api::NATIVE;
 use wordperch_kavita_api::Failure;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_kavita_api::cover::Cover;
@@ -17,6 +18,7 @@ use zeroize::Zeroizing;
 
 use super::super::Api;
 use super::super::account::Stop;
+use super::super::audiobooks::covers;
 use super::super::book::{Own, WHOLE_SERIES, Which, book_copy, closed, hidden};
 use super::super::catalog::{Reader, current, library_failed};
 use super::super::prepare::covers::whole_cover;
@@ -119,6 +121,7 @@ struct Making<K> {
     key: Zeroizing<String>,
     series: String,
     chapter: Option<String>,
+    native: bool,
 }
 
 impl<K: Clone> Making<K> {
@@ -132,6 +135,7 @@ impl<K: Clone> Making<K> {
             key: own.upstream.key.clone(),
             series: own.series.id.clone(),
             chapter: (own.chapter != WHOLE_SERIES).then(|| own.chapter.clone()),
+            native: own.upstream.source.connection == NATIVE,
         }
     }
 }
@@ -289,12 +293,20 @@ async fn fetched<S: Services>(
     size: Size,
 ) -> Result<Sized, Failure> {
     let Making { facts, copy, .. } = making;
-    let picture = making
-        .kavita
-        .cover(&making.key, &making.series, making.chapter.as_deref())
-        .await?;
-    super::super::cover_checks::served(api, copy.clone(), picture.clone());
-    let cover = whole_cover(api, &making.asked, picture).await;
+    let recorded = match making.chapter.as_deref() {
+        Some(chapter) if making.native => covers::of_copy(api, chapter).await,
+        _ => None,
+    };
+    let cover = if let Some(cover) = recorded {
+        cover?
+    } else {
+        let picture = making
+            .kavita
+            .cover(&making.key, &making.series, making.chapter.as_deref())
+            .await?;
+        super::super::cover_checks::served(api, copy.clone(), picture.clone());
+        whole_cover(api, &making.asked, picture).await
+    };
     let key = key("found", &cover.bytes);
     let sized = match kept(api, &facts.book, &key, size).await {
         Some(sized) => sized,

@@ -82,22 +82,24 @@ pub(super) fn decide(db: &Connection, suggestion: &Suggestion, decision: Decisio
     let step = uuid()?;
     let about = suggestion.about.name();
     let names: Vec<&str> = suggestion.sides.iter().map(|side| side.name.as_str()).collect();
+    let itself = matches!(decision, Decision::JoinItself { .. });
     let (stays, outcome) = match decision {
-        Decision::Join { stays } => (stays, "joined"),
+        Decision::Join { stays } | Decision::JoinItself { stays } => (stays, "joined"),
         Decision::KeepApart => (suggestion.stays, "apart"),
     };
     let stays = suggestion.sides.get(stays).ok_or(GONE)?;
-    db.prepare_cached("INSERT INTO tidy_step(id,about,outcome,name,names,at) VALUES(?,?,?,?,?,?)")?
+    db.prepare_cached("INSERT INTO tidy_step(id,about,outcome,name,names,at,itself) VALUES(?,?,?,?,?,?,?)")?
         .execute(params![
             step,
             about,
             outcome,
             stays.name,
             serde_json::to_string(&names).map_err(|_| UNREADABLE)?,
-            now
+            now,
+            itself
         ])?;
     match decision {
-        Decision::Join { .. } => {
+        Decision::Join { .. } | Decision::JoinItself { .. } => {
             join(db, suggestion, stays, &step)?;
             settle(db)
         }
@@ -179,7 +181,32 @@ fn settle(db: &Connection) -> Result<()> {
     Ok(())
 }
 
+fn part(db: &Connection, step: &str) -> Result<bool> {
+    let itself = db
+        .prepare_cached("UPDATE tidy_step SET outcome='apart',itself=0 WHERE id=? AND itself=1")?
+        .execute([step])?;
+    if itself == 0 {
+        return Ok(false);
+    }
+    db.prepare_cached(
+        "INSERT OR IGNORE INTO tidy_apart(about,one_connection,one_id,other_connection,other_id,step)
+         SELECT about,connection_id,upstream_id,to_connection,to_id,step FROM tidy_joined
+         WHERE step=?1 AND (connection_id,upstream_id)<(to_connection,to_id)
+         UNION ALL
+         SELECT about,to_connection,to_id,connection_id,upstream_id,step FROM tidy_joined
+         WHERE step=?1 AND (connection_id,upstream_id)>(to_connection,to_id)",
+    )?
+    .execute([step])?;
+    db.prepare_cached("DELETE FROM tidy_joined WHERE step=?")?
+        .execute([step])?;
+    settle(db)?;
+    Ok(true)
+}
+
 pub(super) fn undo(db: &Connection, step: &str) -> Result<bool> {
+    if part(db, step)? {
+        return Ok(true);
+    }
     let gone = db.prepare_cached("DELETE FROM tidy_step WHERE id=?")?.execute([step])? == 1;
     if gone {
         settle(db)?;

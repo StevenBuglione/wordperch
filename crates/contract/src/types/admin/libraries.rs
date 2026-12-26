@@ -169,6 +169,10 @@ pub struct MatchBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "[]")]
     pub writers: Option<Vec<String>>,
+    #[wire(description = "True when it is a recording without a text.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub recording: Option<bool>,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]

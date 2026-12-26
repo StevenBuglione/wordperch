@@ -6662,6 +6662,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-audiobooks"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "wordperch-audiobooks-api",
+ "wordperch-content",
+ "wordperch-core",
+ "wordperch-folders-api",
+ "wordperch-library-provider-api",
+ "wordperch-reading-api",
+ "wordperch-store",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-audiobooks-api"
+version = "0.0.0"
+dependencies = [
+ "wordperch-content",
+ "wordperch-core",
+ "wordperch-folders-api",
+ "wordperch-reading-api",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-backup-storage"
 version = "0.0.0"
 dependencies = [
@@ -6884,6 +6913,8 @@ dependencies = [
  "wordperch-address",
  "wordperch-address-api",
  "wordperch-agents",
+ "wordperch-audiobooks",
+ "wordperch-audiobooks-api",
  "wordperch-backup-storage",
  "wordperch-backup-storage-api",
  "wordperch-content",
@@ -7491,6 +7522,7 @@ dependencies = [
  "wordperch-address",
  "wordperch-address-api",
  "wordperch-agents",
+ "wordperch-audiobooks",
  "wordperch-backup-storage",
  "wordperch-content",
  "wordperch-core",
