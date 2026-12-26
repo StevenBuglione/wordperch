@@ -1,20 +1,17 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::ahead::{Met, Past};
 use wordperch_intelligence_api::voice::session::Ahead;
 
 use super::words::{Word, owner, words};
-use crate::rules::names::NameIndex;
+use crate::rules::ask::sentences;
+use crate::rules::book_names::BookNames;
 use crate::rules::pages::{Pages, Slice};
 use crate::rules::recap::chapter_title;
 use crate::rules::scope::{Passage, Scope};
 
-const LEAST_MENTIONS: usize = 3;
 const LONGEST_EXCERPT: usize = 420;
-const LONGEST_NAME: usize = 80;
-const ENDS: [u16; 4] = [0x2E, 0x21, 0x3F, 0x2026];
-const CLOSES: [u16; 5] = [0x22, 0x27, 0x29, 0x2019, 0x201D];
 
 #[derive(Debug)]
 struct Line {
@@ -67,7 +64,7 @@ pub(super) struct Excerpt {
 #[derive(Debug)]
 pub(in crate::voice) struct Book {
     scope: Scope,
-    index: NameIndex,
+    index: BookNames,
     pages: Pages,
     vocabulary: HashMap<String, usize>,
     lines: Vec<Line>,
@@ -93,25 +90,12 @@ fn slice(passage: &Passage, (from, to): (usize, usize)) -> String {
 }
 
 fn sentence(text: &[u16], (from, to): (usize, usize)) -> (usize, usize) {
-    let ends = |at: usize| text.get(at).is_some_and(|unit| ENDS.contains(unit));
-    let closes = |at: usize| text.get(at).is_some_and(|unit| CLOSES.contains(unit));
-    let blank = |at: usize| {
-        text.get(at)
-            .is_none_or(|unit| matches!(unit, 0x09 | 0x0A | 0x20 | 0xA0))
-    };
-    let over = |at: usize| {
-        let mut after = at + 1;
-        while closes(after) || ends(after) {
-            after += 1;
-        }
-        (ends(at) && blank(after)).then_some(after)
-    };
-    let mut start = (0..from).rev().find_map(over).unwrap_or(0).min(from);
-    while start < from && blank(start) {
-        start += 1;
-    }
-    let last = to.saturating_sub(1);
-    let end = (last..text.len()).find_map(over).unwrap_or(text.len());
+    let own = sentences(text);
+    let start = own
+        .iter()
+        .find(|&&(_, end)| from < end)
+        .map_or(from, |one| one.0.min(from));
+    let end = own.iter().find(|&&(_, end)| to <= end).map_or(text.len(), |one| one.1);
     (start, end)
 }
 
@@ -120,7 +104,7 @@ impl Book {
         if scope.up_to.is_none() || scope.passages.is_empty() {
             return None;
         }
-        let index = NameIndex::new(&scope.passages);
+        let index = BookNames::new(&scope);
         let texts: Vec<String> = scope.passages.iter().map(|one| utf16::from_units(&one.text)).collect();
         let mut read = Lines::default();
         for text in &texts {
@@ -131,7 +115,7 @@ impl Book {
             texts: lines,
             places,
         } = read;
-        let names = spoken(&index, &scope);
+        let names = spoken(&index);
         let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
         let met = Met::new(&texts, &[title], scope.up_to);
         Some(Self {
@@ -185,13 +169,13 @@ impl Book {
     }
 
     pub(super) fn slices(&self, name: &str) -> Vec<Slice> {
-        let mut slices = self.pages.of(&self.scope, &self.index, |hit| owner(hit) == name);
+        let mut slices = self.pages.of(&self.scope, &self.index, |hit| hit == name);
         slices.retain(|slice| slice.chapter > 0);
         slices
     }
 
     pub(super) fn times(&self, name: &str) -> usize {
-        self.index.hits.iter().filter(|hit| owner(&hit.name) == name).count()
+        self.index.hits.iter().filter(|hit| hit.name == name).count()
     }
 
     pub(super) fn at(&self, excerpt: &Excerpt) -> f64 {
@@ -201,17 +185,23 @@ impl Book {
 
     pub(super) fn moment(&self, names: &[String]) -> Option<Excerpt> {
         let (last, others) = names.split_last()?;
-        let hits = || self.index.hits.iter().filter(|hit| owner(&hit.name) == last);
+        let hits = || self.index.hits.iter().filter(|hit| hit.name == *last);
         let line = |passage: usize, at: usize| {
             let there = self.scope.passages.get(passage)?;
             let around = sentence(&there.text, (at, at + 1));
             (around.1 - around.0 <= LONGEST_EXCERPT).then(|| self.excerpt(passage, there, around))
         };
-        let together = |one: &Excerpt| others.iter().all(|name| one.mark.contains(name.as_str()));
+        let together = |one: &Excerpt| others.iter().all(|name| self.names_in(one, name));
         let mut lines = hits().filter_map(|hit| line(hit.passage, hit.at));
         lines
             .find(together)
             .or_else(|| hits().find_map(|hit| line(hit.passage, hit.at)))
+    }
+
+    pub(super) fn names_in(&self, one: &Excerpt, name: &str) -> bool {
+        let sentence = one.from..one.from + utf16::utf16_len(&one.mark);
+        let mut hits = self.index.hits.iter();
+        hits.any(|hit| hit.name == name && hit.passage == one.passage && sentence.contains(&hit.at))
     }
 
     fn excerpt(&self, at: usize, passage: &Passage, matched: (usize, usize)) -> Excerpt {
@@ -219,13 +209,7 @@ impl Book {
     }
 
     pub(super) fn known_name(&self, name: &str) -> Option<String> {
-        let name = owner(utf16::trim(name));
-        self.index
-            .hits
-            .iter()
-            .map(|hit| owner(&hit.name))
-            .find(|known| *known == name)
-            .map(str::to_owned)
+        self.index.called(owner(utf16::trim(name))).map(str::to_owned)
     }
 
     pub(super) fn past(&self, text: &str) -> Option<Past> {
@@ -287,30 +271,14 @@ impl Book {
     }
 }
 
-fn spoken(index: &NameIndex, scope: &Scope) -> Vec<(Vec<String>, String)> {
-    let mut counts: HashMap<&str, usize> = HashMap::new();
-    let mut forms: HashMap<Vec<String>, HashSet<&str>> = HashMap::new();
-    for hit in &index.hits {
-        let name = owner(&hit.name);
-        *counts.entry(name).or_default() += 1;
-        let text = scope.passages.get(hit.passage).map(|passage| passage.text.as_slice());
-        let after = text.and_then(|text| text.get(hit.at..)).unwrap_or_default();
-        let after = utf16::from_units(after.get(..LONGEST_NAME.min(after.len())).unwrap_or_default());
-        for form in [name, words(&after).first().map_or("", |word| owner(&word.said))] {
-            let parts: Vec<String> = words(form).into_iter().map(|word| word.said).collect();
-            if !parts.is_empty() && parts.iter().all(|part| name.contains(part.as_str())) {
-                forms.entry(parts).or_default().insert(name);
-            }
-        }
-    }
-    let one = forms.into_iter().filter_map(|(parts, names)| {
-        let mut names = names.into_iter();
-        let name = names.next().filter(|_| names.next().is_none())?;
-        (counts.get(name).copied().unwrap_or_default() >= LEAST_MENTIONS).then(|| (parts, name.to_owned()))
-    });
-    let mut one: Vec<_> = one.collect();
-    one.sort();
-    one
+fn spoken(index: &BookNames) -> Vec<(Vec<String>, String)> {
+    let parts = |form: &str| words(form).into_iter().map(|word| word.said).collect();
+    let mut forms: Vec<_> = index
+        .written()
+        .map(|(form, name)| (parts(form), name.to_owned()))
+        .collect();
+    forms.sort();
+    forms
 }
 
 fn excerpt(whole_passage: usize, passage: &Passage, matched: (usize, usize), numbered: bool) -> Excerpt {
@@ -343,7 +311,7 @@ pub(super) mod tests {
         "Jory keeps the key to the lighthouse, and nobody else knows where it hangs. Mara asked him twice.";
     const SECOND: &str =
         "That night Mara followed Jory down the stair. The tide was loud at Saltmere, and Jory never looked back.";
-    const THIRD: &str = "Mara found the key beside the river. She told Jory nothing at all about it.";
+    const THIRD: &str = "Mara found the key beside the river. She told Jory nothing at all about it. Jory laughed. Jory slept. Mara smiled.";
 
     const UNREAD: &str = "Corin drowned the lighthouse keeper at Thornmouth. Corin never spoke of it.";
 
@@ -432,12 +400,28 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn someone_is_known_however_the_book_writes_them_and_shown_by_a_whole_sentence() {
+        let party = "The room was warm. Mr. Darcy bowed to Miss Bingley. Darcy went to the window. Mr. Darcy slept.";
+        let book = with(&[party, "Miss Bingley laughed. Miss Bingley left with Mr. Bingley."]);
+        for said in ["Darcy", "Mr. Darcy", "Darcy’s"] {
+            assert_eq!(book.known_name(said).as_deref(), Some("Mr. Darcy"), "{said}");
+            let name = "Mr. Darcy";
+            assert!(matches!(book.named(&words(said), true), Named::Name { name: found, .. } if found == name));
+        }
+        assert_eq!(book.known_name("Bingley"), None, "it could be either of two");
+        let moment = book.moment(&["Mr. Darcy".to_owned(), "Miss Bingley".to_owned()]);
+        let moment = moment.map(|found| found.mark);
+        assert_eq!(moment.as_deref(), Some("Mr. Darcy bowed to Miss Bingley."));
+    }
+
+    #[test]
     fn only_names_the_reader_has_met_are_known() {
         let book = book();
         let names: Vec<&str> = book.names.iter().map(|(_, name)| name.as_str()).collect();
         assert_eq!(names, ["Jory", "Mara"], "Saltmere was named once");
         assert_eq!(book.known_name("Jory’s").as_deref(), Some("Jory"));
         assert_eq!(book.known_name("the key"), None);
+        assert_eq!(book.known_name("Saltmere"), None);
         assert_eq!(book.stranger("Mara asked for the key and went north"), None);
         assert_eq!(book.stranger("Mara will marry Corin").as_deref(), Some("Corin"));
         assert!(

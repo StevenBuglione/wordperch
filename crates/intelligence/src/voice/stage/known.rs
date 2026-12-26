@@ -172,7 +172,7 @@ mod tests {
     #[test]
     fn a_whole_name_at_the_end_of_a_piece_is_known_at_once() {
         let gates: Vec<String> = (1..9)
-            .map(|n| format!("Gate {n}: today Jory Vale rang the ferry bell {n} times."))
+            .map(|n| format!("Gate {n} was shut to Jory Vale. Jory Vale sat by the ferry bell."))
             .collect();
         let book = with(&[&gates.join("\n\n")]);
         let (mut known, mut said) = (Known::default(), Said::default());

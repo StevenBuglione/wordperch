@@ -6,8 +6,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 use wordperch_core::reading::units;
-use wordperch_core::utf16;
-use wordperch_intelligence::rules::debrief::{chapter_debrief, sentence_around};
+use wordperch_intelligence::rules::debrief::chapter_debrief;
 use wordperch_intelligence::rules::recap::{chapter_title, recap_scopes};
 use wordperch_intelligence::rules::scope::{Note, Scope, ask_scope};
 use wordperch_intelligence::rules::turns;
@@ -133,15 +132,6 @@ fn check_scope(n: usize, case: &Value) {
         .collect();
     let recap = serde_json::to_value(recap_scopes(&scope, &completions)).unwrap();
     assert_eq!(recap, case["recap"], "case {n}: recap");
-    for s in list(&case["sentences"]) {
-        let passage = scope
-            .passages
-            .get(usize::try_from(s["passage"].as_u64().unwrap()).unwrap())
-            .unwrap();
-        let at = usize::try_from(s["at"].as_u64().unwrap()).unwrap();
-        let got = utf16::from_units(&sentence_around(&passage.text, at));
-        assert_eq!(got, text(&s["sentence"]), "case {n}: sentence {s}");
-    }
 }
 
 #[test]

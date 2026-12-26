@@ -1,8 +1,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
+use super::book_names::BookNames;
 use super::debrief::quoted;
-use super::names::NameIndex;
 use super::recap::chapter_title;
 use super::scope::{Passage, Scope};
 use super::text::{is_space, string};
@@ -12,9 +12,8 @@ use wordperch_core::utf16;
 const TEXT: usize = 6_000;
 const PAGE: usize = 1_500;
 const MOST_CHAPTERS: usize = 60;
-const MOST_NAMES: usize = 24;
-const QUOTE: usize = 160;
-const ENOUGH: i32 = 3;
+const MOST_NAMES: usize = 22;
+const QUOTE: usize = 120;
 const UNNUMBERED: &str = "This book has no chapter numbers that WordPerch can read, so never name one.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,7 +104,7 @@ struct Named<'a> {
     within: HashSet<usize>,
 }
 
-fn names<'a>(scope: &Scope, index: &'a NameIndex, page: std::ops::Range<usize>) -> Vec<Named<'a>> {
+fn names<'a>(scope: &Scope, index: &'a BookNames, page: std::ops::Range<usize>) -> Vec<Named<'a>> {
     let mut all: Vec<Named<'a>> = tally(index.hits.iter().map(|hit| hit.name.as_str()))
         .into_iter()
         .map(|(name, mentions)| Named {
@@ -129,7 +128,6 @@ fn names<'a>(scope: &Scope, index: &'a NameIndex, page: std::ops::Range<usize>) 
         one.last = hit.passage;
         one.within.insert(hit.passage);
     }
-    all.retain(|one| one.mentions >= ENOUGH);
     all.sort_by(|a, b| {
         let first = b.near.cmp(&a.near).then(b.mentions.cmp(&a.mentions));
         first.then_with(|| utf16::compare(a.called, b.called))
@@ -154,8 +152,15 @@ fn spans(scope: &Scope, first: i32, last: i32) -> Option<String> {
     })
 }
 
-pub(super) fn people(scope: &Scope, page: std::ops::Range<usize>) -> Option<String> {
-    let index = NameIndex::new(&scope.passages);
+fn in_full(passages: &[Passage], most: usize) -> bool {
+    passages.iter().map(|passage| passage.text.len() + 2).sum::<usize>() <= most + 2
+}
+
+pub(super) fn people(scope: &Scope, page: std::ops::Range<usize>, most: usize) -> Option<String> {
+    if in_full(&scope.passages, most) {
+        return None;
+    }
+    let index = BookNames::new(scope);
     let all = names(scope, &index, page);
     let mut out = String::new();
     for one in &all {
@@ -186,7 +191,7 @@ pub fn brief(scope: &Scope, Near { at, chapters: total }: Near, title: &str) -> 
     let mut parts = vec![format!("{title}\n{}", place(scope, here, up_to, total))];
     parts.push(format!("## The words up to where they are\n\n{text}"));
     parts.extend(chapters(scope).map(|listed| format!("## The chapters they have read or begun\n\n{listed}")));
-    parts.extend(people(scope, near).map(|listed| format!("## The people and places so far\n\n{listed}")));
+    parts.extend(people(scope, near, TEXT).map(|listed| format!("## The people and places so far\n\n{listed}")));
     Some(parts.join("\n\n"))
 }
 

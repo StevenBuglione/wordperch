@@ -2,11 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::material::{Cut, length};
 use crate::rules::ask::sentences;
-use crate::rules::scope::{Passage, Scope, order};
+use crate::rules::scope::{Passage, order};
 use crate::rules::text::{is_space, take};
 
 const MOST: usize = 24_000;
 const NEAREST: usize = 3;
+const HEADING: usize = 80;
 const FULL: Share = Share { begins: 300, ends: 600 };
 const LEAST: Share = Share { begins: 40, ends: 80 };
 
@@ -53,13 +54,14 @@ fn nearest_first(chapters: usize) -> Vec<Share> {
 fn begins(passages: &[Passage], own: &[usize], most: usize, sentence: Sentences) -> Option<Cut> {
     let &at = own
         .iter()
-        .find(|&&at| passages.get(at).is_some_and(|one| one.text.len() > 80))?;
+        .find(|&&at| passages.get(at).is_some_and(|one| one.text.len() > HEADING))?;
     let text = &passages.get(at)?.text;
     let spans = sentences(text);
-    let fits = spans.iter().map(|span| span.1).take_while(|&to| to <= most).last();
+    let mut stops = spans.iter().map(|span| span.1).skip_while(|&to| to < HEADING.min(most));
+    let fits = stops.clone().take_while(|&to| to <= most).last();
     let to = match (fits, sentence) {
         (Some(fits), _) => fits,
-        (None, Sentences::Whole) => spans.first()?.1.min(FULL.ends),
+        (None, Sentences::Whole) => stops.next()?.min(FULL.ends),
         (None, Sentences::CutShort) => {
             let space = text.get(..=most)?.iter().rposition(|&unit| is_space(unit));
             space.unwrap_or_else(|| take(text, most).len())
@@ -104,24 +106,28 @@ fn ends(passages: &[Passage], own: &[usize], most: usize, sentence: Sentences) -
 }
 
 fn told(passages: &[Passage], chapters: &[&Vec<usize>], shares: &[Share], sentence: Sentences) -> BTreeSet<Cut> {
-    let mut kept: BTreeMap<usize, Cut> = BTreeMap::new();
+    let mut kept = BTreeSet::new();
     for (own, share) in chapters.iter().zip(shares) {
-        let last = ends(passages, own, share.ends, sentence);
-        for cut in last.into_iter().chain(begins(passages, own, share.begins, sentence)) {
-            kept.entry(cut.0).or_insert(cut);
+        let mut last = ends(passages, own, share.ends, sentence);
+        if let Some((at, from, to)) = begins(passages, own, share.begins, sentence) {
+            match last.iter_mut().find(|cut| cut.0 == at && cut.1 <= to) {
+                Some(meets) => meets.1 = from,
+                None => last.push((at, from, to)),
+            }
         }
+        kept.extend(last);
     }
-    kept.into_values().collect()
+    kept
 }
 
-pub(super) fn earlier(limit: &Scope, before: usize) -> Earlier {
+pub(super) fn earlier(before: &[Passage]) -> Earlier {
     let mut chapters: BTreeMap<(i32, bool), Vec<usize>> = BTreeMap::new();
-    for (at, passage) in limit.passages.iter().enumerate().take(before) {
+    for (at, passage) in before.iter().enumerate() {
         chapters.entry(order(passage.chapter)).or_default().push(at);
     }
     let newest: Vec<&Vec<usize>> = chapters.values().rev().collect();
     let shares = nearest_first(newest.len());
-    let told = |sentence| told(&limit.passages, &newest, &shares, sentence);
+    let told = |sentence| told(before, &newest, &shares, sentence);
     let whole = told(Sentences::Whole);
     let fits = whole.iter().map(|&cut| length(cut)).sum::<usize>() <= MOST;
     Earlier {

@@ -12,10 +12,10 @@ const CONNECTIONS: usize = 8;
 const FEWEST_TIMES: usize = 3;
 
 #[derive(Debug)]
-pub(super) struct Entry<'a> {
-    pub(super) name: String,
-    pub(super) kind: &'static str,
-    pub(super) mentions: Vec<Mention>,
+pub(in crate::rules) struct Entry<'a> {
+    pub(in crate::rules) name: String,
+    pub(in crate::rules) kind: &'static str,
+    pub(in crate::rules) mentions: Vec<Mention>,
     person: Option<&'a Person>,
 }
 
@@ -24,7 +24,7 @@ pub(in crate::rules) struct Known<'a> {
     cast: &'a Cast,
     up_to: Option<i32>,
     numbered: bool,
-    pub(super) entries: Vec<Entry<'a>>,
+    pub(in crate::rules) entries: Vec<Entry<'a>>,
 }
 
 impl<'a> Known<'a> {
@@ -46,7 +46,7 @@ impl<'a> Known<'a> {
         }
     }
 
-    pub(super) fn passage(&self, mention: &Mention) -> Option<&Passage> {
+    pub(in crate::rules) fn passage(&self, mention: &Mention) -> Option<&Passage> {
         self.cast.passages.get(mention.passage)
     }
 

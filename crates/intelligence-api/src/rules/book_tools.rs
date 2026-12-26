@@ -6,12 +6,11 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 
 use super::chapter_people::cast::Cast;
-use super::names::NameIndex;
 use super::recap::chapter_title;
 use super::scope::{Passage, Scope};
 use super::text::{int, is_space, string};
 use super::xray::known::Known;
-use super::xray::{XrayPerson, person_in, tally};
+use super::xray::nobody;
 use wordperch_core::reading::{Failure, at};
 use wordperch_core::utf16;
 
@@ -286,21 +285,6 @@ fn outline(scope: &Scope, chapter: i32, room: i32) -> Result<Told, Failure> {
     })
 }
 
-fn in_every_name(scope: &Scope, name: &str) -> XrayPerson {
-    let wanted = name.to_lowercase();
-    let index = NameIndex::new(&scope.passages);
-    let names = tally(index.hits.iter().map(|hit| hit.name.as_str()));
-    let whole = names.iter().find(|(full, _)| full.to_lowercase() == wanted);
-    let found = whole.or_else(|| {
-        names
-            .iter()
-            .rev()
-            .filter(|(full, _)| full.split(' ').any(|word| word.to_lowercase() == wanted))
-            .max_by_key(|(_, mentions)| *mentions)
-    });
-    person_in(scope, &index, found.map_or(name, |(full, _)| full))
-}
-
 pub fn xray(scope: &Scope, name: &str) -> Result<Told, Failure> {
     place(scope)?;
     let wanted = utf16::trim(name).to_lowercase();
@@ -310,7 +294,7 @@ pub fn xray(scope: &Scope, name: &str) -> Result<Told, Failure> {
     let cast = Cast::new(scope);
     let person = Known::new(scope, &cast)
         .by_any_name(&wanted)
-        .unwrap_or_else(|| in_every_name(scope, utf16::trim(name)));
+        .unwrap_or_else(|| nobody(scope, utf16::trim(name)));
     let mut json = serde_json::to_value(&person).map_err(|_| Failure("server_error"))?;
     put(&mut json, "untrusted", UNTRUSTED.into());
     put_unnumbered(&mut json, scope);

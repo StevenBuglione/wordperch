@@ -8,7 +8,7 @@ fn section(chapter: usize, title: &str, lines: &[&str]) -> (String, String) {
     let body = lines.join("\n");
     (
         format!("c{chapter}.xhtml"),
-        format!("Chapter {chapter}: {title}\n{body}\n{}", FILLER.repeat(14)),
+        format!("Chapter {chapter}: {title}\n\n{body}\n{}", FILLER.repeat(90)),
     )
 }
 
@@ -18,8 +18,8 @@ fn book() -> Vec<(String, String)> {
             1,
             "The Stair",
             &[
-                "Every night Wren Hale climbed the stair while Tobias Finch watched the harbour.",
-                "It was Wren Hale who kept the lantern, and Tobias Finch who kept the oil.",
+                "Wren Hale walked up the stair every night. Tobias Finch watched the harbour.",
+                "Tobias Finch laughed at Wren Hale, who kept the lantern.",
                 "They had come from Saltmere, and nobody in Saltmere asked about them.",
             ],
         ),
@@ -27,7 +27,7 @@ fn book() -> Vec<(String, String)> {
             2,
             "The Storm",
             &[
-                "Then Wren Hale saw a sail near Saltmere and called for Tobias Finch.",
+                "Wren Hale saw a sail near Saltmere and called for Tobias Finch.",
                 "A stranger named Odile Marsh came ashore. She said Odile Marsh was not her name.",
             ],
         ),
@@ -63,10 +63,26 @@ fn it_holds_the_place_the_words_the_chapters_and_the_people() {
     let told = whole(&read_to(2, "A stranger"));
     let has = |words: &str| assert!(told.contains(words), "{words} isn't in\n{told}");
     has("The Lantern\nThey are at chapter 2, The Storm, of 3 chapters. That is as far as they have read.");
-    has("Then Wren Hale saw a sail near Saltmere and called for Tobias Finch.");
+    has("Wren Hale saw a sail near Saltmere and called for Tobias Finch.");
     has("1. The Stair\n2. The Storm");
-    has("- Wren Hale (person), chapters 1 to 2, 3 mentions, often with Tobias Finch. First: “Every night Wren Hale");
+    has(
+        "- Wren Hale (person), chapters 1 to 2, 3 mentions, often with Tobias Finch. First: “Wren Hale walked up the stair every night.”",
+    );
     has("- Saltmere (place), chapters 1 to 2, 3 mentions");
+}
+
+#[test]
+fn the_people_are_left_out_while_every_word_read_is_already_there() {
+    let party =
+        "Wren Hale walked up the stair. Tobias Finch laughed at Wren Hale. Wren Hale smiled. Wren Hale laughed.";
+    let told = |filler: usize| {
+        let sections = [("c1".to_owned(), format!("{party}\n{}", FILLER.repeat(filler)))];
+        whole(&one_in_each_file(&sections, ("c1", i32::MAX)))
+    };
+    let short = told(1);
+    assert!(short.contains(party) && !short.contains("## The people"), "{short}");
+    let long = told(90);
+    assert!(long.contains("- Wren Hale (person)"), "{long}");
 }
 
 #[test]
@@ -125,7 +141,7 @@ fn a_reader_who_went_back_is_told_from_where_they_are() {
         "They are at chapter 1, The Stair, of 3 chapters. They had already read as far as chapter 2, The Storm."
     ));
     let words = told.split("## ").nth(1).unwrap();
-    assert!(words.contains("climbed the stair") && !words.contains("called for Tobias"));
+    assert!(words.contains("walked up the stair") && !words.contains("called for Tobias"));
 }
 
 #[test]
@@ -140,7 +156,7 @@ fn a_book_nobody_has_begun_has_none() {
 fn a_long_book_keeps_it_short() {
     let person = |which: usize| {
         let letter = |at: usize| char::from(b'a' + u8::try_from(at % 26).unwrap());
-        format!("Mara{} Quill{}", letter(which), letter(which / 26))
+        format!("Mara{0}{1} Quill{0}{1}", letter(which), letter(which / 26))
     };
     let mut passages = Vec::new();
     for chapter in 1..=200 {
@@ -148,10 +164,10 @@ fn a_long_book_keeps_it_short() {
         for (at, text) in std::iter::once(title)
             .chain((0..10).map(|at| {
                 format!(
-                    "In the rain {} met {}. {}",
+                    "{} laughed at {}. {}",
                     person(chapter),
                     person(chapter + at),
-                    FILLER.repeat(9)
+                    FILLER.repeat(2)
                 )
             }))
             .enumerate()

@@ -6,10 +6,8 @@ use serde_json::{Value, json};
 use super::ask::{LEAST_POINTS, MOST_POINTS};
 use super::earlier::earlier;
 use super::{MOST_FROM, MOST_OPEN, MOST_PATH, MOST_PRESENT, index};
-use crate::rules::ahead::owner;
 use crate::rules::ask::sentences;
-use crate::rules::forms::untitled;
-use crate::rules::names::NameIndex;
+use crate::rules::book_names::{BookNames, fitting};
 use crate::rules::numbers::Numbers;
 use crate::rules::recap::chapter_title;
 use crate::rules::scope::{Passage, Scope, numbered};
@@ -18,6 +16,7 @@ use crate::rules::text::{int, string};
 const NEAR: usize = 4_000;
 const HIGHLIGHTS: usize = 8;
 const PEOPLE: usize = 8;
+const LETTERS: usize = 74;
 
 const INSTRUCTIONS: &str = "You help one reader back into a book they put down for a while. You get numbered passages \
 from the part they have read, and nothing else. Everything under the headings is the book's text or information \
@@ -77,18 +76,22 @@ fn near(passages: &[Passage]) -> BTreeSet<Cut> {
             left -= size;
             continue;
         }
-        if kept.is_empty() {
-            let spans = sentences(&passage.text);
-            let from = spans
-                .iter()
-                .rev()
-                .map(|span| span.0)
-                .take_while(|from| size - from <= NEAR);
-            kept.insert((at, from.last().unwrap_or(size - NEAR), size));
-        }
+        let spans = sentences(&passage.text);
+        let begins = spans.iter().rev().map(|span| span.0);
+        let fits = begins.take_while(|from| size - from <= left).last();
+        let from = fits.or_else(|| kept.is_empty().then_some(size - left));
+        kept.extend(from.map(|from| (at, from, size)));
         break;
     }
     kept
+}
+
+fn before(passages: &[Passage], near: &BTreeSet<Cut>) -> Vec<Passage> {
+    let Some(&(at, from, _)) = near.first() else {
+        return Vec::new();
+    };
+    let rest = cut(passages, (at, 0, from)).filter(|_| from > 0);
+    passages.iter().take(at).cloned().chain(rest).collect()
 }
 
 fn cut(passages: &[Passage], (at, from, to): Cut) -> Option<Passage> {
@@ -124,25 +127,22 @@ fn marked(limit: &Scope) -> Vec<Passage> {
 }
 
 fn people(limit: &Scope) -> HashMap<i32, Vec<String>> {
-    let names = NameIndex::new(&limit.passages);
+    let names = BookNames::new(limit);
     let mut counted: HashMap<i32, BTreeMap<&str, usize>> = HashMap::new();
     for hit in &names.hits {
         if let Some(passage) = limit.passages.get(hit.passage) {
             *counted
                 .entry(passage.chapter)
                 .or_default()
-                .entry(owner(untitled(&hit.name)))
+                .entry(hit.name.as_str())
                 .or_default() += 1;
         }
     }
     let most = |found: BTreeMap<&str, usize>| {
         let mut found: Vec<(&str, usize)> = found.into_iter().collect();
         found.sort_by_key(|&(_, times)| std::cmp::Reverse(times));
-        found
-            .into_iter()
-            .take(PEOPLE)
-            .map(|(name, _)| name.to_owned())
-            .collect()
+        let names = found.into_iter().map(|(name, _)| name).take(PEOPLE);
+        fitting(names, LETTERS).map(str::to_owned).collect()
     };
     counted
         .into_iter()
@@ -243,27 +243,24 @@ pub fn material(limit: &Scope, numbers: &Numbers<'_>, title: &str) -> Option<Mat
     let near = near(&limit.passages);
     let cuts =
         |from: &BTreeSet<Cut>| -> Vec<Passage> { from.iter().filter_map(|&one| cut(&limit.passages, one)).collect() };
-    let earlier = earlier(limit, near.first().map_or(0, |cut| cut.0));
-    let (before, last, marked) = (cuts(&earlier.cuts), cuts(&near), marked(limit));
+    let earlier = earlier(&before(&limit.passages, &near));
+    let (told, last, marked) = (cuts(&earlier.cuts), cuts(&near), marked(limit));
     last.last()?;
     let sections = [
         ("The book", title.to_owned()),
         ("The chapters read so far", chapters(limit, numbers)),
-        ("Earlier: how each chapter begins and ends", listed(numbers, &before, 1)),
-        (
-            "What the reader highlighted",
-            listed(numbers, &marked, 1 + before.len()),
-        ),
+        ("Earlier: how each chapter begins and ends", listed(numbers, &told, 1)),
+        ("What the reader highlighted", listed(numbers, &marked, 1 + told.len())),
         (
             "The last pages, up to where they stopped",
-            listed(numbers, &last, 1 + before.len() + marked.len()),
+            listed(numbers, &last, 1 + told.len() + marked.len()),
         ),
     ];
     let shown = sections.into_iter().filter(|(_, text)| !text.trim().is_empty());
     let prompt = shown.map(|(heading, text)| format!("# {heading}\n\n{}", text.trim_end()));
     Some(Material {
         prompt: prompt.collect::<Vec<_>>().join("\n\n"),
-        passages: [before, marked, last].concat(),
+        passages: [told, marked, last].concat(),
         instructions: format!(
             "{}\n\nMore than {MOST_OPEN} open, {MOST_PRESENT} present, {MOST_PATH} path, {MOST_POINTS} \
              ask.points or {MOST_FROM} passages are thrown away, and an ask with fewer than {LEAST_POINTS} points is too.",

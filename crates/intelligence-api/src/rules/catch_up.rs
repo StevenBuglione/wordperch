@@ -74,7 +74,7 @@ pub fn catch_up(scope: &Scope, Near { at, chapters }: Near, since: Since, title:
     let kept = so_far.len() - within(so_far, TEXT);
     let text = joined(so_far.get(kept..).unwrap_or_default(), TEXT);
     parts.push(format!("## The words up to where they are\n\n{text}"));
-    parts.extend(people(scope, near).map(|listed| format!("## The people and places so far\n\n{listed}")));
+    parts.extend(people(scope, near, TEXT).map(|listed| format!("## The people and places so far\n\n{listed}")));
     Some(parts.join("\n\n"))
 }
 
