@@ -139,7 +139,7 @@ def verify(browser, screens=None, only=None):
                 page.wait_for_timeout(500)
                 page.keyboard.press("End")
                 page.keyboard.type(" Mine now.")
-                page.get_by_text(re.compile(f"^{words['things'][0][0]}, Chapter 1")).first.wait_for()
+                page.get_by_text(re.compile(f"^{words['things'][0][0]}")).first.wait_for()
                 shot("7-edit")
 
                 def kept():

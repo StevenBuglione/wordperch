@@ -47,10 +47,11 @@ def verify(browser, width, height):
         click(page, WORDS.clientIMDone)
         expect(button(page, WORDS.clientIMDone)).to_have_count(0)
         assert wp.request("admin/setup", session=owner)[0]["dismissed"] is True
-        visit("Libraries", "Review new library")
+        visit("Libraries", "Your libraries")
         visit("Readers and devices", "Invite someone")
+        click(page, "reader")
         click(page, WORDS.adminPermissions)
-        see("All their libraries")
+        see(WORDS.adminPermissionsAllLibraries)
         download = page.get_by_role("switch", name="Download books")
         expect(download).to_be_checked()
         download.click()

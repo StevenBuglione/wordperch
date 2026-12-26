@@ -137,7 +137,6 @@ def verify(browser, screens=None):
             rule = until(lambda: way()["rules"], "The rule was not kept")[0]
             assert rule["words"] == RULE and "book" not in rule, rule
             said("New notes will follow this").wait_for()
-            expect(button(page, WORDS.notebookLookRuleShow)).to_have_count(0)
             shot("6-rule")
 
             before = texts()

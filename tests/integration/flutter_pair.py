@@ -95,7 +95,7 @@ def remote(page, wp, display, book):
     # The local reader opens the way the book was being read, at its place.
     expect(page.get_by_role("button", name=re.compile(f"^{WORDS.clientReadingMode} {WORDS.readerChromeModeFocus}"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("^The Lantern, Chapter 1"))).to_be_visible()
-    expect(page.get_by_role("button", name=re.compile(f"^{WORDS.readerChromePlay}"))).to_be_attached()
+    expect(page.get_by_role("button", name=re.compile(f"^{WORDS.readerChromePlay}\\s"))).to_be_attached()
 
 
 if __name__ == "__main__":

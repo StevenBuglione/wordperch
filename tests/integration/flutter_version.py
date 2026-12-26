@@ -34,8 +34,7 @@ def verify(engine, width, height):
             "button", name="Home Library, your server")
         expect(named.first).to_be_visible()
         signing = page.locator("body").aria_snapshot()
-        assert (f"{host} WordPerch {label}" in signing) == (width >= 600)
-        assert width >= 600 or host not in signing and version not in signing
+        assert host not in signing and version not in signing
         sign_in(page)
         click(page, WORDS.libraryStart)
         settings(page)

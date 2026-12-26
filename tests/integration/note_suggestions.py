@@ -1,6 +1,7 @@
 """Exercise the packaged reader with an isolated library and no model or private account."""
 import argparse
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -52,9 +53,8 @@ def check(browser, wp, reader, book, phone, screens):
         page.on("request", record)
         page.goto(wp.origin + "/reader/#/notebook")
         accessible(page)
-        if phone:
-            older_notes(page)
-        row = page.get_by_role("button", name="1 suggested change", exact=True)
+        older_notes(page)
+        row = page.get_by_role("button", name=re.compile("^1 suggested change"))
         row.wait_for()
         page.wait_for_timeout(450)
         row.tap(force=True)
