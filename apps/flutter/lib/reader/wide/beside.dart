@@ -49,6 +49,7 @@ class ListBeside extends StatelessWidget {
     final list = _list(width, _letters(context)) + 2 * UiEdge.page;
     final start = side - UiEdge.page;
     final from = start + list + _apart;
+    final spare = side - WideRoom.side(width - from);
     final chrome = context.dependOnInheritedWidgetOfExactType<PhoneChrome>();
     final behind = PhoneChrome.backgroundOf(context);
     final drop = TopMiddle.of(context) > 0 ? WideTabs.height + 10 : 0.0;
@@ -64,8 +65,8 @@ class ListBeside extends StatelessWidget {
         backgroundInsets: page
             ? behind +
                   EdgeInsets.only(
-                    left: leftward ? 0 : from,
-                    right: leftward ? from : 0,
+                    left: leftward ? spare : from,
+                    right: leftward ? from : spare,
                     top: drop,
                   )
             : EdgeInsets.zero,
@@ -79,10 +80,12 @@ class ListBeside extends StatelessWidget {
         ?this.behind,
         PositionedDirectional(
           start: from,
-          end: 0,
+          end: spare,
           top: drop,
           bottom: 0,
-          child: BesideList(child: part(width - from, page, page: true)),
+          child: BesideList(
+            child: part(width - from - spare, page, page: true),
+          ),
         ),
         if (PhoneChrome.accountOf(context) case final account?)
           PositionedDirectional(

@@ -9191,6 +9191,10 @@
     "en": "Browse",
     "es": "Explorar"
   },
+  "wideFindThese": {
+    "en": "Search these books",
+    "es": "Busca en estos libros"
+  },
   "wideFindClear": {
     "en": "Clear",
     "es": "Borrar"

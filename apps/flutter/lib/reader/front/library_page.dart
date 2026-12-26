@@ -17,6 +17,7 @@ import '../collection_page.dart';
 import '../collections/shelf_index.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../library_grid.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
 import '../library_shelf_page.dart';

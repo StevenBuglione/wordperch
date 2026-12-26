@@ -7410,6 +7410,7 @@ class ReaderStrings {
   String get wideFindBooks => _language == 'es' ? "Busca en tu biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ ýöûŕ ļîƀŕåŕý ŏñé ţŵ⟧" : "Search your library";
   String get wideFindClear => _language == 'es' ? "Borrar" : kDebugMode && _language == 'en-XA' ? "⟦Çļéåŕ ŏñ⟧" : "Clear";
   String get wideFindSeries => _language == 'es' ? "Filtrar series" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîļţéŕ šéŕîéš ŏñé⟧" : "Filter series";
+  String get wideFindThese => _language == 'es' ? "Busca en estos libros" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ ţĥéšé ƀööķš ŏñé ţ⟧" : "Search these books";
   String get wideFinishAccountRow => _language == 'es' ? "Elige una contraseña y administra tu servidor desde este dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé å þåššŵöŕđ åñđ ŕûñ ýöûŕ šéŕʋéŕ ƒŕöɱ ţĥîš đéʋîçé ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Choose a password and run your server from this device";
   String get wideLibraryOnThisPhone => _language == 'es' ? "En este dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ţĥîš đéʋîçé ŏñé⟧" : "On this device";
   String get wideLockBiometricsChanged => _language == 'es' ? "Las caras o huellas de este dispositivo han cambiado. Vuelve a activarlo para usarlo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƒåçéš öŕ ƒîñĝéŕþŕîñţš öñ ţĥîš đéʋîçé çĥåñĝéđ. Ţûŕñ ţĥîš öñ åĝåîñ ţö ûšé îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "The faces or fingerprints on this device changed. Turn this on again to use it.";

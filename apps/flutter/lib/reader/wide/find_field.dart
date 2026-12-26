@@ -86,7 +86,6 @@ class _FindFieldState extends State<FindField> {
   void _enter() {
     final open = widget.entered;
     if (open == null || _field.text.trim().isEmpty) return _focus.unfocus();
-    if (_pause?.isActive ?? false) return _focus.requestFocus();
     open();
   }
 

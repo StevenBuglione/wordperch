@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -17,15 +18,18 @@ import '../library_grid.dart';
 import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../rereads.dart';
+import '../search/library_find.dart';
 import '../shelves.dart';
 import 'arrows.dart';
 import 'find_field.dart';
+import 'library_hits.dart';
 import 'parts.dart';
 import 'room.dart';
 
 typedef LibraryDoor = ({String name, IconData icon, VoidCallback open});
 
-class WideLibrary extends StatelessWidget {
+class WideLibrary extends StatefulWidget {
   const WideLibrary(
     this.session,
     this.grid,
@@ -47,8 +51,7 @@ class WideLibrary extends StatelessWidget {
   final bool listed;
   final Widget? above, note;
 
-  static const _cover = 138.0, _line = 400.0;
-  static const _field = 280.0, _least = 210.0;
+  static const _cover = 138.0;
 
   static int across(double width) => (width / _cover).floor().clamp(4, 14);
 
@@ -59,25 +62,94 @@ class WideLibrary extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(17) < 30;
   }
 
+  @override
+  State<WideLibrary> createState() => _WideLibraryState();
+}
+
+class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
+  static const _line = 400.0;
+  static const _field = 280.0, _least = 210.0;
+
+  LibraryGridState get grid => widget.grid;
+  BookAction get open => widget.open;
+
+  late final find = LibraryFind(widget.session, list: grid.scroll);
+  bool _opens = false;
+
+  @override
+  LibrarySession get source => widget.session;
+  @override
+  void reread() => find.refresh();
+
+  @override
+  void initState() {
+    super.initState();
+    find.addListener(_found);
+    grid.scroll.addListener(_more);
+  }
+
+  @override
+  void didUpdateWidget(WideLibrary old) {
+    super.didUpdateWidget(old);
+    find.look(
+      grid.status == 'all' ? const FindIn.library() : FindIn.shelf(grid.status),
+    );
+  }
+
+  @override
+  void dispose() {
+    grid.scroll.removeListener(_more);
+    grid.aside = false;
+    find.dispose();
+    super.dispose();
+  }
+
+  void _found() {
+    grid.aside = find.searching;
+    if (_opens) _enter();
+    if (mounted) setState(() {});
+  }
+
+  void _more() {
+    if (find.searching && grid.scroll.position.extentAfter < 600) {
+      unawaited(find.more());
+    }
+  }
+
+  void _submit() {
+    _opens = true;
+    find.type(find.input.text, now: true);
+    _enter();
+  }
+
+  void _enter() {
+    final found = find.found;
+    if (found == null || found.term != find.term) {
+      _opens = find.searching && find.problem == null;
+      return;
+    }
+    _opens = false;
+    LibraryHits.first(context, widget.session, open, found)?.call();
+  }
+
   double _besideTitle(BuildContext context) {
     final whole =
         MediaQuery.sizeOf(context).width - 2 * WideRoom.sideOf(context);
     final middle = TopMiddle.of(context);
     final free = middle > 0 ? TopMiddle.beside(whole, middle) : whole - 180;
     final account = PhoneChrome.accountOf(context) == null ? 0.0 : 54.0;
-    return math.min(free - toolRoom - account - 10, _field);
+    return math.min(free - widget.toolRoom - account - 10, _field);
   }
 
   Widget _find(BuildContext context, {required bool glass}) => FindField(
-    context.words.wideFindBooks,
+    grid.status == 'all'
+        ? context.words.wideFindBooks
+        : context.words.wideFindThese,
     key: const ValueKey('find books'),
-    wait: const Duration(milliseconds: 220),
+    field: find.input,
     glass: glass,
-    changed: (words) =>
-        grid.turn(query: words, status: grid.status == 'saved' ? 'all' : null),
-    entered: () {
-      if (!grid.loading && grid.books.isNotEmpty) open(grid.books.first);
-    },
+    changed: find.type,
+    entered: _submit,
   );
 
   @override
@@ -91,7 +163,7 @@ class WideLibrary extends StatelessWidget {
         tools: [
           if (inBar)
             SizedBox(width: beside, child: _find(context, glass: true)),
-          tools,
+          widget.tools,
         ],
       ),
       (context, status) => CustomScrollView(
@@ -100,7 +172,7 @@ class WideLibrary extends StatelessWidget {
         clipBehavior: Clip.none,
         slivers: [
           SliverToBoxAdapter(child: SizedBox(height: status + 12)),
-          if (above case final card?)
+          if (widget.above case final card?)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 18),
@@ -120,20 +192,24 @@ class WideLibrary extends StatelessWidget {
               ),
             ),
           SliverToBoxAdapter(child: _controls(context, inBar: inBar || alone)),
-          ?_noted(context),
-          ..._books(context),
-          grid.footing(PhoneChrome.clearanceOf(context) + 24, more: false),
+          if (find.searching)
+            ...LibraryHits.slivers(context, widget.session, open, find)
+          else ...[
+            ?_noted(context),
+            ..._books(context),
+            grid.footing(PhoneChrome.clearanceOf(context) + 24, more: false),
+          ],
         ],
       ),
     );
   }
 
-  Widget? _noted(BuildContext context) => note == null
+  Widget? _noted(BuildContext context) => widget.note == null
       ? null
       : SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: WideRow(note!),
+            child: WideRow(widget.note!),
           ),
         );
 
@@ -164,7 +240,7 @@ class WideLibrary extends StatelessWidget {
     final asked =
         pills.fold(0.0, (sum, pill) => sum + pill.measure(context, ruler)) +
         8 * (pills.length - 1);
-    final named = doors.fold(
+    final named = widget.doors.fold(
       0.0,
       (sum, door) => sum + _Door.measure(ruler, door.name) + _apart,
     );
@@ -187,7 +263,7 @@ class WideLibrary extends StatelessWidget {
               ),
             ),
             if (asked + named <= room)
-              for (final door in doors)
+              for (final door in widget.doors)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: _apart),
                   child: _Door(door),
@@ -195,7 +271,7 @@ class WideLibrary extends StatelessWidget {
             else
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: _apart),
-                child: _Doors(doors),
+                child: _Doors(widget.doors),
               ),
             if (!inBar)
               SizedBox(width: _short, child: _find(context, glass: false)),
@@ -209,25 +285,9 @@ class WideLibrary extends StatelessWidget {
   static const _short = 240.0, _apart = 8.0;
 
   List<Widget> _books(BuildContext context) {
-    if (grid.books.isEmpty && grid.query.isNotEmpty && !grid.loading) {
-      return [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 90),
-            child: Semantics(
-              liveRegion: true,
-              child: text(
-                context.words.wideNothingMatches(grid.query),
-                PhoneText.lead.size,
-                align: TextAlign.center,
-                color: Tones.of(context).coverCaption,
-              ),
-            ),
-          ),
-        ),
-      ];
+    if (widget.listed && grid.status != 'saved') {
+      return [_lines(context, grid.books)];
     }
-    if (listed && grid.status != 'saved') return [_lines(context, grid.books)];
     return [ArrowReach(grid.results(displayOf(context)))];
   }
 
@@ -249,7 +309,7 @@ class WideLibrary extends StatelessWidget {
                   child: i < books.length
                       ? Measured(
                           ShelfRow(
-                            session,
+                            widget.session,
                             books[i],
                             open,
                             last: row == rows - 1,
