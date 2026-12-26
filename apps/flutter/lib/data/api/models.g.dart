@@ -9679,6 +9679,20 @@ enum DisplayBookOpenLayout {
   String toJson() => wire;
 }
 
+enum DisplayBookOpenPlaceNotice {
+  anotherEdition('another_edition');
+
+  const DisplayBookOpenPlaceNotice(this.wire);
+  final String wire;
+
+  static DisplayBookOpenPlaceNotice fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown DisplayBookOpenPlaceNotice: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class DisplayBookOpen {
   const DisplayBookOpen({
     required this.editionId,
@@ -9691,6 +9705,7 @@ final class DisplayBookOpen {
     required this.sha256,
     this.revision,
     this.layout,
+    this.placeNotice,
   });
 
   factory DisplayBookOpen.fromJson(Json json) => DisplayBookOpen(
@@ -9704,6 +9719,7 @@ final class DisplayBookOpen {
     sha256: switch (json['sha256']) { final v? => v as String, _ => throw const FormatException('sha256') },
     revision: switch (json['revision']) { null => null, final v => (v as num).toInt() },
     layout: switch (json['layout']) { null => null, final v => DisplayBookOpenLayout.fromJson(v) },
+    placeNotice: switch (json['placeNotice']) { null => null, final v => DisplayBookOpenPlaceNotice.fromJson(v) },
   );
 
   final String editionId;
@@ -9716,6 +9732,7 @@ final class DisplayBookOpen {
   final String sha256;
   final int? revision;
   final DisplayBookOpenLayout? layout;
+  final DisplayBookOpenPlaceNotice? placeNotice;
 
   Json toJson() => {
     'editionId': editionId,
@@ -9728,6 +9745,7 @@ final class DisplayBookOpen {
     'sha256': sha256,
     if (revision != null) 'revision': revision!,
     if (layout != null) 'layout': layout!.toJson(),
+    if (placeNotice != null) 'placeNotice': placeNotice!.toJson(),
   };
 }
 

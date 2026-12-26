@@ -18631,6 +18631,11 @@
             "type": ["string", "null"],
             "enum": ["pdf", "pdf-scan", "comic", null],
             "description": "As for ReadingCopy."
+          },
+          "placeNotice": {
+            "type": ["string", "null"],
+            "enum": ["another_edition", null],
+            "description": "As for ReadingCopy."
           }
         }
       },

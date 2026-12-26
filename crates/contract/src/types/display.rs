@@ -26,6 +26,12 @@ pub struct DisplayBookOpen {
         schema = r#"{"type": ["string", "null"], "enum": ["pdf", "pdf-scan", "comic", null], "description": "As for ReadingCopy."}"#
     )]
     pub layout: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        schema = r#"{"type": ["string", "null"], "enum": ["another_edition", null], "description": "As for ReadingCopy."}"#
+    )]
+    pub place_notice: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
