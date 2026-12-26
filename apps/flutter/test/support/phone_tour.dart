@@ -33,6 +33,7 @@ import 'package:wordperch_playground/studio/sample_glance.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
 import 'faded_glass.dart';
+import 'open_calls.dart';
 import 'page_measure.dart';
 
 class SampleReplies extends http.BaseClient {
@@ -173,6 +174,7 @@ class PhoneTour {
         ),
       );
       final tour = PhoneTour(tester, library, api, talks);
+      final calls = OpenCalls(tester);
       final glass = screen.shortestSide < 600 ? GlassWatch.start(tester) : null;
       final app = ReaderApplication(
         api,
@@ -193,6 +195,7 @@ class PhoneTour {
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 31));
         api.close();
+        await calls.answered();
       }
     }
 
