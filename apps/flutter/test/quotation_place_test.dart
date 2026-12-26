@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/domain/quotation.dart';
+import 'package:wordperch_playground/domain/text_anchor.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/studio/sample_pages.dart';
 
 import 'support/phone_tour.dart';
 
@@ -15,25 +20,67 @@ void main() {
     expect(inQuotes('“I do,” said Jory.'), '“I do,” said Jory.');
   });
 
-  testWidgets('a quotation in a page of the Notebook opens at its own place', (
-    tester,
-  ) async {
-    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.visit(['notebook']);
-      await tour.tap('Why Mara trusts the map');
-      await tour.tap('Chapter 1');
-      await tour.settle(30);
-      final page = tester.widget<ReadingPage>(find.byType(ReadingPage));
-      final place = int.parse(page.citation!.anchor.split('#').last);
-      expect(place, greaterThan(0));
-      expect(
-        tester.widget<PageBody>(find.byType(PageBody)).reader.citedRange!.start,
-        place,
-      );
-      expect(
-        find.text(const ReaderStrings('en').tvReaderCitationChanged),
-        findsNothing,
-      );
+  for (final (name, screen) in [
+    ('a phone', const Size(402, 874)),
+    ('an iPad', const Size(1194, 834)),
+    ('an iPad upright', const Size(834, 1194)),
+    ('a wide window', const Size(1440, 900)),
+  ]) {
+    testWidgets('a quotation in a page opens at its own place on $name', (
+      tester,
+    ) async {
+      await PhoneTour.run(tester, screen: screen, (tour) async {
+        final (place, cited) = await _follow(tour);
+        expect(place, greaterThan(0));
+        expect(cited?.start, place);
+        expect(find.text(_changed), findsNothing);
+      });
     });
+  }
+
+  testWidgets('a passage that did change still says so', (tester) async {
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      replies: {'GET me/notebook/pages/trust': _withOtherWords},
+      (tour) async {
+        final (_, cited) = await _follow(tour);
+        expect(cited, isNull);
+        expect(find.text(_changed), findsOneWidget);
+      },
+    );
   });
+}
+
+final _changed = const ReaderStrings('en').tvReaderCitationChanged;
+
+Future<(int, ReadRange?)> _follow(PhoneTour tour) async {
+  await tour.visit(['notebook']);
+  await tour.tap('Why Mara trusts the map');
+  await tour.tap('Chapter 1');
+  final page = tour.tester.widget<ReadingPage>(find.byType(ReadingPage));
+  final body = tour.tester.widget<PageBody>(find.byType(PageBody));
+  return (
+    int.parse(page.citation!.anchor.split('#').last),
+    body.reader.citedRange,
+  );
+}
+
+http.Response _withOtherWords() {
+  final page = SamplePages.latest!.reply(
+    'GET',
+    'me/notebook/pages/trust',
+    {},
+    {},
+    [],
+  )!;
+  final told = jsonDecode(jsonEncode(page.body)) as Map<String, Object?>;
+  for (final block in (told['blocks']! as List).cast<Map<String, Object?>>()) {
+    if (block['kind'] == 'passage') block['text'] = 'Words of an older book.';
+  }
+  return http.Response(
+    jsonEncode(told),
+    200,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
 }
