@@ -13,7 +13,6 @@ class PhoneOwnerStyle extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = Tones.of(context);
-    final wide = displayOf(context).roomy;
     final label = type(
       17,
       weight: FontWeight.w500,
@@ -54,8 +53,8 @@ class PhoneOwnerStyle extends StatelessWidget {
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: wide ? colors.ink : null,
-            foregroundColor: wide ? colors.canvas : null,
+            backgroundColor: colors.ink,
+            foregroundColor: colors.canvas,
             textStyle: label,
             minimumSize: const Size(44, 46),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),

@@ -66,7 +66,7 @@ void main() {
       );
     }
 
-    for (final window in _wide) {
+    for (final window in [const Size(402, 874), ..._wide]) {
       testWidgets(
         'a server page keeps the main button of the app at $window, $look',
         (tester) => PhoneTour.run(tester, screen: window, appearance: look, (
