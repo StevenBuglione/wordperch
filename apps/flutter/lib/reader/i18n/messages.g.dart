@@ -1479,6 +1479,8 @@ class ReaderStrings {
   String get catchUpAsk => _language == 'es' ? "Ponme al día" : kDebugMode && _language == 'en-XA' ? "⟦Çåţçĥ ɱé ûþ ŏñé⟧" : "Catch me up";
   String get catchUpBehind => _language == 'es' ? "Has leído" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ʋé ŕéåđ ŏñé⟧" : "You’ve read";
   List<String> get catchUpDaysAgo => _language == 'es' ? const <String>["Hace dos días", "Hace tres días", "Hace cuatro días", "Hace cinco días", "Hace seis días", "Hace siete días", "Hace ocho días", "Hace nueve días", "Hace diez días", "Hace once días", "Hace doce días", "Hace trece días"] : kDebugMode && _language == 'en-XA' ? const <String>["⟦Ţŵö đåýš åĝö ŏñé⟧", "⟦Ţĥŕéé đåýš åĝö ŏñé⟧", "⟦Ƒöûŕ đåýš åĝö ŏñé⟧", "⟦Ƒîʋé đåýš åĝö ŏñé⟧", "⟦Šîх đåýš åĝö ŏñé⟧", "⟦Šéʋéñ đåýš åĝö ŏñé⟧", "⟦Éîĝĥţ đåýš åĝö ŏñé⟧", "⟦Ñîñé đåýš åĝö ŏñé⟧", "⟦Ţéñ đåýš åĝö ŏñé⟧", "⟦Éļéʋéñ đåýš åĝö ŏñé⟧", "⟦Ţŵéļʋé đåýš åĝö ŏñé⟧", "⟦Ţĥîŕţééñ đåýš åĝö ŏñé ţ⟧"] : const <String>["Two days ago", "Three days ago", "Four days ago", "Five days ago", "Six days ago", "Seven days ago", "Eight days ago", "Nine days ago", "Ten days ago", "Eleven days ago", "Twelve days ago", "Thirteen days ago"];
+  String get catchUpElsewhere => _language == 'es' ? "Ir a donde ibas en otro dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ţö ýöûŕ þļåçé öñ åñöţĥéŕ đéʋîçé ŏñé ţŵŏ ţĥ⟧" : "Go to your place on another device";
+  String catchUpElsewhereNamed(Object? v1) => _language == 'es' ? "Ir a donde ibas en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ţö ýöûŕ þļåçé öñ $v1 ŏñé ţŵ⟧" : "Go to your place on $v1";
   String catchUpFurther(Object? v1) => _language == 'es' ? "Ir al capítulo $v1, desde otro dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ţö Çĥåþţéŕ $v1, ƒŕöɱ åñöţĥéŕ đéʋîçé ŏñé ţŵŏ ţĥ⟧" : "Go to Chapter $v1, from another device";
   String catchUpFurtherNamed(Object? v1, Object? v2) => _language == 'es' ? "Ir al capítulo $v1, desde $v2" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ţö Çĥåþţéŕ $v1, ƒŕöɱ $v2 ŏñé ţŵ⟧" : "Go to Chapter $v1, from $v2";
   String get catchUpIdeas => _language == 'es' ? "Conviene tenerlo presente" : kDebugMode && _language == 'en-XA' ? "⟦Ĝööđ ţö ĥåʋé îñ ɱîñđ ŏñé ţŵ⟧" : "Good to have in mind";
@@ -1489,6 +1491,8 @@ class ReaderStrings {
   String get catchUpNoted => _language == 'es' ? "Escribiste" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ŵŕöţé ŏñé⟧" : "You wrote";
   String get catchUpOpen => _language == 'es' ? "Sigue abierto" : kDebugMode && _language == 'en-XA' ? "⟦Šţîļļ öþéñ ŏñé⟧" : "Still open";
   String get catchUpPath => _language == 'es' ? "Cómo llegaste hasta aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ĥöŵ ýöû ĝöţ ĥéŕé ŏñé ţ⟧" : "How you got here";
+  String catchUpPlace(Object? v1) => _language == 'es' ? "Ir a «$v1», desde otro dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ţö $v1, ƒŕöɱ åñöţĥéŕ đéʋîçé ŏñé ţŵŏ⟧" : "Go to $v1, from another device";
+  String catchUpPlaceNamed(Object? v1, Object? v2) => _language == 'es' ? "Ir a «$v1», desde $v2" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ţö $v1, ƒŕöɱ $v2 ŏñé⟧" : "Go to $v1, from $v2";
   String get catchUpPresent => _language == 'es' ? "En esta escena" : kDebugMode && _language == 'en-XA' ? "⟦Îñ ţĥîš šçéñé ŏñé⟧" : "In this scene";
   String get catchUpReadOn => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ öñ ŏñ⟧" : "Read on";
   String get catchUpSay => _language == 'es' ? "Di «Ponme al día»" : kDebugMode && _language == 'en-XA' ? "⟦Šåý “Çåţçĥ ɱé ûþ” ŏñé ţ⟧" : "Say “Catch me up”";

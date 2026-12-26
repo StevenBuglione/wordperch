@@ -11,9 +11,11 @@ import '../domain/reader_citation.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'phone_xray_context.dart';
+import 'reading_session.dart';
 
 sealed class XrayTarget {}
 
@@ -40,10 +42,12 @@ class XrayPerson extends StatefulWidget {
     this.notes,
     this.name,
     this.select, {
+    required this.reader,
     this.panel = false,
     super.key,
   });
   final bool panel;
+  final ReadingSession reader;
   final ReaderLookup lookup;
   final Annotations notes;
   final String name;
@@ -285,6 +289,8 @@ class _XrayPerson extends State<XrayPerson> {
         ),
         if (widget.panel)
           PhoneXrayContext(
+            chapter: (passage) =>
+                chapterOfPassage(context.words, widget.reader, passage),
             moments: moments,
             links: links,
             select: widget.select,
@@ -305,7 +311,7 @@ class _XrayPerson extends State<XrayPerson> {
                 ),
               );
             },
-            chart: counts.length > 1 ? _Counts(counts) : null,
+            chart: counts.length > 1 ? _Counts(counts, widget.reader) : null,
           )
         else ...[
           if (counts.isNotEmpty) ...[
@@ -317,7 +323,7 @@ class _XrayPerson extends State<XrayPerson> {
               color: muted,
             ),
             gap(10),
-            _Counts(counts),
+            _Counts(counts, widget.reader),
           ],
           if (links.isNotEmpty) ...[
             gap(22),
@@ -343,7 +349,11 @@ class _XrayPerson extends State<XrayPerson> {
           for (final m in moments)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: text('Chapter ${m['chapter']}', 15, color: muted),
+              title: text(
+                chapterOfPassage(context.words, widget.reader, m),
+                15,
+                color: muted,
+              ),
               subtitle: text(
                 m['quote'] as String,
                 17,
@@ -364,8 +374,9 @@ class _XrayPerson extends State<XrayPerson> {
 }
 
 class _Counts extends StatelessWidget {
-  const _Counts(this.counts);
+  const _Counts(this.counts, this.reader);
   final List<int> counts;
+  final ReadingSession reader;
   @override
   Widget build(BuildContext context) {
     final peak = counts.fold(1, (a, b) => a > b ? a : b);
@@ -374,38 +385,42 @@ class _Counts extends StatelessWidget {
       child: ListView.builder(
         itemCount: counts.length,
         scrollDirection: Axis.horizontal,
-        itemBuilder: (c, i) => Semantics(
-          label: 'Chapter ${i + 1}, ${counts[i]} mentions',
-          child: ExcludeSemantics(
-            child: SizedBox(
-              width: 30,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Container(
-                    height: 2 + 24 * counts[i] / peak,
-                    width: 20,
-                    decoration: BoxDecoration(
-                      color: counts[i] > 0 ? gold : glass,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  SizedBox(
-                    height: 20,
-                    child: FittedBox(
-                      child: text(
-                        '${i + 1}',
-                        12,
-                        color: muted,
-                        phone: PhoneText.note,
+        itemBuilder: (c, i) {
+          final (:number, :name) = chapterCalled(reader, i + 1);
+          final said = name ?? c.words.libraryChapter(number);
+          return Semantics(
+            label: '$said, ${c.words.readerXrayMentions(counts[i], counts[i])}',
+            child: ExcludeSemantics(
+              child: SizedBox(
+                width: 30,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Container(
+                      height: 2 + 24 * counts[i] / peak,
+                      width: 20,
+                      decoration: BoxDecoration(
+                        color: counts[i] > 0 ? gold : glass,
+                        borderRadius: BorderRadius.circular(3),
                       ),
                     ),
-                  ),
-                ],
+                    SizedBox(
+                      height: 20,
+                      child: FittedBox(
+                        child: text(
+                          number == null ? '' : '$number',
+                          12,
+                          color: muted,
+                          phone: PhoneText.note,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

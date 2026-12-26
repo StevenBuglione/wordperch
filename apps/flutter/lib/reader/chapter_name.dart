@@ -1,3 +1,4 @@
+import '../data/api.dart' show Json;
 import '../domain/book_outline.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
@@ -33,6 +34,11 @@ import 'reading_session.dart';
 int? chapterNumber(ReadingSession r, [(int section, int offset)? place]) =>
     _chapter(r, place).counted;
 
+int? chapterHeard(ReadingSession r, (int section, int offset) place) {
+  final (:number, :name, counted: _) = _chapter(r, place);
+  return chapterHeading(name)?.number ?? number;
+}
+
 int? chapterSaid(ReadingSession r) => _chapter(r).number;
 
 String? chapterShort(
@@ -50,6 +56,13 @@ String? shortChapter(ReaderStrings words, int? number, String? title) {
     final said? => words.libraryChapter(said),
     null => name.isEmpty ? null : name,
   };
+}
+
+String chapterOfPassage(ReaderStrings words, ReadingSession r, Json passage) {
+  final section = r.edition.chapters.indexOf(passage['href'] as String);
+  final place = (section, passage['start'] as int);
+  return (section < 0 ? null : chapterShort(words, r, place)) ??
+      words.libraryChapter(passage['chapter']);
 }
 
 bool countsDown(ReadingSession r) {
@@ -75,8 +88,7 @@ bool countsDown(ReadingSession r) {
           null => null,
         };
   if (place == null) return (number: number, name: null);
-  final (number: said, :name, counted: _) = _chapter(r, place);
-  final heard = chapterHeading(name)?.number ?? said;
+  final name = chapterTitleOf(r, place), heard = chapterHeard(r, place);
   return heard == null && name.isNotEmpty
       ? (number: null, name: name)
       : (number: heard ?? number, name: null);

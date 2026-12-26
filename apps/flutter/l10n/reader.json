@@ -8654,5 +8654,21 @@
   "studyYouHighlighted": {
     "en": "You highlighted this",
     "es": "Subrayaste esto"
+  },
+  "catchUpPlace": {
+    "en": "Go to %1$s, from another device",
+    "es": "Ir a «%1$s», desde otro dispositivo"
+  },
+  "catchUpPlaceNamed": {
+    "en": "Go to %1$s, from %2$s",
+    "es": "Ir a «%1$s», desde %2$s"
+  },
+  "catchUpElsewhere": {
+    "en": "Go to your place on another device",
+    "es": "Ir a donde ibas en otro dispositivo"
+  },
+  "catchUpElsewhereNamed": {
+    "en": "Go to your place on %1$s",
+    "es": "Ir a donde ibas en %1$s"
   }
 }
