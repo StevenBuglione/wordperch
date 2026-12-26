@@ -1,5 +1,5 @@
-import '../../domain/reading_pace.dart';
 import '../../domain/chapter_span.dart';
+import '../../domain/reading_pace.dart';
 import '../../domain/narration.dart';
 import '../chapter_name.dart';
 import '../i18n/language.dart';
