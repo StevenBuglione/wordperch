@@ -137,10 +137,11 @@ final _division = RegExp(
   caseSensitive: false,
 );
 
+bool namesAChapter(OutlineEntry entry) =>
+    (entry.depth == 0 || chapterHeading(entry.title) != null) &&
+    !_division.hasMatch(entry.title);
+
 bool chaptersShareFiles(List<OutlineEntry> entries) {
   final seen = <int>{};
-  return entries
-      .where((entry) => entry.depth == 0 || chapterHeading(entry.title) != null)
-      .where((entry) => !_division.hasMatch(entry.title))
-      .any((entry) => !seen.add(entry.section));
+  return entries.where(namesAChapter).any((entry) => !seen.add(entry.section));
 }

@@ -67,7 +67,12 @@ class HeldBook {
         final ready? => _chapterLeft(
           words,
           ready.look.pace
-              .remaining(ready.sections, ready.href, ready.offset)
+              .remaining(
+                ready.sections,
+                ready.href,
+                ready.offset,
+                ready.printed,
+              )
               .chapter,
         ),
         null => switch (pace.minutes(

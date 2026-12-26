@@ -328,7 +328,7 @@ class _FinishedBook extends State<FinishedBook> {
   );
 
   String summary(Details detail, ReadingPace pace) {
-    final chapters = detail.sections.where((s) => s['chapter'] != null).length;
+    final chapters = detail.chapters.length;
     final notes = math.max(
       detail.notes.length,
       detail.sections.fold<int>(0, (n, s) => n + ((s['notes'] as int?) ?? 0)),
