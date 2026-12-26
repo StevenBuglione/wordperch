@@ -3,21 +3,17 @@ use wordperch_store::{CachedReads as _, Result};
 use wordperch_video_api::{File, FilePlace, Kind, Relation, Shown, Subject, Trailer, Viewer, WithTrailer};
 
 use crate::links::works_of;
-use crate::shown::{asked, text};
+use crate::shown::{SUITS, asked, text};
 
 const WATCHABLE: &str = "FROM screen_copies c
-    JOIN screen_works w ON w.id=c.work
+    JOIN screen_works r ON r.id=c.work
     JOIN video_items f ON f.source=c.source AND f.item=c.item
     JOIN video_items t ON t.source=c.source AND t.parent=c.item AND t.kind='CLIP' AND t.clip='TRAILER'
     JOIN video_versions v ON v.source=t.source AND v.item=t.item
     WHERE EXISTS(SELECT 1 FROM video_access a
             WHERE a.principal_id=?1 AND a.source=t.source AND a.section IN ('', t.section))
         AND t.source IN (SELECT value FROM json_each(?2))
-        AND (?3 IS NULL OR ?3 > COALESCE(
-            (SELECT max(o.minimum_age) FROM screen_copies s JOIN video_items o ON o.source=s.source AND o.item=s.item
-             WHERE s.work=w.id AND o.minimum_age IS NOT NULL),
-            t.minimum_age, CASE WHEN ?4 THEN 0 ELSE 255 END))
-        AND NOT (?5 AND EXISTS(SELECT 1 FROM watch_off_tv h WHERE h.principal_id=?1 AND h.work=w.id))";
+        AND (?3 IS NULL OR ?3 > COALESCE(t.minimum_age, f.minimum_age, CASE WHEN ?4 THEN 0 ELSE 255 END))";
 
 const MOST_BOOKS: u32 = 200;
 
@@ -50,18 +46,24 @@ fn trailer_row(row: &Row<'_>) -> rusqlite::Result<Trailer> {
 
 pub(crate) fn trailer(db: &Connection, viewer: Viewer<'_>, work: &str) -> Result<Option<Trailer>> {
     let query = format!(
-        "SELECT t.source, t.item, v.version, v.folder, v.path, v.stamp {WATCHABLE} AND w.id=?6
+        "SELECT t.source, t.item, v.version, v.folder, v.path, v.stamp {WATCHABLE} AND {SUITS} AND r.id=?6
          ORDER BY t.source, t.title, t.item, v.version LIMIT 1"
     );
     let values = params_from_iter(asked(viewer, [text(work)])?);
     Ok(db.query_row_cached(&query, values, trailer_row).optional()?)
 }
 
+fn may_be_named(db: &Connection, viewer: Viewer<'_>, work: &str) -> Result<bool> {
+    let query = format!("SELECT {SUITS} FROM screen_works r WHERE r.id=?6");
+    let values = params_from_iter(asked(viewer, [text(work)])?);
+    Ok(db.query_row_cached(&query, values, |row| row.get(0))?)
+}
+
 pub(crate) fn films(db: &Connection, viewer: Viewer<'_>, subjects: &[Subject]) -> Result<Vec<Shown>> {
     let mut out: Vec<Shown> = Vec::new();
     for subject in subjects {
         for (_, relation, work) in works_of(db, subject)? {
-            if out.iter().any(|shown| shown.work == work.id) {
+            if out.iter().any(|shown| shown.work == work.id) || !may_be_named(db, viewer, &work.id)? {
                 continue;
             }
             out.push(Shown {
@@ -79,7 +81,7 @@ pub(crate) fn films(db: &Connection, viewer: Viewer<'_>, subjects: &[Subject]) -
 
 pub(crate) fn books(db: &Connection, viewer: Viewer<'_>) -> Result<Vec<WithTrailer>> {
     let mut query = db.prepare_cached(&format!(
-        "WITH shown(work) AS MATERIALIZED (SELECT DISTINCT w.id {WATCHABLE}),
+        "WITH shown(work) AS MATERIALIZED (SELECT DISTINCT r.id {WATCHABLE} AND {SUITS}),
          linked AS (SELECT * FROM screen_links WHERE state='CONFIRMED' AND work IN (SELECT work FROM shown)),
          {BOOKS_OF_LINKED}
          SELECT DISTINCT book, first_value(work) OVER (PARTITION BY book ORDER BY own, at, work) FROM found ORDER BY 1"
@@ -106,7 +108,8 @@ pub(crate) fn based_on(db: &Connection, work: &str) -> Result<Vec<(String, Relat
 }
 
 pub(crate) fn may_go_on(db: &Connection, viewer: Viewer<'_>, trailer: &Trailer) -> Result<bool> {
-    let query = format!("SELECT EXISTS(SELECT 1 {WATCHABLE} AND t.source=?6 AND t.item=?7 AND v.version=?8)");
+    let query =
+        format!("SELECT EXISTS(SELECT 1 {WATCHABLE} AND {SUITS} AND t.source=?6 AND t.item=?7 AND v.version=?8)");
     let values = asked(
         viewer,
         [&trailer.source, &trailer.item, &trailer.file.version].map(|one| text(one)),

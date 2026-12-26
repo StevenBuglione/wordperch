@@ -10,7 +10,7 @@ use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 use wordperch_content::helper::{Helper, Limits};
 use wordperch_testkit::library::FakeKavita;
-use wordperch_testkit::library::data::{OWNER, READER, SECTIONS};
+use wordperch_testkit::library::data::{OWNER, READER, RESTRICTED, SECTIONS};
 
 use crate::Tested;
 use crate::api::Api;
@@ -20,6 +20,7 @@ use crate::api::served::tests::{api, migrated};
 pub(super) const BOOK: &str = "work-lantern";
 pub(super) const ANN: &str = "ann";
 pub(super) const BOB: &str = "bob";
+pub(super) const KIT: &str = "kit";
 pub(super) const TV: &str = "tv";
 pub(super) const FILES: &str = "hello-video";
 pub(super) const TRAILER: &[u8] = b"a drawn trailer, one frame after another";
@@ -47,7 +48,7 @@ fn token(who: &str) -> String {
     who.get(..1).unwrap().repeat(43)
 }
 
-fn seed(db: &Connection, base: &str, keys: [(&str, i64, Vec<u8>); 2]) {
+fn seed(db: &Connection, base: &str, keys: [(&str, i64, Vec<u8>); 3]) {
     db.execute_batch(&format!(
         "INSERT INTO installation VALUES(1,'installation','owner');
          INSERT INTO library_connection(id,generation,base_url) VALUES('c1',1,'{base}');
@@ -112,10 +113,11 @@ impl World {
             let aad = wordperch_crypto::aad::kavita_key("c1", id, &upstream.to_string());
             key.encrypt(secret.as_bytes(), &aad).unwrap()
         };
-        let (ann, bob) = (i64::from(READER.id), i64::from(OWNER.id));
+        let (ann, bob, kit) = (i64::from(READER.id), i64::from(OWNER.id), i64::from(RESTRICTED.id));
         let keys = [
             (ANN, ann, sealed(ANN, ann, READER.secret)),
             (BOB, bob, sealed(BOB, bob, OWNER.secret)),
+            (KIT, kit, sealed(KIT, kit, RESTRICTED.secret)),
         ];
         seed(&db, kavita.base().trim_end_matches('/'), keys);
         server.config.identity.allow_http = true;

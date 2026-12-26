@@ -559,7 +559,8 @@ credits begin, or at 95 percent. Stage 2 knows only the 95 percent.
   is what they see here, narrowed further by WordPerch, never widened. A reader without one sees nothing of that source.
   An admin can connect a child to a managed profile.
 - **Children.** A reader can have a highest age. An unknown age counts as too high. If copies disagree, the higher age
-  wins.
+  wins. Kavita's "include unknowns" is about books and doesn't open a film. A film whose age is lost while it plays
+  stops, and nothing names it any more: no shelf, place, picture, trailer or line on a book's page.
 - **In step.** Connecting asks once: "Keep your place in step with Plex?" If yes, places go both ways. The newest change
   wins, except that an older place never undoes "watched". WordPerch recognises its own changes coming back. If no,
   WordPerch reads and writes no places there, as far as the service lets a film play without keeping one.

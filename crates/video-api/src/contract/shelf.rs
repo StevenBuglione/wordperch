@@ -9,7 +9,8 @@ use wordperch_core::db::Db;
 use super::held;
 use crate::{
     Access, Ages, Changes, ClipKind, Entry, File, FilePlace, Film, Films, Identifier, Identity, Index, Item, Kind,
-    Link, Links, Named, Relation, Saved, Section, Shown, Subject, Trailer, Trailers, Version, Viewer, Wanted, Watching,
+    Link, Links, Named, Playable, Relation, Saved, Section, Shown, Subject, Trailer, Trailers, Version, Viewer, Wanted,
+    Watching,
 };
 
 pub trait Lab<D: Db>: Access<D> + Index<D> + Links<D> + Trailers<D> + Films<D> + Watching<D> {}
@@ -108,9 +109,13 @@ where
     D::Tx<'c>: Deref<Target = D::Conn>,
 {
     pub(super) fn new(tx: &'a D::Tx<'c>) -> Self {
+        Self::sharing(tx, &["video-files"])
+    }
+
+    pub(super) fn sharing(tx: &'a D::Tx<'c>, sources: &[&str]) -> Self {
         Self {
             tx,
-            sources: owned(&["video-files"]),
+            sources: owned(sources),
             count: Cell::new(0),
             video: PhantomData,
         }
@@ -187,8 +192,16 @@ where
     }
 
     pub(super) fn films(&self, reader: &str, subject: &Subject) -> Result<Vec<Shown>, String> {
+        self.films_for(reader, None, subject)
+    }
+
+    pub(super) fn films_for(&self, reader: &str, ages: Option<Ages>, subject: &Subject) -> Result<Vec<Shown>, String> {
         let subjects = std::slice::from_ref(subject);
-        held("films", V::films(self.tx, self.viewer(reader, None), subjects))
+        held("films", V::films(self.tx, self.viewer(reader, ages), subjects))
+    }
+
+    pub(super) fn playable(&self, reader: &str, ages: Option<Ages>, work: &str) -> Result<Option<Playable>, String> {
+        held("playable", V::playable(self.tx, self.viewer(reader, ages), work))
     }
 
     pub(super) fn trailer(&self, reader: &str, subject: &Subject) -> Result<Option<Trailer>, String> {

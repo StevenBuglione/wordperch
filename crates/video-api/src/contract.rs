@@ -24,6 +24,7 @@ pub const READER: &str = "ann";
 pub const OTHER_READER: &str = "bob";
 
 const FILES: &str = "video-files";
+const OTHER_FILES: &str = "video-more";
 
 pub fn a_link_stays_and_finds_the_trailer_again<D: Db, V: Lab<D>>(tx: &D::Tx<'_>) -> Result<(), String>
 where
@@ -169,6 +170,64 @@ where
     Ok(())
 }
 
+pub fn an_unknown_age_counts_as_too_high<D: Db, V: Lab<D>>(tx: &D::Tx<'_>) -> Result<(), String>
+where
+    D::Failure: Debug,
+    for<'c> D::Tx<'c>: Deref<Target = D::Conn>,
+{
+    let bench = Bench::<D, V>::sharing(tx, &[FILES, OTHER_FILES]);
+    bench.begin(FILES, &[READER])?;
+    bench.begin(OTHER_FILES, &[READER])?;
+    let named = |age| {
+        let mut one = film("f", "The Harbour", 2020, &["tt0000001"]);
+        one.item.minimum_age = age;
+        shelf::playing(one)
+    };
+    let limited = Some(Ages {
+        below: 16,
+        unknown: false,
+    });
+    let (book, nowhere) = (Subject::Book(BOOK.to_owned()), Subject::Book(OTHER_BOOK.to_owned()));
+    bench.link(&book, &typed("The Harbour", Some(2020), Some("tt0000001")))?;
+    bench.link(&nowhere, &typed("Low Tide", Some(1999), None))?;
+    assert_eq!(bench.films(READER, &nowhere)?.len(), 1);
+    assert_eq!(
+        bench.films_for(READER, limited, &nowhere)?,
+        [],
+        "a film that isn't here has no known age"
+    );
+
+    bench.change(FILES, vec![named(None), clip("t", "f")], &[])?;
+    let film = bench.films(READER, &book)?.remove(0).work;
+    let trailer = bench
+        .trailer(READER, &book)?
+        .ok_or("its reader without a limit may watch")?;
+    let hidden = |step: &str| -> Result<(), String> {
+        assert_eq!(bench.films_for(READER, limited, &book)?, [], "{step}");
+        assert_eq!(bench.playable(READER, limited, &film)?, None, "{step}");
+        assert!(!bench.may_go_on(READER, limited, &trailer)?, "{step}");
+        Ok(())
+    };
+    hidden("no age")?;
+
+    let mut child = clip("t", "f");
+    child.item.minimum_age = Some(0);
+    bench.change(FILES, vec![child], &[])?;
+    hidden("a trailer for everyone says nothing about its film")?;
+
+    bench.change(OTHER_FILES, vec![named(Some(12))], &[])?;
+    assert_eq!(bench.films_for(READER, limited, &book)?.len(), 1);
+    let played = bench
+        .playable(READER, limited, &film)?
+        .ok_or("the copy whose age is known")?;
+    assert_eq!(played.source, OTHER_FILES, "never the copy without an age");
+
+    bench.change(OTHER_FILES, vec![named(Some(18))], &[])?;
+    bench.change(FILES, vec![named(Some(12))], &[])?;
+    hidden("the higher age wins")?;
+    Ok(())
+}
+
 pub fn a_list_changes_only_what_changed<D: Db, V: Lab<D>>(tx: &D::Tx<'_>) -> Result<(), String>
 where
     D::Failure: Debug,
@@ -199,6 +258,7 @@ macro_rules! video_contract {
             an_identifier_joins_and_a_name_alone_only_suggests,
             a_series_link_covers_its_books_until_it_is_removed,
             only_who_may_watch_is_shown_a_trailer,
+            an_unknown_age_counts_as_too_high,
             a_list_changes_only_what_changed,
             films_and_series_stand_in_order_for_who_may_watch,
             a_place_outlives_the_plugin_that_had_the_film,

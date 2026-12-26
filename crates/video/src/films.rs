@@ -6,7 +6,7 @@ use wordperch_video_api::{
 };
 
 use crate::contents::{CONTENTS, contents, file, millis};
-use crate::shown::{MAY_WATCH, OPEN_COPIES, asked, text};
+use crate::shown::{MAY_WATCH, OPEN_COPIES, SUITS, asked, text};
 use crate::{trailers, watching};
 
 const APART: char = '\u{1f}';
@@ -55,7 +55,7 @@ fn find(db: &Connection, viewer: Viewer<'_>, work: &str) -> Result<Option<Named>
              CASE w.kind WHEN 'EPISODE' THEN w.number END
          FROM screen_works w JOIN screen_works r ON r.id=COALESCE(
              (SELECT COALESCE(p.parent, p.id) FROM screen_works p WHERE p.id=w.parent), w.id)
-         WHERE w.id=?6 AND {MAY_WATCH}"
+         WHERE w.id=?6 AND {MAY_WATCH} AND {SUITS}"
     );
     let values = params_from_iter(asked(viewer, [text(work)])?);
     Ok(db.query_row_cached(&query, values, named).optional()?)
@@ -194,7 +194,7 @@ pub(crate) fn there_are(db: &Connection, viewer: Viewer<'_>, kind: Kind) -> Resu
     if viewer.sources.is_empty() {
         return Ok(false);
     }
-    let query = format!("SELECT EXISTS(SELECT 1 FROM screen_works r WHERE r.kind=?6 AND {MAY_WATCH})");
+    let query = format!("SELECT EXISTS(SELECT 1 FROM screen_works r WHERE r.kind=?6 AND {MAY_WATCH} AND {SUITS})");
     let values = params_from_iter(asked(viewer, [text(kind.name())])?);
     Ok(db.query_row_cached(&query, values, |row| row.get(0))?)
 }
@@ -204,7 +204,7 @@ fn by_title(db: &Connection, viewer: Viewer<'_>, page: &Page<'_>) -> Result<Vec<
     let (filed, id) = after.unwrap_or_default();
     let mut query = db.prepare_cached(&format!(
         "SELECT r.id, r.filed FROM screen_works r WHERE r.filed IS NOT NULL AND (?6 IS NULL OR r.kind=?6)
-         AND (r.filed, r.id)>(?7, ?8) AND {MAY_WATCH} ORDER BY r.filed, r.id LIMIT ?9"
+         AND (r.filed, r.id)>(?7, ?8) AND {MAY_WATCH} AND {SUITS} ORDER BY r.filed, r.id LIMIT ?9"
     ))?;
     let more = [
         page.kind.map(|kind| kind.name().to_owned()).into(),
@@ -224,7 +224,7 @@ fn by_added(db: &Connection, viewer: Viewer<'_>, page: &Page<'_>) -> Result<Vec<
     let (added, id) = after.unwrap_or((i64::MAX, ""));
     let mut query = db.prepare_cached(&format!(
         "SELECT r.id, r.added_at FROM screen_works r WHERE r.filed IS NOT NULL AND (?6 IS NULL OR r.kind=?6)
-         AND (r.added_at, r.id)<(?7, ?8) AND {MAY_WATCH} ORDER BY r.added_at DESC, r.id DESC LIMIT ?9"
+         AND (r.added_at, r.id)<(?7, ?8) AND {MAY_WATCH} AND {SUITS} ORDER BY r.added_at DESC, r.id DESC LIMIT ?9"
     ))?;
     let more: [Value; 4] = [
         page.kind.map(|kind| kind.name().to_owned()).into(),

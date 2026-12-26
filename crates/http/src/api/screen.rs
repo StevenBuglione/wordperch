@@ -172,7 +172,7 @@ const fn below(limit: AgeLimit) -> u8 {
 fn ages(limit: Option<AgeLimit>, display: bool) -> Option<Ages> {
     let own = limit.map(|limit| Ages {
         below: below(limit),
-        unknown: limit.include_unrated,
+        unknown: false,
     });
     if !display {
         return own;
