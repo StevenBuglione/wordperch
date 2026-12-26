@@ -101,7 +101,12 @@ class _TvBookState extends State<TvBook> {
         builder: (context, _) => AnimatedSwitcher(
           duration: motion(context, 420),
           child: r.turns.active
-              ? TvTurnPage(widget.session, widget.book, r)
+              ? TvTurnPage(
+                  widget.session,
+                  widget.book,
+                  r,
+                  key: ObjectKey(r.turns.turn),
+                )
               : const SizedBox.shrink(),
         ),
       ),

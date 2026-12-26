@@ -23,6 +23,7 @@ class _Den {
   int offset = _mara;
   String mode = 'focus';
   bool cards = true, carded = false, deaf = false, told = true;
+  bool refuses = false, keeps = false;
   final sent = <String>[];
   final notes = <Json>[];
   int _version = 0;
@@ -76,8 +77,9 @@ class _Den {
       final body = jsonDecode((request as http.Request).body) as Json;
       final action = body['action'] as String;
       sent.add(action);
+      if (refuses) return http.Response(jsonEncode({'code': 'offline'}), 409);
       if (action.startsWith('card:')) carded = !deaf;
-      if (action == 'uncard') carded = false;
+      if (action == 'uncard') carded = keeps;
       return http.Response('', 202);
     },
     'POST books/test/word': {
@@ -298,6 +300,34 @@ void main() {
       await tour.settle(4);
       expect(find.text('On the TV'), findsOneWidget);
       await tester.pump(const Duration(seconds: 6));
+      expect(find.text('Show on TV'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the button follows the press and then the TV', (tester) async {
+    final den = _Den();
+    await remote(tester, den, (tour) async {
+      await tester.tap(find.textContaining('Mara held it close').first);
+      await tour.settle(24);
+      await tapWord(tour, 'path');
+      await tester.tap(find.text('Show on TV'));
+      await tester.pump();
+      expect(find.text('On the TV'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 16));
+      await tour.settle(8);
+      den.keeps = true;
+      await tester.tap(find.text('On the TV'));
+      await tester.pump();
+      expect(find.text('Show on TV'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      expect(find.text('On the TV'), findsOneWidget);
+      den.keeps = false;
+      await tester.tap(find.text('On the TV'));
+      await tester.pump(const Duration(seconds: 16));
+      await tour.settle(8);
+      den.refuses = true;
+      await tester.tap(find.text('Show on TV'));
+      await tour.settle(4);
       expect(find.text('Show on TV'), findsOneWidget);
     });
   });

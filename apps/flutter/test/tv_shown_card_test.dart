@@ -52,6 +52,28 @@ void main() {
     }, replies: line.replies(const {}));
   });
 
+  testWidgets('a command this TV has no word for is skipped, the next is not', (
+    tester,
+  ) async {
+    final line = TvLine();
+    await TvSofa.run(tester, (sofa) async {
+      await sofa.open();
+      sofa.controls.setMode(ReadingWay.focus);
+      await sofa.tour.settle();
+      final at = sofa.controls.r.offset;
+      line
+        ..say('from-a-newer-server')
+        ..say('from-a-newer-server:{"title":"path"}');
+      await sofa.tour.settle(20);
+      expect(sofa.controls.r.offset, at);
+      expect(sofa.controls.playing, isFalse);
+      line.say('play');
+      await tester.pump(const Duration(seconds: 1));
+      expect(sofa.controls.playing, isTrue);
+      sofa.controls.pause();
+    }, replies: line.replies(const {}));
+  });
+
   testWidgets('the phone knows that a card stands there and takes it away', (
     tester,
   ) async {
