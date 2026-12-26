@@ -410,42 +410,74 @@ fn row(title: &str, part: u32, start: i64, end: i64) -> (String, u32, i64, Optio
     (title.to_owned(), part, start, Some(end))
 }
 
-#[test]
-fn corrected_chapters_are_shown_and_taken_back_one_by_one() {
+fn done(home: &Home, revision: u32, correction: Correction<'_>) -> Option<u32> {
+    let Corrected::Done(now) = home.correct(revision, correction) else {
+        return None;
+    };
+    Some(now.revision)
+}
+
+fn with_marks() -> Home {
     let home = Home::new();
     home.put("Tide.m4b", &marked());
     home.scan();
-    let told = home.shown();
-    let title = Correction::Title {
-        chapter: 1,
-        title: " Midday ",
-    };
-    assert!(matches!(home.correct(0, title), Corrected::Done(now) if now.revision == 1));
-    assert_eq!(home.correct(0, title), Corrected::Changed);
-    let start = |start_ms| Correction::Start { chapter: 1, start_ms };
-    for odd in [0, 40_000, -5] {
-        assert_eq!(home.correct(1, start(odd)), Corrected::Refused, "{odd}");
+    home
+}
+
+const MIDDAY: Correction<'_> = Correction::Title {
+    chapter: 1,
+    title: " Midday ",
+};
+
+const LATER: Correction<'_> = Correction::Start {
+    chapter: 1,
+    start_ms: 25_000,
+};
+
+#[test]
+fn a_correction_is_made_once_and_only_where_it_fits() {
+    let home = with_marks();
+    assert_eq!(done(&home, 0, MIDDAY), Some(1));
+    assert_eq!(home.correct(0, MIDDAY), Corrected::Changed);
+    for start_ms in [0, 40_000, -5] {
+        let odd = Correction::Start { chapter: 1, start_ms };
+        assert_eq!(home.correct(1, odd), Corrected::Refused, "{start_ms}");
     }
-    assert!(matches!(home.correct(1, start(25_000)), Corrected::Done(_)));
+    assert_eq!(done(&home, 1, LATER), Some(2));
     let moved = [
         row("Dawn", 0, 0, 25_000),
         row("Midday", 0, 25_000, 40_000),
         row("Dusk", 0, 40_000, 60_000),
     ];
     assert_eq!(home.shown(), moved);
+}
+
+#[test]
+fn removed_chapters_leave_their_time_to_the_ones_beside_them() {
+    let home = with_marks();
     let remove = |chapter| Correction::Remove { chapter };
-    assert!(matches!(home.correct(2, remove(0)), Corrected::Done(_)));
-    assert!(matches!(home.correct(3, remove(1)), Corrected::Done(_)));
-    assert_eq!(home.shown(), [row("Midday", 0, 0, 60_000)]);
-    assert_eq!(home.correct(4, remove(0)), Corrected::Refused);
-    assert_eq!(home.correct(4, remove(7)), Corrected::Refused);
-    assert!(matches!(home.correct(4, Correction::Undo), Corrected::Done(_)));
-    assert!(matches!(home.correct(3, Correction::Undo), Corrected::Done(_)));
-    assert_eq!(home.shown(), moved);
-    assert!(matches!(home.correct(2, Correction::Undo), Corrected::Done(_)));
-    assert!(matches!(home.correct(1, Correction::Undo), Corrected::Done(now) if now.revision == 0));
-    assert_eq!(home.shown(), told);
-    assert!(matches!(home.correct(0, Correction::Undo), Corrected::Done(now) if now.revision == 0));
+    assert_eq!(done(&home, 0, remove(0)), Some(1));
+    assert_eq!(done(&home, 1, remove(1)), Some(2));
+    assert_eq!(home.shown(), [row("Noon", 0, 0, 60_000)]);
+    assert_eq!(home.correct(2, remove(0)), Corrected::Refused);
+    assert_eq!(home.correct(2, remove(7)), Corrected::Refused);
+}
+
+#[test]
+fn corrections_are_taken_back_one_by_one() {
+    let home = with_marks();
+    let mut seen = vec![home.shown()];
+    let removed = [0, 1].map(|chapter| Correction::Remove { chapter });
+    for (revision, correction) in (0..).zip([MIDDAY, LATER].into_iter().chain(removed)) {
+        assert_eq!(done(&home, revision, correction), Some(revision + 1));
+        seen.push(home.shown());
+    }
+    seen.pop();
+    for (revision, before) in (1..=4).rev().zip(seen.into_iter().rev()) {
+        assert_eq!(done(&home, revision, Correction::Undo), Some(revision - 1));
+        assert_eq!(home.shown(), before);
+    }
+    assert_eq!(done(&home, 0, Correction::Undo), Some(0));
 }
 
 #[test]
