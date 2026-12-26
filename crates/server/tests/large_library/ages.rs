@@ -7,9 +7,9 @@ use super::server::{PAGE, Server};
 use super::{CHANGED, FEW_BOOKS, each_once, found, ids, page, places, rest};
 
 const LIMITED: usize = 1;
-const MARKED: &str = "Quokka";
+pub(super) const MARKED: &str = "Quokka";
 
-fn series(library: &mut Library, name: &str, section: i32, ages: &[i32]) -> i32 {
+pub(super) fn series(library: &mut Library, name: &str, section: i32, ages: &[i32]) -> i32 {
     let id = library.add_series(&format!("{MARKED} {name}"), CHANGED[0]);
     for number in 1..ages.len() {
         library.add_book(id, &format!("{MARKED} {name} {}", number + 1), CHANGED[0]);
