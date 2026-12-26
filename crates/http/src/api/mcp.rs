@@ -1,7 +1,7 @@
 mod tools;
 
 use std::sync::Arc;
-use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_mcp_api::json::JsonCalls as _;
 use wordperch_mcp_api::rpc::Rpc as _;
 use wordperch_mcp_api::tokens::Tokens as _;
@@ -14,7 +14,7 @@ use axum::response::{IntoResponse as _, Response};
 use wordperch_mcp_api::json::Parsed;
 use wordperch_mcp_api::rpc;
 use wordperch_mcp_api::rpc::{Caller, Outcome, Reply};
-use wordperch_mcp_api::tokens::AgentAccess;
+use wordperch_mcp_api::tokens::{AgentAccess, Holder};
 use wordperch_mcp_api::turn::TurnGrant;
 use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::now;
@@ -60,7 +60,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     {
         return Ok(respond(403, Some(rpc::CROSS_SITE.to_owned())));
     }
-    let served = api.serves_library().await;
+    let served = api.serves_books().await;
     let bytes = to_bytes(body, rpc::MAX_BODY + 1).await.ok();
     let too_large = bytes.as_ref().is_none_or(|b| b.len() > rpc::MAX_BODY);
     let parsed = match &bytes {
@@ -173,14 +173,17 @@ async fn agent_access<S: Services>(api: &Arc<Api<S>>, token: &str) -> Result<Opt
     let token = token.to_owned();
     Ok(api
         .db(move |store| {
-            store.write(|tx| match S::AccountsReader::active_connection(tx)? {
-                Some(connection) => S::McpTokens::authenticate(tx, &token, &connection, now(), |principal| {
-                    person_may::<S>(tx, principal, Through::Agent, Permission::UseAi)
-                }),
-                None => Ok(None),
-            })
+            store.write(|tx| S::McpTokens::authenticate(tx, &token, now(), |principal| holder::<S>(tx, principal)))
         })
         .await?)
+}
+
+fn holder<S: Services>(db: &rusqlite::Connection, principal: &str) -> wordperch_store::Result<Holder> {
+    if S::AccountsUpstream::sources_of(db, principal, now())?.is_empty() {
+        return Ok(Holder::Gone);
+    }
+    let allowed = person_may::<S>(db, principal, Through::Agent, Permission::UseAi)?;
+    Ok(if allowed { Holder::Allowed } else { Holder::WithoutAi })
 }
 
 fn unauthorized() -> Response {

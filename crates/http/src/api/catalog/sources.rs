@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use super::{Api, Arc, Reach, Reader, Services, Stop, Upstream, query, with_upstream};
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
+use wordperch_folders_api::NATIVE;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::loans::Loans as _;
@@ -45,13 +46,24 @@ impl<K> Upstream<K> {
 }
 
 pub(in crate::api) async fn available<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Vec<Reader>, Stop> {
-    if reader.grant.key {
-        return Ok(vec![reader.clone()]);
-    }
     let original = reader.clone();
-    Ok(api
+    let mut sources = api
         .db(move |store| store.read(|db| linked_sources::<S>(db, &original)))
-        .await?)
+        .await?;
+    if let Some(chosen) = &reader.key_libraries {
+        sources.retain(|source| chosen.iter().any(|library| may_hold(&source.connection, library)));
+        if sources.is_empty() {
+            sources.push(reader.clone());
+        }
+    }
+    Ok(sources)
+}
+
+fn may_hold(connection: &str, library: &str) -> bool {
+    if connection == NATIVE {
+        return library.starts_with("member-");
+    }
+    query::resolve(connection, library).is_some_and(|(owner, _)| owner == connection)
 }
 
 fn linked_sources<S: Services>(db: &rusqlite::Connection, original: &Reader) -> wordperch_store::Result<Vec<Reader>> {

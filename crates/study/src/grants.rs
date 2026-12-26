@@ -45,7 +45,8 @@ pub fn curators(db: &Connection, source: &str) -> Result<Vec<Curator>> {
         .prepare(
             "SELECT r.id, r.name, g.principal_id IS NOT NULL FROM library_reader r
             LEFT JOIN enrichment_curator_grant g ON g.principal_id=r.id
-            WHERE r.connection_id=? AND r.active=1 ORDER BY lower(r.name), r.id",
+            WHERE (r.connection_id=? AND r.active=1)
+               OR EXISTS(SELECT 1 FROM reader_account a WHERE a.principal_id=r.id) ORDER BY lower(r.name), r.id",
         )?
         .query_map([source], |r| {
             Ok(Curator {
@@ -60,7 +61,8 @@ pub fn curators(db: &Connection, source: &str) -> Result<Vec<Curator>> {
 pub fn set_curator(db: &Connection, source: &str, principal: &str, curator: bool, now: i64) -> Result<Curator> {
     let name: String = db
         .query_row(
-            "SELECT name FROM library_reader WHERE id=? AND connection_id=? AND active=1",
+            "SELECT r.name FROM library_reader r WHERE r.id=? AND ((r.connection_id=? AND r.active=1)
+               OR EXISTS(SELECT 1 FROM reader_account a WHERE a.principal_id=r.id))",
             [principal, source],
             |r| r.get(0),
         )

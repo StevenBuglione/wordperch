@@ -4,6 +4,7 @@ use std::time::Duration;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_folders_api::{Files, Folders as _, NATIVE, NativeProvider as _, adding::Adding as _};
 use wordperch_kavita_api::client::Adapt as _;
+use wordperch_library_api::catalog::query::{QueryCalls as _, Scope, View};
 use wordperch_library_api::catalog::sync::{Finish, Sync as _};
 use wordperch_library_provider_api::LibrarySection;
 use wordperch_store::{Error, Result, Store, now, now_millis};
@@ -70,7 +71,11 @@ pub(super) async fn open<S: Services>(
         others: Vec::new(),
         kavita: S::KavitaClient::local(snapshot),
         key: Zeroizing::new(String::new()),
-        libraries: sections.into_iter().map(|s| (s.id, s.name)).collect(),
+        libraries: sections
+            .into_iter()
+            .map(|section| (section.id, section.name))
+            .filter(|(id, _)| reader.key_opens(id))
+            .collect(),
         can_download,
         age: None,
     })
@@ -98,6 +103,21 @@ fn allowed<S: Services>(
 
 pub(in crate::api) fn sections<S: Services>(db: &rusqlite::Connection, principal: &str) -> Result<Vec<LibrarySection>> {
     Ok(allowed::<S>(db, principal, None)?.0)
+}
+
+pub(in crate::api) fn held<S: Services>(
+    db: &rusqlite::Connection,
+    sections: &[LibrarySection],
+    books: &[String],
+) -> Result<Vec<String>> {
+    let scope = Scope {
+        connection: NATIVE.to_owned(),
+        sections: sections.iter().map(|section| section.id.clone()).collect(),
+        age: None,
+        listed: None,
+    };
+    let view = View { sources: vec![scope] };
+    Ok(S::LibraryCatalogQuery::view_visible_books(&view, db, books)?)
 }
 
 fn listed<S: Services>(

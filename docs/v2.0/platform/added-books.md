@@ -72,6 +72,7 @@ An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-book
 - The picture goes when its book is removed, or when the owner of a private book erases their records. Adding the same file again doesn't bring it back.
 - `ownCover` in `GET /api/v2/books/{id}/detail` says whether this reader may change the cover, whether they chose the picture themselves, and where the cover beneath it comes from. Its `version` changes with the picture. `GET /api/v2/books/{id}/cover?of=found` serves the cover beneath.
 - While a book has a private copy, no cover of it is kept for the sign-in page.
+- Anyone can open the sign-in page. When the owner turns covers on there, a server with Kavita shows covers its Kavita readers have opened, as before. A server without Kavita shows covers from its shared folders only, checked again each time the page opens. A reader's own library and a linked server never appear there.
 
 ## Changing the details of any book
 

@@ -9,5 +9,7 @@ pub trait Covers: std::fmt::Debug + Send + Sync + Sized + 'static {
 
     fn slots(&self) -> Vec<i32>;
 
+    fn books(&self) -> Vec<(i32, String)>;
+
     fn cover(&self, slot: i32) -> Result<Option<(String, Vec<u8>)>, String>;
 }

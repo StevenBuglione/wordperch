@@ -2,6 +2,7 @@ mod sized;
 #[cfg(test)]
 mod tests;
 
+use std::path::Path;
 use std::sync::Arc;
 use wordperch_accounts_api::household::Household as _;
 use wordperch_accounts_api::reader::Reader as _;
@@ -12,6 +13,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::Connection;
+use wordperch_folders_api::Folders as _;
 use wordperch_kavita_api::cover::COVER_TYPES;
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::showcase::Covers as _;
@@ -20,12 +22,13 @@ use wordperch_store::Error;
 use super::Api;
 use super::account::{Call, Private, Stop, finish, token};
 use super::book::{Which, book_cover};
-use super::catalog::reader;
+use super::catalog::{native, reader};
 use super::prepare::sized::Size;
 use super::support::{error, internal, json, private, query};
 use crate::Services;
 
 const DEFAULT_NAME: &str = "Home Library";
+const FOLDER_WALL: &str = "shared-folders";
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -82,21 +85,14 @@ async fn cover<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, boo
         let sized = sized::cover(api, &reader, book, which, size).await?;
         let known = sized::known(&parts.headers, &sized.tag);
         if !found && !known && size == Size::Medium {
-            let connection = Some(reader.connection.clone());
+            let connection = reader.connection.clone();
             show_on_wall(api, connection, book, sized.cover.content_type, &sized.cover.bytes).await;
         }
         return Ok(sized.reply(known));
     }
     let cover = book_cover(api, &reader, book, which).await?;
     if !found {
-        show_on_wall(
-            api,
-            Some(reader.connection.clone()),
-            book,
-            cover.content_type,
-            &cover.bytes,
-        )
-        .await;
+        show_on_wall(api, reader.connection.clone(), book, cover.content_type, &cover.bytes).await;
     }
     let mut reply = (StatusCode::OK, Body::from(cover.bytes)).into_response();
     private(reply.headers_mut());
@@ -108,7 +104,7 @@ async fn cover<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, boo
 
 async fn show_on_wall<S: Services>(
     api: &Arc<Api<S>>,
-    connection: Option<String>,
+    connection: String,
     book: &str,
     content_type: &str,
     bytes: &[u8],
@@ -125,10 +121,11 @@ async fn show_on_wall<S: Services>(
                 if !wall_on::<S>(db)? || S::LibraryCopies::private(db, &b)? {
                     return Ok(None);
                 }
-                Ok(match connection {
-                    Some(connection) => Some(connection),
-                    None => S::AccountsReader::active_connection(db)?,
-                })
+                if S::AccountsReader::active_connection(db)?.is_some() {
+                    return Ok(Some(connection));
+                }
+                let everyones = !in_shared_folders::<S>(db, std::slice::from_ref(&b))?.is_empty();
+                Ok(everyones.then(|| FOLDER_WALL.to_owned()))
             })?;
             if let Some(connection) = connection {
                 S::LibraryShowcase::new(&assets, &connection)
@@ -147,30 +144,62 @@ fn wall_on<S: Services>(db: &Connection) -> wordperch_store::Result<bool> {
     Ok(S::AccountsHousehold::setting(db, "sign_in_covers")?.is_some_and(|v| v == "true"))
 }
 
-async fn wall<S: Services>(api: &Arc<Api<S>>) -> Result<Option<S::LibraryShowcase>, Stop> {
+fn in_shared_folders<S: Services>(db: &Connection, books: &[String]) -> wordperch_store::Result<Vec<String>> {
+    let mut shared = native::held::<S>(db, &S::Folders::sections(db)?, books)?;
+    let mut private = Vec::new();
+    for book in &shared {
+        if S::LibraryCopies::private(db, book)? {
+            private.push(book.clone());
+        }
+    }
+    shared.retain(|book| !private.contains(book));
+    Ok(shared)
+}
+
+pub(super) struct Wall<C> {
+    covers: C,
+    pub(super) slots: Vec<i32>,
+}
+
+pub(super) fn wall_of<S: Services>(
+    db: &Connection,
+    assets: &Path,
+) -> wordperch_store::Result<Wall<S::LibraryShowcase>> {
+    if let Some(connection) = S::AccountsReader::active_connection(db)? {
+        let covers = S::LibraryShowcase::new(assets, &connection);
+        let slots = covers.slots();
+        return Ok(Wall { covers, slots });
+    }
+    let covers = S::LibraryShowcase::new(assets, FOLDER_WALL);
+    let (slots, books): (Vec<i32>, Vec<String>) = covers.books().into_iter().unzip();
+    let shared = in_shared_folders::<S>(db, &books)?;
+    let shown = slots.into_iter().zip(books).filter(|(_, book)| shared.contains(book));
+    Ok(Wall {
+        slots: shown.map(|(slot, _)| slot).collect(),
+        covers,
+    })
+}
+
+async fn wall<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Wall<S::LibraryShowcase>>, Stop> {
     if !api.serves_books().await {
         return Ok(None);
     }
     let assets = api.config.assets.clone();
     Ok(api
         .db(move |store| {
-            store.read(|db| -> wordperch_store::Result<Option<S::LibraryShowcase>> {
-                if !wall_on::<S>(db)? {
-                    return Ok(None);
+            store.read(|db| {
+                if wall_on::<S>(db)? {
+                    wall_of::<S>(db, &assets).map(Some)
+                } else {
+                    Ok(None)
                 }
-                Ok(S::AccountsReader::active_connection(db)?.map(|c| S::LibraryShowcase::new(&assets, &c)))
             })
         })
         .await?)
 }
 
 async fn showcase<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
-    let slots = match wall(api).await? {
-        Some(wall) => tokio::task::spawn_blocking(move || wall.slots())
-            .await
-            .map_err(|_| Stop::Fail(Error::Internal("the sign-in wall could not be read")))?,
-        None => Vec::new(),
-    };
+    let slots = wall(api).await?.map_or_else(Vec::new, |wall| wall.slots);
     let name = api
         .db(|store| store.read(|db| S::AccountsHousehold::setting(db, "server_name")))
         .await?
@@ -185,10 +214,14 @@ async fn showcase<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
 
 async fn showcase_cover<S: Services>(api: &Arc<Api<S>>, slot: &str) -> Result<Response, Stop> {
     let wall = wall(api).await?;
-    let (Some(wall), Some(slot)) = (wall, wordperch_core::java::number::to_int_or_null(slot)) else {
+    let slot = wordperch_core::java::number::to_int_or_null(slot);
+    let (Some(wall), Some(slot)) = (wall, slot) else {
         return Ok(error(StatusCode::NOT_FOUND, "book_not_found"));
     };
-    let found = tokio::task::spawn_blocking(move || wall.cover(slot))
+    if !wall.slots.contains(&slot) {
+        return Ok(error(StatusCode::NOT_FOUND, "book_not_found"));
+    }
+    let found = tokio::task::spawn_blocking(move || wall.covers.cover(slot))
         .await
         .map_err(|_| Stop::Fail(Error::Internal("the sign-in wall could not be read")))?;
     let (kind, image) = match found {

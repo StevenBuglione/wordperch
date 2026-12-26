@@ -9,7 +9,7 @@ contract::rpc::fn tool_arguments_are_checked_against_their_schema < D , M > (_db
 contract::rpc::fn tool_results_and_refusals_are_wrapped < D , M > (_db : & D :: Conn) -> Result < () , String > where D : Db , M : Rpc < D > + Tools < D > ,
 contract::rpc::fn unknown_methods_tools_and_ids_get_json_rpc_errors < D , M > (_db : & D :: Conn) -> Result < () , String > where D : Db , M : Rpc < D > + JsonCalls < D > ,
 contract::tokens::fn activity_is_logged_and_counted_per_book < D , M > (db : & D :: Conn) -> Result < () , String > where D : Db , M : Tokens < D > , D :: Failure : Debug ,
-contract::tokens::fn an_agent_token_authenticates_its_active_reader < D , M > (db : & D :: Conn , used : impl Fn (& D :: Conn , & str) -> Option < i64 > ,) -> Result < () , String > where D : Db , M : Tokens < D > , D :: Failure : Debug ,
+contract::tokens::fn an_agent_token_authenticates_its_reader < D , M > (db : & D :: Conn , used : impl Fn (& D :: Conn , & str) -> Option < i64 > ,) -> Result < () , String > where D : Db , M : Tokens < D > , D :: Failure : Debug ,
 contract::tokens::fn bearers_are_read_only_in_their_shape < D , M > (_db : & D :: Conn) -> Result < () , String > where D : Db , M : Tokens < D > ,
 contract::turn::fn a_turn_spends_its_budget_and_reports_its_events < D , M > (_db : & D :: Conn) -> Result < () , String > where D : Db , M : Tokens < D > ,
 contract::turn::fn a_turn_token_opens_its_grant_until_revoked_or_expired < D , M > (_db : & D :: Conn) -> Result < () , String > where D : Db , M : Tokens < D > ,
@@ -67,13 +67,14 @@ rpc::trait Rpc< D : Db >::fn refused (reason : & str) -> String
 rpc::trait Rpc< D : Db >::fn result (structured : & str) -> String
 rpc::trait Rpc< D : Db >::fn same_site (origin : & str , host : Option < & str >) -> bool
 rpc::trait Rpc< D : Db >::fn tool_error (text : & str , reason : Option < & str >) -> String
+tokens::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Holder { Gone , WithoutAi , Allowed , }
 tokens::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Activity < 'a > { pub tool : & 'a str , pub book : Option < & 'a str > , pub summary : & 'a str , pub chars : i32 , }
 tokens::# [derive (Debug , Clone , PartialEq , Eq)] pub struct AgentAccess { pub principal : String , pub token : String , pub allow_changes : bool , pub label : String , pub permitted : bool , }
 tokens::fn shaped (secret : & str , prefix : & str) -> bool
 tokens::fn turn_shaped (secret : & str) -> bool
 tokens::trait Tokens< D : Db >
 tokens::trait Tokens< D : Db >::fn agent_bearer (header : & str) -> Option < & str >
-tokens::trait Tokens< D : Db >::fn authenticate (db : & D :: Conn , token : & str , connection : & str , now : i64 , permitted : impl FnOnce (& str) -> Result < bool , D :: Failure > ,) -> Result < Option < AgentAccess > , D :: Failure >
+tokens::trait Tokens< D : Db >::fn authenticate (db : & D :: Conn , token : & str , now : i64 , holder : impl FnOnce (& str) -> Result < Holder , D :: Failure > ,) -> Result < Option < AgentAccess > , D :: Failure >
 tokens::trait Tokens< D : Db >::fn log (db : & D :: Conn , access : & AgentAccess , activity : Activity < '_ > , now : i64) -> Result < () , D :: Failure >
 tokens::trait Tokens< D : Db >::fn quoted (db : & D :: Conn , token : & str , book : & str , since : i64) -> Result < i32 , D :: Failure >
 tokens::trait Tokens< D : Db >::fn turn_bearer (header : & str) -> Option < & str >
