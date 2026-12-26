@@ -2,6 +2,7 @@ use super::{
     Checkpoint, CheckpointRequest, Connection, LivePlace, Opening, RecoveryCode, RecoveryPreview, Result, Saved,
     Stopped, TvSave,
 };
+use wordperch_library_api::catalog::query::View;
 use wordperch_store::Sqlite;
 
 impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::position::Position<Sqlite>
@@ -50,8 +51,14 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
-    fn opening(db: &Connection, user: &str, edition: &str, live: Option<LivePlace<'_>>) -> Result<Option<Opening>> {
-        super::opening::<L>(db, user, edition, live)
+    fn opening(
+        db: &Connection,
+        user: &str,
+        edition: &str,
+        live: Option<LivePlace<'_>>,
+        within: Option<&View>,
+    ) -> Result<Option<Opening>> {
+        super::opening::<L>(db, user, edition, live, within)
     }
 
     #[inline]

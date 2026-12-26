@@ -13,6 +13,7 @@ use crate::api::catalog_sync;
 mod inside;
 mod limited;
 mod noted;
+mod opened;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {

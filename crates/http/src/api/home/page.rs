@@ -377,7 +377,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         Some(book) => catch_up::<S>(tx, principal, book)?,
         None => Vec::new(),
     };
-    let kept = KeyLimit::of(&ask.reader, &ask.view).kept::<S>(tx, principal)?;
+    let kept = KeyLimit::of(&ask.view).kept::<S>(tx, principal)?;
     catch_up.extend(cards_due::<S>(tx, principal, now, &kept)?);
     let rows = shelves::<S>(
         tx,
@@ -508,7 +508,7 @@ fn borrowed<S: Services>(tx: &Connection, ask: &Ask, now: i64) -> wordperch_stor
             due_at: loan.due_at,
             can_renew: !loan.renewed,
         });
-        let book = progress::placed::<S>(tx, principal, book, summaries.get(&loan.book))?;
+        let book = progress::placed::<S>(tx, principal, book, summaries.get(&loan.book), ask.view.limit())?;
         let at = started(&summaries, &book).then(|| summaries.get(&book.id).map_or(0, |s| s.saved_at));
         out.push((book, at));
     }
@@ -535,7 +535,13 @@ fn up_next<S: Services>(
             let summary = listed.summaries.get(&b.id);
             let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));
             book.author = b.author().map(str::to_owned);
-            out.push(progress::placed::<S>(tx, &ask.reader.grant.id, book, summary)?);
+            out.push(progress::placed::<S>(
+                tx,
+                &ask.reader.grant.id,
+                book,
+                summary,
+                ask.view.limit(),
+            )?);
         }
     }
     Ok(out)

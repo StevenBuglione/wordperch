@@ -25,7 +25,7 @@ catalog::query::# [derive (Debug , Clone)] pub struct Query { pub text : Option 
 catalog::query::# [derive (Debug , Clone)] pub struct Scope { pub connection : String , pub sections : Vec < String > , pub age : Option < AgeLimit > , pub listed : Option < Listed > , }
 catalog::query::# [derive (Debug , Clone)] pub struct Series { pub id : String , pub name : String , pub books : i64 , pub author : Option < String > , pub first_year : Option < i32 > , pub last_year : Option < i32 > , pub first_book : Option < String > , pub letter : char , }
 catalog::query::# [derive (Debug , Clone)] pub struct SeriesTotal { pub connection : String , pub upstream : String , pub total : Option < i32 > , pub summary : Option < String > , pub fresh : bool , }
-catalog::query::# [derive (Debug , Clone)] pub struct View { pub sources : Vec < Scope > , }
+catalog::query::# [derive (Debug , Clone)] pub struct View { pub sources : Vec < Scope > , pub by_key : bool , }
 catalog::query::const BY_LETTER: & str
 catalog::query::fn resolve < 'a > (connection : & str , id : & 'a str) -> Option < (String , & 'a str) >
 catalog::query::fn scoped (connection : & str , id : & str) -> String
@@ -34,6 +34,7 @@ catalog::query::impl Book::fn author (& self) -> Option < & str >
 catalog::query::impl Query : Default
 catalog::query::impl Query::fn default () -> Self
 catalog::query::impl Shown::fn shows (& self , connection : & str , series : & str) -> bool
+catalog::query::impl View::fn limit (& self) -> Option < & Self >
 catalog::query::pub type Writers = HashMap < String , Vec < (String , String) > > ;
 catalog::query::trait QueryCalls< D : Db >
 catalog::query::trait QueryCalls< D : Db >::fn book (db : & D :: Conn , connection : & str , id : & str) -> Result < Option < Book > , D :: Error >
@@ -79,15 +80,15 @@ catalog::states::pub type OrderedStates = (HashMap < String , BookState > , Vec 
 catalog::states::trait States< D : Db >
 catalog::states::trait States< D : Db >::fn keep_library_place (db : & D :: Conn , principal : & str , book : & str , chapter : & str , live : LivePlace < '_ > ,) -> Result < () , D :: Error >
 catalog::states::trait States< D : Db >::fn keep_only_chapter (db : & D :: Conn , connection : & str , book : & str , chapter : & str) -> Result < () , D :: Error >
-catalog::states::trait States< D : Db >::fn library_progress (db : & D :: Conn , principal : & str , book : & str , edition : Option < & str > , live : Option < LivePlace < '_ > > ,) -> Result < Option < LibraryProgress > , D :: Error >
-catalog::states::trait States< D : Db >::fn library_standing (db : & D :: Conn , principal : & str , book : & str , edition : Option < & str > ,) -> Result < Option < LibraryProgress > , D :: Error >
+catalog::states::trait States< D : Db >::fn library_progress (db : & D :: Conn , principal : & str , book : & str , edition : Option < & str > , live : Option < LivePlace < '_ > > , within : Option < & View > ,) -> Result < Option < LibraryProgress > , D :: Error >
+catalog::states::trait States< D : Db >::fn library_standing (db : & D :: Conn , principal : & str , book : & str , edition : Option < & str > , within : Option < & View > ,) -> Result < Option < LibraryProgress > , D :: Error >
 catalog::states::trait States< D : Db >::fn minutes_for (chars : i64) -> i32
 catalog::states::trait States< D : Db >::fn only_chapter (db : & D :: Conn , connection : & str , book : & str) -> Result < Option < String > , D :: Error >
-catalog::states::trait States< D : Db >::fn opened (db : & D :: Conn , principal : & str) -> Result < Vec < (String , i64) > , D :: Error >
+catalog::states::trait States< D : Db >::fn opened (db : & D :: Conn , principal : & str , within : Option < & View >) -> Result < Vec < (String , i64) > , D :: Error >
 catalog::states::trait States< D : Db >::fn position (db : & D :: Conn , edition : & str , href : Option < & str > , offset : i32) -> Result < Position , D :: Error >
-catalog::states::trait States< D : Db >::fn reading_state (db : & D :: Conn , principal : & str , book : & str) -> Result < Option < BookState > , D :: Error >
-catalog::states::trait States< D : Db >::fn reading_states (db : & D :: Conn , principal : & str) -> Result < HashMap < String , BookState > , D :: Error >
-catalog::states::trait States< D : Db >::fn reading_states_ordered (db : & D :: Conn , principal : & str) -> Result < OrderedStates , D :: Error >
+catalog::states::trait States< D : Db >::fn reading_state (db : & D :: Conn , principal : & str , book : & str , within : Option < & View > ,) -> Result < Option < BookState > , D :: Error >
+catalog::states::trait States< D : Db >::fn reading_states (db : & D :: Conn , principal : & str , within : Option < & View > ,) -> Result < HashMap < String , BookState > , D :: Error >
+catalog::states::trait States< D : Db >::fn reading_states_ordered (db : & D :: Conn , principal : & str , within : Option < & View >) -> Result < OrderedStates , D :: Error >
 catalog::states::trait States< D : Db >::fn section_words (db : & D :: Conn , edition : & str) -> Result < Vec < SectionWords > , D :: Error >
 catalog::states::trait States< D : Db >::fn series_changed_at (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < String > , D :: Error >
 catalog::states::trait States< D : Db >::fn started < S : std :: hash :: BuildHasher > (states : & HashMap < String , BookState , S > , order : & [String]) -> Vec < String >

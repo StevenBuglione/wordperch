@@ -10,7 +10,7 @@ use wordperch_store::{Error, Result};
 
 use super::Api;
 use super::account::{Stop, token};
-use super::catalog::{Reader, combined, reader};
+use super::catalog::{combined, reader};
 use super::script_keys;
 use crate::Services;
 
@@ -30,8 +30,12 @@ pub(super) async fn of_request<S: Services>(api: &Arc<Api<S>>, parts: &Parts) ->
 }
 
 impl KeyLimit {
-    pub(super) fn of(reader: &Reader, view: &View) -> Self {
-        Self(reader.key_libraries.is_some().then(|| view.clone()))
+    pub(super) fn of(view: &View) -> Self {
+        Self(view.limit().cloned())
+    }
+
+    pub(super) fn view(&self) -> Option<&View> {
+        self.0.as_ref()
     }
 
     pub(super) fn kept<S: Services>(&self, db: &Connection, principal: &str) -> Result<Kept> {

@@ -112,5 +112,5 @@ fn offline_book<S: Services>(
     let mut book = Book::cinema(work, title, "", summaries.get(work), cover);
     book.author =
         S::LibraryCatalogQuery::book(db, &reader.connection, work)?.and_then(|b| b.author().map(str::to_owned));
-    super::progress::placed::<S>(db, &reader.grant.id, book, summaries.get(work))
+    super::progress::placed::<S>(db, &reader.grant.id, book, summaries.get(work), None)
 }

@@ -12,9 +12,11 @@ use wordperch_store::{Error, now};
 
 impl<K> Upstream<K> {
     pub(in crate::api) fn view(&self) -> query::View {
+        let by_key = self.source.key_libraries.is_some();
         if !self.others.is_empty() {
             return query::View {
                 sources: self.others.clone(),
+                by_key,
             };
         }
         let source = &self.source.connection;
@@ -41,7 +43,10 @@ impl<K> Upstream<K> {
                     limit,
                 }),
         };
-        query::View { sources: vec![current] }
+        query::View {
+            sources: vec![current],
+            by_key,
+        }
     }
 }
 

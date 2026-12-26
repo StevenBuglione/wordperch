@@ -8,10 +8,12 @@ use wordperch_store::CachedReads as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::java;
 use wordperch_core::numeric::Wrap;
+use wordperch_library_api::catalog::query::View;
 pub use wordperch_library_api::catalog::states::{
     BookState, CHAPTER_MIN_CHARS, LibraryProgress, LivePlace, Position, SectionWords, Summary,
 };
 
+use crate::catalog::query::opened_by;
 use crate::recordings;
 
 pub fn minutes_for(chars: i64) -> i32 {
@@ -204,12 +206,21 @@ fn library_state(
     })
 }
 
-pub fn reading_states(db: &Connection, principal: &str) -> rusqlite::Result<HashMap<String, BookState>> {
-    reading_states_ordered(db, principal).map(|(states, _)| states)
+pub fn reading_states(
+    db: &Connection,
+    principal: &str,
+    within: Option<&View>,
+) -> rusqlite::Result<HashMap<String, BookState>> {
+    reading_states_ordered(db, principal, within).map(|(states, _)| states)
 }
 
-pub fn reading_state(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<BookState>> {
-    let known = known_state(db, principal, book)?;
+pub fn reading_state(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    within: Option<&View>,
+) -> rusqlite::Result<Option<BookState>> {
+    let known = known_state(db, principal, book, within)?;
     let finished = db
         .query_row_cached(
             "SELECT 1 FROM reader_book_mark WHERE principal_id=? AND mark=? AND book_id=?",
@@ -229,7 +240,12 @@ pub fn reading_state(db: &Connection, principal: &str, book: &str) -> rusqlite::
     })
 }
 
-fn known_state(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<BookState>> {
+fn known_state(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    within: Option<&View>,
+) -> rusqlite::Result<Option<BookState>> {
     let joined = db
         .query_row_cached("SELECT 1 FROM work_alias WHERE alias=?", [book], |_| Ok(()))
         .optional()?;
@@ -248,14 +264,14 @@ fn known_state(db: &Connection, principal: &str, book: &str) -> rusqlite::Result
         None => None,
     };
     let summary = summary.filter(|summary| summary.checkpoint);
-    let heard = recordings::heard_of(db, principal, book)?;
+    let heard = recordings::heard_of(db, principal, book, within)?;
     if let Some(heard) = heard.filter(|heard| heard.saved_at >= summary.as_ref().map_or(0, |read| read.saved_at)) {
         return heard.state(db, principal).map(Some);
     }
     if let Some(summary) = summary {
         return Ok(Some(checkpoint_state(&summary)));
     }
-    library_place::kept_of(db, principal, book)?
+    library_place::kept_of(db, principal, book, within)?
         .filter(library_place::Kept::has_pages)
         .map(|kept| library_state(db, principal, book, kept))
         .transpose()
@@ -271,8 +287,9 @@ fn checkpoint_state(summary: &Summary) -> BookState {
     }
 }
 
-pub fn opened(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(String, i64)>> {
-    db.prepare_cached(
+pub fn opened(db: &Connection, principal: &str, within: Option<&View>) -> rusqlite::Result<Vec<(String, i64)>> {
+    let opened = opened_by(within);
+    db.prepare_cached(&format!(
         "SELECT book, max(at) AS last FROM (
              SELECT COALESCE(a.work_id, e.series_id) AS book, c.saved_at AS at
                  FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
@@ -281,13 +298,13 @@ pub fn opened(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(String,
              UNION ALL SELECT b.book_id, p.saved_at FROM audiobook_place p
                  CROSS JOIN audiobook_recording r ON r.id=p.recording_id
                  CROSS JOIN library_copy c ON c.connection_id='native-folders' AND c.upstream_chapter=r.audiobook_id
-                 CROSS JOIN catalog_book b ON b.copy_id=c.id WHERE p.principal_id=?1
+                 CROSS JOIN catalog_book b ON b.copy_id=c.id WHERE p.principal_id=?1 AND {opened}
              UNION ALL SELECT b.book_id, unixepoch(substr(p.last_read_at, 1, 19))
                  FROM catalog_progress p JOIN catalog_book b ON b.connection_id=p.connection_id
                      AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
-                 WHERE p.principal_id=?1 AND p.pages_read>0
-         ) GROUP BY book HAVING last > 0 ORDER BY last DESC, book",
-    )?
+                 WHERE p.principal_id=?1 AND p.pages_read>0 AND {opened}
+         ) GROUP BY book HAVING last > 0 ORDER BY last DESC, book"
+    ))?
     .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?)))?
     .collect()
 }
@@ -304,6 +321,7 @@ pub fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>
 pub fn reading_states_ordered(
     db: &Connection,
     principal: &str,
+    within: Option<&View>,
 ) -> rusqlite::Result<(HashMap<String, BookState>, Vec<String>)> {
     let mut put: Vec<String> = Vec::new();
     let started: Vec<String> = db
@@ -316,7 +334,7 @@ pub fn reading_states_ordered(
         .collect::<rusqlite::Result<_>>()?;
     let summaries = summaries(db, principal, &started)?;
     let mut states = HashMap::new();
-    for (id, kept) in library_place::all_kept(db, principal)? {
+    for (id, kept) in library_place::all_kept(db, principal, within)? {
         if !kept.has_pages() || summaries.get(&id).is_some_and(|s| s.checkpoint) {
             continue;
         }
@@ -331,7 +349,7 @@ pub fn reading_states_ordered(
         put.push(id.clone());
         states.insert(id, checkpoint_state(summary));
     }
-    let mut heard: Vec<_> = recordings::heard(db, principal)?.into_iter().collect();
+    let mut heard: Vec<_> = recordings::heard(db, principal, within)?.into_iter().collect();
     heard.sort_by(|(a, _), (b, _)| a.cmp(b));
     for (id, heard) in heard {
         let read = summaries.get(&id).filter(|read| read.checkpoint);

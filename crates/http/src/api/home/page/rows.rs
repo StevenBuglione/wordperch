@@ -121,7 +121,7 @@ pub(super) fn shelves<S: Services>(
                 let library = ask.library(&b.library_id).unwrap_or_default();
                 let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));
                 book.author = b.author().map(str::to_owned);
-                placed::<S>(tx, &ask.reader.grant.id, book, summary)?
+                placed::<S>(tx, &ask.reader.grant.id, book, summary, ask.view.limit())?
             };
             if let Some((_, note)) = row.notes.iter().find(|(id, _)| *id == book.id) {
                 book.note = Some(note.clone());
