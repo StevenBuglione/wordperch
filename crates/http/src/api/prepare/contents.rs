@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -14,7 +14,7 @@ use super::pages::{self, Lru};
 use super::{files, lock, routes};
 use crate::Services;
 use crate::api::Api;
-use chapters::{Books, Chapters};
+use chapters::{Books, Chapters, Known};
 use numbers::keep_chapters;
 
 mod chapters;
@@ -57,7 +57,7 @@ impl Named {
     }
 
     pub(in crate::api) fn of(printed: Vec<Stretch>, place: &Place) -> Option<Self> {
-        Some(Self::within(Chapters::of(printed)?.as_ref(), place))
+        Some(Self::within(&Chapters::of(printed)?, place))
     }
 
     fn within(chapters: &Chapters, place: &Place) -> Self {
@@ -98,9 +98,12 @@ fn known<S: Services>(api: &Api<S>, digest: &str) -> Option<Arc<Contents>> {
 
 fn digest_of<S: Services>(db: &rusqlite::Connection, edition: &str) -> wordperch_store::Result<Option<String>> {
     let source = S::ReadingEdition::source(db, edition)?;
-    Ok(source
-        .filter(|(digest, version)| version != pdf::PDFBOX_TEXT_VERSION && S::LibraryOffline::is_digest(digest))
-        .map(|(digest, _)| digest))
+    Ok(source.and_then(|(digest, version)| with_contents::<S>(digest, &version)))
+}
+
+fn with_contents<S: Services>(digest: String, version: &str) -> Option<String> {
+    let may = version != pdf::PDFBOX_TEXT_VERSION && S::LibraryOffline::is_digest(&digest);
+    may.then_some(digest)
 }
 
 async fn blocking<S: Services, T: Send + 'static>(
@@ -213,46 +216,72 @@ pub(in crate::api) async fn of_edition<S: Services>(api: &Arc<Api<S>>, edition: 
     tokio::time::timeout(PATIENCE, reading).await.ok()?.ok()?
 }
 
+fn name_each(
+    places: &[Option<Place>],
+    known: &[Option<Arc<Known>>],
+    mut contents: impl FnMut(&str) -> Option<Arc<Contents>>,
+) -> Vec<Named> {
+    let mut name = |(place, known): (&Option<Place>, &Option<Arc<Known>>)| {
+        let (place, known) = (place.as_ref()?, known.as_ref()?);
+        if let Some(chapters) = &known.chapters {
+            return Some(Named::within(chapters, place));
+        }
+        let digest = known.digest.as_deref().filter(|_| !place.href.is_empty())?;
+        Some(Named {
+            title: Some(contents(digest)?.at(&place.href, place.offset)?.title.clone()),
+            ..Named::default()
+        })
+    };
+    places
+        .iter()
+        .zip(known)
+        .map(|each| name(each).unwrap_or_default())
+        .collect()
+}
+
+fn from_memory<S: Services>(api: &Api<S>, places: &[Option<Place>]) -> Option<Vec<Named>> {
+    let (books, _) = chapters::remembered(api, places);
+    if places
+        .iter()
+        .zip(&books)
+        .any(|(place, book)| place.is_some() && book.is_none())
+    {
+        return None;
+    }
+    let mut complete = true;
+    let named = name_each(places, &books, |digest| {
+        let found = lock(&api.prepare.contents.read).get(digest);
+        complete &= found.is_some();
+        found
+    });
+    complete.then_some(named)
+}
+
 fn look_up<S: Services>(
     api: &Api<S>,
     db: &rusqlite::Connection,
     places: &[Option<Place>],
 ) -> wordperch_store::Result<(Vec<Named>, Vec<String>)> {
-    let printed = chapters::look_up(api, db, places)?;
-    let chapters = |place: &Place| printed.get(&place.edition)?.as_deref();
-    let mut books: HashMap<&str, Option<Arc<Contents>>> = HashMap::new();
-    let mut missing = Vec::new();
-    for place in places.iter().flatten() {
-        if place.href.is_empty() || chapters(place).is_some() || books.contains_key(place.edition.as_str()) {
-            continue;
+    let books = chapters::look_up(api, db, places)?;
+    let mut missing: Vec<String> = Vec::new();
+    let named = name_each(places, &books, |digest| {
+        if missing.iter().any(|one| one == digest) {
+            return None;
         }
-        let digest = digest_of::<S>(db, &place.edition)?;
-        let read = digest.as_ref().and_then(|digest| known(api, digest));
-        if read.is_none() {
-            missing.extend(digest);
+        let found = known(api, digest);
+        if found.is_none() {
+            missing.push(digest.to_owned());
         }
-        books.insert(&place.edition, read);
-    }
-    let title = |place: &Place| {
-        let contents = books.get(place.edition.as_str())?.as_ref()?;
-        Some(contents.at(&place.href, place.offset)?.title.clone())
-    };
-    let name = |place: &Place| match chapters(place) {
-        Some(chapters) => Named::within(chapters, place),
-        None => Named {
-            title: title(place),
-            ..Named::default()
-        },
-    };
-    let named = places.iter().map(|place| place.as_ref().map(name).unwrap_or_default());
-    Ok((named.collect(), missing))
+        found
+    });
+    Ok((named, missing))
 }
 
 pub(in crate::api) async fn named<S: Services>(api: &Arc<Api<S>>, places: Vec<Option<Place>>) -> Vec<Named> {
-    let unnamed = vec![Named::default(); places.len()];
-    if places.iter().all(Option::is_none) {
-        return unnamed;
+    if let Some(named) = from_memory(api, &places) {
+        return named;
     }
+    let unnamed = vec![Named::default(); places.len()];
     let state = Arc::clone(api);
     let found = api.db(move |store| store.read(|db| look_up(&state, db, &places))).await;
     let Ok((named, mut missing)) = found else {

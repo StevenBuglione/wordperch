@@ -1,11 +1,12 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::printed::{Printed as _, Stretch, files_hold_several};
 
 use super::super::lock;
 use super::super::pages::Lru;
-use super::Place;
+use super::{Place, with_contents};
 use crate::Services;
 use crate::api::Api;
 
@@ -25,8 +26,14 @@ pub(super) struct Chapters {
 }
 
 #[derive(Debug)]
+pub(super) struct Known {
+    pub(super) chapters: Option<Chapters>,
+    pub(super) digest: Option<String>,
+}
+
+#[derive(Debug)]
 pub(super) struct Books {
-    read: Lru<Option<Arc<Chapters>>>,
+    read: Lru<Arc<Known>>,
     changes: u64,
 }
 
@@ -49,14 +56,12 @@ fn left(stretch: &Stretch, offset: i32) -> i64 {
 }
 
 impl Chapters {
-    pub(super) fn of(stretches: Vec<Stretch>) -> Option<Arc<Self>> {
+    pub(super) fn of(stretches: Vec<Stretch>) -> Option<Self> {
         let several = files_hold_several(&stretches);
         let count = stretches.iter().filter(|one| one.starts && one.listed).count();
-        several.then(|| {
-            Arc::new(Self {
-                stretches,
-                count: i32::try_from(count).unwrap_or(i32::MAX),
-            })
+        several.then(|| Self {
+            stretches,
+            count: i32::try_from(count).unwrap_or(i32::MAX),
         })
     }
 
@@ -73,37 +78,52 @@ impl Chapters {
     }
 }
 
+pub(super) fn remembered<S: Services>(api: &Api<S>, places: &[Option<Place>]) -> (Vec<Option<Arc<Known>>>, u64) {
+    let mut kept = lock(&api.prepare.contents.chapters);
+    let known = places
+        .iter()
+        .map(|place| kept.read.get(&place.as_ref()?.edition))
+        .collect();
+    (known, kept.changes)
+}
+
 pub(super) fn look_up<S: Services>(
     api: &Api<S>,
     db: &rusqlite::Connection,
     places: &[Option<Place>],
-) -> wordperch_store::Result<HashMap<String, Option<Arc<Chapters>>>> {
-    let editions: HashSet<&str> = places.iter().flatten().map(|place| place.edition.as_str()).collect();
-    let mut found = HashMap::with_capacity(editions.len());
-    let mut unread = Vec::new();
-    let changes = {
-        let mut kept = lock(&api.prepare.contents.chapters);
-        for edition in editions {
-            match kept.read.get(edition) {
-                Some(chapters) => {
-                    found.insert(edition.to_owned(), chapters);
-                }
-                None => unread.push(edition.to_owned()),
-            }
-        }
-        kept.changes
+) -> wordperch_store::Result<Vec<Option<Arc<Known>>>> {
+    let (mut found, changes) = remembered(api, places);
+    let unread = |(place, known): (&Option<Place>, &Option<Arc<Known>>)| match known {
+        Some(_) => None,
+        None => Some(place.as_ref()?.edition.clone()),
     };
+    let unread: HashSet<String> = places.iter().zip(&found).filter_map(unread).collect();
     if unread.is_empty() {
         return Ok(found);
     }
-    let mut read = S::ReadingPrinted::stretches(db, &unread)?;
-    let mut kept = lock(&api.prepare.contents.chapters);
+    let unread: Vec<String> = unread.into_iter().collect();
+    let mut rows = S::ReadingPrinted::stretches(db, &unread)?;
+    let mut read = HashMap::with_capacity(unread.len());
     for edition in unread {
-        let chapters = Chapters::of(read.remove(&edition).unwrap_or_default());
-        if kept.changes == changes {
-            kept.read.put(edition.clone(), chapters.clone());
+        let Some((digest, version)) = S::ReadingEdition::source(db, &edition)? else {
+            continue;
+        };
+        let known = Known {
+            chapters: Chapters::of(rows.remove(&edition).unwrap_or_default()),
+            digest: with_contents::<S>(digest, &version),
+        };
+        read.insert(edition, Arc::new(known));
+    }
+    for (place, known) in places.iter().zip(&mut found) {
+        if let (Some(place), None) = (place, &known) {
+            *known = read.get(&place.edition).cloned();
         }
-        found.insert(edition, chapters);
+    }
+    let mut kept = lock(&api.prepare.contents.chapters);
+    if kept.changes == changes {
+        for (edition, known) in read {
+            kept.read.put(edition, known);
+        }
     }
     Ok(found)
 }
